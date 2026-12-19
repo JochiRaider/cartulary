@@ -8,8 +8,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func templateDerivationResult(t *testing.T, model ExportModel, contract TemplateContract, mutate func(*RedactionProfile)) RedactionResult {
@@ -85,16 +83,10 @@ func testTemplateSectionExpansion(t *testing.T) {
 			}
 		}
 	}
-	deck, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{}, nil)
+	deck, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	index, err := resolveCompositionSection(deck.Slides, &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: contract.Sections[0].DeclID, ExpansionKey: fixtureNote("z")})
-	if err != nil || index != 1 {
-		t.Fatal("semantic expansion anchor did not resolve", err)
-	}
-	_, err = resolveCompositionSection(deck.Slides, &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: contract.Sections[0].DeclID})
-	assertTemplateDerivationReason(t, err, "composition_anchor_unresolved")
 	for _, slide := range deck.Slides {
 		if len(slide.titleSourceRefs) != 1 || !slices.Contains(slide.SourceRefs, slide.titleSourceRefs[0]) {
 			t.Fatal("title evidence missing")
@@ -174,7 +166,7 @@ func testTemplateNarrativeSlots(t *testing.T) {
 	}
 	result := templateDerivationResult(t, model, contract, nil)
 	before, _ := canonicalJSON(result.Model)
-	deck, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{}, nil)
+	deck, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{})
 	if err != nil || len(deck.Slides) != 1 || len(deck.Slides[0].Blocks) != 2 {
 		t.Fatal("bound narrative was not emitted", err)
 	}
@@ -193,7 +185,7 @@ func testTemplateNarrativeSlots(t *testing.T) {
 		t.Fatal("narrative mutated retained source")
 	}
 	contract.NarrativeSlots[0].MaxChars = 2
-	_, err = fixtureDerivedDeck(contract, result.Model, renderOutputOptions{}, nil)
+	_, err = fixtureDerivedDeck(contract, result.Model, renderOutputOptions{})
 	assertTemplateDerivationReason(t, err, "invalid_scalar_value")
 	contract.NarrativeSlots[0].MaxChars = 100
 	paths := fixtureModelPaths(t, model.SnapshotContent, "/notes/a/body", "/notes/z/body", "/notes/z/title")
@@ -201,7 +193,7 @@ func testTemplateNarrativeSlots(t *testing.T) {
 		a, z := paths["/notes/a/body"], paths["/notes/z/body"]
 		p.Rules = []RedactionRule{{RuleID: "mask-a", Path: &a, Action: RedactionActionSpec{Type: ActionMask}}, {RuleID: "drop-z", Path: &z, Action: RedactionActionSpec{Type: ActionDrop}}}
 	})
-	deck, err = fixtureDerivedDeck(contract, masked.Model, renderOutputOptions{}, nil)
+	deck, err = fixtureDerivedDeck(contract, masked.Model, renderOutputOptions{})
 	if err != nil || len(deck.Slides[0].Blocks) != 1 || deck.Slides[0].Blocks[0].Fields[0].RedactedValueState != "masked" {
 		t.Fatal("slot restored removed text", err)
 	}
@@ -210,7 +202,7 @@ func testTemplateNarrativeSlots(t *testing.T) {
 		t.Fatal("masked narrative restored raw content")
 	}
 	dropped := templateDerivationResult(t, model, contract, func(p *RedactionProfile) { p.DefaultAction = RedactionActionSpec{Type: ActionDrop} })
-	_, err = fixtureDerivedDeck(contract, dropped.Model, renderOutputOptions{}, nil)
+	_, err = fixtureDerivedDeck(contract, dropped.Model, renderOutputOptions{})
 	assertTemplateDerivationReason(t, err, "narrative_slot_unbound")
 	contract.NarrativeSlots[0].Required, contract.Sections[0].Required = false, false
 	if instances, err := deriveTemplateSections(context.Background(), contract, dropped.Model); err != nil || len(instances) != 0 {

@@ -69,3 +69,9 @@ export type {
   WorkbookSurfaceKind,
   WorkbookSurfaceStatus,
 } from "./types.js";
+
+let textFold: Promise<typeof import("./textFold.js").foldText> | undefined;
+export function loadTextFold() {
+  textFold ??= import("./textFold.js").then((module) => module.foldText);
+  return textFold;
+}

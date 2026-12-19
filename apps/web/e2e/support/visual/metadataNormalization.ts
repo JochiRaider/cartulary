@@ -154,6 +154,23 @@ export async function applyVisualMetadata(page: Page, capture: string) {
   });
   const rules = policy.captures[capture];
   if (!rules) throw new Error(`Missing metadata rules for ${capture}`);
+  // Name every rule the page disagrees with, so one run shows the whole
+  // correction; the page check below stays the authority.
+  const mismatches = rules.flatMap((rule) => {
+    const surface = /^\[data-generated-metadata="([a-z][a-z-]*)"\]$/.exec(
+      rule.target,
+    )?.[1];
+    // An invalid target is the page check's "Invalid metadata declaration".
+    if (surface === undefined) return [];
+    const observed = inventory[surface] ?? 0;
+    return observed === rule.expected_count
+      ? []
+      : [`${rule.id} expected ${rule.expected_count}, observed ${observed}`];
+  });
+  if (mismatches.length > 0)
+    throw new Error(
+      `Metadata cardinality for ${capture}: ${mismatches.join("; ")}`,
+    );
   const applied = await page.evaluate(normalizeMetadataDocument, rules);
   return {
     schema_id: "cartulary.frontend_visual_normalization_receipt.v1",

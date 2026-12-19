@@ -122,7 +122,7 @@ func testTemplateManifestContract(t *testing.T) {
 	contract.Sections[0].Title = "Declared title"
 	contract.Sections[0].SlideLayoutID = fixtureNote("section")
 	before, _ := canonicalJSON(result.Model.Sections)
-	deck, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{}, nil)
+	deck, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{})
 	if err != nil || len(deck.Slides) != 1 || deck.Slides[0].Title != "Declared title" || deck.Slides[0].Layout != "section" || len(deck.Slides[0].Blocks) != 1 || deck.Slides[0].Blocks[0].Fields[0].Value != "selected" {
 		t.Fatal("template selection changed target after redaction renumbering", err)
 	}
@@ -131,7 +131,7 @@ func testTemplateManifestContract(t *testing.T) {
 		t.Fatal("template derivation mutated retained input")
 	}
 	contract.Sections[0].Bindings = []string{drop}
-	if _, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{}, nil); err == nil {
+	if _, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{}); err == nil {
 		t.Fatal("required dropped binding was refilled from source")
 	}
 }

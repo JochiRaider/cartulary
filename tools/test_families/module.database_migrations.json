@@ -121,6 +121,7 @@
           "TestForeignKeyCoverageUsesInstalledIndexKeys_Integration",
           "TestHistoricalProductionDDLRollbackThroughZeroResidue_Integration",
           "TestImportSourceIndexPreservesAssociationsAndPrivileges_Integration",
+          "TestLinksTagKeyRepair_Integration",
           "TestProductionDDLCatalogManifestParity_Integration",
           "TestProductionDDLContaminationFailsBeforeMutation_Integration",
           "TestProductionDDLExtensionPrerequisiteMatrix_Integration",

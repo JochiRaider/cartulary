@@ -16,6 +16,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
+const hostsViewSchemaID = "cartulary.view.hosts.v1"
+
 type HostReader struct {
 	db dbport.DB
 }
@@ -166,6 +168,18 @@ var hostSortExpressions = map[string]sqlshape.Fragment{
 	"host.edited_at":          sqlshape.Literal("p.edited_at"),
 }
 
+// Search sources are independent of the public sort allow-list.
+var hostTextExpressions = map[string]sqlshape.Fragment{
+	"host.display_name": sqlshape.Literal("p.display_name"),
+	"host.hostname":     sqlshape.Literal("p.hostname"),
+	"host.fqdn":         sqlshape.Literal("p.fqdn"),
+}
+
+func hostTextExpr(fieldKey string) (sqlshape.Fragment, bool) {
+	expression, ok := hostTextExpressions[fieldKey]
+	return expression, ok
+}
+
 func buildHostQueryPageSQL(
 	incidentID uuid.UUID,
 	query viewschema.QueryMeta,
@@ -196,9 +210,25 @@ SELECT
 		builder.Write(sqlshape.Literal(" AND p.record_id = ANY($2::uuid[])"))
 	}
 
-	for _, filter := range query.Filters {
+	for _, filter := range querypage.ComparisonFilters(hostsViewSchemaID, query.Filters) {
 		if viewschema.IsRelatedRecordPredicate(filter.FieldKey) {
 			if err := appendRelatedRecordFilter(&builder, &args, sqlshape.Literal("p.record_id"), nil, filter); err != nil {
+				return sqlshape.Fragment{}, nil, err
+			}
+			continue
+		}
+		if viewschema.IsFullTextPredicate(filter.FieldKey) {
+			sources, err := fullTextSourceExprs(hostsViewSchemaID, filter.FieldKey, hostTextExpr)
+			if err != nil {
+				return sqlshape.Fragment{}, nil, err
+			}
+			if err := appendFullTextFilter(&builder, &args, sources, filter); err != nil {
+				return sqlshape.Fragment{}, nil, err
+			}
+			continue
+		}
+		if viewschema.IsRecordIDPredicate(filter.FieldKey) {
+			if err := appendRecordIDFilter(&builder, &args, sqlshape.Literal("p.record_id"), filter); err != nil {
 				return sqlshape.Fragment{}, nil, err
 			}
 			continue
@@ -220,28 +250,13 @@ SELECT
 		default:
 			return sqlshape.Fragment{}, nil, fmt.Errorf("host query filter field %q not mapped", filter.FieldKey)
 		}
-		if err := appendEntityQueryTextClause(&builder, &args, expression, filter); err != nil {
+		if err := appendScalarFilter(&builder, &args, hostsViewSchemaID, Field{Key: filter.FieldKey, Kind: FieldKindText, Expr: expression}, filter); err != nil {
 			return sqlshape.Fragment{}, nil, err
 		}
 	}
 
-	appendPosition := querypage.AppendKeyset
-	if window.Before {
-		appendPosition = querypage.AppendBefore
-	}
-	if err := appendPosition(
-		&builder,
-		&args,
-		query.Sort,
-		entityPageFields(hostSortExpressions),
-		window.Position,
-	); err != nil {
-		return sqlshape.Fragment{}, nil, err
-	}
-	if err := appendEntityOrderBy(&builder, query.Sort, hostSortExpressions, window.Before); err != nil {
-		return sqlshape.Fragment{}, nil, err
-	}
-	if err := querypage.AppendLimit(&builder, &args, window.Limit); err != nil {
+	fields := entityPageFields(hostsViewSchemaID, hostSortExpressions)
+	if err := querypage.AppendWindow(&builder, &args, query.Sort, fields, window); err != nil {
 		return sqlshape.Fragment{}, nil, err
 	}
 	return builder.Fragment(), args, nil
@@ -281,7 +296,7 @@ func scanHostQueryProjection(scanner interface{ Scan(...any) error }) (entitypor
 	return row, nil
 }
 
-func entityPageFields(expressions map[string]sqlshape.Fragment) map[string]querypage.Field {
+func entityPageFields(schemaID string, expressions map[string]sqlshape.Fragment) map[string]querypage.Field {
 	fields := make(map[string]querypage.Field, len(expressions))
 	for key, expression := range expressions {
 		var cast sqlshape.Fragment
@@ -293,104 +308,9 @@ func entityPageFields(expressions map[string]sqlshape.Fragment) map[string]query
 		case strings.HasSuffix(key, ".edited_at"):
 			cast = sqlshape.Literal("timestamptz")
 		}
-		fields[key] = querypage.Field{Expression: expression, Cast: cast}
+		fields[key] = querypage.ViewField(schemaID, key, expression, cast)
 	}
 	return fields
-}
-
-func appendEntityOrderBy(
-	builder *sqlshape.Builder,
-	sortEntries []viewschema.SortEntry,
-	expressions map[string]sqlshape.Fragment,
-	before bool,
-) error {
-	builder.Write(sqlshape.Literal(" ORDER BY "))
-	for index, sortEntry := range sortEntries {
-		if index > 0 {
-			builder.Write(sqlshape.Literal(", "))
-		}
-		expression, ok := expressions[sortEntry.FieldKey]
-		if !ok {
-			return fmt.Errorf("query sort field %q not mapped", sortEntry.FieldKey)
-		}
-		builder.Write(expression)
-		if (sortEntry.Direction == "desc") != before {
-			builder.Write(sqlshape.Literal(" DESC"))
-		} else {
-			builder.Write(sqlshape.Literal(" ASC"))
-		}
-		if before {
-			builder.Write(sqlshape.Literal(" NULLS FIRST"))
-		} else {
-			builder.Write(sqlshape.Literal(" NULLS LAST"))
-		}
-	}
-	return nil
-}
-
-func appendEntityQueryTextClause(
-	builder *sqlshape.Builder,
-	args *[]any,
-	expression sqlshape.Fragment,
-	filter viewschema.Filter,
-) error {
-	switch filter.Op {
-	case "eq":
-		return appendEntityCaseFoldedEqualityClause(builder, args, expression, filter.Arg)
-	case "prefix":
-		value, _ := filter.Arg["value"].(string)
-		builder.Write(sqlshape.Literal("\n   AND left(lower(coalesce(("))
-		builder.Write(expression)
-		builder.Write(sqlshape.Literal(")::text, '')), char_length("))
-		builder.Write(bindEntityQueryValue(args, value))
-		builder.Write(sqlshape.Literal(")) = "))
-		builder.Write(bindEntityQueryValue(args, value))
-		return nil
-	default:
-		return fmt.Errorf("text filter operator %q not mapped", filter.Op)
-	}
-}
-
-func appendEntityCaseFoldedEqualityClause(
-	builder *sqlshape.Builder,
-	args *[]any,
-	expression sqlshape.Fragment,
-	arg map[string]any,
-) error {
-	if value, ok := arg["value"]; ok {
-		if value == nil {
-			builder.Write(sqlshape.Literal("\n   AND "))
-			builder.Write(expression)
-			builder.Write(sqlshape.Literal(" IS NULL"))
-			return nil
-		}
-		builder.Write(sqlshape.Literal("\n   AND lower(coalesce(("))
-		builder.Write(expression)
-		builder.Write(sqlshape.Literal(")::text, '')) = "))
-		builder.Write(bindEntityQueryValue(args, value))
-		return nil
-	}
-	values, ok := arg["values"].([]any)
-	if !ok || len(values) == 0 {
-		return fmt.Errorf("missing equality values for %s", sqlshape.Text(expression))
-	}
-	builder.Write(sqlshape.Literal("\n   AND ("))
-	for index, value := range values {
-		if index > 0 {
-			builder.Write(sqlshape.Literal(" OR "))
-		}
-		builder.Write(sqlshape.Literal("lower(coalesce(("))
-		builder.Write(expression)
-		builder.Write(sqlshape.Literal(")::text, '')) = "))
-		builder.Write(bindEntityQueryValue(args, value))
-	}
-	builder.Write(sqlshape.Literal(")"))
-	return nil
-}
-
-func bindEntityQueryValue(args *[]any, value any) sqlshape.Fragment {
-	*args = append(*args, value)
-	return sqlshape.Parameter(len(*args))
 }
 
 func queryTextPointer(value pgtype.Text) *string {

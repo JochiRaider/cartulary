@@ -6,7 +6,7 @@
   "playwright_version": "1.63.0",
   "chromium_revision": "1243",
   "chromium_version": "153.0.8010.12",
-  "font_manifest_sha256": "c21f8663e6c8fe72681b2be644aa8398538afc59a0f0cda06b94d46d5fbba5fe",
+  "font_manifest_sha256": "c47e7d7ea3d012302dfd4890586f08cca0af1f6edfc521ff8ae44e7215589ec1",
   "locale": "en-US",
   "device_scale_factor": 1,
   "color_scheme": "light"

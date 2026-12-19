@@ -430,14 +430,14 @@
       "normative_owners": [
         "ReportComposition"
       ],
-      "capability": "Composition publication and release tuple",
-      "expectation": "Current public lifecycle authority and closed release-tuple reason matrix; no optional builder claim",
+      "capability": "Deck lifecycle and stored documents",
+      "expectation": "Current public lifecycle authority; decks save and read back byte-identical with their digest; no optional builder claim",
       "owner_ids": [
         "module.reportcomposition"
       ],
       "row_ids": [
-        "module.reportcomposition.integration.public_lifecycle_authority",
-        "module.reportcomposition.integration.resolve_release_tuple_tx_reason_matrix_ad31a02455"
+        "module.reportcomposition.integration.composition_store_mutations_replay_committed_res_255a291e09",
+        "module.reportcomposition.integration.public_lifecycle_authority"
       ]
     },
     {

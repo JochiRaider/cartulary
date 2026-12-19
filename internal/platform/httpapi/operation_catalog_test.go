@@ -47,12 +47,11 @@ func TestGeneratedContractOperationCatalogIsClosed(t *testing.T) {
 			"resolveRecordSameFieldConflict": record, "applyWorkbookBulkMutation": record,
 			"appendIndicatorStateInterval": record, "applyImportSession": record,
 			"createIncidentSavedView": record, "patchIncidentSavedView": record,
-			"locateWorkbookViewRecord": record, "createRelease": record, "previewReportComposition": record,
+			"locateWorkbookViewRecord": record, "createRelease": record,
 			"createViewRow": document, "patchRecord": document, "queryWorkbookView": document,
 			"putImportUnitMapping": document, "previewImportUnitExtensionMapping": document,
 			"createReportComposition": document, "updateReportCompositionDraft": document,
-			"validateReportComposition": document,
-			"pasteWorkbookClipboard":    clipboard,
+			"pasteWorkbookClipboard": clipboard,
 		}
 		bodies, networkFlow := 0, 0
 		for _, operation := range PublicRouteOperations() {
@@ -240,7 +239,7 @@ func TestRouteRegistryDiagnosticsAreDeterministicAndPayloadFree(t *testing.T) {
 func TestExplicitGeneratedMutationSemantics(t *testing.T) {
 	expected := map[string]bool{
 		"previewImportUnitExtensionMapping": false, "inspectImportUnitExtensionSource": false,
-		"queryWorkbookView": false, "locateWorkbookViewRecord": false, "validateReportComposition": false,
+		"queryWorkbookView": false, "locateWorkbookViewRecord": false,
 		"queryEvidenceMetadata": false, "createImportSession": true, "putImportUnitMapping": true,
 		"completeEnterpriseOIDC": true, "finishEnterpriseSAML": true, "redeemEvidenceHandle": true,
 	}

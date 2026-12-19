@@ -23,8 +23,6 @@ func validateReleaseAdmissionBinding(payload releaseCreateJobPayload, jobID uuid
 		payload.RedactionProfileID != record.RedactionProfileID || payload.RedactionProfileVersion != record.RedactionProfileVersion || payload.RedactionProfileSHA256 != record.RedactionProfileSHA256 ||
 		payload.OutputKind != record.OutputKind || !equalFrozenJSON(payload.OutputOptions, record.OutputOptions) ||
 		!equalFrozenJSON(payload.GraphProjectionRefs, record.GraphProjectionRefs) ||
-		!equalOptionalString(payload.CompositionID, optionalUUIDStringPointer(record.CompositionID)) ||
-		!equalOptionalString(payload.CompositionVersion, record.CompositionVersion) || !equalOptionalString(payload.CompositionSHA256, record.CompositionSHA256) ||
 		!payload.RenderAdmittedAt.Equal(record.RenderAdmittedAt) || !slices.Equal(payload.RecipientPartitionRefs, record.RecipientPartitionRefs) {
 		return errors.New("reporting: retained release differs from admission")
 	}
@@ -64,25 +62,21 @@ func validateRenderCandidateBindingContext(ctx context.Context, payload renderIn
 	if err != nil || reportingObjectDigest("cartulary.reporting_template_pack_manifest.v3", template) != m.TemplateManifestSHA256 {
 		return invalid
 	}
-	composition, err := readRenderComposition(payload.CompositionJSON)
-	if err != nil {
-		return invalid
-	}
 	profile, profileSHA := payload.RedactionProfile, payload.RedactionProfileSHA256
-	if validateFrozenRenderProfile(payload, composition) != nil || rendered.ProfileSHA256 != profileSHA || !sameReportingValue(profile, rendered.Profile) {
+	if validateFrozenRenderProfile(payload) != nil || rendered.ProfileSHA256 != profileSHA || !sameReportingValue(profile, rendered.Profile) {
 		return invalid
 	}
 	// Reuse the pure redaction owner against the independently frozen input.
 	// Rehashing mutually consistent artifacts cannot replace admitted values or
 	// selected rules. This does not rerun rendering or read live source state.
-	expected, err := redactComposedRenderInput(ctx, payload, composition)
+	expected, err := redactRenderInput(ctx, payload)
 	if err != nil || m.ExportModelSHA256 != expected.ModelSHA256 || rendered.RedactionManifestSHA256 != expected.ManifestSHA256 || !bytes.Equal(rendered.RedactionManifestJSON, expected.ManifestJSON) ||
 		rendered.Redaction.TokenManifestSHA256 != expected.TokenManifestSHA256 || !bytes.Equal(rendered.Redaction.TokenManifestJSON, expected.TokenManifestJSON) ||
 		rendered.Redaction.RevealMapSHA256 != expected.RevealMapSHA256 || !bytes.Equal(rendered.Redaction.RevealMapJSON, expected.RevealMapJSON) {
 		return invalid
 	}
 	if payload.OutputKind == OutputKindSlidev {
-		if err := validateSlidevCandidateBinding(payload, composition, expected.Model, rendered.RenderBundle); err != nil {
+		if err := validateSlidevCandidateBinding(payload, expected.Model, rendered.RenderBundle); err != nil {
 			return err
 		}
 	} else if payload.OutputKind == OutputKindMermaid {

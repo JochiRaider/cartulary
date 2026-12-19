@@ -19,6 +19,7 @@
       "selector": {
         "file": "packages/view-contracts/src/contracts.node.test.ts",
         "titles": [
+          "matches the Go fold over every Unicode scalar",
           "view contracts derives the four exact Indicator feature signatures from the owner registry",
           "view contracts exposes inspector config by stable view_schema_id and semantic keys",
           "view contracts exposes mutation metadata needed by workbook controls",

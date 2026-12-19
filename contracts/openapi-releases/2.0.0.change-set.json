@@ -346,10 +346,10 @@
       "rationale": "Expose bounded Evidence metadata through the existing success envelope."
     },
     {
-      "fingerprint": "8ae91dea55821214c49871db5fd9e00d3803bd924eecad4b60deae7f87c5c310",
+      "fingerprint": "9e47b2bbe28c1874649526434417d36dacfd29681186aaf7e3e6576cd57aeefc",
       "classification": "additive",
       "owner_id": "module.evidence",
-      "rationale": "Expose current Evidence version, nullable title, lifecycle and attachment metadata without storage keys or handle tokens."
+      "rationale": "Expose current Evidence version, nullable title, lifecycle, attachment metadata and the nullable preview kind (REQ-01-328a) without storage keys or handle tokens."
     },
     {
       "fingerprint": "88d6bba916d3c07ffa01f1f4bad041adf50389addcc4efae211471cf7a262c37",
@@ -1465,43 +1465,25 @@
       "fingerprint": "79d3c68966553285221a41295283835617a7310d2c2201acfc91fc178e3bfbe4",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
-    },
-    {
-      "fingerprint": "9451fb55b6d1285ad1351af0c574cf51a3c350f4d2bddc8a8b1cfd58558a2b02",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
     },
     {
       "fingerprint": "e62daacaa33e3bf088a3d37b4927259a2cf122ef78637bbb3d1fae368410a100",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
     },
     {
       "fingerprint": "6ec8bbf79feabb14e157febdda9405e5e3be207d41bc5b0b7eb526fb6e32c1aa",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
-    },
-    {
-      "fingerprint": "5c4e246c5e956a1882d12dc2998b313fb6640cf515dc6d81dfad4b77de055f27",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback. Report Composition 1.6.0 (SP-18) moves the summary to v3: at most 500 distinct issues in Table 12-D1 order plus issue_count, the number of all distinct issues."
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
     },
     {
       "fingerprint": "3ac5301e2f18c3b929edbb776d9e2359079006f85f1f579414d05f77021b567d",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
-    },
-    {
-      "fingerprint": "6aa8594003edcbbb651d0359dedd0a59e9d29825367ba1d6090dd7bef486844b",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback. Report Composition 1.6.0 (SP-18) moves the summary to v3: at most 500 distinct issues in Table 12-D1 order plus issue_count, the number of all distinct issues."
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
     },
     {
       "fingerprint": "065b5fb13b3b430fc553c00c52a2eb005426369ef0f312fbdae30af2161d82e0",
@@ -2555,66 +2537,6 @@
     },
     {
       "fingerprint": "c8ab03b820af8cfd797e96c442f4d79baaa1d8c1c812a933d6bf126054acac13",
-      "classification": "security_sensitive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
-    },
-    {
-      "fingerprint": "43444fa148adf3f3802f310d018c2db846fcfb96a44cbc1d4f920507ae0124ae",
-      "classification": "non_behavioral",
-      "owner_id": "platform.openapi",
-      "rationale": "Record existing conditional route availability as generated runtime metadata without changing the public wire contract."
-    },
-    {
-      "fingerprint": "40b6e90575cdf90117183b474e1140dcefd0a8fdb3f3e33dbd2ab6c7a3cd8421",
-      "classification": "security_sensitive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
-    },
-    {
-      "fingerprint": "747c0438500bc20d39967290e081f0098f357fdf334ce1bf2cb2053b119dbfda",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
-    },
-    {
-      "fingerprint": "4e1a1190f3e0caa707074029ac76d875e2e5c06afb1828060bd52ac2ec466a4b",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback. Report Composition 1.6.0 (SP-18) moves the summary to v3: at most 500 distinct issues in Table 12-D1 order plus issue_count, the number of all distinct issues."
-    },
-    {
-      "fingerprint": "b425b1832f19c18a9e2c8012de8a50b8d3f63d547e7d99dcb4048493168a0665",
-      "classification": "non_behavioral",
-      "owner_id": "platform.openapi",
-      "rationale": "Record existing conditional route availability as generated runtime metadata without changing the public wire contract."
-    },
-    {
-      "fingerprint": "425b69b4854b33459056ef1e589aac3475a112ec6ff179e691ea64e180f66519",
-      "classification": "security_sensitive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
-    },
-    {
-      "fingerprint": "cc60674349a7819b005c51221252d9cac72d9b0f8cb670364aec346074430369",
-      "classification": "non_behavioral",
-      "owner_id": "platform.openapi",
-      "rationale": "Record existing conditional route availability as generated runtime metadata without changing the public wire contract."
-    },
-    {
-      "fingerprint": "2b7f674b57a278eeeb6044c00f73b3339963dfece6472398fef6ec5db63818ff",
-      "classification": "security_sensitive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
-    },
-    {
-      "fingerprint": "bef2308c6fd5e05f54d7ac5706bd0b61554e35d4f10f37253b34abf88d9161b7",
-      "classification": "non_behavioral",
-      "owner_id": "platform.openapi",
-      "rationale": "Record existing conditional route availability as generated runtime metadata without changing the public wire contract."
-    },
-    {
-      "fingerprint": "63c7455e90363706873cf56b4928359a54be20c0c398a62d349aa3e376770bc9",
       "classification": "security_sensitive",
       "owner_id": "module.reportcomposition",
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
@@ -4342,12 +4264,6 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1101 (REQ-01-702): createReportComposition declares 404 extension_profile_not_claimed. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed."
     },
     {
-      "fingerprint": "5e6bec8b1f73e9cfb53c1d56896c460b3e5cd7db220e4e9d37dd8876bc2eedae",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Declare the error codes this response can emit (REQ-01-702)."
-    },
-    {
       "fingerprint": "b033712fe1e9edb25eed9135929f8c90e40b022b99d828febecbdb7de1ee2fb4",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
@@ -4412,90 +4328,6 @@
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "Declare the error codes this response can emit (REQ-01-702)."
-    },
-    {
-      "fingerprint": "6b33c252a04d95132ee0e1a966e8737e71f32ba2e8c3952bf7f6a01ca902dbdf",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
-    },
-    {
-      "fingerprint": "3d9850a5c3a2fa8c331accf30de0af74403152374c2c576111a7e6ea23f64171",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
-    },
-    {
-      "fingerprint": "a0cd6376d932eafc7d15379769c5cd0bc2b2bc4e4ffa24baaf95928df965a9e9",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
-    },
-    {
-      "fingerprint": "f493e69be9239113c49917d65f659fb8ffb82fefd5e8bb27b3b4a9d78e5a833f",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): previewReportComposition 404 also declares not_found, which its handler emits: not_found when the addressed composition or version is absent (REQ-RC-033). S-1101 (REQ-01-702): previewReportComposition declares 404 extension_profile_not_claimed. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed."
-    },
-    {
-      "fingerprint": "8b0f51417bf9fd1bc1d6a35af89e56448c15dc1b308dc83ff78504cce2067d85",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): previewReportComposition 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request."
-    },
-    {
-      "fingerprint": "4555764451eb9215fea2ef5d4727b42dd0312811eeecb5333e204b6bbc979148",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
-    },
-    {
-      "fingerprint": "20968171306b40fce94ce6cf5660ad3b52c1dba431c7a99a91fce2b74e1a941a",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
-    },
-    {
-      "fingerprint": "a5e2e59a3f5ee3b876a88555e6861e84d53dcb0f19d663962aff0a419693e610",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): validateReportComposition 404 also declares not_found, which its handler emits: not_found when the addressed composition or version is absent (REQ-RC-033). S-1101 (REQ-01-702): validateReportComposition declares 404 extension_profile_not_claimed. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed."
-    },
-    {
-      "fingerprint": "c138ba03ba88042229ee37584888f828228b70d96da707866a9d3f5edc202a3b",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
-    },
-    {
-      "fingerprint": "e978269bfe2c32374a2279138e71ba70ffcea64444a76632e316359f3082722a",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
-    },
-    {
-      "fingerprint": "be924ca43a22d2eb03c617a8a012d8d20d20e53eb68acf16cb2c0940336005e0",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
-    },
-    {
-      "fingerprint": "c1b31f4e119425c48c875ef390dec1e0abc716723ff5486b6df6da3fa414f3d5",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): freezeReportCompositionVersion 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request."
-    },
-    {
-      "fingerprint": "0a9745bdaa05c3fd408e6febe28f65203a99f986e5f06ed184e4792d6dd0b9cd",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
-    },
-    {
-      "fingerprint": "7b9333bf1d6408db29ec1dc9cec29912f1120d03f40857109fb7fd0b14647a9f",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
       "fingerprint": "20793d9804eb6b89412fc6ddc28ff2b5372fdf1aad6a7b4e884a8bff7bc5078e",
@@ -5944,30 +5776,6 @@
       "rationale": "Document an error status this operation emits, with its declared codes. S-1069 (REQ-01-702): getReportComposition 400 declares invalid_pagination_request, invalid_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240); invalid_request when the request is malformed (REQ-RC-033). S-1102 (REQ-01-702): getReportComposition's 400 no longer declares invalid_request. Only the malformed path parameter that S-1096 moved to the declared not-found produced it; the route emits only invalid_pagination_request at 400 (REQ-RC-031a)."
     },
     {
-      "fingerprint": "247019fb2292def18b7a8e26b006791b836791d7d379b25de055dcc16ca330a3",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes. S-1069 (REQ-01-702): freezeReportCompositionVersion 400 declares invalid_request, which its handler emits: invalid_request when the request is malformed (REQ-RC-033)."
-    },
-    {
-      "fingerprint": "d61f52febf6016ef36154defbc85ff0ac564acfd57ad15b74b5b0be7acaa8e54",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes. S-1069 (REQ-01-702): freezeReportCompositionVersion 404 declares incident_not_found, not_found, which its handler emits: incident_not_found when the incident is missing or the caller is not a member, which is concealed as not found; not_found when the addressed composition or version is absent (REQ-RC-033). S-1101 (REQ-01-702): freezeReportCompositionVersion declares 404 extension_profile_not_claimed. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed."
-    },
-    {
-      "fingerprint": "1f3f02405d876875686999518a2de23c69a22658c8a9313039a4d972bc2b232f",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes. S-1069 (REQ-01-702): getReportCompositionVersion 400 declares invalid_pagination_request, invalid_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240); invalid_request when the request is malformed (REQ-RC-033). S-1102 (REQ-01-702): getReportCompositionVersion's 400 no longer declares invalid_request. Only the malformed path parameter that S-1096 moved to the declared not-found produced it; the route emits only invalid_pagination_request at 400 (REQ-RC-031a)."
-    },
-    {
-      "fingerprint": "7e0dc8f9a70f3b149bf1b6dc757b08c3d3c8a06b86d0b26e2f3e8d84a2158fad",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Document an error status this operation emits, with its declared codes. S-1069 (REQ-01-702): getReportCompositionVersion 404 declares incident_not_found, not_found, which its handler emits: incident_not_found when the incident is missing or the caller is not a member, which is concealed as not found; not_found when the addressed composition or version is absent (REQ-RC-033). S-1101 (REQ-01-702): getReportCompositionVersion declares 404 extension_profile_not_claimed. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed."
-    },
-    {
       "fingerprint": "56fcfcb47fa5e44900de81d7e03d53f4d3df4bde1e28d9a8a63e560d871e86f8",
       "classification": "additive",
       "owner_id": "module.workbook",
@@ -6208,58 +6016,16 @@
       "rationale": "S-1089 (REQ-01-707): deleteIncidentMembership, patchIncidentMembership (/api/v1/incidents/{incident_id}/memberships/{user_id}) declares, on its path item, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; user_id: format uuid, not found membership_not_found. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
     },
     {
-      "fingerprint": "e40f11a69f87cbb6822598e54e760f9f994cb4c3d15670ffa5ec6b97232c96e7",
+      "fingerprint": "d5f0729cfce808dc0067dbce1670c9c4cfd06e66f3ba3e8bbfe55537d830f521",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "S-1089 (REQ-01-707): listReportCompositions (/api/v1/incidents/{incident_id}/report-compositions) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
+      "rationale": "S-1089 (REQ-01-707): listReportCompositions (/api/v1/incidents/{incident_id}/report-compositions) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090. Report Composition 2.0.0 (Table 6-A) adds the Core cursor paging members limit and cursor_token, which the route already admitted."
     },
     {
       "fingerprint": "0246149e2be9e3cce96a348f138d7bb3a31da0a00af82f723db686d0f7971d4f",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
       "rationale": "S-1089 (REQ-01-707): createReportComposition (/api/v1/incidents/{incident_id}/report-compositions) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
-    },
-    {
-      "fingerprint": "c01d98a4b9be87f5257e081f1f6e41d263136d88e083cbf721d7fc41b9231f4c",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1089 (REQ-01-707): retireReportComposition (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
-    },
-    {
-      "fingerprint": "e379e5c86465d8209c97dc0555f3af775121bac3fd0769b56e671659b058ccc9",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1089 (REQ-01-707): getReportComposition (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
-    },
-    {
-      "fingerprint": "13da12e476904922bc0317ede9037bab826a1b2eb4338515dd016e55605705ce",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1089 (REQ-01-707): updateReportCompositionDraft (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
-    },
-    {
-      "fingerprint": "f9e2a4321222b189ffe652c16d599ba10156077eb93c77cadb7f417d0faef199",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1089 (REQ-01-707): previewReportComposition (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/preview) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
-    },
-    {
-      "fingerprint": "51d3131dafc97bb1101feb6da22775f2237ff1c29dff72989c682a8610c62850",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1089 (REQ-01-707): validateReportComposition (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/validate) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
-    },
-    {
-      "fingerprint": "ef3446116bacd2a81470bbbe70a592e5c231c7b77e7fc4168672aba2273d69a2",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1089 (REQ-01-707): freezeReportCompositionVersion (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/versions) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
-    },
-    {
-      "fingerprint": "abc5b6411ccfedec2b678bb452f7fc10ad3ec34b504921f634a5d8c36c258144",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1089 (REQ-01-707): getReportCompositionVersion (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/versions/{composition_version}) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_not_found\"}; composition_version: pattern ^v[1-9][0-9]*$, not found not_found {\"validation_code\": \"composition_version_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090. RC-R2 G-21 (REQ-RC-033): a version read under a composition the incident does not hold reports composition_not_found; only a held composition without the version reports composition_version_not_found."
     },
     {
       "fingerprint": "5f2b00cda376a5c1f7bcc789a1707e7b8e62d5cfecee32765c2ba8f6cee88614",
@@ -6800,54 +6566,6 @@
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "S-1101 (REQ-01-702): updateReportCompositionDraft declares 503 service_unavailable. service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
-    },
-    {
-      "fingerprint": "1f50bbbb595d89ffd601f82ad587f889b8262ff0e96af53959bcc7791a60e54f",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1101 (REQ-01-702): previewReportComposition declares 500 internal_error. internal_error is implied by every operation (REQ-01-229)."
-    },
-    {
-      "fingerprint": "df94071f1c0ce04dc0c685f3e2f6c5e2edbd81549af339a4960d4c693d6dce4c",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1101 (REQ-01-702): previewReportComposition declares 503 service_unavailable. service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
-    },
-    {
-      "fingerprint": "910e240ac50fa22499922e16fb58ba5df91e3c691239863a514169de69461caf",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1101 (REQ-01-702): validateReportComposition declares 500 internal_error. internal_error is implied by every operation (REQ-01-229)."
-    },
-    {
-      "fingerprint": "48b9a16ea6ad424688365322ea5a5abb8fa5b949d1f8d727459e360cbe35aa2c",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1101 (REQ-01-702): validateReportComposition declares 503 service_unavailable. service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
-    },
-    {
-      "fingerprint": "b011cf00508b8ef70c202070afb740e375b7f6927311cb6d435f18924f869172",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1101 (REQ-01-702): freezeReportCompositionVersion declares 500 internal_error. internal_error is implied by every operation (REQ-01-229)."
-    },
-    {
-      "fingerprint": "7545f4542a21069f1345bfaf58bfe72b06320a2692e7bbbf787dfc6b2e0ccbf6",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1101 (REQ-01-702): freezeReportCompositionVersion declares 503 service_unavailable. service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
-    },
-    {
-      "fingerprint": "acdd0f7b76bfefdef80c7214c7df728ba8434806cc0abf62b0f43e3397d7fadb",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1101 (REQ-01-702): getReportCompositionVersion declares 500 internal_error. internal_error is implied by every operation (REQ-01-229)."
-    },
-    {
-      "fingerprint": "5a52ff819cb6155fe16f87c89c69cf1d059345a4ef7e16489ce1ffdbffb2e7d4",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "S-1101 (REQ-01-702): getReportCompositionVersion declares 503 service_unavailable. service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
     },
     {
       "fingerprint": "b6f656e4631885a68706a3fb426e11a5b959d8075f5d3b4a42414cebf743061e",
@@ -7726,42 +7444,6 @@
       "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "d1cb86924b40e40bc02364b1ca1ba3d9cd17779a63f4cb0ff437be65195be1de",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
-    },
-    {
-      "fingerprint": "0af5315b0461add835046496f969438605494fc1016cbdb94bf7563a4cd0371c",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
-    },
-    {
-      "fingerprint": "3d81dbf0f7282a935b1d487ccf194adecaa839f95695babf9ce253f9599d6653",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
-    },
-    {
-      "fingerprint": "6788412a78a814b430b74f972d934881546175c366ae1e31a434914344f8927b",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
-    },
-    {
-      "fingerprint": "cdb79278a7c075f105bcda2626628e5b6d54e8406f0c2c04eb04060faac4ea63",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
-    },
-    {
-      "fingerprint": "d4a8acd82fa9f1acdc73be3835c9e2c22b6965f5ffd8482da05e0aff9bf5fb0b",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
-    },
-    {
       "fingerprint": "c5ce719c9bd7af5af676ff6b2dbee2d889dbff863532cf06cf59dfb5be3226ce",
       "classification": "additive",
       "owner_id": "module.reporting",
@@ -7931,24 +7613,6 @@
     },
     {
       "fingerprint": "32ec106ce7d6de2a5db0ff0d0c8b524e8f595e5e5564b75d761e48172cb3957f",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
-    },
-    {
-      "fingerprint": "93d5b19c686a6dd75665313685be85511cfe21dc0ff3c51fa0e58875ea8cda9a",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
-    },
-    {
-      "fingerprint": "ed8dda8eb95eac46c085e9fa6d6afa9790fa54b6718768f9ece0f14f6443bb93",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
-    },
-    {
-      "fingerprint": "b377b40ec004bb18f6bdef7ca006a817b74e640add864fc6b5dc3a5b4fc9aa10",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
@@ -8170,196 +7834,16 @@
       "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
     },
     {
-      "fingerprint": "075a0c3cb6cdcc2be22c893a4e43dbbb26f32e60e2600aacb1ddcbd694f6024c",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "df5765a9a70054ed7e08fb843e87e794b105a88a131be78782128c69f4f04f93",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "d3d2b7e8c7a706aad3518781cb128bc5b4e8840f7aaa36dbc021a4f902a3dca0",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "f12ca5fb1a4df08c0b2b79bd18c8b490b4800fe7220f9ea2791eaf293fdd2380",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "4180308c123bb4cdf4624496585a578117e1380657d0eabe3e3af980923f3319",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "c46e805a079b89daa0847dd1c08f7898a52f855cf6a1cd04c3e11fcf88d6dddc",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "5b97a513de544e5985110da66492b5fd60095242aa62e6e982944b6e17888630",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "1628dec667273c11572631b1fc36d4151c252d33aaab6134e58716f985e8d210",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "b36b34000b55337057baaaf3ac3527de11723755655575aef128bb6a11f16837",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "1df16847eda031dac8de81929b65ed8e21c2390dee5829c41bd3119d35c4a054",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "59e68b6206560fec1f112a948a0a03027daf0155affe00fa199e34fbd360f580",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "1b9cad84fac0200208273c0280fdb943f0f83050fef2b006bc1488a654413072",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "32a35eb8b58e4deecebccdd2a53b4e419a79f5c6c587e7f7173b179a5968b8bc",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
       "fingerprint": "97db698a63fafa0f9eceb394cdc5ff09712eecf80e34ec706456086bb5743014",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
     },
     {
       "fingerprint": "ca9ad10885e41dbf51d708743f1ec386704f997f2e450772302add3d2426e947",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "8c8fc45dc010e7e081ce09eda3ed9522a1ee42239837016c4a53b3111493e5a1",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. RC-R3 G-34 (SP-10, Table 6-G1): a document holds at most 1,000 authored texts (maxItems)."
-    },
-    {
-      "fingerprint": "a2038829b0248d81d9a71afd338a7a60b721b00c1c49c238c9a06066d68cf490",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "cfaf456576040d652c99bf1b61690ce971373ad37c0f5d01dc5d9167e1823952",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. RC-R3 G-34 (SP-10, Table 6-G1): a document holds at most 1,000 operations (maxItems)."
-    },
-    {
-      "fingerprint": "7cb9c9e688ef6a209a27a4fa436d2902b53051352e62fa5dbdd95c2ba5d04155",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "edd9541288732777f763b722bccbcc6e14da8d340f33151e2d4c23cea41801a1",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "3087031f2c1f27830662afd8a4a6ad555d1c6c3599110f682418bcb171eb8ea2",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "57b13812a93c6438f1943799be28dfe4187a609d3c12bd616f012ca457c02fc4",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "9a2beb267492eb425390a2761f67d81c6a0136717363a1a12d154c807a2026bd",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "2b402e5d06fa36318f6f7161d6a3b8c8b2a45aa737dec8aa011375a15e1a8b7d",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "6d6a42b860ad2c98066fe9ab5b6d7c15657aae762cf911fb21c4b4731b381e31",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "cdc240c7f4a1a84f39fcb5c8645d61667ef366d457bbee227b4968ad427bee86",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "74d3c813818ec44e154ddc099230862700ad50a6635c1eed6f4f991d7e0c1a4b",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "613bfaac649e00929cac190eef3d67000a6d2384e87a45021d8621fadc8e3514",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "26ea257a09012d68cfb28ebaf58d42a62083fb81d6d5f77579d2baba82ad7903",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "832a4f245f7ca7720c08b2533d784def61af1fdf63f92b5442f3c8a84498dbaf",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "f9d8c48ab375be9ed3905dd8dba88e92252d33766a91c0b2eb6c95cde38472c9",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. RC-R3 G-34 (SP-10, Table 6-G1): a document holds at most 100 diagram declarations, Reporting's diagrams.count hard maximum (maxItems)."
-    },
-    {
-      "fingerprint": "8aa7c46248924820e351d3399e0bdc6baf5158949d13252b1ce9142fbf0041fb",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
     },
     {
       "fingerprint": "0ca2e8c8cc783f6264f9d88dc97ccd71d4746e071eab340edab469e04c5b103d",
@@ -8368,154 +7852,10 @@
       "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
     },
     {
-      "fingerprint": "f796b3ec510f8a4e25202fbd4e77380cad36117c82f5e37b1f86ad5a23a4fbf3",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
-    },
-    {
-      "fingerprint": "5822631e70b5cd9763eb3411d737770c2e4156b66155834fc0b0cfd8eb9a5f54",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
-    },
-    {
-      "fingerprint": "3123ffd36b481b01c4b81c22ddf6c3e7c9be04f395203cb4f519ea4c8279b858",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
-    },
-    {
-      "fingerprint": "b7036a8c4cbc6db59f9d851b3223591b5e9e3d359bd4fa5d818aa539ff5dd4e0",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
-    },
-    {
-      "fingerprint": "f78c86b9e70e7e1dd1b4d1e7543685e5a97141cc9ae46701d19faeffcbaffba9",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
-    },
-    {
-      "fingerprint": "052a668fa6d82fbc8a2e7f0e3da1f68daa028d3588355ecb7f863f799cae32c8",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "dabc6fc98f7dac01c95c343ce853c549d4e0550cb2cbd69bf2bfa4069761f098",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "623043427f453e4a5f51b41cbf1906cda511e58a326e674730b4be829b8f9fc0",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "6abfcf8bfe7509b1d18eb2e5a650b68e28068f49d520c74cd8b3619992249040",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "7720c7024293bcab22f8ad8748df9a9e113cda03cd3e3405bf4a42bf1792751d",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "451afb59f9bbdf41218e9e15cddd9f5c382fd1a3b4fe6920b083d130e5b12f23",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "e901b6677830f285e3bff46071fcbd1d33f37a3c65dc9d4eb6648bcd5a17697b",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "bfebd9f5d0fba54088bbfb485243688974e9338de335ebf0c0550c39feb76a6f",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "a6546fa2bdd3aff55f84f07553113ab55fdf2861f7a83de101c0ac62257846ed",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "db4cd2937a3d8f9e7a016777a3a598eb8869d74a7941d7e077d46d65f7d43783",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "2513eb555f48f480fee94dd41ef380a7c22157f550934a425dbc0ced58a071ad",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "49c2472c4ed5ae64bb2e09e1637ab0ac4c713242780a889308e3ea2bca49521a",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "98d43112da44091116b7712b01de50561a667ec4ffaf757e11cfcf3cdfdfd93e",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. Report Composition 1.6.0 (SP-15) bounds an override_diagram_labels operation's label_overrides at 1,000, as a declaration's already are."
-    },
-    {
-      "fingerprint": "7a9a43c0e5972b9aa8b0d37fdf8eb5763d8f0c36593b69199db19d3e18d71152",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "7c84439e476c6aac65c43c3876d6a0e5e8be9ea47ed7a11efe7b8cfcca1dc385",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
       "fingerprint": "9bf87ff2fd37d4e2d1d00090247826cc32c740cd4239d109f32b00e89ace2c39",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "465274a2e6f3c6b4eba49a3fbbc16cf23533d1196cd99b19932f9a5008381ced",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. RC-R3 G-34 (SP-10, Table 6-G1): reorder_sections names at most 500 section anchors, Reporting's sections.count hard maximum (maxItems)."
-    },
-    {
-      "fingerprint": "ce12315e83bceb8a1dc05c9e73f7cf9ab46f169c2389152b4723aa690f4c6d03",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "bdec67065338733e06cddcedce895fd4447f15f5c876043c12c0140390377d1a",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "9288951f1eaca04bf6d856024c6909595cc2de46a953411a35174a39096a7140",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets. Report Composition 1.6.0 (SP-21) removes the eight keys no validator emits: composition_version, composition_anchor_kind, template_id, template_version, source_kind, release_scope, graph_view_id and output_kind."
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
     },
     {
       "fingerprint": "dfebf731fbcc9d3efdeaa6828373a85182146c8f1c5e07bd1ac5d9e86b42a9bb",
@@ -8528,366 +7868,6 @@
       "classification": "non_behavioral",
       "owner_id": "module.reportcomposition",
       "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
-    },
-    {
-      "fingerprint": "3cb38f523bcac7292854dec3dbc3c61ad50cb2ae678c76725623cff9121193fe",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
-    },
-    {
-      "fingerprint": "d17f8e81cda1102e54b8a3aedeba849c674493b61301bf4dc76aa15e887fc307",
-      "classification": "non_behavioral",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
-    },
-    {
-      "fingerprint": "13287ea0a0cb0c1bf154ab3d5de5e9ede1ff7b66d62999aa88840aa4c89b5c05",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
-    },
-    {
-      "fingerprint": "706d32b2354e227a37833ee927250e26924ffb115c310754a539fa078195ae2a",
-      "classification": "non_behavioral",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
-    },
-    {
-      "fingerprint": "0bac5fe2c73e2e17cf5bb0ea2d7df1ff30ceb17d4d594761b287d3f96e2b40d3",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
-    },
-    {
-      "fingerprint": "44bc825769114e59c41e609e2abf73791f49423895550dd8020f7f26398dc2f2",
-      "classification": "non_behavioral",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
-    },
-    {
-      "fingerprint": "aa06aee0bbd4615a562fe42a90ac3cbcd59bfc70af57bc80b3520d044329cd37",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "bb72aa7f0805eca6812da28ef7ad03ea3c837bf829fa6dd4911ce921564e5dcb",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets. RC-R3 WS-23 (SP-5): composition_delete_not_supported leaves the enum; no route emits it. RC-R3 SP-10 adds composition_limit_exceeded and composition_preview_limit_exceeded (Table 12-E, REQ-RC-034b). Report Composition 1.6.0 (SP-17): composition_version_bound leaves the enum; a release binding no longer prevents retirement, and no route emits it."
-    },
-    {
-      "fingerprint": "c3669be57871cec3ba514af7761fb720fd42e62b3f693faad52b6958777b108c",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "2b8bf6a86a63e2c97e9732f13a96f8e99679a015a4616aaf18b6016c9e4c7dba",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "c8c49e0892a1d5d7efa173f86ab8a5c6b750b060695ff0ba03f933c235fc3a6d",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "d1e1af82c83ac15c178558ec5535a9cdcf311c14772bd53448dc9a63ce645588",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "8e610f6f8c21589cc2b5cf6c5b392eae2b8e961282b9ebcc4473b6d33b5c3e0a",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "089def597c4ad51f0aace3d85f541f251cb8b4dd0fecb0191b23452296e2e570",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "85a95a1d85512829ce9ca1baf6979c7d26325fc5e4949c5988be6d535297de79",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "9c3d00720d230cea1d2fa745ca4b43f75a40dbd521db7f203abd75ae88fe685d",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "42a8afaf9f59f5a0e6ca8656f262fcdecd51819db20b16e84af2983ad996774f",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "5159919745a6076f08d4808d1a465c994c81622ed75bb79e9a99dbeebda8530d",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "0f1979867f07fbda6adabb672a9f41236cda3874e57bfeb0460921b50ab7f39f",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "0a7fdf27d2ff33f461a6bffe611a9b02130d45eba7bdd74e7db5a40a6caba707",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "7460949374afce4fbb5917854499a822706644bcf2f3e52aca1edd6ae86a760a",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "aea8164130eb77ef6b156a7ef50551cc62cbd09525c64bba9be89a6ae3f6dbf7",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "7e2cc232473f6ec09a54a988a896de791c674d4a82a264e72352efe9beaeef99",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "2f2bbdd663929b8ed3601c526d28c4b4b5783680838dce1a30073c91b5169e62",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "282149c4bd8d58c075ffb2d71f74493935c3819c4fe95d22c4f987bc554c06d7",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "9e116e236a6aef5402770a6126cab03e92946ab1f9689a07423d9cdd0598ac43",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "934b5be747ec9ebd1233965c588f5ba2aca722f5f5e7e4adcff2b6846e8ae25b",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "07872715db52edd1e9ad00b091ba40b5c2ce1a27830af579ebde3de5245a983c",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "c35f2829e74c3a4bd4df9205d4912392b626108e54ec59247647b388718c88ca",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "89ebb92978798e5eaa8d13a6f1589c1b8d244c4f08715cbb46442347d281ed2b",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "394e93f9a0ab01a529f6cd32f2f777f4ea570d7fa00ec58c94bb6831a9b87c16",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "018105532772a40374e6f217983f82068ff2b97a85d9c0355d119b43a48a8d66",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "539999490322335e4adce47b0457d696f404080f7f47a791f7aab26fd28361aa",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "b9d63d02b22d18e29c3992e23c15e962ddc9f8218b4d2e79660cabbcd3b14321",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "6701ebe585e39829b4b9a41d687ea5142faad917ce4f563c26c83c6d7131dc90",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "7cc35df452929d0f108d6d34120a8420e8d1df59b738ac5763becda23970a07c",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "8ee704d6ab5008173197d8164d5f62e1879993c4961ffaff3d1f838bd27e2d6b",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "747ca0cccd47ce8589dbdc709fe757460268acd117a720655ecee321b1314633",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "9b3794dc41b26256c9a036d471abe6f430cb8d5104eb6e333b2250a5b960d2ef",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "8426b2de33b7f8dc95abdc8be2266bed41ae5e77bc8e158e5829944061713348",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "6b16e8175c107dd6c196a7513cea1010621a0c391e8bc69e170da305732be9a1",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "e51cb92566d19a83ca82c34ba178f016e7fd4ed1001b16765453de4f997734e0",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "f69412ee0bf19250041cc8d2606630ac73fcb50a154978e8b1a1ca4a5083aee9",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "c6d93f4d5c520614dd0c46db6d34b95518da397e8d6aa93666cb0a0f210f7aee",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "7ab7d769f5f8ac06747ed32351cd79e924b19060fda5a0e68787fd124f0fc8a7",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "954fb6ff0848ded78cdae57d38e58e5049529552c1fddad3663184c2a5db0006",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "434760b49bb0494454054361f90138fe2547c9f043dbfea25a889e509b424493",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "6f72fea5682c2f62552d4f3f149749aa093aba6c2f7190a3376a50eb9ade05a0",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "5d6d83090ec4d5de793423c0caf74a331a895f31cd689696666bffcaa8b10600",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "a4900997b5e25f50009e51ccb42d46002ee6502c206ccb3ce464412ec662af81",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "e3710c02958f603398746bfb1f4b31ee98c19bf563de62fd1cc4565f6a649ff1",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "9d8cfdc51b126094daefca80c3c79b95e3611fcd914b6fe25797e9374b710459",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "34848a4388f1971536b5f4c4a55b8489744a9bae919c45db862dae2ecb0e9de4",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "77b52fc8c90b5f5fe6cb75d0751b4925380e116f5eb4f93585c930474409a7a6",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "86df6d9fa2e519663f6b641effb475e10e8eb14b7ad8a4b1450df9c7ab2723fd",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "d9ce1368901a2b541c12d7b84a0a674e84b1fa95f195e72c893ad3003f02e15b",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "168ac0d8ff2269124c2f1b27c9a3e59e57dc53b311416a1b7938483698aee0ad",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
-    },
-    {
-      "fingerprint": "6e41067e9cab9c7b1a05aa4d9b0c9d17065118e29784023050d68f58054966ef",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "e53853764e4887f2020cf45f5da1f90e0122a3d2d3e0dcfcabf1e209178d252a",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
-      "fingerprint": "074817882cde6c850e24fa8bbf5a971122aec9d7190045c5e4e484358b65b60d",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
       "fingerprint": "8907701091c8484cb39c1dd58ccbca4a83e10604016f7dc6d93c7209708dd0cc",
@@ -8926,88 +7906,760 @@
       "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
     },
     {
-      "fingerprint": "e8700b600bac42a07c3778f7600962acd7eac3afece5d7b3dbc57ef767d3ec18",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 1.5.0 SP-11 (REQ-RC-019b): a diagram declaration carries every member. label_overrides, layout_mode and layout become required and lose their defaults, as on_unresolved does in each operation variant; the server no longer fills an omitted member, so the wire form is the canonical form."
-    },
-    {
-      "fingerprint": "51b813e9cc6b9fb2f8a88473ad33e1e92b8034fd6eceb7bdabe2631f85cfefa3",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 1.5.0 SP-11 (REQ-RC-019b): a diagram declaration carries every member. label_overrides, layout_mode and layout become required and lose their defaults, as on_unresolved does in each operation variant; the server no longer fills an omitted member, so the wire form is the canonical form."
-    },
-    {
-      "fingerprint": "28e7f657657ba83d99260819474db336695dd47733a60df1c96044db3a8d6c69",
-      "classification": "breaking",
-      "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 1.5.0 SP-11 (REQ-RC-019b): a diagram declaration carries every member. label_overrides, layout_mode and layout become required and lose their defaults, as on_unresolved does in each operation variant; the server no longer fills an omitted member, so the wire form is the canonical form."
-    },
-    {
       "fingerprint": "5321196b18b3710847d6bae53933a1e2afab961d2c693170275841c963237ce1",
       "classification": "non_behavioral",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R3 WS-23 G-30: the list route's 400 description names both Core list-query refusals."
     },
     {
-      "fingerprint": "c5040532a69c8d4d20cd44484127d578aacb1d2f7123fbff07e18f40b677b3f3",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R3 G-34 (SP-10, Table 6-G1): a diagram declaration holds at most 1,000 label overrides (maxItems)."
-    },
-    {
-      "fingerprint": "d39792240713300a03208d7591c286a6fad96b28a5088d02961bfffb3a697b0b",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R3 G-34 (SP-10, Table 6-G1): a manual layout holds at most 1,000 node positions (maxItems)."
-    },
-    {
-      "fingerprint": "dbcccdc15e9ae6d23b9441fa92506fedee4f0bb98d4ce4df4dd19f17d1657c2c",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R3 G-34 (SP-10, Table 6-G1): a manual layout holds at most 1,000 edge routes (maxItems)."
-    },
-    {
-      "fingerprint": "be8db21b9ef7c913c296cb2ef1f989bfafea347dfcb4745f927d027281461519",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R3 G-34: the 32-waypoint maximum of Table 10-G, which the server already enforced, is declared as maxItems."
-    },
-    {
-      "fingerprint": "f82711076c715f175537c9f8ef51eaa6cd14561fa8030acddfc6a7715bd6f4e2",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R3 SP-4 (REQ-RC-034a): ReportCompositionListItem is cartulary.report_composition_list_item.v1, the resource view without its three draft arrays."
-    },
-    {
       "fingerprint": "97354775f161bd32605708de95d597e14f03484833ad5146a2ecd4665ebe543f",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R3 SP-4 (REQ-RC-034a): list items no longer carry deck_ops, diagram_decls or authored_texts, so a page cannot hold full drafts; a client reads a draft through the resource route. No client of the list route reads those members."
+      "rationale": "Report Composition 2.0.0 (REQ-RC-034a, Table 6-G): ReportCompositionListItem is the deck resource view without its document."
     },
     {
-      "fingerprint": "8cda1783302172800477641a98fe06d36a72fb1ad0213f89c663969f66ce2639",
+      "fingerprint": "3616d67c9b1da3d5919f881a3ff9131abd7af592cc02f97d0ecc9f6c33283ff7",
       "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R4 G-46: diagram_kind declares its closed values, flowchart and sequence, which the server already enforced (Table 10-A)."
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-3 (Core 01 REQ-01-478a): the release list's envelope carries one page of release resources plus meta.paging."
     },
     {
-      "fingerprint": "9e82ece0eb6aefd868e06fd6e242cc832230d0d88eff6734c439e82ba746af0c",
+      "fingerprint": "47e920506535097ee1c23d1c7ed1c0a7c1d6f08c8b8677148f810d119e7c9b37",
       "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R4 G-46: base_draft_version on update is a Table 4-C positive_integer; its maximum, 9007199254740991, which the server already enforced, is declared."
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-3 (Core 01 REQ-01-478a): listIncidentReleases returns a Core cursor page of the incident's releases in every state, newest first, to any current incident member; an unknown or hidden incident is incident_not_found."
     },
     {
-      "fingerprint": "58faf849ee885be7c11a3903dca6f7ada14b4e91664a84acdcbc13e051e3d818",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R4 G-46: base_draft_version on retire and freeze is a Table 4-C positive_integer; its maximum, 9007199254740991, which the server already enforced, is declared."
+      "fingerprint": "25fd548315ffd6f47c98a08e777d51794a0b73272e6ff11282d3fcedac5e45d6",
+      "classification": "security_sensitive",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-3: listIncidentReleases uses the ordinary session-cookie or bearer-session authentication of the release routes."
     },
     {
-      "fingerprint": "7aad1fad412c5cc4567b032bda8e88f7daba6cff31b7d54ba0d5d10d7a0c7513",
+      "fingerprint": "61f38a6508ceaf863cb12bd6ee7de33fadf4ff3a16c29fc275925194d56fede7",
+      "classification": "security_sensitive",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-3: listIncidentReleases is a read and changes no state."
+    },
+    {
+      "fingerprint": "5926ef466cff5157265655735fbc18596b6a657d803261267034e17c0e40cc05",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-3 and SU-14 (Core 01 REQ-01-478b): getReleaseContent streams a release's rendered file (the Slidev PDF or the primary diagram's SVG) as an attachment with nosniff, no-store and a sandbox content security policy, checking size and SHA-256 while it streams; render_failed and invalidated releases, and releases rendered without that file, are release_state_conflict, and a caller who cannot read the release gets release_not_found."
+    },
+    {
+      "fingerprint": "ecbdc9357f4160bef1712c3e2773ad447ab979eae97d19439399503269cfc459",
+      "classification": "security_sensitive",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-3: getReleaseContent uses the ordinary session-cookie or bearer-session authentication of the release routes."
+    },
+    {
+      "fingerprint": "6b8571d8499e40c5cd7691f6fb43efcfb1e4888d77c304e01c8c85c3a4a10896",
+      "classification": "security_sensitive",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-3: getReleaseContent is a read and changes no state."
+    },
+    {
+      "fingerprint": "7762a3e2420e7e9e0c38d0d92ec504124eff3048de67ee2ee454142610d90c72",
+      "classification": "breaking",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-2 (Reporting REQ-RPT-039b): createRelease no longer accepts composition_id; a generated report takes no composition input, and the member is refused as an unknown field."
+    },
+    {
+      "fingerprint": "6e2af7d6713b0d76d605f24ffe4981e67244ecd67c6369756a529f944960270f",
+      "classification": "breaking",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-2 (Reporting REQ-RPT-039b): createRelease no longer accepts composition_sha256; a generated report takes no composition input, and the member is refused as an unknown field."
+    },
+    {
+      "fingerprint": "a4e319e884aeec88b30c3d24eaaf8a92db314dd525b3e9a41d5ae0861a7fd629",
+      "classification": "breaking",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-2 (Reporting REQ-RPT-039b): createRelease no longer accepts composition_version; a generated report takes no composition input, and the member is refused as an unknown field."
+    },
+    {
+      "fingerprint": "4278cb308afd7fbb9a55d78aa76de17b3574a81c70573c6ec62d47b71a5322fd",
+      "classification": "breaking",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-2 (Reporting REQ-RPT-039b): a release resource no longer carries composition_id; a release names no composition."
+    },
+    {
+      "fingerprint": "8eb81cc4f88478f5560f029b23dde23be67f084427ba8514b39edf2ceb1d7db3",
+      "classification": "breaking",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-2 (Reporting REQ-RPT-039b): a release resource no longer carries composition_sha256; a release names no composition."
+    },
+    {
+      "fingerprint": "ddf5d4a5a8018962de7f1789f4636166a05489059c26f4e7be3a0f7b27a01dfc",
+      "classification": "breaking",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-2 (Reporting REQ-RPT-039b): a release resource no longer carries composition_version; a release names no composition."
+    },
+    {
+      "fingerprint": "79f6d6fedac1d4c02328e9e1c1e479052003a891486643bdc9bb9bc40a3576a5",
+      "classification": "breaking",
+      "owner_id": "module.reporting",
+      "rationale": "Report builder SU-2 (Reporting REQ-RPT-039b): the release resource no longer requires composition_id, composition_version and composition_sha256, which it no longer carries."
+    },
+    {
+      "fingerprint": "8f93b0f15485395b374606330137ba341632f3740376f296cd3fa9ae7700e6a0",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "2eb462c2573a331750a05d4cf622b05c9eeca42fcd83956052c105697ae967bd",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "7f32ef1ecb53ce6d33c542f370aeabf6ce598e22aa9fcd39c4bf9353b44c0b7d",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R4 G-46: the preview request's recipient_partition_refs must be empty (the rule after Table 6-F), which the server already enforced; it declares maxItems 0."
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "9f173dc5a257f45435d8b6143029bbcfaaedec4b503758e03d11b9e3edb07d66",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits. Report Composition 2.3.0 adds a block's dimmed and raises its sources to 200."
+    },
+    {
+      "fingerprint": "7a70658f15139a324ee6670a5aa1f1da4dac9e384ca2be0bbedf08a98ea2c58c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "1e0fa837825112d94406aacd27fde0b4d2481e2e8ec860cc4955e657f18f100e",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "21ad8ad015779f88f1b6ec2b60191a034370ebdc009c9d84d21d173664265180",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits. Report Composition 2.3.0 adds a diagram's dimmed_boxes."
+    },
+    {
+      "fingerprint": "db13f2ae586155f3839c69ec1ec44fbd95c0aceb0650152205eb21e4f3fbdcd8",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "df4ad5bcc5edf1578c28a70d985943d1d86022360fa9e2c0c3e95f1e36bc2488",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "dfc275ca8f117e431e41e0097bc84a9783656b308cfe215d8a6ec1fa73fd0b37",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "6e746a6769f160c881ba717460f86da5bbdc641748e4705865e485d6f256bfa1",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "ba3e26c136a44c5f958f1509df93716e2bd9775cb38b785ab67fcbf3b5db6959",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits. Report Composition 2.3.0 adds an image block's file_sha256."
+    },
+    {
+      "fingerprint": "8baab1c7b8efdc7c574a87429f161de9188fc86cdb9ee2bf3e21efb5855e5821",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "b94e9d228d2f8ab644725a23e56cc5f2defca7b8717527ab2bb911aca0192cae",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "5f47f333ed52e62f7203fc667e85e023ddc323baf6c72bc9aa293426e72fc54f",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "bda0c54f0f83090fb8757433ea3a4a86f3df268f170e3cf4ffafc5b130458d21",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "8dfbfa751d6a9c147c5eb353f32ca5e8bccfd75acc8537ec0128960a0c9b010c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "f05916c4717a3d58fae6bc2b4bbcddf8bdaef03f5a6a37baf877938f2a421512",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "c1139afc91017186594e6f1d59f5dbe393d57594eaf41c56e614bcab75d82b10",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "1efb58f3b4b68d69edd06e144b9ad52b28665fbff506364296538bb30a4862cf",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "c2916c4eb67be815a95ed3cbd6f7061ff7ff4d53d62c20535f245ab9b421869e",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "e8f2664f7409e6fb4e7f9802420729579cf70dceb3fdd4016b403381215bf002",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "c4a051fb1c195b643c48208524c2661d7e3b315166b6d69f75a4b6254a658bbb",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "28beb1b06d8d57284b297991d803427e8bdd6a022b2b076e5ad4dcc57c8bf3b4",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+    },
+    {
+      "fingerprint": "2cb4431781005505be809dbba7c059fbdbb2de1c5507c0b8fca7131b08ced102",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "2f2e5c4ca519d874ab74bca05c7695648dcfdf83750f6d5eb59007cbfc7ec462",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-B, BR-3.6): a deck is created from an optional title and an optional full document; the template tuple, snapshot binding and draft arrays leave the request, and only client_txn_id is required."
+    },
+    {
+      "fingerprint": "6dfd218810a583b3116508b651b5cb22cf90a0a0afe15ee7236d078c068d7f13",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-B, BR-3.6): a deck is created from an optional title and an optional full document; the template tuple, snapshot binding and draft arrays leave the request, and only client_txn_id is required."
+    },
+    {
+      "fingerprint": "60f425edd4766abb07f8e5a4a782be2632911f397aa371a3a8be8f48697aa8c0",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-B, BR-3.6): a deck is created from an optional title and an optional full document; the template tuple, snapshot binding and draft arrays leave the request, and only client_txn_id is required."
+    },
+    {
+      "fingerprint": "06e7980a8d31c7afb7390d4ef4308123f037bd0ecaf183014f0fe4c28be9db52",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-B, BR-3.6): a deck is created from an optional title and an optional full document; the template tuple, snapshot binding and draft arrays leave the request, and only client_txn_id is required."
+    },
+    {
+      "fingerprint": "b67c5fa2ff0774d0cba92f19b824f805d01abca7faedde235f14e9c27e2b58ff",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-B, BR-3.6): a deck is created from an optional title and an optional full document; the template tuple, snapshot binding and draft arrays leave the request, and only client_txn_id is required."
+    },
+    {
+      "fingerprint": "161d666bed82fad11bd73a8697e7235ec9ac1b82f32237a1f6e6294905632127",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-B, BR-3.6): a deck is created from an optional title and an optional full document; the template tuple, snapshot binding and draft arrays leave the request, and only client_txn_id is required."
+    },
+    {
+      "fingerprint": "45020b9e678f43cc9589fbddb1558ff7d810ad38948d57f61e42fcf5c3e96157",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-B, BR-3.6): a deck is created from an optional title and an optional full document; the template tuple, snapshot binding and draft arrays leave the request, and only client_txn_id is required."
+    },
+    {
+      "fingerprint": "8ee47b972e5707e70e9a38e6397f0111397c7a250b4566def5aacc9f4ee913b1",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-B, BR-3.6): a deck is created from an optional title and an optional full document; the template tuple, snapshot binding and draft arrays leave the request, and only client_txn_id is required."
+    },
+    {
+      "fingerprint": "c38550cdf4e72231b527cb4c92d3c9812ab96e38849fd50986e881b501a8d1e6",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-B, BR-3.6): a deck is created from an optional title and an optional full document; the template tuple, snapshot binding and draft arrays leave the request, and only client_txn_id is required."
+    },
+    {
+      "fingerprint": "0931f1e4dd33df3609e3822c4ca82aeba7726d746cd4fe0691ade6a80647e22f",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "bc7101fe52b3788ec8ed43bc73bd68eaae2130aa9fde1ddda6160428bc0bd323",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (REQ-RC-034a, Table 6-G): ReportCompositionListItem is the deck resource view without its document."
+    },
+    {
+      "fingerprint": "7b53a751f12b7bfc2bae37a4d24877c49a54f90f3fdf0e8f6677e2f0123850b7",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "ef11f3f559dda54247ed474e0b4e408c765461999b229cefde09fc458ece7099",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "fec9849f91ebe7fe0c11a76281d5b341d65c884d6edb1afd4679834aafba4c03",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "95bb3d882eaaa6121147bdd7c76c36c5d5751b35f25d43e6c6a789bb5c607891",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "54e8e2c51c7fc1f00bf0d1606de226938fb19a2063015b0262d839e2a5d44383",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "e0c72ec4b9cd8e0a226857c0a9bb3ce65ee6689ccd6b129af5d4a72a1ca3c1cb",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "8703c9e64a163d46410c9f137a35c6ef8f3b15e7aed5d7bbf62a48af4c80949b",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "d8e183c392bcaed4e1d694d08bfdefd45066e62b19bb6ee47cfa878b1fab3cbe",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "ba80b058dc464225025210873f19a3ee8f17cf6efc786892bf1370e057530b7a",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "8d6ec5a581db09c15446c54be6442564b6ab53869bb56adb5e9c0f37fc4123de",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "d6fff2efbaa7217ed9f2fbaf5b7a5d19eb1e1642eb9406069b004403f9883e35",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "ff0790c7f7f45d6e2f35ef3c66b3411151f2808277fbd844b7fd599ea26dc48b",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "fdebe54e37c105b4631e28f897835bdb8b95fa0159ec509f355c7f081497098a",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "a4d729897df920b5763c1c057fe0e61d597f972985b08bbf0cbd7f2138072770",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "e74f760d043021e210f0cf258143f2dc42e0e37d92664363cbe4c98535c990db",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "dfc9c6caa1972e1107d5a910ad55bdd224d855b33d4f4c5c5c0b09b78050b7f5",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "8c4de5f3b461451107f1bacbd0976134b662a5687423a73661346f67da941e33",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "68b2f9602aaefd94ff8afe73630e449b83516172f33471b717bb3c46a864fbaf",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "b7a06fcef8bdf943afb5b6e770261dbb6551d1cd8736852974ddc8179cbbe241",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "0334b62924f9de6af64d5aac46063de385cc4c331f217554cb8d17535b4000ad",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, Table 6-G): the resource view is the deck: title, draft_version, document, document_sha256, created_at, updated_at, updated_by_user_id and retired_at. The template, snapshot, version and release-binding members leave the view with the versions they described; draft_version declares its Table 4-C maximum."
+    },
+    {
+      "fingerprint": "9aa8d073345ff0f73519d7e6da561982e7870f93a43615bedacc128e9d0f8218",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (Tables 6-C and 6-D): the save request carries base_draft_version and a title, a document or both; the retire request carries base_draft_version."
+    },
+    {
+      "fingerprint": "1a71957e9124ef5ce864982c70d458e324a4f0c8f83b24b974af430409f0d881",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (Tables 6-C and 6-D): the save request carries base_draft_version and a title, a document or both; the retire request carries base_draft_version."
+    },
+    {
+      "fingerprint": "ff84d4cd6e0abeb071bdd09d0465b2d0f69c2a9c32df3da21971d534524cb5e5",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "fe8752162783be0392dec078c2d533e59845258c9aa0df1301663f8e234328ca",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "67de5bea3cfbcecd8b9d6b378713eb1f987582b7388ab03f0d44530e3f9dd1ba",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the template-bound draft model, its validation issues, frozen versions and previews leave the contract with the routes that carried them; a deck is the §7 document. Migration 00054 deleted every composition, so no stored value depends on them, and no compatibility reader or alias remains."
+    },
+    {
+      "fingerprint": "bee28d8816362b5dc2ac9b8c61f2ce3d3ea7cc00cf3bd87c0a16ca248f36650b",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "ee3ec4e61e46a71e50da1cdaecd6d6f286ebe935ec98171493cf146132ba32da",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "15c5469bff360bafc07e90df123b138335fb9dc202895539e20abe6d17caf4f2",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (REQ-RC-170, REQ-RC-171, Core 01 REQ-01-715): declare the deck body for platform body admission; a body that is not one duplicate-free JSON object answers 400 invalid_request with error.details.code composition_schema_invalid."
+    },
+    {
+      "fingerprint": "bd639b398e8970decc4e3433d42af05c2caafac6c2a70398879804a126174be7",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "b11800696e2e44234df035010c2f330fdafc90558c49a7033280bfe00af134e1",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "0ff4ed1d8a8f032d90eddd4d07edd7b23aa9f84fa1a091cc7432d612979dd0bf",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "5ea41bbcec841d878dc7d0e0aec552398bb742a36feb374ff2a60ecd08092872",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (REQ-RC-042): createReportComposition 409 also declares conflict, answered with error.details.code composition_digest_mismatch when the stored document does not read back as the document admitted."
+    },
+    {
+      "fingerprint": "6950bed054d4fc3cb5dc25e23e61a846af7e29cc5a711230006d3671fcb32760",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "e603759bd3e8f3ac5ff4a125a8344066872489a2e9304bea6703d914f8f74d0b",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, REQ-RC-171): composition_id's not-found answer carries error.details.code composition_not_found, the composition validation code member of every deck error, in place of validation_code."
+    },
+    {
+      "fingerprint": "b7f0724adf767ae77024f2aaaca21d48fde6506f6f222fed93e1874d7538fa62",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (Tables 6-C and 6-D): the save and retire operations take the deck save and retire requests."
+    },
+    {
+      "fingerprint": "7fba316a9208b637e2a089db95d2b812f9518af7789386086406eecba21f20e0",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (REQ-RC-170, REQ-RC-171, Core 01 REQ-01-715): declare the deck body for platform body admission; a body that is not one duplicate-free JSON object answers 400 invalid_request with error.details.code composition_schema_invalid."
+    },
+    {
+      "fingerprint": "e13fc956d07f177c9976e2e01056da956fadc42bce9e9d20325c920506145dfb",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "d8c3054e034d2e414209c7d730e984ad43861d7a4e2a05d9d0a2022b899f17de",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "8b98310852ef117ae6fd81d9aa7b56029fa53ab2d7e8aa6f23c15b332fa62b96",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, REQ-RC-171): composition_id's not-found answer carries error.details.code composition_not_found, the composition validation code member of every deck error, in place of validation_code."
+    },
+    {
+      "fingerprint": "618cf01b018c75c8095a3096cb1788a49843e527120f64e25c65c9ebe343c590",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "97871278698ba5ed146fce3cff3ab3e3cf7eb853f1ec816ba5ce4b2fa89e1dde",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "b55a69672ce2274c5782ecdd8893a8dad38dd2b5eac6ba1d4a17896f062d9ec6",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "b4d569ec3b4a2cd6490e3b1198342121b075f3105546b193976f91e3145f17c1",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6, REQ-RC-171): composition_id's not-found answer carries error.details.code composition_not_found, the composition validation code member of every deck error, in place of validation_code."
+    },
+    {
+      "fingerprint": "76bfb4b5531acb36b2b68683117d0a1294aaa124ccbb4422c2fd5e338767df99",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (Tables 6-C and 6-D): the save and retire operations take the deck save and retire requests."
+    },
+    {
+      "fingerprint": "33a58893475c356293d19307996ab92f4ad92d9bcd049e68107ef70ee166632f",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (REQ-RC-170, REQ-RC-171, Core 01 REQ-01-715): declare the deck body for platform body admission; a body that is not one duplicate-free JSON object answers 400 invalid_request with error.details.code composition_schema_invalid."
+    },
+    {
+      "fingerprint": "634f753e73f30ec275e0acb33c2c084568b0fc760e26b34f7f8e96ed3c5b443d",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "c6268c7656020c283fc3b3ea959adda4479162abd8f2ee3479e35fe1dd29a4fc",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "743af19d208d8f4d50a798cf571103e179520015552e9bf203f2bb17d5d7b2c8",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§6): the route summary and response descriptions describe decks. No wire change."
+    },
+    {
+      "fingerprint": "f7e486dd6b6c5a7580d90bd2a9591cc64409f9842a6868f9e071144cbfc480ec",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, §6, BR-3.10): the versions, validate and preview routes are removed with no alias; a deck is read, saved and retired through its resource route, and its export is a later Report Composition Job."
+    },
+    {
+      "fingerprint": "d5a53412a9413e6989b49f31348b3e0a4c625b48aca7a92a93de34755572ce0b",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the removed versions, validate and preview operations no longer declare a security requirement; the remaining deck routes keep theirs."
+    },
+    {
+      "fingerprint": "4e64623f2e14e63cd155d654956d8c721362abd0736c4c5edde09fa4b6c4b0e8",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, §6, BR-3.10): the versions, validate and preview routes are removed with no alias; a deck is read, saved and retired through its resource route, and its export is a later Report Composition Job."
+    },
+    {
+      "fingerprint": "f8dfbe6b629e21951a0d935cd7eda009b5059a3eeb157b5fb327349ca2284c59",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the removed versions, validate and preview operations no longer declare a security requirement; the remaining deck routes keep theirs."
+    },
+    {
+      "fingerprint": "fca473bbaeaf572456e3e8d692979cf889326e4f93c6c7a2a36b697f80b01670",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, §6, BR-3.10): the versions, validate and preview routes are removed with no alias; a deck is read, saved and retired through its resource route, and its export is a later Report Composition Job."
+    },
+    {
+      "fingerprint": "ceb2bee59cd8997d25dde687102292c37ba872da5c393fd47e522b1eecf94db3",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the removed versions, validate and preview operations no longer declare a security requirement; the remaining deck routes keep theirs."
+    },
+    {
+      "fingerprint": "6b823a9fe243c045e3054777558b063392b6feb03cb968813036de4d35fe80fb",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, §6, BR-3.10): the versions, validate and preview routes are removed with no alias; a deck is read, saved and retired through its resource route, and its export is a later Report Composition Job."
+    },
+    {
+      "fingerprint": "ceca9d3c54c8bb3125705dd58a2ddbfc84199e3f96f3fc2fc4fb60bd73177922",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2, BR-3.10): the removed versions, validate and preview operations no longer declare a security requirement; the remaining deck routes keep theirs."
+    },
+    {
+      "fingerprint": "0b8a7e0bba5a2ebdbbf319220f4844ab04f5fbb8d4af25942e4f81d6b2d82a15",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export request, delete body, export view and its envelopes are new."
+    },
+    {
+      "fingerprint": "44166dc74b42c2b6dd551b035c9f287e02b21e2b19de2c543c0219e535d7370b",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export request, delete body, export view and its envelopes are new."
+    },
+    {
+      "fingerprint": "df6067965c8eeb53081b17c4552e0747d9c69efad931e131fd624668e9ad79e5",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export request, delete body, export view and its envelopes are new."
+    },
+    {
+      "fingerprint": "b4cdd47ef904d0d7db6526b3557e18bf4eb54364a3d0ca04e108c813f827a661",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export request, delete body, export view and its envelopes are new."
+    },
+    {
+      "fingerprint": "dadc9fbc1ae7f13e59687192851439c243dba19298bfb0263b382761120b037c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export request, delete body, export view and its envelopes are new."
+    },
+    {
+      "fingerprint": "57fda3690a479ab8f5d2759eb4eead2bec6ece2ccf738e6e2bc5741bd0c3529a",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export routes start, list, read, download and delete a deck's PDF exports; the list takes the Core cursor paging members."
+    },
+    {
+      "fingerprint": "d8a9f769bd32830131c742ae2874baaee90444c910ae7f14bad42f99e2b63a7e",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the new export routes require the session security of the other deck routes."
+    },
+    {
+      "fingerprint": "8b6f3b11aa245d6b0b267f1a706282789b159e86e901e14c94eec90303302c4d",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the export start and delete routes change state; the export reads do not."
+    },
+    {
+      "fingerprint": "c084e68d206263dff5926a2c1ea66161ffaea6b864a77201e43adf3bfbaa1e33",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the new export routes require the session security of the other deck routes."
+    },
+    {
+      "fingerprint": "c7f35a72eb23e202c595cf6ce3839ae692d98f27b75f0a507b96e3706195795e",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the export start and delete routes change state; the export reads do not."
+    },
+    {
+      "fingerprint": "d349138707c73f6c477d93a247e36cc95a26250e553918d1bceb47247e8ba115",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export routes start, list, read, download and delete a deck's PDF exports."
+    },
+    {
+      "fingerprint": "9fb4e5b226e1da597c3de6eb93f0b2e9883f4b4e651e7e6eb83cc67c55964a55",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the new export routes require the session security of the other deck routes."
+    },
+    {
+      "fingerprint": "876fe3fa8f4db9b15a0c9d8955fdf289f1697d1b8c671609e4c3e3d89f497ed3",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the export start and delete routes change state; the export reads do not."
+    },
+    {
+      "fingerprint": "df2d4799c2a25f3faa0a29529885cb82915a3532ba7b505cf0efc027d1a782aa",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the new export routes require the session security of the other deck routes."
+    },
+    {
+      "fingerprint": "42497f4f2429d30beccdd28419e79c248cfeba499938f7a759d74d88455b6c89",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the export start and delete routes change state; the export reads do not."
+    },
+    {
+      "fingerprint": "fc5f3dbfa6b0f652cdf9b7272cba8be10bac305f77dcc08f718b620febcb56e1",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export routes start, list, read, download and delete a deck's PDF exports."
+    },
+    {
+      "fingerprint": "eb4486e94a17a2ab99e861b36e8b49539b383dd8207405d842c1f6e28aa0b0e0",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the new export routes require the session security of the other deck routes."
+    },
+    {
+      "fingerprint": "0362e070e6b09e50cfa2ba8807e7458687636d3d9dca72166f0a1a8ca4d04e1f",
+      "classification": "security_sensitive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the export start and delete routes change state; the export reads do not."
     }
   ]
 }

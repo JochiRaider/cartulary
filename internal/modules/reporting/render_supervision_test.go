@@ -10,7 +10,7 @@ import (
 )
 
 func TestReportingWorkerInterruptsActiveRenderer(t *testing.T) {
-	for _, kind := range []string{reportingJobKindSnapshotCreate, reportingJobKindReleaseCreate, reportingJobKindCompositionPreview} {
+	for _, kind := range []string{reportingJobKindSnapshotCreate, reportingJobKindReleaseCreate} {
 		t.Run(kind+" preparation drains before cancellation", func(t *testing.T) {
 			started, drained := make(chan struct{}), make(chan struct{})
 			ticks := make(chan time.Time)
@@ -54,7 +54,7 @@ func TestReportingWorkerInterruptsActiveRenderer(t *testing.T) {
 			default:
 				t.Fatal("terminal transition preceded preparation drain")
 			}
-			if manager.status != jobs.StatusCanceled || store.completeSnapshotCalls != 0 || store.completeReleaseCalls != 0 || store.completePreviewCalls != 0 {
+			if manager.status != jobs.StatusCanceled || store.completeSnapshotCalls != 0 || store.completeReleaseCalls != 0 {
 				t.Fatal("preparation cancellation published output")
 			}
 		})

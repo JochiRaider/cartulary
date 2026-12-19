@@ -14,7 +14,6 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
-	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -23,15 +22,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
-// TestReportCompositionRouteAdmissionOrder_Integration drives the nine
-// composition operations through central admission. Authentication and CSRF
-// precede path parameters; a malformed incident_id, composition_id or
-// composition_version receives the parameter's declared not-found response,
-// which for a composition carries its validation_code and is identical to the
-// response for a missing resource; an encoded slash stays inside its segment;
-// undeclared methods and HEAD are enveloped 405s. Visibility precedes the
-// role gate, and both precede query and body validation. No rejected request
-// commits an effect.
+// TestReportCompositionRouteAdmissionOrder_Integration drives the five deck
+// operations through central admission. Authentication and CSRF precede path
+// parameters; a malformed incident_id or composition_id receives the
+// parameter's declared not-found response, which for a deck carries its
+// validation code and is identical to the response for a missing deck; an
+// encoded slash stays inside its segment; undeclared methods and HEAD are
+// enveloped 405s, and the routes of the retired model are unknown routes
+// (BR-3.10). Visibility precedes the role gate, and both precede query and
+// body validation. No rejected request commits an effect.
 func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "composition-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
@@ -86,42 +85,28 @@ func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 
 	collection := "/api/v1/incidents/" + incidentID + "/report-compositions"
 	created := httptestx.RequireSuccessData(t, send(t, http.MethodPost, collection, admin, map[string]any{
-		"client_txn_id": "txn-composition-admission-order-create", "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
+		"client_txn_id": "txn-composition-admission-order-create", "title": "Admission order",
 	}), http.StatusCreated)
 	compositionID := created["composition_id"].(string)
-	httptestx.RequireSuccessData(t, send(t, http.MethodPost, collection+"/"+compositionID+"/versions", admin, map[string]any{
-		"client_txn_id": "txn-composition-admission-order-freeze", "base_draft_version": 1,
-	}), http.StatusCreated)
-	httptestx.RequireSuccessData(t, send(t, http.MethodGet, "/api/v1/incidents/"+strings.ToUpper(incidentID)+"/report-compositions/"+strings.ToUpper(compositionID)+"/versions/v1", viewerLogin, nil), http.StatusOK)
+	// Path identifiers are admitted in either case.
+	httptestx.RequireSuccessData(t, send(t, http.MethodGet, "/api/v1/incidents/"+strings.ToUpper(incidentID)+"/report-compositions/"+strings.ToUpper(compositionID), viewerLogin, nil), http.StatusOK)
 
 	incidentNotFound := map[string]any{}
-	compositionNotFound := map[string]any{"validation_code": "composition_not_found"}
-	versionNotFound := map[string]any{"validation_code": "composition_version_not_found"}
-	draftVersion := map[string]any{"client_txn_id": "txn-composition-admission-order-missing", "base_draft_version": 1}
-	preview := map[string]any{
-		"client_txn_id": "txn-composition-admission-order-preview", "source_kind": "draft", "snapshot_id": uuid.NewString(),
-		"derivation_version": reporting.DerivationVersion, "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
-		"redaction_profile_id": "cartulary.redaction.internal", "redaction_profile_version": "5", "redaction_profile_sha256": strings.Repeat("a", 64),
-		"render_environment_profile_id": "cartulary.reporting.local.v1", "output_kind": reporting.OutputKindSlidev, "output_options": map[string]any{},
-		"recipient_partition_refs": []any{}, "graph_projection_refs": []any{},
-	}
-	// Each composition-addressed operation with a body its handler accepts up
-	// to the composition lookup, so a missing composition is classified as
-	// such.
+	compositionNotFound := map[string]any{"code": "composition_not_found"}
+	saveBody := map[string]any{"client_txn_id": "txn-composition-admission-order-missing", "base_draft_version": 1, "title": "Missing"}
+	retireBody := map[string]any{"client_txn_id": "txn-composition-admission-order-missing-retire", "base_draft_version": 1}
+	// Each deck-addressed operation with a body its handler accepts up to
+	// the deck lookup, so a missing deck is classified as such.
 	type route struct {
-		name, method, suffix string
-		csrf                 bool
-		body                 any
-		notFound             map[string]any
+		name, method string
+		csrf         bool
+		body         any
+		notFound     map[string]any
 	}
 	compositionRoutes := []route{
 		{name: "getReportComposition", method: http.MethodGet, notFound: compositionNotFound},
-		{name: "updateReportCompositionDraft", method: http.MethodPatch, csrf: true, body: draftVersion, notFound: compositionNotFound},
-		{name: "retireReportComposition", method: http.MethodDelete, csrf: true, body: draftVersion, notFound: compositionNotFound},
-		{name: "freezeReportCompositionVersion", method: http.MethodPost, suffix: "/versions", csrf: true, body: draftVersion, notFound: compositionNotFound},
-		{name: "getReportCompositionVersion", method: http.MethodGet, suffix: "/versions/v1", notFound: compositionNotFound},
-		{name: "validateReportComposition", method: http.MethodPost, suffix: "/validate", body: map[string]any{}, notFound: compositionNotFound},
-		{name: "previewReportComposition", method: http.MethodPost, suffix: "/preview", csrf: true, body: preview, notFound: compositionNotFound},
+		{name: "updateReportCompositionDraft", method: http.MethodPatch, csrf: true, body: saveBody, notFound: compositionNotFound},
+		{name: "retireReportComposition", method: http.MethodDelete, csrf: true, body: retireBody, notFound: compositionNotFound},
 	}
 	collectionRoutes := []route{
 		{name: "listReportCompositions", method: http.MethodGet},
@@ -132,8 +117,6 @@ func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 		var state string
 		if err := harness.DB.QueryRow(`SELECT jsonb_build_object(
  'resources',(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY composition_id),'[]') FROM report_compositions r),
- 'versions',(SELECT count(*) FROM report_composition_versions),
- 'previews',(SELECT count(*) FROM report_composition_preview_attempts),
  'jobs',(SELECT count(*) FROM jobs),
  'receipts',(SELECT count(*) FROM route_idempotency)
  )::text`).Scan(&state); err != nil {
@@ -146,10 +129,10 @@ func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 	t.Run("authentication and CSRF precede path parameters", func(t *testing.T) {
 		malformedIncident := "/api/v1/incidents/not-an-incident-id/report-compositions"
 		paths := func(r route) []string {
-			if r.suffix == "" && (r.name == "listReportCompositions" || r.name == "createReportComposition") {
+			if r.name == "listReportCompositions" || r.name == "createReportComposition" {
 				return []string{malformedIncident}
 			}
-			return []string{malformedIncident + "/" + compositionID + r.suffix, collection + "/not-a-composition-id" + r.suffix}
+			return []string{malformedIncident + "/" + compositionID, collection + "/not-a-composition-id"}
 		}
 		for _, r := range append(append([]route{}, collectionRoutes...), compositionRoutes...) {
 			for _, path := range paths(r) {
@@ -160,7 +143,6 @@ func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 				}
 			}
 		}
-		httptestx.RequireErrorEnvelope(t, httptestx.DoJSON(t, client, http.MethodGet, base+collection+"/"+compositionID+"/versions/not-a-version", nil), http.StatusUnauthorized, "session_required")
 	})
 	t.Run("a malformed identifier is a missing resource", func(t *testing.T) {
 		missingIncident := "/api/v1/incidents/" + uuid.NewString() + "/report-compositions"
@@ -171,27 +153,21 @@ func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 				requireAlike(t, send(t, r.method, malformedIncident, admin, r.body), send(t, r.method, missingIncident, admin, r.body), http.StatusNotFound, "incident_not_found", incidentNotFound)
 			}
 			for _, r := range compositionRoutes {
-				requireAlike(t, send(t, r.method, malformedIncident+"/"+compositionID+r.suffix, admin, r.body), send(t, r.method, missingIncident+"/"+compositionID+r.suffix, admin, r.body), http.StatusNotFound, "incident_not_found", incidentNotFound)
-				requireAlike(t, send(t, r.method, collection+"/"+malformed+r.suffix, admin, r.body), send(t, r.method, missingComposition+r.suffix, admin, r.body), http.StatusNotFound, "not_found", r.notFound)
+				requireAlike(t, send(t, r.method, malformedIncident+"/"+compositionID, admin, r.body), send(t, r.method, missingIncident+"/"+compositionID, admin, r.body), http.StatusNotFound, "incident_not_found", incidentNotFound)
+				requireAlike(t, send(t, r.method, collection+"/"+malformed, admin, r.body), send(t, r.method, missingComposition, admin, r.body), http.StatusNotFound, "not_found", r.notFound)
 			}
-		}
-		// A malformed version, and one past the representable range, are the
-		// missing version.
-		for _, malformed := range []string{"1", "v0", "V1", "vx", "v01", "v99999999999999999999"} {
-			requireAlike(t, send(t, http.MethodGet, collection+"/"+compositionID+"/versions/"+malformed, admin, nil), send(t, http.MethodGet, collection+"/"+compositionID+"/versions/v99", admin, nil), http.StatusNotFound, "not_found", versionNotFound)
 		}
 	})
 	t.Run("an encoded slash stays inside the identifier", func(t *testing.T) {
 		missingComposition := collection + "/" + uuid.NewString()
 		requireAlike(t, send(t, http.MethodGet, collection+"/"+compositionID+"%2Fversions", admin, nil), send(t, http.MethodGet, missingComposition, admin, nil), http.StatusNotFound, "not_found", compositionNotFound)
-		requireAlike(t, send(t, http.MethodPost, collection+"/"+compositionID+"%2Fx/validate", admin, map[string]any{}), send(t, http.MethodPost, missingComposition+"/validate", admin, map[string]any{}), http.StatusNotFound, "not_found", compositionNotFound)
+		requireAlike(t, send(t, http.MethodPatch, collection+"/"+compositionID+"%2Fx", admin, saveBody), send(t, http.MethodPatch, missingComposition, admin, saveBody), http.StatusNotFound, "not_found", compositionNotFound)
 		requireAlike(t, send(t, http.MethodGet, "/api/v1/incidents/"+incidentID+"%2Fx/report-compositions", admin, nil), send(t, http.MethodGet, "/api/v1/incidents/"+uuid.NewString()+"/report-compositions", admin, nil), http.StatusNotFound, "incident_not_found", incidentNotFound)
-		requireAlike(t, send(t, http.MethodGet, collection+"/"+compositionID+"/versions/v1%2Fx", admin, nil), send(t, http.MethodGet, collection+"/"+compositionID+"/versions/v99", admin, nil), http.StatusNotFound, "not_found", versionNotFound)
-		// POST on the resource template: the encoded slash never selects freeze.
-		requireMethodNotAllowed(t, send(t, http.MethodPost, collection+"/"+compositionID+"%2Fversions", admin, draftVersion), http.MethodDelete, http.MethodGet, http.MethodPatch)
+		// POST on the resource template is not a route of the family.
+		requireMethodNotAllowed(t, send(t, http.MethodPost, collection+"/"+compositionID+"%2Fversions", admin, saveBody), http.MethodDelete, http.MethodGet, http.MethodPatch)
 	})
 	t.Run("route resolution rejections are enveloped", func(t *testing.T) {
-		for path, allow := range map[string]string{collection: "GET, POST", collection + "/" + compositionID: "DELETE, GET, PATCH", collection + "/" + compositionID + "/versions/v1": "GET"} {
+		for path, allow := range map[string]string{collection: "GET, POST", collection + "/" + compositionID: "DELETE, GET, PATCH"} {
 			head := httptestx.DoJSON(t, client, http.MethodHead, base+path, nil, httptestx.WithCookies(admin.Session))
 			body, err := io.ReadAll(head.Body)
 			_ = head.Body.Close()
@@ -200,10 +176,14 @@ func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 			}
 		}
 		requireMethodNotAllowed(t, send(t, http.MethodPut, collection, admin, map[string]any{}), http.MethodGet, http.MethodPost)
-		requireMethodNotAllowed(t, send(t, http.MethodGet, collection+"/"+compositionID+"/versions", admin, nil), http.MethodPost)
-		requireMethodNotAllowed(t, send(t, http.MethodGet, collection+"/"+compositionID+"/validate", admin, nil), http.MethodPost)
-		requireMethodNotAllowed(t, send(t, http.MethodGet, collection+"/"+compositionID+"/preview", admin, nil), http.MethodPost)
 		requireError(t, send(t, http.MethodGet, collection+"/"+compositionID+"/unknown", admin, nil), http.StatusNotFound, "route_not_found", map[string]any{})
+		// BR-3.10: the routes of the retired model have no alias.
+		for _, retired := range []struct{ method, suffix string }{
+			{http.MethodPost, "/versions"}, {http.MethodGet, "/versions"}, {http.MethodGet, "/versions/v1"},
+			{http.MethodPost, "/validate"}, {http.MethodPost, "/preview"},
+		} {
+			requireError(t, send(t, retired.method, collection+"/"+compositionID+retired.suffix, admin, saveBody), http.StatusNotFound, "route_not_found", map[string]any{})
+		}
 	})
 	t.Run("visibility precedes the role gate and query and body validation", func(t *testing.T) {
 		missingIncident := "/api/v1/incidents/" + uuid.NewString() + "/report-compositions"
@@ -215,23 +195,25 @@ func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 			if r.method == http.MethodGet {
 				body = nil
 			}
-			requireAlike(t, send(t, r.method, collection+"/"+compositionID+r.suffix+"?limit=1", outsiderLogin, body), send(t, r.method, missingIncident+"/"+compositionID+r.suffix+"?limit=1", outsiderLogin, body), http.StatusNotFound, "incident_not_found", incidentNotFound)
+			requireAlike(t, send(t, r.method, collection+"/"+compositionID+"?limit=1", outsiderLogin, body), send(t, r.method, missingIncident+"/"+compositionID+"?limit=1", outsiderLogin, body), http.StatusNotFound, "incident_not_found", incidentNotFound)
 		}
 		// A visible viewer is denied the editor routes before the body is
 		// validated.
 		httptestx.RequireErrorEnvelope(t, send(t, http.MethodPost, collection, viewerLogin, []any{1}), http.StatusForbidden, "authorization_denied")
 		for _, r := range compositionRoutes {
-			if r.csrf && r.name != "previewReportComposition" {
-				httptestx.RequireErrorEnvelope(t, send(t, r.method, collection+"/"+compositionID+r.suffix, viewerLogin, []any{1}), http.StatusForbidden, "authorization_denied")
+			if r.csrf {
+				httptestx.RequireErrorEnvelope(t, send(t, r.method, collection+"/"+compositionID, viewerLogin, []any{1}), http.StatusForbidden, "authorization_denied")
 			}
 		}
 		// A permitted caller then meets the query and body validation.
 		// Core 01 REQ-01-583: an unknown list member is a list-query error.
 		httptestx.RequireErrorEnvelope(t, send(t, http.MethodGet, collection+"?unknown=1", viewerLogin, nil), http.StatusBadRequest, "invalid_list_query")
 		httptestx.RequireErrorEnvelope(t, send(t, http.MethodGet, collection+"/"+compositionID+"?limit=1", viewerLogin, nil), http.StatusBadRequest, "invalid_pagination_request")
-		httptestx.RequireErrorEnvelope(t, send(t, http.MethodGet, collection+"/"+compositionID+"/versions/v1?limit=1", viewerLogin, nil), http.StatusBadRequest, "invalid_pagination_request")
-		httptestx.RequireErrorEnvelope(t, send(t, http.MethodPost, collection+"/"+compositionID+"/validate", viewerLogin, []any{1}), http.StatusBadRequest, "invalid_request")
-		httptestx.RequireErrorEnvelope(t, send(t, http.MethodPost, collection, admin, []any{1}), http.StatusBadRequest, "invalid_request")
+		// A body that is not one object is the request's defect, with the
+		// deck code the body admission declares.
+		schemaInvalid := map[string]any{"code": "composition_schema_invalid"}
+		requireError(t, send(t, http.MethodPost, collection, admin, []any{1}), http.StatusBadRequest, "invalid_request", schemaInvalid)
+		requireError(t, send(t, http.MethodPatch, collection+"/"+compositionID, admin, []any{1}), http.StatusBadRequest, "invalid_request", schemaInvalid)
 	})
 	if after := effects(t); after != before {
 		t.Fatalf("rejected composition admission requests committed an effect:\nbefore=%s\nafter=%s", before, after)

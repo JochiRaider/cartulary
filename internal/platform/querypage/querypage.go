@@ -32,6 +32,73 @@ type Result struct {
 type Field struct {
 	Expression sqlshape.Fragment
 	Cast       sqlshape.Fragment
+	Key        func(sqlshape.Fragment) sqlshape.Fragment
+}
+
+func (f Field) key(value sqlshape.Fragment) sqlshape.Fragment {
+	if f.Key != nil {
+		return f.Key(value)
+	}
+	return value
+}
+
+// ViewField projects the ordering declared by the schema. Keys accept both
+// database columns and cursor display values, preserving NULL on both sides.
+func ViewField(schemaID, name string, expression, cast sqlshape.Fragment) Field {
+	f := Field{Expression: expression, Cast: cast}
+	if name == "record_id" {
+		return f
+	}
+	contract, ok := viewschema.LookupField(schemaID, name)
+	if !ok {
+		return f
+	}
+	switch contract.ReadKind {
+	case "text":
+		f.Key = func(value sqlshape.Fragment) sqlshape.Fragment {
+			return FoldSQL(sqlshape.Format("(%s)::text", value))
+		}
+	case "enum":
+		f.Key = func(value sqlshape.Fragment) sqlshape.Fragment {
+			var builder sqlshape.Builder
+			builder.Write(sqlshape.Format("CASE (%s)::text", value))
+			for i, token := range contract.EnumValues {
+				builder.Write(sqlshape.Format("WHEN %s THEN %s", sqlshape.Quote(token), sqlshape.Number(i)))
+			}
+			builder.Write(sqlshape.Literal("END"))
+			return builder.Fragment()
+		}
+	}
+	return f
+}
+
+// AppendWindow uses one comparator for ORDER BY, continuation and Locate.
+func AppendWindow(builder *sqlshape.Builder, args *[]any, order []viewschema.SortEntry, fields map[string]Field, window Window) error {
+	if err := appendKeyset(builder, args, order, fields, window.Position, window.Before); err != nil {
+		return err
+	}
+	builder.Write(sqlshape.Literal(" ORDER BY "))
+	for i, entry := range order {
+		field, ok := fields[entry.FieldKey]
+		if !ok {
+			return fmt.Errorf("query sort field %q not mapped", entry.FieldKey)
+		}
+		if i > 0 {
+			builder.Write(sqlshape.Literal(", "))
+		}
+		builder.Write(field.key(field.Expression))
+		if (entry.Direction == "desc") != window.Before {
+			builder.Write(sqlshape.Literal(" DESC"))
+		} else {
+			builder.Write(sqlshape.Literal(" ASC"))
+		}
+		if window.Before {
+			builder.Write(sqlshape.Literal(" NULLS FIRST"))
+		} else {
+			builder.Write(sqlshape.Literal(" NULLS LAST"))
+		}
+	}
+	return AppendLimit(builder, args, window.Limit)
 }
 
 func Finish(rows []map[string]any, limit int) Result {
@@ -56,6 +123,7 @@ func appendKeyset(builder *sqlshape.Builder, args *[]any, sort []viewschema.Sort
 		return nil
 	}
 	values := make([]any, len(sort))
+	expressions := make([]sqlshape.Fragment, len(sort))
 	placeholders := make([]sqlshape.Fragment, len(sort))
 	for index, entry := range sort {
 		field, ok := fields[entry.FieldKey]
@@ -76,6 +144,8 @@ func appendKeyset(builder *sqlshape.Builder, args *[]any, sort []viewschema.Sort
 		if !field.Cast.Empty() {
 			placeholders[index] = sqlshape.Concat(placeholders[index], sqlshape.Literal("::"), field.Cast)
 		}
+		expressions[index] = field.key(field.Expression)
+		placeholders[index] = field.key(placeholders[index])
 	}
 
 	builder.Write(sqlshape.Literal("\n   AND ("))
@@ -92,14 +162,14 @@ func appendKeyset(builder *sqlshape.Builder, args *[]any, sort []viewschema.Sort
 			if previous > 0 {
 				builder.Write(sqlshape.Literal(" AND "))
 			}
-			builder.Write(fields[sort[previous].FieldKey].Expression)
+			builder.Write(expressions[previous])
 			builder.Write(sqlshape.Literal(" IS NOT DISTINCT FROM "))
 			builder.Write(placeholders[previous])
 		}
 		if index > 0 {
 			builder.Write(sqlshape.Literal(" AND "))
 		}
-		expr := fields[entry.FieldKey].Expression
+		expr := expressions[index]
 		builder.Write(sqlshape.Literal("("))
 		builder.Write(expr)
 		if values[index] == nil {

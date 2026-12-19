@@ -84,13 +84,13 @@ func buildTokenArtifacts(model ExportModel, tokens map[string]redactionDisplayTo
 	}
 	sort.Strings(ids)
 	manifest := RedactionTokenManifest{
-		RenderIdentity: model.RenderIdentity.copy(), SnapshotID: model.SnapshotID,
+		RenderIdentity: model.RenderIdentity, SnapshotID: model.SnapshotID,
 		CreatedAt: model.RenderAdmittedAt, SchemaID: RedactionTokenManifestSchemaID,
 		ProfileSHA256: profileSHA, RedactionManifestSHA256: manifestSHA,
 		Entries: make([]RedactionTokenManifestEntry, 0, len(ids)),
 	}
 	reveal := RedactionRevealMap{
-		RenderIdentity: model.RenderIdentity.copy(), SnapshotID: model.SnapshotID,
+		RenderIdentity: model.RenderIdentity, SnapshotID: model.SnapshotID,
 		CreatedAt: model.RenderAdmittedAt, SchemaID: RedactionRevealMapSchemaID,
 		ProfileSHA256: profileSHA, Entries: make([]RedactionRevealMapEntry, 0, len(ids)),
 	}

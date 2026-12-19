@@ -25,6 +25,7 @@ func checkCurrentPublicResources(t *testing.T) {
 		{Kind: "network_flow_table", ID: table, Route: "/api/v1/incidents/" + incident + "/network-flow/tables/" + table},
 		{Kind: "network_flow_graph_view", ID: graph, Route: "/api/v1/incidents/" + incident + "/network-flow/graph-views/" + graph},
 		{Kind: "reference_pack_version", ID: pack, Route: pack},
+		{Kind: "composition_export", ID: id, Route: "/api/v1/incidents/" + incident + "/report-compositions/" + incident + "/exports/" + id},
 	}
 	definition := func(kind string) jobs.Definition {
 		return jobs.Definition{JobKind: "test_profile.run_v1", ProgressUnitID: "test_profile.run.attempt.v1", HandlerName: "test_profile.worker_v1", Terminal: jobcontract.TerminalContract{SchemaID: jobcontract.TerminalSuccessSchema, SuccessCodes: []string{"done"}, Resources: []jobcontract.ResourceContract{{Kind: kind, SchemaID: jobcontract.ResourceIDSchema, MinRefs: 1, MaxRefs: 1}}}, Extension: &jobs.ExtensionPolicy{
@@ -56,6 +57,10 @@ func checkCurrentPublicResources(t *testing.T) {
 		{Kind: "reference_pack_version", ID: "/api/v1/reference-packs/BAD/one", Route: "/api/v1/reference-packs/BAD/one"},
 		{Kind: "reference_pack_version", ID: pack, Route: pack + strings.Repeat("/", 8192)},
 		{Kind: "network_flow_graph_view", ID: graph, Route: "/api/v1/incidents/" + incident + "/network-flow/graph-views/" + graph + strings.Repeat("/", 8192)},
+		{Kind: "composition_export", ID: id, Route: "/api/v1/incidents/" + incident + "/report-compositions/" + incident + "/exports/" + incident},
+		{Kind: "composition_export", ID: id, Route: "/api/v1/incidents/" + incident + "/report-compositions/not-an-id/exports/" + id},
+		{Kind: "composition_export", ID: id, Route: "/api/v1/incidents/" + incident + "/exports/" + id},
+		{Kind: "composition_export", ID: graph, Route: "/api/v1/incidents/" + incident + "/report-compositions/" + incident + "/exports/" + graph},
 	}
 	for _, suffix := range []string{"?download=true", "#fragment", "/", "/..", "%2f", "\x00"} {
 		ref := valid[0]

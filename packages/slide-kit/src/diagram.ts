@@ -1,0 +1,340 @@
+// Drawing one diagram block in a browser page (Report Composition §9): the
+// checks of §9.1, Mermaid's drawing with the deck profile and the placed
+// layout, and conversion to passive SVG with the deck list (§9.4). Runs in
+// the page that shows the slide, so text is measured with the page's fonts.
+// The host supplies the pinned Mermaid; the kit imports nothing at run time.
+
+import {
+  allowedDiagramType,
+  checkDiagramKeywords,
+  checkDiagramModel,
+  checkDiagramPreamble,
+  type DiagramFault,
+  type DiagramType,
+} from "./diagram-checks.ts";
+import { type FlowchartPlaces, flowchartPlaces } from "./diagram-places.ts";
+import type { DiagramBody, Position } from "./document.ts";
+import { misreadLine } from "./flowchart-model.ts";
+import { type MermaidLayoutParts, placedLayoutLoader } from "./layout.ts";
+import { deckMermaidProfile, placedLayoutName } from "./mermaid-profile.ts";
+import { deckSVGList, materializePassiveSVG } from "./passive-svg.ts";
+
+const svgNamespace = "http://www.w3.org/2000/svg";
+
+// The parts of Mermaid's default export the kit uses.
+export interface MermaidEngine {
+  initialize(config: unknown): void;
+  detectType(text: string, config?: unknown): string;
+  registerLayoutLoaders(loaders: unknown[]): void;
+  render(id: string, text: string): Promise<{ svg: string }>;
+  mermaidAPI: {
+    getDiagramFromText(text: string): Promise<{ type: string; db: unknown }>;
+  };
+}
+
+export interface DiagramDrawing {
+  readonly ok: true;
+  readonly type: DiagramType;
+  // svgs[k] is the drawing with the first k reveals applied; the last shows
+  // everything. Other types and flowcharts without reveals have one.
+  readonly svgs: readonly string[];
+  // revealSteps[k - 1] is the step on which svgs[k] starts to show.
+  readonly revealSteps: readonly number[];
+  // Where a flowchart's boxes, groups and arrows were drawn, when the host
+  // asked for them; null otherwise and for other types.
+  readonly places: FlowchartPlaces | null;
+  // With places, the first line the flowchart reader cannot read or reads
+  // otherwise than Mermaid did (`misreadLine`), or null when it reads every
+  // line as Mermaid does; null without places.
+  readonly misreadLine: number | null;
+}
+export type DiagramResult =
+  | DiagramDrawing
+  | { readonly ok: false; readonly fault: DiagramFault };
+
+// The ID a diagram block is drawn under, the same in every host, so two
+// drawings of one block are the same (REQ-RC-113).
+export const diagramRenderID = (blockID: string) => `cartulary-${blockID}`;
+
+export interface DiagramDrawOptions {
+  // Return where a flowchart's parts were drawn (the builder's drawing
+  // editor); an export does not ask.
+  readonly places?: boolean;
+}
+
+export interface DiagramDrawer {
+  draw(
+    body: DiagramBody,
+    renderID: string,
+    options?: DiagramDrawOptions,
+  ): Promise<DiagramResult>;
+}
+
+const fault = (reason: DiagramFault["reason"]): DiagramResult => ({
+  ok: false,
+  fault: { reason, construct: null },
+});
+
+// One drawer per page: it registers the placed layout once and draws one
+// diagram at a time, because Mermaid's configuration is global.
+export function createDiagramDrawer(
+  document: Document,
+  mermaid: MermaidEngine,
+  layoutParts: MermaidLayoutParts,
+): DiagramDrawer {
+  let positions: readonly Position[] = [];
+  mermaid.registerLayoutLoaders([
+    placedLayoutLoader(placedLayoutName, layoutParts, () => positions),
+  ]);
+  let queue: Promise<unknown> = Promise.resolve();
+  const drawOne = async (
+    body: DiagramBody,
+    renderID: string,
+    options: DiagramDrawOptions,
+  ): Promise<DiagramResult> => {
+    const preamble = checkDiagramPreamble(body.mermaid);
+    if (preamble) return { ok: false, fault: preamble };
+    mermaid.initialize(deckMermaidProfile());
+    let detected: string;
+    try {
+      detected = mermaid.detectType(body.mermaid, deckMermaidProfile());
+    } catch {
+      return fault("diagram_type_unsupported");
+    }
+    const type = allowedDiagramType(detected);
+    if (!type) return fault("diagram_type_unsupported");
+    const keywords = checkDiagramKeywords(body.mermaid, type);
+    if (keywords) return { ok: false, fault: keywords };
+    const placed = type === "flowchart" && body.positions.length > 0;
+    mermaid.initialize(deckMermaidProfile({ placed }));
+    let parsed: { type: string; db: unknown };
+    try {
+      parsed = await mermaid.mermaidAPI.getDiagramFromText(body.mermaid);
+    } catch {
+      return fault("diagram_unparsable");
+    }
+    const model = checkDiagramModel(type, parsed.db);
+    if (model) return { ok: false, fault: model };
+    let svg: string;
+    positions = placed ? body.positions : [];
+    try {
+      svg = (await mermaid.render(renderID, body.mermaid)).svg;
+    } catch {
+      return fault("diagram_layout_failed");
+    } finally {
+      positions = [];
+    }
+    const scratch = document.createElement("div");
+    scratch.id = `${renderID}-passive`;
+    scratch.setAttribute(
+      "style",
+      "position: absolute; left: -100000px; top: 0; visibility: visible;",
+    );
+    document.body.appendChild(scratch);
+    try {
+      scratch.innerHTML = svg;
+      const root = scratch.firstElementChild;
+      if (!(root instanceof SVGSVGElement))
+        return fault("diagram_conversion_refused");
+      // A Gantt chart marks the day it is drawn on. Two drawings of the same
+      // text must be the same (REQ-RC-113), so the mark is taken out; the
+      // chart's view box does not depend on it.
+      if (type === "gantt")
+        for (const today of root.querySelectorAll(":scope > g.today"))
+          today.remove();
+      const places =
+        type === "flowchart" && options.places === true
+          ? flowchartPlaces(root, parsed.db, renderID)
+          : null;
+      const reveals = type === "flowchart" ? body.reveals : [];
+      const parts =
+        type === "flowchart" ? flowParts(root, parsed.db, renderID) : null;
+      if (parts) dimParts(document, parts, new Set(body.dimmed_boxes));
+      const convert = () =>
+        materializePassiveSVG({
+          selector: `#${scratch.id} > svg`,
+          list: deckSVGList,
+        });
+      // Convert the full drawing, then take reveals away from the last, so
+      // svgs[k] holds the first k reveals. Hidden boxes keep their space; an
+      // arrow goes while either end is hidden, and a group while all of its
+      // boxes are (REQ-RC-116).
+      const svgs = [convert()];
+      const hidden = new Set<string>();
+      for (let index = reveals.length - 1; index >= 0; index -= 1) {
+        const reveal = reveals[index];
+        if (!reveal || !parts) continue;
+        for (const name of reveal.boxes) hidden.add(name);
+        for (const element of hiddenElements(parts, hidden, reveal.arrows))
+          element.remove();
+        svgs.unshift(convert());
+      }
+      return {
+        ok: true,
+        type,
+        svgs,
+        revealSteps: reveals.map((reveal) => reveal.step),
+        places,
+        misreadLine:
+          places === null ? null : misreadLine(body.mermaid, parsed.db),
+      };
+    } catch {
+      return fault("diagram_conversion_refused");
+    } finally {
+      scratch.remove();
+    }
+  };
+  return {
+    draw(body, renderID, options = {}) {
+      const result = queue.then(() => drawOne(body, renderID, options));
+      queue = result.catch(() => undefined);
+      return result;
+    },
+  };
+}
+
+interface FlowDB {
+  getVertices(): Map<string, { domId?: string }>;
+  getEdges(): readonly {
+    start: string;
+    end: string;
+    id?: string;
+    isUserDefinedId?: boolean;
+  }[];
+  getSubGraphs(): readonly { id: string; nodes: readonly string[] }[];
+}
+
+// A flowchart's drawn parts by name. Boxes are the flowchart's vertices;
+// an arrow is named only when its ID is written with `id@`, but every arrow
+// knows its ends; a group knows every box inside it, nested groups included.
+// A name that is not in the drawing has no elements and is ignored.
+interface FlowParts {
+  readonly boxes: ReadonlyMap<string, Element>;
+  readonly arrows: readonly {
+    readonly id: string | null;
+    readonly start: string;
+    readonly end: string;
+    readonly elements: readonly Element[];
+  }[];
+  readonly groups: readonly {
+    readonly element: Element;
+    readonly boxes: ReadonlySet<string>;
+  }[];
+}
+
+function flowParts(root: SVGSVGElement, db: unknown, renderID: string) {
+  const flow = db as FlowDB;
+  const byID = new Map<string, Element>();
+  for (const element of root.querySelectorAll("[id]"))
+    byID.set(element.getAttribute("id") ?? "", element);
+  const boxes = new Map<string, Element>();
+  for (const [name, vertex] of flow.getVertices()) {
+    const element = vertex.domId
+      ? byID.get(`${renderID}-${vertex.domId}`)
+      : undefined;
+    if (element?.matches("g.node")) boxes.set(name, element);
+  }
+  // An arrow's path and its label carry its edge ID; the label is drawn in
+  // its own group beside the path.
+  const drawn = new Map<string, Element[]>();
+  for (const element of root.querySelectorAll("[data-id]")) {
+    const label = element.parentElement;
+    const part = label?.classList.contains("edgeLabel") ? label : element;
+    const id = element.getAttribute("data-id") ?? "";
+    drawn.set(id, [...(drawn.get(id) ?? []), part]);
+  }
+  const arrows = flow.getEdges().map((edge) => ({
+    id: edge.isUserDefinedId === true && edge.id ? edge.id : null,
+    start: edge.start,
+    end: edge.end,
+    elements: edge.id ? (drawn.get(edge.id) ?? []) : [],
+  }));
+  const subgraphs = new Map(
+    flow.getSubGraphs().map((group) => [group.id, group]),
+  );
+  const boxesIn = (id: string, seen: Set<string>): string[] => {
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return (subgraphs.get(id)?.nodes ?? []).flatMap((node) =>
+      subgraphs.has(node) ? boxesIn(node, seen) : [node],
+    );
+  };
+  const groups = [...subgraphs.keys()].flatMap((id) => {
+    const element = byID.get(`${renderID}-${id}`);
+    return element ? [{ element, boxes: new Set(boxesIn(id, new Set())) }] : [];
+  });
+  return { boxes, arrows, groups } satisfies FlowParts;
+}
+
+// Every box, arrow and group drawn while `hidden` boxes and the named
+// `arrows` are hidden.
+function hiddenElements(
+  parts: FlowParts,
+  hidden: ReadonlySet<string>,
+  arrows: readonly string[],
+): Element[] {
+  const named = new Set(arrows);
+  return [
+    ...[...hidden].flatMap((name) => {
+      const element = parts.boxes.get(name);
+      return element ? [element] : [];
+    }),
+    ...parts.arrows
+      .filter(
+        (arrow) =>
+          (arrow.id !== null && named.has(arrow.id)) ||
+          hidden.has(arrow.start) ||
+          hidden.has(arrow.end),
+      )
+      .flatMap((arrow) => arrow.elements),
+    ...parts.groups
+      .filter(
+        (group) =>
+          group.boxes.size > 0 &&
+          [...group.boxes].every((box) => hidden.has(box)),
+      )
+      .map((group) => group.element),
+  ];
+}
+
+// Dimmed boxes, every arrow with a dimmed end and every group whose boxes are
+// all dimmed are drawn at 40% opacity (REQ-RC-107). A group element carries
+// the opacity itself; an arrow's path is wrapped in a group that carries it,
+// because conversion draws the path's arrowheads beside the path, not in it.
+function dimParts(
+  document: Document,
+  parts: FlowParts,
+  dimmed: ReadonlySet<string>,
+) {
+  if (dimmed.size === 0) return;
+  const elements = [
+    ...[...dimmed].flatMap((name) => {
+      const element = parts.boxes.get(name);
+      return element ? [element] : [];
+    }),
+    ...parts.arrows
+      .filter((arrow) => dimmed.has(arrow.start) || dimmed.has(arrow.end))
+      .flatMap((arrow) => arrow.elements),
+    ...parts.groups
+      .filter(
+        (group) =>
+          group.boxes.size > 0 &&
+          [...group.boxes].every((box) => dimmed.has(box)),
+      )
+      .map((group) => group.element),
+  ];
+  for (const element of elements) {
+    if (!(element instanceof SVGGeometryElement)) {
+      (element as SVGElement).style.opacity = "0.4";
+      continue;
+    }
+    const wrapper = document.createElementNS(svgNamespace, "g");
+    wrapper.style.opacity = "0.4";
+    element.replaceWith(wrapper);
+    wrapper.append(element);
+  }
+}
+
+export function revealIndex(drawing: DiagramDrawing, step: number): number {
+  return drawing.revealSteps.filter((revealStep) => revealStep <= step).length;
+}

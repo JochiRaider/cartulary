@@ -1,3 +1,9 @@
+import {
+  deckStageRequestLimit,
+  deckStageRequestSchema,
+  decodeDeckStageRequest,
+  executeDeckStage,
+} from "./deck-stage.ts";
 import { RenderFailure } from "./failure.ts";
 import {
   decodeStagePort,
@@ -5,6 +11,7 @@ import {
   executeStage,
   stageRequestLimit,
 } from "./stage.ts";
+import { requestSchemaID } from "./stage-schema.ts";
 
 const diagnosticReasons = new Set([
   "stage_browser_library_missing",
@@ -28,6 +35,13 @@ const diagnosticReasons = new Set([
   "outbound_request_observed",
   "loopback_not_declared",
   "external_reference_in_rendered_output",
+  "deck_request_invalid",
+  "deck_document_invalid",
+  "deck_images_mismatch",
+  "deck_page_count_mismatch",
+  "deck_fonts_missing",
+  "deck_pdf_unsafe",
+  "deck_refusal_invalid",
 ]);
 
 // Installation supplies the executable and cwd. The process protocol accepts
@@ -39,15 +53,29 @@ try {
   for await (const chunk of process.stdin) {
     const bytes = Buffer.from(chunk);
     length += bytes.byteLength;
-    if (length > stageRequestLimit) throw new Error("request_limit");
+    if (length > Math.max(stageRequestLimit, deckStageRequestLimit))
+      throw new Error("request_limit");
     chunks.push(bytes);
   }
-  const input = decodeStageRequest(Buffer.concat(chunks, length));
-  const result = await executeStage(
-    input,
-    process.cwd(),
-    decodeStagePort(process.env.CARTULARY_RENDER_LOOPBACK_PORT),
-  );
+  const request = Buffer.concat(chunks, length);
+  // A deck request goes to its own decoder. Every other request goes to
+  // Reporting's decoder as before, which refuses what it does not know.
+  let result: unknown;
+  if (requestSchemaID(request) === deckStageRequestSchema) {
+    const input = decodeDeckStageRequest(request);
+    result = await executeDeckStage(
+      input,
+      process.cwd(),
+      decodeStagePort(process.env.CARTULARY_RENDER_LOOPBACK_PORT),
+    );
+  } else {
+    const input = decodeStageRequest(request);
+    result = await executeStage(
+      input,
+      process.cwd(),
+      decodeStagePort(process.env.CARTULARY_RENDER_LOOPBACK_PORT),
+    );
+  }
   process.stdout.write(`${JSON.stringify(result)}\n`);
 } catch (error: unknown) {
   // The supervisor classifies exit and lifecycle failures. Vendor exceptions,

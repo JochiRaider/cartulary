@@ -198,6 +198,7 @@ exports.foundationSchemaValidators = Object.freeze({
   get "cartulary.performance_paste_contract.v1"() { return require("./schema-validators/validateCartularyPerformancePasteContract.cjs"); },
   get "cartulary.performance_presence_contract.v2"() { return require("./schema-validators/validateCartularyPerformancePresenceContract.cjs"); },
   get "cartulary.performance_reference_pack_progress_contract.v1"() { return require("./schema-validators/validateCartularyPerformanceReferencePackProgressContract.cjs"); },
+  get "cartulary.performance_report_builder_typing_contract.v1"() { return require("./schema-validators/validateCartularyPerformanceReportBuilderTypingContract.cjs"); },
   get "cartulary.performance_reporting_progress_contract.v1"() { return require("./schema-validators/validateCartularyPerformanceReportingProgressContract.cjs"); },
   get "cartulary.performance_view_change_contract.v1"() { return require("./schema-validators/validateCartularyPerformanceViewChangeContract.cjs"); },
   get "cartulary.postgres_cleanup_observation.v3"() { return require("./schema-validators/validateCartularyPostgresCleanupObservation.cjs"); },

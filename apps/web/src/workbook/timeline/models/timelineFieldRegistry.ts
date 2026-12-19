@@ -1,4 +1,5 @@
 import { requireViewContract } from "@cartulary/view-contracts";
+import { blankTagLabel } from "../../models/workbookAuthoringValues";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { RelationshipFieldKey } from "./workbookMentionChips";
 
@@ -17,6 +18,12 @@ export type TimelineEditableFieldKey =
 export type RelationshipDraftKey = "hostRefs" | "identityRefs";
 export type CollectionFieldKey = RelationshipFieldKey | "timeline.tags";
 export type CollectionDraftKey = RelationshipDraftKey | "tags";
+
+export function hasCollectionDraft(key: string, raw: string) {
+  return key === "tags" || key === "timeline.tags"
+    ? raw.split(/\r?\n/u).some((line) => !blankTagLabel(line))
+    : raw.trim() !== "";
+}
 
 export type RowValues = {
   dateEnteredText: string;

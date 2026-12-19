@@ -164,21 +164,25 @@
     },
     {
       "profile_id": "snapshot_reporting",
-      "contract_major": 1,
-      "implementation_id": "cartulary.snapshot_reporting.builtin.v1",
+      "contract_major": 3,
+      "implementation_id": "cartulary.snapshot_reporting.builtin.v3",
       "state_ownership_kind": "core_managed",
       "implemented_contribution_ids": [
+        "snapshot_reporting.incident_releases_route",
         "snapshot_reporting.releases_route",
+        "snapshot_reporting.report_builder_workspace",
         "snapshot_reporting.report_compositions_route",
         "snapshot_reporting.retained_artifacts_route",
-        "snapshot_reporting.snapshots_route"
+        "snapshot_reporting.snapshots_route",
+        "snapshot_reporting.websocket_invalidation"
       ],
       "implemented_job_kinds": [
-        "snapshot_reporting.composition_preview_v4",
-        "snapshot_reporting.release_create_v4",
+        "snapshot_reporting.composition_export_v1",
+        "snapshot_reporting.release_create_v5",
         "snapshot_reporting.snapshot_create_v4"
       ],
       "implemented_worker_kinds": [
+        "snapshot_reporting.composition_export_worker_v1",
         "snapshot_reporting.job_worker_v2"
       ],
       "algorithm_ids": [],

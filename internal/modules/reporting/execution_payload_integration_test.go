@@ -112,10 +112,6 @@ func TestReportingPayloadReadsRequireLiveExecution_Integration(t *testing.T) {
 			}{
 				{"kind", func(ctx context.Context) error { _, err := store.ReportingJobKind(ctx, execution); return err }},
 				{"release", func(ctx context.Context) error { _, err := store.ReleasePayloadForJob(ctx, execution); return err }},
-				{"preview", func(ctx context.Context) error {
-					_, err := store.CompositionPreviewPayloadForJob(ctx, execution)
-					return err
-				}},
 			}
 			for _, reader := range readers {
 				// The lock makes any premature owner-payload access observable as a

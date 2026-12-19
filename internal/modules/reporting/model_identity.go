@@ -8,15 +8,14 @@ import (
 	"time"
 )
 
-const SnapshotModelSchemaID = "cartulary.reporting_snapshot_model.v6"
+const SnapshotModelSchemaID = "cartulary.reporting_snapshot_model.v7"
 const reportingTimestampLayout = "2006-01-02T15:04:05.000000Z"
 
-// RenderIdentity separates an admitted preview from a release. Exactly one
-// identity is present; neither a snapshot nor a retry invents a release ID.
+// RenderIdentity is the admitted release identity. Neither a snapshot nor a
+// retry invents a release ID.
 type RenderIdentity struct {
-	ReleaseID        *string `json:"release_id"`
-	PreviewAttemptID *string `json:"preview_attempt_id"`
-	RenderAdmittedAt string  `json:"render_admitted_at"`
+	ReleaseID        string `json:"release_id"`
+	RenderAdmittedAt string `json:"render_admitted_at"`
 }
 
 func normalizedReportingTimestamp(t time.Time) (string, error) {
@@ -28,15 +27,8 @@ func normalizedReportingTimestamp(t time.Time) (string, error) {
 }
 
 func (r RenderIdentity) validate() error {
-	if (r.ReleaseID == nil) == (r.PreviewAttemptID == nil) {
-		return errors.New("reporting: invalid render identity")
-	}
-	id := r.ReleaseID
-	if id == nil {
-		id = r.PreviewAttemptID
-	}
-	parsed, err := uuid.Parse(*id)
-	if err != nil || parsed == uuid.Nil || parsed.String() != *id {
+	parsed, err := uuid.Parse(r.ReleaseID)
+	if err != nil || parsed == uuid.Nil || parsed.String() != r.ReleaseID {
 		return errors.New("reporting: invalid render identity")
 	}
 	t, err := time.Parse(reportingTimestampLayout, r.RenderAdmittedAt)
@@ -69,14 +61,8 @@ func (r RenderIdentity) generatedID(kind, prefix string, tuple map[string]any) (
 	if err := r.validate(); err != nil {
 		return "", err
 	}
-	schema := "cartulary.reporting_" + kind + "_id.v1"
-	if r.ReleaseID != nil {
-		tuple["release_id"] = *r.ReleaseID
-	} else {
-		schema = "cartulary.reporting_preview_" + kind + "_id.v1"
-		tuple["preview_attempt_id"] = *r.PreviewAttemptID
-	}
-	return generatedReportingID(schema, prefix, tuple)
+	tuple["release_id"] = r.ReleaseID
+	return generatedReportingID("cartulary.reporting_"+kind+"_id.v1", prefix, tuple)
 }
 
 func bindRenderModel(snapshot SnapshotModel, identity RenderIdentity, scope string, partitions []string) (ExportModel, string, error) {
@@ -93,12 +79,10 @@ func bindRenderModel(snapshot SnapshotModel, identity RenderIdentity, scope stri
 	if err != nil {
 		return ExportModel{}, "", err
 	}
-	identity = identity.copy()
 	// The common immutable source content, including its exact pack binding, is
 	// copied into the render input. Subsequent derivation must never write it back.
 	model := ExportModel{
-		PresentationTexts: []ReportingPresentationText{},
-		SchemaID:          ExportModelSchemaID, SnapshotModelID: snapshot.SnapshotModelID, ExportModelID: id,
+		SchemaID: ExportModelSchemaID, SnapshotModelID: snapshot.SnapshotModelID, ExportModelID: id,
 		SnapshotContent: content, RenderIdentity: identity,
 		ExportModelCreatedAt: identity.RenderAdmittedAt, ReleaseScope: scope, RecipientPartitionRefs: cloneStrings(partitions),
 	}
@@ -131,18 +115,6 @@ func copyReportingModel[T SnapshotContent | ExportModel](source T) (T, error) {
 	return result, nil
 }
 
-func (identity RenderIdentity) copy() RenderIdentity {
-	if identity.ReleaseID != nil {
-		value := *identity.ReleaseID
-		identity.ReleaseID = &value
-	}
-	if identity.PreviewAttemptID != nil {
-		value := *identity.PreviewAttemptID
-		identity.PreviewAttemptID = &value
-	}
-	return identity
-}
-
 func validateSnapshotModelIdentity(model SnapshotModel) error {
 	issues := renderIssueCollector{stage: "export_model_materialization"}
 	issues.add(validateSnapshotSourceFacts(model.SourceFacts, model.SnapshotContent))
@@ -166,11 +138,6 @@ func validateSnapshotContentIdentity(schema, modelID string, model SnapshotConte
 }
 
 func validateRenderModelIdentity(model ExportModel) error {
-	// Composition is independently digest-bound. Snapshot/admission content
-	// cannot supply already-redacted presentation nodes or bypass their rules.
-	if model.PresentationTexts == nil || len(model.PresentationTexts) != 0 {
-		return newRenderValidationError("export_model_invalid", "invalid_scalar_value")
-	}
 	if model.SchemaID != ExportModelSchemaID || model.DerivationVersion != DerivationVersion || model.ExportModelCreatedAt != model.RenderAdmittedAt {
 		return errors.New("reporting: invalid render model identity")
 	}
@@ -183,15 +150,12 @@ func validateRenderModelIdentity(model ExportModel) error {
 	if err != nil || id != model.ExportModelID {
 		return errors.New("reporting: invalid render model identity")
 	}
-	if model.PreviewAttemptID != nil && model.ReleaseScope != ReleaseScopeInternalDraft {
-		return errors.New("reporting: preview cannot authorize a release")
-	}
 	return nil
 }
 
 func validateReleasePayloadIdentity(payload releaseCreateJobPayload, jobID uuid.UUID) error {
 	expected := reportingResourceID(jobID, "release").String()
-	if payload.ExportModel.ReleaseID == nil || *payload.ExportModel.ReleaseID != expected || payload.ExportModel.PreviewAttemptID != nil {
+	if payload.ExportModel.ReleaseID != expected {
 		return errors.New("reporting: invalid frozen release identity")
 	}
 	return validateRenderInputIdentity(payload.renderInput)

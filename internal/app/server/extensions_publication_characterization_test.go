@@ -288,7 +288,7 @@ func TestRuntime_ExtensionPublication_WorkspaceAndWorkerClaimFiltering(t *testin
 			t.Fatalf("unclaimed worker published: %#v", worker)
 		}
 		wantMaximum := 8
-		if worker.WorkerKind == "network_flow_activity.graph_view_worker_v1" {
+		if worker.WorkerKind == "network_flow_activity.graph_view_worker_v1" || worker.WorkerKind == "snapshot_reporting.composition_export_worker_v1" {
 			wantMaximum = 1
 		}
 		if len(worker.JobKinds) == 0 || worker.MaxActiveAttemptsPerProcess != wantMaximum {

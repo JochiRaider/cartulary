@@ -41,9 +41,21 @@ test("Verify extension availability bootstrap, no-store startup, lazy Network An
 }) => {
   expectNetworkFlowRuntimeProfile("network_flow_claimed");
   const networkFlowChunks: string[] = [];
+  // The report builder and its diagram frame, the only code holding Mermaid,
+  // load only when the builder opens.
+  const reportBuilderRequests: string[] = [];
+  const foldRequests: string[] = [];
   page.on("request", (request) => {
+    if (request.url().includes("/assets/textFold-"))
+      foldRequests.push(request.url());
     if (request.url().includes("/assets/NetworkFlowFeature-")) {
       networkFlowChunks.push(request.url());
+    }
+    if (
+      request.url().includes("/assets/ReportBuilderFeature-") ||
+      request.url().includes("/assets/report-builder/")
+    ) {
+      reportBuilderRequests.push(request.url());
     }
   });
   const startupResponsePromise = page.waitForResponse((response) =>
@@ -73,6 +85,10 @@ test("Verify extension availability bootstrap, no-store startup, lazy Network An
         extension_profile_id: "network_flow_activity",
         workspace_key: "network_analysis",
       },
+      {
+        extension_profile_id: "snapshot_reporting",
+        workspace_key: "report_builder",
+      },
     ],
   });
   const packagedRootResponse = await page.request.get(`${apiBase}/`);
@@ -100,14 +116,16 @@ test("Verify extension availability bootstrap, no-store startup, lazy Network An
       },
       {
         profile_id: "snapshot_reporting",
-        supported_contract_majors: [1],
-        workspace_keys: [],
+        supported_contract_majors: [3],
+        workspace_keys: ["report_builder"],
         capability_ids: [],
       },
     ],
   });
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
   expect(networkFlowChunks).toEqual([]);
+  expect(reportBuilderRequests).toEqual([]);
+  expect(foldRequests).toEqual([]);
 
   const clientInstanceID = await page.evaluate(() =>
     window.sessionStorage.getItem("cartulary.client_instance_id"),

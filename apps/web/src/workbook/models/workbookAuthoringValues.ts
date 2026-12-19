@@ -42,6 +42,16 @@ export function normalizeWorkbookAuthoringText(raw: string, contract: string) {
   return { value };
 }
 
+// Blank space may disable submission. Controls still need a validation
+// error, and format characters such as U+FEFF are significant label data.
+export function blankTagLabel(raw: string) {
+  return !/\p{Cc}/u.test(raw) && !/\P{White_Space}/u.test(raw);
+}
+
+export function normalizeTagLabel(raw: string) {
+  return normalizeWorkbookAuthoringText(raw, "tag_label_v1");
+}
+
 export function validWorkbookTimestamp(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const m =

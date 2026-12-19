@@ -2206,9 +2206,9 @@ test("browser Notes full_text and prefix queries remain exact", async ({
       await queryViewRows(page, incidentId, timelineViewSchemaId, {
         filters: [
           {
-            arg: { value: "rou" },
+            arg: { value: "rough" },
             field_key: "timeline.capture_state",
-            op: "prefix",
+            op: "eq",
           },
         ],
       }),
@@ -2224,14 +2224,38 @@ test("browser Notes full_text and prefix queries remain exact", async ({
       await queryViewRows(page, incidentId, timelineViewSchemaId, {
         filters: [
           {
-            arg: { value: "ough" },
+            arg: { value: "Rough" },
             field_key: "timeline.capture_state",
-            op: "prefix",
+            op: "eq",
           },
         ],
       }),
     ),
   ).toEqual([]);
+
+  const unsupported = await page.request.post(
+    apiBase +
+      "/api/v1/incidents/" +
+      incidentId +
+      "/views/" +
+      timelineViewSchemaId +
+      "/query",
+    {
+      data: {
+        filters: [
+          {
+            field_key: "timeline.capture_state",
+            op: "prefix",
+            arg: { value: "rou" },
+          },
+        ],
+      },
+    },
+  );
+  expect(unsupported.status()).toBe(400);
+  expect((await unsupported.json()).error.details.reason_code).toBe(
+    "operator_not_allowed",
+  );
 
   const emptyResponse = await page.request.post(
     `${apiBase}/api/v1/incidents/${incidentId}/views/${notesViewSchemaId}/query`,

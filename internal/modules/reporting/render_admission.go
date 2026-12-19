@@ -8,11 +8,10 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/google/uuid"
 )
 
-const renderAdmissionSchema = "cartulary.reporting_render_admission.v1"
+const renderAdmissionSchema = "cartulary.reporting_render_admission.v2"
 const renderPreparationAlgorithm = "materialize_retained_reporting_render_v1"
 
 // Admission retains a recipe and exact immutable dependencies. It does not
@@ -35,7 +34,6 @@ type renderAdmission struct {
 	TemplateSHA256               string                    `json:"template_sha256"`
 	Profile                      RedactionProfile          `json:"authored_redaction_profile"`
 	ProfileSHA256                string                    `json:"authored_redaction_profile_sha256"`
-	ExpectedProfileSHA256        *string                   `json:"expected_materialized_profile_sha256"`
 	ReleaseScope                 string                    `json:"release_scope"`
 	RecipientPartitionRefs       []string                  `json:"recipient_partition_refs"`
 	OutputKind                   string                    `json:"output_kind"`
@@ -43,10 +41,6 @@ type renderAdmission struct {
 	GraphProjectionRefs          json.RawMessage           `json:"graph_projection_refs"`
 	GraphSources                 frozenGraphSources        `json:"graph_sources"`
 	GraphSourcesSHA256           string                    `json:"graph_sources_sha256"`
-	CompositionJSON              json.RawMessage           `json:"composition_json"`
-	CompositionID                *string                   `json:"composition_id"`
-	CompositionVersion           *string                   `json:"composition_version"`
-	CompositionSHA256            *string                   `json:"composition_sha256"`
 	ClientTxnID                  string                    `json:"client_txn_id"`
 	NormalizedRequest            []byte                    `json:"normalized_request"`
 }
@@ -82,13 +76,7 @@ func decodeRenderAdmission(raw []byte, digest string, jobID, incidentID, actorID
 	if _, err := normalizedReportingTimestamp(admission.SnapshotAt); err != nil || admission.SnapshotAt.After(admittedAt) {
 		return renderAdmission{}, invalid
 	}
-	if admission.Identity.ReleaseID != nil && *admission.Identity.ReleaseID != reportingResourceID(jobID, "release").String() {
-		return renderAdmission{}, invalid
-	}
-	if admission.Identity.PreviewAttemptID != nil && (admission.ReleaseScope != ReleaseScopeInternalDraft || len(admission.RecipientPartitionRefs) != 0 || admission.ExpectedProfileSHA256 == nil) {
-		return renderAdmission{}, invalid
-	}
-	if admission.ExpectedProfileSHA256 != nil && !sha256HexPattern.MatchString(*admission.ExpectedProfileSHA256) {
+	if admission.Identity.ReleaseID != reportingResourceID(jobID, "release").String() {
 		return renderAdmission{}, invalid
 	}
 	if digest, err := ValidateRedactionProfile(admission.Profile); err != nil || digest != admission.ProfileSHA256 ||
@@ -132,60 +120,15 @@ func marshalRenderAdmission(admission renderAdmission) ([]byte, error) {
 }
 
 func validateRenderAdmissionRequest(a renderAdmission) error {
-	invalid := errors.New("reporting: render admission differs from request")
-	if a.Identity.ReleaseID != nil {
-		request, apiErr := decodeRetainedRequest(a.NormalizedRequest, DecodeCreateReleaseRequest)
-		if apiErr != nil || !bytes.Equal(request.Normalized, a.NormalizedRequest) ||
-			request.SnapshotID.String() != a.SnapshotID || request.ClientTxnID != a.ClientTxnID ||
-			request.TemplateID != a.TemplateContract.TemplateID || request.TemplateVersion != a.TemplateContract.TemplateVersion ||
-			request.RedactionProfileID != a.Profile.ProfileID || request.RedactionProfileVersion != a.Profile.Version ||
-			request.ReleaseScope != a.ReleaseScope || request.OutputKind != a.OutputKind ||
-			!slices.Equal(request.RecipientPartitionRefs, a.RecipientPartitionRefs) ||
-			!equalFrozenJSON(request.OutputOptions, a.OutputOptions) || !equalFrozenJSON(request.GraphProjectionRefs, a.GraphProjectionRefs) ||
-			!equalOptionalString(optionalUUIDStringPointer(request.CompositionID), a.CompositionID) ||
-			!equalOptionalString(request.CompositionVersion, a.CompositionVersion) || !equalOptionalString(request.CompositionSHA256, a.CompositionSHA256) ||
-			a.ExpectedProfileSHA256 != nil {
-			return invalid
-		}
-		if a.CompositionID == nil {
-			if len(a.CompositionJSON) != 0 && !bytes.Equal(a.CompositionJSON, []byte("null")) {
-				return invalid
-			}
-		} else {
-			source, err := decodeCompositionRenderInput(a.CompositionJSON)
-			if err != nil || source.SchemaID != reportcomposition.CompositionSchemaID || source.CompositionID != *a.CompositionID ||
-				source.IncidentID != a.IncidentID || source.TemplateID != a.TemplateContract.TemplateID || source.TemplateVersion != a.TemplateContract.TemplateVersion ||
-				!equalOptionalString(source.CompositionVersion, a.CompositionVersion) || !equalOptionalString(source.CompositionSHA256, a.CompositionSHA256) {
-				return invalid
-			}
-		}
-		return nil
-	}
-	request, apiErr := reportcomposition.DecodeNormalizedPreviewRequest(a.NormalizedRequest)
-	if apiErr != nil || !bytes.Equal(request.Normalized, a.NormalizedRequest) || request.ClientTxnID != a.ClientTxnID ||
-		request.SnapshotID != a.SnapshotID || request.DerivationVersion != a.DerivationVersion ||
+	request, apiErr := decodeRetainedRequest(a.NormalizedRequest, DecodeCreateReleaseRequest)
+	if apiErr != nil || !bytes.Equal(request.Normalized, a.NormalizedRequest) ||
+		request.SnapshotID.String() != a.SnapshotID || request.ClientTxnID != a.ClientTxnID ||
 		request.TemplateID != a.TemplateContract.TemplateID || request.TemplateVersion != a.TemplateContract.TemplateVersion ||
 		request.RedactionProfileID != a.Profile.ProfileID || request.RedactionProfileVersion != a.Profile.Version ||
-		a.ExpectedProfileSHA256 == nil || request.RedactionProfileSHA256 != *a.ExpectedProfileSHA256 ||
-		request.OutputKind != a.OutputKind || request.RenderEnvironmentProfile != localRenderEnvironmentProfileID ||
-		!equalFrozenJSON(request.OutputOptions, a.OutputOptions) || !equalFrozenJSON(request.GraphProjectionRefs, a.GraphProjectionRefs) ||
-		!equalFrozenJSON(request.RecipientPartitionRefs, []byte(`[]`)) {
-		return invalid
-	}
-	var requestedVersion *string
-	if request.CompositionVersion != nil {
-		value := reportcomposition.FormatCompositionVersion(*request.CompositionVersion)
-		requestedVersion = &value
-	}
-	if !equalOptionalString(requestedVersion, a.CompositionVersion) {
-		return invalid
-	}
-	source, err := reportcomposition.DecodePreviewSource(a.CompositionJSON)
-	if err != nil || a.CompositionID == nil || source.CompositionID != *a.CompositionID ||
-		source.IncidentID != a.IncidentID || source.TemplateID != a.TemplateContract.TemplateID || source.TemplateVersion != a.TemplateContract.TemplateVersion ||
-		source.SourceKind != request.SourceKind || !equalOptionalString(source.CompositionVersion, a.CompositionVersion) ||
-		!equalOptionalString(source.CompositionSHA256, a.CompositionSHA256) {
-		return invalid
+		request.ReleaseScope != a.ReleaseScope || request.OutputKind != a.OutputKind ||
+		!slices.Equal(request.RecipientPartitionRefs, a.RecipientPartitionRefs) ||
+		!equalFrozenJSON(request.OutputOptions, a.OutputOptions) || !equalFrozenJSON(request.GraphProjectionRefs, a.GraphProjectionRefs) {
+		return errors.New("reporting: render admission differs from request")
 	}
 	return nil
 }

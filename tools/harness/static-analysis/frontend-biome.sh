@@ -45,6 +45,7 @@ scope=(
   "apps/web/playwright.config.ts"
   "apps/web/playwright.shared.config.ts"
   "packages/report-renderer/src"
+  "packages/slide-kit/src"
   "packages/grid-adapter/src"
   "packages/ui-contracts/src"
   "packages/view-contracts/src"

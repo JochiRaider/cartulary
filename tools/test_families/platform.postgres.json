@@ -184,6 +184,35 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "platform.postgres.unit.chunked_files_round_trip_and_every_stored_mismat_10cd073599",
+      "owner_id": "platform.postgres",
+      "family_id": "platform.postgres.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "platform.postgres.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/platform/chunkio",
+        "tests": [
+          "TestClosedReaderReadsNothing",
+          "TestOpenReadsOneChunkAtATime",
+          "TestOpenRefusesEveryMismatch",
+          "TestOpenStopsWhenTheContextEnds",
+          "TestRowsAndOpenRoundTrip"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "platform.postgres.unit.postgres_telemetry_behavior",
       "owner_id": "platform.postgres",
       "family_id": "platform.postgres.unit",

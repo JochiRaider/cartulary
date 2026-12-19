@@ -2,6 +2,7 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import { type AriaAttributes, useId, useRef, useState } from "react";
 import { isBooleanEqualityFilter } from "../models/workbookBooleanFilterOperand";
 import { enumFilterChoices } from "../models/workbookEnumFilterOperand";
+import { workbookFilterControlFields } from "../models/workbookGridQueryControls";
 import {
   applyFilterDraft,
   changeFilterDraftOperandKind,
@@ -123,11 +124,13 @@ export function WorkbookCandidateQueryControl({
                   )
                 }
               >
-                {contract.filterFields.map((key) => (
-                  <option key={key} value={key}>
-                    {contract.fieldMap[key]?.label ?? key}
-                  </option>
-                ))}
+                {workbookFilterControlFields(contract, draft.fieldKey).map(
+                  (key) => (
+                    <option key={key} value={key}>
+                      {contract.fieldMap[key]?.label ?? key}
+                    </option>
+                  ),
+                )}
               </select>
             </label>
             <label style={stackedLabelStyle}>

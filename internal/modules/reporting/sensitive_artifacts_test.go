@@ -44,7 +44,7 @@ func assertSensitiveArtifactAdmission(t *testing.T) {
 	for name, mutate := range map[string]func(*RedactionRevealMap){
 		"truncated":        func(m *RedactionRevealMap) { m.Entries = m.Entries[:0] },
 		"foreign snapshot": func(m *RedactionRevealMap) { m.SnapshotID = "00000000-0000-0000-0000-000000000404" },
-		"foreign identity": func(m *RedactionRevealMap) { id := "00000000-0000-0000-0000-000000000404"; m.ReleaseID = &id },
+		"foreign identity": func(m *RedactionRevealMap) { m.ReleaseID = "00000000-0000-0000-0000-000000000404" },
 		"different token":  func(m *RedactionRevealMap) { m.Entries[0].DisplayToken = "different" },
 		"altered display":  func(m *RedactionRevealMap) { m.Entries[0].CanonicalDisplayValue = "different" },
 		"self-consistent altered display": func(m *RedactionRevealMap) {

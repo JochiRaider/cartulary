@@ -12,6 +12,16 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "fixture_profile_id": "report_deck_60_snapshot_v1",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "performance_fixture_builder",
+      "fixture_capability": "postgres_dedicated",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "fixture_profile_id": "timeline_large_grid_import_snapshot_v1",
       "runtime_profile_id": "default",
       "resource_profile_id": "performance_fixture_builder",

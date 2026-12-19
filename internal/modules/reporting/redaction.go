@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/exportprovider"
 	"regexp"
 	"sort"
@@ -14,16 +13,16 @@ import (
 )
 
 const (
-	DefaultRedactionProfileVersion = "5"
+	DefaultRedactionProfileVersion = "6"
 	InternalRedactionProfileID     = "cartulary.redaction.internal"
 	ExternalRedactionProfileID     = "cartulary.redaction.external"
 	TokenizedRedactionProfileID    = "cartulary.redaction.tokenized_review"
 
-	RedactionProfileSchemaID       = "cartulary.redaction_profile.v3"
-	RedactionProfileViewSchemaID   = "cartulary.reporting_redaction_profile_view.v2"
-	RedactionManifestSchemaID      = "cartulary.redaction_manifest.v5"
-	RedactionTokenManifestSchemaID = "cartulary.reporting_token_manifest.v3"
-	RedactionRevealMapSchemaID     = "cartulary.reporting_token_reveal_map.v3"
+	RedactionProfileSchemaID       = "cartulary.redaction_profile.v4"
+	RedactionProfileViewSchemaID   = "cartulary.reporting_redaction_profile_view.v3"
+	RedactionManifestSchemaID      = "cartulary.redaction_manifest.v6"
+	RedactionTokenManifestSchemaID = "cartulary.reporting_token_manifest.v4"
+	RedactionRevealMapSchemaID     = "cartulary.reporting_token_reveal_map.v4"
 
 	ActionAllow    = "allow"
 	ActionDrop     = "drop"
@@ -40,11 +39,10 @@ const (
 	ContentClassDerivedAnalytic     = "derived_analytic"
 	ContentClassSourceEvidence      = "source_evidence"
 	ContentClassWorkingMaterial     = "working_material"
-	ContentClassPresentationText    = "presentation_text"
 	ContentClassSupportReference    = "support_reference"
 	ContentClassValidation          = "validation"
 	ContentClassTemplateBoilerplate = "template_boilerplate"
-	ReportingSectionSchemaID        = "cartulary.reporting_section.v2"
+	ReportingSectionSchemaID        = "cartulary.reporting_section.v3"
 	ReportingBlockSchemaID          = "cartulary.reporting_block.v3"
 )
 
@@ -74,7 +72,6 @@ type RedactionProfile struct {
 	ProfileID                      string              `json:"profile_id"`
 	Version                        string              `json:"version"`
 	AllowedDisclosurePartitionRefs []string            `json:"allowed_disclosure_partition_refs,omitempty"`
-	AllowAuthoredPresentationText  bool                `json:"allow_authored_presentation_text"`
 	DefaultAction                  RedactionActionSpec `json:"default_action"`
 	Rules                          []RedactionRule     `json:"rules"`
 }
@@ -124,10 +121,9 @@ type SnapshotModel struct {
 }
 
 type ExportModel struct {
-	PresentationTexts []ReportingPresentationText `json:"presentation_texts"`
-	SchemaID          string                      `json:"schema_id"`
-	ExportModelID     string                      `json:"export_model_id"`
-	SnapshotModelID   string                      `json:"snapshot_model_id"`
+	SchemaID        string `json:"schema_id"`
+	ExportModelID   string `json:"export_model_id"`
+	SnapshotModelID string `json:"snapshot_model_id"`
 	RenderIdentity
 	ExportModelCreatedAt   string   `json:"export_model_created_at"`
 	ReleaseScope           string   `json:"release_scope"`
@@ -270,23 +266,20 @@ type TokenizableSubject struct {
 }
 
 type ReportingDiagram struct {
-	compositionOwned        bool
-	SourceRefs              []string                  `json:"source_refs"`
-	SupportRefs             []string                  `json:"support_refs"`
-	DisclosurePartitionRefs []string                  `json:"disclosure_partition_refs"`
-	CompositionLayout       *reportcomposition.Layout `json:"composition_layout"`
-	SchemaID                string                    `json:"schema_id"`
-	DiagramID               string                    `json:"diagram_id"`
-	DiagramKind             string                    `json:"diagram_kind"`
-	DiagramSourceKind       string                    `json:"diagram_source_kind"`
-	LayoutMode              string                    `json:"layout_mode"`
-	SourceProjectionRef     *sourceProjectionRef      `json:"source_projection_ref"`
-	SelectionRule           diagramSelectionRule      `json:"selection_rule"`
-	IncludedVertexRefs      []string                  `json:"included_vertex_refs"`
-	IncludedEdgeRefs        []string                  `json:"included_edge_refs"`
-	OverflowSummary         *diagramOverflowSummary   `json:"overflow_summary"`
-	Nodes                   []reportingDiagramNode    `json:"nodes"`
-	Edges                   []reportingDiagramEdge    `json:"edges"`
+	SourceRefs              []string                `json:"source_refs"`
+	SupportRefs             []string                `json:"support_refs"`
+	DisclosurePartitionRefs []string                `json:"disclosure_partition_refs"`
+	SchemaID                string                  `json:"schema_id"`
+	DiagramID               string                  `json:"diagram_id"`
+	DiagramKind             string                  `json:"diagram_kind"`
+	DiagramSourceKind       string                  `json:"diagram_source_kind"`
+	SourceProjectionRef     *sourceProjectionRef    `json:"source_projection_ref"`
+	SelectionRule           diagramSelectionRule    `json:"selection_rule"`
+	IncludedVertexRefs      []string                `json:"included_vertex_refs"`
+	IncludedEdgeRefs        []string                `json:"included_edge_refs"`
+	OverflowSummary         *diagramOverflowSummary `json:"overflow_summary"`
+	Nodes                   []reportingDiagramNode  `json:"nodes"`
+	Edges                   []reportingDiagramEdge  `json:"edges"`
 }
 
 type ReportingAssetDeclaration struct {
@@ -335,7 +328,6 @@ type ReportingContentClassSummary struct {
 	CuratedNarrative    int `json:"curated_narrative"`
 	DerivedAnalytic     int `json:"derived_analytic"`
 	WorkingMaterial     int `json:"working_material"`
-	PresentationText    int `json:"presentation_text"`
 	SupportReference    int `json:"support_reference"`
 	Validation          int `json:"validation"`
 	TemplateBoilerplate int `json:"template_boilerplate"`
@@ -348,8 +340,7 @@ type ReportingSectionValidation struct {
 
 type RedactedExportModel struct {
 	ExportModel
-	assembly                  *renderModelAssembly
-	admittedPresentationTexts map[string]string
+	assembly *renderModelAssembly
 	// The decision index retains pre-removal addresses for evidence. Deck
 	// derivation reads only the reconstructed retained section tree.
 	admittedFieldPaths    map[string]string
@@ -1232,7 +1223,7 @@ func RedactExportModel(model ExportModel, facts exportprovider.SourceFacts, prof
 	return redactExportModel(context.Background(), model, facts, profile, profileSHA256, sourceExportSHA256, releaseScope, recipientPartitionRefs, renderSelectionInput{})
 }
 
-func redactExportModel(ctx context.Context, model ExportModel, facts exportprovider.SourceFacts, profile RedactionProfile, profileSHA256 string, sourceExportSHA256 string, releaseScope string, recipientPartitionRefs []string, composition renderSelectionInput) (RedactionResult, error) {
+func redactExportModel(ctx context.Context, model ExportModel, facts exportprovider.SourceFacts, profile RedactionProfile, profileSHA256 string, sourceExportSHA256 string, releaseScope string, recipientPartitionRefs []string, selection renderSelectionInput) (RedactionResult, error) {
 	if err := ctx.Err(); err != nil {
 		return RedactionResult{}, err
 	}
@@ -1258,10 +1249,10 @@ func redactExportModel(ctx context.Context, model ExportModel, facts exportprovi
 	if err != nil {
 		return RedactionResult{}, err
 	}
-	if err := validateDeletedRecordBindings(facts, composition); err != nil {
+	if err := validateDeletedRecordBindings(facts, selection); err != nil {
 		return RedactionResult{}, err
 	}
-	if err := validateNarrativeSourceBindings(composition.template, model.SnapshotContent); err != nil {
+	if err := validateNarrativeSourceBindings(selection.template, model.SnapshotContent); err != nil {
 		return RedactionResult{}, err
 	}
 	restrictions := map[string]lifecycleRestriction{}
@@ -1272,7 +1263,7 @@ func redactExportModel(ctx context.Context, model ExportModel, facts exportprovi
 	if err != nil {
 		return RedactionResult{}, err
 	}
-	fields, err = selectReachableSourceFields(ctx, model, facts, fields, bindings, profile, releaseScope, recipientPartitionRefs, composition)
+	fields, err = selectReachableSourceFields(ctx, model, facts, fields, bindings, profile, releaseScope, recipientPartitionRefs, selection)
 	if err != nil {
 		return RedactionResult{}, err
 	}
@@ -1290,43 +1281,27 @@ func redactExportModel(ctx context.Context, model ExportModel, facts exportprovi
 		return RedactionResult{}, err
 	}
 	sourceFields := reportingFieldSources(model.SnapshotContent)
-	authoredFields, authored, err := prepareCompositionTextFields(composition, model, selected, sourceFields, modelPaths)
-	if err != nil {
-		return RedactionResult{}, err
-	}
-	for path, source := range composition.graphs.sources {
+	for path, source := range selection.graphs.sources {
 		if _, exists := modelPaths[path]; exists {
 			return RedactionResult{}, newRenderValidationError("export_model_invalid", "duplicate_export_model_path")
 		}
 		modelPaths[path], sourceFields[path] = path, source
 	}
-	assets, assetSelected, err := selectTemplateAssets(composition.template, modelPaths, profileView, releaseScope, effective)
+	assets, assetSelected, err := selectTemplateAssets(selection.template, modelPaths, profileView, releaseScope, effective)
 	if err != nil {
 		return RedactionResult{}, err
 	}
 	if err := validateRedactionPathBindings(modelPaths, profileView, model.SnapshotContent); err != nil {
 		return RedactionResult{}, err
 	}
-	authoredSelected, err := selectRedactionFields(authoredFields, modelPaths, profileView, releaseScope, effective)
-	if err != nil {
-		return RedactionResult{}, err
-	}
-	selected = append(selected, authoredSelected...)
-	graphSelected, err := selectRedactionFields(composition.graphs.fields, modelPaths, profileView, releaseScope, effective)
+	graphSelected, err := selectRedactionFields(selection.graphs.fields, modelPaths, profileView, releaseScope, effective)
 	if err != nil {
 		return RedactionResult{}, err
 	}
 	selected = append(selected, graphSelected...)
 	selected = append(selected, assetSelected...)
-	subjectBindings := map[string][]TokenizableSubject{}
-	for path, text := range authored {
-		subjectBindings[path] = text.subjects
-	}
-	tokens, err := assignDisplayTokens(model, selected, profile.NeutralTokenFamily, subjectBindings)
+	tokens, err := assignDisplayTokens(model, selected, profile.NeutralTokenFamily)
 	if err != nil {
-		return RedactionResult{}, err
-	}
-	if err := resolveCompositionTextValues(composition, model, selected, tokens, sourceFields, authored); err != nil {
 		return RedactionResult{}, err
 	}
 	identity, err := retainedExportIdentity(model)
@@ -1336,7 +1311,7 @@ func redactExportModel(ctx context.Context, model ExportModel, facts exportprovi
 	identity.ReleaseScope = releaseScope
 	identity.RecipientPartitionRefs = orderedDisclosurePartitions(recipientPartitionRefs)
 	redacted := RedactedExportModel{
-		ExportModel: identity, admittedPresentationTexts: map[string]string{},
+		ExportModel:        identity,
 		admittedFieldPaths: modelPaths, lifecycleRestrictions: restrictions,
 		admittedExportModelSHA256: sourceExportSHA256,
 		Fields:                    []RedactedField{},
@@ -1351,20 +1326,12 @@ func redactExportModel(ctx context.Context, model ExportModel, facts exportprovi
 	}
 	entries := make([]RedactionManifestEntry, 0, len(fields))
 	retainedFields := map[string]ReportingField{}
-	for _, selection := range selected {
+	for _, chosen := range selected {
 		if err := ctx.Err(); err != nil {
 			return RedactionResult{}, err
 		}
-		field, ruleID, action, selectedTrace := selection.Field, selection.RuleID, selection.Action, selection.Trace
-		value, include, outcome := selection.Value, selection.Include, selection.Outcome
-		authoredText, isAuthored := authored[field.Path]
-		if isAuthored {
-			encoded, err := canonicalJSON(authoredText.text)
-			if err != nil {
-				return RedactionResult{}, err
-			}
-			redacted.admittedPresentationTexts[field.Path] = hashHex(encoded)
-		}
+		field, ruleID, action, selectedTrace := chosen.Field, chosen.RuleID, chosen.Action, chosen.Trace
+		value, include, outcome := chosen.Value, chosen.Include, chosen.Outcome
 		var tokenID *string
 		if action.TokenBacked {
 			token := tokens[field.Path]
@@ -1384,9 +1351,7 @@ func redactExportModel(ctx context.Context, model ExportModel, facts exportprovi
 				return RedactionResult{}, err
 			}
 			retained.DisclosurePartitionRefs = orderedDisclosurePartitions(field.DisclosurePartitionRefs)
-			if isAuthored {
-				redacted.PresentationTexts = append(redacted.PresentationTexts, ReportingPresentationText{SchemaID: "cartulary.reporting_presentation_text.v1", AuthoredTextID: authoredText.text.AuthoredTextID, TextRole: authoredText.text.TextRole, ContentClass: ContentClassPresentationText, Body: retained})
-			} else if _, graphField := composition.graphs.sources[field.Path]; !graphField {
+			if _, graphField := selection.graphs.sources[field.Path]; !graphField {
 				retainedFields[field.Path] = retained
 			}
 			value = retained.Value
@@ -1426,9 +1391,6 @@ func redactExportModel(ctx context.Context, model ExportModel, facts exportprovi
 	sort.Slice(redacted.Fields, func(i, j int) bool { return redacted.Fields[i].Path < redacted.Fields[j].Path })
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Path < entries[j].Path })
 	sortAssetDeclarations(redacted.Assets)
-	sort.Slice(redacted.PresentationTexts, func(i, j int) bool {
-		return redacted.PresentationTexts[i].AuthoredTextID < redacted.PresentationTexts[j].AuthoredTextID
-	})
 	redacted.Sections, err = projectRetainedSections(ctx, explicitlyRetainedTree(eligibleSource, containers).Sections, retainedFields)
 	if err != nil {
 		return RedactionResult{}, err

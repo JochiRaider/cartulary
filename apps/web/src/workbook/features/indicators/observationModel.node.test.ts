@@ -86,7 +86,6 @@ it("Observation field discovery follows source text capability rather than edita
   });
   expect(fields.map((field) => field.fieldKey)).toEqual([
     "timeline.raw_activity_text",
-    "timeline.capture_state",
   ]);
 });
 

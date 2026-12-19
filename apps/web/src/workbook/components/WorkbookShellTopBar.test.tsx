@@ -44,10 +44,9 @@ function setup(
       density: "compact",
       showStatusPresence: false,
     },
-    networkAnalysisActive: false,
+    extensionWorkspaceActive: false,
+    extensionWorkspaces: [],
     navigationReadable: true,
-    networkAnalysisAvailable: false,
-    onSelectNetworkAnalysis: vi.fn(),
     onSelectSurface: vi.fn(),
     surface: evidenceViewSchemaId,
     ...overrides,
@@ -116,9 +115,26 @@ describe("Workbook desktop surface selector", () => {
   });
 
   it("activates Enter Space and pointer exactly once and follows actual focus", async () => {
+    const openNetworkAnalysis = vi.fn();
+    const openReportBuilder = vi.fn();
     const h = setup({
       navigationReadable: false,
-      networkAnalysisAvailable: true,
+      extensionWorkspaces: [
+        {
+          id: "network_flow_activity:network_analysis",
+          label: "Network Analysis",
+          testId: "network-analysis-tab",
+          selected: false,
+          open: openNetworkAnalysis,
+        },
+        {
+          id: "snapshot_reporting:report_builder",
+          label: "Report builder",
+          testId: "report-builder-tab",
+          selected: false,
+          open: openReportBuilder,
+        },
+      ],
     });
     for (const id of requiredBuiltInWorkbookSurfaceIds)
       expect(tab(id).matches(":disabled")).toBe(true);
@@ -169,7 +185,8 @@ describe("Workbook desktop surface selector", () => {
     await h.user.click(
       screen.getByRole("menuitemradio", { name: "Network Analysis" }),
     );
-    expect(h.props.onSelectNetworkAnalysis).toHaveBeenCalledTimes(1);
+    expect(openNetworkAnalysis).toHaveBeenCalledTimes(1);
+    expect(openReportBuilder).not.toHaveBeenCalled();
     expect(h.props.onSelectSurface).toHaveBeenCalledTimes(3);
   });
 
@@ -189,7 +206,7 @@ describe("Workbook desktop surface selector", () => {
     await enterWithoutSelection({ surface: indicatorsViewSchemaId });
   });
   it("enters Network Analysis without selecting a built-in", async () => {
-    await enterWithoutSelection({ networkAnalysisActive: true });
+    await enterWithoutSelection({ extensionWorkspaceActive: true });
   });
 
   it("preserves owned selector focus across responsive replacement without stealing external focus", async () => {

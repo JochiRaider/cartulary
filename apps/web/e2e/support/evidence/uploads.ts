@@ -143,7 +143,9 @@ export async function verifyUploadedObjectBlob(
         request: atJsonOrigin(page.request, apiBase),
       }),
     async (result) =>
-      result.ok ? { jobId: result.payload.data.job_id, headers } : null,
+      result.ok
+        ? { jobId: result.payload.data.job_id, headers, origin: apiBase }
+        : null,
   );
   if (!admitted.ok)
     throw new Error(`verification admission failed: ${admitted.status}`);

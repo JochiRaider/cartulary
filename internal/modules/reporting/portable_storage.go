@@ -9,11 +9,10 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/artifactport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/platform/chunkio"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-const portableArtifactChunkBytes = 64 << 10
 
 // ApplyTx publishes the admitted snapshot payloads, each streamed once from
 // its sealed bundle member; new chunks are written by COPY and a replay
@@ -66,54 +65,20 @@ func (p *preparedArtifactImport) ApplyTx(ctx context.Context, tx pgx.Tx) error {
 // copyPortableArtifactChunks writes one member's fixed-size chunks with one
 // COPY; the chunk buffer is reused, so at most one chunk is resident.
 func copyPortableArtifactChunks(ctx context.Context, tx pgx.Tx, incident uuid.UUID, path string, source io.Reader) (int64, error) {
-	chunks := &portableArtifactChunks{source: source, incident: incident, path: path, buffer: make([]byte, portableArtifactChunkBytes)}
+	chunks := chunkio.NewRows(source, incident, path)
 	written, err := tx.CopyFrom(ctx, pgx.Identifier{"reporting_imported_artifact_chunks"}, []string{"incident_id", "bundle_path", "chunk_ordinal", "content"}, chunks)
 	if err != nil {
 		return written, err
 	}
-	if written != chunks.ordinal {
+	if written != chunks.Chunks() {
 		return written, artifactport.ErrInvalid
 	}
 	return written, nil
 }
 
-// portableArtifactChunks is the COPY source of one member's chunks.
-type portableArtifactChunks struct {
-	source   io.Reader
-	incident uuid.UUID
-	path     string
-	buffer   []byte
-	length   int
-	ordinal  int64
-	err      error
-}
-
-func (c *portableArtifactChunks) Next() bool {
-	if c.err != nil {
-		return false
-	}
-	n, err := io.ReadFull(c.source, c.buffer)
-	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
-		c.err = err
-		return false
-	}
-	if n == 0 {
-		return false
-	}
-	c.length = n
-	c.ordinal++
-	return true
-}
-
-func (c *portableArtifactChunks) Values() ([]any, error) {
-	return []any{c.incident, c.path, c.ordinal - 1, c.buffer[:c.length]}, nil
-}
-
-func (c *portableArtifactChunks) Err() error { return c.err }
-
 // comparePortableArtifactChunks proves a replayed member's retained chunks.
 func comparePortableArtifactChunks(ctx context.Context, tx pgx.Tx, incident uuid.UUID, path string, source io.Reader) (int64, error) {
-	buffer := make([]byte, portableArtifactChunkBytes)
+	buffer := make([]byte, chunkio.ChunkBytes)
 	ordinal := int64(0)
 	for {
 		n, readErr := io.ReadFull(source, buffer)
@@ -178,52 +143,27 @@ func (r *retainedArtifactMembers) OpenMember(ctx context.Context, path string) (
 	if !ok {
 		return nil, incidentportability.Member{}, artifactport.ErrInvalid
 	}
-	return &retainedArtifactReader{ctx: ctx, owner: r, member: m}, m, nil
+	return openRetainedArtifact(ctx, r.query, r.incident, m), m, nil
 }
 
-// One SQL row is read per fixed-size chunk. Consumers wrap this reader in the
-// shared digest verifier, including export and Recovery admission.
-type retainedArtifactReader struct {
-	ctx             context.Context
-	owner           *retainedArtifactMembers
-	member          incidentportability.Member
-	ordinal, loaded int64
-	buffer          []byte
-	closed          bool
+func (*retainedArtifactMembers) VerifiesSealedContent() bool { return true }
+
+type retainedArtifactChunks struct {
+	query    incidentportability.Queryer
+	incident uuid.UUID
+	path     string
 }
 
-func (r *retainedArtifactReader) Read(p []byte) (int, error) {
-	if r.closed {
-		return 0, io.ErrClosedPipe
-	}
-	if err := r.ctx.Err(); err != nil {
-		return 0, err
-	}
-	if len(p) == 0 {
-		return 0, nil
-	}
-	if len(r.buffer) == 0 {
-		if r.loaded == r.member.ByteSize {
-			var count int64
-			if err := r.owner.query.QueryRow(r.ctx, `SELECT count(*) FROM reporting_imported_artifact_chunks WHERE incident_id=$1 AND bundle_path=$2`, r.owner.incident, r.member.Path).Scan(&count); err != nil {
-				return 0, err
-			}
-			if count != r.ordinal {
-				return 0, artifactport.ErrInvalid
-			}
-			return 0, io.EOF
-		}
-		if err := r.owner.query.QueryRow(r.ctx, `SELECT content FROM reporting_imported_artifact_chunks WHERE incident_id=$1 AND bundle_path=$2 AND chunk_ordinal=$3`, r.owner.incident, r.member.Path, r.ordinal).Scan(&r.buffer); err != nil {
-			return 0, err
-		}
-		if int64(len(r.buffer)) != min(int64(portableArtifactChunkBytes), r.member.ByteSize-r.loaded) {
-			return 0, artifactport.ErrInvalid
-		}
-		r.loaded += int64(len(r.buffer))
-		r.ordinal++
-	}
-	n := copy(p, r.buffer)
-	r.buffer = r.buffer[n:]
-	return n, nil
+func openRetainedArtifact(ctx context.Context, query incidentportability.Queryer, incident uuid.UUID, member incidentportability.Member) io.ReadCloser {
+	return chunkio.Open(ctx, retainedArtifactChunks{query, incident, member.Path}, member.ByteSize, member.SHA256)
 }
-func (r *retainedArtifactReader) Close() error { r.closed = true; r.buffer = nil; return nil }
+
+// Seek at or past the requested ordinal so that even a stray chunk after
+// a gap fails verification during re-export and Recovery. The primary key
+// bounds the lookup to one row, including the final end-of-file probe.
+func (c retainedArtifactChunks) Chunk(ctx context.Context, ordinal int64) ([]byte, bool, error) {
+	row := c.query.QueryRow(ctx, `SELECT chunk_ordinal, content FROM reporting_imported_artifact_chunks
+ WHERE incident_id=$1 AND bundle_path=$2 AND chunk_ordinal >= $3
+ ORDER BY chunk_ordinal LIMIT 1`, c.incident, c.path, ordinal)
+	return chunkio.ScanChunk(row, ordinal)
+}

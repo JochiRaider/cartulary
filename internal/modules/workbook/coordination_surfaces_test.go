@@ -607,7 +607,6 @@ func TestCoordinationSemanticFilters_Unit(t *testing.T) {
 		wantRecordID uuid.UUID
 	}{
 		{"comm-type-eq", artifacts.CommLogViewSchemaID, "comm_log.comm_type", "eq", "notification", commPositive.RecordID},
-		{"comm-type-prefix", artifacts.CommLogViewSchemaID, "comm_log.comm_type", "prefix", "not", commPositive.RecordID},
 		{"comm-audience-eq", artifacts.CommLogViewSchemaID, "comm_log.audience", "eq", "incident command", commPositive.RecordID},
 		{"comm-audience-prefix", artifacts.CommLogViewSchemaID, "comm_log.audience", "prefix", "incident", commPositive.RecordID},
 		{"comm-channel-eq", artifacts.CommLogViewSchemaID, "comm_log.channel_or_meeting", "eq", "bridge alpha", commPositive.RecordID},
@@ -622,7 +621,6 @@ func TestCoordinationSemanticFilters_Unit(t *testing.T) {
 		{"handoff-incoming-prefix", artifacts.HandoffViewSchemaID, "handoff.incoming_owner_user_id", "prefix", alternate.ID.String()[:8], handoffPositive.RecordID},
 		{"handoff-timestamp-day", artifacts.HandoffViewSchemaID, "handoff.timestamp_day", "eq", "2026-05-19", handoffPositive.RecordID},
 		{"handoff-ack-eq", artifacts.HandoffViewSchemaID, "handoff.ack_state", "eq", "acknowledged", handoffPositive.RecordID},
-		{"handoff-ack-prefix", artifacts.HandoffViewSchemaID, "handoff.ack_state", "prefix", "ack", handoffPositive.RecordID},
 		{"status-owner-eq", artifacts.StatusReviewViewSchemaID, "status_review.review_owner_user_id", "eq", actor.ID.String(), statusPositive.RecordID},
 		{"status-owner-prefix", artifacts.StatusReviewViewSchemaID, "status_review.review_owner_user_id", "prefix", actor.ID.String()[:8], statusPositive.RecordID},
 		{"status-timestamp-day", artifacts.StatusReviewViewSchemaID, "status_review.timestamp_day", "eq", "2026-05-19", statusPositive.RecordID},
@@ -630,7 +628,6 @@ func TestCoordinationSemanticFilters_Unit(t *testing.T) {
 		{"lesson-owner-eq", artifacts.LessonViewSchemaID, "lesson.owner_user_id", "eq", actor.ID.String(), lessonPositive.RecordID},
 		{"lesson-owner-prefix", artifacts.LessonViewSchemaID, "lesson.owner_user_id", "prefix", actor.ID.String()[:8], lessonPositive.RecordID},
 		{"lesson-closure-eq", artifacts.LessonViewSchemaID, "lesson.closure_state", "eq", "closed", lessonPositive.RecordID},
-		{"lesson-closure-prefix", artifacts.LessonViewSchemaID, "lesson.closure_state", "prefix", "clo", lessonPositive.RecordID},
 		{"lesson-timestamp-day", artifacts.LessonViewSchemaID, "lesson.timestamp_day", "eq", "2026-05-19", lessonPositive.RecordID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

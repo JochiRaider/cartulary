@@ -86,7 +86,7 @@ func TestPortableArtifactStreamRetention_Integration(t *testing.T) {
 		}
 		return err
 	}
-	for _, scenario := range []string{"exact", "missing chunk", "changed digest", "foreign operation"} {
+	for _, scenario := range []string{"exact", "stray chunk", "missing chunk", "changed digest", "foreign operation"} {
 		t.Run(scenario, func(t *testing.T) {
 			tx, err := pool.Begin(ctx)
 			if err != nil {
@@ -94,6 +94,10 @@ func TestPortableArtifactStreamRetention_Integration(t *testing.T) {
 			}
 			defer tx.Rollback(ctx)
 			switch scenario {
+			case "stray chunk":
+				if _, err := tx.Exec(ctx, `INSERT INTO reporting_imported_artifact_chunks VALUES ($1,$2,$3,'x')`, incident, member.Path, chunks+3); err != nil {
+					t.Fatal(err)
+				}
 			case "missing chunk":
 				if _, err := tx.Exec(ctx, `DELETE FROM reporting_imported_artifact_chunks WHERE incident_id=$1 AND chunk_ordinal=10`, incident); err != nil {
 					t.Fatal(err)

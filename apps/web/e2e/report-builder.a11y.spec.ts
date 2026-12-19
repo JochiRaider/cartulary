@@ -1,0 +1,270 @@
+import {
+  reportBuilderBlockTestId,
+  reportBuilderColumnTestId,
+  reportBuilderDeckTestId,
+  reportBuilderSlideTestId,
+  reportBuilderTestId,
+} from "@cartulary/ui-contracts";
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { openIncidentFromLanding } from "./pages/incidentDirectory";
+import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
+import {
+  expectInitialTabRoundTrip,
+  expectVisibleFocus,
+} from "./support/accessibility/keyboard";
+import { withPresentation } from "./support/accessibility/presentation";
+import { expectAndRecordContrast } from "./support/accessibility/records";
+import { createIncident } from "./support/incidents/fixtures";
+import {
+  expectSaveState,
+  openReportBuilder,
+} from "./support/reportBuilder/builder";
+import {
+  deckSchemaId,
+  diagramBlock,
+  imageBlock,
+  itemAt,
+  oneRowSlide,
+  readDeck,
+  seedDeck,
+  textBlock,
+} from "./support/reportBuilder/decks";
+import {
+  screenshotPNG,
+  uploadScreenshot,
+} from "./support/reportBuilder/screenshots";
+import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+
+const id = reportBuilderTestId;
+
+/** Whether focus is inside the element. */
+const holdsFocus = (locator: Locator) =>
+  locator.evaluate((node) => node.contains(document.activeElement));
+
+/** Activates a control from the keyboard, as a keyboard user would. */
+async function press(control: Locator, key = "Enter") {
+  await control.focus();
+  await expectVisibleFocus(control);
+  await control.press(key);
+}
+
+const reflows = (page: Page) =>
+  page
+    .getByTestId(id("workspace"))
+    .evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
+
+// Design §13.2 and §14: every builder action has a keyboard path, focus
+// returns where it came from, changes of place are announced, and the
+// builder's controls are named and meet the contrast rows.
+test("a11y.report-builder.row-01 Verify the report builder's named controls, keyboard paths for slide order, block moves, column widths and crop, focus return from the create dialog, the drawer and presenting, announcements, contrast, and reflow at 200% zoom.", async ({
+  testActorPage: page,
+}) => {
+  test.setTimeout(240_000);
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("RB-A11Y"),
+    "Report builder accessibility",
+  );
+  const screenshotFile = screenshotPNG(160, 90);
+  const screenshot = await uploadScreenshot(page, incidentId, {
+    title: "Phishing login page",
+    filename: "phishing-login-page.png",
+    png: screenshotFile,
+  });
+  const deckId = await seedDeck(page, incidentId, {
+    title: "Accessible briefing",
+    document: {
+      schema_id: deckSchemaId,
+      slides: [
+        oneRowSlide("first", "What we saw", [
+          { width: 6, blocks: [textBlock("first_text", "Two accounts")] },
+          {
+            width: 6,
+            blocks: [
+              imageBlock(
+                "first_image",
+                screenshot,
+                screenshotFile,
+                "The phishing login page",
+              ),
+            ],
+          },
+        ]),
+        oneRowSlide("second", "How it spread", [
+          {
+            width: 6,
+            blocks: [
+              diagramBlock(
+                "second_diagram",
+                "flowchart LR\n  Mailbox --> Workstation\n",
+              ),
+            ],
+          },
+          { width: 6, blocks: [textBlock("second_text", "Spread")] },
+        ]),
+        oneRowSlide("third", "Next steps", [
+          { width: 12, blocks: [textBlock("third_text", "Contain")] },
+        ]),
+      ],
+    },
+  });
+  const saved = () => readDeck(page, incidentId, deckId);
+  await openIncidentFromLanding(page, incidentId);
+  await openReportBuilder(page);
+  const live = page.getByTestId(id("live-region"));
+
+  // The deck list: named controls, one Tab order, contrast and reflow.
+  const open = page.getByTestId(reportBuilderDeckTestId(deckId, "open"));
+  await expect(open).toBeVisible();
+  await expectAllInteractiveControlsNamed(page);
+  await expectInitialTabRoundTrip(page);
+  await expectAndRecordContrast(page, [
+    id("deck-list"),
+    id("deck-create"),
+    reportBuilderDeckTestId(deckId, "open"),
+  ]);
+  await withPresentation(page, { zoom: "200%" }, async () => {
+    expect(await reflows(page)).toBe(true);
+  });
+
+  // The create dialog keeps focus inside, and Escape returns it to Create deck.
+  const create = page.getByTestId(id("deck-create"));
+  await press(create);
+  const dialog = page.getByTestId(id("deck-create-dialog"));
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => holdsFocus(dialog)).toBe(true);
+  for (const key of ["Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    expect(await holdsFocus(dialog)).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(create).toBeFocused();
+
+  // The open deck, from the keyboard.
+  await press(open);
+  await expect(page.getByTestId(id("canvas"))).toBeVisible();
+  await expectSaveState(page, "saved");
+  await expectAllInteractiveControlsNamed(page);
+  await expectAndRecordContrast(page, [
+    id("header"),
+    id("save-state"),
+    id("present"),
+    id("ribbon"),
+    id("slide-list"),
+  ]);
+
+  // Slide order: the Slide menu opens on its first item; Move later
+  // announces the place and the moved slide's thumbnail takes focus.
+  await press(page.getByTestId(id("slide-menu")));
+  await expect(
+    page.getByTestId(reportBuilderSlideTestId("first", "copy")),
+  ).toBeFocused();
+  await expectAllInteractiveControlsNamed(page);
+  await press(
+    page.getByTestId(reportBuilderSlideTestId("first", "move-later")),
+  );
+  await expect(
+    page.getByTestId(reportBuilderSlideTestId("first", "select")),
+  ).toBeFocused();
+  await expect(live).toContainText("Slide 2 of 3");
+  await expectSaveState(page, "saved", 30_000);
+  await expect
+    .poll(async () => (await saved()).document.slides.map((s) => s.slide_id))
+    .toEqual(["second", "first", "third"]);
+
+  // A block moves to the next column, and a column grows, from the ribbon's
+  // Block and Column menus.
+  await press(page.getByTestId(reportBuilderSlideTestId("second", "select")));
+  await press(
+    page.getByTestId(reportBuilderBlockTestId("second_diagram", "select")),
+  );
+  await press(page.getByTestId(id("block-menu")));
+  await press(
+    page.getByTestId(
+      reportBuilderBlockTestId("second_diagram", "move-next-column"),
+    ),
+  );
+  await expect(page.getByTestId(id("block-menu"))).toBeFocused();
+  // The Column menu follows the chosen column; its own button chooses it.
+  await press(page.getByTestId(reportBuilderColumnTestId("second", 1, 1)));
+  await press(page.getByTestId(id("column-menu")));
+  await press(
+    page.getByTestId(reportBuilderColumnTestId("second", 1, 1, "grow")),
+  );
+  await expectSaveState(page, "saved", 30_000);
+  await expect
+    .poll(async () => {
+      const slide = itemAt((await saved()).document.slides, 0, "Slide");
+      return itemAt(slide.rows, 0, "Row").columns.map((column) => ({
+        width: column.width,
+        blocks: column.blocks.map((block) => block.block_id),
+      }));
+    })
+    .toEqual([
+      { width: 7, blocks: [] },
+      { width: 5, blocks: ["second_text", "second_diagram"] },
+    ]);
+
+  // The drawer opens from the keyboard and Escape returns focus to its opener.
+  await press(
+    page.getByTestId(reportBuilderBlockTestId("second_diagram", "select")),
+  );
+  const controls = page.getByTestId(id("block-open"));
+  await press(controls);
+  const drawer = page.getByTestId(id("drawer"));
+  await expect(drawer).toBeVisible();
+  await expect(page.getByTestId(id("diagram-text"))).toBeVisible();
+  await expectAllInteractiveControlsNamed(page);
+  await expectAndRecordContrast(page, [id("drawer"), id("drawer-close")]);
+  await page.getByTestId(id("diagram-text")).focus();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(controls).toBeFocused();
+
+  // The crop: the drawer's fields are its keyboard path.
+  await press(page.getByTestId(reportBuilderSlideTestId("first", "select")));
+  await press(
+    page.getByTestId(reportBuilderBlockTestId("first_image", "select")),
+  );
+  await press(controls);
+  // The fields show the whole image once its size is read. The area stays on
+  // the image: narrow it first, then move it.
+  await expect(page.getByTestId(id("crop-width"))).toHaveValue("160");
+  for (const [field, value] of [
+    ["crop-width", "100"],
+    ["crop-x", "12"],
+  ] as const) {
+    const input = page.getByTestId(id(field));
+    await input.focus();
+    await expectVisibleFocus(input);
+    await input.press("Control+A");
+    await page.keyboard.type(value);
+    await expect(input).toHaveValue(value);
+  }
+  await page.keyboard.press("Tab");
+  await expectSaveState(page, "saved", 30_000);
+  await expect
+    .poll(async () => {
+      const slide = itemAt((await saved()).document.slides, 1, "Slide");
+      const image = itemAt(itemAt(slide.rows, 0, "Row").columns, 1, "Column")
+        .blocks[0]?.image;
+      return image?.crop;
+    })
+    .toEqual({ x: 12, y: 0, w: 100, h: 90 });
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+
+  // Presenting takes focus, moves by key, announces, and Escape returns
+  // focus to Present.
+  const present = page.getByTestId(id("present"));
+  await press(present);
+  const presenting = page.getByTestId(id("presenting"));
+  await expect(presenting).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(live).toContainText("Slide 3 of 3");
+  await page.keyboard.press("Escape");
+  await expect(presenting).toHaveCount(0);
+  await expect(present).toBeFocused();
+});

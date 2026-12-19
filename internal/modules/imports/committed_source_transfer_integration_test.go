@@ -3,6 +3,8 @@ package imports_test
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"mime/multipart"
@@ -20,7 +22,66 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/google/uuid"
 )
+
+func TestCommittedSourceDownload_Integration(t *testing.T) {
+	h := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "committed-source-download", TestRouteMode: appserver.TestRouteModeDisabled})
+	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
+	incident := scenariotest.CreateIncident(t, h.Server, login, map[string]any{
+		"client_txn_id": "committed-download", "incident_key": "IR-DOWNLOAD", "title": "Committed download",
+	})["incident_id"].(string)
+	id := uuid.NewString()
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := h.DB.ExecContext(t.Context(), query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const chunks = 512
+	const size = chunks * 65536
+	hash := sha256.New()
+	block := bytes.Repeat([]byte("x"), 65536)
+	for range chunks {
+		hash.Write(block)
+	}
+	digest := hex.EncodeToString(hash.Sum(nil))
+	exec(`INSERT INTO import_committed_source_blobs VALUES ($1,$2)`, digest, size)
+	exec(`INSERT INTO import_committed_source_chunks SELECT $1,n,$2 FROM generate_series(0,$3::integer-1) n`, digest, block, chunks)
+	exec(`INSERT INTO import_committed_sources (
+committed_source_id, incident_id, content_sha256, source_file_kind, source_media_type,
+original_filename, parser_profile_id, parser_version, locator_kind, locator, source_rect_a1, header_row_ref, data_start_row_ref,
+approved_mapping_json, mapping_fingerprint, target_kind, target_view_schema_id, extension_profile_id,
+origin_import_session_id, origin_import_unit_id, created_by_user_id, committed_at)
+VALUES ($1,$2,$3,'csv','text/csv','test.csv','csv','1','csv','sheet','A1:A2',1,2,
+'{}',$3,'timeline','cartulary.view.timeline.v2','base',gen_random_uuid(),gen_random_uuid(),$4,now())`, id, incident, digest, actor)
+	href := h.Server.HTTP.URL + "/api/v1/incidents/" + incident + "/committed-sources/" + id + "/content"
+	remove := func(ordinal int) {
+		exec(`DELETE FROM import_committed_source_chunks WHERE content_sha256=$1 AND chunk_ordinal=$2`, digest, ordinal)
+	}
+	insert := func(ordinal int, data []byte) {
+		exec(`INSERT INTO import_committed_source_chunks VALUES ($1,$2,$3)`, digest, ordinal, data)
+	}
+	httptestx.StoredDownload{
+		DB: h.DB, Relation: "import_committed_source", Size: size, SHA256: digest, MediaType: "text/csv",
+		Get: func() *http.Response {
+			return httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, href, nil, httptestx.WithCookies(login.Session))
+		},
+		Stray: func() func() {
+			insert(chunks+1, []byte{1})
+			return func() { remove(chunks + 1) }
+		},
+		Corrupt: func() {
+			remove(chunks - 1)
+			insert(chunks-1, make([]byte, len(block)))
+		},
+		Delete: func() { remove(chunks - 1) },
+		Restore: func() {
+			remove(chunks - 1)
+			insert(chunks-1, block)
+		},
+	}.Check(t)
+}
 
 func TestCommittedSourcesTransferThroughPublicBundleOperations_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)

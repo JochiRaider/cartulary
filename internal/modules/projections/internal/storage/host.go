@@ -17,18 +17,19 @@ const hostProjectionRowsSQL = `
 INSERT INTO host_grid_projection (
     record_id, incident_id, row_version, display_name, hostname, host_state,
     linked_event_count, evidence_count, location, os_platform,
-    business_owner, criticality, containment_status, edited_at
+    business_owner, criticality, containment_status, edited_at, fqdn
 )
 SELECT * FROM unnest(
     $1::uuid[], $2::uuid[], $3::bigint[], $4::text[], $5::text[],
     $6::text[], $7::integer[], $8::integer[], $9::text[], $10::text[],
-    $11::text[], $12::text[], $13::text[], $14::timestamptz[]
+    $11::text[], $12::text[], $13::text[], $14::timestamptz[], $15::text[]
 )
 ON CONFLICT (record_id) DO UPDATE
 SET incident_id = EXCLUDED.incident_id,
     row_version = EXCLUDED.row_version,
     display_name = EXCLUDED.display_name,
     hostname = EXCLUDED.hostname,
+    fqdn = EXCLUDED.fqdn,
     host_state = EXCLUDED.host_state,
     linked_event_count = EXCLUDED.linked_event_count,
     evidence_count = EXCLUDED.evidence_count,
@@ -45,7 +46,7 @@ func hostProjectionRowArguments(input entitycontract.HostProjectionInput) ([]any
 		input.RecordID, input.IncidentID, input.RowVersion, input.DisplayName,
 		input.Hostname, input.HostState, input.LinkedEventCount, input.EvidenceCount,
 		input.Location, input.OSPlatform, input.BusinessOwner, input.Criticality,
-		input.ContainmentStatus, input.EditedAt.UTC(),
+		input.ContainmentStatus, input.EditedAt.UTC(), input.FQDN,
 	}, nil
 }
 

@@ -573,8 +573,7 @@ func TestDeriveExtensionArtifactsIsDeterministicAndPhaseFree(t *testing.T) {
 		generatedExtensionPrefix + "job-contracts/reference_pack/reference_pack.import_v2.json",
 		generatedExtensionPrefix + "job-contracts/reference_pack/reference_pack.refresh_v2.json",
 		generatedExtensionPrefix + "job-contracts/reference_pack/reference_pack.reverify_v2.json",
-		generatedExtensionPrefix + "job-contracts/snapshot_reporting/snapshot_reporting.composition_preview_v4.json",
-		generatedExtensionPrefix + "job-contracts/snapshot_reporting/snapshot_reporting.release_create_v4.json",
+		generatedExtensionPrefix + "job-contracts/snapshot_reporting/snapshot_reporting.release_create_v5.json",
 		generatedExtensionPrefix + "job-contracts/snapshot_reporting/snapshot_reporting.snapshot_create_v4.json",
 	} {
 		if _, exists := seen[requiredPath]; !exists {
@@ -1184,6 +1183,62 @@ func TestValidateViewSchemaRejectsInvalidCanonicalSourceFilter(t *testing.T) {
 
 			err := validateViewSchemaDefinitionShape(schema, "cartulary.view.test.v1.json")
 			requireErrorContains(t, err, tc.wantDetail)
+		})
+	}
+}
+
+// TestValidateViewSchemaSyntheticPredicateRules checks the declared shape of
+// the related-record, text and record-ID predicates (Core 01 REQ-01-709,
+// REQ-01-719, REQ-01-720): each is named for the schema's field-key prefix, is
+// filter-only, and declares exactly its one operator.
+func TestValidateViewSchemaSyntheticPredicateRules(t *testing.T) {
+	schemaWith := func(predicates ...any) map[string]any {
+		schema := validViewSchema("cartulary.view.test.v1")
+		schema["default_visible_fields"] = []any{"test.name"}
+		schema["sort_fields"] = []any{"test.name"}
+		schema["filter_fields"] = []any{"test.name"}
+		schema["fields"] = []any{validViewField("test.name")}
+		schema["synthetic_filter_predicates"] = predicates
+		return schema
+	}
+	predicate := func(fieldKey string, ops ...any) map[string]any {
+		return map[string]any{"field_key": fieldKey, "label": "Predicate", "filter_ops": ops}
+	}
+
+	if err := validateViewSchemaDefinitionShape(schemaWith(
+		predicate("test.related_record", "eq"),
+		predicate("test.full_text", "full_text"),
+		predicate("test.record_id", "eq"),
+	), "cartulary.view.test.v1.json"); err != nil {
+		t.Fatalf("expected the three predicates to validate: %v", err)
+	}
+
+	for name, tc := range map[string]struct {
+		predicate map[string]any
+		want      string
+	}{
+		"related record under another prefix":  {predicate("other.related_record", "eq"), "must use the schema field-key prefix"},
+		"text under another prefix":            {predicate("other.full_text", "full_text"), "must use the schema field-key prefix"},
+		"record ID under another prefix":       {predicate("other.record_id", "eq"), "must use the schema field-key prefix"},
+		"related record with another operator": {predicate("test.related_record", "contains_any"), "filter_ops must be exactly [eq] for a related-record predicate"},
+		"text with eq":                         {predicate("test.full_text", "eq"), "filter_ops must be exactly [full_text] for a text predicate"},
+		"text with a second operator":          {predicate("test.full_text", "full_text", "prefix"), "filter_ops must be exactly [full_text] for a text predicate"},
+		"record ID with full_text":             {predicate("test.record_id", "full_text"), "filter_ops must be exactly [eq] for a record-ID predicate"},
+		"record ID with a second operator":     {predicate("test.record_id", "eq", "contains_any"), "filter_ops must be exactly [eq] for a record-ID predicate"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := validateViewSchemaDefinitionShape(schemaWith(tc.predicate), "cartulary.view.test.v1.json")
+			requireErrorContains(t, err, tc.want)
+		})
+	}
+
+	for _, rule := range syntheticPredicateRules {
+		t.Run(rule.name+" predicate that is also a field", func(t *testing.T) {
+			fieldKey := "test" + rule.suffix
+			schema := schemaWith(predicate(fieldKey, rule.op))
+			schema["fields"] = append(schema["fields"].([]any), validViewField(fieldKey))
+			err := validateViewSchemaDefinitionShape(schema, "cartulary.view.test.v1.json")
+			requireErrorContains(t, err, "must be filter-only and not a declared field")
 		})
 	}
 }

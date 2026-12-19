@@ -100,15 +100,13 @@ import {
   workbookGridDataState,
 } from "../models/workbookGridState";
 import type { WorkbookQueryState } from "../models/workbookQuery";
-import {
-  compareWorkbookGroupValues,
-  workbookGroupValue,
-} from "../models/workbookQuery";
+import { workbookGroupValue } from "../models/workbookQuery";
 import {
   hostsViewSchemaId,
   identitiesViewSchemaId,
 } from "../models/workbookSurfaceRegistry";
 import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
+import { useGroupComparison } from "../query/useGroupComparison";
 import {
   useWorkbookQueryPresentation,
   useWorkbookQueryRestart,
@@ -352,6 +350,7 @@ export function EntityWorkbookSurface({
           },
     [showOrdinaryDraft, draftEntityRow, surface],
   );
+  const compareValues = useGroupComparison(contract, queryState.groupBy);
   const grouping = useMemo<GridGroupingDescriptor<EntityRow> | null>(() => {
     const fieldKey = queryState.groupBy;
     if (fieldKey === null) {
@@ -359,7 +358,7 @@ export function EntityWorkbookSurface({
     }
     return {
       fieldKey,
-      compareValues: compareWorkbookGroupValues,
+      compareValues,
       formatLabel: (value) => (value === null ? null : String(value)),
       getTestId: (groupFieldKey, _value, label) =>
         label === null
@@ -368,7 +367,7 @@ export function EntityWorkbookSurface({
       getValue: (row) => workbookGroupValue(row.rawRow, fieldKey),
       label: contract.fieldMap[fieldKey]?.label ?? fieldKey,
     };
-  }, [contract.fieldMap, queryState.groupBy, surface]);
+  }, [compareValues, contract.fieldMap, queryState.groupBy, surface]);
   const gridHandleRef = useRef<GridHandle | null>(null);
   useWorkbookColumnSizingBinding({
     columns: entityAnchorColumns,

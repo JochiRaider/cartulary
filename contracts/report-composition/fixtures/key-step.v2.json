@@ -1,0 +1,170 @@
+{
+  "schema_id": "cartulary.report_composition.v2",
+  "slides": [
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_key",
+                  "diagram": {
+                    "dimmed_boxes": [],
+                    "marks": [],
+                    "mermaid": "flowchart TB\n  c2[(\"Command server\")]\n  ws1[\"WS-114<br/>j.doe\"]\n  hash{{\"Admin hash<br/>left in memory\"}}\n  vpn[\"VPN gateway\"]\n  fs[\"File server\"]\n  dc[\"Domain controller\"]\n  hv[\"VM hosts<br/>6 of 9 encrypted\"]\n  bk[\"Backups\"]\n  c2 a1@<-->|\"3\"| ws1\n  ws1 a2@--> vpn\n  vpn a3@--> fs\n  ws1 a4@==> hash\n  hash a5@==>|\"5\"| dc\n  dc a6@-.-x|\"7\"| bk\n  dc a7@==>|\"9\"| hv\n",
+                    "positions": [],
+                    "reveals": [
+                      {
+                        "arrows": [
+                          "a7"
+                        ],
+                        "boxes": [
+                          "hv"
+                        ],
+                        "step": 1
+                      }
+                    ]
+                  },
+                  "dimmed": false,
+                  "height": 1,
+                  "image": null,
+                  "kind": "diagram",
+                  "sources": [
+                    {
+                      "field": "summary",
+                      "record_id": "8f1e2d3c-4b5a-4968-8776-655443322102",
+                      "target": "hash",
+                      "text_sha256": "cc9aeae9b1f98f13808e393641480354bec81cfd7206032eaae3754d95497b73"
+                    }
+                  ],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 6
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "b_edr",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": 1,
+                  "image": {
+                    "alt": "Endpoint alert: rundll32 reads lsass memory on WS-114",
+                    "badge": {
+                      "color": "red",
+                      "label": "5"
+                    },
+                    "caption": "Endpoint alert export. Source: SOC",
+                    "covers": [
+                      {
+                        "h": 22,
+                        "w": 180,
+                        "x": 612,
+                        "y": 118
+                      },
+                      {
+                        "h": 22,
+                        "w": 240,
+                        "x": 96,
+                        "y": 300
+                      }
+                    ],
+                    "crop": {
+                      "h": 410,
+                      "w": 1040,
+                      "x": 0,
+                      "y": 40
+                    },
+                    "evidence_record_id": "5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a51",
+                    "file_sha256": "21258b31e40b50267b8d5da89ad7e9f0260cf70a7b0f46c5d68f1e603850dab2",
+                    "marks": [
+                      {
+                        "color": "red",
+                        "h": 34,
+                        "kind": "box",
+                        "step": 0,
+                        "text": "",
+                        "w": 520,
+                        "x": 40,
+                        "y": 180
+                      },
+                      {
+                        "color": "red",
+                        "h": -50,
+                        "kind": "arrow",
+                        "step": 0,
+                        "text": "",
+                        "w": -120,
+                        "x": 700,
+                        "y": 260
+                      }
+                    ]
+                  },
+                  "kind": "image",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                },
+                {
+                  "block_id": "b_service",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": 1,
+                  "image": {
+                    "alt": "DC01 event 7045: service WinUpdSvc installed",
+                    "badge": {
+                      "color": "red",
+                      "label": "9"
+                    },
+                    "caption": "DC01 system log. Source: Server team",
+                    "covers": [],
+                    "crop": null,
+                    "evidence_record_id": "5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a52",
+                    "file_sha256": "6b7c1cbd663808b0b3a81f0b937578df0be2b8795947d03b7cfa1a1dc4507cb0",
+                    "marks": []
+                  },
+                  "kind": "image",
+                  "sources": [],
+                  "step": 1,
+                  "text": null
+                }
+              ],
+              "width": 6
+            }
+          ],
+          "height": 1
+        },
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_strip",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":seg[2 Nov]{.grey} :seg[3 Nov: hash reused]{.red} :seg[4 Nov]{.grey} :seg[5 Nov]{.grey} :seg[6 Nov]{.grey} :seg[7 Nov: encryption]{.red}",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": null
+        }
+      ],
+      "slide_id": "s_key",
+      "title": "One laptop held the key to the whole domain"
+    }
+  ]
+}

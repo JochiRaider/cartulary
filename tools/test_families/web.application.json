@@ -237,6 +237,58 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.application.boundary_support.fontbundle_rejects_runtime_font_in_css_fixture_127eeb550c",
+      "owner_id": "web.application",
+      "family_id": "web.application.boundary_support",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/app/fontBundle.node.test.ts",
+        "titles": [
+          "vendored font bundle rejects runtimeFontInCss fixture"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "static",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.application.boundary_support.fontbundle_rejects_undeclared_runtime_font_fixtu_a600a13f2d",
+      "owner_id": "web.application",
+      "family_id": "web.application.boundary_support",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/app/fontBundle.node.test.ts",
+        "titles": [
+          "vendored font bundle rejects undeclaredRuntimeFont fixture"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "static",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.application.boundary_support.fontbundle_rejects_undocumentedstagedfamily_fixt_90a16a1129",
       "owner_id": "web.application",
       "family_id": "web.application.boundary_support",
@@ -2676,6 +2728,7 @@
           "registered overlay navigation keeps a programmatically focused overlay root inside the focus boundary",
           "registered overlay navigation keeps form control keys native, wraps only boundary Tab, and reconciles disabled focus",
           "registered overlay navigation preserves aria-disabled focus and ordinary navigation through asynchronous settlement",
+          "registered overlay navigation reaches aria-disabled items by arrow keys only when asked, and never natively disabled ones",
           "registered overlay navigation reconciles a removed focused item without using its detached element",
           "registered overlay navigation restores through the fallback when closing unmounts the navigation owner",
           "registered overlay navigation retains a form through native disabled blur without swallowing deliberate focus departure",

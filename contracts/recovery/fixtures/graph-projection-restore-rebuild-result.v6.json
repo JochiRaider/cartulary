@@ -5,7 +5,7 @@
   "status": "succeeded",
   "readiness_outcome": "ready",
   "algorithm_id": "graphprojection.restore_rebuild.v5",
-  "implementation_binding_sha256": "555a8b6f787b030a83a703b0579656d9ce67038325ddd62e208ba26b6bc39d23",
+  "implementation_binding_sha256": "cae82bff7e6745f4231bf25d962f86b7d099db4686ba263ddd9d02132e29b562",
   "source_registry_sha256": "320b231b6ac35d24692b53ee83e5782ca2c8fbbd74e083f2ad25857b09670c18",
   "cleared_table_ids": [
     "graph_projection_result_edges",

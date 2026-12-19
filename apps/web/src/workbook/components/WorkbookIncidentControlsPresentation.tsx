@@ -12,6 +12,7 @@ import type {
 import {
   authorityDenialReport,
   type WorkbookAuthorityReporter,
+  workspaceDenialReport,
 } from "../mutations/workbookMutationAuthority";
 import { IncidentControlsDrawer } from "./IncidentControlsDrawer";
 
@@ -38,6 +39,7 @@ type WorkbookIncidentControlsPresentationProps = {
     readonly restoreTriggerFocus: boolean;
   }) => void;
   /** Receives the controls' denials and lost access as uncertain authorization. */
+  readonly isSuspended: () => boolean;
   readonly authority: WorkbookAuthorityReporter;
   readonly onNavigateToView: (viewSchemaId: string) => void;
   readonly renderIncidentControls:
@@ -63,6 +65,7 @@ export function WorkbookIncidentControlsPresentation({
   incidentId,
   onClose,
   authority,
+  isSuspended,
   onNavigateToView,
   renderIncidentControls,
   section,
@@ -105,6 +108,9 @@ export function WorkbookIncidentControlsPresentation({
         apiBase,
         currentIncidentRole,
         incidentId,
+        authoritySuspended: isSuspended(),
+        beginProtectedRequest: () =>
+          isSuspended() ? null : workspaceDenialReport(authority),
         onIncidentAccessLost: reportDenial,
         onSessionRoleChange: reportDenial,
       }) ?? null)

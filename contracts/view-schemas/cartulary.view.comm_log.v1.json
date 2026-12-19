@@ -134,8 +134,7 @@
       "sortable": true,
       "header_sort_field_key": null,
       "filter_ops": [
-        "eq",
-        "prefix"
+        "eq"
       ],
       "groupable": true,
       "read_kind": "enum",

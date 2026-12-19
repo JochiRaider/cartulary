@@ -9,6 +9,7 @@
     "apps/web/e2e/global-setup.ts",
     "apps/web/e2e/global-teardown.ts",
     "apps/web/*.config.ts",
+    "apps/web/src/reportBuilder/view/diagramFrameScript.ts",
     "packages/grid-adapter/src/index.tsx",
     "packages/grid-adapter/src/test-support.tsx",
     "packages/test-utils/src/index.ts",

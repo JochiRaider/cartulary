@@ -93,10 +93,10 @@ Verified by: AC-078, AC-085..AC-090, AC-121..AC-122, AC-281..AC-284, AC-410..AC-
 **REQ-03-011A**
 Claimed extension profiles MAY contribute an extension workspace to the top-level incident workbook shell only when Core 00 and Core 01 discovery identify the profile as recognized and claimed for the current deployment. An extension workspace is not a Base Profile built-in tab, not a `view_schema`, not a saved view, not a system view, and not a member of the Core 01 REQ-01-307 base surface registry. Adding an extension workspace MUST NOT change the base built-in tab list in REQ-03-004 or the canonical view-schema registry order.
 
-The stable `sheet_ref` identity for an extension workspace MUST use `kind='extension_workspace'` with exact `extension_profile_id` and `workspace_key` members as defined by Core 01 §3.3.10.1. Visible labels, icons, route segments, React component names, and inner workspace tab labels MUST NOT define identity. For Network Flow Activity, after that profile is adopted and claimed, the only current-profile extension workspace key is `workspace_key='network_analysis'` under `extension_profile_id='network_flow_activity'`; its user-facing label MAY be `Network Analysis`.
+The stable `sheet_ref` identity for an extension workspace MUST use `kind='extension_workspace'` with exact `extension_profile_id` and `workspace_key` members as defined by Core 01 §3.3.10.1. Visible labels, icons, route segments, React component names, and inner workspace tab labels MUST NOT define identity. For Network Flow Activity, after that profile is adopted and claimed, the only current-profile extension workspace key is `workspace_key='network_analysis'` under `extension_profile_id='network_flow_activity'`; its user-facing label MAY be `Network Analysis`. For Snapshot and Reporting, when that profile is claimed, the only current-profile extension workspace key is `workspace_key='report_builder'` under `extension_profile_id='snapshot_reporting'`; its user-facing label MAY be `Report builder`. Each workspace is its own entry in the incident's workbook shell; neither replaces or contains the other.
 
-The workbook shell MUST render an extension workspace entry only when its exact `(extension_profile_id, workspace_key)` is in the intersection of: current discovery with `claimed=true`; the packaged `client_build_class='standard'` support row whose one major equals discovery; the current no-store workbook-startup `extension_workspace_availability`; and the client's current local availability epoch/generation. The support registry MUST contain a row for every claimable profile with workspaces; its Network Flow row MUST select the current contract major adopted by Network Flow Activity NF-REQ-006a and workspace `network_analysis`; capability arrays are empty. Discovery does not authorize, packaged code does not claim support by itself, and a stale availability response never renders. Unclaimed, unsupported, mismatched-major, undeclared, stale, or unauthorized extension workspaces MUST be omitted from available workbook navigation and MUST fail closed when supplied as an explicit launch, home, default, presence, or deep-link target. Omission behavior MUST be indistinguishable from ordinary unavailability except for owner-approved errors on explicit route requests.
-Profiles: base, network_flow_activity
+The workbook shell MUST render an extension workspace entry only when its exact `(extension_profile_id, workspace_key)` is in the intersection of: current discovery with `claimed=true`; the packaged `client_build_class='standard'` support row whose one major equals discovery; the current no-store workbook-startup `extension_workspace_availability`; and the client's current local availability epoch/generation. The support registry MUST contain a row for every claimable profile with workspaces; its Network Flow row MUST select the current contract major adopted by Network Flow Activity NF-REQ-006a and workspace `network_analysis`; its Snapshot and Reporting row MUST select the `snapshot_reporting` major of Extensions Table 6-A and workspace `report_builder`; capability arrays are empty. Discovery does not authorize, packaged code does not claim support by itself, and a stale availability response never renders. Unclaimed, unsupported, mismatched-major, undeclared, stale, or unauthorized extension workspaces MUST be omitted from available workbook navigation and MUST fail closed when supplied as an explicit launch, home, default, presence, or deep-link target. Omission behavior MUST be indistinguishable from ordinary unavailability except for owner-approved errors on explicit route requests.
+Profiles: base, network_flow_activity, snapshot_reporting
 Verified by: AC-078, AC-085..AC-090, AC-121..AC-122, EXT-AC-156..EXT-AC-157
 
 ### 2.3 Saved views
@@ -656,7 +656,7 @@ Verified by: AC-150, AC-153, AC-478
 Both pointers MUST use the stable `sheet_ref` shape defined by Core 01 §3.3.10.1. When the pointed surface is any pack-independent base-profile registry surface listed in Core 01 REQ-01-307, the stored `sheet_ref` MUST use `{ "kind": "view_schema", "id": <view_schema_id> }` for the required base surface itself; the `saved_view` form remains valid only for a distinct saved-view object over that schema.
 
 When the pointed surface is an extension workspace, the stored `sheet_ref` MUST use the `extension_workspace` form. A persisted extension-workspace pointer is valid only while the addressed extension profile is claimed, the workspace key remains declared by that profile, and the caller is currently authorized to open the workspace shell. Extension workspace pointers MUST NOT be silently converted to `view_schema`, `saved_view`, visible label, or route-string forms.
-Profiles: base, network_flow_activity
+Profiles: base, network_flow_activity, snapshot_reporting
 Verified by: AC-150, AC-153, AC-478
 
 **REQ-03-030**
@@ -676,7 +676,7 @@ If a persisted referenced saved view or view schema is missing, deleted, no long
 Startup request-validation failures and persisted-pointer clearing reasons MUST use the Core 01 REQ-01-151.1 reason-code registries. The current profile represents hard-deleted and never-existing saved-view references with `saved_view_not_found`; it does not expose a distinct deleted-vs-never-existed public state. Pack-unavailability fallback MUST use `required_reference_pack_unavailable` only when the addressed view contract declares unavailable `required_reference_pack_keys`. Extension-workspace fallback MUST use extension-specific cleared-pointer reasons only for the `extension_workspace` form; it MUST NOT use `unknown_view_schema` or saved-view reasons for extension workspace unavailability.
 
 An automatic persisted-pointer repair MUST compare and clear the exact stored pointer that was validated as unusable. If the stored pointer changed before the repair write, the implementation MUST preserve the replacement and restart startup selection from current state. An effective clear MUST advance the affected preference resource's `updated_at` exactly once. An effective incident-default clear MUST also set `updated_by_user_id` to the authenticated caller whose startup request triggered the validated repair. A failed comparison, an already-null pointer, or any other no-op MUST preserve `updated_at` and, for the incident default, `updated_by_user_id`. Automatic repair does not grant a non-admin caller the general ability to set, replace, or explicitly clear the incident default.
-Profiles: base, network_flow_activity
+Profiles: base, network_flow_activity, snapshot_reporting
 Verified by: AC-150, AC-153, AC-290..AC-291, AC-414, AC-478
 
 For explicit incident-directory selection or successful creation that opens a workbook without a launch `sheet_ref`, Core 01 §3.3.2.1A reuses this same ordered fallback chain. Authenticated root entry itself displays the directory and does not select a workbook.
@@ -1582,8 +1582,8 @@ The client MUST include its initial workbook presence in `hello` or `resume` and
 
 When the active workbook surface is any pack-independent base-profile registry surface listed in Core 01 REQ-01-307 and the user is on the required base surface itself rather than a distinct saved-view object over the same schema, the transmitted `sheet_ref` MUST use `kind = view_schema` with the standardized `view_schema_id`; opening a distinct saved view over that schema MUST instead transmit `kind = saved_view` with that saved view's `saved_view_id`.
 
-When the active workbook surface is an extension workspace, the transmitted `sheet_ref` MUST use the `extension_workspace` form with the exact extension profile and workspace key. In the current Network Flow Activity revision, extension-workspace presence MUST NOT populate `record_id` or `field_key`, because Network Flow tables and rows are not Core record envelopes or view-schema fields. A later extension that needs richer presence anchors MUST define extension-owned focus anchors and Core 01 wire semantics before emitting them.
-Profiles: base, network_flow_activity
+When the active workbook surface is an extension workspace, the transmitted `sheet_ref` MUST use the `extension_workspace` form with the exact extension profile and workspace key. In the current Network Flow Activity and Snapshot and Reporting revisions, extension-workspace presence MUST NOT populate `record_id` or `field_key`, because Network Flow tables and rows and report builder decks are not Core record envelopes or view-schema fields. A later extension that needs richer presence anchors MUST define extension-owned focus anchors and Core 01 wire semantics before emitting them.
+Profiles: base, network_flow_activity, snapshot_reporting
 Verified by: AC-129, AC-131..AC-136, AC-478
 
 **REQ-03-093**
@@ -1632,7 +1632,7 @@ For `change_kind='invalidate'`, the client MUST mark the matching extension reso
 For `change_kind='remove'`, the client MUST immediately remove the matching extension resource from local navigation, close any resource-specific panel or inner tab scoped to that resource, discard cursors or graph/query result state scoped to that resource, and clear active selection if it points at the removed resource. `reason_code='soft_deleted'` and `reason_code='authorization_lost'` MUST both remove the resource from the current client view; authorization loss MUST NOT surface stale resource labels, row data, graph state, cursor contents, or import-source metadata after the event is applied. If the active extension workspace itself is no longer visible after applying the event, the client MUST leave the extension workspace and run the ordinary startup fallback chain from REQ-03-030 rather than keeping an empty unauthorized shell.
 
 Unknown extension profiles, resource kinds, resource identifiers not currently materialized by the client, and future `reason_code` values MUST NOT fail the socket or corrupt base workbook state. The client MAY ignore such events after advancing the replay high-water mark, but it MUST NOT infer base `view_schema_id`, saved-view, or Core record effects from an extension-resource event.
-Profiles: base, network_flow_activity
+Profiles: base, network_flow_activity, snapshot_reporting
 Verified by: AC-129, AC-131..AC-136
 
 #### 4.3.2 Closed incident workbook mode
@@ -1643,7 +1643,25 @@ Profiles: base, snapshot_reporting, incident_portability
 Verified by: AC-424
 
 **REQ-03-287a**
-For the Snapshot and Reporting Extension Profile, Core 03 owns only workbook-surface interaction with source-state fields and extension-route affordances. It MUST expose ordinary inspector controls for the six Core-owned Host/Identity party assignment collections, using the ordinary Party picker, retained drafts, current row version, and entity mutation authority. The controls MUST remain readable when editing is unavailable and MUST apply the existing lifecycle and conflict behavior. It MAY link to snapshot, release, report-composition, validation, or preview routes allowed by Core 01 and Core 04. It MUST NOT define report export-model derivation, render bytes, redaction outcomes, composition operation effects, diagram layout semantics, authored-text substitution, release approval, or report-builder schema conformance. Those behaviors remain owned by the Reporting Subsystem NLSpec, Report Composition NLSpec, Core 01, and Core 04.
+For the Snapshot and Reporting Extension Profile, Core 03 owns only
+workbook-surface interaction with source-state fields and extension-route
+affordances. It MUST expose ordinary inspector controls for the six Core-owned
+Host/Identity party assignment collections, using the ordinary Party picker,
+retained drafts, current row version, and entity mutation authority. The
+controls MUST remain readable when editing is unavailable and MUST apply the
+existing lifecycle and conflict behavior. It MAY link to snapshot and release
+routes allowed by Core 01 and Core 04, and it MAY open an extension workspace
+that the profile declares under REQ-03-011A. It MUST NOT define report
+export-model derivation, render bytes, redaction outcomes, generated-report
+diagram layout, or release approval; those remain owned by the Reporting
+Subsystem NLSpec, Core 01, and Core 04. The report builder's own behavior,
+including its decks, slides, diagrams, image blocks, saving, conflict
+handling and exports, is owned by Report Composition NLSpec 2.0.0, and its
+security rules by Core 04. Core 03 states no rule about what a deck says,
+cites or contains. Decks are not authoritative source state under
+REQ-03-287: closing an incident MUST NOT by itself disable the report
+builder's deck actions, whose lifecycle and roles on a closed incident are
+owned by Report Composition NLSpec 2.0.0 §5 (REQ-RC-020a).
 Profiles: snapshot_reporting
 Verified by: AC-424
 
@@ -1653,9 +1671,16 @@ major and snapshot/release route families are supported by the client, the workb
 MUST expose `Snapshots and reports` in its nonmodal incident controls. Editors,
 reviewers and admins MAY create an immutable snapshot, then request a Slidev
 internal draft using the current built-in default template and admission-resolved
-internal redaction. The UI MUST identify the output as an internal draft; it MUST
-NOT imply approval, publication or a download endpoint. Server role, profile and
-incident authorization applies, including to closed incidents.
+internal redaction.
+The UI MUST label every `internal_draft` release as an internal draft,
+whatever its `release_state`, and MUST NOT present it as approved or published. The control MUST list the incident's releases, newest
+first, through `GET /api/v1/incidents/{incident_id}/releases`, and MUST offer
+`Open` and `Download` for each release that Core 01 REQ-01-478b serves.
+`Download` saves the bytes from the content route. `Open` shows the same bytes
+from browser memory: a PDF in the browser's PDF viewer, an SVG as an image. The
+UI MUST NOT load a release file as an HTML or SVG document of the application's
+origin. Server role, profile and incident authorization applies, including to
+closed incidents.
 
 The presentation MUST show progress and cancellation for the exact admitted common
 Job while the grid remains usable. A successful snapshot result MUST bind the
@@ -3799,9 +3824,9 @@ Grouping by arbitrary custom columns, formulas, ad hoc expressions, or visible l
 ### 14.4 Grouping value rules
 
 **REQ-03-229**
-Grouping keys MUST be scalar contract-backed values. Unless the active `view_schema` explicitly overrides group-order behavior, grouped workbook surfaces sort groups by the grouping key's normal sort comparator in ascending order with null buckets last. In the current profile, no grouped surface other than Timeline defines a group-order override. The current row sort applies unchanged within each group.
+Grouping keys MUST be scalar contract-backed values. Unless the active `view_schema` explicitly overrides group-order behavior, grouped workbook surfaces sort groups by the grouping key's normal sort comparator in ascending order with null buckets last. In the current profile, no grouped surface other than Timeline defines a group-order override. Distinct text keys that fold equal MUST remain separate groups, ordered by the original keys in Unicode scalar order. The current row sort applies unchanged within each group.
 Profiles: base
-Verified by: AC-024..AC-026, AC-364
+Verified by: AC-024..AC-026, AC-364, AC-698
 
 **REQ-03-230**
 Timeline group order overrides the generic rule in REQ-03-229 and MUST be deterministic:

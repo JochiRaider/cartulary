@@ -29,15 +29,14 @@ func testReportingRenderIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	identity := fixtureRenderIdentity()
-	identityBefore := *identity.ReleaseID
+	identityBefore := identity.ReleaseID
 	partitions := []string{"public"}
 	first, firstDigest, err := bindRenderModel(snapshot, identity, ReleaseScopeInternalReview, partitions)
 	if err != nil {
 		t.Fatal(err)
 	}
-	previewID := "00000000-0000-0000-0000-000000000404"
-	previewIdentity := RenderIdentity{PreviewAttemptID: &previewID, RenderAdmittedAt: identity.RenderAdmittedAt}
-	sibling, _, err := bindRenderModel(snapshot, previewIdentity, ReleaseScopeInternalDraft, nil)
+	siblingIdentity := RenderIdentity{ReleaseID: "00000000-0000-0000-0000-000000000404", RenderAdmittedAt: identity.RenderAdmittedAt}
+	sibling, _, err := bindRenderModel(snapshot, siblingIdentity, ReleaseScopeInternalDraft, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,17 +52,12 @@ func testReportingRenderIsolation(t *testing.T) {
 	first.TimelineEvents[0].SupportRefs[0] = "/changed/support"
 	*first.TimelineEvents[0].ActivitySortTS = "2020-01-01T00:00:00.000000Z"
 	first.ReferencePacks.Provenance[0].PackKey = "changed pack"
-	*first.ReleaseID = "00000000-0000-0000-0000-000000000499"
+	first.ReleaseID = "00000000-0000-0000-0000-000000000499"
 	first.RecipientPartitionRefs[0] = "changed partition"
 	after, _ := canonicalJSON(snapshot)
 	other, _ := canonicalJSON(sibling)
-	if !bytes.Equal(frozen, after) || !bytes.Equal(siblingBefore, other) || *identity.ReleaseID != identityBefore || partitions[0] != "public" {
+	if !bytes.Equal(frozen, after) || !bytes.Equal(siblingBefore, other) || identity.ReleaseID != identityBefore || partitions[0] != "public" {
 		t.Fatal("render mutation escaped its lifecycle")
-	}
-	*previewIdentity.PreviewAttemptID = "00000000-0000-0000-0000-000000000498"
-	other, _ = canonicalJSON(sibling)
-	if !bytes.Equal(siblingBefore, other) {
-		t.Fatal("preview identity aliases admission input")
 	}
 	// Mutating the source after binding cannot alter an already admitted render.
 	snapshot.Records[0].Fields[0].Value.([]any)[0] = "new source value"
@@ -86,7 +80,7 @@ func testReportingRenderIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 		admitted.ExportModel.Records[0].Fields[0].Value.([]any)[0] = "render mutation"
-		*admitted.ExportModel.PreviewAttemptID = "00000000-0000-0000-0000-000000000497"
+		admitted.ExportModel.ReleaseID = "00000000-0000-0000-0000-000000000497"
 		admitted.ExportModel.ReferencePacks.Provenance[0].PackKey = "render pack"
 
 		after, _ := canonicalJSON(payload)

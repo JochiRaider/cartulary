@@ -22,6 +22,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	incidentstoretest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/internal/queryengine"
 	projectiontestsupport "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
@@ -30,6 +31,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/platform/querypage"
+	"github.com/JochiRaider/cartulary/internal/platform/viewquery"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -116,6 +119,8 @@ func TestProjectionStoreQueryRowsAndLoadRowTxParity(t *testing.T) {
 	hostID := uuid.New()
 	supportID := uuid.New()
 	entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, hostID, "Projection parity host", "projection-parity-host", "", "")
+	identityID := uuid.New()
+	entitytest.SeedIdentityRecord(t, harness.DB, incident.ID, actor.ID, identityID, "Analyst", "analyst@example.test", "", "")
 	timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, supportID)
 	// The seeds write source rows only. Build their projections, as every
 	// production source write does, so REQ-01-333a support labels agree across
@@ -173,10 +178,10 @@ func TestProjectionStoreQueryRowsAndLoadRowTxParity(t *testing.T) {
 		t.Fatalf("create Evidence projection parity row: %v", err)
 	}
 	note := mustCreateWorkbookProjectionRow(t, workbookStore, actor, incident.ID, artifacts.NotesViewSchemaID, "txn-projection-parity-note", map[string]any{"note.title": "Projection parity note",
-		"note.body": "Projection parity note body."}, map[string]any{"note.tags": map[string]any{"kind": "collection_actions_v1", "actions": []map[string]any{map[string]any{"op": "add_tag", "tag_name": "projection-parity"}}}}, time.Date(2026, 7, 1, 13, 2, 0, 0, time.UTC))
+		"note.body": "Projection parity note body."}, map[string]any{"note.tags": map[string]any{"kind": "collection_actions_v1", "actions": []map[string]any{map[string]any{"op": "add_tag", "tag_name": "rough"}}}}, time.Date(2026, 7, 1, 13, 2, 0, 0, time.UTC))
 	partyAdmission, apiErr := parties.AdmitCreateJSON(testMembers(fmt.Sprintf(
 		`{"client_txn_id":"txn-projection-parity-party","party.display_name":%q,"party.party_kind":"person"}`,
-		"Projection Party",
+		"Straße",
 	)))
 	if apiErr != nil {
 		t.Fatalf("admit Party projection parity row: %#v", apiErr)
@@ -187,6 +192,49 @@ func TestProjectionStoreQueryRowsAndLoadRowTxParity(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("create Party projection parity row: %v", err)
+	}
+	// Exercise the public normalization and actual database readers together.
+	if _, err := harness.DB.Exec(ctx, `UPDATE host_grid_projection SET location='Straße',business_owner='ꭰ' WHERE record_id=$1`, hostID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := harness.DB.Exec(ctx, `UPDATE identity_grid_projection SET privilege_level='Straße' WHERE record_id=$1`, identityID); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ schema, key, op, value string }{
+		{parties.ViewSchemaID, "party.display_name", "eq", "STRASSE"},
+		{parties.ViewSchemaID, "party.display_name", "prefix", "STRASS"},
+		{"cartulary.view.hosts.v1", "host.location", "eq", "STRASSE"},
+		{"cartulary.view.hosts.v1", "host.location", "prefix", "STRASS"},
+		{"cartulary.view.hosts.v1", "host.business_owner", "eq", "Ꭰ"},
+		{"cartulary.view.identities.v1", "identity.privilege_level", "eq", "STRASSE"},
+		{"cartulary.view.identities.v1", "identity.privilege_level", "prefix", "STRASS"},
+		{artifacts.NotesViewSchemaID, "note.tags", "contains_any", "Rough"},
+		{artifacts.NotesViewSchemaID, "note.tags", "contains_all", "Rough"},
+	} {
+		arg := fmt.Sprintf(`{"value":%q}`, tc.value)
+		if tc.key == "note.tags" {
+			arg = fmt.Sprintf(`{"values":[%q]}`, tc.value)
+		}
+		query, invalid := viewquery.Decode(map[string]json.RawMessage{"filters": json.RawMessage(fmt.Sprintf(`[{"field_key":%q,"op":%q,"arg":%s}]`, tc.key, tc.op, arg))}, tc.schema)
+		if invalid != nil {
+			t.Fatalf("%+v: %+v", tc, invalid)
+		}
+		count := 0
+		var err error
+		switch tc.schema {
+		case "cartulary.view.hosts.v1":
+			rows, e := queryengine.NewHostReader(harness.DB).SelectHostQueryProjections(ctx, incident.ID, query.Meta, querypage.Window{Limit: 10})
+			count, err = len(rows), e
+		case "cartulary.view.identities.v1":
+			rows, e := queryengine.NewIdentityReader(harness.DB).SelectIdentityQueryProjections(ctx, incident.ID, query.Meta, querypage.Window{Limit: 10})
+			count, err = len(rows), e
+		default:
+			rows, e := projectionCatalog.RestoreProbeQuery().QueryRows(ctx, incident.ID, tc.schema, query.Meta)
+			count, err = len(rows), e
+		}
+		if err != nil || count != 1 {
+			t.Errorf("%+v returned %d rows: %v", tc, count, err)
+		}
 	}
 	decision := mustCreateWorkbookProjectionRow(t, workbookStore, actor, incident.ID, tasksdecisions.DecisionsViewSchemaID, "txn-projection-parity-decision", map[string]any{"decision.summary": "Projection parity decision",
 		"decision.decision_type": "containment",

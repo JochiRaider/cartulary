@@ -9,7 +9,10 @@ import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import type { TimelineCommittedRecordIdleResult } from "../models/timelineControllerPorts";
-import { timelineCollectionBindings } from "../models/timelineFieldRegistry";
+import {
+  hasCollectionDraft,
+  timelineCollectionBindings,
+} from "../models/timelineFieldRegistry";
 import type { WorkbookRow } from "../models/timelineRowModel";
 
 export function useTimelineObservationSource(options: {
@@ -79,18 +82,18 @@ export function useTimelineObservationSource(options: {
           row.committedValues[key as keyof typeof row.committedValues],
       ) &&
       !current.current.runtime.inspectorDrafts.hasRecords([row.recordId]) &&
-      !timelineCollectionBindings.some(
-        (binding) =>
-          (
-            current.current.drafts.draftValue({
-              rowKey: row.key,
-              field: binding.draftKey,
-              surface: "inspector",
-            }) ?? ""
-          ).trim() !== "",
+      !timelineCollectionBindings.some((binding) =>
+        hasCollectionDraft(
+          binding.fieldKey,
+          current.current.drafts.draftValue({
+            rowKey: row.key,
+            field: binding.draftKey,
+            surface: "inspector",
+          }) ?? "",
+        ),
       ) &&
-      !Object.values(materialized.collectionDrafts).some(
-        (value) => value.trim() !== "",
+      !Object.entries(materialized.collectionDrafts).some(([key, value]) =>
+        hasCollectionDraft(key, value),
       ) &&
       (current.current.runtime.history.latestVersion(row.recordId) ?? 0) <=
         row.rawRow.row_version &&

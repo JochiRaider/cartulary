@@ -16,15 +16,16 @@ import (
 )
 
 type irReport struct {
-	snapshot, composition, release    string
+	snapshot, release                 string
 	snapshotResource, releaseResource map[string]any
 	retained                          map[string][]byte
 }
 
 const irReportTemplateID = "cartulary.template.ir_summary.v1"
 
-// A report deliberately selects summary fields and the exact declared graph.
-// The complete incident remains in its immutable source capture and workbook.
+// A report deliberately selects summary fields and binds the exact selected
+// graph. The complete incident remains in its immutable source capture and
+// workbook.
 func irReportTemplates(t *testing.T) *reporting.TemplatePackRegistry {
 	t.Helper()
 	template, ok := reporting.ResolveTemplateContract(reporting.DefaultTemplateID, reporting.DefaultTemplateVersion)
@@ -68,7 +69,6 @@ func irCreateReport(c irPublicClient, selected map[string]any) irReport {
 	if len(edges) != 651 {
 		c.t.Fatal("report must select the independently expected day-1 graph")
 	}
-	edge := edges[0].(map[string]any)
 	ref := map[string]any{"source_owner_id": "network_flow_activity", "graph_view_id": graph["graph_view_id"]}
 	for key, value := range graph["selected_result_binding"].(map[string]any) {
 		ref[key] = value
@@ -76,22 +76,11 @@ func irCreateReport(c irPublicClient, selected map[string]any) irReport {
 	state := irReport{}
 	state.snapshot = irJobResource(c, "/api/v1/snapshots", map[string]any{"incident_id": c.incident, "client_txn_id": "ir-report-snapshot"}, "snapshot")
 	state.snapshotResource = c.request(http.MethodGet, "/api/v1/snapshots/"+state.snapshot, nil, http.StatusOK)
-	root := "/api/v1/incidents/" + c.incident + "/report-compositions"
-	composition := c.request(http.MethodPost, root, map[string]any{
-		"client_txn_id": "ir-report-composition", "template_id": irReportTemplateID, "template_version": "1", "deck_ops": []any{},
-		"authored_texts": []any{map[string]any{"authored_text_id": "synthetic-handoff", "text_role": "authored_text", "body": "SYNTHETIC IR FIXTURE: retained day-1 analysis. Graph adjacency does not establish compromise.", "disclosure_partition_ref": "internal_only"}},
-		"diagram_decls": []any{map[string]any{
-			"decl_id": "ir-day1-flow", "replaces_decl_id": nil, "diagram_kind": "flowchart", "diagram_source_kind": "graph", "source_graph_view_id": graph["graph_view_id"], "layout_mode": "auto", "layout": nil, "label_overrides": []any{},
-			"selection_rule": map[string]any{"schema_id": "diagram_selection_rule.v1", "rule_id": "explicit_refs", "vertex_refs": []any{edge["src_vertex_id"], edge["dst_vertex_id"]}, "edge_refs": []any{edge["edge_id"]}, "seed_vertex_refs": []any{}, "depth": nil, "edge_kind_filter": []any{}, "timeline_record_ids": []any{}, "overflow_policy": "fail"},
-		}},
-	}, http.StatusCreated)
-	state.composition = composition["composition_id"].(string)
-	version := c.request(http.MethodPost, root+"/"+state.composition+"/versions", map[string]any{"client_txn_id": "ir-report-freeze", "base_draft_version": composition["draft_version"]}, http.StatusCreated)
 	state.release = irJobResource(c, "/api/v1/releases", map[string]any{
 		"snapshot_id": state.snapshot, "client_txn_id": "ir-report-release", "template_id": irReportTemplateID, "template_version": "1",
-		"output_kind": reporting.OutputKindMermaid, "output_options": map[string]any{"source_only": true}, "release_scope": reporting.ReleaseScopeInternalDraft,
+		"output_kind": reporting.OutputKindSlidev, "output_options": map[string]any{"source_only": true}, "release_scope": reporting.ReleaseScopeInternalDraft,
 		"redaction_profile_id": reporting.InternalRedactionProfileID, "redaction_profile_version": reporting.DefaultRedactionProfileVersion,
-		"composition_id": state.composition, "composition_version": version["composition_version"], "composition_sha256": version["composition_sha256"], "graph_projection_refs": []any{ref},
+		"graph_projection_refs": []any{ref},
 	}, "release")
 	state.releaseResource = c.request(http.MethodGet, "/api/v1/releases/"+state.release, nil, http.StatusOK)
 	if state.releaseResource["release_state"] != "approved" || !reflect.DeepEqual(state.releaseResource["graph_projection_refs"], []any{ref}) {
@@ -104,12 +93,12 @@ func irCreateReport(c irPublicClient, selected map[string]any) irReport {
 	}
 	sourceFound := false
 	for path, data := range state.retained {
-		if strings.HasSuffix(path, ".mmd") && bytes.Contains(data, []byte("flowchart")) {
+		if strings.HasSuffix(path, "/slides.md") && bytes.HasPrefix(data, []byte("---\ntitle: ")) {
 			sourceFound = true
 		}
 	}
 	if !sourceFound {
-		c.t.Fatal("report has no rendered Mermaid source")
+		c.t.Fatal("report has no rendered Slidev source")
 	}
 	return state
 }

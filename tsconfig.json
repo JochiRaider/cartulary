@@ -20,6 +20,9 @@
       "path": "./packages/report-renderer"
     },
     {
+      "path": "./packages/slide-kit"
+    },
+    {
       "path": "./apps/web"
     },
     {

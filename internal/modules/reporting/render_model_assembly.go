@@ -1,10 +1,6 @@
 package reporting
 
-import (
-	"context"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
-)
+import "context"
 
 // Only semantic identities are kept outside the canonical value. Case content
 // lives in ExportModel; neither serializers nor replay reselect snapshot data.
@@ -21,7 +17,7 @@ type renderModelAssembly struct {
 	sections       map[string]renderSectionOrigin
 }
 
-func assembleRenderModel(ctx context.Context, input renderInput, composition *reportcomposition.RenderSource, result RedactionResult, graphs map[string]selectedGraphDiagram) (RedactionResult, error) {
+func assembleRenderModel(ctx context.Context, input renderInput, result RedactionResult, graphs map[string]selectedGraphDiagram) (RedactionResult, error) {
 	if err := ctx.Err(); err != nil {
 		return RedactionResult{}, err
 	}
@@ -37,7 +33,7 @@ func assembleRenderModel(ctx context.Context, input renderInput, composition *re
 	if err != nil {
 		return RedactionResult{}, err
 	}
-	diagrams, err := deriveDiagramModels(contract, model, composition, input.ReleaseScope, input.OutputKind, graphs)
+	diagrams, err := deriveDiagramModels(contract, model, input.ReleaseScope, graphs)
 	if err != nil {
 		return RedactionResult{}, err
 	}
@@ -80,12 +76,12 @@ func assembleRenderModel(ctx context.Context, input renderInput, composition *re
 		}
 		section, decl := instance.Section, instance.Declaration
 		for _, declared := range decl.DiagramDecls {
+			// Every template declaration derives exactly one diagram.
 			diagram, exists := byID[declared.DeclID]
-			if exists {
-				section.Blocks = append(section.Blocks, diagramReferenceBlock(diagram))
-			} else if declared.Required {
-				return RedactionResult{}, compositionFailure("composition_anchor_unresolved")
+			if !exists {
+				return RedactionResult{}, newRenderValidationError("export_model_invalid", "invalid_scalar_value")
 			}
+			section.Blocks = append(section.Blocks, diagramReferenceBlock(diagram))
 		}
 		if len(section.Blocks) == 0 && section.SectionKind != "validation" {
 			if decl.Required {
@@ -93,7 +89,7 @@ func assembleRenderModel(ctx context.Context, input renderInput, composition *re
 			}
 			continue
 		}
-		rebuildCompositionBlocks(section.Blocks, section.SectionID, false)
+		rebuildSectionBlocks(section.Blocks, section.SectionID, false)
 		refs := emptyContainerRefs()
 		refs.include(instance.TitleRefs.source, instance.TitleRefs.support, instance.TitleRefs.partitions)
 		for _, block := range section.Blocks {
@@ -135,7 +131,7 @@ func assembleRenderModel(ctx context.Context, input renderInput, composition *re
 	return result, nil
 }
 
-// Each consumer receives its own copy so composition/chunking cannot mutate
+// Each consumer receives its own copy so chunking cannot mutate
 // canonical content. The digest also rejects an accidentally altered result.
 func readAssembledRenderModel(contract TemplateContract, model RedactedExportModel) (RedactedExportModel, error) {
 	invalid := newRenderValidationError("export_model_invalid", "invalid_scalar_value")
@@ -156,9 +152,6 @@ func readAssembledRenderModel(contract TemplateContract, model RedactedExportMod
 	copy, err := copyReportingModel(model.ExportModel)
 	if err != nil {
 		return RedactedExportModel{}, err
-	}
-	for index := range copy.Diagrams {
-		copy.Diagrams[index].compositionOwned = model.Diagrams[index].compositionOwned
 	}
 	model.ExportModel = copy
 	return model, nil

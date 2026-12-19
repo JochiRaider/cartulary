@@ -61,6 +61,31 @@ func TestRenderProcessIsolation(t *testing.T) {
 	assertAttemptCleanup(t, runtime)
 }
 
+func TestRenderProcessOptionalOutput(t *testing.T) {
+	runtime := sandboxFixtureRuntime(t)
+	for _, test := range []struct {
+		action string
+		want   error
+	}{{"missing", nil}, {"symlink", ErrOutput}, {"oversize", ErrOutputLimit}} {
+		t.Run(test.action, func(t *testing.T) {
+			input, err := json.Marshal(map[string]string{"action": test.action})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			result, err := runtime.Run(ctx, input, []Output{{Path: "result.bin", MaxBytes: 8, Optional: true}})
+			if !errors.Is(err, test.want) {
+				t.Fatalf("error %v, want %v", err, test.want)
+			}
+			if _, present := result.Files["result.bin"]; present || test.want == nil && result.Files == nil {
+				t.Fatalf("files %#v", result.Files)
+			}
+			assertAttemptCleanup(t, runtime)
+		})
+	}
+}
+
 func TestRenderProcessCancellationAndOutputAdmission(t *testing.T) {
 	runtime := sandboxFixtureRuntime(t)
 	for _, action := range []string{"symlink", "hardlink", "fifo", "oversize", "protocol_overflow_with_output", "missing", "nonzero"} {
@@ -135,6 +160,8 @@ func TestRenderProcessRejectsInvalidCapabilities(t *testing.T) {
 			{"report-render-stage: renderer_resource_load_failed\n", "renderer_resource_load_failed"},
 			{"report-render-stage: browser_module_export_missing\n", "browser_module_export_missing"},
 			{"report-render-stage: browser_slide_import_failed\n", "browser_slide_import_failed"},
+			{"report-render-stage: deck_page_count_mismatch\n", "deck_page_count_mismatch"},
+			{"report-render-stage: deck_pdf_unsafe\nprivate/path containing secret-value", "deck_pdf_unsafe"},
 		} {
 			if got := safeExitReason([]byte(item.input)); got != item.want {
 				t.Fatalf("safe diagnostic = %q, want %q", got, item.want)

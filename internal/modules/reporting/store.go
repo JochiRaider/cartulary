@@ -19,7 +19,6 @@ import (
 	sqlc "github.com/JochiRaider/cartulary/internal/gen/sql"
 	"github.com/JochiRaider/cartulary/internal/modules/graphprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
@@ -120,9 +119,6 @@ type ReleaseRecord struct {
 	OutputKind                   string
 	OutputOptions                json.RawMessage
 	GraphProjectionRefs          json.RawMessage
-	CompositionID                *uuid.UUID
-	CompositionVersion           *string
-	CompositionSHA256            *string
 	RenderAdmittedAt             time.Time
 	OutputMediaType              *string
 	OutputSHA256                 *string
@@ -201,12 +197,6 @@ type releaseCreateJobPayload struct {
 	ClientTxnID       string               `json:"client_txn_id"`
 	NormalizedRequest []byte               `json:"normalized_request"`
 	Request           CreateReleaseRequest `json:"-"`
-}
-
-type compositionPreviewJobPayload struct {
-	renderInput
-	PreviewAttemptID  uuid.UUID `json:"preview_attempt_id"`
-	NormalizedRequest []byte    `json:"normalized_request"`
 }
 
 type sourceProjectionRef struct {
@@ -361,8 +351,6 @@ func (s *Store) ReportingJobKind(ctx context.Context, execution jobs.Execution) 
 		kind = reportingJobKindSnapshotCreate
 	case ReleaseCreateJobKind:
 		kind = reportingJobKindReleaseCreate
-	case CompositionPreviewJobKind:
-		kind = reportingJobKindCompositionPreview
 	default:
 		return "", jobs.ErrInvalidJobDefinition
 	}
@@ -370,86 +358,6 @@ func (s *Store) ReportingJobKind(ctx context.Context, execution jobs.Execution) 
 		return "", err
 	}
 	return kind, nil
-}
-
-func (s *Store) CompositionPreviewPayloadForJob(ctx context.Context, execution jobs.Execution) (compositionPreviewJobPayload, error) {
-	a, input, _, err := s.prepareRenderJob(ctx, execution)
-	if err != nil {
-		return compositionPreviewJobPayload{}, err
-	}
-	return previewPayloadFromPrepared(a, input)
-}
-
-func (s *Store) CompleteCompositionPreviewJobTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	jobID uuid.UUID,
-	previewAttemptID uuid.UUID,
-	candidate RenderCandidate,
-	now time.Time,
-) error {
-	a, input, rendered, err := renderCandidateForCommitTx(ctx, s.jobTransactions, tx, jobID, candidate)
-	if err != nil {
-		return err
-	}
-	payload, err := previewPayloadFromPrepared(a, input)
-	if err != nil {
-		return err
-	}
-	if payload.PreviewAttemptID != previewAttemptID {
-		return errors.New("reporting: preview completion identity differs from admission")
-	}
-	if err := validateRetainedRenderFailureTx(ctx, s.jobTransactions, tx, jobID, payload.renderInput, nil); err != nil {
-		return err
-	}
-	stored, err := loadRetainedPreviewArtifactsTx(ctx, tx, payload, jobID)
-	if err == nil {
-		retained, err := s.jobTransactions.ReadRetainedExtensionJob(ctx, tx, jobID)
-		if err != nil {
-			return err
-		}
-		if err := validatePreviewJobOutcome(retained); err != nil {
-			return err
-		}
-		if !sameRetainedRenderArtifacts(stored, rendered) {
-			return errors.New("reporting: repeated preview completion changed output")
-		}
-		return nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
-
-	if _, err := tx.Exec(ctx, `
-INSERT INTO reporting_composition_preview_outputs (
-    preview_attempt_id, render_attempt_id, release_scope, output_kind,
-    output_media_type, output_sha256, redaction_profile_id, redaction_profile_version,
-    redaction_profile_sha256, redaction_manifest_sha256, redaction_manifest_json,
-    bundle_manifest_sha256, bundle_manifest_json, primary_bundle_path,
-    primary_media_type, created_at
-)
-VALUES ($1, $2, 'internal_draft', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-`, previewAttemptID, jobID, rendered.RenderBundle.Manifest.OutputKind,
-		rendered.OutputMediaType, rendered.OutputSHA256, rendered.Profile.ProfileID,
-		rendered.Profile.Version, rendered.ProfileSHA256, rendered.RedactionManifestSHA256,
-		rendered.RedactionManifestJSON, rendered.RenderBundle.ManifestSHA256,
-		rendered.RenderBundle.ManifestJSON, rendered.RenderBundle.PrimaryPath,
-		rendered.RenderBundle.PrimaryMedia, now.UTC()); err != nil {
-		return err
-	}
-	for _, file := range rendered.RenderBundle.Files {
-		if _, err := tx.Exec(ctx, `
-INSERT INTO reporting_composition_preview_output_files (
-    preview_attempt_id, bundle_path, role, media_type, file_sha256,
-    size_bytes, storage_kind, object_ref, inline_bytes, created_at
-)
-VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, $9)
-`, previewAttemptID, file.Path, file.Role, file.MediaType, file.SHA256,
-			file.SizeBytes, file.StorageKind, file.Bytes, now.UTC()); err != nil {
-			return err
-		}
-	}
-	return insertPreviewRevealMapTx(ctx, tx, previewAttemptID, rendered, now)
 }
 
 func (s *Store) CompleteReleaseCreateJobTx(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, releaseID uuid.UUID, candidate RenderCandidate, now time.Time) error {
@@ -530,9 +438,6 @@ func (s *Store) CompleteReleaseCreateJobTx(ctx context.Context, tx pgx.Tx, jobID
 		OutputKind:                   payload.OutputKind,
 		OutputOptions:                []byte(outputOptions),
 		GraphProjectionRefs:          []byte(graphProjectionRefs),
-		CompositionID:                optionalPGUUIDString(payload.CompositionID),
-		CompositionVersion:           optionalPGText(payload.CompositionVersion),
-		CompositionSha256:            optionalPGText(payload.CompositionSHA256),
 		RenderAdmittedAt:             pgTimestamptz(renderAdmittedAt),
 		OutputMediaType:              requiredPGText(rendered.OutputMediaType),
 		OutputSha256:                 requiredPGText(rendered.OutputSHA256),
@@ -559,10 +464,7 @@ func (s *Store) CompleteReleaseCreateJobTx(ctx context.Context, tx pgx.Tx, jobID
 	if err := insertReleaseRevealMapTx(ctx, tx, releaseID, rendered, now); err != nil {
 		return err
 	}
-	if err := insertCompositionReleaseBindingTx(ctx, tx, releaseID, payload, now.UTC()); err != nil {
-		return err
-	}
-	if err := invalidatePriorCandidateTx(ctx, tx, releaseID, snapshotID, payload.OutputKind, payload.ReleaseScope, payload.TemplateID, payload.TemplateVersion, rendered.Profile.ProfileID, rendered.Profile.Version, partitionJSON, outputOptions, graphProjectionRefs, payload.CompositionID, payload.CompositionVersion, payload.CompositionSHA256, now.UTC()); err != nil {
+	if err := invalidatePriorCandidateTx(ctx, tx, releaseID, snapshotID, payload.OutputKind, payload.ReleaseScope, payload.TemplateID, payload.TemplateVersion, rendered.Profile.ProfileID, rendered.Profile.Version, partitionJSON, outputOptions, graphProjectionRefs, now.UTC()); err != nil {
 		return err
 	}
 	return nil
@@ -582,16 +484,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 		return err
 	}
 	for _, file := range bundle.Files {
-		if file.Path == "" || file.Role == "" || file.MediaType == "" || file.SHA256 == "" {
-			return fmt.Errorf("reporting render bundle file is incomplete")
-		}
-		if _, err := tx.Exec(ctx, `
-INSERT INTO reporting_render_bundle_files (
-    release_id, bundle_path, role, media_type, file_sha256,
-    size_bytes, storage_kind, inline_bytes, created_at
-)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-`, releaseID, file.Path, file.Role, file.MediaType, file.SHA256, file.SizeBytes, file.StorageKind, file.Bytes, now); err != nil {
+		if err := writeReleaseFileTx(ctx, tx, releaseID, file, now); err != nil {
 			return err
 		}
 	}
@@ -633,9 +526,6 @@ func (s *Store) completeReleaseRenderFailedJobTx(ctx context.Context, tx pgx.Tx,
 		OutputKind:                   payload.OutputKind,
 		OutputOptions:                []byte(outputOptions),
 		GraphProjectionRefs:          []byte(graphProjectionRefs),
-		CompositionID:                optionalPGUUIDString(payload.CompositionID),
-		CompositionVersion:           optionalPGText(payload.CompositionVersion),
-		CompositionSha256:            optionalPGText(payload.CompositionSHA256),
 		RenderAdmittedAt:             pgTimestamptz(renderAdmittedAt),
 		CreateJobID:                  pgUUID(jobID),
 		RenderFailedReasonCode:       requiredPGText(reasonCode),
@@ -647,9 +537,6 @@ func (s *Store) completeReleaseRenderFailedJobTx(ctx context.Context, tx pgx.Tx,
 	}
 	releaseID, err := uuidFromPG(row.ReleaseID)
 	if err != nil {
-		return uuid.UUID{}, err
-	}
-	if err := insertCompositionReleaseBindingTx(ctx, tx, releaseID, payload, now.UTC()); err != nil {
 		return uuid.UUID{}, err
 	}
 	return releaseID, nil
@@ -867,39 +754,6 @@ func getReleaseRecordForUpdateTx(ctx context.Context, tx pgx.Tx, releaseID uuid.
 	return releaseRecordFromSQL(row)
 }
 
-// resolveReleaseCompositionTupleTx returns the retained canonical bytes the
-// request's composition tuple pins, or nil when the release has no composition.
-func resolveReleaseCompositionTupleTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, request CreateReleaseRequest) ([]byte, error) {
-	if request.CompositionID == nil {
-		return nil, nil
-	}
-	resolved, err := reportcomposition.ResolveReleaseTupleTx(ctx, tx, incidentID, request.TemplateID, request.TemplateVersion, reportcomposition.ReleaseTuple{
-		CompositionID:      *request.CompositionID,
-		CompositionVersion: derefString(request.CompositionVersion),
-		CompositionSHA256:  derefString(request.CompositionSHA256),
-	})
-	if err != nil {
-		var tupleErr *reportcomposition.ReleaseTupleError
-		if errors.As(err, &tupleErr) {
-			reason := tupleErr.Code.String()
-			if tupleErr.Code == reportcomposition.CodeSchemaInvalid {
-				// The tuple's version is not of the form vN: a field value
-				// defect, not a Table 12-E finding.
-				reason = "invalid_value"
-			}
-			return nil, &InvalidReleaseRequestError{Field: tupleErr.Field, ReasonCode: reason}
-		}
-		if refusal := compositionRefusal(err); refusal != nil {
-			// The stored version is one Composition's reader refuses; it is
-			// named as any refused composition document is, in the envelope
-			// the digest and template mismatches use.
-			return nil, &InvalidReleaseRequestError{Field: "composition_version", ReasonCode: refusal.ReasonCode}
-		}
-		return nil, err
-	}
-	return resolved, nil
-}
-
 func invalidGraphProjectionRef(reasonCode string) error {
 	return &InvalidReleaseRequestError{Field: "graph_projection_refs", ReasonCode: reasonCode}
 }
@@ -926,21 +780,6 @@ func decodeSourceProjectionRefs(raw json.RawMessage) ([]sourceProjectionRef, err
 		}
 	}
 	return refs, nil
-}
-
-func insertCompositionReleaseBindingTx(ctx context.Context, tx pgx.Tx, releaseID uuid.UUID, payload releaseCreateJobPayload, now time.Time) error {
-	if payload.CompositionID == nil {
-		return nil
-	}
-	compositionID, err := uuid.Parse(*payload.CompositionID)
-	if err != nil {
-		return err
-	}
-	return reportcomposition.BindReleaseTupleTx(ctx, tx, releaseID, reportcomposition.ReleaseTuple{
-		CompositionID:      compositionID,
-		CompositionVersion: derefString(payload.CompositionVersion),
-		CompositionSHA256:  derefString(payload.CompositionSHA256),
-	}, payload.ReleaseScope, now.UTC())
 }
 
 func snapshotRecordFromSQL(r sqlc.GetReportingSnapshotRow) (SnapshotRecord, error) {
@@ -1058,9 +897,6 @@ func releaseRecordFromSQL(row sqlc.ReportingRelease) (ReleaseRecord, error) {
 		OutputKind:                   row.OutputKind,
 		OutputOptions:                cloneRawMessageWithDefault(row.OutputOptions, json.RawMessage(`{}`)),
 		GraphProjectionRefs:          cloneRawMessageWithDefault(row.GraphProjectionRefs, json.RawMessage(`[]`)),
-		CompositionID:                optionalUUIDFromPG(row.CompositionID),
-		CompositionVersion:           optionalStringFromPG(row.CompositionVersion),
-		CompositionSHA256:            optionalStringFromPG(row.CompositionSha256),
 		RenderAdmittedAt:             renderAdmittedAt,
 		OutputMediaType:              optionalStringFromPG(row.OutputMediaType),
 		OutputSHA256:                 optionalStringFromPG(row.OutputSha256),
@@ -1189,9 +1025,6 @@ func releaseResource(record ReleaseRecord) map[string]any {
 		"release_scope":                    record.ReleaseScope,
 		"recipient_partition_refs":         stringArrayForResource(record.RecipientPartitionRefs),
 		"graph_projection_refs":            rawJSONValue(record.GraphProjectionRefs),
-		"composition_id":                   optionalUUIDForResource(record.CompositionID),
-		"composition_version":              optionalStringForResource(record.CompositionVersion),
-		"composition_sha256":               optionalStringForResource(record.CompositionSHA256),
 		"render_admitted_at":               record.RenderAdmittedAt.UTC(),
 		"output_sha256":                    record.OutputSHA256,
 		"redaction_manifest_sha256":        record.RedactionManifestSHA256,
@@ -1222,7 +1055,7 @@ func releaseResource(record ReleaseRecord) map[string]any {
 	return resource
 }
 
-func invalidatePriorCandidateTx(ctx context.Context, tx pgx.Tx, releaseID uuid.UUID, snapshotID uuid.UUID, outputKind string, releaseScope string, templateID string, templateVersion string, redactionProfileID string, redactionProfileVersion string, recipientPartitionRefs []byte, outputOptions json.RawMessage, graphProjectionRefs json.RawMessage, compositionID *string, compositionVersion *string, compositionSHA256 *string, now time.Time) error {
+func invalidatePriorCandidateTx(ctx context.Context, tx pgx.Tx, releaseID uuid.UUID, snapshotID uuid.UUID, outputKind string, releaseScope string, templateID string, templateVersion string, redactionProfileID string, redactionProfileVersion string, recipientPartitionRefs []byte, outputOptions json.RawMessage, graphProjectionRefs json.RawMessage, now time.Time) error {
 	return sqlc.New(tx).InvalidateSupersededReportingReleases(ctx, sqlc.InvalidateSupersededReportingReleasesParams{
 		SnapshotID:              pgUUID(snapshotID),
 		OutputKind:              outputKind,
@@ -1234,9 +1067,6 @@ func invalidatePriorCandidateTx(ctx context.Context, tx pgx.Tx, releaseID uuid.U
 		RecipientPartitionRefs:  recipientPartitionRefs,
 		OutputOptions:           []byte(outputOptions),
 		GraphProjectionRefs:     []byte(graphProjectionRefs),
-		CompositionID:           optionalPGUUIDString(compositionID),
-		CompositionVersion:      optionalPGText(compositionVersion),
-		CompositionSha256:       optionalPGText(compositionSHA256),
 		ReleaseID:               pgUUID(releaseID),
 		UpdatedAt:               pgTimestamptz(now),
 	})
@@ -1339,9 +1169,6 @@ func approvalTupleJSON(release ReleaseRecord, actorUserID uuid.UUID, approvalRol
 		"release_scope":                    release.ReleaseScope,
 		"recipient_partition_refs":         stringArrayForResource(release.RecipientPartitionRefs),
 		"graph_projection_refs":            rawJSONValue(release.GraphProjectionRefs),
-		"composition_id":                   optionalUUIDForResource(release.CompositionID),
-		"composition_version":              optionalStringForResource(release.CompositionVersion),
-		"composition_sha256":               optionalStringForResource(release.CompositionSHA256),
 		"render_admitted_at":               release.RenderAdmittedAt.UTC(),
 		"source_change_set_high_watermark": release.SourceChangeSetHighWatermark,
 	})
@@ -1351,33 +1178,11 @@ func pgUUID(value uuid.UUID) pgtype.UUID {
 	return pgtype.UUID{Bytes: [16]byte(value), Valid: true}
 }
 
-func optionalPGUUIDString(value *string) pgtype.UUID {
-	if value == nil {
-		return pgtype.UUID{}
-	}
-	parsed, err := uuid.Parse(*value)
-	if err != nil {
-		return pgtype.UUID{}
-	}
-	return pgUUID(parsed)
-}
-
 func uuidFromPG(value pgtype.UUID) (uuid.UUID, error) {
 	if !value.Valid {
 		return uuid.UUID{}, errors.New("missing uuid")
 	}
 	return uuid.FromBytes(value.Bytes[:])
-}
-
-func optionalUUIDFromPG(value pgtype.UUID) *uuid.UUID {
-	if !value.Valid {
-		return nil
-	}
-	parsed, err := uuid.FromBytes(value.Bytes[:])
-	if err != nil {
-		return nil
-	}
-	return &parsed
 }
 
 func pgTimestamptz(value time.Time) pgtype.Timestamptz {
@@ -1465,28 +1270,6 @@ func cloneStringPtr(value *string) *string {
 	}
 	clone := *value
 	return &clone
-}
-
-func optionalUUIDStringPointer(value *uuid.UUID) *string {
-	if value == nil {
-		return nil
-	}
-	parsed := value.String()
-	return &parsed
-}
-
-func optionalUUIDForResource(value *uuid.UUID) any {
-	if value == nil {
-		return nil
-	}
-	return value.String()
-}
-
-func optionalStringForResource(value *string) any {
-	if value == nil {
-		return nil
-	}
-	return *value
 }
 
 func cloneRawMessageWithDefault(value json.RawMessage, fallback json.RawMessage) json.RawMessage {

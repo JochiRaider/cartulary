@@ -1,6 +1,10 @@
 package workbook
 
 import (
+	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
+	"github.com/google/uuid"
+	"maps"
 	"net/http/httptest"
 	"testing"
 )
@@ -37,5 +41,41 @@ func TestLocatorValidationPrecedence_Unit(t *testing.T) {
 				t.Fatal("submitted content disclosed")
 			}
 		})
+	}
+}
+
+func TestWorkbookRejectsPreFoldCursor(t *testing.T) {
+	scope, err := workbookQueryScope(uuid.New(), "cartulary.view.notes.v1", viewschema.QueryMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta := viewschema.QueryMeta{Sort: []viewschema.SortEntry{{FieldKey: "indicator.indicator_type", Direction: "asc"}}}
+	indicator, err := workbookQueryScope(uuid.New(), "cartulary.view.indicators.v1", meta)
+	if err != nil || indicator["order:indicator.indicator_type"] == "" {
+		t.Fatalf("cursor missing enum order: %v %v", indicator, err)
+	}
+	old := map[string]string{}
+	for k, v := range scope {
+		if k != "text_comparison" {
+			old[k] = v
+		}
+	}
+	codec := pagination.NewCodec([32]byte{1})
+	previousOrder := maps.Clone(indicator)
+	previousOrder["order:indicator.indicator_type"] = `["ipv6_addr","ipv4_addr","domain_name","url","sha256","email_addr","registry_key","process_name","text"]`
+	previous, err := codec.Encode(pagination.Cursor{Mode: pagination.ModeKeyset, Route: "workbook.view-query", ActorUserID: "user-1", Limit: 2, Scope: previousOrder, Position: map[string]string{"record_id": uuid.NewString()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, reason := codec.ResolveViewQuery(pagination.Query{CursorToken: &previous}, "workbook.view-query", "user-1", indicator); reason != "cursor_query_mismatch" {
+		t.Fatalf("changed enum vocabulary: %q", reason)
+	}
+	token, err := codec.Encode(pagination.Cursor{Mode: pagination.ModeKeyset, Route: "workbook.view-query", ActorUserID: "user-1", Limit: 2, Scope: old, Position: map[string]string{"record_id": uuid.NewString()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, reason := codec.ResolveViewQuery(pagination.Query{CursorToken: &token}, "workbook.view-query", "user-1", scope)
+	if reason != "cursor_query_mismatch" || scope["text_comparison"] != "fold.v1" {
+		t.Fatalf("pre-fold cursor: %q scope %v", reason, scope)
 	}
 }

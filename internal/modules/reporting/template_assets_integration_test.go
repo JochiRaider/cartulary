@@ -3,11 +3,9 @@ package reporting_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5/pgconn"
 	"net/http"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -32,7 +30,7 @@ func declaredTemplateImageRegistry(t *testing.T) (reporting.TemplatePack, *repor
 // This exercises ordinary authenticated admission and retained-state recovery
 // with the declared application protocol fixture. Native browser rendering is
 // qualified separately by TestReportingInstalledSandboxRenders.
-func assertDeclaredTemplateImageAdmissions(t *testing.T, harness *appsupport.ServerHarness, actor authcookietest.AuthCookies, snapshotID, incidentID string, pack reporting.TemplatePack) {
+func assertDeclaredTemplateImageAdmissions(t *testing.T, harness *appsupport.ServerHarness, actor authcookietest.AuthCookies, snapshotID string, pack reporting.TemplatePack) {
 	t.Helper()
 	post := func(path string, body map[string]any, status int) map[string]any {
 		return httptestx.RequireSuccessEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+path, body, httptestx.WithCookies(actor.Session, actor.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, actor.CSRF.Value)), status)["data"].(map[string]any)
@@ -43,41 +41,13 @@ func assertDeclaredTemplateImageAdmissions(t *testing.T, harness *appsupport.Ser
 	if replay := post("/api/v1/releases", request, http.StatusAccepted); replay["job_id"] != job["job_id"] {
 		t.Fatal("asset release replay created another admission")
 	}
-	composition := post("/api/v1/incidents/"+incidentID+"/report-compositions", map[string]any{"client_txn_id": "local-assets-composition", "template_id": pack.Manifest.TemplateID, "template_version": pack.Manifest.TemplateVersion, "deck_ops": []any{}, "diagram_decls": []any{}, "authored_texts": []any{}}, http.StatusCreated)
-	raw, err := json.Marshal(requireSnapshotExportModel(t, harness.DB, snapshotID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var snapshot reporting.SnapshotModel
-	if err := json.Unmarshal(raw, &snapshot); err != nil {
-		t.Fatal(err)
-	}
-	_, profileSHA, err := reporting.ResolveRedactionProfile(reporting.InternalRedactionProfileID, reporting.DefaultRedactionProfileVersion, nil, snapshot.SnapshotContent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	previewRequest := map[string]any{"client_txn_id": "local-assets-preview", "source_kind": "draft", "snapshot_id": snapshotID, "derivation_version": reporting.DerivationVersion, "template_id": pack.Manifest.TemplateID, "template_version": pack.Manifest.TemplateVersion, "redaction_profile_id": reporting.InternalRedactionProfileID, "redaction_profile_version": reporting.DefaultRedactionProfileVersion, "redaction_profile_sha256": profileSHA, "render_environment_profile_id": "cartulary.reporting.local.v1", "output_kind": reporting.OutputKindSlidev, "output_options": map[string]any{}, "recipient_partition_refs": []any{}, "graph_projection_refs": []any{}}
-	previewURL := "/api/v1/incidents/" + incidentID + "/report-compositions/" + composition["composition_id"].(string) + "/preview"
-	preview := post(previewURL, previewRequest, http.StatusAccepted)
-	previewJob := preview["render_attempt_id"].(string)
-	requireJobStatus(t, harness, actor, previewJob, "succeeded")
-	if replay := post(previewURL, previewRequest, http.StatusAccepted); !reflect.DeepEqual(replay, preview) {
-		t.Fatal("asset preview replay changed the committed preview view")
-	}
-	var previewID string
-	if err := harness.DB.QueryRow(`SELECT preview_attempt_id::text FROM reporting_composition_preview_outputs WHERE render_attempt_id=$1`, previewJob).Scan(&previewID); err != nil {
-		t.Fatal(err)
-	}
 	references := reportingReadinessReferences(t, harness)
 	for _, item := range []struct {
 		id, job, query string
 		ready          func() error
 	}{
-		{releaseID, job["job_id"].(string), `SELECT inline_bytes FROM reporting_render_bundle_files WHERE release_id=$1 AND bundle_path=$2`, func() error {
+		{releaseID, job["job_id"].(string), storedReleaseFileSQL, func() error {
 			return reporting.ValidateRetainedReleases(context.Background(), harness.Jobs, harness.Pool, references)
-		}},
-		{previewID, previewJob, `SELECT inline_bytes FROM reporting_composition_preview_output_files WHERE preview_attempt_id=$1 AND bundle_path=$2`, func() error {
-			return reporting.ValidateRetainedPreviews(context.Background(), harness.Jobs, harness.Pool, references)
 		}},
 	} {
 		var data, input []byte

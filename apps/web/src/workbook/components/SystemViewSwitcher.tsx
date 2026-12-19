@@ -18,21 +18,22 @@ const systemViewSwitcherEntries = systemWorkbookSurfaceGroups.flatMap((group) =>
   })),
 );
 
+/** One extension workspace under Extensions in More views. */
+export interface SystemViewExtensionEntry {
+  readonly id: string;
+  readonly label: string;
+  readonly testId: string;
+  readonly selected: boolean;
+  readonly open: () => void;
+}
+
 export function SystemViewSwitcher({
   activeViewSchemaId,
   disabled,
   onSelect,
-  extension,
+  extensions,
 }: {
-  readonly extension?:
-    | {
-        readonly id: string;
-        readonly label: string;
-        readonly testId: string;
-        readonly selected: boolean;
-        readonly open: () => void;
-      }
-    | undefined;
+  readonly extensions: readonly SystemViewExtensionEntry[];
   readonly activeViewSchemaId: string;
   readonly disabled: boolean;
   readonly onSelect: (viewSchemaId: string) => void;
@@ -57,7 +58,7 @@ export function SystemViewSwitcher({
     isOpen,
     itemKeys: [
       ...systemViewSwitcherEntries.map((entry) => entry.viewSchemaId),
-      ...(extension ? [extension.id] : []),
+      ...extensions.map((extension) => extension.id),
     ],
     onRequestClose: () => setIsOpen(false),
     subjectKey: "system-view-switcher",
@@ -175,7 +176,7 @@ export function SystemViewSwitcher({
               })}
             </fieldset>
           ))}
-          {extension ? (
+          {extensions.length > 0 ? (
             <fieldset
               aria-label="Extensions"
               style={systemViewSwitcherGroupStyle}
@@ -183,27 +184,30 @@ export function SystemViewSwitcher({
               <legend style={systemViewSwitcherGroupLabelStyle}>
                 Extensions
               </legend>
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={extension.selected}
-                data-testid={extension.testId}
-                ref={navigation.registerItem(extension.id)}
-                tabIndex={navigation.tabIndexFor(extension.id)}
-                style={{
-                  ...systemViewSwitcherOptionStyle,
-                  ...unavailableStyle,
-                }}
-                onClick={() => {
-                  navigation.close({ restoreTriggerFocus: false });
-                  extension.open();
-                }}
-                onKeyDown={(event) =>
-                  navigation.onItemKeyDown(event, extension.id)
-                }
-              >
-                {extension.label}
-              </button>
+              {extensions.map((extension) => (
+                <button
+                  key={extension.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={extension.selected}
+                  data-testid={extension.testId}
+                  ref={navigation.registerItem(extension.id)}
+                  tabIndex={navigation.tabIndexFor(extension.id)}
+                  style={{
+                    ...systemViewSwitcherOptionStyle,
+                    ...unavailableStyle,
+                  }}
+                  onClick={() => {
+                    navigation.close({ restoreTriggerFocus: false });
+                    extension.open();
+                  }}
+                  onKeyDown={(event) =>
+                    navigation.onItemKeyDown(event, extension.id)
+                  }
+                >
+                  {extension.label}
+                </button>
+              ))}
             </fieldset>
           ) : null}
         </div>

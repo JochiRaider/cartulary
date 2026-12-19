@@ -49,6 +49,11 @@
     {
       "fact_kind": "route_family",
       "profile_id": "snapshot_reporting",
+      "route_family": "/api/v1/incidents/{incident_id}/releases"
+    },
+    {
+      "fact_kind": "route_family",
+      "profile_id": "snapshot_reporting",
       "route_family": "/api/v1/incidents/{incident_id}/report-compositions"
     },
     {
@@ -60,6 +65,11 @@
       "fact_kind": "route_family",
       "profile_id": "snapshot_reporting",
       "route_family": "/api/v1/snapshots"
+    },
+    {
+      "fact_kind": "workspace",
+      "profile_id": "snapshot_reporting",
+      "workspace_key": "report_builder"
     },
     {
       "fact_kind": "route_family",

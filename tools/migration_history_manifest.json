@@ -314,6 +314,42 @@
       "filename": "00052_report_composition_keys_and_draft_bytes.sql",
       "sha256": "f4c256f3099e446afaef3e029d9e85512a482179ef5d0f6f911ca5e0fb677ff0",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 53,
+      "filename": "00053_reporting_release_file_chunks.sql",
+      "sha256": "2ac0ea1d4eb3d87191d603eb87703ee13862b0605925ac361fa811145a4a0cb5",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 54,
+      "filename": "00054_reporting_generated_reports_without_compositions.sql",
+      "sha256": "eaf7d69f67ffcf8071bd42788bf395e27347a6edf56856d85fd08d5718c01e52",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 55,
+      "filename": "00055_report_composition_exports.sql",
+      "sha256": "cba29035a0d66cb7e003cf828eed91f50f7a194e1a1d89e892e7fd18bfc03b1a",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 56,
+      "filename": "00056_report_composition_deck_cutover.sql",
+      "sha256": "87f4355f211d9f653c1a709d619185426f0d59b6f4291e0b0fb0ec6f47e460e6",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 57,
+      "filename": "00057_host_projection_fqdn.sql",
+      "sha256": "b0d920ef81efbaa04016ccca69eb797cb6db6c4914453d41471c3e10e6c95c34",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 58,
+      "filename": "00058_links_tag_label_key.sql",
+      "sha256": "460e109fad8186cb1dcc94a7feca9a6c4df9a09e3004b129523ef378064c49f2",
+      "historical_phase_shaped": false
     }
   ]
 }

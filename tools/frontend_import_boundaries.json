@@ -10,7 +10,8 @@
     "packages/ui-contracts/src",
     "packages/view-contracts/src",
     "packages/test-utils/src",
-    "packages/protocol-ts/src"
+    "packages/protocol-ts/src",
+    "packages/slide-kit/src"
   ],
   "scan_excludes": [
     "packages/protocol-ts/src/generated/**",
@@ -90,7 +91,47 @@
       "restricted_imports": [
         {
           "kind": "path_prefix",
-          "path": "packages/view-contracts/src/generated"
+          "path": "packages/view-contracts/src/generated/view-contract-projection.ts"
+        }
+      ]
+    },
+    {
+      "id": "frontend-generated-text-fold-owner",
+      "level": "error",
+      "message": "Only the lazy fold adapter reads the generated comparison table.",
+      "applies_to": {
+        "include": [
+          "**"
+        ],
+        "exclude": []
+      },
+      "allowed_importers": [
+        "packages/view-contracts/src/textFold.ts"
+      ],
+      "restricted_imports": [
+        {
+          "kind": "path_prefix",
+          "path": "packages/view-contracts/src/generated/text-fold.ts"
+        }
+      ]
+    },
+    {
+      "id": "frontend-generated-text-fold-fixture-owner",
+      "level": "error",
+      "message": "Only the scalar parity test may read the generated fold fixture.",
+      "applies_to": {
+        "include": [
+          "**"
+        ],
+        "exclude": []
+      },
+      "allowed_importers": [
+        "packages/view-contracts/src/contracts.node.test.ts"
+      ],
+      "restricted_imports": [
+        {
+          "kind": "path_prefix",
+          "path": "packages/view-contracts/src/generated/text-fold-fixture.ts"
         }
       ]
     },
@@ -558,6 +599,28 @@
         {
           "kind": "path_prefix",
           "path": "apps/web/src/networkFlow"
+        }
+      ]
+    },
+    {
+      "id": "frontend-workbook-shell-report-builder-facade-boundary",
+      "level": "error",
+      "message": "Workbook and app composition must consume the Report builder only through its workbook feature facade.",
+      "applies_to": {
+        "include": [
+          "apps/web/src/app/**",
+          "apps/web/src/workbook/**"
+        ],
+        "exclude": []
+      },
+      "allowed_importers": [
+        "apps/web/src/workbook/features/ReportBuilderFeature.tsx",
+        "apps/web/src/workbook/features/reportBuilderSession.ts"
+      ],
+      "restricted_imports": [
+        {
+          "kind": "path_prefix",
+          "path": "apps/web/src/reportBuilder"
         }
       ]
     },
@@ -1403,6 +1466,28 @@
       ]
     },
     {
+      "id": "frontend-slide-kit-package-facade-boundary",
+      "level": "error",
+      "message": "Import the slide kit only through its package name; the report renderer imports its modules by relative path because Node strips no types under node_modules.",
+      "applies_to": {
+        "include": [
+          "**"
+        ],
+        "exclude": [
+          "packages/report-renderer/src/**"
+        ]
+      },
+      "allowed_importers": [],
+      "restricted_imports": [
+        {
+          "kind": "workspace_package_facade",
+          "package_roots": [
+            "packages/slide-kit"
+          ]
+        }
+      ]
+    },
+    {
       "id": "web-e2e-production-source-boundary",
       "level": "error",
       "message": "E2E code must consume public package and selector facades instead of private web production sources.",
@@ -1668,6 +1753,53 @@
         {
           "kind": "path_prefix",
           "path": "apps/web/e2e/support/transport/rawPublicJson"
+        }
+      ]
+    },
+    {
+      "id": "frontend-slide-kit-runtime-dependency-boundary",
+      "level": "error",
+      "message": "Slide kit runtime code imports no UI framework, Slidev, Node builtin or network package; hosts supply Mermaid.",
+      "applies_to": {
+        "include": [
+          "packages/slide-kit/src/**"
+        ],
+        "exclude": [
+          "packages/slide-kit/src/*.test.ts"
+        ]
+      },
+      "allowed_importers": [],
+      "restricted_imports": [
+        {
+          "kind": "package",
+          "name": "react",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "react-dom",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "vue",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "@slidev/cli",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "@slidev/client",
+          "include_subpaths": true
+        },
+        {
+          "kind": "node_builtin",
+          "names": [
+            "*"
+          ]
         }
       ]
     }

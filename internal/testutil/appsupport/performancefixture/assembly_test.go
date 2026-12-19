@@ -14,9 +14,11 @@ import (
 	incidentsfixture "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/performancefixture"
 	linksfixture "github.com/JochiRaider/cartulary/internal/modules/links/testsupport/performancefixture"
 	projectionsfixture "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/performancefixture"
+	reportcompositionfixture "github.com/JochiRaider/cartulary/internal/modules/reportcomposition/testsupport/performancefixture"
 	timelinefixture "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/performancefixture"
 	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performanceevidenceinspectorcontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancereportbuildertypingcontract"
 )
 
 func TestClosedAssemblerProducesExactDeterministicRedactedSemantics(t *testing.T) {
@@ -366,6 +368,55 @@ func TestEvidenceHeavyContractRejectsIncompatibleProfiles(t *testing.T) {
 			p := newProfile()
 			mutate(&p)
 			if _, err := evidenceHeavyContract(p); err == nil {
+				t.Fatal("incompatible profile admitted")
+			}
+		})
+	}
+}
+
+func TestReportDeckContractRejectsIncompatibleProfilesAndBuildsItsDeck(t *testing.T) {
+	newProfile := func() performancefixtureprofile.Profile {
+		return performancefixtureprofile.Profile{
+			FixtureProfileID: "report_deck_60_snapshot_v1", FixtureVersion: "cartulary.perf.report_deck_60.v1", Seed: 20260405,
+			SourceContractRefs:    []performancefixtureprofile.SourceContractRef{{SchemaID: performancereportbuildertypingcontract.ID, ContractID: "cartulary.performance.ac693.v1"}},
+			RuntimeCredentialSets: []performancefixtureprofile.RuntimeCredentialSet{{SetID: "foreground_analysts", CredentialKind: "email_password", AccountCount: 1}},
+		}
+	}
+	workload, err := reportDeckContract(newProfile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	deck, err := reportcompositionfixture.Document(workload.deck())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(deck.Slides) != 60 {
+		t.Fatalf("deck has %d slides, want 60", len(deck.Slides))
+	}
+	typed := deck.Slides[29]
+	if typed.SlideID != "slide_30" || len(typed.Rows) != 1 || len(typed.Rows[0].Columns) != 2 ||
+		typed.Rows[0].Columns[0].Width != 7 || typed.Rows[0].Columns[1].Width != 5 ||
+		typed.Rows[0].Columns[0].Blocks[0].Diagram == nil || strings.Count(typed.Rows[0].Columns[0].Blocks[0].Diagram.Mermaid, "-->") != 2 ||
+		typed.Rows[0].Columns[1].Blocks[0].BlockID != "text_30" || typed.Rows[0].Columns[1].Blocks[0].Text == nil {
+		t.Fatalf("slide 30 differs from the workload: %+v", typed)
+	}
+	for name, mutate := range map[string]func(*performancefixtureprofile.Profile){
+		"missing source": func(p *performancefixtureprofile.Profile) { p.SourceContractRefs = nil },
+		"wrong schema":   func(p *performancefixtureprofile.Profile) { p.SourceContractRefs[0].SchemaID = "unknown" },
+		"other contract": func(p *performancefixtureprofile.Profile) {
+			p.SourceContractRefs[0].ContractID = "cartulary.performance.ac045.v3"
+		},
+		"other fixture":          func(p *performancefixtureprofile.Profile) { p.FixtureVersion = "cartulary.perf.report_deck_30.v1" },
+		"seed":                   func(p *performancefixtureprofile.Profile) { p.Seed++ },
+		"objects":                func(p *performancefixtureprofile.Profile) { p.ObjectPopulation.ObjectCount = 1 },
+		"missing credential set": func(p *performancefixtureprofile.Profile) { p.RuntimeCredentialSets = nil },
+		"wrong credential set":   func(p *performancefixtureprofile.Profile) { p.RuntimeCredentialSets[0].SetID = "background_analysts" },
+		"extra analyst":          func(p *performancefixtureprofile.Profile) { p.RuntimeCredentialSets[0].AccountCount++ },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProfile()
+			mutate(&p)
+			if _, err := reportDeckContract(p); err == nil {
 				t.Fatal("incompatible profile admitted")
 			}
 		})

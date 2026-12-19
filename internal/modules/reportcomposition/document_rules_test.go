@@ -2,200 +2,267 @@ package reportcomposition
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
-	"reflect"
-	"slices"
 	"strings"
 	"testing"
-
-	"github.com/google/uuid"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 )
 
-// TestCompositionDocumentRules_Unit gives each local rule of §§9 and 10 a
-// rejecting witness next to its accepted boundary: manual layout (Tables
-// 10-D to 10-H, REQ-RC-063b to 063d), source kinds (REQ-RC-062), replacement
-// (REQ-RC-061) and authored bodies and placeholders (REQ-RC-054 to 057). A
-// rejecting case names the one code every issue it raises carries.
+// TestCompositionDocumentRules_Unit holds the structure of §7 (REQ-RC-037,
+// REQ-RC-038) and RC-FIX-103: each defect fails with its §15 code and the
+// path of the member that holds it, and nothing about diagram text is
+// checked (REQ-RC-111).
 func TestCompositionDocumentRules_Unit(t *testing.T) {
-	validate := func(decls, texts string) validationSummary {
-		return validateDraft(json.RawMessage(`[]`), json.RawMessage(`[`+decls+`]`), json.RawMessage(`[`+texts+`]`))
+	if _, err := admitted(testFullDeck(t)); err != nil {
+		t.Fatalf("the full deck is refused: %v (%#v)", err, answerOf(err))
 	}
-	expect := func(name, want, decls, texts string) {
-		t.Helper()
-		summary := validate(decls, texts)
-		codes := make([]string, 0, len(summary.Issues))
-		for _, issue := range summary.Issues {
-			codes = append(codes, issue.Code)
-		}
-		if want == "" {
-			if !summary.Valid {
-				t.Errorf("%s: rejected a valid draft: %v", name, codes)
-			}
-			return
-		}
-		if summary.Valid || len(codes) == 0 || slices.ContainsFunc(codes, func(code string) bool { return code != want }) {
-			t.Errorf("%s: issues %v, want only %s", name, codes, want)
+	const (
+		diagramBlock = "slides.0.rows.0.columns.0.blocks.0"
+		textBlock    = "slides.0.rows.0.columns.1.blocks.0"
+		imageBlock   = "slides.0.rows.1.columns.0.blocks.0"
+		diagram      = diagramBlock + ".diagram"
+		image        = imageBlock + ".image"
+	)
+	set := func(path, member string, value any) func(*testing.T, map[string]any) {
+		return func(t *testing.T, document map[string]any) { objectAt(t, document, path)[member] = value }
+	}
+	mark := func(path string, kind string, w, h int64, text string) func(*testing.T, map[string]any) {
+		return func(t *testing.T, document map[string]any) {
+			object := objectAt(t, document, path)
+			object["kind"], object["w"], object["h"], object["text"] = kind, number(w), number(h), text
 		}
 	}
-	layout := func(old, replacement string) string {
-		if !strings.Contains(testManualLayout, old) {
-			t.Fatalf("layout fixture has no %q", old)
-		}
-		return testManualDecl(strings.Replace(testManualLayout, old, replacement, 1))
+	cases := []struct {
+		name  string
+		edit  func(*testing.T, map[string]any)
+		code  ValidationCode
+		field string
+	}{
+		// RC-FIX-103: duplicate IDs anywhere in the document.
+		{"duplicate slide_id", func(t *testing.T, document map[string]any) {
+			objectAt(t, document, "slides.1")["slide_id"] = "s1"
+		}, CodeDuplicateID, fieldOf("slides.1", "slide_id")},
+		{"duplicate block_id in another column", set(textBlock, "block_id", "map"), CodeDuplicateID, fieldOf(textBlock, "block_id")},
+		{"duplicate block_id on another slide", func(t *testing.T, document map[string]any) {
+			column := objectAt(t, document, "slides.1.rows.0.columns.0")
+			column["blocks"] = []any{decoded(t, textBlockJSON("shot", 0, ""))}
+		}, CodeDuplicateID, fieldOf("slides.1.rows.0.columns.0.blocks.0", "block_id")},
+		// RC-FIX-103: unknown members.
+		{"unknown document member", set("", "theme", "dark"), CodeSchemaInvalid, fieldOf("", "theme")},
+		{"unknown block member", set(textBlock, "style", "x"), CodeSchemaInvalid, fieldOf(textBlock, "style")},
+		{"unknown members name the first in byte order", func(t *testing.T, document map[string]any) {
+			object := objectAt(t, document, imageBlock)
+			object["zz"], object["Zz"], object["aa"] = 1, 1, 1
+		}, CodeSchemaInvalid, fieldOf(imageBlock, "Zz")},
+		{"an unknown member before a missing one", func(t *testing.T, document map[string]any) {
+			object := objectAt(t, document, textBlock)
+			delete(object, "block_id")
+			object["zz"] = 1
+		}, CodeSchemaInvalid, fieldOf(textBlock, "zz")},
+		// RC-FIX-103: explicit nulls where a member is not nullable.
+		{"null schema_id", set("", "schema_id", nil), CodeSchemaInvalid, fieldOf("", "schema_id")},
+		{"null slides", set("", "slides", nil), CodeSchemaInvalid, fieldOf("", "slides")},
+		{"null slide title", set("slides.0", "title", nil), CodeSchemaInvalid, fieldOf("slides.0", "title")},
+		{"null notes", set("slides.0", "notes", nil), CodeSchemaInvalid, fieldOf("slides.0", "notes")},
+		{"null width", set("slides.0.rows.0.columns.0", "width", nil), CodeSchemaInvalid, fieldOf("slides.0.rows.0.columns.0", "width")},
+		{"null blocks", set("slides.1.rows.0.columns.0", "blocks", nil), CodeSchemaInvalid, fieldOf("slides.1.rows.0.columns.0", "blocks")},
+		{"null step", set(textBlock, "step", nil), CodeSchemaInvalid, fieldOf(textBlock, "step")},
+		{"null sources", set(textBlock, "sources", nil), CodeSchemaInvalid, fieldOf(textBlock, "sources")},
+		{"null positions", set(diagram, "positions", nil), CodeSchemaInvalid, fieldOf(diagram, "positions")},
+		{"null dimmed", set(textBlock, "dimmed", nil), CodeSchemaInvalid, fieldOf(textBlock, "dimmed")},
+		{"dimmed as a number", set(textBlock, "dimmed", number(1)), CodeSchemaInvalid, fieldOf(textBlock, "dimmed")},
+		{"dimmed boxes out of order", set(diagram, "dimmed_boxes", []any{"WS207", "ATT"}), CodeSchemaInvalid, fieldOf(diagram, "dimmed_boxes[1]")},
+		{"a dimmed box named twice", set(diagram, "dimmed_boxes", []any{"ATT", "ATT"}), CodeSchemaInvalid, fieldOf(diagram, "dimmed_boxes[1]")},
+		{"null file digest", set(image, "file_sha256", nil), CodeSchemaInvalid, fieldOf(image, "file_sha256")},
+		{"an uppercase file digest", set(image, "file_sha256", strings.Repeat("A", 64)), CodeSchemaInvalid, fieldOf(image, "file_sha256")},
+		{"null mark text", set(diagram+".marks.0", "text", nil), CodeSchemaInvalid, fieldOf(diagram+".marks.0", "text")},
+		{"null covers", set(image, "covers", nil), CodeSchemaInvalid, fieldOf(image, "covers")},
+		{"null alt", set(image, "alt", nil), CodeSchemaInvalid, fieldOf(image, "alt")},
+		// RC-FIX-103: widths that do not add up to 12.
+		{"widths add up to 11", set("slides.0.rows.0.columns.0", "width", number(7)), CodeSchemaInvalid, fieldOf("slides.0.rows.0", "columns")},
+		{"widths add up to 13", set("slides.0.rows.0.columns.1", "width", number(5)), CodeSchemaInvalid, fieldOf("slides.0.rows.0", "columns")},
+		{"width 0", set("slides.1.rows.0.columns.0", "width", number(0)), CodeSchemaInvalid, fieldOf("slides.1.rows.0.columns.0", "width")},
+		{"width 13", set("slides.1.rows.0.columns.0", "width", number(13)), CodeSchemaInvalid, fieldOf("slides.1.rows.0.columns.0", "width")},
+		// Table 4-C and §7 member rules.
+		{"document without members", func(t *testing.T, document map[string]any) {
+			clear(document)
+		}, CodeSchemaInvalid, fieldOf("", "schema_id")},
+		{"another schema", set("", "schema_id", "cartulary.report_composition.v1"), CodeSchemaInvalid, fieldOf("", "schema_id")},
+		{"slide without rows", set("slides.1", "rows", []any{}), CodeSchemaInvalid, fieldOf("slides.1", "rows")},
+		{"row without columns", set("slides.1.rows.0", "columns", []any{}), CodeSchemaInvalid, fieldOf("slides.1.rows.0", "columns")},
+		{"slide is not an object", func(t *testing.T, document map[string]any) {
+			document["slides"].([]any)[1] = "s2"
+		}, CodeSchemaInvalid, fieldOf("slides.1", "")},
+		{"slide_id with a space", set("slides.0", "slide_id", "s 1"), CodeSchemaInvalid, fieldOf("slides.0", "slide_id")},
+		{"slide_id of 65 characters", set("slides.0", "slide_id", strings.Repeat("s", 65)), CodeSchemaInvalid, fieldOf("slides.0", "slide_id")},
+		{"empty block_id", set(textBlock, "block_id", ""), CodeSchemaInvalid, fieldOf(textBlock, "block_id")},
+		{"title with a C1 control", set("slides.0", "title", "Attack\u0085path"), CodeSchemaInvalid, fieldOf("slides.0", "title")},
+		{"title with a line feed", set("slides.0", "title", "Attack\npath"), CodeSchemaInvalid, fieldOf("slides.0", "title")},
+		{"notes with a carriage return", set("slides.0", "notes", "one\r\ntwo"), CodeSchemaInvalid, fieldOf("slides.0", "notes")},
+		{"markdown with DEL", set(textBlock+".text", "markdown", "one\u007f"), CodeSchemaInvalid, fieldOf(textBlock+".text", "markdown")},
+		{"another block kind", set(textBlock, "kind", "chart"), CodeSchemaInvalid, fieldOf(textBlock, "kind")},
+		{"another text size", set(textBlock+".text", "size", "huge"), CodeSchemaInvalid, fieldOf(textBlock+".text", "size")},
+		{"share 0", set("slides.0.rows.0", "height", number(0)), CodeSchemaInvalid, fieldOf("slides.0.rows.0", "height")},
+		{"share 13", set(textBlock, "height", number(13)), CodeSchemaInvalid, fieldOf(textBlock, "height")},
+		{"share as text", set(textBlock, "height", "1"), CodeSchemaInvalid, fieldOf(textBlock, "height")},
+		{"negative step", set(textBlock, "step", number(-1)), CodeSchemaInvalid, fieldOf(textBlock, "step")},
+		{"step with a fraction", set(textBlock, "step", json.Number("1.0")), CodeSchemaInvalid, fieldOf(textBlock, "step")},
+		{"step with an exponent", set(textBlock, "step", json.Number("1e1")), CodeSchemaInvalid, fieldOf(textBlock, "step")},
+		{"step -0", set(textBlock, "step", json.Number("-0")), CodeSchemaInvalid, fieldOf(textBlock, "step")},
+		{"position beyond 2^53-1", set(diagram+".positions.0", "x", json.Number("9007199254740992")), CodeSchemaInvalid, fieldOf(diagram+".positions.0", "x")},
+		// Each body is non-null exactly when the kind names it.
+		{"text block without its body", set(textBlock, "text", nil), CodeSchemaInvalid, fieldOf(textBlock, "text")},
+		{"text block with a diagram", set(textBlock, "diagram", map[string]any{}), CodeSchemaInvalid, fieldOf(textBlock, "diagram")},
+		{"image block with a text body", set(imageBlock, "text", map[string]any{"markdown": "", "size": "normal"}), CodeSchemaInvalid, fieldOf(imageBlock, "text")},
+		{"diagram block of kind image", set(diagramBlock, "kind", "image"), CodeSchemaInvalid, fieldOf(diagramBlock, "diagram")},
+		// Positions and reveals.
+		{"positions out of order", func(t *testing.T, document map[string]any) {
+			positions := objectAt(t, document, diagram)["positions"].([]any)
+			positions[0], positions[1] = positions[1], positions[0]
+		}, CodeSchemaInvalid, fieldOf(diagram+".positions.1", "box")},
+		{"a box positioned twice", set(diagram+".positions.1", "box", "ATT"), CodeSchemaInvalid, fieldOf(diagram+".positions.1", "box")},
+		{"box with whitespace", set(diagram+".positions.0", "box", "A TT"), CodeSchemaInvalid, fieldOf(diagram+".positions.0", "box")},
+		{"box of 129 scalar values", set(diagram+".positions.1", "box", "W"+strings.Repeat("é", 128)), CodeSchemaInvalid, fieldOf(diagram+".positions.1", "box")},
+		{"reveal step 0", set(diagram+".reveals.0", "step", number(0)), CodeSchemaInvalid, fieldOf(diagram+".reveals.0", "step")},
+		{"reveals out of order", set(diagram+".reveals.1", "step", number(1)), CodeSchemaInvalid, fieldOf(diagram+".reveals.1", "step")},
+		{"reveal arrow with a space", set(diagram+".reveals.0", "arrows", []any{"e 1"}), CodeSchemaInvalid, fieldOf(diagram+".reveals.0", "arrows") + "[0]"},
+		{"reveal box that is not text", set(diagram+".reveals.0", "boxes", []any{number(1)}), CodeSchemaInvalid, fieldOf(diagram+".reveals.0", "boxes") + "[0]"},
+		// Marks (Table 7-G).
+		{"box mark without width", mark(diagram+".marks.0", "box", 0, 10, ""), CodeSchemaInvalid, fieldOf(diagram+".marks.0", "w")},
+		{"box mark without height", mark(diagram+".marks.0", "box", 10, 0, ""), CodeSchemaInvalid, fieldOf(diagram+".marks.0", "h")},
+		{"box mark with text", mark(diagram+".marks.0", "box", 10, 10, "x"), CodeSchemaInvalid, fieldOf(diagram+".marks.0", "text")},
+		{"label without width", mark(image+".marks.0", "label", 0, 0, "Here"), CodeSchemaInvalid, fieldOf(image+".marks.0", "w")},
+		{"label with negative height", mark(image+".marks.0", "label", 10, -1, "Here"), CodeSchemaInvalid, fieldOf(image+".marks.0", "h")},
+		{"label without text", mark(image+".marks.0", "label", 10, 0, ""), CodeSchemaInvalid, fieldOf(image+".marks.0", "text")},
+		{"label of 301 scalar values", mark(image+".marks.0", "label", 10, 0, strings.Repeat("é", 301)), CodeSchemaInvalid, fieldOf(image+".marks.0", "text")},
+		{"arrow ending at its start", mark(image+".marks.1", "arrow", 0, 0, ""), CodeSchemaInvalid, fieldOf(image+".marks.1", "w")},
+		{"arrow with text", mark(image+".marks.1", "arrow", 0, 5, "x"), CodeSchemaInvalid, fieldOf(image+".marks.1", "text")},
+		{"another mark kind", set(image+".marks.1", "kind", "circle"), CodeSchemaInvalid, fieldOf(image+".marks.1", "kind")},
+		{"another color", set(image+".marks.1", "color", "green"), CodeSchemaInvalid, fieldOf(image+".marks.1", "color")},
+		{"negative mark step", set(image+".marks.1", "step", number(-1)), CodeSchemaInvalid, fieldOf(image+".marks.1", "step")},
+		// Images (Table 7-F3).
+		{"evidence record with a slash", set(image, "evidence_record_id", "a/b"), CodeSchemaInvalid, fieldOf(image, "evidence_record_id")},
+		{"crop without width", set(image+".crop", "w", number(0)), CodeSchemaInvalid, fieldOf(image+".crop", "w")},
+		{"crop with negative height", set(image+".crop", "h", number(-4)), CodeSchemaInvalid, fieldOf(image+".crop", "h")},
+		{"cover with a fraction", set(image+".covers.0", "y", json.Number("0.5")), CodeSchemaInvalid, fieldOf(image+".covers.0", "y")},
+		{"empty badge label", set(image+".badge", "label", ""), CodeSchemaInvalid, fieldOf(image+".badge", "label")},
+		{"badge label of 17 scalar values", set(image+".badge", "label", strings.Repeat("é", 17)), CodeSchemaInvalid, fieldOf(image+".badge", "label")},
+		{"alt of 501 scalar values", set(image, "alt", strings.Repeat("é", 501)), CodeSchemaInvalid, fieldOf(image, "alt")},
+		{"caption of 301 scalar values", set(image, "caption", strings.Repeat("é", 301)), CodeSchemaInvalid, fieldOf(image, "caption")},
+		// Sources (Table 7-H).
+		{"source record with a leading space", set(diagramBlock+".sources.0", "record_id", " rec"), CodeSchemaInvalid, fieldOf(diagramBlock+".sources.0", "record_id")},
+		{"empty source field", set(diagramBlock+".sources.0", "field", ""), CodeSchemaInvalid, fieldOf(diagramBlock+".sources.0", "field")},
+		{"source field of 129 scalar values", set(diagramBlock+".sources.0", "field", strings.Repeat("é", 129)), CodeSchemaInvalid, fieldOf(diagramBlock+".sources.0", "field")},
+		{"uppercase text digest", set(diagramBlock+".sources.0", "text_sha256", strings.Repeat("A", 64)), CodeSchemaInvalid, fieldOf(diagramBlock+".sources.0", "text_sha256")},
+		{"source target with a space", set(diagramBlock+".sources.0", "target", "W S"), CodeSchemaInvalid, fieldOf(diagramBlock+".sources.0", "target")},
 	}
-	waypoints := func(count int) string {
-		points := make([]string, count)
-		for index := range points {
-			points[index] = fmt.Sprintf(`{"x":%d,"y":1}`, index)
-		}
-		return layout(`"target_ref":"f","route_kind":"polyline","waypoints":[]`, `"target_ref":"f","route_kind":"polyline","waypoints":[`+strings.Join(points, ",")+`]`)
+	for _, tc := range cases {
+		document := testFullDeck(t)
+		tc.edit(t, document)
+		_, err := admitted(document)
+		expectRejection(t, tc.name, err, tc.code, tc.field)
 	}
 
-	// Tables 10-D to 10-H and REQ-RC-063d: shape, bounds and order. The
-	// fixture already sits on the bounds: node b ends at the width and
-	// height, and waypoint e lies on the far corner.
-	expect("manual layout", "", testManualDecl(testManualLayout), "")
-	expect("coordinate space at its maximum", "", layout(`"width":100,"height":100}`, `"width":10000,"height":10000}`), "")
-	expect("32 waypoints", "", waypoints(32), "")
-	for name, decl := range map[string]string{
-		"layout schema":             layout(`composition_diagram_layout.v1`, `composition_diagram_layout.v2`),
-		"layout unknown member":     layout(`"coordinate_space"`, `"grid":1,"coordinate_space"`),
-		"coordinate unit":           layout(`"unit":"css_px"`, `"unit":"pt"`),
-		"coordinate origin":         layout(`"origin":"top_left"`, `"origin":"center"`),
-		"coordinate width zero":     layout(`"width":100,"height":100}`, `"width":0,"height":100}`),
-		"coordinate above maximum":  layout(`"width":100,"height":100}`, `"width":10001,"height":100}`),
-		"node beyond the width":     layout(`"target_ref":"b","x":50`, `"target_ref":"b","x":51`),
-		"node beyond the height":    layout(`"target_ref":"b","x":50,"y":50`, `"target_ref":"b","x":50,"y":51`),
-		"node negative":             layout(`"target_ref":"a","x":0`, `"target_ref":"a","x":-1`),
-		"node fractional":           layout(`"target_ref":"a","x":0`, `"target_ref":"a","x":0.5`),
-		"node zero width":           layout(`"target_ref":"a","x":0,"y":0,"width":10`, `"target_ref":"a","x":0,"y":0,"width":0`),
-		"node unknown member":       layout(`"target_ref":"a",`, `"target_ref":"a","z":1,`),
-		"nodes out of order":        layout(`"target_ref":"a"`, `"target_ref":"c"`),
-		"route kind":                layout(`"target_ref":"e","route_kind":"polyline"`, `"target_ref":"e","route_kind":"spline"`),
-		"33 waypoints":              waypoints(33),
-		"waypoint beyond the width": layout(`{"x":100,"y":100}`, `{"x":101,"y":100}`),
-		"waypoint negative":         layout(`{"x":100,"y":100}`, `{"x":-1,"y":100}`),
-		"waypoint unknown member":   layout(`{"x":100,"y":100}`, `{"x":100,"y":100,"z":1}`),
-		"routes out of order":       layout(`"target_ref":"e"`, `"target_ref":"g"`),
-		"manual without layout":     testManualDecl(`null`),
-		"manual sequence diagram":   strings.Replace(testManualDecl(testManualLayout), `"diagram_kind":"flowchart"`, `"diagram_kind":"sequence"`, 1),
-		"auto with a layout":        strings.Replace(testGraphDecl, `"layout_mode":"auto","layout":null`, `"layout_mode":"auto","layout":`+testManualLayout, 1),
+	// The document member itself may hold any value; one that is not an
+	// object is refused at the member.
+	for _, value := range []any{nil, "deck", []any{}, number(1)} {
+		_, err := admitted(value)
+		expectRejection(t, "document "+string(mustJSON(t, value)), err, CodeSchemaInvalid, "document")
+	}
+
+	// The first failure in document order is reported: a defect on the
+	// first slide hides one on the second.
+	document := testFullDeck(t)
+	objectAt(t, document, "slides.1")["title"] = nil
+	objectAt(t, document, "slides.0")["notes"] = nil
+	_, err := admitted(document)
+	expectRejection(t, "first failure", err, CodeSchemaInvalid, fieldOf("slides.0", "notes"))
+
+	// REQ-RC-111 and BR-3.3: diagram text is saved as typed, whether it
+	// parses, is another type or uses a construct that is never drawn.
+	for _, mermaid := range []string{
+		"", "not a diagram", "flowchart LR\n  A -->", "pie\n  \"a\" : 1",
+		"%%{init: {\"securityLevel\": \"loose\"}}%%\nflowchart LR\n  A --> B\n  click A href \"javascript:alert(1)\"",
+		"flowchart LR\n  A@{ img: \"https://example.invalid/a.png\" }\n  classDef x fill:url(#p)",
 	} {
-		expect(name, "diagram_layout_invalid", decl, "")
-	}
-	expect("duplicate node target", "diagram_layout_duplicate_target", layout(`"target_ref":"b"`, `"target_ref":"a"`), "")
-	expect("duplicate route target", "diagram_layout_duplicate_target", layout(`"target_ref":"f"`, `"target_ref":"e"`), "")
-	expect("empty node target", "diagram_layout_unknown_target", layout(`"target_ref":"a"`, `"target_ref":""`), "")
-	expect("empty route target", "diagram_layout_unknown_target", layout(`"target_ref":"e"`, `"target_ref":""`), "")
-	expect("layout mode outside its values", "composition_schema_invalid", strings.Replace(testGraphDecl, `"layout_mode":"auto"`, `"layout_mode":"custom"`, 1), "")
-
-	// REQ-RC-062: a timeline declaration has no graph view and selects with
-	// timeline_sequence; a graph declaration names its view.
-	expect("timeline declaration", "", testTimelineDecl, "")
-	expect("timeline with a graph view", "composition_schema_invalid", strings.Replace(testTimelineDecl, `"source_graph_view_id":null`, `"source_graph_view_id":"mermaid-view"`, 1), "")
-	expect("timeline with a graph rule", "composition_schema_invalid", strings.Replace(testTimelineDecl, testTimelineRule, testExplicitRefsRule, 1), "")
-	expect("graph without a view", "composition_schema_invalid", strings.Replace(testGraphDecl, `"source_graph_view_id":"mermaid-view"`, `"source_graph_view_id":null`, 1), "")
-	expect("graph with a timeline rule", "composition_schema_invalid", strings.Replace(testGraphDecl, testExplicitRefsRule, testTimelineRule, 1), "")
-	expect("future source kind", "composition_schema_invalid", strings.Replace(testGraphDecl, `"diagram_source_kind":"graph"`, `"diagram_source_kind":"template_static"`, 1), "")
-	expect("graph and timeline declarations together", "", testGraphDecl+`,`+testTimelineDecl, "")
-
-	// REQ-RC-061: a replacement keeps its decl_id; template ownership is
-	// Reporting's to resolve.
-	expect("replacement under the same id", "", strings.Replace(testGraphDecl, `"replaces_decl_id":null`, `"replaces_decl_id":"diagram"`, 1), "")
-	expect("replacement under another id", "composition_replacement_target_missing", strings.Replace(testGraphDecl, `"replaces_decl_id":null`, `"replaces_decl_id":"other"`, 1), "")
-
-	// REQ-RC-054 and REQ-RC-056: bodies are non-blank, hold no NUL, CR, TAB,
-	// C0 or C1 control, and hold LF only where the role allows it.
-	text := func(role, body string) string {
-		encoded, _ := json.Marshal(body)
-		return `{"authored_text_id":"t","text_role":"` + role + `","body":` + string(encoded) + `,"disclosure_partition_ref":"internal_only"}`
-	}
-	for _, role := range []struct{ role, code string }{
-		{"title_override", "authored_title_limit_exceeded"},
-		{"authored_text", "authored_text_limit_exceeded"},
-		{"speaker_notes", "authored_text_limit_exceeded"},
-	} {
-		expect(role.role+" plain", "", "", text(role.role, "Plain <text> & \"quotes\" é"))
-		for name, body := range map[string]string{"empty": "", "blank": "   ", "CR": "a\rb", "TAB": "a\tb", "NUL": "a\u0000b", "C0": "a\u0001b", "DEL": "a\u007fb", "C1": "a\u0085b"} {
-			expect(role.role+" "+name, role.code, "", text(role.role, body))
-		}
-		if role.role == "title_override" {
-			expect("title_override LF", role.code, "", text(role.role, "a\nb"))
-		} else {
-			expect(role.role+" LF", "", "", text(role.role, "a\nb"))
+		document := testFullDeck(t)
+		objectAt(t, document, diagram)["mermaid"] = mermaid
+		if _, err := admitted(document); err != nil {
+			t.Errorf("diagram text %q is refused: %v", mermaid, err)
 		}
 	}
-
-	// REQ-RC-057: the placeholder grammar is checked locally; whether a
-	// subject resolves is Reporting's to decide.
-	// Composition and Reporting share one scanner, so an interior that is
-	// only whitespace is non-empty here as it is at render.
-	for _, body := range []string{"See {{subject:host-1}}.", "{{subject:a}}{{subject:b}}", "Not a placeholder: {subject:a} and {{subject }}", "See {{subject: }}."} {
-		expect("placeholder "+body, "", "", text("authored_text", body))
-		if err := textcontract.ScanSubjectPlaceholders(body, nil, nil); err != nil {
-			t.Errorf("shared scanner refused %q: %v", body, err)
-		}
-	}
-	for _, body := range []string{"See {{subject:}}.", "See {{subject:host-1", "{{subject:a}} then {{subject:", "See {{subject:a}"} {
-		expect("placeholder "+body, "authored_subject_ref_unresolved", "", text("authored_text", body))
-		if err := textcontract.ScanSubjectPlaceholders(body, nil, nil); !errors.Is(err, textcontract.ErrSubjectPlaceholder) {
-			t.Errorf("shared scanner admitted %q: %v", body, err)
-		}
-	}
-
-	// REQ-RC-062: a member that would carry raw source or graph content is
-	// reported once, as raw_generated_source_invalid, wherever it sits in a
-	// declaration.
-	for name, decl := range map[string]string{
-		"top level":         strings.Replace(testGraphDecl, `"decl_id":"diagram",`, `"decl_id":"diagram","mermaid":"graph TD",`, 1),
-		"in selection rule": strings.Replace(testGraphDecl, `"rule_id":"explicit_refs",`, `"rule_id":"explicit_refs","raw_graph_query":"MATCH",`, 1),
-		"in layout":         layout(`"schema_id":"composition_diagram_layout.v1",`, `"schema_id":"composition_diagram_layout.v1","nodes":[],`),
-		"in label target":   strings.Replace(testGraphDecl, `"label_overrides":[]`, `"label_overrides":[{"target":{"target_kind":"vertex","ref":"a","raw_html":"<b>"},"label":"A"}]`, 1),
-	} {
-		expect("raw source "+name, "raw_generated_source_invalid", decl, "")
-		if summary := validate(decl, ""); len(summary.Issues) != 1 {
-			t.Errorf("raw source %s: %d issues, want one", name, len(summary.Issues))
-		}
-	}
-
-	// REQ-RC-019b: every item member is required; a missing one is a schema
-	// defect, never a default.
-	for _, member := range []string{`"replaces_decl_id":null,`, `"label_overrides":[],`, `"layout_mode":"auto",`, `,"layout":null`} {
-		expect("omitted "+member, "composition_schema_invalid", strings.Replace(testGraphDecl, member, "", 1), "")
+	// Positions and reveals that name nothing in the drawing are kept
+	// (REQ-RC-115, REQ-RC-116); so are an empty reveal and a reveal of an
+	// unknown arrow.
+	document = testFullDeck(t)
+	objectAt(t, document, diagram+".positions.0")["box"] = "NOT_IN_DRAWING"
+	objectAt(t, document, diagram+".reveals.1")["arrows"] = []any{"e99"}
+	if _, err := admitted(document); err != nil {
+		t.Fatalf("names outside the drawing are refused: %v", err)
 	}
 }
 
-// TestCompositionSourcesReportAlike_Unit holds one defective document as a
-// draft, as an immutable version and inline, and requires the same issues
-// from all three (RC-AC-VALID-002).
-func TestCompositionSourcesReportAlike_Unit(t *testing.T) {
-	texts := `[{"authored_text_id":"title","text_role":"title_override","body":"two\nlines","disclosure_partition_ref":"internal_only"},{"authored_text_id":"notes","text_role":"speaker_notes","body":"{{subject:","disclosure_partition_ref":"internal_only"}]`
-	decls := `[` + strings.Replace(testGraphDecl, `"replaces_decl_id":null`, `"replaces_decl_id":"other"`, 1) + `]`
-	record := resourceRecord{CompositionID: uuid.New(), IncidentID: uuid.New(), TemplateID: "template", TemplateVersion: "1", DraftVersion: 1, Draft: storedDraft(`[]`, decls, texts)}
-	draft := validationSummaryForResource(record)
-	if draft.Valid || len(draft.Issues) != 3 {
-		t.Fatalf("draft summary: %#v", draft)
+// TestCompositionClosedObjectsNameOmittedMembers_Unit holds every object of
+// §7 closed (REQ-RC-037): each member is required, a missing one is named
+// with its path, and an unknown one is named before any missing member.
+func TestCompositionClosedObjectsNameOmittedMembers_Unit(t *testing.T) {
+	area := []string{"x", "y", "w", "h"}
+	markMembers := []string{"kind", "step", "color", "x", "y", "w", "h", "text"}
+	block := []string{"block_id", "kind", "height", "step", "dimmed", "sources", "text", "diagram", "image"}
+	objects := []struct {
+		path    string
+		members []string
+	}{
+		{"", []string{"schema_id", "slides"}},
+		{"slides.0", []string{"slide_id", "title", "notes", "rows"}},
+		{"slides.0.rows.0", []string{"height", "columns"}},
+		{"slides.0.rows.0.columns.0", []string{"width", "blocks"}},
+		{"slides.0.rows.0.columns.0.blocks.0", block},
+		{"slides.0.rows.0.columns.0.blocks.0.sources.0", []string{"record_id", "field", "text_sha256", "target"}},
+		{"slides.0.rows.0.columns.0.blocks.0.diagram", []string{"mermaid", "positions", "reveals", "dimmed_boxes", "marks"}},
+		{"slides.0.rows.0.columns.0.blocks.0.diagram.positions.0", []string{"box", "x", "y"}},
+		{"slides.0.rows.0.columns.0.blocks.0.diagram.reveals.0", []string{"step", "boxes", "arrows"}},
+		{"slides.0.rows.0.columns.0.blocks.0.diagram.marks.0", markMembers},
+		{"slides.0.rows.0.columns.1.blocks.0", block},
+		{"slides.0.rows.0.columns.1.blocks.0.text", []string{"markdown", "size"}},
+		{"slides.0.rows.1.columns.0.blocks.0", block},
+		{"slides.0.rows.1.columns.0.blocks.0.image", []string{"evidence_record_id", "file_sha256", "crop", "covers", "badge", "alt", "caption", "marks"}},
+		{"slides.0.rows.1.columns.0.blocks.0.image.crop", area},
+		{"slides.0.rows.1.columns.0.blocks.0.image.covers.0", area},
+		{"slides.0.rows.1.columns.0.blocks.0.image.badge", []string{"label", "color"}},
+		{"slides.0.rows.1.columns.0.blocks.0.image.marks.0", markMembers},
+		{"slides.0.rows.1.columns.0.blocks.0.image.marks.1", markMembers},
 	}
-	// A version of the same document, sealed as freeze would seal a valid
-	// one, and the same bytes inline.
-	valid := record
-	valid.Draft = storedDraft(`[]`, `[]`, `[]`)
-	sealed, _, err := canonicalComposition(valid, 1)
+	for _, object := range objects {
+		if got := len(objectAt(t, testFullDeck(t), object.path)); got != len(object.members) {
+			t.Fatalf("%q has %d members in the fixture, the table names %d", object.path, got, len(object.members))
+		}
+		for index, member := range object.members {
+			document := testFullDeck(t)
+			delete(objectAt(t, document, object.path), member)
+			_, err := admitted(document)
+			expectRejection(t, "omitted "+fieldOf(object.path, member), err, CodeSchemaInvalid, fieldOf(object.path, member))
+			// Omitting every later member as well still names this one: the
+			// table order decides.
+			document = testFullDeck(t)
+			for _, later := range object.members[index:] {
+				delete(objectAt(t, document, object.path), later)
+			}
+			_, err = admitted(document)
+			expectRejection(t, "omitted from "+fieldOf(object.path, member), err, CodeSchemaInvalid, fieldOf(object.path, member))
+		}
+		document := testFullDeck(t)
+		target := objectAt(t, document, object.path)
+		delete(target, object.members[0])
+		target["unknown"] = true
+		_, err := admitted(document)
+		expectRejection(t, "unknown in "+fieldOf(object.path, ""), err, CodeSchemaInvalid, fieldOf(object.path, "unknown"))
+	}
+}
+
+func mustJSON(t *testing.T, value any) []byte {
+	t.Helper()
+	encoded, err := json.Marshal(value)
 	if err != nil {
 		t.Fatal(err)
 	}
-	object, _ := decodeCompositionObject(sealed)
-	_, object["diagram_decls"], object["authored_texts"] = storedDraftArrays(record.Draft)
-	raw := resealRenderSource(t, object, "composition_sha256")
-	digest, _ := compositionDigest(raw)
-	version := versionSummary(t, record, versionRecord{CompositionID: record.CompositionID, CompositionVersion: 1, CompositionSHA256: digest, CanonicalComposition: raw})
-	inline := inlineSummary(t, record, raw)
-	for name, summary := range map[string]validationSummary{"version": version, "inline": inline} {
-		if !reflect.DeepEqual(summary.Issues, draft.Issues) || !reflect.DeepEqual(summary.Stage, draft.Stage) || summary.Valid {
-			t.Errorf("%s summary differs from the draft's:\n%#v\n%#v", name, summary.Issues, draft.Issues)
-		}
-	}
+	return encoded
 }

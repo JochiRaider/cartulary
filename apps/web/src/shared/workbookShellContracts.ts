@@ -1,6 +1,9 @@
 import type { IncidentControlsSection } from "../app/landingAdminTypes";
 import type { IncidentResource } from "./incidentResource";
 
+/** A denied read may belong to an authority revision already replaced. */
+export type AuthorizationDenialReport = () => "reported" | "obsolete";
+
 export type WorkbookIncidentRole =
   | "viewer"
   | "editor"
@@ -57,6 +60,8 @@ export type WorkbookAccountModel = {
 };
 
 export type WorkbookIncidentControlsRendererProps = {
+  readonly beginProtectedRequest?: () => AuthorizationDenialReport | null;
+  readonly authoritySuspended?: boolean;
   readonly onIncidentResourceAccepted?:
     | ((resource: IncidentResource) => void)
     | undefined;

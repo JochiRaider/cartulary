@@ -10,7 +10,7 @@ func validateRetainedProjection(model ExportModel) error {
 	issues.add(validateSnapshotFieldValues(model.SnapshotContent))
 	issues.add(validateSnapshotFieldBindings(model.SnapshotContent))
 	invalid := func(reason string) { issues.add(newRenderValidationError("export_model_invalid", reason)) }
-	if model.Sections == nil || model.Records == nil || model.Relationships == nil || model.TimelineEvents == nil || model.Subjects == nil || model.Diagrams == nil || model.Assets == nil || model.PresentationTexts == nil || model.SourceIndex == nil || model.SupportIndex == nil || model.RecipientPartitionRefs == nil {
+	if model.Sections == nil || model.Records == nil || model.Relationships == nil || model.TimelineEvents == nil || model.Subjects == nil || model.Diagrams == nil || model.Assets == nil || model.SourceIndex == nil || model.SupportIndex == nil || model.RecipientPartitionRefs == nil {
 		invalid("invalid_scalar_value")
 	}
 	sources := map[string]ReportingSourceRef{}
@@ -111,9 +111,6 @@ func validateRetainedProjection(model ExportModel) error {
 		anchor(relation.SrcRecordRef.SourceRecordRef)
 		anchor(relation.DstRecordRef.SourceRecordRef)
 		check(relation.SourceRefs, relation.SupportRefs, relation.DisclosurePartitionRefs)
-	}
-	for _, text := range model.PresentationTexts {
-		checkFields([]ReportingField{text.Body})
 	}
 	for _, used := range supports {
 		if !used {

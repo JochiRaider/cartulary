@@ -497,6 +497,63 @@ describe("WorkbookGridControls", () => {
     ]);
   });
 
+  it("offers the text predicate but not the record-ID predicate as a filter field", async () => {
+    const user = userEvent.setup();
+    const contract = requireViewContract(timelineSurface);
+    expect(contract.filterFields).toContain("timeline.full_text");
+    expect(contract.filterFields).toContain("timeline.record_id");
+    const fieldOptions = () =>
+      within(screen.getByLabelText("Field"))
+        .getAllByRole("option")
+        .map((option) => (option as HTMLOptionElement).value);
+
+    render(<FilterGridControls applied={vi.fn()} contract={contract} />);
+    await user.click(
+      screen.getByTestId(workbookFilterPopoverTriggerTestId(timelineSurface)),
+    );
+    expect(fieldOptions()).toEqual(
+      contract.filterFields.filter(
+        (fieldKey) => fieldKey !== "timeline.record_id",
+      ),
+    );
+    expect(
+      (
+        within(screen.getByLabelText("Field")).getByRole("option", {
+          name: "Text",
+        }) as HTMLOptionElement
+      ).value,
+    ).toBe("timeline.full_text");
+    cleanup();
+
+    // A record-ID filter that arrived applied still names its field while
+    // it is edited.
+    const recordFilter = {
+      fieldKey: "timeline.record_id",
+      op: "eq",
+      arg: { values: ["00000000-0000-4000-8000-0000000000d1"] },
+    } as const;
+    render(
+      <FilterGridControls
+        applied={vi.fn()}
+        contract={contract}
+        initial={{ ...emptyWorkbookQueryState(), filters: [recordFilter] }}
+      />,
+    );
+    await user.click(
+      screen.getByTestId(
+        workbookQueryEntryTestId(
+          timelineSurface,
+          "filter",
+          "timeline.record_id",
+        ),
+      ),
+    );
+    expect((screen.getByLabelText("Field") as HTMLSelectElement).value).toBe(
+      "timeline.record_id",
+    );
+    expect(fieldOptions()).toContain("timeline.record_id");
+  });
+
   it("offers ordered enum choices without implicit admission and preserves null and set shapes", async () => {
     const user = userEvent.setup();
     const applied = vi.fn();
@@ -681,15 +738,18 @@ describe("WorkbookGridControls", () => {
       "timeline.capture_state",
     );
     expect(
-      screen.queryByRole("button", { name: "Custom literals" }),
+      screen
+        .getByRole("button", { name: "Custom literals" })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
+    expect(
+      screen.getByTestId(gridFilterValueTestId(timelineSurface)).tagName,
+    ).toBe("SELECT");
+    expect(
+      within(screen.getByLabelText("Operator")).queryByRole("option", {
+        name: /prefix/i,
+      }),
     ).toBeNull();
-    expect(
-      screen.getByTestId(gridFilterValueTestId(timelineSurface)).tagName,
-    ).toBe("INPUT");
-    await user.selectOptions(screen.getByLabelText("Operator"), "prefix");
-    expect(
-      screen.getByTestId(gridFilterValueTestId(timelineSurface)).tagName,
-    ).toBe("INPUT");
     await user.selectOptions(
       screen.getByLabelText("Field"),
       "timeline.activity_time_pair_state",
@@ -725,6 +785,10 @@ describe("WorkbookGridControls", () => {
       "distribution_list",
       "other",
     ]);
+    await user.selectOptions(
+      screen.getByLabelText("Other filter field"),
+      "party.display_name",
+    );
     await user.selectOptions(
       screen.getByLabelText("Other filter operator"),
       "prefix",

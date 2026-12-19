@@ -80,7 +80,12 @@ it("applies a typed Timeline candidate query without changing the parent draft o
     "Linked Records filter field",
   ) as HTMLSelectElement;
   expect(Array.from(fields.options, (option) => option.value)).toEqual(
-    requireViewContract("cartulary.view.timeline.v2").filterFields,
+    requireViewContract("cartulary.view.timeline.v2").filterFields.filter(
+      (fieldKey) => fieldKey !== "timeline.record_id",
+    ),
+  );
+  expect(Array.from(fields.options, (option) => option.value)).toContain(
+    "timeline.full_text",
   );
   await user.selectOptions(fields, "timeline.has_evidence");
   await user.selectOptions(

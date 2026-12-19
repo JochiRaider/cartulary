@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { extensionWorkspaceEntry } from "../../extensions/extensionWorkspaceIdentities";
 import { sheetRefsEqual } from "../../shared/sheetRef";
 import {
   buildSavedViewLayoutJson,
@@ -639,7 +640,8 @@ export function useWorkbookWorkbench(options: {
         label:
           snapshot.selectedSavedView?.display_name ??
           (snapshot.startupSheetRef.kind === "extension_workspace"
-            ? "Network Analysis"
+            ? (extensionWorkspaceEntry(snapshot.startupSheetRef)?.label ??
+              snapshot.startupSheetRef.workspace_key)
             : snapshot.activeContract.title),
       });
     },

@@ -89,11 +89,10 @@
       "sortable": true,
       "header_sort_field_key": null,
       "filter_ops": [
-        "eq",
-        "prefix"
+        "eq"
       ],
       "groupable": true,
-      "read_kind": "text",
+      "read_kind": "enum",
       "write_kind": "direct_value",
       "grid_editable": false,
       "conflict_resolution_class": "atomic_replace",
@@ -102,7 +101,17 @@
       "direct_scalar_contract_id": null,
       "direct_reference_contract_id": null,
       "clearable": false,
-      "enum_values": null,
+      "enum_values": [
+        "ipv4_addr",
+        "ipv6_addr",
+        "domain_name",
+        "url",
+        "sha256",
+        "email_addr",
+        "registry_key",
+        "process_name",
+        "text"
+      ],
       "writable": false,
       "read_model": "indicator_type",
       "create_writable": true,
@@ -115,11 +124,10 @@
       "sortable": true,
       "header_sort_field_key": null,
       "filter_ops": [
-        "eq",
-        "prefix"
+        "eq"
       ],
       "groupable": true,
-      "read_kind": "text",
+      "read_kind": "enum",
       "write_kind": "direct_value",
       "grid_editable": false,
       "conflict_resolution_class": "atomic_replace",
@@ -128,7 +136,11 @@
       "direct_scalar_contract_id": null,
       "direct_reference_contract_id": null,
       "clearable": false,
-      "enum_values": null,
+      "enum_values": [
+        "atomic",
+        "pattern",
+        "reference"
+      ],
       "writable": false,
       "read_model": "value_kind",
       "create_writable": true,
@@ -351,11 +363,10 @@
       "sortable": true,
       "header_sort_field_key": null,
       "filter_ops": [
-        "eq",
-        "prefix"
+        "eq"
       ],
       "groupable": true,
-      "read_kind": "text",
+      "read_kind": "enum",
       "write_kind": "read_only",
       "grid_editable": false,
       "conflict_resolution_class": null,
@@ -364,7 +375,12 @@
       "direct_scalar_contract_id": null,
       "direct_reference_contract_id": null,
       "clearable": false,
-      "enum_values": null,
+      "enum_values": [
+        "active",
+        "benign",
+        "false_positive",
+        "retired"
+      ],
       "writable": false,
       "read_model": "lifecycle_summary"
     },

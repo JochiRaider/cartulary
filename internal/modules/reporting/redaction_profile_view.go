@@ -26,7 +26,6 @@ type RedactionProfileView struct {
 	AllowedDisclosurePartitionRefs []string            `json:"allowed_disclosure_partition_refs"`
 	IncludeSuperseded              bool                `json:"include_superseded"`
 	NeutralTokenFamily             bool                `json:"neutral_token_family"`
-	AllowAuthoredPresentationText  bool                `json:"allow_authored_presentation_text"`
 	PathRules                      []RedactionRuleView `json:"path_rules"`
 	ContentClassRules              []RedactionRuleView `json:"content_class_rules"`
 	ProfileDefault                 RedactionRuleView   `json:"profile_default"`
@@ -87,8 +86,7 @@ func BuildRedactionProfileView(profile RedactionProfile, profileSHA256 string) (
 		ProfileStatus: profile.ProfileStatus, AllowedReleaseScopes: append([]string{}, profile.AllowedReleaseScopes...),
 		AllowedDisclosurePartitionRefs: append([]string{}, profile.AllowedDisclosurePartitionRefs...),
 		IncludeSuperseded:              profile.IncludeSuperseded, NeutralTokenFamily: profile.NeutralTokenFamily,
-		AllowAuthoredPresentationText: profile.AllowAuthoredPresentationText,
-		PathRules:                     []RedactionRuleView{}, ContentClassRules: []RedactionRuleView{},
+		PathRules: []RedactionRuleView{}, ContentClassRules: []RedactionRuleView{},
 		ProfileDefault: normalizedRedactionRule("profile_default", 1, "profile_default", nil, profile.DefaultAction),
 	}
 	for index, rule := range profile.Rules {

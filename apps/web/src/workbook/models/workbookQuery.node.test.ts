@@ -1,6 +1,7 @@
 import type { GridColumn } from "@cartulary/grid-adapter";
 import {
   listViewContracts,
+  loadTextFold,
   requireViewContract,
 } from "@cartulary/view-contracts";
 import { describe, expect, it } from "vitest";
@@ -76,8 +77,8 @@ describe("workbookQuery", () => {
       "  ",
       "review\npriority",
       "review\u0000priority",
-      "review\u200dpriority",
-      "\ufeffreview,priority",
+      "review\u0085priority",
+      "\tpriority",
     ]) {
       const invalid = { ...draft, values: filterDraftMembers(["valid", raw]) };
       expect(validateFilterDraft(contract, invalid)).toMatchObject({
@@ -124,6 +125,23 @@ describe("workbookQuery", () => {
     expect(
       buildFilterFromDraft(filterDraftFromFilter(contract, numericFilter)),
     ).toEqual(numericFilter);
+    const numeric = filterDraftFromFilter(contract, numericFilter);
+    if (numeric.op !== "eq") throw new Error("Expected equality");
+    for (const value of ["\ufeff", " \ufeff ", "\ufeff0"]) {
+      expect(
+        buildFilterFromDraft({ ...numeric, operandKind: "value", value }),
+      ).toBeNull();
+      expect(
+        buildFilterFromDraft({
+          ...numeric,
+          values: filterDraftMembers(["7", value]),
+        }),
+      ).toBeNull();
+    }
+    expect(
+      buildFilterFromDraft({ ...numeric, operandKind: "value", value: " 0 " })
+        ?.arg.value,
+    ).toBe(0);
   });
   it("preserves literal set boundaries through saved restoration and unchanged reapplication", () => {
     for (const [view, fieldKey, operators] of [
@@ -145,6 +163,10 @@ describe("workbookQuery", () => {
           ["review,priority"],
           ["priority", "review"],
           ['Northwind, "東京"  Inc.'],
+          ["\ufeff"],
+          ["review", "\ufeffreview"],
+          ["review\u200dpriority"],
+          ["ß\u0301"],
         ]) {
           const filter = { fieldKey, op, arg: { values } };
           const saved = buildSavedViewQueryJson(contract, {
@@ -155,6 +177,10 @@ describe("workbookQuery", () => {
             contract,
             saved,
           );
+          expect(saved.filters[0]?.arg).toEqual({ values });
+          expect(
+            buildQueryRequest(contract, restored).filters?.[0]?.arg,
+          ).toEqual({ values });
           const accepted = restored.filters[0];
           if (!accepted) throw new Error("Missing restored filter");
           const draft = filterDraftFromFilter(contract, accepted);
@@ -170,6 +196,7 @@ describe("workbookQuery", () => {
       if (operators[0] === "eq") {
         for (const arg of [
           { value: "Northwind, Inc." },
+          { value: "\ufeffreview" },
           { values: ["Northwind, Inc."] },
           { value: null },
         ]) {
@@ -179,6 +206,17 @@ describe("workbookQuery", () => {
           ).toEqual(filter);
         }
       }
+    }
+    const hosts = requireViewContract("cartulary.view.hosts.v1");
+    for (const op of ["prefix", "eq"] as const) {
+      const filter = {
+        fieldKey: "host.location",
+        op,
+        arg: { value: "\ufeffß\u0301" },
+      };
+      expect(
+        buildFilterFromDraft(filterDraftFromFilter(hosts, filter)),
+      ).toEqual(filter);
     }
   });
   it("round trips declared boolean scalar set and null operands without changing JSON types", () => {
@@ -369,6 +407,39 @@ describe("workbookQuery", () => {
   });
 
   it("projects active enum metadata and preserves exact set literals on reopening", () => {
+    const indicators = requireViewContract("cartulary.view.indicators.v1");
+    for (const [key, expected] of Object.entries({
+      "indicator.indicator_type": [
+        "ipv4_addr",
+        "ipv6_addr",
+        "domain_name",
+        "url",
+        "sha256",
+        "email_addr",
+        "registry_key",
+        "process_name",
+        "text",
+      ],
+      "indicator.value_kind": ["atomic", "pattern", "reference"],
+      "indicator.lifecycle_summary": [
+        "active",
+        "benign",
+        "false_positive",
+        "retired",
+      ],
+    })) {
+      const field = indicators.fieldMap[key];
+      expect(field).toMatchObject({
+        readKind: "enum",
+        filterOps: ["eq"],
+        enumValues: expected,
+      });
+      expect(
+        [null, ...expected.slice().reverse()].sort((a, b) =>
+          compareWorkbookGroupValues(a, b, field),
+        ),
+      ).toEqual([...expected, null]);
+    }
     for (const contract of listViewContracts()) {
       for (const field of contract.fields.filter(
         (field) => field.readKind === "enum" && field.filterOps.includes("eq"),
@@ -456,7 +527,7 @@ describe("workbookQuery", () => {
         timeline,
         filterDraftForField(timeline, "timeline.capture_state", "eq"),
       ),
-    ).toBeNull();
+    ).toEqual(["rough", "enriched", "reviewed", "superseded"]);
   });
   it("retains enum custom literals case variants and mixed equality shapes", () => {
     const contract = requireViewContract("cartulary.view.timeline.v2");
@@ -1000,7 +1071,7 @@ describe("workbookQuery", () => {
       {
         fieldKey: "timeline.tags",
         op: "contains_any",
-        values: filterDraftMembers(["phish", "c2"]),
+        values: filterDraftMembers(["phish", "c2", "𐀀", "\uE000", "Zulu"]),
       },
     );
 
@@ -1009,7 +1080,7 @@ describe("workbookQuery", () => {
         fieldKey: "timeline.tags",
         op: "contains_any",
         arg: {
-          values: ["c2", "phish"],
+          values: ["Zulu", "c2", "phish", "\uE000", "𐀀"],
         },
       },
     ]);
@@ -1039,7 +1110,42 @@ describe("workbookQuery", () => {
     ]);
   });
 
-  it("keeps grouping separate from authored sorting and cleared overrides", () => {
+  it("keeps grouping separate from authored sorting and cleared overrides", async () => {
+    const fold = await loadTextFold();
+    const hosts = requireViewContract("cartulary.view.hosts.v1");
+    const compare = (field: string) => (a: string | null, b: string | null) =>
+      compareWorkbookGroupValues(a, b, hosts.fieldMap[field], fold);
+    expect(
+      [
+        null,
+        "Zeta",
+        "gamma",
+        "alpha",
+        "Beta",
+        "Straße",
+        "STRASSE",
+        "ꭰ",
+        "Ꭰ",
+        "𐀀",
+        "\uE000",
+      ].sort(compare("host.criticality")),
+    ).toEqual([
+      "alpha",
+      "Beta",
+      "gamma",
+      "STRASSE",
+      "Straße",
+      "Zeta",
+      "Ꭰ",
+      "ꭰ",
+      "\uE000",
+      "𐀀",
+      null,
+    ]);
+    expect(
+      ["canonical", null, "stub"].sort(compare("host.host_state")),
+    ).toEqual(["stub", "canonical", null]);
+
     expect([null, "z", "a"].sort(compareWorkbookGroupValues)).toEqual([
       "a",
       "z",

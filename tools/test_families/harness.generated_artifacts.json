@@ -226,7 +226,8 @@
           "TestValidateViewSchemaRejectsInvalidFieldReferences",
           "TestValidateViewSchemaRejectsMismatchedEnumMetadata",
           "TestValidateViewSchemaRejectsMissingRequiredFields",
-          "TestValidateViewSchemaRejectsUnknownKeys"
+          "TestValidateViewSchemaRejectsUnknownKeys",
+          "TestValidateViewSchemaSyntheticPredicateRules"
         ]
       },
       "evidence_class": "unit",

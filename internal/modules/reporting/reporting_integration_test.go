@@ -156,7 +156,7 @@ func TestSnapshotReplayAndReleaseProvenanceAreStable_Integration(t *testing.T) {
 			"template_id":               reporting.DefaultTemplateID,
 			"template_version":          reporting.DefaultTemplateVersion,
 			"redaction_profile_id":      reporting.ExternalRedactionProfileID,
-			"redaction_profile_version": "5",
+			"redaction_profile_version": "6",
 			"release_scope":             "external_release",
 			"output_kind":               reporting.OutputKindSlidev,
 			"recipient_partition_refs":  []string{"party:" + fixture["party"]},
@@ -223,7 +223,7 @@ func TestSnapshotReplayAndReleaseProvenanceAreStable_Integration(t *testing.T) {
 			"template_id":               reporting.DefaultTemplateID,
 			"template_version":          reporting.DefaultTemplateVersion,
 			"redaction_profile_id":      reporting.TokenizedRedactionProfileID,
-			"redaction_profile_version": "5",
+			"redaction_profile_version": "6",
 			"release_scope":             reporting.ReleaseScopeInternalReview,
 			"output_kind":               reporting.OutputKindSlidev,
 		},
@@ -240,7 +240,7 @@ func TestSnapshotReplayAndReleaseProvenanceAreStable_Integration(t *testing.T) {
 		t.Fatalf("tokenized release output must bind bundle manifest: release=%#v bundle_sha=%q", tokenizedRelease["output_sha256"], tokenizedBundleSHA)
 	}
 	tokenArtifact, revealArtifact := requireReleaseTokenArtifacts(t, harness.DB, tokenizedReleaseID)
-	assertPrivateRevealReadiness(t, harness, tokenizedReleaseID, false)
+	assertPrivateRevealReadiness(t, harness, tokenizedReleaseID)
 	assertNativeReleaseReadiness(t, harness, tokenizedReleaseID)
 	assertRetainedReadinessPaging(t, harness, "snapshot_create", "reporting_snapshots", "reporting_render_bundles")
 	tokenManifestSHA := tokenArtifact.objectSHA
@@ -275,7 +275,7 @@ func TestSnapshotReplayAndReleaseProvenanceAreStable_Integration(t *testing.T) {
 			"template_id":               reporting.DefaultTemplateID,
 			"template_version":          reporting.DefaultTemplateVersion,
 			"redaction_profile_id":      reporting.ExternalRedactionProfileID,
-			"redaction_profile_version": "5",
+			"redaction_profile_version": "6",
 			"release_scope":             "external_release",
 			"output_kind":               reporting.OutputKindSlidev,
 			"recipient_partition_refs":  []string{"party:" + fixture["party"], "party:" + fixture["party"]},
@@ -316,7 +316,7 @@ func TestSnapshotReplayAndReleaseProvenanceAreStable_Integration(t *testing.T) {
 			"template_id":               reporting.DefaultTemplateID,
 			"template_version":          reporting.DefaultTemplateVersion,
 			"redaction_profile_id":      reporting.ExternalRedactionProfileID,
-			"redaction_profile_version": "5",
+			"redaction_profile_version": "6",
 			"release_scope":             "external_release",
 			"output_kind":               reporting.OutputKindSlidev,
 			"recipient_partition_refs":  []string{"party:" + fixture["party"]},
@@ -347,7 +347,7 @@ func TestSnapshotReplayAndReleaseProvenanceAreStable_Integration(t *testing.T) {
 	releaseRequest := map[string]any{
 		"snapshot_id": snapshotID, "client_txn_id": "missing-reference-new-render",
 		"template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
-		"redaction_profile_id": reporting.ExternalRedactionProfileID, "redaction_profile_version": "5",
+		"redaction_profile_id": reporting.ExternalRedactionProfileID, "redaction_profile_version": "6",
 		"release_scope": "external_release", "output_kind": reporting.OutputKindSlidev, "recipient_partition_refs": []string{"party:" + fixture["party"]},
 	}
 	submit := func() *http.Response {
@@ -417,7 +417,7 @@ func TestExternalReleaseApprovalPublishAndStateConflicts_Integration(t *testing.
 			"template_id":               reporting.DefaultTemplateID,
 			"template_version":          reporting.DefaultTemplateVersion,
 			"redaction_profile_id":      reporting.ExternalRedactionProfileID,
-			"redaction_profile_version": "5",
+			"redaction_profile_version": "6",
 			"release_scope":             "external_release",
 			"output_kind":               reporting.OutputKindSlidev,
 			"recipient_partition_refs":  []string{"party:" + fixture["party"]},
@@ -623,7 +623,7 @@ func TestBoundaryReplayDefaultsAndActionIdempotency_Integration(t *testing.T) {
 				"template_id":               reporting.DefaultTemplateID,
 				"template_version":          reporting.DefaultTemplateVersion,
 				"redaction_profile_id":      reporting.InternalRedactionProfileID,
-				"redaction_profile_version": "5",
+				"redaction_profile_version": "6",
 				"output_kind":               reporting.OutputKindSlidev,
 			},
 			httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF),
@@ -750,6 +750,61 @@ func TestBoundaryReplayDefaultsAndActionIdempotency_Integration(t *testing.T) {
 	if firstPublish["published_at"] != secondPublish["published_at"] || secondPublish["release_state"] != reporting.ReleaseStatePublished {
 		t.Fatalf("publish replay with null/empty reason must return original published resource: first=%#v second=%#v", firstPublish, secondPublish)
 	}
+}
+
+func TestRetainedArtifactDownload_Integration(t *testing.T) {
+	h := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "retained-artifact-download", TestRouteMode: appserver.TestRouteModeDisabled})
+	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
+	incident := scenariotest.CreateIncident(t, h.Server, login, map[string]any{
+		"client_txn_id": "retained-download", "incident_key": "IR-DOWNLOAD", "title": "Retained download",
+	})["incident_id"].(string)
+	path := "ext/snapshots/" + uuid.NewString() + "/source-capture.json"
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := h.DB.ExecContext(t.Context(), query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const chunks = 512
+	const size = chunks * 65536
+	hash := sha256.New()
+	block := bytes.Repeat([]byte("x"), 65536)
+	for range chunks {
+		hash.Write(block)
+	}
+	digest := hex.EncodeToString(hash.Sum(nil))
+	op := uuid.New()
+	exec(`INSERT INTO jobs(job_id,scope_kind,status,cancelable,submitted_by_user_id,submitted_at,updated_at,progress_completed,handler_name,job_kind,progress_unit_id) VALUES($1,'deployment','queued',true,$2,now(),now(),0,'stream','stream','cartulary.stream.progress.v1')`, op, actor)
+	exec(`INSERT INTO reporting_imported_artifact_files(incident_id,bundle_path,operation_id,size_bytes,sha256) VALUES ($1,$2,$3,$4,$5)`, incident, path, op, size, digest)
+	exec(`INSERT INTO reporting_imported_artifact_chunks SELECT $1,$2,n,$3 FROM generate_series(0,$4::integer-1) n`, incident, path, block, chunks)
+	get := func(path string) *http.Response {
+		return httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, h.Server.HTTP.URL+path, nil, httptestx.WithCookies(login.Session))
+	}
+	list := httptestx.RequireSuccessEnvelope(t, get("/api/v1/incidents/"+incident+"/retained-report-artifacts"), http.StatusOK)
+	href := list["data"].(map[string]any)["artifacts"].([]any)[0].(map[string]any)["content_href"].(string)
+	remove := func(ordinal int) {
+		exec(`DELETE FROM reporting_imported_artifact_chunks WHERE incident_id=$1 AND bundle_path=$2 AND chunk_ordinal=$3`, incident, path, ordinal)
+	}
+	insert := func(ordinal int, data []byte) {
+		exec(`INSERT INTO reporting_imported_artifact_chunks VALUES ($1,$2,$3,$4)`, incident, path, ordinal, data)
+	}
+	httptestx.StoredDownload{
+		DB: h.DB, Relation: "reporting_imported_artifact", Size: size, SHA256: digest, MediaType: "application/octet-stream",
+		Get: func() *http.Response { return get(href) },
+		Stray: func() func() {
+			insert(chunks+1, []byte{1})
+			return func() { remove(chunks + 1) }
+		},
+		Corrupt: func() {
+			remove(chunks - 1)
+			insert(chunks-1, make([]byte, len(block)))
+		},
+		Delete: func() { remove(chunks - 1) },
+		Restore: func() {
+			remove(chunks - 1)
+			insert(chunks-1, block)
+		},
+	}.Check(t)
 }
 
 func TestExactShapesAndRouteScopedVisibility_Integration(t *testing.T) {
@@ -898,7 +953,7 @@ func TestExactShapesAndRouteScopedVisibility_Integration(t *testing.T) {
 			"template_id":               reporting.DefaultTemplateID,
 			"template_version":          reporting.DefaultTemplateVersion,
 			"redaction_profile_id":      reporting.InternalRedactionProfileID,
-			"redaction_profile_version": "5",
+			"redaction_profile_version": "6",
 			"output_kind":               reporting.OutputKindSlidev,
 		},
 		httptestx.WithCookies(outsiderLogin.Session, outsiderLogin.CSRF),
@@ -915,7 +970,7 @@ func TestExactShapesAndRouteScopedVisibility_Integration(t *testing.T) {
 			"template_id":               reporting.DefaultTemplateID,
 			"template_version":          reporting.DefaultTemplateVersion,
 			"redaction_profile_id":      reporting.InternalRedactionProfileID,
-			"redaction_profile_version": "5",
+			"redaction_profile_version": "6",
 			"output_kind":               reporting.OutputKindSlidev,
 		},
 		httptestx.WithCookies(deploymentAdminLogin.Session, deploymentAdminLogin.CSRF),
@@ -930,7 +985,7 @@ func TestExactShapesAndRouteScopedVisibility_Integration(t *testing.T) {
 			"template_id":               reporting.DefaultTemplateID,
 			"template_version":          reporting.DefaultTemplateVersion,
 			"redaction_profile_id":      reporting.InternalRedactionProfileID,
-			"redaction_profile_version": "5",
+			"redaction_profile_version": "6",
 			"output_kind":               reporting.OutputKindSlidev,
 		}
 		if mutate != nil {
@@ -1023,7 +1078,7 @@ func TestExactShapesAndRouteScopedVisibility_Integration(t *testing.T) {
 			"template_id":               reporting.DefaultTemplateID,
 			"template_version":          reporting.DefaultTemplateVersion,
 			"redaction_profile_id":      reporting.InternalRedactionProfileID,
-			"redaction_profile_version": "5",
+			"redaction_profile_version": "6",
 			"output_kind":               reporting.OutputKindSlidev,
 		},
 		httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF),
@@ -1999,9 +2054,6 @@ func requireReleaseResourceShape(t testing.TB, resource map[string]any) {
 		"recipient_partition_refs",
 		"output_options",
 		"graph_projection_refs",
-		"composition_id",
-		"composition_version",
-		"composition_sha256",
 		"render_admitted_at",
 		"output_sha256",
 		"redaction_manifest_sha256",
@@ -2072,7 +2124,10 @@ func requireReleaseArtifacts(t testing.TB, db *sql.DB, releaseID string) (string
 	var rendered []byte
 	var manifestBytes []byte
 	if err := db.QueryRow(`
-SELECT f.inline_bytes, r.redaction_manifest_json
+SELECT (SELECT COALESCE(string_agg(c.content, ''::bytea ORDER BY c.chunk_ordinal), ''::bytea)
+          FROM reporting_render_bundle_file_chunks c
+         WHERE c.release_id = f.release_id AND c.bundle_path = f.bundle_path),
+       r.redaction_manifest_json
   FROM reporting_releases r
   JOIN reporting_render_bundles b ON b.release_id = r.release_id
   JOIN reporting_render_bundle_files f
@@ -2119,10 +2174,13 @@ type retainedTokenArtifact struct {
 func requireReleaseTokenArtifacts(t testing.TB, db *sql.DB, releaseID string) (retainedTokenArtifact, retainedTokenArtifact) {
 	t.Helper()
 	rows, err := db.Query(`
-SELECT role, bundle_path, file_sha256, inline_bytes
-  FROM reporting_render_bundle_files
- WHERE release_id::text = $1
-   AND role = 'token_manifest'
+SELECT f.role, f.bundle_path, f.file_sha256,
+       (SELECT COALESCE(string_agg(c.content, ''::bytea ORDER BY c.chunk_ordinal), ''::bytea)
+          FROM reporting_render_bundle_file_chunks c
+         WHERE c.release_id = f.release_id AND c.bundle_path = f.bundle_path)
+  FROM reporting_render_bundle_files f
+ WHERE f.release_id::text = $1
+   AND f.role = 'token_manifest'
 `, releaseID)
 	if err != nil {
 		t.Fatalf("query token artifacts: %v", err)
@@ -2337,7 +2395,7 @@ func requireRenderAdmissionIdentities(t testing.TB, db *sql.DB, release, bundle 
 		t.Fatal(err)
 	}
 	stamp := at.UTC().Format("2006-01-02T15:04:05.000000Z")
-	if bundle["release_id"] != release["release_id"] || bundle["snapshot_id"] != release["snapshot_id"] || bundle["preview_attempt_id"] != nil || bundle["bundle_created_at"] != stamp || bundle["render_admitted_at"] != stamp || bundle["admitted_export_model_sha256"] != release["export_model_sha256"] || bundle["export_model_sha256"] == release["export_model_sha256"] {
+	if _, retired := bundle["preview_attempt_id"]; retired || bundle["release_id"] != release["release_id"] || bundle["snapshot_id"] != release["snapshot_id"] || bundle["bundle_created_at"] != stamp || bundle["render_admitted_at"] != stamp || bundle["admitted_export_model_sha256"] != release["export_model_sha256"] || bundle["export_model_sha256"] == release["export_model_sha256"] {
 		t.Fatal("render bundle lost admitted identity or time")
 	}
 	// Independent standard-library serialization of this ASCII-only literal tuple.
@@ -2348,7 +2406,7 @@ func requireRenderAdmissionIdentities(t testing.TB, db *sql.DB, release, bundle 
 	if bundle["export_model_id"] != expected {
 		t.Fatal("render model used a different identity tuple")
 	}
-	rows, err := db.Query(`SELECT bundle_path,inline_bytes FROM reporting_render_bundle_files WHERE release_id=$1 AND role IN ('toolchain_snapshot','validation_summary','redaction_manifest','deck_model') ORDER BY bundle_path`, release["release_id"])
+	rows, err := db.Query(`SELECT f.bundle_path,COALESCE((SELECT string_agg(c.content,''::bytea ORDER BY c.chunk_ordinal) FROM reporting_render_bundle_file_chunks c WHERE c.release_id=f.release_id AND c.bundle_path=f.bundle_path),''::bytea) FROM reporting_render_bundle_files f WHERE f.release_id=$1 AND f.role IN ('toolchain_snapshot','validation_summary','redaction_manifest','deck_model') ORDER BY f.bundle_path`, release["release_id"])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2453,7 +2511,7 @@ func TestReportingRouteAdmissionOrder_Integration(t *testing.T) {
 		"template_id":               reporting.DefaultTemplateID,
 		"template_version":          reporting.DefaultTemplateVersion,
 		"redaction_profile_id":      reporting.InternalRedactionProfileID,
-		"redaction_profile_version": "5",
+		"redaction_profile_version": "6",
 		"output_kind":               reporting.OutputKindSlidev,
 	}), http.StatusAccepted)["data"].(map[string]any), "release")
 	snapshotURL := base + "/api/v1/snapshots/" + snapshotID

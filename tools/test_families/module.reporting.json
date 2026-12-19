@@ -3,6 +3,43 @@
   "owner_id": "module.reporting",
   "rows": [
     {
+      "row_id": "module.reporting.browser.an_analyst_renders_an_internal_draft_and_opens_a_a2c0881ba2",
+      "owner_id": "module.reporting",
+      "family_id": "module.reporting.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reporting.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/reporting-releases.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_reporting_release_open_download"
+        ],
+        "titles": [
+          "an analyst renders an internal draft, then opens and downloads the same PDF from the report list"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.reporting.frontend.progress_paint",
       "owner_id": "module.reporting",
       "family_id": "module.reporting.frontend",
@@ -48,11 +85,16 @@
           "bounds reporting observation without retrying the product action or blocking cancellation behind a read",
           "cancels the exact reporting job and replays an uncertain cancellation unchanged",
           "discards historical file responses after incident lifetime changes",
+          "distinguishes an outage while listing or recovering reporting commands",
+          "lists releases newest first with file actions and labels internal drafts in every state",
           "loads historical files without creating workflow state and clears them on authority loss",
+          "observes every Reporting dispatch once before decoding and isolates obsolete denials",
+          "opens release files from memory with the recorded type and revokes them when authority is retired",
           "pauses detached reporting without replay and retires replaced authority",
           "rejects foreign jobs wrong result identities and regressing observations",
           "renders only the verified same-incident snapshot with the exact internal default template",
-          "retains exact uncertain reporting commands and prevents duplicate admission"
+          "retains exact uncertain reporting commands and prevents duplicate admission",
+          "settles release opens independently of pagination refresh and render completion"
         ],
         "project_id": "node-unit"
       },
@@ -95,6 +137,41 @@
       "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reporting.integration.a_release_recorded_before_the_generated_report_s_14cec946d0",
+      "owner_id": "module.reporting",
+      "family_id": "module.reporting.integration",
+      "collaborator_ids": [
+        "module.incidentbundles",
+        "module.jobapi"
+      ],
+      "verification_ids": [
+        "module.reporting.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reporting",
+        "tests": [
+          "TestSupersededReleaseStaysReadableByDigest_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "estimated_work_ms": 30000,
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/entra"
+      ]
     },
     {
       "row_id": "module.reporting.integration.attack_snapshots_retain_their_exact_independentl_a1740e14f8",
@@ -321,6 +398,35 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.reporting.integration.members_list_releases_and_stream_their_files_in_762bbdbe17",
+      "owner_id": "module.reporting",
+      "family_id": "module.reporting.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reporting.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reporting",
+        "tests": [
+          "TestReleaseListAndContentReads_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "estimated_work_ms": 3000,
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.reporting.integration.portable_artifact_stream_retention",
       "owner_id": "module.reporting",
       "family_id": "module.reporting.integration",
@@ -349,6 +455,67 @@
         "postgres"
       ],
       "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reporting.integration.release_content_serves_the_primary_diagram_svg_a_32f8692539",
+      "owner_id": "module.reporting",
+      "family_id": "module.reporting.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reporting.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reporting",
+        "tests": [
+          "TestReleaseContentServesPrimaryDiagramSVG_Integration",
+          "TestReleaseContentWithoutRenderedOutput_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reporting.integration.release_retained_state_survives_recovery_and_con_a101d3865c",
+      "owner_id": "module.reporting",
+      "family_id": "module.reporting.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reporting.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reporting",
+        "tests": [
+          "TestReleaseRetainedStateSurvivesRecoveryAndConcurrentAdmission_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "estimated_work_ms": 29000,
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/entra"
+      ]
     },
     {
       "row_id": "module.reporting.integration.renderer_browser_policy",
@@ -458,6 +625,7 @@
           "TestRenderNetworkPolicy",
           "TestRenderProcessCancellationAndOutputAdmission",
           "TestRenderProcessIsolation",
+          "TestRenderProcessOptionalOutput",
           "TestRenderProcessRejectsInvalidCapabilities"
         ]
       },
@@ -568,6 +736,35 @@
       ],
       "process_isolation": "exclusive",
       "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reporting.integration.retained_artifact_download",
+      "owner_id": "module.reporting",
+      "family_id": "module.reporting.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reporting.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reporting",
+        "tests": [
+          "TestRetainedArtifactDownload_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "estimated_work_ms": 40000,
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
     },
     {
       "row_id": "module.reporting.integration.service_free_contract_assertions_for_evidence_pr_80ebcf69f9",
@@ -880,7 +1077,6 @@
           "TestFrozenRenderModelAdmission",
           "TestReportingAdmittedModelIdentityAndTime",
           "TestReportingJobWorkerInvalidModelPublishesNoRenderOutput",
-          "TestReportingPreviewWorkerHonorsCancellationAndInvalidModel",
           "TestReportingTimestampPrecisionIsFixedAtAdmission"
         ]
       },
@@ -907,7 +1103,6 @@
         "package": "./internal/modules/reporting",
         "tests": [
           "TestBuildExportModelUsesReportingOwnedMetadataSnapshotStableHash",
-          "TestCompositionRenderBinding_Unit",
           "TestMermaidSourceCanonicalGrammar",
           "TestMermaidSourceRejectsUnresolvedAndUnsafeInput",
           "TestRenderBundleExternalReleaseRecordsDeterminismDigest",
@@ -1242,6 +1437,8 @@
       "selector": {
         "file": "packages/report-renderer/src/pdf.test.ts",
         "titles": [
+          "deck PDF admission refuses scripts, embedded files and actions that open an address but not those words in page text",
+          "deck PDF admission removes the dates, names the document digest as the file identifier and refuses a wrong page count",
           "rendered PDF admission normalizes wall-clock metadata while retaining real pages and content",
           "rendered PDF admission rejects invalid admission bindings before interpreting output",
           "rendered PDF admission rejects placeholder PDF bytes and incorrect click page counts"

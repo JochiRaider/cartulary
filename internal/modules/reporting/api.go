@@ -15,7 +15,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/projectionrefcontract"
 
@@ -28,19 +27,18 @@ const (
 	ProfileID = "snapshot_reporting"
 
 	SnapshotsRouteContributionID          = "snapshot_reporting.snapshots_route"
+	IncidentReleasesRouteContributionID   = "snapshot_reporting.incident_releases_route"
 	RetainedArtifactsRouteContributionID  = "snapshot_reporting.retained_artifacts_route"
 	ReleasesRouteContributionID           = "snapshot_reporting.releases_route"
 	ReportCompositionsRouteContributionID = "snapshot_reporting.report_compositions_route"
 	JobWorkerKind                         = "snapshot_reporting.job_worker_v2"
 	SnapshotCreateJobKind                 = "snapshot_reporting.snapshot_create_v4"
 	SnapshotCreateOperationKind           = "snapshot_reporting.snapshot_create"
-	ReleaseCreateJobKind                  = "snapshot_reporting.release_create_v4"
+	ReleaseCreateJobKind                  = "snapshot_reporting.release_create_v5"
 	ReleaseCreateOperationKind            = "snapshot_reporting.release_create"
-	CompositionPreviewJobKind             = "snapshot_reporting.composition_preview_v4"
-	CompositionPreviewOperationKind       = "snapshot_reporting.composition_preview"
 
 	DerivationVersion   = "cartulary.reporting_derivation_profile.v2"
-	ExportModelSchemaID = "cartulary.reporting_export_model.v7"
+	ExportModelSchemaID = "cartulary.reporting_export_model.v8"
 
 	OutputOptionsSchemaID     = outputcontract.SchemaID
 	SourceBoundaryTokenPrefix = "cartulary.source_boundary.v1:"
@@ -103,10 +101,6 @@ type CreateReleaseRequest struct {
 	RecipientPartitionRefs  []string
 	OutputOptions           json.RawMessage
 	GraphProjectionRefs     json.RawMessage
-	CompositionJSON         json.RawMessage
-	CompositionID           *uuid.UUID
-	CompositionVersion      *string
-	CompositionSHA256       *string
 	Normalized              []byte
 }
 
@@ -179,9 +173,6 @@ func DecodeCreateReleaseRequest(raw map[string]json.RawMessage) (CreateReleaseRe
 		"recipient_partition_refs":  {},
 		"output_options":            {},
 		"graph_projection_refs":     {},
-		"composition_id":            {},
-		"composition_version":       {},
-		"composition_sha256":        {},
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
@@ -264,27 +255,6 @@ func DecodeCreateReleaseRequest(raw map[string]json.RawMessage) (CreateReleaseRe
 			return CreateReleaseRequest{}, apiErr
 		}
 	}
-	compositionID, compositionIDSet, apiErr := optionalUUIDField(raw, "composition_id", "invalid_release_request")
-	if apiErr != nil {
-		return CreateReleaseRequest{}, apiErr
-	}
-	compositionVersion, compositionVersionSet, apiErr := optionalCompositionVersionField(raw, "composition_version", "invalid_release_request")
-	if apiErr != nil {
-		return CreateReleaseRequest{}, apiErr
-	}
-	compositionSHA, compositionSHASet, apiErr := optionalSHA256Field(raw, "composition_sha256", "invalid_release_request")
-	if apiErr != nil {
-		return CreateReleaseRequest{}, apiErr
-	}
-	switch setCount := boolInt(compositionIDSet) + boolInt(compositionVersionSet) + boolInt(compositionSHASet); setCount {
-	case 0:
-	case 3:
-		request.CompositionID = compositionID
-		request.CompositionVersion = compositionVersion
-		request.CompositionSHA256 = compositionSHA
-	default:
-		return CreateReleaseRequest{}, invalidReleaseRequest("composition_id", "composition_tuple_incomplete")
-	}
 	// Omission is a request default, not a replay fallback. The store binds the
 	// complete profile and digest to the authorized frozen snapshot at admission.
 	_, hasProfileID := raw["redaction_profile_id"]
@@ -324,9 +294,6 @@ func normalizeReleaseRequest(request CreateReleaseRequest) ([]byte, error) {
 		"recipient_partition_refs":  request.RecipientPartitionRefs,
 		"output_options":            rawJSONValue(request.OutputOptions),
 		"graph_projection_refs":     rawJSONValue(request.GraphProjectionRefs),
-		"composition_id":            optionalUUIDStringForHash(request.CompositionID),
-		"composition_version":       optionalStringForHash(request.CompositionVersion),
-		"composition_sha256":        optionalStringForHash(request.CompositionSHA256),
 	})
 }
 
@@ -456,52 +423,6 @@ func optionalJSONArray(raw json.RawMessage, field string, errorCode string) (jso
 	return json.RawMessage(canonical), nil
 }
 
-func optionalUUIDField(raw map[string]json.RawMessage, field string, errorCode string) (*uuid.UUID, bool, *httpapi.APIError) {
-	value, ok := raw[field]
-	if !ok || bytesEqualJSONNull(value) {
-		return nil, false, nil
-	}
-	var rawID string
-	if err := json.Unmarshal(value, &rawID); err != nil {
-		return nil, false, invalidRequest(errorCode, field, "invalid_value")
-	}
-	parsed, err := uuid.Parse(rawID)
-	if err != nil {
-		return nil, false, invalidRequest(errorCode, field, "invalid_value")
-	}
-	return &parsed, true, nil
-}
-
-func optionalCompositionVersionField(raw map[string]json.RawMessage, field string, errorCode string) (*string, bool, *httpapi.APIError) {
-	value, ok := raw[field]
-	if !ok || bytesEqualJSONNull(value) {
-		return nil, false, nil
-	}
-	parsed, apiErr := optionalNonNullString(value, field, errorCode)
-	if apiErr != nil {
-		return nil, false, apiErr
-	}
-	if !reportcomposition.ValidCompositionVersion(parsed) {
-		return nil, false, invalidRequest(errorCode, field, "invalid_value")
-	}
-	return &parsed, true, nil
-}
-
-func optionalSHA256Field(raw map[string]json.RawMessage, field string, errorCode string) (*string, bool, *httpapi.APIError) {
-	value, ok := raw[field]
-	if !ok || bytesEqualJSONNull(value) {
-		return nil, false, nil
-	}
-	parsed, apiErr := optionalNonNullString(value, field, errorCode)
-	if apiErr != nil {
-		return nil, false, apiErr
-	}
-	if !sha256HexPattern.MatchString(parsed) {
-		return nil, false, invalidRequest(errorCode, field, "invalid_value")
-	}
-	return &parsed, true, nil
-}
-
 // validateSourceProjectionRefs admits a release's graph references through the
 // shared Table 15-A contract.
 func validateSourceProjectionRefs(raw json.RawMessage, errorCode string) *httpapi.APIError {
@@ -529,20 +450,6 @@ func optionalStringForHash(value *string) any {
 		return nil
 	}
 	return *value
-}
-
-func optionalUUIDStringForHash(value *uuid.UUID) any {
-	if value == nil {
-		return nil
-	}
-	return value.String()
-}
-
-func boolInt(value bool) int {
-	if value {
-		return 1
-	}
-	return 0
 }
 
 func rawJSONValue(raw json.RawMessage) any {

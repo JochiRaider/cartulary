@@ -30,7 +30,8 @@ func resourceCollection(kind string) string {
 }
 
 func knownResourceKind(kind string) bool {
-	return resourceCollection(kind) != "" || kind == "reference_pack_version" || kind == "network_flow_table" || kind == "network_flow_graph_view"
+	return resourceCollection(kind) != "" || kind == "reference_pack_version" || kind == "network_flow_table" || kind == "network_flow_graph_view" ||
+		kind == "composition_export"
 }
 
 func prefixedHexID(id, prefix string) bool {
@@ -71,6 +72,18 @@ func validResourceReference(ref ResourceRef, requireRoute bool) bool {
 		parts := strings.SplitN(ref.Route, "/", 9)
 		return len(parts) == 8 && canonicalIdentityUUID(&parts[4]) &&
 			ref.Route == "/api/v1/incidents/"+parts[4]+"/network-flow/"+collection+"/"+ref.ID
+	case "composition_export":
+		// The export's read route names its incident and deck (Core 01
+		// §3.3.9.1, REQ-RC-135).
+		if !canonicalIdentityUUID(&ref.ID) {
+			return false
+		}
+		if ref.Route == "" {
+			return true
+		}
+		parts := strings.SplitN(ref.Route, "/", 10)
+		return len(parts) == 9 && canonicalIdentityUUID(&parts[4]) && canonicalIdentityUUID(&parts[6]) &&
+			ref.Route == "/api/v1/incidents/"+parts[4]+"/report-compositions/"+parts[6]+"/exports/"+ref.ID
 	}
 	return false
 }

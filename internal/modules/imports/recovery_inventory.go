@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/chunkio"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
@@ -104,14 +105,34 @@ func CommittedSourceInventory() recovery.ObjectInventoryProvider {
 				members = append(members, recovery.ObjectMember{LogicalObjectID: digest, StorageKey: "database-inline/import_committed_source_blobs/" + digest,
 					ContentType: mediaTypeOctetStream, PlaintextBytes: size, PlaintextSHA256: digest,
 					OpenInSnapshot: func(readCtx context.Context, snapshot recovery.Snapshot) (io.ReadCloser, error) {
-						reader := newSourceReader(readCtx, nil, ImportSourceCapability{SourceStreamRef: digest, SourceContentSHA256: digest, SourceByteSize: size}, false)
-						reader.readChunk = func(offset, length int64) ([]byte, error) {
-							return snapshotChunk(readCtx, snapshot, sqlshape.Literal(committedBlobChunkQuery), digest, offset, length)
-						}
-						return reader, nil
+						return chunkio.Open(readCtx, snapshotCommittedChunks{snapshot, digest}, size, digest), nil
 					},
 				})
 			}
 			return members, rows.Err()
 		})
+}
+
+type snapshotCommittedChunks struct {
+	snapshot recovery.Snapshot
+	digest   string
+}
+
+func (c snapshotCommittedChunks) Chunk(ctx context.Context, ordinal int64) ([]byte, bool, error) {
+	rows, err := c.snapshot.QueryRows(ctx, sqlshape.Literal(committedBlobChunkQuery), c.digest, ordinal)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return nil, false, rows.Err()
+	}
+	data, found, err := chunkio.ScanChunk(rows, ordinal)
+	if err == nil && rows.Next() {
+		return nil, false, chunkio.ErrIntegrity
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return data, found, rows.Err()
 }

@@ -8,7 +8,7 @@ func validReportingContentClass(class string) bool {
 		return true
 	}
 	switch class {
-	case ContentClassPresentationText, ContentClassSupportReference, ContentClassValidation, ContentClassTemplateBoilerplate:
+	case ContentClassSupportReference, ContentClassValidation, ContentClassTemplateBoilerplate:
 		return true
 	default:
 		return false
@@ -29,8 +29,6 @@ func summarizeReportingBlocks(blocks []ReportingBlock) (ReportingContentClassSum
 				summary.DerivedAnalytic++
 			case ContentClassWorkingMaterial:
 				summary.WorkingMaterial++
-			case ContentClassPresentationText:
-				summary.PresentationText++
 			case ContentClassSupportReference:
 				summary.SupportReference++
 			case ContentClassValidation:

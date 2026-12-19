@@ -1,10 +1,6 @@
 package reporting
 
-import (
-	"sort"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
-)
+import "sort"
 
 // Pure preparation is shared by production rendering and retained-output
 // admission. It reads only frozen inputs and never starts a browser or service.
@@ -17,7 +13,7 @@ type preparedSlidev struct {
 	Assets   []renderStageAsset
 }
 
-func prepareSlidev(contract TemplateContract, model RedactedExportModel, options renderOutputOptions, composition *reportcomposition.RenderSource, limits renderLimits) (preparedSlidev, error) {
+func prepareSlidev(contract TemplateContract, model RedactedExportModel, options renderOutputOptions, limits renderLimits) (preparedSlidev, error) {
 	model, err := readAssembledRenderModel(contract, model)
 	if err != nil {
 		return preparedSlidev{}, err
@@ -27,12 +23,7 @@ func prepareSlidev(contract TemplateContract, model RedactedExportModel, options
 		return preparedSlidev{}, err
 	}
 	assets := []renderStageAsset{}
-	for _, d := range diagrams.Diagrams {
-		if d.Model.LayoutMode == "manual" {
-			assets = append(assets, renderStageAsset{Path: "diagrams/" + d.ID + ".svg", MediaType: "image/svg+xml", Bytes: d.SVG, SHA256: hashHex(d.SVG)})
-		}
-	}
-	deck, err := deriveDeckModel(contract, model, options, composition)
+	deck, err := deriveDeckModel(contract, model, options)
 	if err != nil {
 		return preparedSlidev{}, err
 	}

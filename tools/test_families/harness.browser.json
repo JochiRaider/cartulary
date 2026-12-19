@@ -3126,7 +3126,8 @@
           "TestClosedAssemblerConsumesGeneratedDescriptor",
           "TestClosedAssemblerProducesExactDeterministicRedactedSemantics",
           "TestClosedAssemblerPropagatesOwnerFailure",
-          "TestEvidenceHeavyContractRejectsIncompatibleProfiles"
+          "TestEvidenceHeavyContractRejectsIncompatibleProfiles",
+          "TestReportDeckContractRejectsIncompatibleProfilesAndBuildsItsDeck"
         ]
       },
       "evidence_class": "unit",

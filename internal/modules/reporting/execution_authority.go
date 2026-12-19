@@ -35,8 +35,6 @@ func (s *Store) authorizeExecutionTx(ctx context.Context, tx pgx.Tx, execution j
 	roles := admission.RolesEditorReviewerAdmin
 	switch metadata.Definition.JobKind {
 	case SnapshotCreateJobKind, ReleaseCreateJobKind:
-	case CompositionPreviewJobKind:
-		roles = admission.RolesMember
 	default:
 		return jobs.ErrInvalidJobDefinition
 	}

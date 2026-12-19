@@ -86,9 +86,13 @@ function currentPredicates(root, registry) {
     const candidates = new Map();
     for (const ref of profile.source_contract_refs) {
       const contract = readSourceContract(root, ref).value;
-      const criteria = contract.criterion_ids ?? (contract.criterion_id ? [contract.criterion_id] : []);
-      if (!criteria.length) continue;
+      // A contract names its criteria once for all its predicates, or each
+      // predicate names its own, as the history contract does for AC-011 and
+      // AC-668.
+      const shared = contract.criterion_ids ?? (contract.criterion_id ? [contract.criterion_id] : []);
       for (const predicate of contract.predicates ?? (contract.predicate_id ? [contract] : [])) {
+        const criteria = predicate !== contract && predicate.criterion_id ? [predicate.criterion_id] : shared;
+        if (!criteria.length) continue;
         if (candidates.has(predicate.predicate_id)) throw new Error("ambiguous typed predicate owner");
         candidates.set(predicate.predicate_id, criteria);
       }

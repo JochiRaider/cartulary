@@ -139,6 +139,7 @@
         "module.evidence.accessibility.linked_text_review",
         "module.evidence.accessibility.verification_progress",
         "module.evidence.accessibility.verify_evidence_icon_buttons_blocked_states_erro_0ec80f90e2",
+        "module.reportcomposition.accessibility.report_builder_keyboard_paths_focus_return_annou_8bdd86d876",
         "module.savedviews.accessibility.independent_discovery_continuity",
         "module.savedviews.accessibility.verify_sort_filter_group_saved_view_menu_active_8b502b579d",
         "module.workbook.accessibility.a11y_anchored_evidence_anchor_metadata_reference_70c57bd3e6",
@@ -204,6 +205,7 @@
         "apps/web/e2e/indicators.a11y.spec.ts",
         "apps/web/e2e/notes.a11y.spec.ts",
         "apps/web/e2e/reference-packs.a11y.spec.ts",
+        "apps/web/e2e/report-builder.a11y.spec.ts",
         "apps/web/e2e/saved-views.a11y.spec.ts",
         "apps/web/e2e/timeline.a11y.spec.ts",
         "apps/web/e2e/workbench.a11y.spec.ts",
@@ -309,6 +311,7 @@
         "module.evidence.visual.the_visual_harness_captures_blocked_evidence_acc_779473e830",
         "module.evidence.visual.the_visual_harness_captures_evidence_surface_acc_8c22a3c9bc",
         "module.evidence.visual.the_visual_harness_captures_requested_evidence_a_1eb50235af",
+        "module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b",
         "module.savedviews.visual.capture_saved_view_selector_active_chips_grouped_3da7859cdc",
         "module.timeline.visual.the_visual_harness_captures_a_deterministic_grou_ac01b2d810",
         "module.timeline.visual.the_visual_harness_captures_a_deterministic_time_a19d57e206",
@@ -357,6 +360,7 @@
         "apps/web/e2e/indicators.visual.spec.ts",
         "apps/web/e2e/notes.visual.spec.ts",
         "apps/web/e2e/reference-packs.visual.spec.ts",
+        "apps/web/e2e/report-builder.visual.spec.ts",
         "apps/web/e2e/saved-views.visual.spec.ts",
         "apps/web/e2e/timeline.visual.spec.ts",
         "apps/web/e2e/workbook-editing.visual.spec.ts",
@@ -756,6 +760,19 @@
         "module.parties.browser.the_browser_workbook_surface_keeps_ordinary_evid_687c58e86e",
         "module.reference_data.browser.reference_pack_job_progress_and_cancel_controls_ebe48859a6",
         "module.reference_data.browser.supports_synchronous_exact_actions_with_idempote_6216950e7b",
+        "module.reportcomposition.browser.builder_diagram_frame_draws_the_five_deck_diagra_9898ed3e77",
+        "module.reportcomposition.browser.builder_diagram_frame_reaches_no_network_and_dis_a37a058aca",
+        "module.reportcomposition.browser.builder_drafts_a_map_of_thirty_events_with_every_5eef5d9da5",
+        "module.reportcomposition.browser.builder_draws_a_flowchart_without_typing_mermaid_6509a0cdb0",
+        "module.reportcomposition.browser.builder_exports_a_five_slide_deck_as_one_pdf_de7e4f612e",
+        "module.reportcomposition.browser.builder_incident_panel_finds_inserts_and_lists_s_08482dacca",
+        "module.reportcomposition.browser.builder_keeps_edits_across_a_lost_connection_and_5c9835e68e",
+        "module.reportcomposition.browser.builder_merges_two_analysts_by_slide_and_shows_c_a4afbcead5",
+        "module.reportcomposition.browser.report_builder_covers_a_screenshot_s_secret_draw_8ed28a8289",
+        "module.reportcomposition.browser.report_builder_offers_text_copied_from_a_record_e497f65e01",
+        "module.reportcomposition.browser.report_builder_steps_look_the_same_in_present_an_8af3548609",
+        "module.reportcomposition.browser.report_builder_withholds_a_screenshot_whose_file_c743d2572b",
+        "module.reporting.browser.an_analyst_renders_an_internal_draft_and_opens_a_a2c0881ba2",
         "module.revisions.browser.history_browsing_3bb5a426ad51",
         "module.revisions.browser.history_browsing_4173a20e4a50",
         "module.revisions.browser.history_browsing_6bf6f16ba2f4",
@@ -1149,6 +1166,8 @@
         "apps/web/e2e/reference-candidate-support.spec.ts",
         "apps/web/e2e/reference-multiple.spec.ts",
         "apps/web/e2e/reference-pack.spec.ts",
+        "apps/web/e2e/report-builder.spec.ts",
+        "apps/web/e2e/reporting-releases.spec.ts",
         "apps/web/e2e/seeded-related-create.spec.ts",
         "apps/web/e2e/session-recovery.spec.ts",
         "apps/web/e2e/tasks-decisions.authoring.spec.ts",
@@ -2252,6 +2271,36 @@
       ]
     },
     {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "fixture_profile_id": "report_deck_60_snapshot_v1",
+      "name": "partition-e96a80db0773f20da5968065caf570c4375e917460310c57b50b2b1d5d895ff7",
+      "browser_session_group": "partition-e96a80db0773f20da5968065caf570c4375e917460310c57b50b2b1d5d895ff7",
+      "selected_row_ids": [
+        "module.reportcomposition.measurement.report_builder_typing_ack"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/report-builder-typing.spec.ts"
+      ]
+    },
+    {
       "target": "browser-e2e-webserver-backed",
       "kind": "duration_balanced_specs",
       "execution_stage": "webserver-backed",
@@ -2506,6 +2555,19 @@
             "module.parties.browser.the_browser_workbook_surface_keeps_ordinary_evid_687c58e86e",
             "module.reference_data.browser.reference_pack_job_progress_and_cancel_controls_ebe48859a6",
             "module.reference_data.browser.supports_synchronous_exact_actions_with_idempote_6216950e7b",
+            "module.reportcomposition.browser.builder_diagram_frame_draws_the_five_deck_diagra_9898ed3e77",
+            "module.reportcomposition.browser.builder_diagram_frame_reaches_no_network_and_dis_a37a058aca",
+            "module.reportcomposition.browser.builder_drafts_a_map_of_thirty_events_with_every_5eef5d9da5",
+            "module.reportcomposition.browser.builder_draws_a_flowchart_without_typing_mermaid_6509a0cdb0",
+            "module.reportcomposition.browser.builder_exports_a_five_slide_deck_as_one_pdf_de7e4f612e",
+            "module.reportcomposition.browser.builder_incident_panel_finds_inserts_and_lists_s_08482dacca",
+            "module.reportcomposition.browser.builder_keeps_edits_across_a_lost_connection_and_5c9835e68e",
+            "module.reportcomposition.browser.builder_merges_two_analysts_by_slide_and_shows_c_a4afbcead5",
+            "module.reportcomposition.browser.report_builder_covers_a_screenshot_s_secret_draw_8ed28a8289",
+            "module.reportcomposition.browser.report_builder_offers_text_copied_from_a_record_e497f65e01",
+            "module.reportcomposition.browser.report_builder_steps_look_the_same_in_present_an_8af3548609",
+            "module.reportcomposition.browser.report_builder_withholds_a_screenshot_whose_file_c743d2572b",
+            "module.reporting.browser.an_analyst_renders_an_internal_draft_and_opens_a_a2c0881ba2",
             "module.revisions.browser.history_browsing_3bb5a426ad51",
             "module.revisions.browser.history_browsing_4173a20e4a50",
             "module.revisions.browser.history_browsing_6bf6f16ba2f4",
@@ -3211,6 +3273,12 @@
           ]
         },
         {
+          "partition": "partition-e96a80db0773f20da5968065caf570c4375e917460310c57b50b2b1d5d895ff7",
+          "selected_row_ids": [
+            "module.reportcomposition.measurement.report_builder_typing_ack"
+          ]
+        },
+        {
           "partition": "partition-ef10b56bafef67b71972337ec444250e60b47c787b2e41adff4d47479894eef1",
           "selected_row_ids": [
             "module.timeline.measurement.paste_20x5_v2"
@@ -3244,6 +3312,7 @@
             "module.evidence.accessibility.linked_text_review",
             "module.evidence.accessibility.verification_progress",
             "module.evidence.accessibility.verify_evidence_icon_buttons_blocked_states_erro_0ec80f90e2",
+            "module.reportcomposition.accessibility.report_builder_keyboard_paths_focus_return_annou_8bdd86d876",
             "module.savedviews.accessibility.independent_discovery_continuity",
             "module.savedviews.accessibility.verify_sort_filter_group_saved_view_menu_active_8b502b579d",
             "module.workbook.accessibility.a11y_anchored_evidence_anchor_metadata_reference_70c57bd3e6",
@@ -3333,6 +3402,7 @@
             "module.evidence.visual.the_visual_harness_captures_blocked_evidence_acc_779473e830",
             "module.evidence.visual.the_visual_harness_captures_evidence_surface_acc_8c22a3c9bc",
             "module.evidence.visual.the_visual_harness_captures_requested_evidence_a_1eb50235af",
+            "module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b",
             "module.savedviews.visual.capture_saved_view_selector_active_chips_grouped_3da7859cdc",
             "module.timeline.visual.the_visual_harness_captures_a_deterministic_grou_ac01b2d810",
             "module.timeline.visual.the_visual_harness_captures_a_deterministic_time_a19d57e206",

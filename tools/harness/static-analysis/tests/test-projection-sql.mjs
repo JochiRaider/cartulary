@@ -613,6 +613,67 @@ func Read(tx pgx.Tx){${body}}`)];
     assert.deepEqual(sqlStatements(prefix+'func Read(tx pgx.Tx){tx.Query(ctx,shape.Text(shape.Literal("TABLE users")))}').flatMap(s=>s.accesses),[{table:'users',operation:'read'}]);
   });
 
+  test("bounded transaction cursors preserve every source and reject side effects", () => {
+    const prefix = "DECLARE candidates NO SCROLL CURSOR FOR ";
+    const read = prefix + "WITH authorized AS (SELECT * FROM records) SELECT * FROM authorized JOIN hosts USING(record_id)";
+    assert.deepEqual(sqlStatements(read)[0].accesses, [
+      {table: "records", operation: "read"}, {table: "hosts", operation: "read"},
+    ]);
+    const producer = sql => `package p\nconst cursorSQL = ${JSON.stringify(sql)}`;
+    for (const expression of ['fmt.Sprintf("update account failed: %v", reason)','"could not fetch account: " + reason','fmt.Sprintf("fetch account failed: %v", reason)','fmt.Sprintf("could not fetch account: %v", reason)']) {
+      const content = `package session\nimport "fmt"\nfunc Message(reason string) string {return ${expression}}`;
+      assert.deepEqual(sqlStatements(content), []);
+    }
+    for (const expression of [
+      'fmt.Sprintf("FETCH %v", reason)',
+      'fmt.Sprintf("UPDATE %v", reason)',
+      'fmt.Sprintf("UPDATE accounts %v", reason)',
+      'fmt.Sprintf("UPDATE ONLY public.accounts AS a %v", reason)',
+      '"UPDATE accounts " + reason',
+      'fmt.Sprintf("UPDATE accounts /* audit */ %s", reason)',
+      'reason+"UPDATE public.accounts SET value=1"',
+      'reason+" UPDATE public.accounts SET value=1"',
+      'reason+" UPDATE ONLY public.accounts AS a "+reason',
+      'reason+" UpDaTe accounts a SET value=1"',
+      'fmt.Sprintf("%s UPDATE ONLY public.accounts a SET value=1", reason)',
+      'fmt.Sprintf("%v UPDATE ONLY public.accounts AS a SET value=1", reason)',
+      'reason+fmt.Sprintf(" UPDATE /* audit */ public.accounts %s", reason)',
+      'reason+" UPDATE \\"public\\".\\"accounts\\" AS a SET value=1"',
+      'reason+" FETCH NEXT FROM c"',
+      '"fetch failed; SELECT * FROM "+reason',
+    ]) {
+      assert.throws(()=>sqlStatements(`package p\nimport "fmt"\nfunc Open(reason string) string {return ${expression}}`),/unresolved SQL construction/u);
+    }
+    for (const diagnostic of ["fetch account failed", "fetch next page failed", "fetch first batch failed", "fetch all records failed", "fetch 100 rows failed"]) {
+      assert.deepEqual(sqlStatements(producer(diagnostic)), []);
+      assert.deepEqual(sqlStatements(`package p\nfunc Message(reason string) string {return "${diagnostic}: " + reason}`), []);
+    }
+    for (const command of ["FETCH NEXT FROM candidates", "FETCH FIRST candidates", "FETCH ALL IN candidates", "FETCH 100 candidates"]) {
+      assert.throws(()=>sqlStatements(producer(command)),/unsupported SQL cursor fetch/u);
+    }
+    assert.throws(()=>sqlStatements('package p\nimport "github.com/jackc/pgx/v5"\nfunc Execute(tx pgx.Tx){tx.Query(ctx,"fetch next page failed")}'),/unsupported SQL cursor fetch/u);
+    assert.deepEqual(sqlStatements('package p\nfunc Title(s string) string {return "---\\ntitle: "+s}'), []);
+    assert.throws(() => sqlStatements(producer("FETCH candidates")), /unsupported SQL cursor fetch/u);
+    for (const start of ["DECLARE ", "DECLARE c NO SCROLL ", "FETCH "]) {
+      const source = `package p\nfunc Open(rest string) string { return ${JSON.stringify(start)} + rest }`;
+      assert.throws(() => sqlStatements(source), /unresolved SQL construction/u);
+    }
+    for (const sql of [prefix + "SELECT * FROM hosts", read]) {
+      assert.deepEqual(sqlStatements(producer(sql)).flatMap(s => s.accesses), sqlStatements(sql)[0].accesses);
+    }
+    for (const sql of ["FETCH ALL FROM candidates", "FETCH BACKWARD 1 FROM candidates",
+      prefix + "SELECT * FROM hosts FOR UPDATE", prefix + "DELETE FROM hosts"]) {
+      assert.throws(() => sqlStatements(producer(sql)), sql);
+    }
+    for (const body of ["DELETE FROM records", "SELECT * FROM records FOR UPDATE",
+      "WITH gone AS (DELETE FROM hosts RETURNING *) SELECT * FROM gone", "SELECT * INTO users FROM records",
+      "SELECT * FROM %s", "%s"]) assert.throws(() => sqlStatements(prefix + body), body);
+    for (const command of ["DECLARE candidates SCROLL CURSOR FOR SELECT * FROM hosts",
+      "DECLARE candidates NO SCROLL CURSOR WITH HOLD FOR SELECT * FROM hosts",
+      "FETCH ALL FROM candidates", "FETCH FORWARD %s FROM candidates"]) {
+      assert.throws(() => sqlStatements(command), command);
+    }
+  });
   test("SQL command templates retain writes and reject unresolved relations",()=>{
     const copy='package p\nimport "github.com/jackc/pgx/v5"\nfunc Write(tx pgx.Tx){tx.CopyFrom(ctx,pgx.Identifier{"public","users"},columns,rows)}';
     assert.deepEqual(sqlStatements(copy).flatMap(s=>s.accesses),[{table:'users',operation:'write'}]);

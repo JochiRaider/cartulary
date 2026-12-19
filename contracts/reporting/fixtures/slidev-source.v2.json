@@ -3,7 +3,7 @@
     "author": "An \"analyst\"",
     "theme": "default",
     "layouts": [
-      {"layout_id":"cover","slidev_layout":"cover","allowed_block_kinds":["paragraph"]},
+      {"layout_id":"cover","slidev_layout":"cover","allowed_block_kinds":["paragraph","speaker_note"]},
       {"layout_id":"default","slidev_layout":"default","allowed_block_kinds":["paragraph","metric","bullet_list","table","speaker_note"]}
     ]
   },
@@ -22,9 +22,18 @@
                 "value": "A literal <element> & entity."
               }
             ]
+          },
+          {
+            "block_kind": "speaker_note",
+            "fields": [
+              {
+                "field_key": "text",
+                "field_ordinal": 1,
+                "value": "Private presenter note"
+              }
+            ]
           }
         ],
-        "speaker_notes": "Private presenter note",
         "layout_id": "cover"
       },
       {
@@ -106,7 +115,6 @@
             ]
           }
         ],
-        "speaker_notes": null,
         "layout_id": "default"
       }
     ]

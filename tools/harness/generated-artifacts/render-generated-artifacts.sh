@@ -41,6 +41,8 @@ find internal/gen/sql -maxdepth 1 -type f -name '*.go' -delete
   env GOCACHE="$GO_CACHE_DIR" GOMODCACHE="$GO_MOD_CACHE_DIR" GOTMPDIR="$GO_TMP_DIR" "${GO:?GO is required}" run ./tools/networkflow-unicode17
 "$RUN_STEP_SCRIPT" "generate otel contracts" -- \
   "${NODE_BIN:?NODE_BIN is required}" ./tools/otel/generate-otel-contracts.mjs --write
+"$RUN_STEP_SCRIPT" "generate HTML named references" -- \
+  "$NODE_BIN" ./tools/harness/generated-artifacts/html-named-references.mjs
 "$RUN_STEP_SCRIPT" "generate design tokens" -- \
   "${NODE_BIN:?NODE_BIN is required}" ./tools/harness/generated-artifacts/design-tokens/design-token-cli.mjs
 "$RUN_STEP_SCRIPT" "generate design presentation" -- \

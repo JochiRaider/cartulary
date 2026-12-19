@@ -89,7 +89,7 @@ func runSnapshotReferenceBinding(t *testing.T, expected referencefixture.OwnerFi
 		t.Fatal("snapshot worker rebased admission", binding)
 	}
 	release := func(transaction string) *http.Response {
-		return post("/api/v1/releases", map[string]any{"snapshot_id": snapshot, "client_txn_id": transaction, "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion, "redaction_profile_id": reporting.InternalRedactionProfileID, "redaction_profile_version": "5", "release_scope": reporting.ReleaseScopeInternalDraft, "output_kind": reporting.OutputKindSlidev})
+		return post("/api/v1/releases", map[string]any{"snapshot_id": snapshot, "client_txn_id": transaction, "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion, "redaction_profile_id": reporting.InternalRedactionProfileID, "redaction_profile_version": "6", "release_scope": reporting.ReleaseScopeInternalDraft, "output_kind": reporting.OutputKindSlidev})
 	}
 	for _, transaction := range []string{"binding-render", "binding-rerender"} {
 		job := httptestx.RequireSuccessEnvelope(t, release(transaction), http.StatusAccepted)["data"].(map[string]any)

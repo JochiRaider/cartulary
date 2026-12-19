@@ -16,13 +16,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/platform/renderprocess"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestReportingInstalledSandboxRenders(t *testing.T) {
-	//cartulary:reads packages/report-renderer tools/report-renderer pnpm-lock.yaml package.json
+	//cartulary:reads packages/report-renderer packages/slide-kit tools/report-renderer pnpm-lock.yaml package.json
 	directory := checkout.Path(t, "build/report-renderer")
 	installation, err := renderprocess.OpenInstallation(directory)
 	if err != nil {
@@ -119,12 +118,13 @@ func TestReportingInstalledSandboxRenders(t *testing.T) {
 		}
 		for _, kind := range []string{OutputKindSlidev, OutputKindMermaid} {
 			request := CreateReleaseRequest{OutputKind: kind, OutputOptions: fixtureOutputOptions(kind, ReleaseScopeInternalReview), ReleaseScope: ReleaseScopeInternalReview, RedactionProfileID: InternalRedactionProfileID, RedactionProfileVersion: DefaultRedactionProfileVersion}
-			if kind == OutputKindMermaid {
-				request.CompositionJSON = fixtureTimelineComposition(t, contract, model.IncidentID, "flowchart", []string{"native-event"})
-			} else {
-				request.CompositionJSON = sealedReportingCompositionFixture(t, []byte(`{"schema_id":"cartulary.report_composition.v1","authored_texts":[],"diagram_decls":[],"deck_ops":[{"op_id":"clicks","op_kind":"override_click_profile","on_unresolved":"fail","payload":{"section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"snapshot","expansion_key":null},"click_profile":"reveal_blocks"}}]}`), model.IncidentID, contract)
+			candidate := fixtureTimelineTemplate(contract, "flowchart", []string{"native-event"})
+			if kind == OutputKindSlidev {
+				candidate = contract
+				candidate.Sections = append([]TemplateSection{}, contract.Sections...)
+				candidate.Sections[0].ClickProfile = "reveal_blocks"
 			}
-			input := renderCandidateFixture(request, contract, model, reportingObjectDigest(ExportModelSchemaID, encoded))
+			input := renderCandidateFixture(request, candidate, model, reportingObjectDigest(ExportModelSchemaID, encoded))
 			rendered, reason, err := renderer.Render(context.Background(), input)
 			if err != nil {
 				t.Fatalf("installed candidate %s: %s: %v (supervisor: %v)", kind, reason, err, errors.Unwrap(err))
@@ -172,85 +172,6 @@ func TestReportingInstalledSandboxRenders(t *testing.T) {
 	})
 	t.Run("declared local themes", func(t *testing.T) { assertNativeTemplateThemes(t, installation, temporaryRoot) })
 	t.Run("external Mermaid bundles", func(t *testing.T) { testNativeExternalMermaid(t, installation, temporaryRoot) })
-	t.Run("authored presentation uses retained redaction", func(t *testing.T) {
-		renderer := newInstallationRenderer(installation, temporaryRoot)
-		input := compositionTextFixture(t, []reportcomposition.AuthoredText{{AuthoredTextID: "title", TextRole: "title_override", Body: "Review {{subject:subject:host:record:host-one}}", DisclosurePartitionRef: "public"}}, []reportcomposition.Operation{{OpID: "title", OpKind: "override_title", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{AuthoredTextRef: "title", SectionAnchor: &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: "snapshot"}}}})
-		profile := input.RedactionProfile
-		class := ContentClassSourceEvidence
-		profile.Rules = []RedactionRule{{RuleID: "source-token", ContentClass: &class, Action: RedactionActionSpec{Type: ActionMask, TokenBacked: true}}}
-		setCompositionFixtureProfile(t, &input, profile)
-		rendered, reason, err := renderer.Render(context.Background(), input)
-		if err != nil {
-			t.Fatalf("native authored candidate: %s: %v (supervisor: %v)", reason, err, errors.Unwrap(err))
-		}
-		if err := validateRenderCandidateBinding(input, rendered); err != nil {
-			t.Fatal(err)
-		}
-		pdf, source := false, false
-		for _, file := range rendered.RenderBundle.Files {
-			if file.Role == renderBundleRoleRenderedPDF {
-				pdf = len(file.Bytes) > 1000
-			}
-			if file.Path == "slides.md" {
-				source = bytes.Contains(file.Bytes, []byte("Review HOST-0001"))
-			}
-			if bytes.Contains(file.Bytes, []byte("Sensitive host")) {
-				t.Fatal("raw subject entered shareable output")
-			}
-		}
-		if !pdf || !source {
-			t.Fatal("native authored output missing")
-		}
-	})
-	t.Run("mixed manual and auto diagram candidate", func(t *testing.T) {
-		renderer := newInstallationRenderer(installation, temporaryRoot)
-		input := manualDiagramRenderInput(t)
-		var previous string
-		previousFiles := map[string]string{}
-		previousBytes := map[string][]byte{}
-		// Each comparison uses fresh native stages and clean working directories.
-		for i := 0; i < 2; i++ {
-			rendered, reason, err := renderer.Render(context.Background(), input)
-			if err != nil {
-				t.Fatalf("native diagram candidate: %s: %v (supervisor: %v)", reason, err, errors.Unwrap(err))
-			}
-			if err := validateRenderCandidateBinding(input, rendered); err != nil {
-				t.Fatal("native diagram binding", err)
-			}
-			if i > 0 && previous != rendered.OutputSHA256 {
-				for _, file := range rendered.RenderBundle.Files {
-					if file.Path == "slides.md" {
-						t.Logf("synthetic source: %s", file.Bytes)
-					}
-				}
-				for _, file := range rendered.RenderBundle.Files {
-					if before := previousFiles[file.Path]; before != hashHex(file.Bytes) {
-						t.Logf("changed artifact %s: %s -> %s (%d bytes)", file.Path, before, hashHex(file.Bytes), len(file.Bytes))
-						// Only this fixed synthetic fixture emits bounded byte
-						// diagnostics; production never logs rendered content.
-						old := previousBytes[file.Path]
-						for offset := 0; offset < len(old) && offset < len(file.Bytes); offset++ {
-							if old[offset] != file.Bytes[offset] {
-								start := max(0, offset-80)
-								t.Logf("first differing byte %d; prior=%q current=%q", offset, old[start:min(len(old), offset+160)], file.Bytes[start:min(len(file.Bytes), offset+160)])
-								break
-							}
-						}
-					}
-				}
-				t.Fatal("mixed diagrams changed bytes between fresh attempts")
-			}
-			previous = rendered.OutputSHA256
-			for _, file := range rendered.RenderBundle.Files {
-				previousFiles[file.Path] = hashHex(file.Bytes)
-				previousBytes[file.Path] = append([]byte{}, file.Bytes...)
-			}
-			entries, err := os.ReadDir(temporaryRoot)
-			if err != nil || len(entries) != 0 {
-				t.Fatal("diagram assets survived attempt cleanup")
-			}
-		}
-	})
 	entries, err := os.ReadDir(temporaryRoot)
 	if err != nil || len(entries) != 0 {
 		t.Fatal("renderer attempt cleanup incomplete")
@@ -271,22 +192,16 @@ func testNativeExternalMermaid(t *testing.T, installation *renderprocess.Install
 	}
 	for _, count := range []int{1, 3} {
 		t.Run(strconv.Itoa(count), func(t *testing.T) {
-			declarations := []any{}
+			candidate := contract
+			candidate.Sections = append([]TemplateSection{}, contract.Sections...)
+			candidate.Sections[0].DiagramDecls = []TemplateDiagramDeclaration{}
 			for i := 1; i <= count; i++ {
 				decl := fixtureTimelineDeclaration("flowchart", []string{"native-event"})
-				declarations = append(declarations, map[string]any{
-					"decl_id": "timeline-" + strconv.Itoa(i), "replaces_decl_id": nil, "diagram_kind": "flowchart",
-					"diagram_source_kind": "timeline", "source_graph_view_id": nil, "selection_rule": decl.SelectionRule,
-					"layout_mode": "auto", "layout": nil, "label_overrides": []any{},
-				})
+				decl.DeclID = "timeline-" + strconv.Itoa(i)
+				candidate.Sections[0].DiagramDecls = append(candidate.Sections[0].DiagramDecls, decl)
 			}
-			raw, err := json.Marshal(map[string]any{"schema_id": "cartulary.report_composition.v1", "deck_ops": []any{}, "authored_texts": []any{}, "diagram_decls": declarations})
-			if err != nil {
-				t.Fatal(err)
-			}
-			request := CreateReleaseRequest{OutputKind: OutputKindMermaid, OutputOptions: fixtureOutputOptions(OutputKindMermaid, ReleaseScopeExternal), ReleaseScope: ReleaseScopeExternal, RedactionProfileID: ExternalRedactionProfileID, RedactionProfileVersion: DefaultRedactionProfileVersion,
-				CompositionJSON: sealedReportingCompositionFixture(t, raw, model.IncidentID, contract)}
-			input := renderCandidateFixture(request, contract, model, digest)
+			request := CreateReleaseRequest{OutputKind: OutputKindMermaid, OutputOptions: fixtureOutputOptions(OutputKindMermaid, ReleaseScopeExternal), ReleaseScope: ReleaseScopeExternal, RedactionProfileID: ExternalRedactionProfileID, RedactionProfileVersion: DefaultRedactionProfileVersion}
+			input := renderCandidateFixture(request, candidate, model, digest)
 			rendered, reason, err := renderer.Render(context.Background(), input)
 			if err != nil {
 				t.Fatalf("external Mermaid: %s: %v (supervisor: %v)", reason, err, errors.Unwrap(err))
@@ -396,7 +311,7 @@ func exerciseReportingStage(t *testing.T, repository, node string, request rende
 	}
 	work := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	//cartulary:reads packages/report-renderer pnpm-lock.yaml package.json
+	//cartulary:reads packages/report-renderer packages/slide-kit pnpm-lock.yaml package.json
 	command := exec.CommandContext(ctx, node, filepath.Join(repository, "packages/report-renderer/src/stage-main.ts"))
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -560,4 +475,53 @@ func TestReportingRenderStageRejectsUnboundOutputs(t *testing.T) {
 			}
 		}
 	})
+}
+
+func testStageAssetAdmission(t *testing.T) {
+	if templateAssetURL("assets/image/café !'()*+$&=.png") != "assets/image/caf%C3%A9%20%21%27%28%29%2A%2B%24%26%3D.png" {
+		t.Fatal("asset URL does not preserve exact octets")
+	}
+	pack := fixtureTemplateAssetPack(t)
+	image := renderStageAsset{Path: pack.Manifest.Assets[0].BundlePath, MediaType: "image/png", Bytes: pack.Files[0].Bytes, SHA256: pack.Manifest.Assets[0].SHA256}
+	if validateRenderStageAssets(renderStageRequest{Operation: "slidev_pdf", Assets: []renderStageAsset{image}}) != nil {
+		t.Fatal("binary PNG transport rejected")
+	}
+	svg := `<svg xmlns="http://www.w3.org/2000/svg"><text>é</text></svg>`
+	asset := renderStageAsset{Path: "diagrams/a.svg", MediaType: "image/svg+xml", Bytes: []byte(svg), SHA256: hashHex([]byte(svg))}
+	request := renderStageRequest{SchemaID: renderStageRequestSchema, Operation: "slidev_pdf", Assets: []renderStageAsset{asset}}
+	if validateRenderStageAssets(request) != nil {
+		t.Fatal("valid local asset rejected")
+	}
+	if renderStageAssetsDigest(request.Assets) != hashHex([]byte("cartulary.reporting_render_assets.v2\x0014:diagrams/a.svg13:image/svg+xml"+"61:"+svg)) {
+		t.Fatal("asset framing differs")
+	}
+	for _, path := range []string{"../a.svg", "diagrams/../a.svg", "/diagrams/a.svg", "diagrams/a.svg?x", `diagrams\a.svg`, "diagrams/../../secret"} {
+		bad := request
+		bad.Assets = []renderStageAsset{{Path: path, MediaType: "image/svg+xml", Bytes: []byte(svg), SHA256: asset.SHA256}}
+		if validateRenderStageAssets(bad) == nil {
+			t.Fatal("asset escaped fixed directory")
+		}
+	}
+	for _, content := range []string{`<svg xmlns="http://www.w3.org/2000/svg"><script>bad</script></svg>`, `<svg xmlns="http://www.w3.org/2000/svg"><image href="https://invalid.test"/></svg>`} {
+		bad := request
+		bad.Assets = []renderStageAsset{{Path: asset.Path, MediaType: "image/svg+xml", Bytes: []byte(content), SHA256: hashHex([]byte(content))}}
+		if validateRenderStageAssets(bad) == nil {
+			t.Fatal("active SVG reached stage")
+		}
+	}
+	bad := request
+	bad.Assets = []renderStageAsset{asset, asset}
+	if validateRenderStageAssets(bad) == nil {
+		t.Fatal("duplicate asset accepted")
+	}
+	bad = request
+	bad.Operation = "mermaid_svg"
+	if validateRenderStageAssets(bad) == nil {
+		t.Fatal("Mermaid accepted local assets")
+	}
+	bad = request
+	bad.Assets = []renderStageAsset{{Path: asset.Path, MediaType: "image/svg+xml", Bytes: []byte(svg), SHA256: strings.Repeat("0", 64)}}
+	if validateRenderStageAssets(bad) == nil {
+		t.Fatal("asset digest not enforced")
+	}
 }

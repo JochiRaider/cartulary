@@ -185,31 +185,31 @@
         "id": "history-actor",
         "target": "[data-generated-metadata=\"history-actor\"]",
         "replacement": "Playwright Worker Admin",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-exact-time",
         "target": "[data-generated-metadata=\"history-exact-time\"]",
         "replacement": "2025-01-01T00:00:00Z",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-record-references",
         "target": "[data-generated-metadata=\"history-record-references\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 22
+        "expected_count": 23
       },
       {
         "id": "history-time",
         "target": "[data-generated-metadata=\"history-time\"]",
         "replacement": "2025-01-01 00:00:00 UTC +00:00",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-unit-reference",
         "target": "[data-generated-metadata=\"history-unit-reference\"]",
         "replacement": "unit.VISUAL-FIXTURE",
-        "expected_count": 22
+        "expected_count": 23
       },
       {
         "id": "incident-key",
@@ -221,25 +221,25 @@
         "id": "technical-actor-id",
         "target": "[data-generated-metadata=\"technical-actor-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-change-set-id",
         "target": "[data-generated-metadata=\"technical-change-set-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-history-entry",
         "target": "[data-generated-metadata=\"technical-history-entry\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-history-reference",
         "target": "[data-generated-metadata=\"technical-history-reference\"]",
         "replacement": "hitem.VISUAL-FIXTURE",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-record-id",
@@ -666,31 +666,31 @@
         "id": "history-actor",
         "target": "[data-generated-metadata=\"history-actor\"]",
         "replacement": "Playwright Worker Admin",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-exact-time",
         "target": "[data-generated-metadata=\"history-exact-time\"]",
         "replacement": "2025-01-01T00:00:00Z",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-record-references",
         "target": "[data-generated-metadata=\"history-record-references\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 22
+        "expected_count": 23
       },
       {
         "id": "history-time",
         "target": "[data-generated-metadata=\"history-time\"]",
         "replacement": "2025-01-01 00:00:00 UTC +00:00",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-unit-reference",
         "target": "[data-generated-metadata=\"history-unit-reference\"]",
         "replacement": "unit.VISUAL-FIXTURE",
-        "expected_count": 22
+        "expected_count": 23
       },
       {
         "id": "incident-key",
@@ -702,25 +702,25 @@
         "id": "technical-actor-id",
         "target": "[data-generated-metadata=\"technical-actor-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-change-set-id",
         "target": "[data-generated-metadata=\"technical-change-set-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-history-entry",
         "target": "[data-generated-metadata=\"technical-history-entry\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-history-reference",
         "target": "[data-generated-metadata=\"technical-history-reference\"]",
         "replacement": "hitem.VISUAL-FIXTURE",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-record-id",
@@ -824,31 +824,31 @@
         "id": "history-actor",
         "target": "[data-generated-metadata=\"history-actor\"]",
         "replacement": "Playwright Worker Admin",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-exact-time",
         "target": "[data-generated-metadata=\"history-exact-time\"]",
         "replacement": "2025-01-01T00:00:00Z",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-record-references",
         "target": "[data-generated-metadata=\"history-record-references\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 22
+        "expected_count": 23
       },
       {
         "id": "history-time",
         "target": "[data-generated-metadata=\"history-time\"]",
         "replacement": "2025-01-01 00:00:00 UTC +00:00",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-unit-reference",
         "target": "[data-generated-metadata=\"history-unit-reference\"]",
         "replacement": "unit.VISUAL-FIXTURE",
-        "expected_count": 22
+        "expected_count": 23
       },
       {
         "id": "incident-key",
@@ -860,25 +860,25 @@
         "id": "technical-actor-id",
         "target": "[data-generated-metadata=\"technical-actor-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-change-set-id",
         "target": "[data-generated-metadata=\"technical-change-set-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-history-entry",
         "target": "[data-generated-metadata=\"technical-history-entry\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-history-reference",
         "target": "[data-generated-metadata=\"technical-history-reference\"]",
         "replacement": "hitem.VISUAL-FIXTURE",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-record-id",
@@ -1195,31 +1195,31 @@
         "id": "history-actor",
         "target": "[data-generated-metadata=\"history-actor\"]",
         "replacement": "Playwright Worker Admin",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-exact-time",
         "target": "[data-generated-metadata=\"history-exact-time\"]",
         "replacement": "2025-01-01T00:00:00Z",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-record-references",
         "target": "[data-generated-metadata=\"history-record-references\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 22
+        "expected_count": 23
       },
       {
         "id": "history-time",
         "target": "[data-generated-metadata=\"history-time\"]",
         "replacement": "2025-01-01 00:00:00 UTC +00:00",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "history-unit-reference",
         "target": "[data-generated-metadata=\"history-unit-reference\"]",
         "replacement": "unit.VISUAL-FIXTURE",
-        "expected_count": 22
+        "expected_count": 23
       },
       {
         "id": "incident-key",
@@ -1231,25 +1231,25 @@
         "id": "technical-actor-id",
         "target": "[data-generated-metadata=\"technical-actor-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-change-set-id",
         "target": "[data-generated-metadata=\"technical-change-set-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-history-entry",
         "target": "[data-generated-metadata=\"technical-history-entry\"]",
         "replacement": "00000000-0000-0000-0000-000000000000",
-        "expected_count": 4
+        "expected_count": 5
       },
       {
         "id": "technical-history-reference",
         "target": "[data-generated-metadata=\"technical-history-reference\"]",
         "replacement": "hitem.VISUAL-FIXTURE",
-        "expected_count": 5
+        "expected_count": 6
       },
       {
         "id": "technical-record-id",
@@ -4153,6 +4153,96 @@
         "replacement": "IR-VISUAL-FIXTURE",
         "expected_count": 1
       }
+    ],
+    "report-builder-deck-list": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      },
+      {
+        "id": "report-builder-deck-changed",
+        "target": "[data-generated-metadata=\"report-builder-deck-changed\"]",
+        "replacement": "Jan 1, 2025, 12:00 AM",
+        "expected_count": 2
+      }
+    ],
+    "report-builder-open-deck": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
+    "report-builder-diagram-drawer": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
+    "report-builder-drawing": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
+    "report-builder-incident-panel": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
+    "report-builder-image-marks": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
     ]
   },
   "bindings": {
@@ -5195,6 +5285,30 @@
     "network-flow-analysis-seeded-arrival": {
       "capture_id": "visual.capture.d0eb7b27a350fba35580",
       "golden_path": "apps/web/e2e/visual-goldens/network-flow-analysis-seeded-arrival-linux.png"
+    },
+    "report-builder-deck-list": {
+      "capture_id": "visual.capture.54dd6f490513e8985ec4",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-deck-list-linux.png"
+    },
+    "report-builder-open-deck": {
+      "capture_id": "visual.capture.fc3c193d39e02fc81894",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-open-deck-linux.png"
+    },
+    "report-builder-diagram-drawer": {
+      "capture_id": "visual.capture.4a66200c05fd655540a8",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-diagram-drawer-linux.png"
+    },
+    "report-builder-drawing": {
+      "capture_id": "visual.capture.e4155ad4c6d09b6a1f3c",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-drawing-linux.png"
+    },
+    "report-builder-incident-panel": {
+      "capture_id": "visual.capture.e164f8d99cbebf689dba",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-incident-panel-linux.png"
+    },
+    "report-builder-image-marks": {
+      "capture_id": "visual.capture.04ef319763f0e3457da5",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-image-marks-linux.png"
     }
   }
 }

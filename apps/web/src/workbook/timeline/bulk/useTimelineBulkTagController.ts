@@ -130,14 +130,16 @@ export function useTimelineBulkTagController(
         return {
           kind: "rejected",
           message:
-            plan.reason === "empty_tag"
-              ? "Enter a tag to assign."
-              : plan.reason === "empty_selection"
-                ? "Select records to assign this tag."
-                : plan.reason === "partial_selection" ||
-                    plan.reason === "invalid_target"
-                  ? "Selection changed before assignment. Review the selected records and try again."
-                  : "Tag assignment is no longer available.",
+            plan.reason === "invalid_tag"
+              ? "Use at most 64 characters and remove control characters."
+              : plan.reason === "empty_tag"
+                ? "Enter a tag to assign."
+                : plan.reason === "empty_selection"
+                  ? "Select records to assign this tag."
+                  : plan.reason === "partial_selection" ||
+                      plan.reason === "invalid_target"
+                    ? "Selection changed before assignment. Review the selected records and try again."
+                    : "Tag assignment is no longer available.",
         };
       const reason = getBlockingReason();
       if (reason) return { kind: "rejected", message: reason };

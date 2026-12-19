@@ -7,10 +7,13 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/platform/listquery"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/platform/querypage"
+	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
 type Candidate struct {
@@ -41,98 +44,145 @@ type Reader struct{ db dbport.DB }
 
 func NewReader(db dbport.DB) *Reader { return &Reader{db: db} }
 
-// Page retains at most limit+1 matches and one bounded source batch. A sparse
-// predicate scans until exhaustion; cancellation never becomes an empty result.
+// Page starts at the public keyset boundary. Browsing needs only one
+// bounded statement. During search the forward-only cursor keeps one
+// ordered scan between bounded fetches. Rollback closes the cursor before
+// the route checks authority again, including after an early match.
 func (r *Reader) Page(ctx context.Context, request Request) (Page, error) {
 	if request.Limit < 1 || request.Limit > pagination.MaxLimit || (request.EntityType != "host" && request.EntityType != "identity") {
 		return Page{}, errors.New("invalid candidate request")
 	}
-	query := hostBatch
-	if request.EntityType == "identity" {
-		query = identityBatch
+	if err := ctx.Err(); err != nil {
+		return Page{}, err
 	}
-	batchSize := max(request.Limit, pagination.DefaultLimit)
-	after := request.After
-	matches := make([]Candidate, 0, request.Limit+1)
+	var name *string
+	var id *uuid.UUID
+	if request.After != nil {
+		name = &request.After.DisplayName
+		id = &request.After.RecordID
+	}
 	tokens := strings.Fields(request.Search)
-	for {
-		if err := ctx.Err(); err != nil {
-			return Page{}, err
-		}
-		var name *string
-		var id *uuid.UUID
-		if after != nil {
-			name = &after.DisplayName
-			id = &after.RecordID
-		}
-		rows, err := r.db.Query(ctx, query, request.IncidentID, name, id, batchSize)
+	statement := sourceStatement(request.EntityType, len(tokens) > 0)
+	scan := candidateScan{request: request, tokens: tokens, matches: make([]Candidate, 0, request.Limit+1)}
+	if len(tokens) == 0 {
+		rows, err := r.db.Query(ctx, sqlshape.CommandText(statement), request.IncidentID, name, id, request.Limit+1)
 		if err != nil {
 			return Page{}, err
 		}
-		count := 0
-		for rows.Next() {
-			count++
-			var candidate Candidate
-			var values []string
-			if err := rows.Scan(&candidate.RecordID, &candidate.RowVersion, &candidate.DisplayName, &values); err != nil {
-				rows.Close()
+		if err := scan.readBatch(ctx, rows); err != nil {
+			return Page{}, err
+		}
+	} else {
+		tx, err := r.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+		if err != nil {
+			return Page{}, err
+		}
+		defer tx.Rollback(context.WithoutCancel(ctx))
+		if _, err := tx.Exec(ctx, sqlshape.CommandText(statement), request.IncidentID, name, id); err != nil {
+			return Page{}, err
+		}
+		for len(scan.matches) <= request.Limit {
+			rows, err := tx.Query(ctx, "FETCH FORWARD 100 FROM candidate_scan")
+			if err != nil {
 				return Page{}, err
 			}
-			candidate.EntityType = request.EntityType
-			after = &Position{DisplayName: candidate.DisplayName, RecordID: candidate.RecordID}
-			if listquery.MatchSearchTokens(tokens, values...) {
-				matches = append(matches, candidate)
+			if err := scan.readBatch(ctx, rows); err != nil {
+				return Page{}, err
 			}
-			if len(matches) > request.Limit {
+			if rows.CommandTag().RowsAffected() < 100 {
 				break
 			}
 		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return Page{}, err
-		}
-		if len(matches) > request.Limit {
-			last := matches[request.Limit-1]
-			return Page{Candidates: matches[:request.Limit], Next: &Position{DisplayName: last.DisplayName, RecordID: last.RecordID}}, nil
-		}
-		if count < batchSize {
-			return Page{Candidates: matches}, nil
-		}
 	}
+	matches := scan.matches
+	if len(matches) <= request.Limit {
+		return Page{Candidates: matches}, nil
+	}
+	last := matches[request.Limit-1]
+	return Page{Candidates: matches[:request.Limit], Next: &Position{DisplayName: last.DisplayName, RecordID: last.RecordID}}, nil
 }
 
-// Both ORDER BY and the keyset tuple use the same native text comparison as
-// entity workbook views. Values are hydrated only for the bounded source page.
-const hostBatch = `
-WITH batch AS (
- SELECT e.record_id, r.row_version, e.display_name,
-        ARRAY[e.display_name,e.hostname,e.fqdn,e.aad_device_id] AS values
- FROM hosts e JOIN records r ON r.record_id=e.record_id AND r.incident_id=e.incident_id
+// Source rows for one candidate are contiguous in (sort key, record ID)
+// order, even across FETCH boundaries. A match is emitted at most once.
+type candidateScan struct {
+	request Request
+	tokens  []string
+	matches []Candidate
+	current uuid.UUID
+	matcher listquery.SearchMatcher
+	matched bool
+	started bool
+}
+
+func (s *candidateScan) readBatch(ctx context.Context, rows pgx.Rows) error {
+	defer rows.Close()
+	for rows.Next() {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var c Candidate
+		var values []string
+		if err := rows.Scan(&c.RecordID, &c.RowVersion, &c.DisplayName, &values); err != nil {
+			return err
+		}
+		if !s.started || s.current != c.RecordID {
+			s.started = true
+			s.current = c.RecordID
+			s.matcher.Reset(s.tokens)
+			s.matched = false
+		}
+		if !s.matched && s.matcher.Include(values...) {
+			s.matched = true
+			c.EntityType = s.request.EntityType
+			s.matches = append(s.matches, c)
+			if len(s.matches) > s.request.Limit {
+				break
+			}
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return ctx.Err()
+}
+
+// Sort only keys and the entity's own fields. Keep the membership check
+// outside the single-row primary-key lookup, so even a freshly populated
+// incident cannot induce one incident-wide record scan per candidate.
+// The outer projection hydrates aliases and identifiers after the sort.
+func sourceStatement(kind string, search bool) sqlshape.Statement {
+	source := sqlshape.Literal("FROM hosts e")
+	state := sqlshape.Literal("e.host_state")
+	fields := sqlshape.Literal("ARRAY[e.display_name,e.hostname,e.fqdn,e.aad_device_id]")
+	if kind == "identity" {
+		source = sqlshape.Literal("FROM identities e")
+		state = sqlshape.Literal("e.identity_state")
+		fields = sqlshape.Literal("ARRAY[e.display_name,e.upn,e.email::text,e.sam_account_name,e.sid,e.aad_object_id]")
+	}
+	key := querypage.FoldSQL(sqlshape.Literal("e.display_name"))
+	boundary := querypage.FoldSQL(sqlshape.Literal("$2::text"))
+	eligible := sqlshape.Format(`%s JOIN LATERAL (
+   SELECT incident_id,row_version,deleted_at FROM records WHERE record_id=e.record_id LIMIT 1
+ ) r ON r.incident_id=e.incident_id
  WHERE e.incident_id=$1 AND r.deleted_at IS NULL
-   AND e.host_state IN ('stub','canonical') AND e.merged_into_record_id IS NULL
-   AND ($2::text IS NULL OR (e.display_name,e.record_id)>($2::text,$3::uuid))
- ORDER BY e.display_name,e.record_id LIMIT $4
+   AND %s IN ('stub','canonical') AND e.merged_into_record_id IS NULL
+   AND ($2::text IS NULL OR (%s,e.record_id)>(%s,$3::uuid))
+`, source, state, key, boundary)
+	if !search {
+		return sqlshape.Command(`SELECT e.record_id,r.row_version,e.display_name,NULL::text[]
+ %s ORDER BY %s,e.record_id LIMIT $4`, eligible, key)
+	}
+	return sqlshape.Command(`DECLARE candidate_scan NO SCROLL CURSOR FOR WITH ordered AS (
+ SELECT e.record_id,r.row_version,e.display_name,%s AS fields,%s AS sort_key
+ %s ORDER BY sort_key,e.record_id
 )
-SELECT b.record_id,b.row_version,b.display_name,
- array_remove(b.values,NULL) || ARRAY(
-  SELECT raw_text FROM entity_aliases WHERE incident_id=$1 AND record_id=b.record_id AND entity_type='host' AND deleted_at IS NULL
+SELECT b.record_id,b.row_version,b.display_name,part.fields
+ FROM ordered b CROSS JOIN LATERAL (
+  SELECT array_remove(b.fields,NULL) AS fields
   UNION ALL
-  SELECT raw_value FROM entity_preserved_identifiers WHERE incident_id=$1 AND record_id=b.record_id AND entity_type='host' AND deleted_at IS NULL AND classification IN ('exact_match_reuse','suggestion_only')
- ) FROM batch b ORDER BY b.display_name,b.record_id`
-const identityBatch = `
-WITH batch AS (
- SELECT e.record_id, r.row_version, e.display_name,
-        ARRAY[e.display_name,e.upn,e.email::text,e.sam_account_name,e.sid,e.aad_object_id] AS values
- FROM identities e JOIN records r ON r.record_id=e.record_id AND r.incident_id=e.incident_id
- WHERE e.incident_id=$1 AND r.deleted_at IS NULL
-   AND e.identity_state IN ('stub','canonical') AND e.merged_into_record_id IS NULL
-   AND ($2::text IS NULL OR (e.display_name,e.record_id)>($2::text,$3::uuid))
- ORDER BY e.display_name,e.record_id LIMIT $4
-)
-SELECT b.record_id,b.row_version,b.display_name,
- array_remove(b.values,NULL) || ARRAY(
-  SELECT raw_text FROM entity_aliases WHERE incident_id=$1 AND record_id=b.record_id AND entity_type='identity' AND deleted_at IS NULL
+  SELECT ARRAY[raw_text] FROM entity_aliases WHERE incident_id=$1 AND record_id=b.record_id AND entity_type=%s AND deleted_at IS NULL
   UNION ALL
-  SELECT raw_value FROM entity_preserved_identifiers WHERE incident_id=$1 AND record_id=b.record_id AND entity_type='identity' AND deleted_at IS NULL AND classification IN ('exact_match_reuse','suggestion_only')
- ) FROM batch b ORDER BY b.display_name,b.record_id`
+  SELECT ARRAY[raw_value] FROM entity_preserved_identifiers WHERE incident_id=$1 AND record_id=b.record_id AND entity_type=%s AND deleted_at IS NULL AND classification IN ('exact_match_reuse','suggestion_only')
+ ) part ORDER BY b.sort_key,b.record_id`, fields, key, eligible, sqlshape.Quote(kind), sqlshape.Quote(kind))
+}

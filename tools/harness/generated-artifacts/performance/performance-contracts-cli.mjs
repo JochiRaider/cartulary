@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { replaceFileAtomically } from "../design-tokens/design-tokens.mjs";
 import { renderEvidenceInspectorContract } from "./evidence-inspector-contract.mjs";
+import { renderReportBuilderTypingContract } from "./report-builder-typing-contract.mjs";
 import {
   loadPerformanceContracts,
   loadPerformanceFixtureProfiles,
@@ -36,6 +37,10 @@ try {
     {
       path: path.join(root, "packages/ui-contracts/src/generated/evidence-inspector-contract.ts"),
       content: renderEvidenceInspectorContract(root),
+    },
+    {
+      path: path.join(root, "packages/ui-contracts/src/generated/report-builder-typing-contract.ts"),
+      content: renderReportBuilderTypingContract(root),
     },
     {
       path: outputPath,

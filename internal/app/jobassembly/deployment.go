@@ -5,6 +5,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/extensions"
+	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
 
@@ -18,7 +19,9 @@ type Deployment struct {
 	Plan        extensions.PublicationPlan
 	Publication extensionassembly.PublicationCatalog
 	// Recognized holds every Job definition that the coordinator's contracts
-	// declare, followed by the harness contributions.
+	// declare, then the retained definitions whose finished Jobs owners keep
+	// as history, then the harness contributions. Retained definitions are
+	// never selected for execution.
 	Recognized []jobs.Definition
 
 	harness []jobs.Contribution
@@ -44,6 +47,7 @@ func ResolveDeployment(coordinator *extensions.Coordinator, requestedProfileIDs 
 	if err != nil {
 		return Deployment{}, fmt.Errorf("compose recognized extension job definitions: %w", err)
 	}
+	recognized = append(recognized, retainedDefinitions()...)
 	for _, contribution := range harness {
 		recognized = append(recognized, contribution.Definition)
 	}
@@ -108,4 +112,11 @@ func (d Deployment) Runtime(progress jobs.ProgressIntentAppender, effects jobs.T
 		return Runtime{}, fmt.Errorf("compose Jobs transaction service: %w", err)
 	}
 	return Runtime{Catalog: catalog, Selection: selection, Transactions: transactions}, nil
+}
+
+// retainedDefinitions lists, for every owner, the Job definitions it no longer
+// admits but whose finished Jobs it retains (Core 01: every retained Job row
+// carries a catalog-backed job kind).
+func retainedDefinitions() []jobs.Definition {
+	return reporting.RetainedJobDefinitions()
 }

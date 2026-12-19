@@ -37,6 +37,7 @@ const expectedFixtureIDs = [
   "visual.fixture.indicator_lifecycle_authoring",
   "visual.fixture.indicator_observations_authoring",
   "visual.fixture.contextual_coordination_creation",
+  "visual.fixture.report_builder_workspace_states",
 ];
 const expectedDesignIDs = Array.from({ length: 14 }, (_, index) => `D-VFIX-${String(index + 1).padStart(3, "0")}`);
 const root = path.resolve(import.meta.dirname, "../../..");

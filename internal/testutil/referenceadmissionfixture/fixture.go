@@ -18,7 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var Cases = []string{"current manifest extra", "current manifest missing", "current set unordered", "current set noncanonical", "current set identity", "entra manifest", "entra set", "entra portable catalog", "entra portable preparation", "entra snapshot", "entra render", "entra composition", "veris manifest", "veris set", "veris portable catalog", "veris portable preparation", "veris snapshot", "veris render", "veris composition", "manifest", "set", "portable catalog", "portable preparation", "pending", "prepared", "snapshot", "render", "composition"}
+var Cases = []string{"current manifest extra", "current manifest missing", "current set unordered", "current set noncanonical", "current set identity", "entra manifest", "entra set", "entra portable catalog", "entra portable preparation", "entra snapshot", "entra render", "veris manifest", "veris set", "veris portable catalog", "veris portable preparation", "veris snapshot", "veris render", "manifest", "set", "portable catalog", "portable preparation", "pending", "prepared", "snapshot", "render"}
 
 const identity = "00000000-0000-4000-8000-000000000001"
 
@@ -70,7 +70,7 @@ func SeedMissingTable(t testing.TB, db *sql.DB, kind string) {
 	case "reference table missing":
 		query = `ALTER TABLE reference_pack_portable_catalogs RENAME TO unavailable_reference_catalogs`
 	case "reporting table missing":
-		query = `ALTER TABLE reporting_composition_preview_outputs RENAME TO unavailable_reporting_previews`
+		query = `ALTER TABLE reporting_render_bundles RENAME TO unavailable_reporting_bundles`
 	default:
 		t.Fatalf("unknown missing-table fixture %q", kind)
 	}
@@ -147,19 +147,14 @@ func seedWith(t testing.TB, db *sql.DB, kind string, catalog []byte, overrides m
 			exec(`INSERT INTO reporting_job_payloads(job_id,job_kind,incident_id,actor_user_id,snapshot_admission_json,snapshot_admission_sha256) VALUES($1,'snapshot_create',$1,$1,$2,$3)`, identity, admission, digest)
 			return
 		}
-		manifest := fmt.Sprintf(`{"schema_id":"cartulary.render_bundle_manifest.v3","manifest_version":"3","renderer_version":"21","admitted_export_model_sha256":"%s","export_model_sha256":"%s","reference_packs":%s}`, digest, digest, binding)
+		manifest := fmt.Sprintf(`{"schema_id":"cartulary.render_bundle_manifest.v4","manifest_version":"4","release_id":"%s","renderer_version":"21","admitted_export_model_sha256":"%s","export_model_sha256":"%s","reference_packs":%s}`, identity, digest, digest, binding)
 		if kind == "render" {
 			exec(`INSERT INTO reporting_snapshots(snapshot_id,incident_id,created_by_user_id,client_txn_id,snapshot_at,source_change_set_high_watermark,source_boundary_json,derivation_version,source_capture_sha256,create_job_id) VALUES($1,$1,$1,'fixture',now(),'0','{}','1',$2,$1)`, identity, digest)
-			exec(`INSERT INTO reporting_releases(release_id,incident_id,snapshot_id,created_by_user_id,client_txn_id,release_scope,release_state,snapshot_at,source_change_set_high_watermark,derivation_version,export_model_sha256,template_id,template_version,redaction_profile_id,redaction_profile_version,redaction_profile_sha256,output_kind,create_job_id,render_admitted_at) VALUES($1,$1,$1,$1,'fixture','internal_draft','render_failed',now(),'0','1',$2,'fixture','1','fixture','5',$2,'slidev',$1,now())`, identity, digest)
+			exec(`INSERT INTO reporting_releases(release_id,incident_id,snapshot_id,created_by_user_id,client_txn_id,release_scope,release_state,snapshot_at,source_change_set_high_watermark,derivation_version,export_model_sha256,template_id,template_version,redaction_profile_id,redaction_profile_version,redaction_profile_sha256,output_kind,create_job_id,render_admitted_at) VALUES($1,$1,$1,$1,'fixture','internal_draft','render_failed',now(),'0','1',$2,'fixture','1','fixture','6',$2,'slidev',$1,now())`, identity, digest)
 			exec(`INSERT INTO reporting_render_bundles(release_id,bundle_manifest_sha256,bundle_manifest_json,primary_bundle_path,primary_media_type) VALUES($1,$2,$3,'index.html','text/html')`, identity, digest, manifest)
 			return
 		}
-		if kind != "composition" {
-			t.Fatalf("unknown admission fixture %q", kind)
-		}
-		exec(`INSERT INTO report_compositions(composition_id,incident_id,created_by_user_id,template_id,template_version,canonical_draft_bytes) VALUES($1,$1,$1,'fixture','1',convert_to('{"authored_texts":[],"deck_ops":[],"diagram_decls":[]}','UTF8'))`, identity)
-		exec(`INSERT INTO report_composition_preview_attempts(preview_attempt_id,incident_id,composition_id,source_kind,draft_version,preview_source_sha256,snapshot_id,derivation_version,template_id,template_version,redaction_profile_id,redaction_profile_version,redaction_profile_sha256,render_environment_profile_id,output_kind,render_attempt_id,created_by_user_id,preview_source_bytes) VALUES($1,$1,$1,'draft',1,$2,'fixture','1','fixture','1','fixture','5',$2,'fixture','slidev',$1,$1,'{}')`, identity, digest)
-		exec(`INSERT INTO reporting_composition_preview_outputs(preview_attempt_id,render_attempt_id,output_kind,output_media_type,output_sha256,redaction_profile_id,redaction_profile_version,redaction_profile_sha256,redaction_manifest_sha256,redaction_manifest_json,bundle_manifest_sha256,bundle_manifest_json,primary_bundle_path,primary_media_type) VALUES($1,$1,'slidev','text/html',$2,'fixture','5',$2,$2,'{"schema_id":"cartulary.redaction_manifest.v5","container_decisions":[]}',$2,$3,'index.html','text/html')`, identity, digest, manifest)
+		t.Fatalf("unknown admission fixture %q", kind)
 	}
 }
 

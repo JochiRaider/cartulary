@@ -98,14 +98,6 @@ func TestConsolidatedBaselineIntegrity_Integration(t *testing.T) {
 	}
 	_, err = db.ExecContext(ctx, `INSERT INTO evidence(record_id,incident_id,object_blob_id) VALUES($1,$2,$3)`, src, incident, blob)
 	requireCode(err, "23503")
-	// A partially absent composition tuple used to yield UNKNOWN and pass CHECK.
-	_, err = db.ExecContext(ctx, `INSERT INTO reporting_releases(incident_id,snapshot_id,created_by_user_id,client_txn_id,release_scope,release_state,snapshot_at,source_change_set_high_watermark,derivation_version,export_model_sha256,template_id,template_version,redaction_profile_id,redaction_profile_version,redaction_profile_sha256,output_kind,create_job_id,render_admitted_at,composition_id,composition_version,composition_sha256)
- VALUES($1,$2,$3,'baseline','internal','draft',now(),'boundary','profile',repeat('a',64),'template','v1','profile','v1',repeat('b',64),'pdf',$4,now(),$5,NULL,NULL)`, incident, uuid.New(), actor, uuid.New(), uuid.New())
-	requireCode(err, "23514")
-	var pgerr *pgconn.PgError
-	if !errors.As(err, &pgerr) || pgerr.ConstraintName != "reporting_releases_composition_tuple_ck" {
-		t.Fatal("wrong rejection", err)
-	}
 	// Sequence allocation is intentionally nontransactional: rollback leaves a gap.
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

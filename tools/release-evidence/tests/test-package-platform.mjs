@@ -55,7 +55,7 @@ test("renderer platform probe preserves confinement observations and exact owned
     }
     assert.deepEqual(args, ["start", "--attach", id]);
     const qualification = { schema_id: "cartulary.packaged_renderer_qualification.v1", status: "pass", outer_policy_verified: true,
-     operations: ["mermaid_svg", "slidev_pdf"].map(operation => ({ operation, fresh_attempts: 2, native_loopback_observed: true, cleanup_verified: true })) };
+     operations: ["mermaid_svg", "slidev_pdf", "deck_pdf"].map(operation => ({ operation, fresh_attempts: 2, native_loopback_observed: true, cleanup_verified: true })) };
     if (scenario === "schema") qualification.schema_id = "incorrect";
     if (scenario === "status") qualification.status = "fail";
     if (scenario === "outer_policy") qualification.outer_policy_verified = false;

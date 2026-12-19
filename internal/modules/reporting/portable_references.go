@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
-	"io"
 	"slices"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
@@ -17,11 +15,7 @@ import (
 // PortableReferenceSource supplies only this owner's retained artifact
 // bindings. Incident Bundles never reads Reporting tables, and neither owner
 // resolves the deployment's current Reference Pack selection during export.
-type PortableReferenceSource struct {
-	Outputs interface {
-		Get(context.Context, objectstore.GetObjectRequest) (io.ReadCloser, objectstore.ObjectInfo, error)
-	}
-}
+type PortableReferenceSource struct{}
 
 func (PortableReferenceSource) ReferenceBindingsTx(ctx context.Context, tx pgx.Tx, incident uuid.UUID) ([]reference_data.SetBinding, error) {
 	if tx == nil || incident == uuid.Nil {

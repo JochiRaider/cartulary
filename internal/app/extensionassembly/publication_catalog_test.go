@@ -55,10 +55,14 @@ func TestPublicationCatalog_ExactGeneratedSets_Unit(t *testing.T) {
 		"network_flow_activity.route_family",
 		"network_flow_activity.websocket_invalidation",
 		"reference_pack.packs_route",
+		"snapshot_reporting.incident_releases_route",
 		"snapshot_reporting.releases_route",
+		"snapshot_reporting.report_builder_workspace",
+		"snapshot_reporting.report_composition_resource",
 		"snapshot_reporting.report_compositions_route",
 		"snapshot_reporting.retained_artifacts_route",
 		"snapshot_reporting.snapshots_route",
+		"snapshot_reporting.websocket_invalidation",
 	}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("contribution catalog = %v; want %v", got, want)
 	}
@@ -68,6 +72,7 @@ func TestPublicationCatalog_ExactGeneratedSets_Unit(t *testing.T) {
 		"incident_portability.bundle_worker_v2",
 		"network_flow_activity.graph_view_worker_v1",
 		"reference_pack.lifecycle_worker_v2",
+		"snapshot_reporting.composition_export_worker_v1",
 		"snapshot_reporting.job_worker_v2",
 	}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("worker catalog = %v; want %v", got, want)
@@ -95,8 +100,8 @@ func TestPublicationCatalog_ExactGeneratedSets_Unit(t *testing.T) {
 		"reference_pack.reverify_v2":                      "reference_pack.lifecycle_worker_v2",
 		"reference_pack.refresh_v2":                       "reference_pack.lifecycle_worker_v2",
 		"snapshot_reporting.snapshot_create_v4":           "snapshot_reporting.job_worker_v2",
-		"snapshot_reporting.release_create_v4":            "snapshot_reporting.job_worker_v2",
-		"snapshot_reporting.composition_preview_v4":       "snapshot_reporting.job_worker_v2",
+		"snapshot_reporting.release_create_v5":            "snapshot_reporting.job_worker_v2",
+		"snapshot_reporting.composition_export_v1":        "snapshot_reporting.composition_export_worker_v1",
 		"network_flow_activity.graph_view_materialize_v1": "network_flow_activity.graph_view_worker_v1",
 	}
 	if !reflect.DeepEqual(gotJobWorkers, wantJobWorkers) {
@@ -108,7 +113,8 @@ func TestPublicationCatalog_ExactGeneratedSets_Unit(t *testing.T) {
 	}
 	for _, worker := range workerContracts {
 		wantMaximum := 8
-		if worker.WorkerKind == "network_flow_activity.graph_view_worker_v1" {
+		switch worker.WorkerKind {
+		case "network_flow_activity.graph_view_worker_v1", "snapshot_reporting.composition_export_worker_v1":
 			wantMaximum = 1
 		}
 		if worker.MaxActiveAttemptsPerProcess != wantMaximum {

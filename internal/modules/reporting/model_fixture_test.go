@@ -73,8 +73,7 @@ func fixtureSourceFields(t testing.TB, model SnapshotContent) []ExportField {
 const fixtureSnapshotID = "00000000-0000-0000-0000-000000000402"
 
 func fixtureRenderIdentity() RenderIdentity {
-	id := "00000000-0000-0000-0000-000000000403"
-	return RenderIdentity{ReleaseID: &id, RenderAdmittedAt: "2026-05-23T12:00:00.000000Z"}
+	return RenderIdentity{ReleaseID: "00000000-0000-0000-0000-000000000403", RenderAdmittedAt: "2026-05-23T12:00:00.000000Z"}
 }
 
 func bindFixtureRenderModel(content SnapshotContent) ExportModel {

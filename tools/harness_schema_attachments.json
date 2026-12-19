@@ -1454,6 +1454,13 @@
       "validation": "harness.json_shape_check"
     },
     {
+      "schema_id": "cartulary.performance_report_builder_typing_contract.v1",
+      "path": "tools/schemas/cartulary.performance_report_builder_typing_contract.v1.schema.json",
+      "classification": "owner_input",
+      "producer": "Report builder typing measurement projection",
+      "validation": "harness.json_shape_check"
+    },
+    {
       "schema_id": "cartulary.performance_reporting_progress_contract.v1",
       "path": "tools/schemas/cartulary.performance_reporting_progress_contract.v1.schema.json",
       "classification": "owner_input",

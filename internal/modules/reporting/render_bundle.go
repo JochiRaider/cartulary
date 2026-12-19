@@ -9,13 +9,12 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/graphprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/diagramcontract"
 )
 
 const (
-	RenderBundleManifestSchemaID = "cartulary.render_bundle_manifest.v3"
-	RenderBundleManifestVersion  = "3"
+	RenderBundleManifestSchemaID = "cartulary.render_bundle_manifest.v4"
+	RenderBundleManifestVersion  = "4"
 
 	renderBundleRendererID      = "cartulary.reporting.renderer.bundle_manifest_v3"
 	renderBundleRendererVersion = "21"
@@ -86,8 +85,7 @@ type RenderBundleManifestFile struct {
 
 type RenderBundleFile struct {
 	RenderBundleManifestFile
-	StorageKind string
-	Bytes       []byte
+	Bytes []byte
 }
 
 type RedactionBundleArtifacts struct {
@@ -179,26 +177,19 @@ type reportingDeckModel struct {
 }
 
 type reportingDeckSlide struct {
-	// Semantic origin survives operations and chunking but is not a public
-	// structural identifier or part of the serialized deck contract.
-	sectionOrigin           *deckSectionOrigin
-	derivedBlockIDs         map[string]bool
-	recordAnchors           *deckRecordAnchors
+	// The section's title references survive chunking but are not part of the
+	// serialized deck contract.
 	includeSuperseded       bool
 	clickProfile            string
 	titlePartitions         []string
-	notePartitions          []string
 	titleSourceRefs         []string
 	titleSupportRefs        []string
-	noteSourceRefs          []string
-	noteSupportRefs         []string
 	SlideID                 string               `json:"slide_id"`
 	Ordinal                 int                  `json:"slide_ordinal"`
 	Layout                  string               `json:"layout_id"`
 	Title                   string               `json:"title"`
 	Blocks                  []ReportingBlock     `json:"blocks"`
 	ClickSteps              []reportingClickStep `json:"click_steps"`
-	SpeakerNotes            *string              `json:"speaker_notes"`
 	SourceRefs              []string             `json:"source_refs"`
 	SupportRefs             []string             `json:"support_refs"`
 	DisclosurePartitionRefs []string             `json:"disclosure_partition_refs"`
@@ -239,10 +230,7 @@ type reportingDiagramEdge struct {
 	Label     string `json:"label,omitempty"`
 }
 
-func (r *Renderer) renderReportBundle(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, profile RedactionProfileView, redactionManifestSHA256 string, releaseScope string, outputOptions json.RawMessage, composition *reportcomposition.RenderSource, artifacts RedactionBundleArtifacts) (RenderBundle, error) {
-	if err := validateCompositionRenderBinding(composition, contract, model, releaseScope, profile); err != nil {
-		return RenderBundle{}, err
-	}
+func (r *Renderer) renderReportBundle(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, redactionManifestSHA256 string, releaseScope string, outputOptions json.RawMessage, artifacts RedactionBundleArtifacts) (RenderBundle, error) {
 	if err := validateTemplateContract(contract, kind, releaseScope); err != nil {
 		return RenderBundle{}, err
 	}
@@ -253,7 +241,7 @@ func (r *Renderer) renderReportBundle(ctx context.Context, contract TemplateCont
 	if err := validateTemplateOutputOptions(contract, options, kind); err != nil {
 		return RenderBundle{}, err
 	}
-	pipeline, err := r.buildRenderPipeline(ctx, contract, kind, model, releaseScope, options, composition, artifacts)
+	pipeline, err := r.buildRenderPipeline(ctx, contract, kind, model, releaseScope, options, artifacts)
 	if err != nil {
 		return RenderBundle{}, err
 	}
@@ -261,7 +249,7 @@ func (r *Renderer) renderReportBundle(ctx context.Context, contract TemplateCont
 		return RenderBundle{}, err
 	}
 	if releaseScope == ReleaseScopeExternal {
-		determinismSHA, err := r.validateExternalRenderDeterminism(ctx, contract, kind, model, releaseScope, options, composition, artifacts, pipeline)
+		determinismSHA, err := r.validateExternalRenderDeterminism(ctx, contract, kind, model, releaseScope, options, artifacts, pipeline)
 		if err != nil {
 			return RenderBundle{}, err
 		}
@@ -270,7 +258,7 @@ func (r *Renderer) renderReportBundle(ctx context.Context, contract TemplateCont
 	return buildRenderBundle(contract, kind, releaseScope, pipeline.PrimaryPath, pipeline.PrimaryMedia, redactionManifestSHA256, pipeline.Files, pipeline.Metadata, model)
 }
 
-func (r *Renderer) buildRenderPipeline(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, releaseScope string, options renderOutputOptions, composition *reportcomposition.RenderSource, artifacts RedactionBundleArtifacts) (renderPipelineResult, error) {
+func (r *Renderer) buildRenderPipeline(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, releaseScope string, options renderOutputOptions, artifacts RedactionBundleArtifacts) (renderPipelineResult, error) {
 	limits, err := resolveRenderLimits(contract.DeclaredLimits)
 	if err != nil {
 		return renderPipelineResult{}, err
@@ -289,16 +277,13 @@ func (r *Renderer) buildRenderPipeline(ctx context.Context, contract TemplateCon
 	primaryMedia := ""
 	switch kind {
 	case OutputKindSlidev:
-		prepared, err := prepareSlidev(contract, model, options, composition, limits)
+		prepared, err := prepareSlidev(contract, model, options, limits)
 		if err != nil {
 			return renderPipelineResult{}, err
 		}
 		files = append(files, prepared.Files...)
 		if options.RenderedDiagrams && !options.SourceOnly {
 			for _, d := range prepared.Diagrams {
-				if d.Model.LayoutMode == "manual" {
-					continue
-				}
 				svg, err := r.renderStage(ctx, renderStageRequest{SchemaID: renderStageRequestSchema, Operation: "mermaid_svg", Source: string(d.Source), AdmittedAt: model.RenderAdmittedAt, IdentitySHA256: hashHex(d.ModelJSON)}, limits)
 				if err != nil {
 					return renderPipelineResult{}, err
@@ -360,8 +345,9 @@ func (r *Renderer) buildRenderPipeline(ctx context.Context, contract TemplateCon
 	}
 	toolchainSHA := reportingObjectDigest(toolchain.SchemaID, toolchainJSON)
 	files = append(files, newBundleFile("validation/toolchain.json", renderBundleRoleToolchainSnapshot, "application/vnd.cartulary.reporting-toolchain+json", toolchainJSON, true))
+	releaseID := model.ReleaseID
 	validationSummary := reportingRenderValidationSummary{
-		ReleaseID:     model.RenderIdentity.copy().ReleaseID,
+		ReleaseID:     &releaseID,
 		SnapshotID:    &model.SnapshotID,
 		CreatedAt:     model.RenderAdmittedAt,
 		SchemaID:      "cartulary.reporting_render_validation_summary.v1",
@@ -378,9 +364,6 @@ func (r *Renderer) buildRenderPipeline(ctx context.Context, contract TemplateCon
 		IssueCount:   0,
 		Issues:       []reportingRenderValidationIssue{},
 		FirstFailure: nil,
-	}
-	if model.ReleaseID == nil {
-		validationSummary.SafeDetails["pre_release"] = true
 	}
 	validationJSON, err := canonicalJSON(validationSummary)
 	if err != nil {
@@ -463,14 +446,14 @@ func buildRenderBundle(contract TemplateContract, kind string, releaseScope stri
 	}, nil
 }
 
-func (r *Renderer) validateExternalRenderDeterminism(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, releaseScope string, options renderOutputOptions, composition *reportcomposition.RenderSource, artifacts RedactionBundleArtifacts, first renderPipelineResult) (string, error) {
+func (r *Renderer) validateExternalRenderDeterminism(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, releaseScope string, options renderOutputOptions, artifacts RedactionBundleArtifacts, first renderPipelineResult) (string, error) {
 	limits, err := resolveRenderLimits(contract.DeclaredLimits)
 	if err != nil {
 		return "", err
 	}
 	ctx, cancel := withRenderDeadline(ctx, limits.rerenderTimeout(kind), "determinism", "timeout.determinism_rerender")
 	defer cancel()
-	second, err := r.buildRenderPipeline(ctx, contract, kind, model, releaseScope, options, composition, artifacts)
+	second, err := r.buildRenderPipeline(ctx, contract, kind, model, releaseScope, options, artifacts)
 	if err != nil {
 		return "", err
 	}
@@ -501,7 +484,9 @@ func renderPipelineDeterminismDigest(result renderPipelineResult) (string, error
 			"sha256":               file.SHA256,
 			"size_bytes":           file.SizeBytes,
 			"required_for_release": file.RequiredForRelease,
-			"storage_kind":         file.StorageKind,
+			// Every release file is stored in the database, now as chunks.
+			// External manifests record this digest, so the member stays.
+			"storage_kind": renderBundleStorageInline,
 		})
 	}
 	payload := map[string]any{
@@ -530,21 +515,15 @@ func optionalRenderSHA(value string) *string {
 
 func templateManifestView(contract TemplateContract) TemplateContract { return contract }
 
-func deriveDeckModel(contract TemplateContract, model RedactedExportModel, options renderOutputOptions, composition *reportcomposition.RenderSource) (reportingDeckModel, error) {
-	bound, err := bindCompositionPresentation(composition, model)
-	if err != nil {
-		return reportingDeckModel{}, err
-	}
+func deriveDeckModel(contract TemplateContract, model RedactedExportModel, options renderOutputOptions) (reportingDeckModel, error) {
 	title := contract.DeckTitle
 	if title == "" {
 		title = "Cartulary Report"
 	}
-	model, err = readAssembledRenderModel(contract, model)
+	model, err := readAssembledRenderModel(contract, model)
 	if err != nil {
 		return reportingDeckModel{}, err
 	}
-	diagrams := model.Diagrams
-	recordAnchors := newDeckRecordAnchors(model.Records, model.SourceIndex)
 	slides := []reportingDeckSlide{}
 	for _, section := range model.Sections {
 		origin, exists := model.assembly.sections[section.SectionID]
@@ -558,8 +537,7 @@ func deriveDeckModel(contract TemplateContract, model RedactedExportModel, optio
 		ordinal := len(slides) + 1
 		slide := reportingDeckSlide{SlideID: fmt.Sprintf("sld-%04d", ordinal), Ordinal: ordinal, Layout: "default", Title: section.Title,
 			Blocks: section.Blocks, ClickSteps: []reportingClickStep{}, clickProfile: decl.ClickProfile, includeSuperseded: decl.IncludeSuperseded,
-			titleSourceRefs: origin.titleRefs.source, titleSupportRefs: origin.titleRefs.support, titlePartitions: origin.titleRefs.partitions,
-			sectionOrigin: &deckSectionOrigin{DeclarationID: decl.DeclID, ExpansionKey: cloneStringPtr(origin.expansionKey), Required: decl.Required}, derivedBlockIDs: derivedDeckBlockIDs(section.Blocks), recordAnchors: recordAnchors}
+			titleSourceRefs: origin.titleRefs.source, titleSupportRefs: origin.titleRefs.support, titlePartitions: origin.titleRefs.partitions}
 		if ordinal == 1 {
 			slide.Layout = "cover"
 		}
@@ -567,11 +545,6 @@ func deriveDeckModel(contract TemplateContract, model RedactedExportModel, optio
 			slide.Layout = *decl.SlideLayoutID
 		}
 		slides = append(slides, slide)
-	}
-	if composition != nil {
-		if err := applyCompositionToDeck(&slides, bound, contract, diagrams...); err != nil {
-			return reportingDeckModel{}, err
-		}
 	}
 	for _, slide := range slides {
 		if err := validateSlideLifecycle(slide, model); err != nil {
@@ -607,7 +580,7 @@ func deriveDeckModel(contract TemplateContract, model RedactedExportModel, optio
 	refs = refs.normalized()
 	return reportingDeckModel{
 		RenderIdentity: model.RenderIdentity, DeckID: deckID, SnapshotID: model.SnapshotID, TemplateID: contract.TemplateID, TemplateVersion: contract.TemplateVersion,
-		SchemaID:          "cartulary.reporting_slide_deck.v2",
+		SchemaID:          "cartulary.reporting_slide_deck.v3",
 		Title:             title,
 		OutputOptions:     options,
 		Slides:            slides,
@@ -619,19 +592,13 @@ func deriveDeckModel(contract TemplateContract, model RedactedExportModel, optio
 	}, nil
 }
 
-func deriveDiagramModels(contract TemplateContract, model RedactedExportModel, composition *reportcomposition.RenderSource, releaseScope, outputKind string, graphs map[string]selectedGraphDiagram) ([]reportingDiagramModel, error) {
-	decls, owned, err := resolveDiagramDeclarations(contract, composition)
+func deriveDiagramModels(contract TemplateContract, model RedactedExportModel, releaseScope string, graphs map[string]selectedGraphDiagram) ([]reportingDiagramModel, error) {
+	decls, err := templateDiagramDeclarations(contract)
 	if err != nil {
 		return nil, err
 	}
 	diagrams := []reportingDiagramModel{}
 	for _, decl := range decls {
-		if decl.LayoutMode == "manual" && outputKind != OutputKindSlidev {
-			return nil, newRenderValidationError("composition_invalid", "manual_layout_not_supported_for_output_kind")
-		}
-		if decl.DeclID == "" {
-			return nil, newRenderValidationError("composition_invalid", "composition_anchor_unresolved")
-		}
 		if decl.DiagramSourceKind == "graph" {
 			selection, exists := graphs[decl.DeclID]
 			if !exists {
@@ -641,26 +608,15 @@ func deriveDiagramModels(contract TemplateContract, model RedactedExportModel, c
 			if err != nil {
 				return nil, err
 			}
-			if err := applyDiagramLabelOverrides(&diagram, decl.LabelOverrides); err != nil {
-				return nil, err
-			}
-			diagram.LayoutMode, diagram.CompositionLayout, diagram.compositionOwned = decl.LayoutMode, decl.Layout, owned[decl.DeclID]
 			diagrams = append(diagrams, diagram)
 			continue
 		}
-		events := eligibleDiagramEvents(model, diagramAllowsSuperseded(contract, composition, decl.DeclID))
+		events := eligibleDiagramEvents(model, diagramAllowsSuperseded(contract, decl.DeclID))
 		diagram, err := timelineDiagramFromEvents(decl, events, releaseScope)
 		if err != nil {
 			return nil, err
 		}
-		if err := applyDiagramLabelOverrides(&diagram, decl.LabelOverrides); err != nil {
-			return nil, err
-		}
-		diagram.LayoutMode, diagram.CompositionLayout, diagram.compositionOwned = decl.LayoutMode, decl.Layout, owned[decl.DeclID]
 		diagrams = append(diagrams, diagram)
-	}
-	if err := applyCompositionDiagramOps(&diagrams, composition); err != nil {
-		return nil, err
 	}
 	sort.Slice(diagrams, func(i, j int) bool {
 		return diagrams[i].DiagramID < diagrams[j].DiagramID
@@ -944,11 +900,6 @@ func validateSourceValuesForRemoteAssets(model RedactedExportModel) error {
 			return err
 		}
 	}
-	for _, text := range model.PresentationTexts {
-		if err := check(text.Body.Value); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
@@ -977,8 +928,7 @@ func newBundleFile(path string, role string, mediaType string, data []byte, requ
 			SizeBytes:          int64(len(bytes)),
 			RequiredForRelease: required,
 		},
-		StorageKind: renderBundleStorageInline,
-		Bytes:       bytes,
+		Bytes: bytes,
 	}
 }
 
@@ -1003,17 +953,3 @@ func escapeMermaidLabel(value string) string {
 }
 
 type diagramSelectionRule = diagramcontract.SelectionRule
-
-// readRenderComposition reads a retained composition source. A render reads
-// it once and passes the typed source to every stage; empty bytes mean the
-// render has no composition.
-func readRenderComposition(raw json.RawMessage) (*reportcomposition.RenderSource, error) {
-	if len(raw) == 0 {
-		return nil, nil
-	}
-	source, err := decodeCompositionRenderInput(raw)
-	if err != nil {
-		return nil, err
-	}
-	return &source, nil
-}

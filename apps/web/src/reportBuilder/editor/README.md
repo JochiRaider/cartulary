@@ -1,0 +1,95 @@
+# reportBuilder/editor/
+
+[Report builder / parent](../README.md)
+
+The open deck's slide canvas and the drawer's block controls (design §13.2;
+Report Composition §§7, 9 and 10). Every change goes through the open deck's
+`change` as one `DeckEdit` from [model/deckEdits.ts](../model/deckEdits.ts),
+or one composed from them, and each region shows the refusal's message where
+the change was made.
+
+The canvas draws the slide with the live view scaled to fill the space it
+has. Writers edit the title, text blocks and speaker notes in place, select a
+block, move and size rows, columns and blocks by dragging or from the ribbon's
+menus, delete them, adjust an image's crop with handles, and step through
+reveal steps; choosing a selected diagram or image again opens its controls
+in the drawer. Viewers see the slide read-only. Pointer drags show the change
+while dragging, apply one change on release and are cancelled by Escape; the
+ribbon's menus and the drawer's fields are their keyboard paths. The canvas's
+tools and refusals render into the open deck's ribbon through a portal.
+
+The block drawer opens only for writers and holds the selected block's
+content controls; its place, height and Delete are on the canvas. It shows the
+block's kind, then what its kind needs: the text size; the Mermaid text with its drawing, why it
+is not drawn and the small-text caution with its move to a new slide; or the
+image's evidence record, Replace, alt text, caption, badge, crop and covers.
+The drawer draws the block alone on a slide at full width with the live view
+([SlideView](../view/SlideView.tsx)), so a diagram redraws shortly after its
+text stops changing and an image shows its crop and covers applied. Crop and
+covers are numbers in the image's stored pixel grid (REQ-RC-126), read through
+Evidence's preview; while the grid is unknown, any whole numbers from 0 are
+taken.
+
+## Files
+
+### Block drawer
+
+| File | Responsibility |
+| --- | --- |
+| [BlockDrawer.tsx](BlockDrawer.tsx) | The selected block's content controls: its kind, the text size or its kind's editor, and the polite status line for refusals. |
+| [BlockPreview.tsx](BlockPreview.tsx) | An image block alone on a slide at full width, drawn by the live view at its last step, for its controls. |
+| [ChangedMenu.tsx](ChangedMenu.tsx) | `Changed in the incident`: a block's changed records with their text now, as the corner mark's menu and the ribbon's, offering `Update` and `Keep mine`. |
+| [DiagramEditor.tsx](DiagramEditor.tsx) | Mermaid text (the drawing is the slide's on the canvas), why it is not drawn, the first line that keeps a flowchart from drawing editing (one the editor cannot read, or reads otherwise than Mermaid drew it), the small-text caution with its move to a new slide, their announcements, and dropping placements of boxes gone from the text when the analyst leaves it or the drawer closes. |
+| [ImageAreaFields.tsx](ImageAreaFields.tsx) | X, Y, width and height of a crop or cover, kept on the image's grid when it is known. |
+| [ImageControls.tsx](ImageControls.tsx) | An image block's record, Replace, Evidence's reason when withheld, `Use the new file` for a replaced file, alt text, caption, badge, crop and covers. |
+| [blockDrawerStyles.ts](blockDrawerStyles.ts) | The drawer's layout under the builder's root class, from design tokens. |
+| [blockEdits.ts](blockEdits.ts) | The move of a block to a new slide of its own, cover edits on the deck as it stands, and the drawer's one-block slide. |
+| [diagramFaults.ts](diagramFaults.ts) | Why a diagram is not drawn, in plain words, and the announcement when its text stops parsing. |
+| [imageGrid.ts](imageGrid.ts) | The stored pixel grid of an image block's file, and areas kept on it. |
+
+### Slide canvas
+
+| File | Responsibility |
+| --- | --- |
+| [SlideEditor.tsx](SlideEditor.tsx) | The slide canvas: the live view scaled to fit, the title and text blocks edited in place, selection, drawing editing of a flowchart Mermaid drew as the editor reads it, the focused box and a drop's box for insertions, reveal steps, changed-record marks, why a diagram is not drawn on its block for every role, `Use the new file` on a replaced image, a selected image's marks and covers, its ribbon tools and refused edits, and compact speaker notes; read-only for viewers. |
+| [DrawingOverlay.tsx](DrawingOverlay.tsx) | Drawing editing's controls over each drawn box, group and arrow: box drags with an outline, arrow-key moves, connector drags that add an arrow, labels edited in place, selection by click, Shift-click or Space, and Escape to cancel a drag or leave. |
+| [drawingSelection.ts](drawingSelection.ts) | The drawing selection: parts in the order chosen, an arrow with its two ends, only parts the text still holds, the boxes and arrows the Step and Dim tools act on (a group's boxes included), and each part's step from the reveals. |
+| [drawingEdits.ts](drawingEdits.ts) | Each drawing action as one new Mermaid text through the slide kit's flowchart writer, with the placements and sources of removed parts dropped and a new part's copied sources targeted at it; the first line the reader reads otherwise than Mermaid's drawn places. |
+| [drawingGeometry.ts](drawingGeometry.ts) | How the kit fits a drawing into its block, where each drawing control and label field sits, a drop point in drawing units, and a box's hand placement after a drag or a key. |
+| [drawingTools.tsx](drawingTools.tsx) | The ribbon's drawing tools: add box, add group, Connect (first from the first selected box to the second), label, shape, color, line, delete, Arrange automatically and Done, with the step and dim tools between. |
+| [ImagePartsOverlay.tsx](ImagePartsOverlay.tsx) | A selected image's marks and covers on the canvas: one focusable control each, drawn with a tool on by drag or click, moved and resized by pointer and by keys, a label's words edited in place, a dashed outline for a mark of a later step, and Escape to cancel a drag. |
+| [imageParts.ts](imageParts.ts) | Image marks and covers on the image's stored grid: slide points to image pixels, new and drawn parts, key steps, moves and resizes kept on the image, their names for announcements, and their edits on the image as it is when they apply. |
+| [imageTools.tsx](imageTools.tsx) | The ribbon's image tools: Highlight, Arrow, Label and Cover (a keyboard press adds one in the middle of the picture, a click turns the tool on; unavailable while the image is not drawn), and the selected mark's Color, Step and Delete. |
+| [useImageParts.tsx](useImageParts.tsx) | The selected image's part, tool, focus and label editing, its edits through the deck with their announcements, the slide shown at a mark's step, and its tools listed as unavailable while it loads or is withheld. |
+| [stepTools.tsx](stepTools.tsx) | The step control that shows the slide at any step, named `Start` and then `Step 1 of 3` and so on, the Step menu (`Always shown`, or a step up to one past the slide's last, at most 20, the current one marked), and the Dim toggle. |
+| [stepBadges.ts](stepBadges.ts) | Where the canvas puts a step number beside each block, flowchart box and arrow that has a step; builder controls, never drawn into the slide. |
+| [ToolButton.tsx](ToolButton.tsx) | A ribbon button that stays focusable and is announced as unavailable when it cannot act. |
+| [canvasDrag.ts](canvasDrag.ts) | Pointer drags of column and row boundaries, blocks and crop handles: the change shown while dragging, applied on release, cancelled by Escape. |
+| [canvasGeometry.ts](canvasGeometry.ts) | Where the kit drew the title, rows, columns and blocks, the canvas controls over them, drop places, twelfths, row shares and crops for drags. |
+| [canvasPlaces.ts](canvasPlaces.ts) | The column the controls act on, where an added block goes, keyboard move targets, column resize steps and the move announcement. |
+| [canvasStyles.ts](canvasStyles.ts) | The canvas region's stylesheet, from design tokens. |
+| [canvasToolbar.tsx](canvasToolbar.tsx) | The canvas's ribbon tools: insert a block, the Block, Column and Row menus and height choice that are every drag's keyboard path, Edit block, Edit drawing, the selected block's Step and Dim, and the steps. |
+
+## Tests
+
+### Block drawer
+
+| File | Responsibility |
+| --- | --- |
+| [BlockDrawer.test.tsx](BlockDrawer.test.tsx) | Each kind's content controls, text size, no height or Delete, a block that left the slide, and refused edits' messages. |
+| [DiagramEditor.test.tsx](DiagramEditor.test.tsx) | Typing saves through `setDiagramMermaid` with no drawing of the drawer's own, the error's line shown and announced once per new error, other reasons, the line keeping a flowchart from drawing editing, placements dropped on leaving the text or closing on Escape, the small-text caution announced once, and the move to a new slide. |
+| [ImageControls.test.tsx](ImageControls.test.tsx) | Replace, alt text, caption and badge, the crop from the stored grid and without it, Reset, covers up to 50, and a withheld image's reason. |
+| [blockDrawerTestSupport.tsx](blockDrawerTestSupport.tsx) | A stand-in open deck that applies the drawer's edits and can close the drawer on Escape, fake builder services and Evidence previews, and live-view reports. |
+| [blockEdits.node.test.ts](blockEdits.node.test.ts) | The move to a new slide keeps the block and the title and passes the kit's check; cover edits; the one-block slide. |
+
+### Slide canvas
+
+| File | Responsibility |
+| --- | --- |
+| [SlideEditor.test.tsx](SlideEditor.test.tsx) | Drawing and reports, in-place title, text and notes editing with Escape, viewers, why a diagram is not drawn on its block, selection and opening a chosen block's controls, the row, column and block menus, boundary, block and crop drags with Escape, adding blocks, steps, refusals, the move announcement, drawing editing's start and its refusal for a flowchart drawn otherwise than read, box moves, Arrange automatically and leaving, the drawing selection with its focused box and a drop's box, Step, Dim and step numbers for blocks, boxes and arrows, and image marks and covers by keyboard and pointer. |
+| [drawingSelection.node.test.ts](drawingSelection.node.test.ts) | Picking alone and by toggle in order, an arrow's ends, parts the text no longer holds, a group's boxes as targets, and steps read from the reveals. |
+| [drawingEdits.node.test.ts](drawingEdits.node.test.ts) | Adding, connecting, relabelling and deleting as line-exact changes, placements and sources kept or dropped with their parts, refused labels and text, the next arrow number, and the first line read otherwise than Mermaid's drawn places. |
+| [drawingGeometry.node.test.ts](drawingGeometry.node.test.ts) | The drawing's fit in its block, the controls' places, Tab order and label fields, and box placements after a drag or a key. |
+| [imageParts.node.test.ts](imageParts.node.test.ts) | Slide points to image pixels and parts to the slide, drags into parts with an arrow's direction, the keyboard's middle part, moves and resizes kept on the image, part names, and mark and cover edits with the 50-mark limit and a label's words. |
+| [canvasGeometry.node.test.ts](canvasGeometry.node.test.ts) | Drop places and lines, column twelfths, row shares, crops after a handle drag, and the title band and control layout. |
+| [canvasPlaces.node.test.ts](canvasPlaces.node.test.ts) | Default and added-block places, keyboard move targets and edges, column resize and announcement text. |

@@ -3084,6 +3084,256 @@ override naming a missing reference fails with `composition_invalid` instead of
 `graph_projection_unavailable`. No requirement or acceptance-criterion
 identifier changes, no stored data needs keeping, and Extensions are unchanged.
 
+The maintainer's 2026-12-16 answer "All units (Recommended)" adopts report
+builder units SU-1 to SU-11, and the answer "Adopt all six (Recommended)" adopts
+unit SU-13. Report Composition 2.0.0 replaces 1.6.0 whole. A deck is a document
+of slides holding text, Mermaid diagrams and images. Saving checks only its
+structure and limits. The builder shows images through Evidence previews, and the
+`snapshot_reporting.composition_export_v1` Job exports a deck as a PDF. The
+composition operations, anchors, authored-text roles, versions, validate route
+and preview Job are removed, and decks leave the release flow. Reporting 2.0.0
+removes composition input and takes one versioned step for generated reports
+(REQ-RPT-039b, Table 9-L). The built-in redaction profiles move to version `6`,
+and the members that served only compositions leave their schemas. A release
+recorded before the step keeps its bytes and is checked against the digests it
+recorded; portable import refuses one. Core 01 gains the incident release list
+and release content routes (REQ-01-478a, REQ-01-478b), the Evidence image reader
+(REQ-01-465a), `preview_kind` in Evidence metadata, the `composition_export_failed`
+code and the `composition_export` reference kind. It loses the release
+composition tuple and its reason codes, and REQ-01-395 now governs generated
+content only. Core 02 names export model v8. Core 03 lets the workbook list, open
+and download releases (REQ-03-287b) and open a workspace the profile declares
+(REQ-03-287a). Core 04 adds REQ-04-046d to REQ-04-046h and AC-678 to AC-692.
+Core 00 and Extensions 0.14.12 and 0.14.13 move `snapshot_reporting` to contract
+major `2` and then `3`. OpenTelemetry maps `composition_export_failed` to
+`policy_rejected`. Reference Pack 0.7.1 drops its Report Composition dependency.
+Domain takes the deck vocabulary, and Design 0.8.0 adds the report builder (§13.2).
+SU-13 corrects six passages the units left contradictory: Core 01 REQ-01-234's
+`release_state_conflict` row, Core 04 AC-269, REQ-04-031, AC-104 and REQ-04-046a,
+Core 03 REQ-03-287b and two Reporting sentences. The parts that declare the
+`report_builder` workspace are adopted by the same answer but are applied when the
+builder screen ships, with their own record. They are Core 01 REQ-01-544's
+workspace sentence, SU-6 part B in Core 03, SU-8 part (b) (Report Composition
+2.1.0 and Extensions 0.14.14) and SU-10 part (b) in Domain. In the same answers
+the maintainer authorized migrations 00053 to 00055.
+
+The maintainer's 2026-12-16 answer "Adopt SU-14 (Recommended)" adopts report
+builder unit SU-14, found while building the release file route. A release's
+bundle manifest `primary_path` names its source, so the content route serves
+the rendered file instead: the `rendered_pdf` member for `slidev` and the
+`rendered_svg` member of the primary diagram for `mermaid`. Core 01
+REQ-01-478b says so and adds `reason_code='no_rendered_file'` for a release
+whose output options left that file out; the `release_state_conflict` registry
+gains that row, and REQ-01-479 and the §17.3 tables follow. Reporting
+REQ-RPT-107b and Core 04 AC-679 change to match. No route, schema or stored
+data changes.
+
+The maintainer's 2026-12-17 answer "Adopt all seven (Recommended)" adopts report
+builder unit SU-15, found while building image export and the export Job. In
+Report Composition, Table 7-F3 and the new §10.3 (REQ-RC-126) read an image
+block's crop, covers and marks in the original's stored pixel grid, with no
+orientation applied, in the builder and the export alike. REQ-RC-123 adds the
+image reason `crop_outside_image` for a crop that keeps no pixel. Table 4-B and
+REQ-RC-131 name the export Job's worker kind and progress unit, and Table 9-A
+names the `construct` each refused construct carries in an export failure. Core
+01's §17.3 row for the incident release list and Core 04 AC-269 add the base
+list-query error `invalid_list_query`. No route, schema or stored data changes.
+
+The maintainer's 2026-12-17 answer "Adopt SU-16 (Recommended)" adopts report
+builder unit SU-16, found while building the builder's live view. No browser
+mechanism stops a sandboxed frame from navigating itself, and a navigation is a
+network request. Core 04 REQ-04-046e therefore admits a navigation of the
+diagram frame itself as its one possible request, forbids the frame's own
+document from navigating, and makes the application page discard a frame that
+loads a second time, show the diagram it was drawing as not drawn with
+`diagram_conversion_refused`, and never ask a new frame to draw that text
+again. AC-684 adds the matching check. No route, schema or stored data changes.
+
+The maintainer's 2026-12-17 answer "Adopt SU-17 (Recommended)" adopts report
+builder unit SU-17. The builder draws slides with the renderer's Liberation
+fonts, which the vendored font manifest did not list, so visual captures did
+not verify them and the release licence evidence omitted them. The manifest
+lists them as family `Liberation`, declared at run time by the slide kit, and
+the Testing Harness NLSpec's visual renderer profile paragraph names the
+manifest's new SHA-256,
+`c47e7d7ea3d012302dfd4890586f08cca0af1f6edfc521ff8ae44e7215589ec1`. No
+committed golden changes.
+
+The maintainer's 2026-12-17 answer "Adopt SU-18 (Recommended)" adopts report
+builder unit SU-18. The Phase 6 exit item that typing in a 60-slide deck shows
+each key within 100 ms had no adopted criterion, so no measurement row could
+keep it. Core 04 REQ-04-157 gains the closed fixture
+`cartulary.perf.report_deck_60.v1` for the `snapshot_reporting` claim, Core 04
+gains AC-693 (typing acknowledgment in slide 30's text block at or below
+100 ms p95 over 40 keys), and Core 05 REQ-05-011 lists AC-693 among the timed
+criteria.
+
+The maintainer's 2026-12-17 answer "Adopt SU-19 (Recommended)" adopts report
+builder unit SU-19, which brings SU-18 into line with the rules it joins.
+Core 04 REQ-04-158's closed registry gains `perf.report_builder_typing_ack.v1`
+for AC-693, REQ-04-158 and REQ-04-159 list AC-693 among the criteria they
+verify, and AC-693 names that predicate and its fixture; sampling follows
+REQ-04-159 (one warm-up and 100 measured operations), replacing SU-18's 40
+keys.
+
+The report builder screen exists, so the workspace parts that the
+maintainer's 2026-12-16 answer "All units (Recommended)" adopted are applied on
+2026-12-17. Core 01 REQ-01-544 maps `snapshot_reporting` to
+`["report_builder"]`. Core 03 (SU-6 part B) names the `report_builder` workspace
+of Snapshot and Reporting, its support registry row and its presence fields, and
+the Profiles lines of REQ-03-011A, REQ-03-029, REQ-03-031, REQ-03-092 and
+REQ-03-098A. Report Composition 2.1.0 declares the workspace's
+`incident_workspace` contribution, a document minor under Extensions Table 14-B
+that keeps contract major `3`. Extensions 0.14.14 (SU-8 part (b)) names the
+workspace in Table 6-A, EXT-REQ-211 and EXT-AC-156, and corrects EXT-REQ-211's
+Network Flow contract major to `11`. Domain takes the workspace vocabulary
+(SU-10 part (b)).
+
+The maintainer's 2026-12-17 answer "Adopt SU-20 (Recommended)" adopts report
+builder unit SU-20. The page sees a diagram frame's navigation only when the
+new document loads, and a stress run showed the old document answering the
+text that started the navigation first, so the page cannot tell which text
+started it. Core 04 REQ-04-046e therefore treats every diagram text the
+navigated frame was asked to draw as refused for the rest of the builder
+session, withdraws any drawing of one already shown and never asks a new frame
+to draw one; AC-684 checks that every diagram the frame drew shows as not
+drawn. No route, schema or stored data changes.
+
+The maintainer's 2026-12-17 answer "Adopt SU-21" adopts report builder unit
+SU-21. The maintainer's first review of the builder found too much of the
+screen given to controls around the slide and asked for a slide-centric
+layout after PowerPoint. Design 0.8.1 rewords two paragraphs of §13.2 for that
+layout. In the open-deck paragraph, the header band holds a ribbon row of
+slide and canvas tools for editors, the slide list shows numbered thumbnails
+drawn by the slide kit and offers add, copy, delete and reorder in its own
+context menu or the ribbon, and the canvas takes every part of the open deck
+the other regions leave, with compact speaker notes. The drag keyboard-path
+paragraph lets menu controls carry the keyboard path and says how they open,
+move, close and show an action that cannot apply. No route, schema, token,
+fixture or stored data changes.
+
+The maintainer's 2026-12-17 answer "Adopt SU-12 (Recommended)" adopts report
+builder unit SU-12, the design of Phase 7. Design 0.9.0 makes a flowchart
+editable as a drawing on the §13.2 canvas, with its Mermaid text in the
+drawer following every change and no second drawing in the drawer; adds the
+Incident panel, which finds the incident's events, hosts, accounts, findings,
+notes and screenshots and inserts them by drag or by a keyboard menu, with
+the screenshot picker as its Screenshots view and the screenshots attached to
+the slide's events listed first; extends the keyboard paths of §13.2 to
+boxes, arrows and insertions; and changes rows 11 and 12 of the §8.5 Escape
+ladder, adds row 13 for drawing editing, and adds three §14.2 rows. Report
+Composition 2.2.0 adds three builder rules to REQ-RC-141: the drawing editor
+changes only the lines an action concerns, is offered only for text it reads
+as Mermaid does, and drops the hand placement of a removed box once the
+analyst leaves the text. Core 04 REQ-04-046e lets the diagram frame return
+where it drew each box, group and arrow, which the page uses only to place
+its editing controls and to check its reading. Phase 8's tools are left to a
+later unit. No route, schema, token, fixture or stored data changes.
+
+The maintainer's 2026-12-17 answer "Adopt SU-22 (Recommended)" adopts report
+builder unit SU-22. The workbook query route could search text only on
+Notes and could not filter by record identifier, which the Incident panel
+and the builder's batch reads need. Core 01 REQ-01-719 generalizes the Notes
+text search into a declared `<prefix>.full_text` predicate, declared on
+Timeline, Hosts, Identities, Evidence, Notes and Findings over the text
+fields each schema section names. REQ-01-720 adds a `<prefix>.record_id`
+predicate on the same six schemas that takes 1 to 100 identifiers and
+returns the active rows among them, an absent identifier returning no row.
+Both are additive under REQ-01-290: no `view_schema_id` changes and no saved
+query changes meaning. Core 04 adds AC-694 and AC-695.
+
+The maintainer's 2026-12-18 answer "Adopt SU-23 (Recommended)" adopts report
+builder unit SU-23, the design of Phase 8, and the answer "Approve 00056
+(Recommended)" approves its migration. Design 0.10.0 adds to §13.2 a Step
+menu for blocks, image marks, boxes and arrows; `Copy slide and dim the rest`
+and a Dim action; selection of several boxes in drawing editing and an
+arrowhead at an arrow's start alone; `Draft map` in the Incident panel's
+Events view; changed-record markers with `Update` and `Keep mine`;
+highlights, arrows, labels and covers drawn on images with keyboard paths;
+and a withheld state for a replaced image file. It rewords §8.5 row 11 and
+adds three §14.2 rows. Report Composition 2.3.0 adds `dimmed` to a block and
+`dimmed_boxes` to a diagram (REQ-RC-107); the change offers of REQ-RC-106,
+for which `Keep mine` stores the current text's digest in the existing
+source entry; drafted maps from recorded links only (REQ-RC-143), which draw
+an event with two ends as a numbered line without arrowheads because a
+Timeline event records which hosts and accounts it involved and not which
+way it went; arrows hidden while an end is hidden (REQ-RC-116); 200 sources
+per block; and `file_sha256` on an image block (REQ-RC-120, REQ-RC-123).
+That member closes a gap: Evidence can attach a new file to an existing
+record, and the crop, covers and marks set on the old file were applied to
+the new one, so a cover could land on the wrong spot. The builder now draws
+an image only when the file's SHA-256 matches, and the export Job refuses a
+mismatch with `file_changed`. REQ-RC-142 admits the change offers as builder
+notices. The v2 document and `snapshot_reporting` contract major `3` had not
+been released, so the members join them under a pre-release cutover, as the
+Extensions 0.6.2 adoption did: migration 00056 removes every deck and deck
+export stored before it, and no compatibility reader is kept. No route,
+token, Core requirement or §15.2 fixture row changes.
+
+The maintainer's 2026-12-18 answer "Adopt SU-24" adopts report builder unit
+SU-24. Building the change offers showed that REQ-RC-106 as adopted in 2.3.0
+required `Update` for every changed record while defining what `Update` does
+only for a text block that one record filled and for a box or arrow named by
+an entry; elsewhere `Update` would only refresh the digest, as `Keep mine`
+does, which is the case for every event of a drafted map. Report Composition
+2.3.1 rewords REQ-RC-106 to offer `Keep mine`, and `Update` only where it
+would change the block's text or a label, to an analyst who can edit the
+deck; the check covers the entries the deck held when it opened, and a
+record whose read failed is not offered. A text block's `Update` replaces
+its entries with the new copy's. Design 0.10.1 rewords the §13.2
+changed-record paragraph to match. No member, route, schema, stored data,
+token or fixture changes.
+
+The maintainer's 2026-12-18 answer "Adopt SU-25 (Recommended)" adopts report
+builder unit SU-25, the corrections the Phase 9 review found. Core 01
+REQ-01-478b refuses only pagination members on the release content read, as
+the shared singleton-read rule does, and REQ-01-479 lists the release family's
+common list errors and the release list's `incident_not_found`. Report
+Composition 2.3.2 refuses a Gantt chart's `excludes` statement (Table 9-A),
+whose day-by-day reading is unbounded; adds the 500 limit on dimmed boxes to
+Table 13-A; names `title` for an over-long deck title; spells the control rule
+as Unicode general category `Cc`; lets an export running at retirement finish;
+counts export progress in slides; gives no reason on a presented slide; and
+corrects REQ-RC-114, REQ-RC-120 and REQ-RC-143. Core 04 AC-682 limits its
+export clause to Table 9-A counts. Design 0.10.2 names the unreadable line for
+flowcharts only. No member, route, schema, stored data, token or fixture
+changes; the `excludes` refusal applies to decks saved before it at their next
+export.
+
+The maintainer's 2026-12-18 answer "Yes, adopt SU-26, including the
+one-export-per-process change, and then build it" adopts report builder unit
+SU-26, the export memory and storage bounds of open decision Q14. Report
+Composition 2.4.0 bounds a 16-bit source image at 20 million pixels so that its
+decoded pixels take at most 160 MiB (REQ-RC-123, Table 13-A); runs the deck
+export worker one attempt at a time per process (REQ-RC-131, Table 13-A);
+refuses a new export while the PDFs of an incident's stored exports hold 5 GiB
+or more, with the new Table 15-A code `composition_export_storage_exceeded`
+(REQ-RC-130, Table 13-A); and adds behavior scenario RC-FIX-124 and a 16-bit
+image to RC-FIX-109. Extensions 0.14.15 names the export worker beside Network
+Flow's graph materialization in EXT-AC-159's maximum of one. No member, route,
+schema or stored data changes; an image block whose 16-bit file exceeds the new
+bound shows as withheld and fails an export with `image_unavailable`.
+
+The maintainer's 2026-12-18 answer "Adopt SU-27" adopts report builder unit
+SU-27, the progressive JPEG bound found by the audit of the uncommitted report
+builder work (tracker finding F-39). Report Composition 2.5.0 bounds a
+progressive JPEG source image at 30 million samples, summed over its components
+at their sampling, so that its decoder's coefficients take at most 120 MB, and
+reads a JPEG by its marker segments, each following the last (REQ-RC-123,
+Table 13-A); RC-FIX-109 adds a full-colour progressive JPEG of 11 million
+pixels. No member, route, schema, stored data or error code changes; an image
+block whose progressive JPEG exceeds the bound, or whose JPEG segments do not
+follow one another, shows as withheld and fails an export with
+`image_unavailable`.
+
+The maintainer adopted report builder follow-on FU-1 on 2026-12-18 under Q-5 within the [specified scope](../handoffs/report-builder-follow-on-spec-drafts.md). Core 01 REQ-01-042, 046, 310, 488 and 559, Core 03 REQ-03-229 and Core 04 AC-696 through AC-698 define query comparison, continuation and group order.
+
+The subsequent [A-03 clarification](../handoffs/report-builder-follow-on-remediation-tracker.md#16-audit-remediation) records how REQ-01-042 and AC-696 preserve folded keys across full-text serialization and replay. The [F-04 clarification](../handoffs/report-builder-follow-on-remediation-tracker.md#17-re-audit-remediation) extends replay coverage to text equality, prefix and tag operands under REQ-01-042/046 and AC-696.
+
+The maintainer adopted report builder follow-on FU-2 on 2026-12-18 under Q-5 within the [specified scope](../handoffs/report-builder-follow-on-spec-drafts.md). Core 01 REQ-01-721, 478b and 685, Reporting REQ-RPT-046pb, Report Composition REQ-RC-136 and Core 04 AC-699 and AC-700 govern the four stored downloads.
+
+The maintainer adopted report builder follow-on FU-3 on 2026-12-18 under Q-5 within the [specified scope](../handoffs/report-builder-follow-on-spec-drafts.md). Report Composition 2.6.0 §9 through §12, Reporting 2.0.1 §16 and Design 0.10.3 preserve ELK and hand placement, distinguish layout failures and allow authorized image reuse. No new refusal was adopted.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3234,11 +3484,31 @@ records are in §J.1 or in the document the row names.
 | Jobs cancel-requested failure | 2026-12-15 | RB-021 item 3, "Release for reclaim (Recommended)", bounded by "Free only if interrupted (Recommended)", with the OQ-019 answer "Cancel-requested failure" | Core 01: REQ-01-453 (failure budget: a failure recorded on a `cancel_requested` Job). The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 3. | None |
 | Restored job attempt release | 2026-12-15 | RB-021 item 4, "Approve (Recommended)", with the OQ-019 answer "Restored attempt release" | Core 01: §3.3.9.3, the Recovery restore transaction paragraph, REQ-01-625A; Core 04 Graph recovery conformance paragraph; Appendix I boundary summary. The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 4. | None |
 | Jobs reserved control connections | 2026-12-15 | RB-021 item 5, "Reserved connections (Recommended)", with the OQ-019 answer "Jobs control connections" | Core 04: REQ-04-145 and the `limits.database.max_runtime_pool_connections` row. The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 5. | None |
-| Report Composition 1.4.0 | 2026-12-15 | "Adopt as 1.4.0" for units SP-1, SP-2 and SP-3, with "Adopt corrected SP-1 (Recommended)" | Report Composition 1.4.0: the status paragraph, a paragraph after Table 6-A2 and the side-effect cell of its exact-replay row (SP-1), REQ-RC-042 (SP-2), the second paragraph of REQ-RC-076a and the `RC-AC-VALID-004` row (SP-3). No route, wire contract, validation code, stored data, requirement or acceptance-criterion identifier changes. The record is the "Adopt as 1.4.0" paragraph of §J.1. | None |
+| Report Composition 1.4.0 | 2026-12-15 | "Adopt as 1.4.0" for units SP-1, SP-2 and SP-3, with "Adopt corrected SP-1 (Recommended)" | Report Composition 1.4.0: the status paragraph, a paragraph after Table 6-A2 and the side-effect cell of its exact-replay row (SP-1), REQ-RC-042 (SP-2), the second paragraph of REQ-RC-076a and the `RC-AC-VALID-004` row (SP-3). No route, wire contract, validation code, stored data, requirement or acceptance-criterion identifier changes. The record is the "Adopt as 1.4.0" paragraph of §J.1. | Report builder units SU-1 to SU-11 and SU-13, which replace Report Composition 1.x whole |
 | Editorial patch | 2026-12-15 | Reporting Table 5-C history removed | The Report Composition and Reporting derivation profile rows of Reporting Table 5-C state the closed dependency without the revision that adopted it. Each had named the Reporting 1.4.0 adoption under §1.2 and had gone stale as Report Composition and Reporting moved on. REQ-RPT-019 already treats a `closed` row as current owner input, and Reporting §1 and this appendix keep the adoption history. No behavior, requirement, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "clean this up", choosing "Both rows (Recommended)" and "No version change". | None |
-| Report Composition 1.5.0 | 2026-12-15 | "SP-4 metadata list (Recommended)", "SP-9 outcome rows (Recommended)", "SP-11 no item defaults (Recommended)", "Adopt proposed values (Recommended)" for SP-10 and "Adopt all four (Recommended)" for SP-5 to SP-8; on 2026-12-16 "SP-14 into 1.5.0 (Recommended)" | Report Composition 1.5.0: §1 (SP-8), Table 4-B, the Table 6-A list row and REQ-RC-034a (SP-4), REQ-RC-019b, REQ-RC-049 and Tables 10-A, 10-D, 10-E, 10-G and 11-A (SP-11), REQ-RC-027 and Table 12-E (SP-5), REQ-RC-032 and Table 12-E (SP-6), REQ-RC-073c and `RC-FIX-020` (SP-7), Table 6-A2 (SP-9), REQ-RC-034b, Table 6-G1 and Table 12-E (SP-10), REQ-RC-019d (SP-14); §15 and §16 removed (SP-8). The record is the 2026-12-15 paragraph of §J.1 that names SP-4 to SP-11 and SP-14. | Report Composition 1.6.0, for REQ-RC-019b, REQ-RC-027, REQ-RC-034b and Tables 6-G1 and 12-E |
-| Report Composition 1.6.0 | 2026-12-16 | "SP-17 retirement", "SP-15/16/18 output bound", "SP-19 client_txn_id" and "SP-20/21/22 text cleanup" | Report Composition 1.6.0: REQ-RC-026, REQ-RC-027, Tables 6-A, 6-A1 and 12-E and `RC-FIX-005` (SP-17); Table 6-G1 (SP-15); REQ-RC-034b (SP-16, SP-20); Tables 4-B, 6-A and 12-C, REQ-RC-072, REQ-RC-074, §13 and `RC-AC-VALID-003` (SP-18); Tables 4-C and 6-B to 6-F (SP-19); Table 4-C, REQ-RC-023, Tables 6-A, 6-A1, 6-A2, 6-I, 11-C, 12-A and 12-F and `RC-FIX-002` (SP-21); REQ-RC-019b (SP-22). The record is the 2026-12-16 paragraph of §J.1 that names SP-15 to SP-22. | None |
-| Reporting 1.6.0 | 2026-12-16 | "Adopt as Reporting 1.6.0 (Recommended)" for SP-23 | Reporting 1.6.0: §1, the paragraph after REQ-RPT-027f and Table 23-F; Core 01: the `invalid_release_request` reason registry. The record is the 2026-12-16 paragraph of §J.1 that names SP-23. | None |
+| Report Composition 1.5.0 | 2026-12-15 | "SP-4 metadata list (Recommended)", "SP-9 outcome rows (Recommended)", "SP-11 no item defaults (Recommended)", "Adopt proposed values (Recommended)" for SP-10 and "Adopt all four (Recommended)" for SP-5 to SP-8; on 2026-12-16 "SP-14 into 1.5.0 (Recommended)" | Report Composition 1.5.0: §1 (SP-8), Table 4-B, the Table 6-A list row and REQ-RC-034a (SP-4), REQ-RC-019b, REQ-RC-049 and Tables 10-A, 10-D, 10-E, 10-G and 11-A (SP-11), REQ-RC-027 and Table 12-E (SP-5), REQ-RC-032 and Table 12-E (SP-6), REQ-RC-073c and `RC-FIX-020` (SP-7), Table 6-A2 (SP-9), REQ-RC-034b, Table 6-G1 and Table 12-E (SP-10), REQ-RC-019d (SP-14); §15 and §16 removed (SP-8). The record is the 2026-12-15 paragraph of §J.1 that names SP-4 to SP-11 and SP-14. | Report Composition 1.6.0, for REQ-RC-019b, REQ-RC-027, REQ-RC-034b and Tables 6-G1 and 12-E; Report builder units SU-1 to SU-11 and SU-13, which replace Report Composition 1.x whole |
+| Report Composition 1.6.0 | 2026-12-16 | "SP-17 retirement", "SP-15/16/18 output bound", "SP-19 client_txn_id" and "SP-20/21/22 text cleanup" | Report Composition 1.6.0: REQ-RC-026, REQ-RC-027, Tables 6-A, 6-A1 and 12-E and `RC-FIX-005` (SP-17); Table 6-G1 (SP-15); REQ-RC-034b (SP-16, SP-20); Tables 4-B, 6-A and 12-C, REQ-RC-072, REQ-RC-074, §13 and `RC-AC-VALID-003` (SP-18); Tables 4-C and 6-B to 6-F (SP-19); Table 4-C, REQ-RC-023, Tables 6-A, 6-A1, 6-A2, 6-I, 11-C, 12-A and 12-F and `RC-FIX-002` (SP-21); REQ-RC-019b (SP-22). The record is the 2026-12-16 paragraph of §J.1 that names SP-15 to SP-22. | Report builder units SU-1 to SU-11 and SU-13, which replace Report Composition 1.x whole |
+| Reporting 1.6.0 | 2026-12-16 | "Adopt as Reporting 1.6.0 (Recommended)" for SP-23 | Reporting 1.6.0: §1, the paragraph after REQ-RPT-027f and Table 23-F; Core 01: the `invalid_release_request` reason registry. The record is the 2026-12-16 paragraph of §J.1 that names SP-23. | Report builder units SU-1 to SU-11 and SU-13, for REQ-RPT-027f, Table 23-F's composition rows and Core 01's composition reason codes, all removed |
+| Report builder units SU-1 to SU-11 and SU-13 | 2026-12-16 | "All units (Recommended)" and "Adopt all six (Recommended)" | Report Composition 2.0.0 (the whole document); Reporting 2.0.0; Core 00 §4.2 and REQ-00-065; Core 01 REQ-01-033, REQ-01-234, REQ-01-238, REQ-01-247 to REQ-01-249, REQ-01-252A, REQ-01-267A, REQ-01-328a, REQ-01-369, REQ-01-378, REQ-01-386, REQ-01-395, REQ-01-465a, REQ-01-476 to REQ-01-479a, REQ-01-544, REQ-01-634, REQ-01-647, REQ-01-661, REQ-01-716, Tables 3.3.5-A, 17.1-A, 17.3-A and 17.3-B; Core 02 REQ-02-143a and the paragraph after REQ-02-143b; Core 03 REQ-03-287a and REQ-03-287b; Core 04 REQ-04-028, REQ-04-031, REQ-04-032, REQ-04-046a, REQ-04-046b, REQ-04-046d to REQ-04-046h, REQ-04-158, AC-056, AC-104, AC-106, AC-267 to AC-269, AC-542 and AC-678 to AC-692; Extensions 0.14.12 and 0.14.13; OpenTelemetry OTEL-REQ-142; Reference Pack 0.7.1; Domain; Design 0.8.0. The record is the 2026-12-16 paragraph of §J.1 that names SU-1 to SU-11. | Report builder unit SU-21, for the open-deck and drag keyboard-path paragraphs of Design §13.2; Report builder unit SU-12, for the diagram and screenshot picker paragraphs of Design §13.2, §8.5 rows 11 and 12, and REQ-RC-141 |
+| Report builder unit SU-14 | 2026-12-16 | "Adopt SU-14 (Recommended)" | Core 01 REQ-01-478b, REQ-01-479, the `release_state_conflict` registry in §3.3.6.2 and the §17.3 tables; Reporting REQ-RPT-107b; Core 04 AC-679 |
+| Report builder unit SU-15 | 2026-12-17 | "Adopt all seven (Recommended)" | Report Composition Table 4-B, Table 7-F3, REQ-RC-123, §10.3 (REQ-RC-126), REQ-RC-131 and Table 9-A; Core 01 §17.3 (incident release list row); Core 04 AC-269 |
+| Report builder unit SU-16 | 2026-12-17 | "Adopt SU-16 (Recommended)" | Core 04 REQ-04-046e and AC-684 |
+| Report builder unit SU-17 | 2026-12-17 | "Adopt SU-17 (Recommended)" | Testing Harness NLSpec visual renderer profile paragraph (vendored-font manifest SHA-256) |
+| Report builder unit SU-18 | 2026-12-17 | "Adopt SU-18 (Recommended)" | Core 04 REQ-04-157 (fixture `cartulary.perf.report_deck_60.v1`) and AC-693; Core 05 REQ-05-011 timed criteria list |
+| Report builder unit SU-19 | 2026-12-17 | "Adopt SU-19 (Recommended)" | Core 04 REQ-04-158 (`perf.report_builder_typing_ack.v1`), REQ-04-159 verification line and AC-693 |
+| Report builder workspace parts of SU-4, SU-6, SU-8 and SU-10 (applied) | 2026-12-17 | "All units (Recommended)" (2026-12-16) | Core 01 REQ-01-544; Core 03 REQ-03-011A, REQ-03-029, REQ-03-031, REQ-03-092, REQ-03-098A and the workspace sentences; Report Composition 2.1.0; Extensions 0.14.14 (Table 6-A, EXT-REQ-211, EXT-AC-156); Domain |
+| Report builder unit SU-20 | 2026-12-17 | "Adopt SU-20 (Recommended)" | Core 04 REQ-04-046e and AC-684 |
+| Report builder unit SU-21 | 2026-12-17 | "Adopt SU-21" | Design 0.8.1: §13.2 open-deck paragraph and drag keyboard-path paragraph |
+| Report builder unit SU-12 | 2026-12-17 | "Adopt SU-12 (Recommended)" | Design 0.9.0: §13.2 diagram, drawing editing, Incident panel, screenshot picker and drag keyboard-path paragraphs, §8.5 rows 11 to 13, three §14.2 rows; Report Composition 2.2.0 REQ-RC-141; Core 04 REQ-04-046e |
+| Report builder unit SU-22 | 2026-12-17 | "Adopt SU-22 (Recommended)" | Core 01 REQ-01-719, REQ-01-720 and the synthetic predicate lines of the Timeline, Hosts, Identities, Evidence, Notes and Findings schema sections; Core 04 AC-694 and AC-695 |
+| Report builder unit SU-23 | 2026-12-18 | "Adopt SU-23 (Recommended)"; migration "Approve 00056 (Recommended)" | Design 0.10.0: §13.2 contrast, diagram, drawing editing, steps and dimming, Incident panel, image, changed-record, keyboard-path and semantic-state paragraphs, §8.5 row 11, three §14.2 rows; Report Composition 2.3.0: §1, Tables 7-E, 7-F2, 7-F3, 7-H and 13-A, REQ-RC-106, REQ-RC-107, REQ-RC-116, REQ-RC-120, REQ-RC-123, REQ-RC-142, REQ-RC-143, Tables 16-A and 16-B | Report builder unit SU-24, for REQ-RC-106 and the changed-record paragraph of Design §13.2 |
+| Report builder unit SU-24 | 2026-12-18 | "Adopt SU-24" | Design 0.10.1: §13.2 changed-record paragraph and version history; Report Composition 2.3.1: §1 and REQ-RC-106 |
+| Report builder unit SU-25 | 2026-12-18 | "Adopt SU-25 (Recommended)" | Core 01: REQ-01-478b, REQ-01-479; Core 04: AC-682; Design 0.10.2: §13.2 and version history; Report Composition 2.3.2: §1, Table 4-C, REQ-RC-022a, REQ-RC-027, Table 9-A, REQ-RC-114, REQ-RC-120, REQ-RC-121, Table 13-A, REQ-RC-135, REQ-RC-143 |
+| Report builder unit SU-26 | 2026-12-18 | "Yes, adopt SU-26, including the one-export-per-process change, and then build it" | Extensions 0.14.15: §1, EXT-AC-159; Report Composition 2.4.0: §1, REQ-RC-123, REQ-RC-130, REQ-RC-131, Table 13-A, Table 15-A, Table 16-A (RC-FIX-109, RC-FIX-124) |
+| Report builder unit SU-27 | 2026-12-18 | "Adopt SU-27" | Report Composition 2.5.0: §1, REQ-RC-123, Table 13-A, Table 16-A (RC-FIX-109) |
+| Report builder follow-on FU-1 | 2026-12-18 | Maintainer authorization under Q-5 | Core 01 REQ-01-042, 046, 310, 488 and 559, Core 03 REQ-03-229 and Core 04 AC-696 through AC-698 define query comparison, continuation and group order. See also the A-03 replay clarification in §J.1. |
+| Report builder follow-on FU-2 | 2026-12-18 | Maintainer authorization under Q-5 | Core 01 REQ-01-721, 478b and 685, Reporting REQ-RPT-046pb, Report Composition REQ-RC-136 and Core 04 AC-699 and AC-700 govern the four stored downloads. |
+| Report builder follow-on FU-3 | 2026-12-18 | Maintainer authorization under Q-5 | Report Composition 2.6.0 §9 through §12, Reporting 2.0.1 §16 and Design 0.10.3 preserve ELK and hand placement, distinguish layout failures and allow authorized image reuse. No new refusal was adopted. |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

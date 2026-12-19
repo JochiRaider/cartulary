@@ -23,7 +23,7 @@ func TestReportingFrozenReleasePayload(t *testing.T) {
 	}
 	releaseID := reportingResourceID(jobID, "release").String()
 	stamp, _ := normalizedReportingTimestamp(admittedAt)
-	model, digest, err := bindRenderModel(snapshot, RenderIdentity{ReleaseID: &releaseID, RenderAdmittedAt: stamp}, ReleaseScopeInternalDraft, nil)
+	model, digest, err := bindRenderModel(snapshot, RenderIdentity{ReleaseID: releaseID, RenderAdmittedAt: stamp}, ReleaseScopeInternalDraft, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

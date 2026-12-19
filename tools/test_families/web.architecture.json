@@ -14,8 +14,8 @@
       "selector": {
         "file": "apps/web/src/testing/publicErrorCodeBranchPolicy.node.test.ts",
         "titles": [
-          "public error code branch policy compares public error codes only against declared operation codes or client-local codes",
-          "public error code branch policy recognizes exactly the job result codes the Job-kind contracts declare"
+          "public error code branch policy compares public error codes only against declared operation codes or client-local codes, and detail codes only against Report Composition's validation codes",
+          "public error code branch policy recognizes exactly the job result codes the Job-kind contracts declare, and only registered public error codes as job error codes"
         ],
         "project_id": "node-unit"
       },

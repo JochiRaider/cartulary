@@ -32,27 +32,25 @@ var renderLimitRules = map[string]renderLimitRule{
 	"timeout.mermaid_per_diagram":          {60, 180, "seconds", "", ""},
 	"timeout.slidev_export":                {600, 900, "seconds", "", ""},
 	// Zero is an internal inheritance marker, never an admitted scalar.
-	"timeout.determinism_rerender":     {0, 900, "seconds", "", ""},
-	"timeout.total_attempt":            {900, 1800, "seconds", "", ""},
-	"export_model.canonical_bytes":     {64 << 20, 128 << 20, "bytes", "export_model_resource_limit_exceeded", "export_model_canonical_bytes_exceeded"},
-	"sections.count":                   {100, limitcontract.SectionsCountHardLimit, "count", "export_model_resource_limit_exceeded", "sections_count_exceeded"},
-	"blocks.count":                     {10000, 50000, "count", "export_model_resource_limit_exceeded", "blocks_count_exceeded"},
-	"fields.count":                     {100000, 250000, "count", "export_model_resource_limit_exceeded", "fields_count_exceeded"},
-	"records.count":                    {50000, 100000, "count", "export_model_resource_limit_exceeded", "records_count_exceeded"},
-	"relationships.count":              {100000, 250000, "count", "export_model_resource_limit_exceeded", "relationships_count_exceeded"},
-	"diagrams.count":                   {50, limitcontract.DiagramsCountHardLimit, "count", "export_model_resource_limit_exceeded", "diagrams_count_exceeded"},
-	"subjects.count":                   {25000, 50000, "count", "token_manifest_invalid", "subject_limit_exceeded"},
-	"support_refs.count":               {100000, 250000, "count", "support_ref_limit_exceeded", "support_ref_limit_exceeded"},
-	"composition.authored_title_chars": {textcontract.AuthoredTitleDefaultLimit, textcontract.AuthoredTitleHardLimit, "count", "composition_invalid", "authored_title_limit_exceeded"},
-	"composition.authored_text_chars":  {textcontract.AuthoredTextDefaultLimit, textcontract.AuthoredTextHardLimit, "count", "composition_invalid", "authored_text_limit_exceeded"},
-	"slides.count":                     {120, 240, "count", "slidev_source_invalid", "slide_count_exceeded"},
-	"blocks_per_slide":                 {30, 60, "count", "slidev_source_invalid", "slide_block_limit_exceeded"},
-	"speaker_notes_chars_per_slide":    {textcontract.SpeakerNotesDefaultLimit, textcontract.SpeakerNotesHardLimit, "count", "slidev_source_invalid", "speaker_notes_limit_exceeded"},
-	"click_steps_per_slide":            {20, 40, "count", "slidev_source_invalid", "click_step_limit_exceeded"},
-	"local_assets.count":               {250, 500, "count", "asset_limit_exceeded", "local_asset_count_exceeded"},
-	"local_asset.byte_size":            {25 << 20, 50 << 20, "bytes", "asset_limit_exceeded", "local_asset_bytes_exceeded"},
-	"local_assets.total_bytes":         {100 << 20, 250 << 20, "bytes", "asset_limit_exceeded", "local_assets_total_bytes_exceeded"},
-	"rendered_pdf.byte_size":           {250 << 20, 500 << 20, "bytes", "bundle_resource_limit_exceeded", "rendered_pdf_bytes_exceeded"},
+	"timeout.determinism_rerender":  {0, 900, "seconds", "", ""},
+	"timeout.total_attempt":         {900, 1800, "seconds", "", ""},
+	"export_model.canonical_bytes":  {64 << 20, 128 << 20, "bytes", "export_model_resource_limit_exceeded", "export_model_canonical_bytes_exceeded"},
+	"sections.count":                {100, limitcontract.SectionsCountHardLimit, "count", "export_model_resource_limit_exceeded", "sections_count_exceeded"},
+	"blocks.count":                  {10000, 50000, "count", "export_model_resource_limit_exceeded", "blocks_count_exceeded"},
+	"fields.count":                  {100000, 250000, "count", "export_model_resource_limit_exceeded", "fields_count_exceeded"},
+	"records.count":                 {50000, 100000, "count", "export_model_resource_limit_exceeded", "records_count_exceeded"},
+	"relationships.count":           {100000, 250000, "count", "export_model_resource_limit_exceeded", "relationships_count_exceeded"},
+	"diagrams.count":                {50, limitcontract.DiagramsCountHardLimit, "count", "export_model_resource_limit_exceeded", "diagrams_count_exceeded"},
+	"subjects.count":                {25000, 50000, "count", "token_manifest_invalid", "subject_limit_exceeded"},
+	"support_refs.count":            {100000, 250000, "count", "support_ref_limit_exceeded", "support_ref_limit_exceeded"},
+	"slides.count":                  {120, 240, "count", "slidev_source_invalid", "slide_count_exceeded"},
+	"blocks_per_slide":              {30, 60, "count", "slidev_source_invalid", "slide_block_limit_exceeded"},
+	"speaker_notes_chars_per_slide": {textcontract.SpeakerNotesDefaultLimit, textcontract.SpeakerNotesHardLimit, "count", "slidev_source_invalid", "speaker_notes_limit_exceeded"},
+	"click_steps_per_slide":         {20, 40, "count", "slidev_source_invalid", "click_step_limit_exceeded"},
+	"local_assets.count":            {250, 500, "count", "asset_limit_exceeded", "local_asset_count_exceeded"},
+	"local_asset.byte_size":         {25 << 20, 50 << 20, "bytes", "asset_limit_exceeded", "local_asset_bytes_exceeded"},
+	"local_assets.total_bytes":      {100 << 20, 250 << 20, "bytes", "asset_limit_exceeded", "local_assets_total_bytes_exceeded"},
+	"rendered_pdf.byte_size":        {250 << 20, 500 << 20, "bytes", "bundle_resource_limit_exceeded", "rendered_pdf_bytes_exceeded"},
 }
 
 type renderLimits map[string]int64
@@ -172,8 +170,7 @@ func validateDeckLimits(limits renderLimits, deck reportingDeckModel) error {
 	return issues.finish()
 }
 
-// Composition edits the unchunked slides. Chunk only after those edits, retaining
-// block identity and order. The first emitted ordinal names the shared base;
+// Chunk the derived slides, retaining block identity and order. The first emitted ordinal names the shared base;
 // subsequent base slides cannot collide with a previous chunk's identity.
 func chunkDeckSlides(slides []reportingDeckSlide, limits renderLimits) ([]reportingDeckSlide, error) {
 	maxBlocks := int(limits["blocks_per_slide"])
@@ -201,22 +198,14 @@ func chunkDeckSlides(slides []reportingDeckSlide, limits renderLimits) ([]report
 				return nil, err
 			}
 			part.Blocks = blocks
-			part.SpeakerNotes = cloneStringPtr(slide.SpeakerNotes)
 			part.titlePartitions = append([]string{}, slide.titlePartitions...)
-			part.notePartitions = append([]string{}, slide.notePartitions...)
 			part.ClickSteps = []reportingClickStep{}
 			if chunks > 1 {
 				part.SlideID = fmt.Sprintf("%s__chunk_%04d", baseID, chunk+1)
 				part.Title = fmt.Sprintf("%s (%d/%d)", slide.Title, chunk+1, chunks)
-				if chunk > 0 {
-					part.SpeakerNotes = nil
-					part.notePartitions = nil
-					part.noteSourceRefs, part.noteSupportRefs = nil, nil
-				}
 			}
 			refs := emptyContainerRefs()
 			refs.include(part.titleSourceRefs, part.titleSupportRefs, part.titlePartitions)
-			refs.include(part.noteSourceRefs, part.noteSupportRefs, part.notePartitions)
 			for _, block := range part.Blocks {
 				refs.include(block.SourceRefs, block.SupportRefs, block.DisclosurePartitionRefs)
 			}

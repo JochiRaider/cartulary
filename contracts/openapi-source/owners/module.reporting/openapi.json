@@ -485,6 +485,116 @@
         "x-cartulary-state-changing": false
       }
     },
+    "/api/v1/releases/{release_id}/content": {
+      "get": {
+        "tags": [
+          "snapshot-reporting"
+        ],
+        "operationId": "getReleaseContent",
+        "summary": "Download a release's rendered file: its PDF, or its diagram SVG.",
+        "parameters": [
+          {
+            "name": "release_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "x-cartulary-not-found-code": "release_not_found"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The release's primary file, streamed as an attachment",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid pagination request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "x-cartulary-error-codes": [
+              "invalid_pagination_request"
+            ]
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "x-cartulary-error-codes": [
+              "session_required"
+            ]
+          },
+          "404": {
+            "description": "Release is not visible to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "x-cartulary-error-codes": [
+              "extension_profile_not_claimed",
+              "release_not_found"
+            ]
+          },
+          "409": {
+            "description": "The release has no file to serve, or the request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "x-cartulary-error-codes": [
+              "credential_bootstrap_rejected",
+              "release_state_conflict"
+            ]
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "x-cartulary-availability": "snapshot_reporting",
+        "x-cartulary-state-changing": false
+      }
+    },
     "/api/v1/releases/{release_id}/approve": {
       "post": {
         "tags": [
@@ -944,6 +1054,126 @@
         "x-cartulary-state-changing": true
       }
     },
+    "/api/v1/incidents/{incident_id}/releases": {
+      "get": {
+        "tags": [
+          "snapshot-reporting"
+        ],
+        "operationId": "listIncidentReleases",
+        "summary": "List an incident's releases, newest first.",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "x-cartulary-not-found-code": "incident_not_found"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          },
+          {
+            "name": "cursor_token",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Release resources of the incident, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasePageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid list query or pagination request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "x-cartulary-error-codes": [
+              "invalid_list_query",
+              "invalid_pagination_request"
+            ]
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "x-cartulary-error-codes": [
+              "session_required"
+            ]
+          },
+          "404": {
+            "description": "Incident is not visible to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "x-cartulary-error-codes": [
+              "extension_profile_not_claimed",
+              "incident_not_found"
+            ]
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "x-cartulary-error-codes": [
+              "credential_bootstrap_rejected"
+            ]
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "x-cartulary-availability": "snapshot_reporting",
+        "x-cartulary-state-changing": false
+      }
+    },
     "/api/v1/incidents/{incident_id}/retained-report-artifacts": {
       "get": {
         "tags": [
@@ -1350,30 +1580,6 @@
               "$ref": "#/components/schemas/SourceProjectionRef"
             },
             "default": []
-          },
-          "composition_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "composition_version": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionVersion"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "composition_sha256": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
@@ -1408,6 +1614,34 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ReleaseResource"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/EnvelopeMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "ReleasePageEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "releases": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ReleaseResource"
+                }
+              }
+            },
+            "required": [
+              "releases"
+            ]
           },
           "meta": {
             "$ref": "#/components/schemas/EnvelopeMeta"
@@ -1490,30 +1724,6 @@
             "items": {
               "$ref": "#/components/schemas/SourceProjectionRef"
             }
-          },
-          "composition_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "composition_version": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionVersion"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "composition_sha256": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^[0-9a-f]{64}$"
           },
           "render_admitted_at": {
             "type": "string",
@@ -1604,9 +1814,6 @@
           "recipient_partition_refs",
           "output_options",
           "graph_projection_refs",
-          "composition_id",
-          "composition_version",
-          "composition_sha256",
           "render_admitted_at",
           "output_sha256",
           "redaction_manifest_sha256",
@@ -1718,6 +1925,100 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "SourceProjectionRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "graph_view_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "source_owner_id": {
+            "const": "network_flow_activity"
+          },
+          "projection_result_id": {
+            "type": "string",
+            "pattern": "^gpres_[0-9a-f]{64}$"
+          },
+          "source_snapshot_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "projection_schema_id": {
+            "const": "graph_projection.v2"
+          },
+          "projection_version": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "normalized_configuration_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "normalized_source_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "canonical_output_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "graph_view_id",
+          "source_owner_id",
+          "projection_result_id",
+          "source_snapshot_id",
+          "projection_schema_id",
+          "projection_version",
+          "normalized_configuration_sha256",
+          "normalized_source_sha256",
+          "canonical_output_sha256"
+        ]
+      },
+      "ReleaseOutputOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_id": {
+            "const": "cartulary.reporting_render_request_options.v1"
+          },
+          "source_only": {
+            "type": "boolean",
+            "default": false
+          },
+          "pdf": {
+            "type": "boolean"
+          },
+          "svg": {
+            "type": "boolean"
+          },
+          "png": {
+            "type": "boolean",
+            "default": false
+          },
+          "pptx": {
+            "type": "boolean",
+            "default": false
+          },
+          "rendered_diagrams": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "ReleaseOutputKind": {
+        "type": "string",
+        "enum": [
+          "slidev",
+          "mermaid"
+        ]
+      },
+      "ReleaseScope": {
+        "type": "string",
+        "enum": [
+          "internal_draft",
+          "internal_review",
+          "external_release"
         ]
       }
     }

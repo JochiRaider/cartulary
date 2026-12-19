@@ -152,8 +152,7 @@ func failureReleaseMetadata(p releaseCreateJobPayload) releaseCreateJobPayload {
 		RedactionProfileVersion: p.RedactionProfileVersion, RedactionProfileSHA256: p.RedactionProfileSHA256,
 		ExportModelSHA256: p.ExportModelSHA256, OutputKind: p.OutputKind, OutputOptions: append([]byte(nil), p.OutputOptions...),
 		ReleaseScope: p.ReleaseScope, RecipientPartitionRefs: append([]string(nil), p.RecipientPartitionRefs...),
-		GraphProjectionRefs: append([]byte(nil), p.GraphProjectionRefs...), CompositionID: p.CompositionID,
-		CompositionVersion: p.CompositionVersion, CompositionSHA256: p.CompositionSHA256, RenderAdmittedAt: p.RenderAdmittedAt,
+		GraphProjectionRefs: append([]byte(nil), p.GraphProjectionRefs...), RenderAdmittedAt: p.RenderAdmittedAt,
 		ExportModel: ExportModel{RenderIdentity: p.ExportModel.RenderIdentity, SnapshotContent: SnapshotContent{ReferencePacks: p.ExportModel.ReferencePacks}},
 	}}
 }

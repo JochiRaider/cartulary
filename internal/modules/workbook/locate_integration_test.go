@@ -18,7 +18,11 @@ func TestWorkbookLocatorBoundedWindowAndOrdinaryCursor_Integration(t *testing.T)
 	h, login, actorID, incidentID := ConflictFixture(t, "workbook-locator", "IR-LOCATOR")
 	ids := make([]string, 106)
 	for i := range ids {
-		row := CreateNote(t, h, login, incidentID, fmt.Sprintf("locate-%d", i), fmt.Sprintf("Note %03d", i), "Source body")
+		title := fmt.Sprintf("Note %03d", i)
+		if i%2 == 1 {
+			title = fmt.Sprintf("note %03d", i)
+		}
+		row := CreateNote(t, h, login, incidentID, fmt.Sprintf("locate-%d", i), title, "Source body")
 		ids[i] = row["record_id"].(string)
 	}
 	route := h.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/views/" + artifacts.NotesViewSchemaID
@@ -76,15 +80,22 @@ func TestWorkbookLocatorBoundedWindowAndOrdinaryCursor_Integration(t *testing.T)
 	for i := 0; i < 3; i++ {
 		id := uuid.New()
 		seedHostForPaging(t, h, incidentID, actorID, id, fmt.Sprintf("Host %d", i))
-		updateHostDisplayNameForPaging(t, h, id, "Same host", 2)
+		updateHostDisplayNameForPaging(t, h, id, []string{"Same host", "same Host", "SAME HOST"}[i], 2)
 	}
 	hostRoute := h.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/views/" + entitycontract.HostsViewSchemaID
-	hostQuery := map[string]any{"sort": []map[string]any{{"field_key": "host.display_name", "direction": "desc"}, {"field_key": "host.hostname", "direction": "asc"}}, "group_by": "host.host_state"}
+	hostQuery := map[string]any{"sort": []map[string]any{{"field_key": "host.host_state", "direction": "asc"}, {"field_key": "host.display_name", "direction": "desc"}, {"field_key": "host.hostname", "direction": "asc"}}, "group_by": "host.host_state"}
 	hostRows := queryWorkbook(t, h, login, hostRoute+"/query", hostQuery)["data"].(map[string]any)["rows"].([]any)
 	hostQuery["record_id"] = hostRows[1].(map[string]any)["record_id"]
 	hostLocated := httptestx.RequireSuccessEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, hostRoute+"/locate", hostQuery, httptestx.WithCookies(login.Session)), 200)["data"].(map[string]any)
 	if !reflect.DeepEqual(hostLocated["rows"], hostRows[1:]) {
 		t.Fatal("grouped entity locator lost tied order")
+	}
+	entitySort := hostQuery["sort"]
+	entityFirst := queryWorkbook(t, h, login, hostRoute+"/query", map[string]any{"sort": entitySort, "limit": 1})
+	token := entityFirst["meta"].(map[string]any)["paging"].(map[string]any)["next_cursor"]
+	entityNext := queryWorkbook(t, h, login, hostRoute+"/query", map[string]any{"sort": entitySort, "limit": 1, "cursor_token": token})
+	if entityNext["data"].(map[string]any)["rows"].([]any)[0].(map[string]any)["record_id"] != hostRows[1].(map[string]any)["record_id"] {
+		t.Fatal("enum and folded tie continuation diverged")
 	}
 	// Null source time stays null while the row remains locatable in chronology.
 	source := CreateTimelineRow(t, h, login, incidentID, "locator-null-time", "Uncertain source time")

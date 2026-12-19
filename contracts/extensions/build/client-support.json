@@ -22,8 +22,10 @@
     },
     {
       "profile_id": "snapshot_reporting",
-      "contract_major": 1,
-      "workspace_keys": [],
+      "contract_major": 3,
+      "workspace_keys": [
+        "report_builder"
+      ],
       "capability_ids": [],
       "public_schema_ids": [],
       "client_asset_set_id": "snapshot_reporting.standard.v1"

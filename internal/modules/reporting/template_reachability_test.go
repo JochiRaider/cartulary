@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"testing"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func testTemplateReachability(t *testing.T) {
@@ -63,20 +61,6 @@ func testTemplateReachability(t *testing.T) {
 	}
 	contract.Sections[0].DiagramDecls = []TemplateDiagramDeclaration{}
 
-	// The independently bound composition may add a subject display use.
-	limits, _ := resolveRenderLimits(nil)
-	composition := testDocument(reportcomposition.Document{AuthoredTexts: []reportcomposition.AuthoredText{{AuthoredTextID: "text", TextRole: "authored_text", Body: "Host {{subject:" + canonicalSubjectRef("host", "b") + "}}", DisclosurePartitionRef: "internal_only"}}})
-	profile, digest, err := ResolveRedactionProfile(InternalRedactionProfileID, DefaultRedactionProfileVersion, nil, model.SnapshotContent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	authored, err := redactExportModel(context.Background(), model, fixtureSourceFactsForContent(model.SnapshotContent), profile, digest, "", ReleaseScopeInternalReview, nil, renderSelectionInput{template: &contract, composition: composition, limits: limits})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(authored.Model.PresentationTexts) != 1 || authored.Model.PresentationTexts[0].Body.Value != "Host PRIVATE-UNSELECTED-HOST" || bytes.Contains(authored.ModelJSON, []byte("PRIVATE-OS")) || bytes.Contains(authored.ModelJSON, []byte("PRIVATE-PARTY")) {
-		t.Fatal("authored subject selection copied unrelated content")
-	}
 	after, _ := canonicalJSON(model)
 	if !bytes.Equal(before, after) {
 		t.Fatal("selection mutated frozen source")

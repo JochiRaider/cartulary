@@ -1,0 +1,55 @@
+{
+  "schema_id": "cartulary.report_composition.v2",
+  "slides": [
+    {
+      "notes": "Nothing on this slide is a diagram or an image.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_changed",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "Accounts\n- Removed j.doe's admin rights\n- Reset 214 passwords\n- Turned on number matching for MFA\n\nNetwork\n- VPN only from managed laptops\n- Blocked `203.0.113.0/24`",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 6
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "b_next",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "Still open\n1. Backup logs are missing for 3 Nov\n2. The cloud provider has not answered\n3. Check whether *other* laptops got the mail\n\n```\nrule beacon_60s:\n  same host, same domain, every 60 s, 6 h\n```\n\nShown as typed: <b>not bold</b> {{ notVue }} https://example.invalid/report",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 6
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s_text",
+      "title": "What we changed"
+    }
+  ]
+}

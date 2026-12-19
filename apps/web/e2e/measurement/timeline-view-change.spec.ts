@@ -86,7 +86,10 @@ async function prepareAction(
       surface: view,
       targetTestId: testId,
     });
-    return () => page.getByTestId(testId).click();
+    const header = page.getByTestId(testId);
+    await header.focus();
+    await expect(header).toBeFocused();
+    return () => header.press("Enter");
   }
   if (operation === "filter") {
     await page.getByTestId(workbookFilterPopoverTriggerTestId(view)).click();
@@ -98,7 +101,7 @@ async function prepareAction(
       .selectOption(contract.workloads.filter.operator);
     await page
       .getByTestId(gridFilterValueTestId(view))
-      .fill(contract.workloads.filter.value);
+      .selectOption(contract.workloads.filter.value);
     await expect(page.getByTestId(gridFilterApplyTestId(view))).toBeEnabled();
     return () => page.getByTestId(gridFilterApplyTestId(view)).click();
   }

@@ -13,6 +13,7 @@ import (
 )
 
 var (
+	ddlKeyPattern       = regexp.MustCompile(`\b(?:PRIMARY\s+KEY|UNIQUE)\b`)
 	ddlObjectPattern    = regexp.MustCompile(`(?i)\b(?:CREATE|ALTER|DROP)\s+(?:MATERIALIZED\s+)?(?:TABLE|VIEW|SEQUENCE|FUNCTION)\s+(?:ONLY\s+)?(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)`)
 	ddlReferencePattern = regexp.MustCompile(`(?is)\bREFERENCES\s+([A-Za-z_][A-Za-z0-9_.]*)\s*\([^)]*\)([\s\S]{0,160})`)
 	ddlRoutinePattern   = regexp.MustCompile(`(?is)CREATE\s+FUNCTION\s+(public\.([A-Za-z_][A-Za-z0-9_]*))\s*\([\s\S]*?(?:\$\$;|;\n-- \+goose StatementEnd)`)
@@ -65,6 +66,7 @@ DROP TABLE public.sample;
 		{name: "unqualified object", body: strings.ReplaceAll(valid, "public.sample", "sample"), want: "unqualified_object"},
 		{name: "unqualified reference", body: strings.Replace(valid, "id bigint CONSTRAINT sample_pkey PRIMARY KEY", "id bigint CONSTRAINT sample_pkey PRIMARY KEY, parent_id bigint CONSTRAINT sample_parent_fkey REFERENCES parent(id) ON UPDATE NO ACTION ON DELETE NO ACTION", 1), want: "unqualified_reference"},
 		{name: "implicit fk actions", body: strings.Replace(valid, "id bigint CONSTRAINT sample_pkey PRIMARY KEY", "id bigint CONSTRAINT sample_pkey PRIMARY KEY, parent_id bigint CONSTRAINT sample_parent_fkey REFERENCES public.parent(id)", 1), want: "foreign_key_actions"},
+		{name: "unnamed unique", body: strings.Replace(valid, "PRIMARY KEY", "PRIMARY KEY,\n    owner bigint,\n    code text UNIQUE", 1), want: "unnamed_constraint"},
 		{name: "unnamed constraint", body: strings.Replace(valid, "CONSTRAINT sample_pkey ", "", 1), want: "unnamed_constraint"},
 		{name: "unvalidated constraint", body: strings.Replace(valid, ");", ") NOT VALID;", 1), want: "unvalidated_constraint"},
 		{name: "unenforced constraint", body: strings.Replace(valid, ");", ") NOT ENFORCED;", 1), want: "unenforced_constraint"},
@@ -157,7 +159,7 @@ func productionDDLPolicyViolations(body string) []string {
 		if strings.HasPrefix(strings.TrimSpace(line), "--") {
 			continue
 		}
-		if (!strings.Contains(upperLine, "PRIMARY KEY") && !strings.Contains(upperLine, "UNIQUE")) || strings.Contains(upperLine, "CREATE UNIQUE INDEX") {
+		if !ddlKeyPattern.MatchString(upperLine) || strings.Contains(upperLine, "CREATE UNIQUE INDEX") {
 			continue
 		}
 		previous := ""

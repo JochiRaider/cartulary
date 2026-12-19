@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
+
+// ReportingDiagramSchemaID names the retained diagram model.
+const ReportingDiagramSchemaID = "cartulary.reporting_diagram.v3"
 
 // Diagram selection operates on retained events, never the raw snapshot or the
 // flattened redaction decision index. Ordering is Core's typed tuple order.
-func timelineDiagramFromEvents(decl reportcomposition.DiagramDecl, events []ReportingTimelineEvent, scope string) (reportingDiagramModel, error) {
+func timelineDiagramFromEvents(decl TemplateDiagramDeclaration, events []ReportingTimelineEvent, scope string) (reportingDiagramModel, error) {
 	rule := decl.SelectionRule
 	if hasDuplicateStrings(rule.TimelineRecordIDs) {
 		return reportingDiagramModel{}, newRenderValidationError("graph_projection_unavailable", "diagram_selection_duplicate_ref")
@@ -42,14 +43,13 @@ func timelineDiagramFromEvents(decl reportcomposition.DiagramDecl, events []Repo
 	slices.SortFunc(selected, func(a, b ReportingTimelineEvent) int { return compareTimelineEvents(a, b, false, false) })
 	diagram := reportingDiagramModel{
 		SourceRefs: []string{}, SupportRefs: []string{}, DisclosurePartitionRefs: []string{},
-		SchemaID: "cartulary.reporting_diagram.v2", DiagramID: decl.DeclID,
-		DiagramKind: decl.DiagramKind, DiagramSourceKind: "timeline", LayoutMode: "auto",
+		SchemaID: ReportingDiagramSchemaID, DiagramID: decl.DeclID,
+		DiagramKind: decl.DiagramKind, DiagramSourceKind: "timeline",
 		SelectionRule: rule, IncludedVertexRefs: []string{}, IncludedEdgeRefs: []string{},
 		Nodes: []reportingDiagramNode{}, Edges: []reportingDiagramEdge{},
 	}
 	if len(selected) > limit {
-		// A composition declaration cannot authorize the template-owned external
-		// summarization exception. The current template has no such declaration.
+		// External releases never summarize an overflowing selection.
 		if rule.OverflowPolicy != "summarize" || scope == ReleaseScopeExternal {
 			return reportingDiagramModel{}, newRenderValidationError("mermaid_invalid", "diagram_hard_limit_exceeded")
 		}
@@ -98,32 +98,6 @@ func diagramVertexLimit(kind string) (int, error) {
 	default:
 		return 0, newRenderValidationError("mermaid_invalid", "invalid_mermaid_construct")
 	}
-}
-
-func applyDiagramLabelOverrides(diagram *reportingDiagramModel, overrides []reportcomposition.LabelOverride) error {
-	for _, override := range overrides {
-		matches := 0
-		switch override.Target.Kind {
-		case "vertex":
-			for index, ref := range diagram.IncludedVertexRefs {
-				if ref == override.Target.Ref {
-					diagram.Nodes[index].Label = override.Label
-					matches++
-				}
-			}
-		case "edge":
-			for index, ref := range diagram.IncludedEdgeRefs {
-				if ref == override.Target.Ref {
-					diagram.Edges[index].Label = override.Label
-					matches++
-				}
-			}
-		}
-		if matches != 1 {
-			return newRenderValidationError("composition_invalid", "diagram_selection_missing_ref")
-		}
-	}
-	return nil
 }
 
 func timelineAdjacencyRef(from, to string) (string, error) {

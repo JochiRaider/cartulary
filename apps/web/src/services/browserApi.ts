@@ -113,7 +113,7 @@ type HTTPOperationRequestOptions<OperationID extends HTTPOperationID> = {
   onResponse?: ((response: Response) => void) | undefined;
 };
 
-type HTTPOperationFetchOptions<OperationID extends HTTPOperationID> =
+export type HTTPOperationFetchOptions<OperationID extends HTTPOperationID> =
   HTTPOperationRequestOptions<OperationID> & {
     init?: RequestInit | undefined;
     onJSONParsed?: (() => void) | undefined;
@@ -221,7 +221,7 @@ type HTTPOperationErrorDecoding<OperationID extends HTTPOperationID> =
   | { readonly ok: false; readonly instancePath: string };
 
 /** Core 03 REQ-03-086a: decode one public error against its operation. */
-function decodeHTTPOperationError<OperationID extends HTTPOperationID>(
+export function decodeHTTPOperationError<OperationID extends HTTPOperationID>(
   operationID: OperationID,
   status: number,
   payload: unknown,

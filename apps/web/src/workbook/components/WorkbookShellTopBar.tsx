@@ -1,5 +1,4 @@
 import {
-  networkAnalysisTestId,
   surfaceTabTestId,
   workbookIncidentIdentityTestId,
   workbookResponsiveBandTestId,
@@ -47,7 +46,10 @@ import {
 } from "../models/workbookSurfaceRegistry";
 import { WorkbookNavigationStatus } from "../navigation/WorkbookWorkPanel";
 import { displayInitials } from "../utils/workbookPresence";
-import { SystemViewSwitcher } from "./SystemViewSwitcher";
+import {
+  type SystemViewExtensionEntry,
+  SystemViewSwitcher,
+} from "./SystemViewSwitcher";
 import { WorkbookIncidentIdentityDisclosure } from "./WorkbookIncidentIdentityDisclosure";
 import { WorkbookShellSlotRegion } from "./WorkbookShellSlots";
 import { WorkbookPresenceSummary } from "./WorkbookStatusStrip";
@@ -69,9 +71,10 @@ type WorkbookShellTopBarProps = {
   readonly incidentIdentityError: string | null;
   readonly layout: WorkbookLayoutSnapshot;
   readonly navigationReadable: boolean;
-  readonly networkAnalysisActive: boolean;
-  readonly networkAnalysisAvailable: boolean;
-  readonly onSelectNetworkAnalysis: () => void;
+  /** The selected sheet is an extension workspace, not a built-in surface. */
+  readonly extensionWorkspaceActive: boolean;
+  /** The workspaces available under Extensions in More views. */
+  readonly extensionWorkspaces: readonly SystemViewExtensionEntry[];
   readonly onSelectSurface: (
     viewSchemaId: string,
     options?: { readonly focusFirstGridTarget?: boolean },
@@ -92,9 +95,8 @@ export function WorkbookShellTopBar({
   incidentIdentityError,
   layout,
   navigationReadable,
-  networkAnalysisActive,
-  networkAnalysisAvailable,
-  onSelectNetworkAnalysis,
+  extensionWorkspaceActive,
+  extensionWorkspaces,
   onSelectSurface,
   surface,
 }: WorkbookShellTopBarProps) {
@@ -108,7 +110,7 @@ export function WorkbookShellTopBar({
   const surfacesMenuTriggerRef = useRef<HTMLButtonElement>(null);
   // Presentation focus only: never a second owner of workbook selection.
   const entrySurface =
-    !networkAnalysisActive &&
+    !extensionWorkspaceActive &&
     requiredBuiltInWorkbookSurfaceIds.includes(surface)
       ? surface
       : requiredBuiltInWorkbookSurfaceIds[0];
@@ -244,7 +246,7 @@ export function WorkbookShellTopBar({
               {requiredBuiltInWorkbookSurfaceIds.map((viewSchemaId, index) => {
                 const contract = requireViewContract(viewSchemaId);
                 const selected =
-                  !networkAnalysisActive && surface === viewSchemaId;
+                  !extensionWorkspaceActive && surface === viewSchemaId;
                 return (
                   <button
                     disabled={!navigationReadable}
@@ -422,7 +424,7 @@ export function WorkbookShellTopBar({
                   {requiredBuiltInWorkbookSurfaceIds.map((viewSchemaId) => {
                     const contract = requireViewContract(viewSchemaId);
                     const selected =
-                      !networkAnalysisActive && surface === viewSchemaId;
+                      !extensionWorkspaceActive && surface === viewSchemaId;
                     return (
                       <button
                         disabled={!navigationReadable}
@@ -474,17 +476,7 @@ export function WorkbookShellTopBar({
           >
             <SystemViewSwitcher
               disabled={!navigationReadable}
-              extension={
-                networkAnalysisAvailable
-                  ? {
-                      id: "network-analysis",
-                      label: "Network Analysis",
-                      testId: networkAnalysisTestId("tab"),
-                      selected: networkAnalysisActive,
-                      open: onSelectNetworkAnalysis,
-                    }
-                  : undefined
-              }
+              extensions={extensionWorkspaces}
               activeViewSchemaId={surface}
               onSelect={selectExplicitSurface}
             />

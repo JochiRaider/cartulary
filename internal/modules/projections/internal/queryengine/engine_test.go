@@ -2,10 +2,12 @@ package queryengine
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
@@ -45,10 +47,6 @@ func TestCompileSurfaceOwnsExecutablePlanValidation(t *testing.T) {
 		"empty field expression": {
 			mutate: func(surface *Surface) { surface.Fields[0].Expr = sqlshape.Literal("") },
 			want:   "has empty field ",
-		},
-		"forbidden sort expression token": {
-			mutate: func(surface *Surface) { surface.Fields[0].SortExpr = sqlshape.Literal("p.value;") },
-			want:   `sort_expr contains forbidden SQL token ";"`,
 		},
 		"empty fields": {
 			mutate: func(surface *Surface) { surface.Fields = nil },
@@ -308,4 +306,199 @@ func TestReferenceCellMembers(t *testing.T) {
 	if referenceSurfaces != 3 {
 		t.Fatalf("expected the Assessments, Evidence and Task Requests plans to carry reference fields, got %d surfaces", referenceSurfaces)
 	}
+}
+
+// TestFullTextFilterSQL checks the Core 01 REQ-01-719 predicate on every
+// surface that declares it: the query tokens are bound once as one array, and
+// the row's tokens are split from exactly the declared source fields, each
+// read through the surface's own field mapping and joined by a space, on
+// viewquery's separator, then folded as the query's tokens were. That the
+// separator and fold agree with viewquery on every code point is checked
+// against PostgreSQL by TestFullTextSubstrateMatchesTheQuery.
+func TestFullTextFilterSQL(t *testing.T) {
+	compact := func(text string) string { return strings.Join(strings.Fields(text), "") }
+	column := regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
+	declared := 0
+	for _, resource := range viewschema.ListPublicResources() {
+		for _, predicate := range resource.SyntheticFilterPredicates {
+			if !viewschema.IsFullTextPredicate(predicate.FieldKey) {
+				continue
+			}
+			declared++
+			t.Run(predicate.FieldKey, func(t *testing.T) {
+				filter := viewschema.Filter{FieldKey: predicate.FieldKey, Op: "full_text", Arg: map[string]any{"query": "alpha shell"}}
+				page := buildTestPage(t, resource.ViewSchemaID, filter)
+				keys, _ := viewschema.FullTextSources(predicate.FieldKey)
+				texts := make([]string, 0, len(keys))
+				for _, key := range keys {
+					source, ok := page.fieldExpr(key)
+					if !ok {
+						t.Fatalf("source %s is not mapped", key)
+					}
+					alias := "p."
+					if predicate.FieldKey == "timeline.full_text" {
+						alias = "t."
+					}
+					name, local := strings.CutPrefix(sqlshape.Text(source), alias)
+					if !local || !column.MatchString(name) {
+						t.Fatalf("%s must read a projection column, got %s", key, sqlshape.Text(source))
+					}
+					texts = append(texts, "coalesce(("+sqlshape.Text(source)+")::text, '')")
+				}
+				want := `AND ARRAY(SELECT ` + sqlshape.Text(querypage.FoldSQL(sqlshape.Literal("token"))) + ` FROM regexp_split_to_table(` +
+					strings.Join(texts, " || ' ' || ") + `, $3) AS token WHERE token <> '') @> ($2::text[] COLLATE "C")`
+				if !strings.Contains(compact(page.sql), compact(want)) {
+					t.Fatalf("text predicate SQL lacks %q:\n%s", want, page.sql)
+				}
+				if tokens, _ := page.args[1].([]string); !slices.Equal(tokens, []string{"alpha", "shell"}) {
+					t.Fatalf("the tokens must be bound once as the second parameter, got %#v", page.args)
+				}
+				if len(page.args) < 3 || page.args[2] != fieldnorm.TokenSeparatorPattern() {
+					t.Fatal("the separator must follow the tokens")
+				}
+			})
+		}
+	}
+	if declared != 6 {
+		t.Fatalf("expected six text predicates, got %d", declared)
+	}
+
+	// Notes keep the statement they had before the predicate was generalized:
+	// title, then body, each read as empty when null.
+	page := buildTestPage(t, "cartulary.view.notes.v1", viewschema.Filter{FieldKey: "note.full_text", Op: "full_text", Arg: map[string]any{"query": "alpha"}})
+	if want := "regexp_split_to_table(coalesce((p.title)::text, '') || ' ' || coalesce((p.body)::text, ''), $3)"; !strings.Contains(compact(page.sql), compact(want)) {
+		t.Fatalf("note text SQL lacks %q:\n%s", want, page.sql)
+	}
+	page = buildTestPage(t, hostsViewSchemaID, viewschema.Filter{FieldKey: "host.full_text", Op: "full_text", Arg: map[string]any{"query": "alpha"}})
+	if want := "p.fqdn"; !strings.Contains(compact(page.sql), compact(want)) {
+		t.Fatalf("host text SQL lacks %q:\n%s", want, page.sql)
+	}
+
+	for name, filter := range map[string]viewschema.Filter{
+		"another operator": {FieldKey: "note.full_text", Op: "eq", Arg: map[string]any{"query": "alpha"}},
+		"no tokens":        {FieldKey: "note.full_text", Op: "full_text", Arg: map[string]any{"query": " "}},
+	} {
+		t.Run("rejects "+name, func(t *testing.T) {
+			var builder sqlshape.Builder
+			args := []any{}
+			if err := appendFullTextFilter(&builder, &args, []sqlshape.Fragment{sqlshape.Literal("p.title")}, filter); err == nil || len(args) != 0 {
+				t.Fatalf("a malformed text filter must fail before binding, got %v %#v", err, args)
+			}
+		})
+	}
+	t.Run("rejects an undeclared predicate", func(t *testing.T) {
+		if _, err := fullTextSourceExprs(taskRequestsViewSchemaID, "task.full_text", func(string) (sqlshape.Fragment, bool) { return sqlshape.Literal("p.title"), true }); err == nil {
+			t.Fatal("a text predicate without declared sources must fail")
+		}
+	})
+}
+
+// TestRecordIDFilterSQL checks the Core 01 REQ-01-720 predicate on every
+// surface that declares it: the identifiers are bound once as one array and
+// compared with the row's own record, so only the surface's active rows of
+// the addressed incident can match.
+func TestRecordIDFilterSQL(t *testing.T) {
+	const (
+		first  = "00000000-0000-4000-8000-000000000961"
+		second = "00000000-0000-4000-8000-000000000962"
+	)
+	compact := func(text string) string { return strings.Join(strings.Fields(text), "") }
+	declared := 0
+	for _, resource := range viewschema.ListPublicResources() {
+		for _, predicate := range resource.SyntheticFilterPredicates {
+			if !viewschema.IsRecordIDPredicate(predicate.FieldKey) {
+				continue
+			}
+			declared++
+			t.Run(predicate.FieldKey, func(t *testing.T) {
+				filter := viewschema.Filter{FieldKey: predicate.FieldKey, Op: "eq", Arg: map[string]any{"values": []any{first, second}}}
+				page := buildTestPage(t, resource.ViewSchemaID, filter)
+				want := "AND (" + sqlshape.Text(page.recordExpr) + ") = ANY($2::uuid[])"
+				if !strings.Contains(compact(page.sql), compact(want)) {
+					t.Fatalf("record-ID predicate SQL lacks %q:\n%s", want, page.sql)
+				}
+				if recordIDs, _ := page.args[1].([]string); !slices.Equal(recordIDs, []string{first, second}) {
+					t.Fatalf("the identifiers must be bound once as the second parameter, got %#v", page.args)
+				}
+				if !strings.Contains(compact(page.sql), compact("= $1 AND r.deleted_at IS NULL")) {
+					t.Fatalf("the statement must stay scoped to the incident's active rows:\n%s", page.sql)
+				}
+			})
+		}
+	}
+	if declared != 6 {
+		t.Fatalf("expected six record-ID predicates, got %d", declared)
+	}
+
+	for name, filter := range map[string]viewschema.Filter{
+		"another operator": {FieldKey: "note.record_id", Op: "contains_any", Arg: map[string]any{"values": []any{first}}},
+		"single value":     {FieldKey: "note.record_id", Op: "eq", Arg: map[string]any{"value": first}},
+		"empty set":        {FieldKey: "note.record_id", Op: "eq", Arg: map[string]any{"values": []any{}}},
+	} {
+		t.Run("rejects "+name, func(t *testing.T) {
+			var builder sqlshape.Builder
+			args := []any{}
+			if err := appendRecordIDFilter(&builder, &args, sqlshape.Literal("p.record_id"), filter); err == nil || len(args) != 0 {
+				t.Fatalf("a malformed record-ID filter must fail before binding, got %v %#v", err, args)
+			}
+		})
+	}
+}
+
+// testPage is one page statement and the mapping its surface reads fields
+// through.
+type testPage struct {
+	sql        string
+	args       []any
+	recordExpr sqlshape.Fragment
+	fieldExpr  func(string) (sqlshape.Fragment, bool)
+}
+
+// buildTestPage builds the first page of a surface under one filter: through
+// the Hosts or Identities builder, or through the surface's compiled plan.
+func buildTestPage(t *testing.T, viewSchemaID string, filter viewschema.Filter) testPage {
+	t.Helper()
+	incidentID := uuid.MustParse("00000000-0000-0000-0000-000000000960")
+	query := viewschema.QueryMeta{Sort: []viewschema.SortEntry{{FieldKey: "record_id", Direction: "asc"}}, Filters: []viewschema.Filter{filter}}
+	window := querypage.Window{Limit: 25}
+	var (
+		page testPage
+		text sqlshape.Fragment
+		err  error
+	)
+	switch viewSchemaID {
+	case hostsViewSchemaID:
+		text, page.args, err = buildHostQueryPageSQL(incidentID, query, window)
+		page.recordExpr, page.fieldExpr = sqlshape.Literal("p.record_id"), hostTextExpr
+	case identitiesViewSchemaID:
+		text, page.args, err = buildIdentityQueryPageSQL(incidentID, query, window)
+		page.recordExpr, page.fieldExpr = sqlshape.Literal("p.record_id"), identityTextExpr
+	default:
+		var plan *Surface
+		for _, group := range [][]Surface{TimelinePlans(), EvidencePlans(), AssessmentPlans(), TaskRequestPlans(), DecisionPlans(), ArtifactPlans(), IndicatorPlans(), PartyPlans()} {
+			for index := range group {
+				if group[index].ViewSchemaID == viewSchemaID {
+					plan = &group[index]
+				}
+			}
+		}
+		if plan == nil {
+			t.Fatalf("no query plan for %s", viewSchemaID)
+		}
+		compiled, compileErr := CompileSurface(*plan)
+		if compileErr != nil {
+			t.Fatalf("CompileSurface: %v", compileErr)
+		}
+		text, page.args, err = BuildQueryPageSQL(incidentID, compiled, query, window)
+		page.recordExpr = compiled.RecordExpr
+		page.fieldExpr = func(key string) (sqlshape.Fragment, bool) {
+			field, ok := compiled.Field(key)
+			return field.Expr, ok
+		}
+	}
+	if err != nil {
+		t.Fatalf("build %s page SQL: %v", viewSchemaID, err)
+	}
+	page.sql = sqlshape.Text(text)
+	return page
 }

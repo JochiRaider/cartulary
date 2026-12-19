@@ -137,6 +137,15 @@
       "rationale": "Owner-provided independent pack fixtures and staged HTTP import helpers for caller-owned test runtimes; production uses exact-set consumer and transactional assignment ports."
     },
     {
+      "path": "internal/modules/reportcomposition/testsupport",
+      "owner": "reportcomposition",
+      "posture": "owner_local",
+      "runtime_scan": "excluded",
+      "support_scan": "included",
+      "service_starting": false,
+      "rationale": "Report Composition performance fixture deck construction through the create route's admission; no service-starting entrypoints."
+    },
+    {
       "path": "internal/modules/timeline/testsupport",
       "owner": "timeline",
       "posture": "owner_local",

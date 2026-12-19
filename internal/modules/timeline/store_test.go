@@ -192,7 +192,7 @@ func TestReviewedDemotionAndSupersedeTerminality_Unit(t *testing.T) {
 			{
 				FieldKey: "timeline.tags",
 				ActionPayload: &timeline.CollectionActionPayload{Actions: []timeline.CollectionAction{
-					{Op: "add_tag", RawText: "Needs Review", NormalizedText: "needs-review"},
+					{Op: "add_tag", RawText: "Needs Review", NormalizedText: "needs review"},
 				}},
 			},
 		},

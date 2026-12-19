@@ -12,8 +12,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 )
 
-// Called from the existing release and preview owner-routed integration paths.
-func assertPrivateRevealReadiness(t *testing.T, harness *appsupport.ServerHarness, id string, preview bool) {
+// Called from the existing release owner-routed integration path.
+func assertPrivateRevealReadiness(t *testing.T, harness *appsupport.ServerHarness, id string) {
 	t.Helper()
 	ctx := context.Background()
 	if err := reporting.ValidateRetainedSensitiveArtifacts(ctx, harness.Pool); err != nil {
@@ -21,10 +21,6 @@ func assertPrivateRevealReadiness(t *testing.T, harness *appsupport.ServerHarnes
 	}
 	selectSQL := `SELECT canonical_bytes,reveal_map_sha256 FROM reporting_release_reveal_maps WHERE release_id=$1`
 	updateSQL := `UPDATE reporting_release_reveal_maps SET canonical_bytes=$2,reveal_map_sha256=$3 WHERE release_id=$1`
-	if preview {
-		selectSQL = `SELECT canonical_bytes,reveal_map_sha256 FROM reporting_preview_reveal_maps WHERE preview_attempt_id=$1`
-		updateSQL = `UPDATE reporting_preview_reveal_maps SET canonical_bytes=$2,reveal_map_sha256=$3 WHERE preview_attempt_id=$1`
-	}
 	var original []byte
 	var digest string
 	if err := harness.DB.QueryRow(selectSQL, id).Scan(&original, &digest); err != nil {
@@ -56,11 +52,7 @@ func assertPrivateRevealReadiness(t *testing.T, harness *appsupport.ServerHarnes
 		}
 		switch mutation {
 		case "foreign identity":
-			field := "release_id"
-			if preview {
-				field = "preview_attempt_id"
-			}
-			model[field] = "69000000-0000-4000-8000-000000000001"
+			model["release_id"] = "69000000-0000-4000-8000-000000000001"
 		case "missing entries":
 			model["entries"] = []any{}
 		case "changed token":
@@ -90,7 +82,7 @@ func assertPrivateRevealReadiness(t *testing.T, harness *appsupport.ServerHarnes
 		restore()
 	}
 	// A recomputed private display digest must fail both the public subject
-	// binding and the independent frozen-input check for release and preview.
+	// binding and the independent frozen-input check for the release.
 	entry := unchanged["entries"].([]any)[0].(map[string]any)
 	// The recomputation must match the retained digest for the unchanged entry,
 	// so the substituted entry below is self-consistent and only the public
@@ -121,12 +113,7 @@ func assertPrivateRevealReadiness(t *testing.T, harness *appsupport.ServerHarnes
 		t.Fatal("recomputed private display digest escaped the independent public digest")
 	}
 	references := reportingReadinessReferences(t, harness)
-	if preview {
-		err = reporting.ValidateRetainedPreviews(ctx, harness.Jobs, harness.Pool, references)
-	} else {
-		err = reporting.ValidateRetainedReleases(ctx, harness.Jobs, harness.Pool, references)
-	}
-	if err == nil {
+	if err := reporting.ValidateRetainedReleases(ctx, harness.Jobs, harness.Pool, references); err == nil {
 		t.Fatal("recovery accepted invented private values with recomputed digests")
 	}
 	restore()

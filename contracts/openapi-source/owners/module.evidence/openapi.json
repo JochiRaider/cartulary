@@ -1631,6 +1631,18 @@
               "quarantined"
             ]
           },
+          "preview_kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              null,
+              "image_inline",
+              "pdf_inline",
+              "text_inline"
+            ]
+          },
           "preview_eligibility": {
             "$ref": "#/components/schemas/EvidencePreviewEligibility"
           }
@@ -1642,6 +1654,7 @@
           "lifecycle_state",
           "has_blob",
           "upload_state",
+          "preview_kind",
           "preview_eligibility"
         ]
       },

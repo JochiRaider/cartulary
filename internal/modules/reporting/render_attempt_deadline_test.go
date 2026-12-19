@@ -26,7 +26,7 @@ func TestReportingRenderDeadlineOwnsMaterializationAndPublication(t *testing.T) 
 		}
 	})
 
-	for _, kind := range []string{reportingJobKindReleaseCreate, reportingJobKindCompositionPreview} {
+	for _, kind := range []string{reportingJobKindReleaseCreate} {
 		t.Run(kind+"/renderer observes total attempt deadline", func(t *testing.T) {
 			manager := &fakeReportingJobManager{status: jobs.StatusRunning}
 			store := &fakeReportingJobStore{kind: kind, declaredLimits: map[string]json.RawMessage{"timeout.total_attempt": json.RawMessage(`1`)}}
@@ -45,7 +45,7 @@ func TestReportingRenderDeadlineOwnsMaterializationAndPublication(t *testing.T) 
 			if err := worker.Handle(context.Background(), jobs.Execution{}); err != nil {
 				t.Fatal(err)
 			}
-			if !rendered || manager.failed == nil || !manager.renderTimedOut || manager.failed.ErrorSummary.Retryable || manager.failed.ErrorSummary.Details["reason_code"] != "render_timeout" || store.completePreviewCalls != 0 || store.completeReleaseCalls != 0 {
+			if !rendered || manager.failed == nil || !manager.renderTimedOut || manager.failed.ErrorSummary.Retryable || manager.failed.ErrorSummary.Details["reason_code"] != "render_timeout" || store.completeReleaseCalls != 0 {
 				t.Fatal("render timeout published output or lost its terminal identity")
 			}
 		})
@@ -94,7 +94,7 @@ func TestReportingRenderDeadlineOwnsMaterializationAndPublication(t *testing.T) 
 						t.Fatal("proven-uncommitted deadline did not retain timeout", err)
 					}
 				}
-				if finalizer.successCalls != 1 || store.completeReleaseCalls != 0 || store.completePreviewCalls != 0 {
+				if finalizer.successCalls != 1 || store.completeReleaseCalls != 0 {
 					t.Fatal("publication was retried or output escaped the test transaction")
 				}
 			})

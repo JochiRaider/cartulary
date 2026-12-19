@@ -25,6 +25,17 @@ SELECT *
  WHERE release_id = $1
  FOR UPDATE;
 
+-- name: ListIncidentReportingReleases :many
+-- One page of an incident's releases, newest first: created_at descending,
+-- then release_id descending, after the cursor's last listed release.
+SELECT *
+  FROM reporting_releases
+ WHERE incident_id = sqlc.arg(incident_id)
+   AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+        OR (created_at, release_id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_release_id)::uuid))
+ ORDER BY created_at DESC, release_id DESC
+ LIMIT sqlc.arg(page_limit);
+
 -- name: GetReportingReleaseByCreateJob :one
 SELECT *
   FROM reporting_releases
@@ -35,8 +46,7 @@ INSERT INTO reporting_releases (
     release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state,
     snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256,
     template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256,
-    output_kind, output_options, graph_projection_refs, composition_id, composition_version,
-    composition_sha256, render_admitted_at,
+    output_kind, output_options, graph_projection_refs, render_admitted_at,
     output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json,
     create_job_id, recipient_partition_refs, approved_at, created_at, updated_at
 )
@@ -44,9 +54,9 @@ VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11,
     $12, $13, $14, $15, $16,
-    $17, $18, $19, $20, $21,
-    $22, $23, $24, $25, $26,
-    $27, $28, $29, $30, $31, $31
+    $17, $18, $19, $20,
+    $21, $22, $23, $24,
+    $25, $26, $27, $28, $28
 )
 RETURNING *;
 
@@ -55,8 +65,7 @@ INSERT INTO reporting_releases (
     release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state,
     snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256,
     template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256,
-    output_kind, output_options, graph_projection_refs, composition_id, composition_version,
-    composition_sha256, render_admitted_at,
+    output_kind, output_options, graph_projection_refs, render_admitted_at,
     output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json,
     create_job_id, render_failed_reason_code, recipient_partition_refs, created_at, updated_at
 )
@@ -64,9 +73,9 @@ VALUES (
     $1, $2, $3, $4, $5, $6, 'render_failed',
     $7, $8, $9, $10,
     $11, $12, $13, $14, $15,
-    $16, $17, $18, $19, $20,
-    $21, $22, NULL, NULL, NULL, NULL,
-    $23, $24, $25, $26, $26
+    $16, $17, $18, $19,
+    NULL, NULL, NULL, NULL,
+    $20, $21, $22, $23, $23
 )
 RETURNING *;
 
@@ -95,9 +104,9 @@ SELECT approval_role, actor_user_id
 -- name: InvalidateSupersededReportingReleases :exec
 UPDATE reporting_releases
    SET release_state = 'invalidated',
-       invalidated_at = COALESCE(invalidated_at, $15),
+       invalidated_at = COALESCE(invalidated_at, $12),
        invalidation_reason = COALESCE(invalidation_reason, 'superseded_by_new_render'),
-       updated_at = $15
+       updated_at = $12
  WHERE snapshot_id = $1
    AND output_kind = $2
    AND release_scope = $3
@@ -108,10 +117,7 @@ UPDATE reporting_releases
    AND recipient_partition_refs = $8
    AND output_options = $9
    AND graph_projection_refs = $10
-   AND composition_id IS NOT DISTINCT FROM $11
-   AND composition_version IS NOT DISTINCT FROM $12
-   AND composition_sha256 IS NOT DISTINCT FROM $13
-   AND release_id <> $14
+   AND release_id <> $11
    AND release_state IN ('pending_approval', 'approved', 'published');
 
 -- name: UpdateReportingReleaseState :one

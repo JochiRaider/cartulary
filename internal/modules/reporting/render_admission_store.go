@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,7 +23,7 @@ func readRetainedRenderTx(ctx context.Context, jobReader jobs.RetainedJobReader,
 	var digest, kind, profileSHA, templateSHA, graphSHA string
 	var incident, actor uuid.UUID
 	var at time.Time
-	err := tx.QueryRow(ctx, `SELECT request_json,render_admission_sha256,job_kind,incident_id,actor_user_id,created_at,admitted_profile_sha256,admitted_template_manifest_sha256,admitted_graph_sources_sha256 FROM reporting_job_payloads WHERE job_id=$1 AND job_kind IN ('release_create','composition_preview')`, jobID).Scan(&raw, &digest, &kind, &incident, &actor, &at, &profileSHA, &templateSHA, &graphSHA)
+	err := tx.QueryRow(ctx, `SELECT request_json,render_admission_sha256,job_kind,incident_id,actor_user_id,created_at,admitted_profile_sha256,admitted_template_manifest_sha256,admitted_graph_sources_sha256 FROM reporting_job_payloads WHERE job_id=$1 AND job_kind='release_create'`, jobID).Scan(&raw, &digest, &kind, &incident, &actor, &at, &profileSHA, &templateSHA, &graphSHA)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return renderAdmission{}, "", jobs.RetainedExtensionJob{}, retainedRenderInputMissing()
 	}
@@ -35,8 +34,7 @@ func readRetainedRenderTx(ctx context.Context, jobReader jobs.RetainedJobReader,
 	if err != nil {
 		return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 	}
-	if a.ProfileSHA256 != profileSHA || a.TemplateSHA256 != templateSHA || a.GraphSourcesSHA256 != graphSHA ||
-		(kind == "release_create") != (a.Identity.ReleaseID != nil) {
+	if a.ProfileSHA256 != profileSHA || a.TemplateSHA256 != templateSHA || a.GraphSourcesSHA256 != graphSHA || kind != "release_create" {
 		return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 	}
 	retained, err := jobReader.ReadRetainedExtensionJob(ctx, tx, jobID)
@@ -61,37 +59,6 @@ func readRetainedRenderTx(ctx context.Context, jobReader jobs.RetainedJobReader,
 		d.Derivation != a.DerivationVersion || d.CaptureSHA256 != a.SourceCaptureSHA256 || !sameReportingValue(d.ReferencePacks, a.ReferencePacks) {
 		return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 	}
-	if a.Identity.PreviewAttemptID != nil {
-		source, err := reportcomposition.PreviewSourceForRenderTx(ctx, tx, jobID)
-		if err != nil {
-			return a, "", jobs.RetainedExtensionJob{}, retainedCompositionInputError(err)
-		}
-		if source.PreviewAttemptID.String() != *a.Identity.PreviewAttemptID || source.RenderAttemptID != jobID ||
-			source.IncidentID != incident || source.CreatedByUserID != actor || !source.CreatedAt.Equal(at) ||
-			a.CompositionID == nil || source.CompositionID.String() != *a.CompositionID ||
-			source.SnapshotID != a.SnapshotID || source.DerivationVersion != a.DerivationVersion ||
-			source.TemplateID != a.TemplateContract.TemplateID || source.TemplateVersion != a.TemplateContract.TemplateVersion ||
-			source.RedactionProfileID != a.Profile.ProfileID || source.RedactionProfileVersion != a.Profile.Version ||
-			a.ExpectedProfileSHA256 == nil || source.RedactionProfileSHA256 != *a.ExpectedProfileSHA256 ||
-			source.OutputKind != a.OutputKind || source.RenderEnvironmentProfile != localRenderEnvironmentProfileID ||
-			!equalFrozenJSON(source.OutputOptions, a.OutputOptions) || !equalFrozenJSON(source.GraphProjectionRefs, a.GraphProjectionRefs) ||
-			!equalFrozenJSON(source.RecipientPartitionRefs, []byte(`[]`)) || !equalFrozenJSON(source.PreviewSourceJSON, a.CompositionJSON) ||
-			!equalOptionalString(source.CompositionSHA256, a.CompositionSHA256) {
-			return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
-		}
-	} else if a.CompositionID != nil {
-		compositionID, err := uuid.Parse(*a.CompositionID)
-		if err != nil {
-			return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
-		}
-		composition, err := reportcomposition.ResolveReleaseTupleTx(ctx, tx, incident, a.TemplateContract.TemplateID, a.TemplateContract.TemplateVersion, reportcomposition.ReleaseTuple{CompositionID: compositionID, CompositionVersion: derefString(a.CompositionVersion), CompositionSHA256: derefString(a.CompositionSHA256)})
-		if err != nil {
-			return a, "", jobs.RetainedExtensionJob{}, retainedCompositionInputError(err)
-		}
-		if !equalFrozenJSON(composition, a.CompositionJSON) {
-			return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
-		}
-	}
 	return a, digest, retained, nil
 }
 
@@ -110,12 +77,6 @@ func validateRenderJobAdmission(a renderAdmission, id uuid.UUID, retained jobs.R
 		return invalid
 	}
 	kind, route, scopeKey := ReleaseCreateJobKind, "releases.create", a.SnapshotID
-	if a.Identity.PreviewAttemptID != nil {
-		if a.CompositionID == nil {
-			return invalid
-		}
-		kind, route, scopeKey = CompositionPreviewJobKind, reportcomposition.PreviewRouteKey, *a.CompositionID
-	}
 	r := retained.Resource
 	if r.JobID != id.String() || retained.JobKind != kind || retained.HandlerName != JobWorkerKind || retained.OwnerProfileID != ProfileID ||
 		r.AuthPolicy != jobs.AuthPolicyIncidentMembership || r.Scope.Kind != jobs.ScopeKindIncident || r.Scope.IncidentID == nil || *r.Scope.IncidentID != incident ||
@@ -135,22 +96,4 @@ func validateRenderJobAdmission(a renderAdmission, id uuid.UUID, retained jobs.R
 		return invalid
 	}
 	return nil
-}
-
-func retainedCompositionInputError(err error) error {
-	if errors.Is(err, reportcomposition.ErrNotFound) {
-		return retainedRenderInputMissing()
-	}
-	var tuple *reportcomposition.ReleaseTupleError
-	if errors.As(err, &tuple) {
-		if tuple.Code == reportcomposition.CodeNotFound || tuple.Code == reportcomposition.CodeVersionNotFound {
-			return retainedRenderInputMissing()
-		}
-		return retainedRenderInputMismatch()
-	}
-	var source *reportcomposition.RenderSourceError
-	if errors.As(err, &source) {
-		return retainedRenderInputMismatch()
-	}
-	return err
 }

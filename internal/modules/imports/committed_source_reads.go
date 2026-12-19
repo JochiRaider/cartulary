@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"time"
 	"unicode/utf8"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
+	"github.com/JochiRaider/cartulary/internal/platform/chunkio"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 )
@@ -248,21 +248,26 @@ func OpenCommittedSourceTx(ctx context.Context, tx CommittedSourceRead, incident
 	if err != nil {
 		return CommittedSource{}, nil, err
 	}
-	return value, newCommittedBlobReader(ctx, tx, value.ContentSHA256, value.ByteSize), nil
+	return value, openCommittedBlob(ctx, tx, value.ContentSHA256, value.ByteSize), nil
 }
 
-func newCommittedBlobReader(ctx context.Context, tx CommittedSourceRead, digest string, size int64) *sourceReader {
-	reader := newSourceReader(ctx, nil, ImportSourceCapability{SourceStreamRef: digest, SourceContentSHA256: digest, SourceByteSize: size}, false)
-	reader.readChunk = func(offset, length int64) ([]byte, error) {
-		var data []byte
-		err := tx.QueryRow(ctx, committedBlobChunkQuery, digest, offset, length).Scan(&data)
-		return data, err
-	}
-	return reader
+// Read at most one row, including when probing for stray chunks after EOF.
+const committedBlobChunkQuery = `SELECT chunk_ordinal, source_bytes
+FROM import_committed_source_chunks WHERE content_sha256=$1 AND chunk_ordinal >= $2
+ORDER BY chunk_ordinal LIMIT 1`
+
+type committedChunks struct {
+	query  CommittedSourceRead
+	digest string
 }
 
-const committedBlobChunkQuery = `SELECT COALESCE((SELECT substring(source_bytes FROM (($2::bigint-1)%65536+1)::integer FOR $3)
-FROM import_committed_source_chunks WHERE content_sha256=$1 AND chunk_ordinal=($2::bigint-1)/65536),'\x'::bytea)`
+func (c committedChunks) Chunk(ctx context.Context, ordinal int64) ([]byte, bool, error) {
+	return chunkio.ScanChunk(c.query.QueryRow(ctx, committedBlobChunkQuery, c.digest, ordinal), ordinal)
+}
+
+func openCommittedBlob(ctx context.Context, query CommittedSourceRead, digest string, size int64) io.ReadCloser {
+	return chunkio.Open(ctx, committedChunks{query, digest}, size, digest)
+}
 
 func (s *service) handleGetCommittedSource(w http.ResponseWriter, r *http.Request) {
 	s.serveCommittedSource(w, r, false)
@@ -291,7 +296,16 @@ func (s *service) serveCommittedSource(w http.ResponseWriter, r *http.Request, c
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	if _, apiErr := s.requireIncidentRole(r.Context(), incidentID, principal.User.ID, admission.RolesEditorReviewerAdmin, importEditingRoles); apiErr != nil {
+	tx, err := s.store.db.BeginTx(r.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		writeAPIError(w, r, internalAPIError(err))
+		return
+	}
+	defer tx.Rollback(context.WithoutCancel(r.Context()))
+	grant, err := s.incidentAccess.CheckReadTx(r.Context(), tx, incidentID, principal.User.ID, admission.Requirement{
+		AllowedRoles: admission.RolesEditorReviewerAdmin, Lifecycle: admission.LifecycleAny,
+	})
+	if _, apiErr := importAdmissionResult(grant, err, importEditingRoles); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
@@ -301,13 +315,7 @@ func (s *service) serveCommittedSource(w http.ResponseWriter, r *http.Request, c
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	tx, err := s.store.db.BeginTx(r.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
-		return
-	}
-	defer tx.Rollback(context.WithoutCancel(r.Context()))
-	value, reader, err := OpenCommittedSourceTx(r.Context(), tx, incidentID, sourceID)
+	value, err := ReadCommittedSourceTx(r.Context(), tx, incidentID, sourceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeAPIError(w, r, httpapi.NotFound("committed_source_not_found"))
 		return
@@ -316,33 +324,34 @@ func (s *service) serveCommittedSource(w http.ResponseWriter, r *http.Request, c
 		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
-	defer reader.Close()
+	if !content {
+		actors, err := s.importedAttributions.ResolvePortableSourceActors(r.Context(), tx, incidentID, "import_committed_sources", "created_by_user_id", []string{sourceID.String()})
+		if err != nil {
+			writeAPIError(w, r, internalAPIError(err))
+			return
+		}
+		if actor, ok := actors[sourceID.String()]; ok {
+			value.CreatedByUserID, err = uuid.Parse(actor)
+			if err != nil {
+				writeAPIError(w, r, internalAPIError(err))
+				return
+			}
+		}
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		writeAPIError(w, r, internalAPIError(err))
+		return
+	}
 	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
 	if content {
-		w.Header().Set("Content-Type", value.SourceMediaType)
-		w.Header().Set("Content-Length", strconv.FormatInt(value.ByteSize, 10))
-		w.Header().Set("Content-Disposition", `attachment; filename="source.`+value.SourceFileKind+`"`)
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Cache-Control", "no-store")
-		if _, err := io.Copy(w, reader); err != nil {
-			panic(http.ErrAbortHandler)
-		}
+		httpapi.WriteAttachment(w, httpapi.Attachment{
+			MediaType: value.SourceMediaType, Filename: "source." + value.SourceFileKind, Size: value.ByteSize,
+			Body: openCommittedBlob(r.Context(), s.store.db, value.ContentSHA256, value.ByteSize),
+		})
 		return
-	}
-	actors, err := s.importedAttributions.ResolvePortableSourceActors(r.Context(), tx, incidentID, "import_committed_sources", "created_by_user_id", []string{sourceID.String()})
-	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
-		return
-	}
-	if actor, ok := actors[sourceID.String()]; ok {
-		value.CreatedByUserID, err = uuid.Parse(actor)
-		if err != nil {
-			writeAPIError(w, r, internalAPIError(err))
-			return
-		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, value)

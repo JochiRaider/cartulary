@@ -9,23 +9,16 @@ import (
 
 func assertPassingRenderSummary(t *testing.T) {
 	t.Helper()
-	for _, preview := range []bool{false, true} {
-		name := "release validation summary"
-		if preview {
-			name = "preview validation summary"
-		}
-		t.Run(name, func(t *testing.T) {
+	{
+		t.Run("release validation summary", func(t *testing.T) {
 			contract, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
 			identity := fixtureRenderIdentity()
-			if preview {
-				identity.PreviewAttemptID, identity.ReleaseID = identity.ReleaseID, nil
-			}
 			model := RedactedExportModel{ExportModel: ExportModel{RenderIdentity: identity, SchemaID: ExportModelSchemaID, SnapshotContent: SnapshotContent{SnapshotID: "40000000-0000-0000-0000-000000000002", DerivationVersion: DerivationVersion}}, Fields: []RedactedField{
 				{Path: "/incident/title", ContentClass: ContentClassCuratedNarrative, Value: "Synthetic summary"},
 				{Path: "/incident/status", ContentClass: ContentClassDerivedAnalytic, Value: "active"},
 			}}
 			bindFixtureRetainedSections(&model)
-			bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), nil, RedactionBundleArtifacts{})
+			bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, strings.Repeat("a", 64), ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), RedactionBundleArtifacts{})
 			if err != nil {
 				t.Fatal(err)
 			}

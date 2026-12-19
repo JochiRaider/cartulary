@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -218,6 +219,11 @@ INSERT INTO incidents (
 	}
 
 	privateRow := validPortableSavedViewRow(t)
+	privateRow["query_json"].(map[string]any)["filters"] = []any{map[string]any{
+		"field_key": "timeline.full_text", "op": "full_text", "arg": map[string]any{"query": "İstanbul ΐ"},
+	}, map[string]any{
+		"field_key": "timeline.tags", "op": "contains_all", "arg": map[string]any{"values": []any{"ß\u0301"}},
+	}}
 	privateRow["created_at"] = "2026-07-02T00:00:00.123456Z"
 	privateRow["updated_at"] = "2026-07-02T00:00:00.123456Z"
 	privateRow["layout_json"].(map[string]any)["frozen_through_field_key"] = "timeline.activity_synopsis_text"
@@ -326,6 +332,9 @@ SELECT saved_view_id, scope, owner_user_id
 		t.Fatalf("re-exported portable owners = %#v; want source/source/null", exportedRows)
 	}
 
+	if !reflect.DeepEqual(exportedRows[0]["query_json"], privateRow["query_json"]) {
+		t.Fatalf("changed query after import and export: %v", exportedRows[0]["query_json"])
+	}
 	if got := exportedRows[0]["layout_json"].(map[string]any)["frozen_through_field_key"]; got != "timeline.activity_synopsis_text" {
 		t.Fatalf("compatible restore/re-export lost frozen boundary: %v", got)
 	}

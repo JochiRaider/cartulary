@@ -69,16 +69,6 @@ func insertReleaseRevealMapTx(ctx context.Context, tx pgx.Tx, releaseID uuid.UUI
 	return err
 }
 
-func insertPreviewRevealMapTx(ctx context.Context, tx pgx.Tx, previewID uuid.UUID, rendered RenderedRelease, now time.Time) error {
-	if len(rendered.Redaction.RevealMapJSON) == 0 {
-		return nil
-	}
-	_, err := tx.Exec(ctx, `INSERT INTO reporting_preview_reveal_maps
-    (preview_attempt_id,reveal_map_sha256,canonical_bytes,created_at) VALUES ($1,$2,$3,$4)`,
-		previewID, rendered.Redaction.RevealMapSHA256, rendered.Redaction.RevealMapJSON, now.UTC())
-	return err
-}
-
 // One policy governs producer persistence, portable import/export and recovery.
 // A role is not permission to publish arbitrary paths or media. New producers
 // must admit their complete role/path/media contract here before publishing.
@@ -135,7 +125,7 @@ func validateShareableBundle(bundle RenderBundle) error {
 	primary := false
 	tokenCount := 0
 	for i, file := range bundle.Files {
-		if !shareableBundleMember(file.RenderBundleManifestFile) || file.Path <= previous || file.RenderBundleManifestFile != manifest.Files[i] || file.StorageKind != renderBundleStorageInline || file.SizeBytes != int64(len(file.Bytes)) || file.SHA256 != hashHex(file.Bytes) {
+		if !shareableBundleMember(file.RenderBundleManifestFile) || file.Path <= previous || file.RenderBundleManifestFile != manifest.Files[i] || file.SizeBytes != int64(len(file.Bytes)) || file.SHA256 != hashHex(file.Bytes) {
 			return invalid()
 		}
 		if file.Role == renderBundleRoleTokenManifest {

@@ -36,6 +36,7 @@ export function useRegisteredOverlayNavigation<Key extends string>({
   keyboardMode = "menu",
   onRequestClose,
   preferredReturnFocusRef,
+  reachUnavailableItems = false,
   reconcileItemKey,
   reconcileItems = false,
   restoreFocusOnSubjectChange = true,
@@ -52,6 +53,12 @@ export function useRegisteredOverlayNavigation<Key extends string>({
   readonly keyboardMode?: "form" | "menu";
   readonly onRequestClose: () => void;
   readonly preferredReturnFocusRef?: RefObject<HTMLElement | null> | undefined;
+  /**
+   * Arrow keys, Home and End also reach `aria-disabled` items, which stay
+   * focusable and are announced as unavailable; natively disabled items are
+   * always passed over.
+   */
+  readonly reachUnavailableItems?: boolean;
   /** A consumer may choose a semantic successor when its focused item retires. */
   readonly reconcileItemKey?:
     | ((
@@ -78,32 +85,31 @@ export function useRegisteredOverlayNavigation<Key extends string>({
   const previousSubjectKeyRef = useRef(subjectKey);
   const previousEligibleKeysRef = useRef<readonly Key[]>([]);
 
-  const eligibleKeys = useCallback(() => {
-    return itemKeys.filter((key) => {
-      const item = itemRefs.current.get(key);
-      return (
-        item?.isConnected === true &&
-        item.disabled !== true &&
-        item.getAttribute("aria-disabled") !== "true"
-      );
-    });
-  }, [itemKeys]);
+  const reachable = useCallback(
+    (item: OverlayItem | undefined): item is OverlayItem =>
+      item?.isConnected === true &&
+      item.disabled !== true &&
+      (reachUnavailableItems || item.getAttribute("aria-disabled") !== "true"),
+    [reachUnavailableItems],
+  );
 
-  const focusItem = useCallback((itemKey: Key) => {
-    const item = itemRefs.current.get(itemKey);
-    if (
-      item === undefined ||
-      !item.isConnected ||
-      item.disabled === true ||
-      item.getAttribute("aria-disabled") === "true"
-    ) {
-      return false;
-    }
-    setActiveKey(itemKey);
-    focusedItemRef.current = item;
-    item.focus({ preventScroll: true });
-    return true;
-  }, []);
+  const eligibleKeys = useCallback(() => {
+    return itemKeys.filter((key) => reachable(itemRefs.current.get(key)));
+  }, [itemKeys, reachable]);
+
+  const focusItem = useCallback(
+    (itemKey: Key) => {
+      const item = itemRefs.current.get(itemKey);
+      if (!reachable(item)) {
+        return false;
+      }
+      setActiveKey(itemKey);
+      focusedItemRef.current = item;
+      item.focus({ preventScroll: true });
+      return true;
+    },
+    [reachable],
+  );
 
   const restoreTriggerFocus = useCallback(() => {
     if (onRestoreFocus) {

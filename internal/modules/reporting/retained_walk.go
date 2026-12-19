@@ -15,10 +15,8 @@ type retainedWalk int
 
 const (
 	snapshotCreateJobs retainedWalk = iota
-	compositionPreviewJobs
 	releaseCreateJobs
 	retainedSnapshots
-	retainedPreviewOutputs
 	retainedReleaseBundles
 )
 
@@ -34,11 +32,6 @@ func keysetStatement(walk retainedWalk, after bool) string {
 			return `SELECT job_id FROM reporting_job_payloads WHERE job_kind='snapshot_create' AND job_id>$2 ORDER BY job_id LIMIT $1`
 		}
 		return `SELECT job_id FROM reporting_job_payloads WHERE job_kind='snapshot_create' ORDER BY job_id LIMIT $1`
-	case compositionPreviewJobs:
-		if after {
-			return `SELECT job_id FROM reporting_job_payloads WHERE job_kind='composition_preview' AND job_id>$2 ORDER BY job_id LIMIT $1`
-		}
-		return `SELECT job_id FROM reporting_job_payloads WHERE job_kind='composition_preview' ORDER BY job_id LIMIT $1`
 	case releaseCreateJobs:
 		if after {
 			return `SELECT job_id FROM reporting_job_payloads WHERE job_kind='release_create' AND job_id>$2 ORDER BY job_id LIMIT $1`
@@ -49,11 +42,6 @@ func keysetStatement(walk retainedWalk, after bool) string {
 			return `SELECT snapshot_id FROM reporting_snapshots WHERE snapshot_id>$2 ORDER BY snapshot_id LIMIT $1`
 		}
 		return `SELECT snapshot_id FROM reporting_snapshots ORDER BY snapshot_id LIMIT $1`
-	case retainedPreviewOutputs:
-		if after {
-			return `SELECT preview_attempt_id FROM reporting_composition_preview_outputs WHERE preview_attempt_id>$2 ORDER BY preview_attempt_id LIMIT $1`
-		}
-		return `SELECT preview_attempt_id FROM reporting_composition_preview_outputs ORDER BY preview_attempt_id LIMIT $1`
 	case retainedReleaseBundles:
 		if after {
 			return `SELECT release_id FROM reporting_render_bundles WHERE release_id>$2 ORDER BY release_id LIMIT $1`

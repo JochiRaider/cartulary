@@ -529,6 +529,11 @@ const value = {
       "summary": "The release render failed closed before producing a publishable artifact."
     },
     {
+      "code": "composition_export_failed",
+      "http_status": 409,
+      "summary": "A deck export Job failed and stored no PDF; it appears only as a common Job error summary."
+    },
+    {
       "code": "invalid_reference_pack_request",
       "http_status": 400,
       "summary": "The reference-pack request body or upload metadata failed route-owned validation."
@@ -641,17 +646,17 @@ const value = {
     {
       "code": "invalid_request",
       "http_status": 400,
-      "summary": "A report-composition request failed composition validation; error.details carries the composition validation code."
+      "summary": "A deck request failed deck validation; error.details.code carries the composition validation code."
     },
     {
       "code": "not_found",
       "http_status": 404,
-      "summary": "A report-composition route resource does not exist inside the route incident; error.details carries the composition validation code."
+      "summary": "A deck route resource does not exist inside the route incident; error.details.code carries the composition validation code."
     },
     {
       "code": "conflict",
       "http_status": 409,
-      "summary": "A report-composition request conflicts with the current draft version, a retired resource, or a release-bound version; error.details carries the composition validation code."
+      "summary": "A deck request conflicts with the current draft version, a retired deck, or a stored document that did not read back; error.details.code carries the composition validation code."
     }
   ],
   "lifecycle_guards": [
@@ -1984,6 +1989,51 @@ const value = {
       ]
     },
     {
+      "error_code": "composition_export_failed",
+      "reason_codes": [
+        {
+          "code": "diagram_unparsable",
+          "summary": "The diagram text does not parse."
+        },
+        {
+          "code": "diagram_layout_failed",
+          "summary": "The diagram could not be laid out."
+        },
+        {
+          "code": "diagram_type_unsupported",
+          "summary": "The diagram is not of a supported type."
+        },
+        {
+          "code": "diagram_construct_refused",
+          "summary": "The diagram text uses a refused construct; details carry the construct's name."
+        },
+        {
+          "code": "diagram_conversion_refused",
+          "summary": "The drawing has content outside the deck SVG list."
+        },
+        {
+          "code": "image_unavailable",
+          "summary": "An image's evidence file cannot be shown; details carry image_reason."
+        },
+        {
+          "code": "image_too_large",
+          "summary": "An image is larger than 10 MiB after crop and covers."
+        },
+        {
+          "code": "export_too_large",
+          "summary": "The page, PDF or image bounds would be exceeded."
+        },
+        {
+          "code": "access_lost",
+          "summary": "The requester no longer holds the route's role in the incident."
+        },
+        {
+          "code": "render_failed",
+          "summary": "The renderer failed for another reason."
+        }
+      ]
+    },
+    {
       "error_code": "release_state_conflict",
       "reason_codes": [
         {
@@ -2000,7 +2050,7 @@ const value = {
         },
         {
           "code": "already_invalidated",
-          "summary": "The release is already invalidated."
+          "summary": "The requested approve, publish or invalidate action, or a content read, targeted a release already in invalidated state."
         },
         {
           "code": "approval_not_available",
@@ -2008,7 +2058,11 @@ const value = {
         },
         {
           "code": "render_failed",
-          "summary": "The release render failed and cannot be published."
+          "summary": "The release render failed, so the release cannot be published or invalidated and has no file to read."
+        },
+        {
+          "code": "no_rendered_file",
+          "summary": "A content read targeted a release whose output options left out its rendered PDF or SVG, so it has no file to read."
         },
         {
           "code": "invalid_state",

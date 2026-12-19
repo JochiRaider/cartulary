@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// renderInput is the immutable input shared by release and preview rendering.
-// Public request/idempotency and durable lifecycle identities belong to their
-// respective admission codecs, not to the rendering interface.
+// renderInput is the immutable input of a release render. Public
+// request/idempotency and durable lifecycle identities belong to the
+// admission codec, not to the rendering interface.
 type renderInput struct {
 	preparation                  *renderPreparation
 	SourceFacts                  exportprovider.SourceFacts `json:"source_facts"`
@@ -34,10 +34,6 @@ type renderInput struct {
 	ReleaseScope                 string                     `json:"release_scope"`
 	RecipientPartitionRefs       []string                   `json:"recipient_partition_refs"`
 	GraphProjectionRefs          json.RawMessage            `json:"graph_projection_refs"`
-	CompositionJSON              json.RawMessage            `json:"composition_json,omitempty"`
-	CompositionID                *string                    `json:"composition_id"`
-	CompositionVersion           *string                    `json:"composition_version"`
-	CompositionSHA256            *string                    `json:"composition_sha256"`
 	RenderAdmittedAt             time.Time                  `json:"render_admitted_at"`
 	GraphSources                 frozenGraphSources         `json:"graph_sources"`
 }

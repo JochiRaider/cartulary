@@ -10,7 +10,6 @@ import (
 )
 
 func TestSlidevCanonicalSourceV2(t *testing.T) {
-	t.Run("manual and embedded diagrams", testManualDiagramLayout)
 	t.Run("template manifest and selection", testTemplateManifestContract)
 	t.Run("template section expansion", testTemplateSectionExpansion)
 	t.Run("template narrative slots", testTemplateNarrativeSlots)

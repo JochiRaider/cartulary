@@ -1,5 +1,5 @@
 ---
-version: 0.7.6
+version: 0.10.3
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -294,6 +294,38 @@ table, renumbers the other rows and limits the authentication row to the
 account-session pause, adopted on 2026-12-07 under the same ledger. It changes
 no token or fixture. The typed projection's `status_secondary_priority` gains
 `incident_authorization_uncertain` first in downstream implementation.
+Version 0.8.0 adds the Report builder extension workspace direction as §13.2,
+a presentation-builder paragraph to §4.1, report builder rows to §8.5 and
+§14.2, and report builder rows to §16.2 and §16.3, adopted by the maintainer's
+adoption of report builder unit SU-11, recorded in Appendix J. It changes no
+token, fixture, or machine projection.
+Version 0.8.1 rewords the §13.2 open-deck paragraph for a slide-centric
+layout, with the ribbon row in the header band, a slide list of thumbnails and
+a canvas that takes the remaining space, and lets menu controls carry the
+keyboard path of §13.2's drag actions, adopted by the maintainer's adoption of
+report builder unit SU-21, recorded in Appendix J. It changes no token,
+fixture, or machine projection.
+Version 0.9.0 adds drawing editing of flowcharts on the §13.2 canvas and the
+Incident panel, whose Screenshots view is the screenshot picker, with their
+keyboard paths, three §8.5 rows and three §14.2 rows, adopted by the
+maintainer's adoption of report builder unit SU-12, recorded in Appendix J.
+It changes no token, fixture, or machine projection.
+Version 0.10.0 adds the Report builder's Phase 8 tools to §13.2: steps,
+dimming, drafted maps from the Incident panel, changed-record markers with
+`Update` and `Keep mine`, highlights, arrows, labels and covers drawn on
+images, a withheld state for a replaced image file, and selection of
+several boxes in drawing editing. It also adds a §8.5 row wording and three
+§14.2 rows, adopted by the maintainer's adoption of report builder unit
+SU-23, recorded in Appendix J. It changes no token, fixture, or machine
+projection.
+Version 0.10.1 shows the Report builder's change offers with `Update` only
+where it changes a block, adopted by the maintainer's adoption of report
+builder unit SU-24, recorded in Appendix J. It changes no token, fixture, or
+machine projection.
+Version 0.10.3 adopts the FU-3 layout failure message.
+Version 0.10.2 carries Report builder wording from the Phase 9 review,
+adopted by the maintainer's adoption of report builder unit SU-25, recorded
+in Appendix J. It changes no token, fixture, or machine projection.
 Typed design projections and rendered/behavioral/accessibility evidence
 were pending downstream implementation at adoption; document adoption establishes
 no pass. Subsequent engineering implementation and routed evidence are recorded in
@@ -631,6 +663,8 @@ Design contract. The UI MUST preserve spreadsheet speed where it matters: direct
 Design contract. The UI MUST reject spreadsheet failure modes that damage incident work: row-position identity, silent overwrites, hidden relationship semantics, evidence paths as authority, unmanaged binary storage, and unversioned history.
 
 Non-goal. Cartulary is not a dashboard, ticket queue, CRM, SIEM, EDR, evidence vault, long-form report editor, or command-center visualization. Omission behavior: the shell MUST NOT adopt those products' information architecture as the default workbook model.
+
+Design contract. Cartulary has one presentation builder, the Report builder extension workspace of §13.2, where analysts build slide decks from incident material. It MUST NOT become the default workbook model or a long-form report editor.
 
 ### 4.2 Product goals and design consequences
 
@@ -1558,7 +1592,12 @@ a borrowed or detached editor is not an active editor. No event may cascade.
 | 7 | Timeline grid navigation owns focus and a completed multi-cell range exists | Collapse the range to the active cell and consume this action. |
 | 8 | Ordinary Details editor owns focus | Detach that editor without submitting or discarding; return focus to its field Edit action. |
 | 9 | Dock owns focus or its declared close action is admitted | Close the attached destination and return to eligible invoker or semantic fallback. |
-| 10 | No dismissible layer | No-op. |
+| 10 | Report builder presenting | Leave presenting and return focus to Present. |
+| 11 | Report builder move, resize, crop, connect, mark, cover, or insert gesture in progress, by pointer or keyboard | Cancel only that gesture and restore the previous geometry; nothing is inserted. |
+| 12 | Report builder in-place text, title, notes, or label editor owns focus | Leave the editor, keeping its text, and return focus to the edited block, title, notes region, box, group, or arrow. |
+| 13 | Report builder drawing editing owns focus | Leave drawing editing and return focus to the diagram block. |
+| 14 | Report builder drawer owns focus | Close the drawer and return focus to the control that opened it, or to the selected block when that control no longer exists. |
+| 15 | No dismissible layer | No-op. |
 
 Design contract. Focus restoration MUST use this fallback ladder when the invoking element no longer exists:
 
@@ -1933,6 +1972,11 @@ Design contract. Error presentation MUST be selected from a typed error code or 
 | `extension_unavailable` | Ordinary Base startup fallback. | Clear extension state; preserve Base state. | Run Base fallback. | Focus selected Base surface heading. | Assertive. |
 | `evidence_preview_blocked` | Inspector-local state. | Retain authorized metadata without preview bytes. | Download only when separately authorized. | Preserve focus. | Polite. |
 | `unknown_future_error` | Blocking, stale, or operation-local locus selected from typed operation family and authorized-materialization state. | Retain only data still verified as authorized; clear protected data when authorization is unknown. | No destructive action. | No automatic move. | Assertive. |
+
+Core restatement. A validated `503 service_unavailable` qualifies the affected
+operation's presentation as temporarily unavailable with a retry path.
+A refused retry leaves an earlier unconfirmed write unresolved. Owner is
+Core 03 REQ-03-086a and REQ-03-301, with Core 01 §3.3.6 and REQ-01-702.
 
 Core restatement. Uncertain incident authorization suspends the incident's protected work until one authoritative observation settles it, and restoration exposes retained work in place without moving focus. Owner: `03_workbook_interaction_collaboration_and_workflows.md` §4.4, REQ-03-100.
 
@@ -2649,6 +2693,58 @@ Design contract. Graph drawer focus return MUST resolve the selected semantic co
 
 Non-goal. This subsection does not define Network Flow route behavior, WebSocket payloads, table lifecycle, authorization, graph algorithms, fixture conformance, adoption status, storage behavior, or public wire shapes. Product conformance remains owned by Core owner documents and any adopted Network Flow owner document, not by design-direction evidence.
 
+### 13.2 Report builder extension workspace direction
+
+Design contract. This subsection applies only when an owner document exposes a claimed Snapshot and Reporting extension workspace named Report builder. It controls visual and interaction direction for that workspace and does not itself create, require, or claim the extension workspace.
+
+External dependency. Report Composition NLSpec 2.0.0 (`docs/report-composition-nlspec.md`) §§5 to 12 owns decks, the deck document, the slide kit, diagram drawing, image blocks, exports, saving, conflict merging, and the builder's conformance rules. Core 03 REQ-03-011A owns the `report_builder` workspace identity once the Snapshot and Reporting profile declares that workspace, and REQ-03-287a its place in the workbook. Core 04 §2 owns roles. Core 01 REQ-01-328a and §16 own Evidence metadata and preview handles.
+
+Design contract. Report builder MUST use the shared workbook shell, density rhythm, adjacent drawer pattern, typography, iconography, and color tokens defined by this document for every region outside the slide itself. Its entry appears under Extensions in More views (§7.2). The first screen MUST be the deck list or an open deck, not a landing page, marketing page, hero treatment, product-tour surface, or explanatory onboarding screen.
+
+Design contract. The deck list MUST be a dense list with one row per active deck showing its title and last change. Editors and above see Create, Open, Rename, Copy, and Retire; viewers see Open. Retire uses the destructive-confirmation dialog of §12.8. Create MUST offer three starting points in one flow: an empty deck, a starter deck, and a single starter slide, with the starters full map, key step with evidence, before and after, overlap, sequence, text, and blank. A starter inserts ordinary content; the builder MUST NOT label, badge, or otherwise mark content that came from a starter.
+
+Design contract. An open deck MUST use four regions: a header band; a slide list in presentation order; the slide canvas, with the slide's speaker notes below it; and an adjacent drawer for block controls, the diagram editor, the screenshot picker, and exports. The header band holds the deck title, the save state, Undo, Redo, Present, and Export PDF, and for editors one ribbon row of slide and canvas tools: adding a slide or a starter slide, the selected slide's actions, adding blocks, and the menus and height choices that are the canvas's keyboard path. The slide list MUST show each slide as a numbered thumbnail drawn by the owner's slide kit and MUST offer add, copy, delete, and reorder, in its own context menu or the ribbon. The canvas MUST take every part of the open deck that the other regions do not use, and the speaker notes MUST stay compact until they are edited, so the slide is shown as large as the window allows. Undo and redo are local to the browser and MUST cover at least the last 100 changes.
+
+Design contract. The canvas MUST show the slide drawn by the owner's slide kit at the slide's own proportions, scaled to fit the region, so the builder shows what the export prints. The slide's light theme and its colors `red`, `blue`, `navy`, `grey`, and `dashed` are deck content, not design tokens; tokens apply only around the slide. Rows, columns, widths, heights, and block order MUST be editable on the canvas, and a block MUST be movable to another column or row. Text blocks, slide titles, and speaker notes MUST be edited in place, with no edit dialog.
+
+Design contract. Every text color of the slide theme MUST have a contrast ratio of at least 4.5:1 against the slide background, and every mark color at least 3:1. The slide kit chooses the colors; this rule binds the choice. Content the analyst dims (Report Composition REQ-RC-107) is exempt from these ratios; content left undimmed keeps them.
+
+Design contract. A diagram block's Mermaid text MUST be editable in the drawer, and the drawing on the slide MUST update within 500 ms after typing pauses. When the text does not parse, the last good drawing stays on the slide and the error shows its line next to the text; saving continues. When text parses but layout fails, the drawer MUST say `Diagram not drawn. The diagram could not be laid out.` and leave drawing editing. When the owner's small-text condition holds, the drawer MUST show a local message styled with `{colors.semantic-caution}` that offers to split the slide; the message MUST NOT block saving, presenting, or export. Apart from that message, the reasons a diagram or image is not drawn or shown, and the changed-record markers described below, the builder MUST NOT warn about, refuse, or mark deck content.
+
+Design contract. A flowchart MUST also be editable as a drawing on the canvas. Choosing a selected flowchart block again, or Edit drawing, starts drawing editing for that block: each box, group, and arrow becomes a focusable control placed over the drawn diagram, and the ribbon shows the drawing tools: add box, add group, connect, label, shape, color, line, step, dim, delete, and Arrange automatically. Clicking a box, group, or arrow selects it; Shift with a click, or Space on the focused part, adds it to the selection or takes it out, and selecting an arrow also selects its two ends. Connect and the Incident panel's arrow insertion use the first two selected boxes, in the order selected. Dragging a box moves it; dragging from a box's connector to another box adds an arrow between them. While a drag runs, an outline follows the pointer, and the drawing is redrawn when the drag ends. Double-click, Enter, or F2 edits the label of the focused box, group, or arrow in place. The line tool sets an arrow's line and which of its ends have arrowheads: the end, the start, both, or neither. Arrange automatically removes every hand placement of the block. Each action is one change for Undo, and the Mermaid text in the drawer follows it. A flowchart the editor cannot read in full, and every other diagram type, is edited as text only and drawing editing is unavailable; for a flowchart the drawer names the first line the editor cannot read.
+
+Design contract. The ribbon's Step menu sets the step from which the selected block, the selected image mark, or, in drawing editing, the selected boxes and arrows appear: `Always shown`, or a step from 1 to one past the slide's last step, at most 20. The ribbon's step control shows the slide at any of its steps as presenting shows it. While a slide is edited, a small step number beside each block, box, arrow, and mark that has a step identifies it; the number is a builder control, not slide content, and is not drawn in the slide list's thumbnails, in presenting, or in an export.
+
+Design contract. Copy slide and dim the rest, in the ribbon's slide actions and the slide list's context menu, inserts a copy of the selected slide after it in which every block except the selected one is dimmed and, when the selected block is a flowchart in drawing editing, every box of it outside the selection is dimmed too. The original slide is unchanged. The ribbon's Dim action turns dimming on or off for the selected block or, in drawing editing, for the selected boxes. Dimmed content is drawn faded by the owner's slide kit and stays editable.
+
+Design contract. The drawer MUST offer an Incident panel that finds the incident's events, hosts, accounts, findings, notes, and screenshots by search, one kind at a time. Each result is a compact row with the record's main text and, for an event, its time. A result can be dragged onto the canvas, or chosen and inserted from the keyboard through a menu of the insertions the current selection allows: text in the selected column, a box in the flowchart being drawn, an arrow from the focused box, or, for a screenshot, an image. A drop on the canvas offers the same menu at the drop point, with the insertion for that spot first. An event inserted on a flowchart box can become an arrow from that box to another box, labelled with the next number after the flowchart's numbered arrows or with the event's text; with two boxes selected, the arrow runs from the first to the second. Inserted content is ordinary deck content; the builder MUST NOT label, badge, or otherwise mark content that came from the incident. Findings appear only when the incident offers the findings surface. In the Events view each result also has a checkbox, the view offers `Select all shown`, and `Draft map` inserts after the selected slide a new slide holding a map of the selected events, drawn under the owner's drafting rules (Report Composition REQ-RC-143), with the events' key beside it, and selects that slide. At most 50 events can be selected; a further checkbox stays listed and is announced as unavailable. The drafted slide is ordinary deck content.
+
+Design contract. The panel's Screenshots view is the screenshot picker. It MUST list the incident's evidence whose `preview_kind` is `image_inline`, each with its title and a small preview that is requested only when the item scrolls into view. When the slide holds content that came from events, the screenshots attached to those events MUST be listed first, under a heading that says so. An item whose `preview_eligibility` is not eligible shows Evidence's reason in place of the preview and MUST NOT be insertable. Evidence with any other preview kind is hidden by default. The picker MAY offer a control that shows the hidden evidence; shown items are not insertable. Omission behavior: without that control, the hidden evidence stays out of the picker.
+
+Design contract. An image block MUST load its file through an Evidence preview handle and show it with the crop and covers applied to the pixels; covered pixels are opaque black, and marks are drawn over the result. The crop MUST be adjustable on the canvas and from the block controls. With an image block selected, the ribbon offers Highlight, Arrow, Label, and Cover: dragging across the image draws a highlight box, an arrow, a label, or a cover, and choosing one from the keyboard adds it, focused, in the middle of the image. Each mark and cover is then a focusable control that moves and resizes by drag or by keyboard and is removed with Delete; a label's words are edited in place, and the Color menu sets a mark's color. A new cover is drawn as removed pixels at once, never as a box over the original. An image block whose file Evidence does not preview MUST be drawn as a withheld placeholder of the block's size that shows Evidence's reason; the builder MUST NOT show that file by another path. An image block whose file was replaced after its crop, covers, and marks were set MUST be drawn as a withheld placeholder that says so and offers `Use the new file`, which shows the new file under the same crop, covers, and marks for the analyst to check.
+
+Design contract. When a deck opens, a block holding text copied from a record that has changed since the text was copied, updated, or kept carries a small marker at its corner, and its slide carries one beside its thumbnail in the slide list; both use the stale styling of the semantic-state paragraph below, with a non-color cue and the accessible name `Changed in the incident`. Selecting the block shows `Changed in the incident` in the ribbon, a menu that names each changed record with its current text and offers `Keep mine`, and `Update` where the record's text now has a place in the block; activating the marker opens the same menu. Nothing on the slide changes until the analyst chooses. The markers are builder controls, not slide content, and are not drawn in thumbnails, in presenting, or in an export.
+
+Design contract. The header band MUST show the save state at all times with the §10.1 labels: `Syncing` while a save waits or is in flight, including unsaved changes kept across a lost connection or a reload; `Conflict` while a slide changed on both sides awaits the analyst's choice; `Saved` otherwise. In a conflict, the canvas MUST show both versions of each such slide side by side at the same scale, with one action to keep each.
+
+Design contract. Export PDF MUST open a compact nonmodal panel in the drawer that offers one page per slide, the default, or one page per step, then shows progress in slides drawn with Cancel. On success the panel shows `Open` and `Download`; on failure it names the slide number, the slide title, and the owner's reason. The panel MUST list the deck's past exports, newest first, each with its time, its page choice, `Open`, and `Download`. The canvas, slide list, and save state stay usable while an export runs.
+
+Design contract. Present MUST show the deck full screen from the selected slide, one slide at a time with its steps in order, drawn by the slide kit. Right Arrow, Space, and Page Down advance one step; Left Arrow and Page Up go back one step; Escape leaves presenting and returns focus to Present. Speaker notes are not shown while presenting.
+
+Design contract. Every drag action MUST have a keyboard path through focusable controls that makes the same change: reordering slides, moving a block to another column or row, changing column widths and row heights, adjusting the crop, moving a box in a drawing, connecting two boxes, inserting a record from the Incident panel, selecting several boxes in a drawing, and drawing, moving, and resizing a mark or cover on an image. With a mark or cover focused, an arrow key moves it one step, Shift with an arrow key moves it further, and Alt with an arrow key resizes it. In drawing editing, Tab and Shift+Tab move between boxes, groups, and arrows; an arrow key moves the focused box one step and Shift with an arrow key moves it further; and Connect lists the other boxes. Menu controls count as focusable controls: a menu opens from its button with Enter, Space, or Down Arrow, moves with the arrow keys, and closes with Escape, returning focus to its button. An action that cannot apply at the moment stays listed and is announced as unavailable.
+
+Design contract. A viewer opens decks, presents, and opens or downloads past exports. Create, Rename, Copy, Retire, slide and block controls, the drawer editors, Undo, Redo, and Export PDF are absent for a viewer, and the canvas and notes are read-only.
+
+Design contract. With no decks, the deck list MUST be an operational empty state inside the workspace shell. When owner behavior permits creation, Create is the primary action; for a viewer the empty state is a compact status region with no create action. Loading, unavailable, and permission states follow §12.8.
+
+Design contract. When owner behavior supplies `sheet_ref.kind='extension_workspace'` for `report_builder`, design state, active-surface indication, focus anchoring, visual fixture selectors, and accessibility relationships MUST preserve that extension workspace identity. Decks, slides, and blocks are identified by `composition_id`, `slide_id`, and `block_id`; design state MUST NOT substitute a deck title, slide number, list position, block position, visible label, local component ID, CSS class, or route helper name as their identity.
+
+Design contract. Withheld, replaced-file, changed-record, stale, invalidated, unauthorized, conflicted, and failed-export states MUST use local workbook semantic-state styling from existing tokens such as `{colors.semantic-caution}`, `{colors.semantic-conflict}`, `{colors.ink-muted}`, and `{components.focus-ring.border}`. The builder MUST NOT introduce a builder-only color scale outside the slide, hidden instruction text, or label-only state that lacks a non-color cue.
+
+Design contract. Escape follows the Report builder rows of §8.5. Closing the drawer or leaving presenting returns focus to the control that opened it. Deleting a slide moves focus to the next slide in the list, or to the previous slide when the deleted slide was last. Save-state announcements use the existing save-state rows of §14.2; other announcements follow its Report builder rows, and authorization loss uses an assertive announcement under §12.8.
+
+Non-goal. This subsection does not define deck routes, the deck document, slide-kit drawing, diagram parsing or conversion, image handling, export behavior, WebSocket payloads, authorization, storage, the slide theme's colors, or public wire shapes, and adds no token or §15.2 fixture row. Product conformance remains owned by the Report Composition NLSpec and Core owner documents. Omission behavior: without a claimed Snapshot and Reporting profile and its `report_builder` workspace, no Report builder entry appears.
+
 ## 14. Accessibility contract
 
 ### 14.1 Accessibility conformance matrix
@@ -2715,6 +2811,22 @@ Design contract. Live-region behavior MUST use this matrix.
 | Find results settle | Polite, once for the latest settled input/snapshot. | Matching-cell count in loaded rows; no searched text. |
 | Find navigation completes or wraps | Polite, once per admitted movement. | Current ordinal/count and `Wrapped to beginning` or `Wrapped to end` when applicable. |
 | Find awaits editor acceptance or loses its target | Polite, once per transition. | Waiting for the edit to save, or matching cell no longer available. |
+| Report builder slide or block move completes | Polite, once per completed move. | The new position, such as `Slide 3 of 8` or the block's row and column; no deck text. |
+| Report builder drawing change completes | Polite, once per completed move, connection, insertion, or deletion. | What changed, such as `Box moved`, `Arrow added`, or `Box deleted`; no deck text. |
+| Report builder Incident panel results settle | Polite, once for the latest settled search. | The number of results and their kind; no searched text. |
+| Report builder map drafted | Polite, once per draft. | `Map drafted` with the number of events, boxes, and lines; no deck or record text. |
+| Report builder changed records found when a deck opens | Polite, once per opening. | The number of slides with changed records; no record text. |
+| Report builder update or keep completes | Polite, once per choice. | `Updated` or `Kept`; no record text. |
+| Report builder drawing editing unavailable | No live announcement. | The drawer's text names the first line the editor cannot read. |
+| Report builder diagram text stops parsing | Polite, once per new error, not per keystroke. | `Diagram not drawn` and the error's line number. |
+| Report builder diagram layout fails | Polite, once per new fault. | `Diagram not drawn. The diagram could not be laid out.` |
+| Report builder small-text warning appears | Polite, once until the condition clears. | The small-text warning and the name of the split action. |
+| Report builder export starts | Polite. | `Export started`. |
+| Report builder export progress | No live announcement for each slide drawn. | The progress control exposes slides drawn and the total. |
+| Report builder export completes | Polite. | `Export ready`, with `Open` and `Download` available. |
+| Report builder export fails | Polite. | Slide number, slide title and the owner's reason. |
+| Report builder presenting moves to another slide | Polite, once per slide change; steps within a slide do not announce. | `Slide <n> of <total>`. |
+| Report builder image withheld | No live announcement. | The placeholder's accessible text carries Evidence's reason. |
 
 ### 14.3 Contrast pair matrix
 
@@ -2916,11 +3028,12 @@ Non-goal. The items in this table are intentionally outside this revision. Omiss
 
 | Item | Current behavior | Omission semantics |
 | --- | --- | --- |
-| Light theme | Not supported. | No theme switcher entry; omission is conformant. |
+| Light theme | Not supported. | No theme switcher entry; omission is conformant. The light slide theme inside the Report builder canvas (§13.2) is deck content drawn by the slide kit, not an application theme. |
 | Dedicated high-contrast theme | Not supported as a separate theme. | Omission is conformant; required `dark_graphite` accessibility criteria still apply. |
 | Account profile fields beyond display name | Not supported. | No editable email/login identifier, locale, time-zone, notification, theme, global default incident, global `home_sheet_ref`, custom density, or row-height controls. |
 | Mobile/touch-specific design | Not supported. | Below-minimum inline-size behavior follows §7.4 and does not claim design conformance. |
-| Report/export artifact design and full builder | Not owned by this design contract. | The limited job-control companion in §16.5 does not define rendered artifact design or a report builder. |
+| Generated report artifact design | Not owned by this design contract. | The limited job-control companion in §16.5 does not define rendered artifact design. The Report builder workspace is §13.2; its exported PDF is drawn by the owner's slide kit, not by this contract. |
+| Long-form report editor | Not supported. | The Report builder (§13.2) edits slide decks only; no written-document, page-flow, or word-processor editor appears. |
 | External visual reference board | Non-authoritative. | Inspiration only; it cannot override token, state, or surface contracts. |
 | All-surfaces-as-primary-tabs shell | Rejected for this revision. | Required system views remain in footer `More views`; built-in footer tabs remain primary at base viewport. |
 | Command-palette-only system-view access | Rejected for this revision. | Required system views MUST be reachable from the shell. |
@@ -2936,7 +3049,8 @@ Non-goal. Future-profile candidates MUST NOT be claimed as current behavior from
 | Light theme | Complete token registry, contrast matrix, visual fixtures, switching persistence, and fallback behavior. |
 | Dedicated high-contrast theme | Complete token registry, forced-color behavior, assistive-technology fixture set, and contrast criteria. |
 | Mobile/touch profile | Breakpoints, gestures, target sizes, keyboard alternatives, inspector behavior, and fixtures. |
-| Full reporting and composition UI | External release review, approval artifacts, artifact browsing, builder and fixture rules beyond §16.5. |
+| Full reporting UI | External release review, approval artifacts, artifact browsing and fixture rules beyond §16.5. |
+| Report builder additions | Written documents, PowerPoint export, sharing outside the organization or deployment, several people typing in one slide at once, comments, custom themes, a speaker-notes window, and saved Network Flow graph insertion each need an adopted Report Composition revision, §13.2 direction, and fixtures first. |
 | Expanded icon package authority | Exact package, license posture, semantic icon ID registry, and fixture coverage. |
 
 ### 16.4 Blocking design decisions
@@ -3110,8 +3224,8 @@ are copyable output identity, never navigation invented from an artifact role.
 
 Validation covers current role/profile gating, drawer/session lifetime, exact
 request replay, canceled and failed jobs, keyboard access, ordinary grid editing
-while progress is visible, and the Core 04 timing predicate. Full builder, release
-approval and rendered-artifact design remain separate work.
+while progress is visible, and the Core 04 timing predicate. The deck builder is
+§13.2; release approval and rendered-artifact design remain separate work.
 
 The same drawer offers a read-only `Transferred report files` section to current
 editors, reviewers and admins. Loading is explicit. Show distinct loading, empty,

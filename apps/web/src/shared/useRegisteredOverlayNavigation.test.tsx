@@ -15,15 +15,20 @@ const formItemKeys = ["first", "second", "last"] as const;
 afterEach(cleanup);
 
 function OverlayHarness({
+  ariaDisabled = false,
   hideTrigger = false,
   keys = itemKeys,
+  reachUnavailableItems = false,
   restoreFocusOnSubjectChange = true,
   onRestoreFocus,
   reconcileItemKey,
   subjectKey,
 }: {
+  /** The "disabled" item is aria-disabled rather than natively disabled. */
+  readonly ariaDisabled?: boolean;
   readonly hideTrigger?: boolean;
   readonly keys?: readonly string[];
+  readonly reachUnavailableItems?: boolean;
   readonly restoreFocusOnSubjectChange?: boolean;
   readonly onRestoreFocus?: () => void;
   readonly reconcileItemKey?: (
@@ -46,6 +51,7 @@ function OverlayHarness({
     reconcileItemKey,
     subjectKey,
     restoreFocusOnSubjectChange,
+    reachUnavailableItems,
     triggerRef,
     ...(onRestoreFocus ? { onRestoreFocus } : {}),
   });
@@ -82,7 +88,10 @@ function OverlayHarness({
             <button
               key={key}
               ref={navigation.registerItem(key)}
-              disabled={key === "disabled"}
+              aria-disabled={
+                ariaDisabled && key === "disabled" ? true : undefined
+              }
+              disabled={!ariaDisabled && key === "disabled"}
               role="menuitem"
               tabIndex={navigation.tabIndexFor(key)}
               type="button"
@@ -426,6 +435,30 @@ describe("registered overlay navigation", () => {
     fireEvent.keyDown(first, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("reaches aria-disabled items by arrow keys only when asked, and never natively disabled ones", () => {
+    const opened = (props: {
+      readonly ariaDisabled?: boolean;
+      readonly reachUnavailableItems?: boolean;
+    }) => {
+      cleanup();
+      render(<OverlayHarness subjectKey="surface-a" {...props} />);
+      fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      const first = screen.getByRole("menuitem", { name: "first" });
+      fireEvent.keyDown(first, { key: "ArrowDown" });
+      return document.activeElement?.textContent;
+    };
+    expect(opened({ ariaDisabled: true })).toBe("last");
+    expect(opened({ reachUnavailableItems: true })).toBe("last");
+    expect(opened({ ariaDisabled: true, reachUnavailableItems: true })).toBe(
+      "disabled",
+    );
+    const unavailable = screen.getByRole("menuitem", { name: "disabled" });
+    fireEvent.keyDown(unavailable, { key: "ArrowDown" });
+    expect(document.activeElement?.textContent).toBe("last");
+    fireEvent.keyDown(document.activeElement as Element, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(unavailable);
   });
 
   it("closes without restoring when focus leaves the registered surface", () => {

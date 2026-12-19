@@ -726,7 +726,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 		"template_id":"cartulary.report.default",
 		"template_version":"1",
 		"redaction_profile_id":"cartulary.redaction.external",
-		"redaction_profile_version":"5",
+		"redaction_profile_version":"6",
 		"output_kind":"slidev",
 		"release_scope":"external_release",
 		"recipient_partition_refs":["party:b","party:a","party:b"]
@@ -751,7 +751,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 		"template_id":"cartulary.report.default",
 		"template_version":"1",
 		"redaction_profile_id":"cartulary.redaction.internal",
-		"redaction_profile_version":"5",
+		"redaction_profile_version":"6",
 		"output_kind":"slidev",
 		"output_options":{"source_only":true},
 		"graph_projection_refs":[{
@@ -764,10 +764,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 			"normalized_configuration_sha256":"` + graphSHA + `",
 			"normalized_source_sha256":"` + graphSHA + `",
 			"canonical_output_sha256":"` + graphSHA + `"
-		}],
-		"composition_id":"00000000-0000-0000-0000-000000000002",
-		"composition_version":"v2",
-		"composition_sha256":"` + strings.Repeat("b", 64) + `"
+		}]
 	}`))
 	if apiErr != nil {
 		t.Fatalf("valid release tuple should decode, got %v", apiErr)
@@ -779,24 +776,19 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 	if sourceOnlyOptions["source_only"] != true || sourceOnlyOptions["pdf"] != false || sourceOnlyOptions["rendered_diagrams"] != false {
 		t.Fatalf("source_only must force render output options false, got %#v", sourceOnlyOptions)
 	}
-	if withTuple.CompositionID == nil || withTuple.CompositionVersion == nil || withTuple.CompositionSHA256 == nil {
-		t.Fatalf("composition tuple not decoded: %#v", withTuple)
-	}
-	if withTuple.CompositionID.String() != "00000000-0000-0000-0000-000000000002" || *withTuple.CompositionVersion != "v2" || *withTuple.CompositionSHA256 != strings.Repeat("b", 64) {
-		t.Fatalf("composition tuple not decoded: %#v", withTuple)
-	}
-	_, partialComposition := DecodeCreateReleaseRequest(testMembers(`{
+	// Generated reports take no composition input (REQ-RPT-039b).
+	_, retiredComposition := DecodeCreateReleaseRequest(testMembers(`{
 		"snapshot_id":"00000000-0000-0000-0000-000000000001",
-		"client_txn_id":"txn-release-partial-composition",
+		"client_txn_id":"txn-release-retired-composition",
 		"template_id":"cartulary.report.default",
 		"template_version":"1",
 		"redaction_profile_id":"cartulary.redaction.internal",
-		"redaction_profile_version":"5",
+		"redaction_profile_version":"6",
 		"output_kind":"slidev",
 		"composition_id":"00000000-0000-0000-0000-000000000002"
 	}`))
-	if partialComposition == nil || partialComposition.Details["reason_code"] != "composition_tuple_incomplete" {
-		t.Fatalf("partial composition tuple must fail closed, got %#v", partialComposition)
+	if retiredComposition == nil || retiredComposition.Details["reason_code"] != "unknown_field" || retiredComposition.Details["field"] != "composition_id" {
+		t.Fatalf("a composition member must be refused as unknown, got %#v", retiredComposition)
 	}
 	_, sourceOnlyExternal := DecodeCreateReleaseRequest(testMembers(`{
 		"snapshot_id":"00000000-0000-0000-0000-000000000001",
@@ -804,7 +796,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 		"template_id":"cartulary.report.default",
 		"template_version":"1",
 		"redaction_profile_id":"cartulary.redaction.external",
-		"redaction_profile_version":"5",
+		"redaction_profile_version":"6",
 		"output_kind":"slidev",
 		"release_scope":"external_release",
 		"output_options":{"source_only":true}
@@ -818,7 +810,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 		"template_id":"cartulary.report.default",
 		"template_version":"1",
 		"redaction_profile_id":"cartulary.redaction.internal",
-		"redaction_profile_version":"5",
+		"redaction_profile_version":"6",
 		"output_kind":"slidev",
 		"graph_projection_refs":[
 			{"source_owner_id":"network_flow_activity","graph_view_id":"gv_a","projection_result_id":"gpres_` + graphSHA + `","source_snapshot_id":"s","projection_schema_id":"graph_projection.v2","projection_version":"v2","normalized_configuration_sha256":"` + graphSHA + `","normalized_source_sha256":"` + graphSHA + `","canonical_output_sha256":"` + graphSHA + `"},
@@ -834,7 +826,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 		"template_id":"cartulary.report.default",
 		"template_version":"1",
 		"redaction_profile_id":"cartulary.redaction.external",
-		"redaction_profile_version":"5",
+		"redaction_profile_version":"6",
 		"output_kind":"slidev",
 		"release_scope":"external_release",
 		"recipient_partition_refs":null
@@ -848,7 +840,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 		"template_id":"cartulary.report.default",
 		"template_version":"1",
 		"redaction_profile_id":"cartulary.redaction.internal",
-		"redaction_profile_version":"5",
+		"redaction_profile_version":"6",
 		"output_kind":"slidev",
 		"recipient_partition_refs":["party:a"]
 	}`))
@@ -1131,22 +1123,6 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 			want: "remote_asset_reference_invalid",
 		},
 		{
-			name: "recognized composition op cannot silently no-op",
-			request: func() CreateReleaseRequest {
-				req := baseRequest
-				req.CompositionJSON = json.RawMessage(`{
-					"schema_id":"cartulary.report_composition.v1",
-					"deck_ops":[{"op_id":"op-1","op_kind":"exclude_section","on_unresolved":"fail","payload":{"section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"missing","expansion_key":null}}}],
-					"diagram_decls":[],
-					"authored_texts":[]
-				}`)
-				return req
-			}(),
-			contract: contract,
-			model:    baseModel,
-			want:     "composition_anchor_unresolved",
-		},
-		{
 			name: "graph diagram declaration must bind tuple ref",
 			request: func() CreateReleaseRequest {
 				req := baseRequest
@@ -1155,15 +1131,9 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 				req.GraphProjectionRefs = json.RawMessage(`[
 					{"source_owner_id":"network_flow_activity","graph_view_id":"gv_bound","projection_result_id":"gpres_` + graphRenderSHA + `","source_snapshot_id":"snap","projection_schema_id":"graph_projection.v2","projection_version":"v2","normalized_configuration_sha256":"` + graphRenderSHA + `","normalized_source_sha256":"` + graphRenderSHA + `","canonical_output_sha256":"` + graphRenderSHA + `"}
 				]`)
-				req.CompositionJSON = json.RawMessage(`{
-					"schema_id":"cartulary.report_composition.v1",
-					"deck_ops":[],
-					"diagram_decls":[{"decl_id":"diag-1","replaces_decl_id":null,"label_overrides":[],"layout":null,"diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"gv_missing","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"all_with_bounds","vertex_refs":[],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"},"layout_mode":"auto"}],
-					"authored_texts":[]
-				}`)
 				return req
 			}(),
-			contract: contract,
+			contract: fixtureGraphTemplate(contract, "gv_missing"),
 			model:    baseModel,
 			want:     "graph_projection_not_bound",
 		},
@@ -1176,63 +1146,12 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 				req.GraphProjectionRefs = json.RawMessage(`[
 					{"source_owner_id":"network_flow_activity","graph_view_id":"gv_bound","projection_result_id":"gpres_` + graphRenderSHA + `","source_snapshot_id":"snap","projection_schema_id":"graph_projection.v2","projection_version":"v2","normalized_configuration_sha256":"` + graphRenderSHA + `","normalized_source_sha256":"` + graphRenderSHA + `","canonical_output_sha256":"` + graphRenderSHA + `"}
 				]`)
-				req.CompositionJSON = json.RawMessage(`{
-					"schema_id":"cartulary.report_composition.v1",
-					"deck_ops":[],
-					"diagram_decls":[{"decl_id":"diag-1","replaces_decl_id":null,"label_overrides":[],"layout":null,"diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"gv_bound","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"all_with_bounds","vertex_refs":[],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"},"layout_mode":"auto"}],
-					"authored_texts":[]
-				}`)
 				return req
 			}(),
-			contract:     contract,
+			contract:     fixtureGraphTemplate(contract, "gv_bound"),
 			model:        baseModel,
 			graphResults: []resolvedGraphResult{graphRenderResult},
 			want:         "",
-		},
-		{
-			name: "manual layout unsupported for mermaid",
-			request: func() CreateReleaseRequest {
-				req := baseRequest
-				req.OutputKind = OutputKindMermaid
-				req.OutputOptions = fixtureOutputOptions(OutputKindMermaid, req.ReleaseScope)
-				req.CompositionJSON = json.RawMessage(`{
-					"schema_id":"cartulary.report_composition.v1",
-					"deck_ops":[],
-					"diagram_decls":[{"decl_id":"diag-1","replaces_decl_id":null,"diagram_kind":"flowchart","diagram_source_kind":"timeline","source_graph_view_id":null,"selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"timeline_sequence","vertex_refs":[],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":["record-1"],"overflow_policy":"fail"},"label_overrides":[],"layout_mode":"manual","layout":{"schema_id":"composition_diagram_layout.v1","coordinate_space":{"unit":"css_px","origin":"top_left","width":400,"height":300},"node_positions":[],"edge_routes":[]}}],
-					"authored_texts":[]
-				}`)
-				return req
-			}(),
-			contract: contract,
-			model: fixtureWithFields(t, baseModel, ExportField{
-				Path: "/timeline/record-1", SourceFamily: "timeline_event", SourceRecordID: "record-1", SourceRecordType: "timeline_event",
-				ContentClass: ContentClassDerivedAnalytic, Value: map[string]any{"capture_state": "reviewed", "value": "observed"},
-			}),
-			want: "manual_layout_not_supported_for_output_kind",
-		},
-		{
-			// REQ-RC-063: a composition label override must satisfy Reporting's
-			// label rule, so the composition fails before Mermaid serialization.
-			// Source-derived labels reach the Mermaid stage (mermaid_source_test.go).
-			name: "composition label overrides reject raw angle brackets",
-			request: func() CreateReleaseRequest {
-				req := baseRequest
-				req.OutputKind = OutputKindMermaid
-				req.OutputOptions = fixtureOutputOptions(OutputKindMermaid, req.ReleaseScope)
-				req.CompositionJSON = json.RawMessage(`{"schema_id":"cartulary.report_composition.v1","deck_ops":[],"authored_texts":[],"diagram_decls":[{"decl_id":"timeline","replaces_decl_id":null,"diagram_kind":"flowchart","diagram_source_kind":"timeline","source_graph_view_id":null,"selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"timeline_sequence","vertex_refs":[],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":["unsafe-event"],"overflow_policy":"fail"},"layout_mode":"auto","layout":null,"label_overrides":[{"target":{"target_kind":"vertex","ref":"unsafe-event"},"label":"<bad>"}]}]}`)
-				return req
-			}(),
-			contract: contract,
-			model: func() ExportModel {
-				model := baseModel
-				model = fixtureWithFields(t, model, ExportField{
-					Path: "/timeline/unsafe-event", SourceFamily: "timeline_event", SourceRecordID: "unsafe-event", SourceRecordType: "timeline_event",
-					ContentClass: ContentClassDerivedAnalytic,
-					Value:        map[string]any{"capture_state": "rough", "value": "observed"},
-				})
-				return model
-			}(),
-			want: "diagram_label_override_invalid",
 		},
 	}
 	for _, tc := range reasonCases {
@@ -1240,9 +1159,6 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 			source, err := canonicalJSON(tc.model)
 			if err != nil {
 				t.Fatalf("source json: %v", err)
-			}
-			if len(tc.request.CompositionJSON) > 0 {
-				tc.request.CompositionJSON = sealedReportingCompositionFixture(t, tc.request.CompositionJSON, tc.model.IncidentID, tc.contract)
 			}
 			_, reasonCode, err := fixtureRenderer().Render(context.Background(), renderCandidateFixture(tc.request, tc.contract, tc.model, reportingObjectDigest(ExportModelSchemaID, source), tc.graphResults...))
 			if tc.want == "" {
@@ -1307,7 +1223,7 @@ func TestRenderBundleManifestBindsOutputHash(t *testing.T) {
 	bindFixtureRetainedSections(&model)
 	redactionManifestSHA256 := strings.Repeat("a", 64)
 	bindFixtureRetainedSections(&model)
-	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, RedactionProfileView{}, redactionManifestSHA256, ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), nil, RedactionBundleArtifacts{})
+	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, redactionManifestSHA256, ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), RedactionBundleArtifacts{})
 	if err != nil {
 		t.Fatalf("build render bundle: %v", err)
 	}
@@ -1351,7 +1267,7 @@ func TestRenderBundleExternalReleaseRecordsDeterminismDigest(t *testing.T) {
 		},
 	}
 	bindFixtureRetainedSections(&model)
-	first, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeExternal, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeExternal), nil, RedactionBundleArtifacts{})
+	first, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, strings.Repeat("a", 64), ReleaseScopeExternal, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeExternal), RedactionBundleArtifacts{})
 	if err != nil {
 		t.Fatalf("build external render bundle: %v", err)
 	}
@@ -1368,7 +1284,7 @@ func TestRenderBundleExternalReleaseRecordsDeterminismDigest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}}}
-	second, err := renderer.fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeExternal, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeExternal), nil, RedactionBundleArtifacts{})
+	second, err := renderer.fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, strings.Repeat("a", 64), ReleaseScopeExternal, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeExternal), RedactionBundleArtifacts{})
 	if err != nil {
 		t.Fatalf("build external render bundle again: %v", err)
 	}
@@ -1397,7 +1313,7 @@ func TestRenderBundleSeparatesSensitiveRedactionArtifacts(t *testing.T) {
 		},
 	}
 	bindFixtureRetainedSections(&model)
-	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), nil, RedactionBundleArtifacts{
+	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, strings.Repeat("a", 64), ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), RedactionBundleArtifacts{
 		RedactionManifestJSON: []byte(`{"schema_id":"` + RedactionManifestSchemaID + `"}`),
 		ProfileViewJSON:       []byte(`{"schema_id":"` + RedactionProfileViewSchemaID + `"}`),
 		TokenManifestJSON:     []byte(`{"schema_id":"` + RedactionTokenManifestSchemaID + `"}`),
@@ -1455,12 +1371,12 @@ func TestRenderBundleMermaidPipelineEmitsSourceSVGAndDeterministicManifest(t *te
 	bindFixtureRetainedSections(&model)
 	model.IncidentID = "incident"
 	model.TimelineEvents = fixtureRetainedTimelineEvents()
-	composition := fixtureTimelineComposition(t, contract, model.IncidentID, "flowchart", []string{"event-late", "event-early"})
-	first, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindMermaid, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeInternalReview, fixtureOutputOptions(OutputKindMermaid, ReleaseScopeInternalReview), composition, RedactionBundleArtifacts{})
+	contract = fixtureTimelineTemplate(contract, "flowchart", []string{"event-late", "event-early"})
+	first, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindMermaid, model, strings.Repeat("a", 64), ReleaseScopeInternalReview, fixtureOutputOptions(OutputKindMermaid, ReleaseScopeInternalReview), RedactionBundleArtifacts{})
 	if err != nil {
 		t.Fatalf("render mermaid bundle: %v", err)
 	}
-	second, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindMermaid, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeInternalReview, fixtureOutputOptions(OutputKindMermaid, ReleaseScopeInternalReview), composition, RedactionBundleArtifacts{})
+	second, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindMermaid, model, strings.Repeat("a", 64), ReleaseScopeInternalReview, fixtureOutputOptions(OutputKindMermaid, ReleaseScopeInternalReview), RedactionBundleArtifacts{})
 	if err != nil {
 		t.Fatalf("render mermaid bundle again: %v", err)
 	}
@@ -1500,10 +1416,10 @@ func TestRenderBundlePreservesInertSourceLabelText(t *testing.T) {
 	bindFixtureRetainedSections(&model)
 	model.IncidentID = "incident"
 	model.TimelineEvents = fixtureRetainedTimelineEvents()
-	composition := fixtureTimelineComposition(t, contract, model.IncidentID, "flowchart", []string{"event-late", "event-early"})
+	contract = fixtureTimelineTemplate(contract, "flowchart", []string{"event-late", "event-early"})
 	label := "Inert url(evil)"
 	model.TimelineEvents[0].DisplayTimes.PrimaryDisplay = &label
-	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindMermaid, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeInternalReview, fixtureOutputOptions(OutputKindMermaid, ReleaseScopeInternalReview), composition, RedactionBundleArtifacts{})
+	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindMermaid, model, strings.Repeat("a", 64), ReleaseScopeInternalReview, fixtureOutputOptions(OutputKindMermaid, ReleaseScopeInternalReview), RedactionBundleArtifacts{})
 	if err != nil {
 		t.Fatalf("inert source label text must remain displayable: %v", err)
 	}
@@ -1519,7 +1435,7 @@ func TestRenderBundlePreservesInertSourceLabelText(t *testing.T) {
 	if !found {
 		t.Fatal("redacted inert value was lost from the rendered diagram")
 	}
-	deck, err := fixtureDerivedDeck(contract, model, renderOutputOptions{}, nil)
+	deck, err := fixtureDerivedDeck(contract, model, renderOutputOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1544,5 +1460,17 @@ func mustTestUUID(value string) uuid.UUID {
 // selector deliberately produces an invalid frozen input for the denial case.
 func renderCandidateFixture(request CreateReleaseRequest, contract TemplateContract, model ExportModel, digest string, graphs ...resolvedGraphResult) renderInput {
 	profile, profileSHA, _ := ResolveRedactionProfile(request.RedactionProfileID, request.RedactionProfileVersion, request.RecipientPartitionRefs, model.SnapshotContent)
-	return renderInput{SnapshotID: model.SnapshotID, IncidentID: model.IncidentID, TemplateID: contract.TemplateID, TemplateVersion: contract.TemplateVersion, SourceFacts: fixtureSourceFactsForContent(model.SnapshotContent), SourceFactsSHA256: fixtureSourceFactsDigest(model.SnapshotContent), ReleaseScope: request.ReleaseScope, RecipientPartitionRefs: request.RecipientPartitionRefs, OutputKind: request.OutputKind, OutputOptions: request.OutputOptions, GraphProjectionRefs: request.GraphProjectionRefs, CompositionJSON: request.CompositionJSON, TemplateContract: contract, ExportModel: model, ExportModelSHA256: digest, RedactionProfileID: request.RedactionProfileID, RedactionProfileVersion: request.RedactionProfileVersion, RedactionProfile: profile, RedactionProfileSHA256: profileSHA, GraphSources: frozenGraphSources{SchemaID: frozenGraphSourcesSchema, Results: append([]resolvedGraphResult{}, graphs...)}}
+	return renderInput{SnapshotID: model.SnapshotID, IncidentID: model.IncidentID, TemplateID: contract.TemplateID, TemplateVersion: contract.TemplateVersion, SourceFacts: fixtureSourceFactsForContent(model.SnapshotContent), SourceFactsSHA256: fixtureSourceFactsDigest(model.SnapshotContent), ReleaseScope: request.ReleaseScope, RecipientPartitionRefs: request.RecipientPartitionRefs, OutputKind: request.OutputKind, OutputOptions: request.OutputOptions, GraphProjectionRefs: request.GraphProjectionRefs, TemplateContract: contract, ExportModel: model, ExportModelSHA256: digest, RedactionProfileID: request.RedactionProfileID, RedactionProfileVersion: request.RedactionProfileVersion, RedactionProfile: profile, RedactionProfileSHA256: profileSHA, GraphSources: frozenGraphSources{SchemaID: frozenGraphSourcesSchema, Results: append([]resolvedGraphResult{}, graphs...)}}
+}
+
+// fixtureGraphTemplate declares one required graph diagram, drawn from the
+// named graph view, in the template's first section.
+func fixtureGraphTemplate(contract TemplateContract, viewID string) TemplateContract {
+	sections := append([]TemplateSection{}, contract.Sections...)
+	sections[0].DiagramDecls = append(append([]TemplateDiagramDeclaration{}, sections[0].DiagramDecls...), TemplateDiagramDeclaration{
+		SchemaID: "template_diagram_decl.v1", DeclID: "diag-1", DiagramKind: "flowchart", DiagramSourceKind: "graph", SourceGraphViewID: &viewID, Required: true,
+		SelectionRule: diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "all_with_bounds", VertexRefs: []string{}, EdgeRefs: []string{}, SeedVertexRefs: []string{}, EdgeKindFilter: []string{}, TimelineRecordIDs: []string{}, OverflowPolicy: "fail"},
+	})
+	contract.Sections = sections
+	return contract
 }

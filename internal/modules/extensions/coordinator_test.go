@@ -280,7 +280,7 @@ func TestExtensionProfileAdoptionMatrix_Static(t *testing.T) {
 		"incident_portability":      1,
 		"network_flow_activity":     11,
 		"reference_pack":            4,
-		"snapshot_reporting":        1,
+		"snapshot_reporting":        3,
 	}
 	adoption := map[string][]jobIdentity{
 		"enterprise_authentication": nil,
@@ -302,8 +302,8 @@ func TestExtensionProfileAdoptionMatrix_Static(t *testing.T) {
 		},
 		"snapshot_reporting": {
 			{jobKind: "snapshot_reporting.snapshot_create_v4", operationKind: "snapshot_reporting.snapshot_create", workerKind: "snapshot_reporting.job_worker_v2"},
-			{jobKind: "snapshot_reporting.release_create_v4", operationKind: "snapshot_reporting.release_create", workerKind: "snapshot_reporting.job_worker_v2"},
-			{jobKind: "snapshot_reporting.composition_preview_v4", operationKind: "snapshot_reporting.composition_preview", workerKind: "snapshot_reporting.job_worker_v2"},
+			{jobKind: "snapshot_reporting.release_create_v5", operationKind: "snapshot_reporting.release_create", workerKind: "snapshot_reporting.job_worker_v2"},
+			{jobKind: "snapshot_reporting.composition_export_v1", operationKind: "snapshot_reporting.composition_export", workerKind: "snapshot_reporting.composition_export_worker_v1"},
 		},
 	}
 	if len(adoption) != 6 {
@@ -327,8 +327,8 @@ func TestExtensionProfileAdoptionMatrix_Static(t *testing.T) {
 			workerKinds[job.workerKind] = true
 		}
 	}
-	if len(jobKinds) != 11 || len(workerKinds) != 6 {
-		t.Fatalf("adoption identity totals = %d jobs/%d workers; want 11/6", len(jobKinds), len(workerKinds))
+	if len(jobKinds) != 11 || len(workerKinds) != 7 {
+		t.Fatalf("adoption identity totals = %d jobs/%d workers; want 11/7", len(jobKinds), len(workerKinds))
 	}
 	progressUnits := map[string]string{
 		"import.discovery_v1":                             "import.discovery.session.v1",
@@ -339,8 +339,8 @@ func TestExtensionProfileAdoptionMatrix_Static(t *testing.T) {
 		"reference_pack.import_v2":                        "reference_pack.import.request.v2",
 		"reference_pack.refresh_v2":                       "reference_pack.refresh.cohort_member.v2",
 		"reference_pack.reverify_v2":                      "reference_pack.reverify.pack_version.v2",
-		"snapshot_reporting.composition_preview_v4":       "snapshot_reporting.composition_preview.render_attempt.v1",
-		"snapshot_reporting.release_create_v4":            "snapshot_reporting.release_create.render_attempt.v1",
+		"snapshot_reporting.composition_export_v1":        "snapshot_reporting.composition_export.slide.v1",
+		"snapshot_reporting.release_create_v5":            "snapshot_reporting.release_create.render_attempt.v1",
 		"snapshot_reporting.snapshot_create_v4":           "snapshot_reporting.snapshot_create.materialization.v1",
 	}
 	liveJobs := coordinator.JobKindContracts()
@@ -391,7 +391,7 @@ func TestExtensionProfileAdoptionMatrix_Static(t *testing.T) {
 			t.Fatalf("unexpected live worker %#v", liveWorker)
 		}
 		wantMaximum := 8
-		if liveWorker.WorkerKind == "network_flow_activity.graph_view_worker_v1" {
+		if liveWorker.WorkerKind == "network_flow_activity.graph_view_worker_v1" || liveWorker.WorkerKind == "snapshot_reporting.composition_export_worker_v1" {
 			wantMaximum = 1
 		}
 		if len(liveWorker.JobKinds) == 0 || liveWorker.MaxActiveAttemptsPerProcess != wantMaximum {
@@ -602,7 +602,7 @@ func TestCoordinatorPublicationPlan_Unit(t *testing.T) {
 			}
 		}
 	}
-	if claimed != 3 || inactive != 10 || len(plan.Workspaces()) != 1 {
+	if claimed != 3 || inactive != 11 || len(plan.Workspaces()) != 1 {
 		t.Fatalf("publication route/workspace counts = %d/%d/%d", claimed, inactive, len(plan.Workspaces()))
 	}
 	discovery := plan.Discovery()

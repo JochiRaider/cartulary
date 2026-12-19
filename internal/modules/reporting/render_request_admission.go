@@ -122,10 +122,6 @@ func (s *Store) admitReleaseJob(ctx context.Context, params CreateReleaseParams)
 		}
 		return CreateReleaseResult{}, err
 	}
-	resolved, err := resolveReleaseCompositionTupleTx(ctx, tx, descriptor.Incident, params.Request)
-	if err != nil {
-		return CreateReleaseResult{}, err
-	}
 	refs, err := decodeSourceProjectionRefs(params.Request.GraphProjectionRefs)
 	if err != nil {
 		return CreateReleaseResult{}, &InvalidReleaseRequestError{Field: "graph_projection_refs", ReasonCode: "invalid_value"}
@@ -157,18 +153,14 @@ func (s *Store) admitReleaseJob(ctx context.Context, params CreateReleaseParams)
 	if err != nil {
 		return CreateReleaseResult{}, err
 	}
-	a := renderAdmission{SchemaID: renderAdmissionSchema, Algorithm: renderPreparationAlgorithm, Identity: RenderIdentity{ReleaseID: &releaseID, RenderAdmittedAt: stamp},
+	a := renderAdmission{SchemaID: renderAdmissionSchema, Algorithm: renderPreparationAlgorithm, Identity: RenderIdentity{ReleaseID: releaseID, RenderAdmittedAt: stamp},
 		ActorUserID: params.ActorUserID.String(), IncidentID: descriptor.Incident.String(), SnapshotID: descriptor.ID.String(), SnapshotAt: descriptor.At,
 		SourceChangeSetHighWatermark: descriptor.Boundary, DerivationVersion: descriptor.Derivation, SourceCaptureSHA256: descriptor.CaptureSHA256, ReferencePacks: descriptor.ReferencePacks,
 		TemplateContract: params.TemplateContract, TemplateFiles: append([]TemplatePackFile{}, params.TemplateFiles...), TemplateSHA256: templateSHA,
 		Profile: profile, ProfileSHA256: profileSHA, ReleaseScope: params.Request.ReleaseScope, RecipientPartitionRefs: append([]string{}, params.Request.RecipientPartitionRefs...),
 		OutputKind: params.Request.OutputKind, OutputOptions: bytes.Clone(params.Request.OutputOptions), GraphProjectionRefs: bytes.Clone(params.Request.GraphProjectionRefs), GraphSources: graphs, GraphSourcesSHA256: graphSHA,
-		CompositionID: optionalUUIDStringPointer(params.Request.CompositionID), CompositionVersion: cloneStringPtr(params.Request.CompositionVersion), CompositionSHA256: cloneStringPtr(params.Request.CompositionSHA256),
 		ClientTxnID: params.Request.ClientTxnID, NormalizedRequest: bytes.Clone(params.Request.Normalized)}
-	if resolved != nil {
-		a.CompositionJSON = bytes.Clone(resolved)
-	}
-	if err := insertRenderAdmissionTx(ctx, tx, jobID, "release_create", params.Now, a); err != nil {
+	if err := insertRenderAdmissionTx(ctx, tx, jobID, params.Now, a); err != nil {
 		return CreateReleaseResult{}, err
 	}
 	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, key, nil, sum[:], http.StatusAccepted, job); err != nil {
@@ -180,7 +172,7 @@ func (s *Store) admitReleaseJob(ctx context.Context, params CreateReleaseParams)
 	return CreateReleaseResult{Job: job, JobID: jobID}, nil
 }
 
-func insertRenderAdmissionTx(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, kind string, at time.Time, a renderAdmission) error {
+func insertRenderAdmissionTx(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, at time.Time, a renderAdmission) error {
 	raw, err := marshalRenderAdmission(a)
 	if err != nil {
 		return err
@@ -197,9 +189,6 @@ func insertRenderAdmissionTx(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, ki
 	if _, err := decodeRenderAdmission(raw, digest, jobID, incident, actor, at); err != nil {
 		return err
 	}
-	if (kind == "release_create") != (a.Identity.ReleaseID != nil) || kind != "release_create" && kind != "composition_preview" {
-		return errors.New("reporting: render admission kind mismatch")
-	}
-	_, err = tx.Exec(ctx, `INSERT INTO reporting_job_payloads(job_id,job_kind,incident_id,actor_user_id,request_json,created_at,updated_at,admitted_profile_sha256,admitted_graph_sources_sha256,admitted_template_manifest_sha256,render_admission_sha256) VALUES($1,$2,$3,$4,$9,$5,$5,$6,$7,$8,$10)`, jobID, kind, incident, actor, at, a.ProfileSHA256, a.GraphSourcesSHA256, a.TemplateSHA256, raw, digest)
+	_, err = tx.Exec(ctx, `INSERT INTO reporting_job_payloads(job_id,job_kind,incident_id,actor_user_id,request_json,created_at,updated_at,admitted_profile_sha256,admitted_graph_sources_sha256,admitted_template_manifest_sha256,render_admission_sha256) VALUES($1,'release_create',$2,$3,$8,$4,$4,$5,$6,$7,$9)`, jobID, incident, actor, at, a.ProfileSHA256, a.GraphSourcesSHA256, a.TemplateSHA256, raw, digest)
 	return err
 }

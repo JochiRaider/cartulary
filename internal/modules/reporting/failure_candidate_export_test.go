@@ -25,16 +25,14 @@ func CommitRenderFailureForTest(ctx context.Context, tx pgx.Tx, candidate render
 
 // RetainedKeysForTest lists the keys of one readiness walk, in pages of
 // pageSize. A walk is named by its Job payload kind (snapshot_create,
-// composition_preview, release_create) or its table (reporting_snapshots,
-// reporting_composition_preview_outputs, reporting_render_bundles).
+// release_create) or its table (reporting_snapshots,
+// reporting_render_bundles).
 func RetainedKeysForTest(ctx context.Context, tx pgx.Tx, walk string, pageSize int) ([]uuid.UUID, error) {
 	named, known := map[string]retainedWalk{
-		reportingJobKindSnapshotCreate:          snapshotCreateJobs,
-		reportingJobKindCompositionPreview:      compositionPreviewJobs,
-		reportingJobKindReleaseCreate:           releaseCreateJobs,
-		"reporting_snapshots":                   retainedSnapshots,
-		"reporting_composition_preview_outputs": retainedPreviewOutputs,
-		"reporting_render_bundles":              retainedReleaseBundles,
+		reportingJobKindSnapshotCreate: snapshotCreateJobs,
+		reportingJobKindReleaseCreate:  releaseCreateJobs,
+		"reporting_snapshots":          retainedSnapshots,
+		"reporting_render_bundles":     retainedReleaseBundles,
 	}[walk]
 	if !known {
 		return nil, errors.New("no readiness walk named " + walk)

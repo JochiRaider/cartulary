@@ -48,7 +48,7 @@ func testRetainedSections(t *testing.T) {
 	contract, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
 	// The old decision index cannot inject content into deck derivation.
 	result.Model.Fields = []RedactedField{{Value: "unadmitted index content"}}
-	deck, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{}, nil)
+	deck, err := fixtureDerivedDeck(contract, result.Model, renderOutputOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

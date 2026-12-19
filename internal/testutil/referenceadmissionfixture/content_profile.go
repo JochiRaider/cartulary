@@ -16,7 +16,7 @@ import (
 
 // seedContentProfile changes only the per-key profile generation in otherwise current
 // shared contracts. Reporting cases retain a compatible set and reject only
-// the stale provenance inside the snapshot/release/composition binding.
+// the stale provenance inside the snapshot or release binding.
 func seedContentProfile(t testing.TB, db *sql.DB, kind, key, catalogKey, authority string) {
 	t.Helper()
 	encode := func(v any) []byte {
@@ -62,7 +62,7 @@ func seedContentProfile(t testing.TB, db *sql.DB, kind, key, catalogKey, authori
 	slices.SortFunc(members, func(a, b any) int {
 		return strings.Compare(a.(map[string]any)["pack_key"].(string), b.(map[string]any)["pack_key"].(string))
 	})
-	reporting := kind == "snapshot" || kind == "render" || kind == "composition"
+	reporting := kind == "snapshot" || kind == "render"
 	if !reporting {
 		members[0].(map[string]any)["content_profile_id"] = "cartulary.reference_pack." + key + ".v1"
 		members[0].(map[string]any)["content_profile_version"] = "1"

@@ -382,6 +382,8 @@ function toManifestEntry(object) {
     "import_committed_source_chunks",
     "import_committed_sources",
     "reference_pack_indexes",
+    "report_composition_export_jobs",
+    "report_composition_exports",
   ]);
   const runtimeAppendOnlyTables = new Set([
     "incident_bundle_imported_actors",
@@ -408,13 +410,11 @@ function toManifestEntry(object) {
     "reference_pack_sets",
     "reference_pack_version_pins",
     "reference_pack_versions",
-    "report_composition_preview_attempts",
-    "report_composition_release_bindings",
-    "report_composition_versions",
     "reporting_imported_artifact_files",
     "reporting_imported_artifact_chunks",
-    "reporting_preview_reveal_maps",
     "reporting_release_reveal_maps",
+    "reporting_render_bundle_file_chunks",
+    "report_composition_export_chunks",
   ]);
   const runtimeReadInsertUpdateTables = new Set([
     "reference_pack_attempts",
@@ -439,6 +439,7 @@ function toManifestEntry(object) {
     "entities_source_codepoints_admitted_v1",
     "entities_trim_unicode_space_v1",
     "indicator_support_refs_are_valid",
+    "links_tag_label_key_v1",
     "network_flow_direction_evidence_inputs_are_valid_v1",
     "network_flow_endpoints_are_valid_v1",
     "network_flow_ip_literal_is_canonical_v1",

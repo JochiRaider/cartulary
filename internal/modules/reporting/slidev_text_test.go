@@ -69,7 +69,7 @@ func fixtureNote(value string) *string { return &value }
 
 func TestSlidevSpeakerNotesRejectBeforeOutput(t *testing.T) {
 	deck := reportingDeckModel{Title: "Report", Slides: []reportingDeckSlide{
-		{Title: "Safe slide", Layout: "default", SpeakerNotes: fixtureNote("First note\nSecond note")},
+		{Title: "Safe slide", Layout: "default", Blocks: []ReportingBlock{fixtureTextBlock("speaker_note", "First note\nSecond note")}},
 	}}
 	template, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
 	data, err := serializeSlidevMarkdown(deck, template)
@@ -77,7 +77,7 @@ func TestSlidevSpeakerNotesRejectBeforeOutput(t *testing.T) {
 		t.Fatalf("notes must be a single final block: %q %v", data, err)
 	}
 	for _, note := range []string{"-->", "prefix --> suffix", "line\n-->\n<script>"} {
-		deck.Slides = append(deck.Slides[:1], reportingDeckSlide{Title: "Invalid slide", Layout: "default", SpeakerNotes: fixtureNote(note)})
+		deck.Slides = append(deck.Slides[:1], reportingDeckSlide{Title: "Invalid slide", Layout: "default", Blocks: []ReportingBlock{fixtureTextBlock("speaker_note", note)}})
 		data, err := serializeSlidevMarkdown(deck, template)
 		assertSlidevSourceFailure(t, data, err, "invalid_speaker_note_sequence")
 		if strings.Contains(err.Error(), "prefix") || strings.Contains(err.Error(), "script") {
@@ -85,7 +85,7 @@ func TestSlidevSpeakerNotesRejectBeforeOutput(t *testing.T) {
 		}
 	}
 	for _, note := range []string{"bad\x00", "bad\u0085", "bad\xff", "bad\r"} {
-		deck.Slides[1].SpeakerNotes = fixtureNote(note)
+		deck.Slides[1].Blocks = []ReportingBlock{fixtureTextBlock("speaker_note", note)}
 		data, err := serializeSlidevMarkdown(deck, template)
 		assertSlidevSourceFailure(t, data, err, "invalid_field_value_for_text")
 	}
@@ -100,14 +100,14 @@ func TestSlidevInvalidFieldPublishesNoBundle(t *testing.T) {
 		{Path: "/incident/status", ContentClass: ContentClassSourceEvidence, Value: "active"}, {Path: "/incident/title", ContentClass: ContentClassSourceEvidence, Value: map[string]any{"private": "must not serialize"}},
 	}}
 	bindFixtureRetainedSections(&model)
-	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), nil, RedactionBundleArtifacts{})
+	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, strings.Repeat("a", 64), ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), RedactionBundleArtifacts{})
 	assertSlidevSourceFailure(t, bundle.ManifestJSON, err, "invalid_field_value_for_text")
 	if len(bundle.Files) != 0 || bundle.ManifestSHA256 != "" {
 		t.Fatal("failed source validation published bundle material")
 	}
 	model.Fields[1].Value = []any{"alpha", nil, 2, false}
 	bindFixtureRetainedSections(&model)
-	bundle, err = fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), nil, RedactionBundleArtifacts{})
+	bundle, err = fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindSlidev, model, strings.Repeat("a", 64), ReleaseScopeInternalDraft, fixtureOutputOptions(OutputKindSlidev, ReleaseScopeInternalDraft), RedactionBundleArtifacts{})
 	if err != nil {
 		t.Fatal(err)
 	}

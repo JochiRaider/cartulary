@@ -121,6 +121,5 @@ func CurrentObjectInventoryCatalog(
 		extensionsrecovery.RecoveryObjectInventory(source),
 		incidentbundles.RecoveryObjectInventory(exportOutputs),
 		referencedatarecovery.RecoveryObjectInventory(referencePacks),
-		reporting.RecoveryObjectInventory(source),
 	)
 }

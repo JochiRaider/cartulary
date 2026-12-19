@@ -2,36 +2,25 @@ package reporting
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
-func fixtureTimelineComposition(t *testing.T, contract TemplateContract, incidentID, kind string, ids []string) json.RawMessage {
-	t.Helper()
-	decl := fixtureTimelineDeclaration(kind, ids)
-	raw, err := json.Marshal(map[string]any{
-		"schema_id": "cartulary.report_composition.v1", "deck_ops": []any{}, "authored_texts": []any{},
-		"diagram_decls": []any{map[string]any{
-			"decl_id": decl.DeclID, "replaces_decl_id": nil, "diagram_kind": kind,
-			"diagram_source_kind": "timeline", "source_graph_view_id": nil,
-			"selection_rule": decl.SelectionRule, "layout_mode": "auto", "layout": nil, "label_overrides": []any{},
-		}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return sealedReportingCompositionFixture(t, raw, incidentID, contract)
+// fixtureTimelineTemplate declares one required timeline diagram in the
+// template's first section. Template declarations are the only diagram source.
+func fixtureTimelineTemplate(contract TemplateContract, kind string, ids []string) TemplateContract {
+	sections := append([]TemplateSection{}, contract.Sections...)
+	sections[0].DiagramDecls = append(append([]TemplateDiagramDeclaration{}, sections[0].DiagramDecls...), fixtureTimelineDeclaration(kind, ids))
+	contract.Sections = sections
+	return contract
 }
 
-func fixtureTimelineDeclaration(kind string, ids []string) reportcomposition.DiagramDecl {
-	return reportcomposition.DiagramDecl{
-		DeclID: "timeline", DiagramKind: kind, DiagramSourceKind: "timeline", LayoutMode: "auto",
+func fixtureTimelineDeclaration(kind string, ids []string) TemplateDiagramDeclaration {
+	return TemplateDiagramDeclaration{
+		SchemaID: "template_diagram_decl.v1", DeclID: "timeline", DiagramKind: kind, DiagramSourceKind: "timeline", Required: true,
 		SelectionRule: diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "timeline_sequence",
 			VertexRefs: []string{}, EdgeRefs: []string{}, SeedVertexRefs: []string{}, EdgeKindFilter: []string{},
 			TimelineRecordIDs: ids, OverflowPolicy: "fail"},
@@ -103,17 +92,8 @@ func testTimelineDiagramSelection(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := timelineDiagramFromEvents(d, many, ReleaseScopeExternal); err == nil {
-			t.Fatal("composition authorized external truncation")
+			t.Fatal("template authorized external truncation")
 		}
-	}
-	override := reportcomposition.LabelOverride{Label: "Presentation"}
-	override.Target.Kind, override.Target.Ref = "vertex", "event-early"
-	if err := applyDiagramLabelOverrides(&diagram, []reportcomposition.LabelOverride{override}); err != nil || diagram.Nodes[0].Label != "Presentation" {
-		t.Fatal("exact label target unresolved", err)
-	}
-	override.Target.Ref = "n0001"
-	if err := applyDiagramLabelOverrides(&diagram, []reportcomposition.LabelOverride{override}); err == nil {
-		t.Fatal("renderer identity used as source ref")
 	}
 }
 
@@ -165,7 +145,7 @@ func testRetainedTimeline(t *testing.T) {
 func testNoInventedDiagram(t *testing.T) {
 	contract, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
 	model := RedactedExportModel{ExportModel: ExportModel{RenderIdentity: fixtureRenderIdentity()}, Fields: []RedactedField{{Value: "must not become a vertex"}}}
-	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindMermaid, model, RedactionProfileView{}, strings.Repeat("a", 64), ReleaseScopeInternalReview, fixtureOutputOptions(OutputKindMermaid, ReleaseScopeInternalReview), nil, RedactionBundleArtifacts{})
+	bundle, err := fixtureRenderer().fixtureRenderReportBundle(context.Background(), contract, OutputKindMermaid, model, strings.Repeat("a", 64), ReleaseScopeInternalReview, fixtureOutputOptions(OutputKindMermaid, ReleaseScopeInternalReview), RedactionBundleArtifacts{})
 	var invalid *renderValidationError
 	if !errors.As(err, &invalid) || invalid.ReasonCode != "no_diagrams_selected" || len(bundle.Files) != 0 {
 		t.Fatal("missing selection invented output", err)

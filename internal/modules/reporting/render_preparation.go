@@ -50,14 +50,12 @@ func materializeRenderAdmission(ctx context.Context, a renderAdmission, admissio
 	if err := ctx.Err(); err != nil {
 		return empty, noPreparation, err
 	}
-	if a.Identity.ReleaseID != nil {
-		request, apiErr := decodeRetainedRequest(a.NormalizedRequest, DecodeCreateReleaseRequest)
-		if apiErr != nil {
-			return empty, noPreparation, errors.New("reporting: invalid retained release request")
-		}
-		if err := validateRenderRecipientPartitions(request.ReleaseScope, request.RecipientPartitionRefs, snapshot.SnapshotContent, a.Profile); err != nil {
-			return empty, noPreparation, err
-		}
+	request, apiErr := decodeRetainedRequest(a.NormalizedRequest, DecodeCreateReleaseRequest)
+	if apiErr != nil {
+		return empty, noPreparation, errors.New("reporting: invalid retained release request")
+	}
+	if err := validateRenderRecipientPartitions(request.ReleaseScope, request.RecipientPartitionRefs, snapshot.SnapshotContent, a.Profile); err != nil {
+		return empty, noPreparation, err
 	}
 	model, digest, err := bindRenderModel(snapshot, a.Identity, a.ReleaseScope, a.RecipientPartitionRefs)
 	if err != nil {
@@ -76,9 +74,6 @@ func materializeRenderAdmission(ctx context.Context, a renderAdmission, admissio
 	if err != nil {
 		return empty, noPreparation, err
 	}
-	if a.ExpectedProfileSHA256 != nil && *a.ExpectedProfileSHA256 != profileSHA {
-		return empty, noPreparation, renderFailureAt(errors.New("reporting: prepared profile differs from preview request"), "redaction", "redaction_manifest_invalid", "redaction_profile_invalid")
-	}
 	sourceSHA, err := sourceFactsDigest(snapshot.SourceFacts)
 	if err != nil {
 		return empty, noPreparation, err
@@ -86,10 +81,6 @@ func materializeRenderAdmission(ctx context.Context, a renderAdmission, admissio
 	at, err := time.Parse(reportingTimestampLayout, a.Identity.RenderAdmittedAt)
 	if err != nil {
 		return empty, noPreparation, err
-	}
-	composition := bytes.Clone(a.CompositionJSON)
-	if bytes.Equal(composition, []byte("null")) {
-		composition = nil
 	}
 	input := renderInput{
 		SourceFacts: snapshot.SourceFacts, SourceFactsSHA256: sourceSHA,
@@ -101,7 +92,6 @@ func materializeRenderAdmission(ctx context.Context, a renderAdmission, admissio
 		RedactionProfileID: profile.ProfileID, RedactionProfileVersion: profile.Version, RedactionProfile: profile, RedactionProfileSHA256: profileSHA,
 		OutputKind: a.OutputKind, OutputOptions: bytes.Clone(a.OutputOptions), ReleaseScope: a.ReleaseScope,
 		RecipientPartitionRefs: append([]string{}, a.RecipientPartitionRefs...), GraphProjectionRefs: bytes.Clone(a.GraphProjectionRefs),
-		CompositionJSON: composition, CompositionID: cloneStringPtr(a.CompositionID), CompositionVersion: cloneStringPtr(a.CompositionVersion), CompositionSHA256: cloneStringPtr(a.CompositionSHA256),
 		RenderAdmittedAt: at, GraphSources: a.GraphSources,
 	}
 	if err := ctx.Err(); err != nil {
@@ -110,11 +100,7 @@ func materializeRenderAdmission(ctx context.Context, a renderAdmission, admissio
 	if err := validateRenderInputIdentity(input); err != nil {
 		return empty, noPreparation, err
 	}
-	source, err := readRenderComposition(input.CompositionJSON)
-	if err != nil {
-		return empty, noPreparation, err
-	}
-	if err := validateFrozenRenderProfile(input, source); err != nil {
+	if err := validateFrozenRenderProfile(input); err != nil {
 		return empty, noPreparation, err
 	}
 	prepared := renderPreparation{SchemaID: renderPreparationSchema, AdmissionSHA256: admissionSHA, SourceCaptureSHA256: a.SourceCaptureSHA256,
@@ -148,7 +134,7 @@ func decodeRenderPreparation(raw []byte, digest string, a renderAdmission, admis
 	if err != nil || prepared.ExportModelID != exportID {
 		return renderPreparation{}, invalid
 	}
-	if !sha256HexPattern.MatchString(prepared.ProfileSHA256) || a.ExpectedProfileSHA256 != nil && *a.ExpectedProfileSHA256 != prepared.ProfileSHA256 {
+	if !sha256HexPattern.MatchString(prepared.ProfileSHA256) {
 		return renderPreparation{}, invalid
 	}
 

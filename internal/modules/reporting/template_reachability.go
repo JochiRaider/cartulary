@@ -106,9 +106,6 @@ func selectReachableSourceFields(ctx context.Context, model ExportModel, facts e
 		if err := selectDiagramSourceFields(model, input, mark); err != nil {
 			return nil, err
 		}
-		if err := selectCompositionSourceFields(model, input, mark); err != nil {
-			return nil, err
-		}
 	}
 	// A selected relationship needs its structural source fields and endpoint
 	// records. Support-only citations do not select record values this way.
@@ -177,7 +174,7 @@ func candidatePartyDimensions(partitions, parties []string, admitted map[string]
 }
 
 func selectDiagramSourceFields(model ExportModel, input renderSelectionInput, mark func(string, bool)) error {
-	decls, _, err := resolveDiagramDeclarations(*input.template, input.composition)
+	decls, err := templateDiagramDeclarations(*input.template)
 	if err != nil {
 		return err
 	}
@@ -189,7 +186,7 @@ func selectDiagramSourceFields(model ExportModel, input renderSelectionInput, ma
 		if decl.DiagramSourceKind != "timeline" {
 			continue // Graph source admission has its own exact result binding.
 		}
-		permission := diagramAllowsSuperseded(*input.template, input.composition, decl.DeclID)
+		permission := diagramAllowsSuperseded(*input.template, decl.DeclID)
 		for _, id := range decl.SelectionRule.TimelineRecordIDs {
 			event, exists := events[id]
 			if !exists {
@@ -197,59 +194,6 @@ func selectDiagramSourceFields(model ExportModel, input renderSelectionInput, ma
 			}
 			for _, ref := range event.SourceRefs {
 				mark(ref, permission)
-			}
-		}
-	}
-	return nil
-}
-
-func selectCompositionSourceFields(model ExportModel, input renderSelectionInput, mark func(string, bool)) error {
-	if input.composition == nil {
-		return nil
-	}
-	subjects := map[string]TokenizableSubject{}
-	for _, subject := range model.Subjects {
-		subjects[subject.StableSubjectRef] = subject
-	}
-	sources := reportingFieldSources(model.SnapshotContent)
-	for _, text := range input.composition.AuthoredTexts {
-		limit, reason, err := compositionTextPolicy(text.TextRole, input.limits)
-		if err != nil {
-			return err
-		}
-		_, err = substituteAuthoredSubjects(text.Body, limit, reason, func(ref string) (string, error) {
-			subject, exists := subjects[ref]
-			if !exists {
-				return "", compositionFailure("authored_subject_ref_unresolved")
-			}
-			for _, id := range subject.SourceRefs {
-				field := sources[id].Field
-				if field.FieldKey == "display_name" || field.FieldKey == "raw_text" {
-					mark(id, false)
-				}
-			}
-			return "", nil
-		})
-		if err != nil {
-			return err
-		}
-	}
-	for _, op := range input.composition.DeckOps {
-		anchor := op.Payload.BlockAnchor
-		if anchor == nil || anchor.RecordAnchor == nil || op.OpKind == "exclude_block" {
-			continue
-		}
-		permission := false
-		for _, section := range input.template.Sections {
-			if section.DeclID == anchor.SectionAnchor.DeclarationID {
-				permission = section.IncludeSuperseded
-			}
-		}
-		for _, record := range model.Records {
-			if record.RecordID == anchor.RecordAnchor.RecordID {
-				for _, ref := range record.SourceRefs {
-					mark(ref, permission)
-				}
 			}
 		}
 	}

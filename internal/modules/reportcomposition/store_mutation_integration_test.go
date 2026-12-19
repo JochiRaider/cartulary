@@ -1,74 +1,128 @@
 package reportcomposition
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
-// REQ-RC-033 and Core 01 REQ-01-704: receipts of update, retire, freeze and
-// preview are scoped by the composition, so the route incident must own the
-// composition before a receipt is read. Through any other incident the same
-// request finds no composition, learns nothing of the committed result and
-// changes nothing.
+// storeFixture is a user and two incidents seeded for store tests.
+type storeFixture struct {
+	now             time.Time
+	userID          uuid.UUID
+	incidentID      uuid.UUID
+	otherIncidentID uuid.UUID
+}
+
+func seedStoreFixture(t testing.TB, ctx context.Context, db *pgtest.RollbackDB, key string) storeFixture {
+	t.Helper()
+	fixture := storeFixture{
+		now:             time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC),
+		userID:          uuid.New(),
+		incidentID:      uuid.New(),
+		otherIncidentID: uuid.New(),
+	}
+	if _, err := db.Exec(ctx, `
+INSERT INTO users (id, email, display_name, password_hash, mfa_required, is_active, is_deployment_admin, created_at, updated_at)
+VALUES ($1, $2, 'Deck Owner', 'hash', false, true, false, $3, $3)
+`, fixture.userID, key+"@example.test", fixture.now); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	for _, incident := range []struct {
+		id  uuid.UUID
+		key string
+	}{{fixture.incidentID, "IR-" + key}, {fixture.otherIncidentID, "IR-" + key + "-OTHER"}} {
+		if _, err := db.Exec(ctx, `
+INSERT INTO incidents (id, incident_key, incident_key_canonical, title, status, created_by_user_id, updated_by_user_id, created_at, updated_at)
+VALUES ($1, $2, $2, $3, 'active', $4, $4, $5, $5)
+`, incident.id, incident.key, incident.key+" title", fixture.userID, fixture.now); err != nil {
+			t.Fatalf("seed incident %s: %v", incident.key, err)
+		}
+	}
+	return fixture
+}
+
+// recordingIntents records the events a store announces.
+type recordingIntents struct{ intents []ResourceIntent }
+
+func (r *recordingIntents) AppendResourceIntentTx(_ context.Context, tx pgx.Tx, intent ResourceIntent) error {
+	if tx == nil {
+		return errors.New("an event outside the change's transaction")
+	}
+	r.intents = append(r.intents, intent)
+	return nil
+}
+
+func (r *recordingIntents) reasons() []string {
+	reasons := make([]string, 0, len(r.intents))
+	for _, intent := range r.intents {
+		var payload map[string]any
+		if err := json.Unmarshal(intent.CanonicalPayload, &payload); err != nil {
+			panic(err)
+		}
+		reasons = append(reasons, payload["change_kind"].(string)+"/"+payload["reason_code"].(string))
+	}
+	return reasons
+}
+
+func mustDecode[T any](t *testing.T, body string, decode func(requestBody) (T, error)) T {
+	t.Helper()
+	request, err := decodeBody(testMembers(body), decode)
+	if err != nil {
+		t.Fatalf("%s: %v", body, err)
+	}
+	return request
+}
+
+// REQ-RC-033 and Core 01 REQ-01-704: receipts of save and retire are scoped
+// by the deck, so the route incident must own the deck before a receipt is
+// read. Through any other incident the same request finds no deck, learns
+// nothing of the committed result and changes nothing. An exact replay
+// returns the committed response before any current-state check and
+// announces nothing (REQ-RC-140).
 func TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-receipt-incident")
 	ctx := context.Background()
-	fixture := seedReleaseTupleFixture(t, ctx, db)
-	store := newCompositionStore(db)
+	fixture := seedStoreFixture(t, ctx, db, "DECK-RECEIPT")
+	intents := &recordingIntents{}
+	store := newCompositionStore(db, intents, nil)
 	owning, other, actor, now := fixture.incidentID, fixture.otherIncidentID, fixture.userID, fixture.now
 
-	create, apiErr := decodeBody(testMembers(`{"client_txn_id":"receipt-create","template_id":"cartulary.report.default","template_version":"1"}`), decodeCreateDraftRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	created, err := store.createDraft(ctx, owning, actor, create, now)
-	if err != nil {
-		t.Fatal(err)
+	create := mustDecode(t, `{"client_txn_id":"receipt-create","title":"Receipts"}`, decodeCreateRequest)
+	created, err := store.createDeck(ctx, owning, actor, create, now)
+	if err != nil || created.status != http.StatusCreated {
+		t.Fatalf("create = %#v, %v", created, err)
 	}
 	compositionID := created.payload.(resourceView).CompositionID
-	decode := func(body string) draftVersionRequest {
-		t.Helper()
-		request, apiErr := decodeBody(testMembers(body), decodeDraftVersionRequest)
-		if apiErr != nil {
-			t.Fatal(apiErr)
-		}
-		return request
-	}
-	update, apiErr := decodeBody(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":1,"authored_texts":[]}`), decodeUpdateDraftRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	changedUpdate, apiErr := decodeBody(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":9}`), decodeUpdateDraftRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	freeze, retire := decode(`{"client_txn_id":"receipt-freeze","base_draft_version":2}`), decode(`{"client_txn_id":"receipt-retire","base_draft_version":2}`)
+	rename := mustDecode(t, `{"client_txn_id":"receipt-rename","base_draft_version":1,"title":"Renamed"}`, decodeSaveRequest)
+	save := mustDecode(t, `{"client_txn_id":"receipt-save","base_draft_version":2,"document":`+testFullDeckJSON+`}`, decodeSaveRequest)
+	changedSave := mustDecode(t, `{"client_txn_id":"receipt-save","base_draft_version":9,"title":"Other"}`, decodeSaveRequest)
+	retire := mustDecode(t, `{"client_txn_id":"receipt-retire","base_draft_version":3}`, decodeRetireRequest)
 
 	type operation struct {
 		name string
 		run  func(incidentID uuid.UUID) (mutationResult, error)
 	}
 	operations := []operation{
-		{"update", func(incidentID uuid.UUID) (mutationResult, error) {
-			return store.updateDraft(ctx, incidentID, compositionID, actor, update, now)
+		{"rename", func(incidentID uuid.UUID) (mutationResult, error) {
+			return store.saveDeck(ctx, incidentID, compositionID, actor, rename, now.Add(time.Minute))
 		}},
-		{"freeze", func(incidentID uuid.UUID) (mutationResult, error) {
-			return store.freezeVersion(ctx, incidentID, compositionID, actor, freeze, now)
+		{"save", func(incidentID uuid.UUID) (mutationResult, error) {
+			return store.saveDeck(ctx, incidentID, compositionID, actor, save, now.Add(2*time.Minute))
 		}},
 		{"retire", func(incidentID uuid.UUID) (mutationResult, error) {
-			return store.retireResource(ctx, incidentID, compositionID, actor, retire, now)
+			return store.retireDeck(ctx, incidentID, compositionID, actor, retire, now.Add(3*time.Minute))
 		}},
 	}
 	// The database is shared with other units, so each count covers only
@@ -79,22 +133,16 @@ func TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration(t *testi
 		if err := db.QueryRow(ctx, `
 SELECT jsonb_build_object(
     'receipts', (SELECT count(*) FROM route_idempotency WHERE actor_user_id = $2),
-    'versions', (SELECT count(*) FROM report_composition_versions WHERE composition_id = $1),
-    'previews', (SELECT count(*) FROM report_composition_preview_attempts WHERE incident_id IN ($3, $4)),
-    'jobs', (SELECT count(*) FROM jobs WHERE incident_id IN ($3, $4)),
+    'decks', (SELECT count(*) FROM report_compositions WHERE incident_id IN ($3, $4)),
     'resource', (SELECT to_jsonb(c) FROM report_compositions c WHERE composition_id = $1)
 )::text`, compositionID, actor, owning, other).Scan(&snapshot); err != nil {
 			t.Fatal(err)
 		}
-		return snapshot
+		return snapshot + " events=" + string(mustJSON(t, intents.reasons()))
 	}
 	encoded := func(result mutationResult) string {
 		t.Helper()
-		data, err := json.Marshal(result.payload)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(data)
+		return string(routeEncoded(t, result.payload))
 	}
 	committed := map[string]mutationResult{}
 	requireBound := func(op operation) {
@@ -123,364 +171,240 @@ SELECT jsonb_build_object(
 		committed[op.name] = result
 		requireBound(op)
 	}
+	// Each change announced itself once, in order (REQ-RC-140).
+	if got, want := intents.reasons(), []string{"invalidate/created", "invalidate/renamed", "invalidate/saved", "remove/soft_deleted"}; !slices.Equal(got, want) {
+		t.Fatalf("events = %v, want %v", got, want)
+	}
+	for index, intent := range intents.intents {
+		if intent.IncidentID != owning || intent.SourceIdentity != ResourceKind+":"+compositionID.String() {
+			t.Fatalf("event %d = %#v", index, intent)
+		}
+	}
 	// Retirement does not end replay through the owning incident, nor open
 	// it to another one.
 	for _, op := range operations {
 		requireBound(op)
 	}
 	// A changed request under a committed key is a conflict only where the
-	// composition is visible; elsewhere it is the same not-found.
-	if _, err := store.updateDraft(ctx, other, compositionID, actor, changedUpdate, now); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("changed update through another incident: %v", err)
+	// deck is visible; elsewhere it is the same not-found.
+	if _, err := store.saveDeck(ctx, other, compositionID, actor, changedSave, now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("changed save through another incident: %v", err)
 	}
-	if _, err := store.updateDraft(ctx, owning, compositionID, actor, changedUpdate, now); !errors.Is(err, authn.ErrClientTxnConflict) {
-		t.Fatalf("changed update through the owning incident: %v", err)
+	if _, err := store.saveDeck(ctx, owning, compositionID, actor, changedSave, now); !errors.Is(err, authn.ErrClientTxnConflict) {
+		t.Fatalf("changed save through the owning incident: %v", err)
 	}
-
-	// Preview: a committed acknowledgment replays without a second admission,
-	// and another incident reaches neither the receipt nor Reporting.
-	preview, apiErr := decodeBody(testMembers(`{"client_txn_id":"receipt-preview","source_kind":"draft","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"`+fixture.digest+`","render_environment_profile_id":"local","output_kind":"slidev"}`), decodePreviewRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
+	// A fresh save of the retired deck is refused as retired, ahead of its
+	// stale base (Table 6-A2).
+	fresh := mustDecode(t, `{"client_txn_id":"receipt-after-retire","base_draft_version":1,"title":"Late"}`, decodeSaveRequest)
+	if _, err := store.saveDeck(ctx, owning, compositionID, actor, fresh, now); !errors.Is(err, errResourceRetired) {
+		t.Fatalf("save of a retired deck: %v", err)
 	}
-	acknowledgment := map[string]any{"preview_attempt_id": uuid.NewString(), "composition_id": compositionID.String()}
-	tx, err := db.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	previewKey := authn.RouteIdempotencyKey{RouteKey: "report_compositions.preview", ActorUserID: actor, ScopeKey: compositionID.String(), ClientTxnID: preview.ClientTxnID}
-	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, previewKey, nil, sha256Sum(preview.Normalized), http.StatusAccepted, acknowledgment); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	port := refusingPreviewPort{t: t}
+	// A committed create replays through its incident only: the create's
+	// receipt is scoped by the incident.
 	before := state()
-	if _, _, err := store.createPreviewAttempt(ctx, other, compositionID, actor, preview, port, now); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("preview through another incident: %v", err)
+	if replay, err := store.createDeck(ctx, owning, actor, create, now.Add(time.Hour)); err != nil || encoded(replay) != encoded(created) {
+		t.Fatalf("create replay = %#v, %v", replay, err)
 	}
 	if after := state(); after != before {
-		t.Fatalf("preview through another incident changed state:\n%s\n%s", before, after)
-	}
-	replayed, admitted, err := store.createPreviewAttempt(ctx, owning, compositionID, actor, preview, port, now)
-	if err != nil || admitted != uuid.Nil || replayed.status != http.StatusAccepted || replayed.payload.(map[string]any)["preview_attempt_id"] != acknowledgment["preview_attempt_id"] {
-		t.Fatalf("preview replay through the owning incident = %#v, %v", replayed, err)
-	}
-	if after := state(); after != before {
-		t.Fatalf("preview replay changed state:\n%s\n%s", before, after)
-	}
-
-	// Table 6-A2: an exact replay precedes fresh validation, so a committed
-	// create replays even when the current validator rejects its draft (G-29).
-	stale, err := decodeBody(testMembers(`{"client_txn_id":"receipt-stale-create","template_id":"cartulary.report.default","template_version":"1","deck_ops":[{"op_id":"stale"}]}`), decodeCreateDraftRequest)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.createDraft(ctx, owning, actor, stale, now); answerOf(err) == nil || answerOf(err).Status != http.StatusBadRequest {
-		t.Fatalf("the current validator accepted the stale draft: %v", err)
-	}
-	staleReceipt := map[string]any{"composition_id": uuid.NewString()}
-	tx, err = db.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	staleKey := authn.RouteIdempotencyKey{RouteKey: routeKeyCreate, ActorUserID: actor, ScopeKey: owning.String(), ClientTxnID: stale.ClientTxnID}
-	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, staleKey, nil, sha256Sum(stale.Normalized), http.StatusCreated, staleReceipt); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	beforeCreate := state()
-	created, err = store.createDraft(ctx, owning, actor, stale, now)
-	if err != nil || created.status != http.StatusCreated || created.payload.(map[string]any)["composition_id"] != staleReceipt["composition_id"] {
-		t.Fatalf("committed create replay = %#v, %v", created, err)
-	}
-	if after := state(); after != beforeCreate {
-		t.Fatalf("committed create replay changed state:\n%s\n%s", beforeCreate, after)
+		t.Fatalf("create replay changed state:\n%s\n%s", before, after)
 	}
 }
 
-// refusingPreviewPort fails a test that reaches Reporting admission.
-type refusingPreviewPort struct{ t *testing.T }
-
-func (p refusingPreviewPort) AdmitPreviewJob(context.Context, pgx.Tx, PreviewJobAdmission) (uuid.UUID, error) {
-	p.t.Error("preview reached Reporting admission")
-	return uuid.Nil, errors.New("refused")
-}
-
-func (p refusingPreviewPort) DispatchPreviewJob(uuid.UUID) {
-	p.t.Error("preview reached Reporting dispatch")
-}
-
-// REQ-RC-042: freeze verifies the version storage holds, not the bytes it
-// computed. A trigger stands in for any storage-layer alteration of the
-// persisted bytes or digest; either one fails the freeze with nothing kept.
-func TestCompositionFreezeVerifiesPersistedVersion_Integration(t *testing.T) {
-	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-freeze-persisted")
+// REQ-RC-042: a create or save acknowledges the document storage holds, not
+// the bytes it computed. A trigger stands in for any storage-layer
+// alteration of the persisted bytes or digest; either one fails the request
+// with composition_digest_mismatch and nothing is kept: no deck, no change,
+// no receipt and no event.
+func TestCompositionSaveVerifiesPersistedDocument_Integration(t *testing.T) {
+	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-save-persisted")
 	ctx := context.Background()
-	fixture := seedReleaseTupleFixture(t, ctx, db)
-	store := newCompositionStore(db)
+	fixture := seedStoreFixture(t, ctx, db, "DECK-PERSISTED")
+	intents := &recordingIntents{}
+	store := newCompositionStore(db, intents, nil)
 	owning, actor, now := fixture.incidentID, fixture.userID, fixture.now
 
-	create, apiErr := decodeBody(testMembers(`{"client_txn_id":"persisted-create","template_id":"cartulary.report.default","template_version":"1"}`), decodeCreateDraftRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	created, err := store.createDraft(ctx, owning, actor, create, now)
+	existing, err := store.createDeck(ctx, owning, actor, mustDecode(t, `{"client_txn_id":"persisted-existing","document":`+testFullDeckJSON+`}`, decodeCreateRequest), now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	compositionID := created.payload.(resourceView).CompositionID
-	freeze, apiErr := decodeBody(testMembers(`{"client_txn_id":"persisted-freeze","base_draft_version":1}`), decodeDraftVersionRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
+	compositionID := existing.payload.(resourceView).CompositionID
 	state := func() string {
 		t.Helper()
 		var snapshot string
 		if err := db.QueryRow(ctx, `
 SELECT jsonb_build_object(
-    'versions', (SELECT count(*) FROM report_composition_versions WHERE composition_id = $1),
-    'resource', (SELECT to_jsonb(c) FROM report_compositions c WHERE composition_id = $1),
-    'receipts', (SELECT count(*) FROM route_idempotency WHERE route_key = 'report_compositions.freeze' AND scope_key = $2)
-)::text`, compositionID, compositionID.String()).Scan(&snapshot); err != nil {
+    'decks', (SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY composition_id), '[]') FROM report_compositions c WHERE incident_id = $1),
+    'receipts', (SELECT count(*) FROM route_idempotency WHERE actor_user_id = $2)
+)::text`, owning, actor).Scan(&snapshot); err != nil {
 			t.Fatal(err)
 		}
-		return snapshot
+		return snapshot + " events=" + string(mustJSON(t, intents.reasons()))
+	}
+	requests := []struct {
+		name string
+		run  func() (mutationResult, error)
+	}{
+		{"create", func() (mutationResult, error) {
+			return store.createDeck(ctx, owning, actor, mustDecode(t, `{"client_txn_id":"persisted-create","title":"New"}`, decodeCreateRequest), now)
+		}},
+		{"document save", func() (mutationResult, error) {
+			return store.saveDeck(ctx, owning, compositionID, actor, mustDecode(t, `{"client_txn_id":"persisted-save","base_draft_version":1,"document":{"schema_id":"cartulary.report_composition.v2","slides":[]}}`, decodeSaveRequest), now)
+		}},
+		// A rename writes no document bytes, and still acknowledges only the
+		// document storage holds.
+		{"rename", func() (mutationResult, error) {
+			return store.saveDeck(ctx, owning, compositionID, actor, mustDecode(t, `{"client_txn_id":"persisted-rename","base_draft_version":1,"title":"Renamed"}`, decodeSaveRequest), now)
+		}},
 	}
 	for _, alteration := range []struct{ name, assignment string }{
-		{"persisted bytes", `NEW.canonical_composition_bytes := convert_to(replace(convert_from(NEW.canonical_composition_bytes, 'UTF8'), '"template_version":"1"', '"template_version":"2"'), 'UTF8');`},
-		{"persisted digest", `NEW.composition_sha256 := repeat('0', 64);`},
+		{"persisted bytes", `NEW.document_bytes := NEW.document_bytes || '\x20'::bytea;`},
+		{"persisted digest", `NEW.document_sha256 := repeat('0', 64);`},
 	} {
 		if _, err := db.Exec(ctx, `
-CREATE FUNCTION alter_persisted_composition_version() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION alter_persisted_deck() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     `+alteration.assignment+`
     RETURN NEW;
 END $$;
-CREATE TRIGGER alter_persisted_composition_version BEFORE INSERT ON report_composition_versions
-    FOR EACH ROW EXECUTE FUNCTION alter_persisted_composition_version();`); err != nil {
+CREATE TRIGGER alter_persisted_deck BEFORE INSERT OR UPDATE ON report_compositions
+    FOR EACH ROW EXECUTE FUNCTION alter_persisted_deck();`); err != nil {
 			t.Fatal(err)
 		}
-		before := state()
-		_, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
-		if answer := answerOf(err); answer == nil || answer.Status != http.StatusConflict || answer.Code != "conflict" || answer.Details["validation_code"] != "composition_digest_mismatch" {
-			t.Fatalf("%s: freeze error = %v, want 409 conflict composition_digest_mismatch", alteration.name, err)
-		}
-		if after := state(); after != before {
-			t.Fatalf("%s: a failed freeze kept state:\n%s\n%s", alteration.name, before, after)
-		}
-		if _, err := db.Exec(ctx, `
-DROP TRIGGER alter_persisted_composition_version ON report_composition_versions;
-DROP FUNCTION alter_persisted_composition_version();`); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// The failed attempts recorded no receipt, so the same request now
-	// creates v1, and storage holds exactly what its digest covers.
-	frozen, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
-	if err != nil || frozen.status != http.StatusCreated || frozen.payload.(versionView).CompositionVersion != "v1" {
-		t.Fatalf("freeze with unaltered storage = %#v, %v", frozen, err)
-	}
-	var stored []byte
-	var storedDigest string
-	if err := db.QueryRow(ctx, `SELECT canonical_composition_bytes, composition_sha256 FROM report_composition_versions WHERE composition_id = $1 AND composition_version = 1`, compositionID).Scan(&stored, &storedDigest); err != nil {
-		t.Fatal(err)
-	}
-	if recomputed, err := compositionDigest(stored); err != nil || recomputed != storedDigest || storedDigest != frozen.payload.(versionView).CompositionSHA256 {
-		t.Fatalf("stored version digest = %s, recomputed %s, %v", storedDigest, recomputed, err)
-	}
-}
-
-// G-16: freeze and preview acknowledge only a source their readers accept.
-// A draft stored outside the route's validation, such as one a later
-// validator rejects, is refused with its first validation code before any
-// version, preview attempt, Reporting admission or receipt.
-func TestCompositionWritersAdmitOnlyReadableSources_Integration(t *testing.T) {
-	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-readable-writers")
-	ctx := context.Background()
-	fixture := seedReleaseTupleFixture(t, ctx, db)
-	store := newCompositionStore(db)
-	owning, actor, now := fixture.incidentID, fixture.userID, fixture.now
-
-	create, apiErr := decodeBody(testMembers(`{"client_txn_id":"readable-create","template_id":"cartulary.report.default","template_version":"1"}`), decodeCreateDraftRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	created, err := store.createDraft(ctx, owning, actor, create, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	compositionID := created.payload.(resourceView).CompositionID
-	freeze, apiErr := decodeBody(testMembers(`{"client_txn_id":"readable-freeze","base_draft_version":1}`), decodeDraftVersionRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	preview, apiErr := decodeBody(testMembers(`{"client_txn_id":"readable-preview","source_kind":"draft","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"`+fixture.digest+`","render_environment_profile_id":"local","output_kind":"slidev"}`), decodePreviewRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	state := func() string {
-		t.Helper()
-		var snapshot string
-		if err := db.QueryRow(ctx, `
-SELECT jsonb_build_object(
-    'versions', (SELECT count(*) FROM report_composition_versions WHERE composition_id = $1),
-    'previews', (SELECT count(*) FROM report_composition_preview_attempts WHERE composition_id = $1),
-    'resource', (SELECT to_jsonb(c) FROM report_compositions c WHERE composition_id = $1),
-    'receipts', (SELECT count(*) FROM route_idempotency WHERE route_key IN ('report_compositions.freeze', 'report_compositions.preview') AND scope_key = $2)
-)::text`, compositionID, compositionID.String()).Scan(&snapshot); err != nil {
-			t.Fatal(err)
-		}
-		return snapshot
-	}
-	const ownedDiagram = `{"decl_id":"owned","replaces_decl_id":null,"label_overrides":[],"layout_mode":"auto","layout":null,"diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"mermaid-view","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"explicit_refs","vertex_refs":["vx_opaque-mermaid"],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"}}`
-	const insertOwned = `{"op_id":"%s","op_kind":"insert_diagram_slide","on_unresolved":"fail","payload":{"diagram_anchor":{"anchor_kind":"diagram_anchor","decl_id":"owned"},"section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"summary","expansion_key":null},"position":"after"}}`
-	empty := []byte(storedDraft(`[]`, `[]`, `[]`))
-	for _, stored := range []struct {
-		name, snapshot string
-		draft          []byte
-		code           string
-	}{
-		{"snapshot outside the identifier grammar", "a/b", empty, "composition_schema_invalid"},
-		{"second insert of one diagram", "", []byte(storedDraft(`[`+fmt.Sprintf(insertOwned, "first")+`,`+fmt.Sprintf(insertOwned, "second")+`]`, `[`+ownedDiagram+`]`, `[]`)), "composition_duplicate_diagram_insert"},
-		{"a draft without its arrays", "", []byte(`{"deck_ops":[]}`), "composition_schema_invalid"},
-		{"a draft with another member", "", []byte(`{"authored_texts":[],"deck_ops":[],"diagram_decls":[],"other":[]}`), "composition_schema_invalid"},
-		{"bytes that are not JSON", "", []byte(`{"authored_texts":[]`), "composition_schema_invalid"},
-	} {
-		if _, err := db.Exec(ctx, `UPDATE report_compositions SET authored_against_snapshot_id = NULLIF($2, ''), canonical_draft_bytes = $3 WHERE composition_id = $1`, compositionID, stored.snapshot, stored.draft); err != nil {
-			t.Fatalf("%s: %v", stored.name, err)
-		}
-		before := state()
-		refused := func(route string, err error) {
-			t.Helper()
-			if answer := answerOf(err); answer == nil || answer.Status != http.StatusConflict || answer.Code != "conflict" || answer.Details["validation_code"] != stored.code {
-				t.Fatalf("%s: %s error = %v, want 409 conflict %s", stored.name, route, err, stored.code)
+		for _, request := range requests {
+			before := state()
+			_, err := request.run()
+			if answer := answerOf(err); answer == nil || answer.Status != http.StatusConflict || answer.Code != "conflict" || answer.Details["code"] != "composition_digest_mismatch" {
+				t.Fatalf("%s with altered %s: error = %v, want 409 conflict composition_digest_mismatch", request.name, alteration.name, err)
+			}
+			if after := state(); after != before {
+				t.Fatalf("%s with altered %s kept state:\n%s\n%s", request.name, alteration.name, before, after)
 			}
 		}
-		_, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
-		refused("freeze", err)
-		_, admitted, err := store.createPreviewAttempt(ctx, owning, compositionID, actor, preview, refusingPreviewPort{t: t}, now)
-		refused("preview", err)
-		if admitted != uuid.Nil {
-			t.Fatalf("%s: preview admitted %s", stored.name, admitted)
-		}
-		if after := state(); after != before {
-			t.Fatalf("%s: a refused write kept state:\n%s\n%s", stored.name, before, after)
-		}
-		if _, err := db.Exec(ctx, `UPDATE report_compositions SET authored_against_snapshot_id = NULL, canonical_draft_bytes = $2 WHERE composition_id = $1`, compositionID, empty); err != nil {
+		if _, err := db.Exec(ctx, `
+DROP TRIGGER alter_persisted_deck ON report_compositions;
+DROP FUNCTION alter_persisted_deck();`); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// No receipt was kept, so the same freeze now creates v1.
-	frozen, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
-	if err != nil || frozen.status != http.StatusCreated || frozen.payload.(versionView).CompositionVersion != "v1" {
-		t.Fatalf("freeze of the conforming draft = %#v, %v", frozen, err)
-	}
-	// A preview of a stored version its reader refuses is refused the same
-	// way (Table 6-A2), even though the version's digest still matches it.
-	var versionBytes []byte
-	if err := db.QueryRow(ctx, `SELECT canonical_composition_bytes FROM report_composition_versions WHERE composition_id = $1 AND composition_version = 1`, compositionID).Scan(&versionBytes); err != nil {
-		t.Fatal(err)
-	}
-	decoded, err := decodeCanonical(versionBytes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	document := decoded.(map[string]any)
-	for member, items := range map[string]string{
-		"deck_ops":      `[` + fmt.Sprintf(insertOwned, "first") + `,` + fmt.Sprintf(insertOwned, "second") + `]`,
-		"diagram_decls": `[` + ownedDiagram + `]`,
-	} {
-		if document[member], err = decodeCanonical([]byte(items)); err != nil {
-			t.Fatal(err)
+	// The failed attempts recorded no receipt, so the same requests now
+	// succeed, and storage holds exactly what its digest covers.
+	for _, request := range requests[:2] {
+		if _, err := request.run(); err != nil {
+			t.Fatalf("%s with unaltered storage: %v", request.name, err)
 		}
 	}
-	unsealed, err := canonicalJSON(document)
-	if err != nil {
+	var stored []byte
+	var digest string
+	if err := db.QueryRow(ctx, `SELECT document_bytes, document_sha256 FROM report_compositions WHERE composition_id = $1`, compositionID).Scan(&stored, &digest); err != nil {
 		t.Fatal(err)
 	}
-	digest, err := compositionDigest(unsealed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	document["composition_sha256"] = digest
-	defective, err := canonicalJSON(document)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(ctx, `UPDATE report_composition_versions SET canonical_composition_bytes = $2, composition_sha256 = $3 WHERE composition_id = $1 AND composition_version = 1`, compositionID, defective, digest); err != nil {
-		t.Fatal(err)
-	}
-	versionPreview, apiErr := decodeBody(testMembers(`{"client_txn_id":"readable-version-preview","source_kind":"version","composition_version":"v1","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"`+fixture.digest+`","render_environment_profile_id":"local","output_kind":"slidev"}`), decodePreviewRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	before := state()
-	_, admitted, err := store.createPreviewAttempt(ctx, owning, compositionID, actor, versionPreview, refusingPreviewPort{t: t}, now)
-	if answer := answerOf(err); answer == nil || answer.Status != http.StatusConflict || answer.Code != "conflict" || answer.Details["validation_code"] != "composition_duplicate_diagram_insert" || admitted != uuid.Nil {
-		t.Fatalf("version preview of a refused stored version = %v, %s", err, admitted)
-	}
-	if after := state(); after != before {
-		t.Fatalf("a refused version preview kept state:\n%s\n%s", before, after)
+	if string(stored) != `{"schema_id":"cartulary.report_composition.v2","slides":[]}` || digest != documentDigest(stored) {
+		t.Fatalf("stored %s with digest %s", stored, digest)
 	}
 }
 
 // G-19: one list page is one statement. The rollback database is a single
-// connection, so a page that queried release bindings per row while its
-// result was open could not complete here. Release-bound versions come back
-// aggregated, and a position continues after the last listed resource.
+// connection, so a page that queried per row while its result was open
+// could not complete here. Decks list in REQ-RC-031a order, and a position
+// continues after the last listed deck.
 func TestCompositionListPageReadsOneConnection_Integration(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-list-page")
 	ctx := context.Background()
-	fixture := seedReleaseTupleFixture(t, ctx, db)
-	releaseID := seedReportingReleaseForTuple(t, ctx, db, fixture)
-	tuple := ReleaseTuple{CompositionID: fixture.compositionID, CompositionVersion: "v2", CompositionSHA256: fixture.digest}
-	tx, err := db.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
+	fixture := seedStoreFixture(t, ctx, db, "DECK-LIST")
+	store := newCompositionStore(db, &recordingIntents{}, nil)
+	created := func(name string, at time.Time) uuid.UUID {
+		t.Helper()
+		result, err := store.createDeck(ctx, fixture.incidentID, fixture.userID, mustDecode(t, `{"client_txn_id":"list-`+name+`","title":"`+name+`"}`, decodeCreateRequest), at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.payload.(resourceView).CompositionID
+	}
+	oldest := created("oldest", fixture.now)
+	retired := created("retired", fixture.now.Add(time.Minute))
+	tiedA := created("tied-a", fixture.now.Add(2*time.Minute))
+	tiedB := created("tied-b", fixture.now.Add(2*time.Minute))
+	newest := created("newest", fixture.now.Add(3*time.Minute))
+	if _, err := store.retireDeck(ctx, fixture.incidentID, retired, fixture.userID, mustDecode(t, `{"client_txn_id":"list-retire","base_draft_version":1}`, decodeRetireRequest), fixture.now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if err := BindReleaseTupleTx(ctx, tx, releaseID, tuple, outputcontract.ReleaseScopeInternalDraft, fixture.now); err != nil {
-		t.Fatal(err)
+	if tiedB.String() < tiedA.String() {
+		tiedA, tiedB = tiedB, tiedA
 	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	store := newCompositionStore(db)
-	create, apiErr := decodeBody(testMembers(`{"client_txn_id":"list-page-create","template_id":"cartulary.report.default","template_version":"2"}`), decodeCreateDraftRequest)
-	if apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	created, err := store.createDraft(ctx, fixture.incidentID, fixture.userID, create, fixture.now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	second := created.payload.(resourceView).CompositionID
+	// Active decks first, newest first, ties by composition_id; the deck
+	// retired last still follows every active deck.
+	want := []uuid.UUID{newest, tiedA, tiedB, oldest, retired}
 	views, positions, err := store.listResourcePage(ctx, fixture.incidentID, nil, 10)
 	if err != nil {
 		t.Fatalf("list page on one connection: %v", err)
 	}
-	if len(views) != 2 || views[0].CompositionID != fixture.compositionID || views[1].CompositionID != second || len(positions) != 2 {
+	if len(views) != len(want) || len(positions) != len(want) {
 		t.Fatalf("listed %#v", views)
 	}
-	if bound := views[0].ReleaseBoundVersions; len(bound) != 1 || bound[0] != "v2" || len(views[1].ReleaseBoundVersions) != 0 {
-		t.Fatalf("release-bound versions %v and %v", bound, views[1].ReleaseBoundVersions)
-	}
-	// G-43 (d): the resource read takes the row and its release-bound versions
-	// in one statement with the same aggregate, so both come from one
-	// snapshot.
-	for id, want := range map[uuid.UUID][]string{fixture.compositionID: {"v2"}, second: {}} {
-		if view, err := store.readResourceView(ctx, fixture.incidentID, id); err != nil || !slices.Equal(view.ReleaseBoundVersions, want) {
-			t.Fatalf("resource view of %s = %v, %v; want release-bound versions %v", id, view.ReleaseBoundVersions, err, want)
+	for index, view := range views {
+		if view.CompositionID != want[index] {
+			t.Fatalf("item %d = %s, want %s", index, view.CompositionID, want[index])
 		}
 	}
-	rest, _, err := store.listResourcePage(ctx, fixture.incidentID, &positions[0], 10)
-	if err != nil || len(rest) != 1 || rest[0].CompositionID != second {
-		t.Fatalf("page after the first position = %#v, %v", rest, err)
+	for index := range want {
+		rest, _, err := store.listResourcePage(ctx, fixture.incidentID, &positions[index], 10)
+		if err != nil || len(rest) != len(want)-index-1 {
+			t.Fatalf("page after position %d = %#v, %v", index, rest, err)
+		}
+		for offset, view := range rest {
+			if view.CompositionID != want[index+1+offset] {
+				t.Fatalf("page after position %d lists %s at %d", index, view.CompositionID, offset)
+			}
+		}
 	}
-	if empty, _, err := store.listResourcePage(ctx, fixture.incidentID, &positions[1], 10); err != nil || len(empty) != 0 {
-		t.Fatalf("page after the last position = %#v, %v", empty, err)
+	if other, _, err := store.listResourcePage(ctx, fixture.otherIncidentID, nil, 10); err != nil || len(other) != 0 {
+		t.Fatalf("another incident lists %#v, %v", other, err)
+	}
+}
+
+// The Phase 3 exit and RC-FIX-101: each shared test deck saves, by create
+// and by save, and reads back with the same document bytes and digest.
+func TestCompositionSharedTestDecksRoundTrip_Integration(t *testing.T) {
+	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-shared-decks")
+	ctx := context.Background()
+	fixture := seedStoreFixture(t, ctx, db, "DECK-SHARED")
+	store := newCompositionStore(db, &recordingIntents{}, nil)
+	readBack := func(name string, compositionID uuid.UUID, want []byte) {
+		t.Helper()
+		var stored []byte
+		var digest string
+		if err := db.QueryRow(ctx, `SELECT document_bytes, document_sha256 FROM report_compositions WHERE composition_id = $1`, compositionID).Scan(&stored, &digest); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(stored, want) || digest != documentDigest(want) {
+			t.Errorf("%s: stored bytes differ from the deck's canonical form", name)
+		}
+		view, err := store.readResourceView(ctx, fixture.incidentID, compositionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		document, err := canonicalJSONOf(view.Document)
+		if err != nil || !bytes.Equal(document, want) || view.DocumentSHA256 != documentDigest(want) {
+			t.Errorf("%s: read back as other bytes (%v)", name, err)
+		}
+	}
+	for index, deck := range readSharedDecks(t) {
+		create := mustDecode(t, `{"client_txn_id":"shared-create-`+deck.name+`","title":"`+deck.name+`","document":`+string(deck.file)+`}`, decodeCreateRequest)
+		created, err := store.createDeck(ctx, fixture.incidentID, fixture.userID, create, fixture.now.Add(time.Duration(index)*time.Minute))
+		if err != nil {
+			t.Fatalf("%s: create: %v", deck.name, err)
+		}
+		readBack(deck.name+" created", created.payload.(resourceView).CompositionID, deck.canonical)
+
+		empty, err := store.createDeck(ctx, fixture.incidentID, fixture.userID, mustDecode(t, `{"client_txn_id":"shared-empty-`+deck.name+`"}`, decodeCreateRequest), fixture.now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		emptyID := empty.payload.(resourceView).CompositionID
+		save := mustDecode(t, `{"client_txn_id":"shared-save-`+deck.name+`","base_draft_version":1,"document":`+string(deck.file)+`}`, decodeSaveRequest)
+		if _, err := store.saveDeck(ctx, fixture.incidentID, emptyID, fixture.userID, save, fixture.now.Add(time.Hour)); err != nil {
+			t.Fatalf("%s: save: %v", deck.name, err)
+		}
+		readBack(deck.name+" saved", emptyID, deck.canonical)
 	}
 }

@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -41,8 +41,11 @@ const ignoredDirectories = new Set([
   "test-results",
   "tmp",
 ]);
+// `active_runtime`: one named module declares the family's faces on the page
+// at run time, instead of fonts.css (the slide kit's deck fonts).
 const activationStatuses = new Set([
   "active_default",
+  "active_runtime",
   "active_selector",
   "staged_inactive",
 ]);
@@ -98,6 +101,14 @@ const expectedFontRoleMetadata = new Map([
       status: "active_selector",
       selectors: ['[data-density-role="narrow-metadata"]'],
       sourceNeedles: ["data-density-role", "narrow-metadata"],
+    },
+  ],
+  [
+    "Liberation",
+    {
+      roles: ["report-deck"],
+      status: "active_runtime",
+      owner: "packages/slide-kit/src/fonts.ts",
     },
   ],
 ]);
@@ -237,9 +248,7 @@ function cssVariableIsConsumed(fontsCSS, variableName) {
     /[.*+?^${}()|[\]\\]/gu,
     "\\$&",
   );
-  return new RegExp(`var\\(\\s*${escapedVariableName}\\b`, "u").test(
-    fontsCSS,
-  );
+  return new RegExp(`var\\(\\s*${escapedVariableName}\\b`, "u").test(fontsCSS);
 }
 
 function stagedCssVariables(manifest) {
@@ -251,6 +260,7 @@ function stagedCssVariables(manifest) {
 }
 
 function validateRoleMetadata({
+  root,
   family,
   fontsCSS,
   manifestPathLabel,
@@ -308,7 +318,9 @@ function validateRoleMetadata({
       `${label}: active_selector families must declare activation_selectors`,
       failures,
     );
-    for (const selector of expected?.selectors ?? family.activation_selectors ?? []) {
+    for (const selector of expected?.selectors ??
+      family.activation_selectors ??
+      []) {
       assert(
         fontsCSS.includes(selector),
         `${label}: active selector ${selector} must exist in ${fontsCSSPath}`,
@@ -319,6 +331,47 @@ function validateRoleMetadata({
       assert(
         sourceText.includes(needle),
         `${label}: active selector source must render ${needle}`,
+        failures,
+      );
+    }
+  }
+
+  if (family?.activation_status === "active_runtime") {
+    assert(
+      family.active_by_default === false,
+      `${label}: active_runtime families must not be active_by_default`,
+      failures,
+    );
+    assert(
+      !Array.isArray(family.activation_selectors) ||
+        family.activation_selectors.length === 0,
+      `${label}: active_runtime families must not declare activation_selectors`,
+      failures,
+    );
+    const owner = family.activation_owner;
+    assert(
+      typeof owner === "string" &&
+        (!expected?.owner || owner === expected.owner),
+      `${label}: active_runtime families must name activation_owner${expected?.owner ? ` ${expected.owner}` : ""}`,
+      failures,
+    );
+    const ownerFile = typeof owner === "string" ? repoPath(root, owner) : null;
+    const ownerText =
+      ownerFile !== null &&
+      existsSync(ownerFile) &&
+      statSync(ownerFile).isFile()
+        ? readFileSync(ownerFile, "utf8")
+        : null;
+    assert(
+      ownerText !== null,
+      `${label}: activation_owner ${owner} must be a repository file`,
+      failures,
+    );
+    for (const fileRecord of family.files ?? []) {
+      const name = path.posix.basename(String(fileRecord?.path ?? ""));
+      assert(
+        ownerText === null || ownerText.includes(`"${name}"`),
+        `${label}: activation_owner ${owner} must declare ${name}`,
         failures,
       );
     }
@@ -370,11 +423,14 @@ export function checkFontBundle(root = defaultRepoRoot) {
     `${manifestPath}: families must be a non-empty array`,
     failures,
   );
-  assert(!/local\s*\(/iu.test(fontsCSS), `${fontsCSSPath}: must not use local(...)`, failures);
+  assert(
+    !/local\s*\(/iu.test(fontsCSS),
+    `${fontsCSSPath}: must not use local(...)`,
+    failures,
+  );
 
-  const defaultTokenBlock = fontsCSS.match(
-    /--font-(?:ui|grid|mono):[^;]+;/giu,
-  )?.join("\n") ?? "";
+  const defaultTokenBlock =
+    fontsCSS.match(/--font-(?:ui|grid|mono):[^;]+;/giu)?.join("\n") ?? "";
   for (const inactiveFamily of [
     "Geist",
     "Geist Mono",
@@ -392,7 +448,9 @@ export function checkFontBundle(root = defaultRepoRoot) {
   const cssURLs = cssURLSet(fontsCSS);
   for (const relativeFile of cssURLs) {
     assert(
-      existsSync(repoPath(root, `apps/web/public/assets/fonts/${relativeFile}`)),
+      existsSync(
+        repoPath(root, `apps/web/public/assets/fonts/${relativeFile}`),
+      ),
       `${fontsCSSPath}: url ./${relativeFile} does not resolve to a vendored font file`,
       failures,
     );
@@ -410,12 +468,20 @@ export function checkFontBundle(root = defaultRepoRoot) {
       failures,
     );
   }
-  for (const fontFile of manifestFontFiles) {
-    assert(
-      cssURLs.has(fontFile),
-      `${manifestPath}: manifest font file ${fontFile} must be referenced by ${fontsCSSPath}`,
-      failures,
-    );
+  // A runtime family's owner declares its faces; fonts.css never does.
+  for (const family of manifest.families ?? []) {
+    const runtime = family?.activation_status === "active_runtime";
+    for (const fontFile of (family?.files ?? []).map(
+      (record) => record?.path,
+    )) {
+      assert(
+        cssURLs.has(fontFile) !== runtime,
+        runtime
+          ? `${manifestPath}: active_runtime font file ${fontFile} must not be referenced by ${fontsCSSPath}`
+          : `${manifestPath}: manifest font file ${fontFile} must be referenced by ${fontsCSSPath}`,
+        failures,
+      );
+    }
   }
 
   const stagedVariables = stagedCssVariables(manifest);
@@ -430,24 +496,61 @@ export function checkFontBundle(root = defaultRepoRoot) {
 
   for (const family of manifest.families ?? []) {
     const label = family?.family ?? "<missing family>";
-    assert(typeof family.family === "string" && family.family.trim() !== "", `${manifestPath}: family name missing`, failures);
-    assert(typeof family.directory === "string" && family.directory.trim() !== "", `${label}: directory missing`, failures);
-    assert(family.license === "OFL-1.1", `${label}: license must be OFL-1.1`, failures);
+    assert(
+      typeof family.family === "string" && family.family.trim() !== "",
+      `${manifestPath}: family name missing`,
+      failures,
+    );
+    assert(
+      typeof family.directory === "string" && family.directory.trim() !== "",
+      `${label}: directory missing`,
+      failures,
+    );
+    assert(
+      family.license === "OFL-1.1",
+      `${label}: license must be OFL-1.1`,
+      failures,
+    );
     assert(
       licenseFileForFamily(root, family.directory) !== null,
       `${family.directory}: missing LICENSE.txt or OFL.txt`,
       failures,
     );
-    const sourceFile = repoPath(root, `apps/web/public/assets/fonts/${family.directory}/SOURCE.json`);
-    assert(existsSync(sourceFile), `${family.directory}: missing SOURCE.json`, failures);
+    const sourceFile = repoPath(
+      root,
+      `apps/web/public/assets/fonts/${family.directory}/SOURCE.json`,
+    );
+    assert(
+      existsSync(sourceFile),
+      `${family.directory}: missing SOURCE.json`,
+      failures,
+    );
     if (existsSync(sourceFile)) {
       const source = readJSON(sourceFile);
-      assert(source.family === family.family, `${family.directory}/SOURCE.json: family mismatch`, failures);
-      assert(source.license === family.license, `${family.directory}/SOURCE.json: license mismatch`, failures);
-      assert(typeof source.upstream === "string" && source.upstream.startsWith("https://"), `${family.directory}/SOURCE.json: upstream must be https URL`, failures);
+      assert(
+        source.family === family.family,
+        `${family.directory}/SOURCE.json: family mismatch`,
+        failures,
+      );
+      assert(
+        source.license === family.license,
+        `${family.directory}/SOURCE.json: license mismatch`,
+        failures,
+      );
+      assert(
+        typeof source.upstream === "string" &&
+          source.upstream.startsWith("https://"),
+        `${family.directory}/SOURCE.json: upstream must be https URL`,
+        failures,
+      );
     }
-    assert(Array.isArray(family.files) && family.files.length > 0, `${label}: files must be non-empty`, failures);
+    assert(
+      Array.isArray(family.files) && family.files.length > 0,
+      `${label}: files must be non-empty`,
+      failures,
+    );
     validateRoleMetadata({
+      root,
       family,
       failures,
       fontsCSS,
@@ -455,12 +558,27 @@ export function checkFontBundle(root = defaultRepoRoot) {
       sourceText,
     });
     for (const fileRecord of family.files ?? []) {
-      const file = repoPath(root, `apps/web/public/assets/fonts/${fileRecord.path}`);
-      assert(existsSync(file), `${fileRecord.path}: missing font file`, failures);
+      const file = repoPath(
+        root,
+        `apps/web/public/assets/fonts/${fileRecord.path}`,
+      );
+      assert(
+        existsSync(file),
+        `${fileRecord.path}: missing font file`,
+        failures,
+      );
       if (existsSync(file)) {
         const stats = statSync(file);
-        assert(stats.size === fileRecord.bytes, `${fileRecord.path}: byte size mismatch`, failures);
-        assert(sha256File(file) === fileRecord.sha256, `${fileRecord.path}: sha256 mismatch`, failures);
+        assert(
+          stats.size === fileRecord.bytes,
+          `${fileRecord.path}: byte size mismatch`,
+          failures,
+        );
+        assert(
+          sha256File(file) === fileRecord.sha256,
+          `${fileRecord.path}: sha256 mismatch`,
+          failures,
+        );
       }
     }
   }
@@ -484,7 +602,10 @@ export function checkFontBundle(root = defaultRepoRoot) {
 }
 
 export function createFontBundleFixture(options = {}) {
-  const root = path.join(os.tmpdir(), `cartulary-font-fixture-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  const root = path.join(
+    os.tmpdir(),
+    `cartulary-font-fixture-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+  );
   const fontRoot = path.join(root, "apps/web/public/assets/fonts");
   mkdirSync(path.join(fontRoot, "inter"), { recursive: true });
   mkdirSync(path.join(root, "apps/web/src"), { recursive: true });
@@ -494,6 +615,34 @@ export function createFontBundleFixture(options = {}) {
   const digest = createHash("sha256").update(bytes).digest("hex");
   writeFileSync(path.join(fontRoot, "inter/InterVariable.woff2"), bytes);
   writeFileSync(path.join(fontRoot, "inter/OFL.txt"), "OFL fixture\n");
+  // A runtime family: its owner module declares the face, never fonts.css.
+  const deckBytes = Buffer.from("fixture-deck-font", "utf8");
+  const deckDigest = createHash("sha256").update(deckBytes).digest("hex");
+  mkdirSync(path.join(fontRoot, "liberation"), { recursive: true });
+  writeFileSync(
+    path.join(fontRoot, "liberation/LiberationSans-Regular.ttf"),
+    deckBytes,
+  );
+  writeFileSync(path.join(fontRoot, "liberation/LICENSE"), "OFL fixture\n");
+  writeFileSync(
+    path.join(fontRoot, "liberation/SOURCE.json"),
+    JSON.stringify(
+      {
+        family: "Liberation",
+        upstream: "https://example.test/liberation",
+        license: "OFL-1.1",
+      },
+      null,
+      2,
+    ),
+  );
+  mkdirSync(path.join(root, "packages/slide-kit/src"), { recursive: true });
+  writeFileSync(
+    path.join(root, "packages/slide-kit/src/fonts.ts"),
+    options.undeclaredRuntimeFont
+      ? "export const faces = [];\n"
+      : 'export const faces = ["LiberationSans-Regular.ttf"];\n',
+  );
   writeFileSync(
     path.join(fontRoot, "inter/SOURCE.json"),
     JSON.stringify(
@@ -502,7 +651,9 @@ export function createFontBundleFixture(options = {}) {
         upstream: "https://example.test/inter",
         version_or_ref: "fixture",
         license: "OFL-1.1",
-        files: [{ path: "InterVariable.woff2", sha256: digest, bytes: bytes.length }],
+        files: [
+          { path: "InterVariable.woff2", sha256: digest, bytes: bytes.length },
+        ],
         retrieved_at: "2026-01-01T00:00:00.000Z",
         retrieved_by: "fixture",
       },
@@ -549,6 +700,24 @@ export function createFontBundleFixture(options = {}) {
               },
             ],
           },
+          {
+            family: "Liberation",
+            directory: "liberation",
+            role_ids: ["report-deck"],
+            activation_status: "active_runtime",
+            activation_owner: "packages/slide-kit/src/fonts.ts",
+            active_by_default: false,
+            license: "OFL-1.1",
+            version_or_ref: "fixture",
+            source: "https://example.test/liberation",
+            files: [
+              {
+                path: "liberation/LiberationSans-Regular.ttf",
+                sha256: deckDigest,
+                bytes: deckBytes.length,
+              },
+            ],
+          },
         ],
       },
       null,
@@ -565,12 +734,21 @@ export function createFontBundleFixture(options = {}) {
           : '@font-face { font-family: "Inter"; src: url("./inter/InterVariable.woff2") format("woff2"); } '
     }:root { --font-ui: "Inter"; --font-grid: "Inter"; --font-mono: "JetBrains Mono"; ${
       options.deadFontVariable ? '--font-unused: "Inter"; ' : ""
-    }} body, .cartulary-shell { font-family: var(--font-ui); } .cartulary-grid { font-family: var(--font-grid); } code { font-family: var(--font-mono); }\n`,
+    }} body, .cartulary-shell { font-family: var(--font-ui); } .cartulary-grid { font-family: var(--font-grid); } code { font-family: var(--font-mono); }\n${
+      options.runtimeFontInCss
+        ? '@font-face { font-family: "Liberation Sans"; src: url("./liberation/LiberationSans-Regular.ttf") format("truetype"); }\n'
+        : ""
+    }`,
   );
-  writeFileSync(path.join(root, "apps/web/index.html"), "<div id=\"root\"></div>\n");
+  writeFileSync(
+    path.join(root, "apps/web/index.html"),
+    '<div id="root"></div>\n',
+  );
   writeFileSync(
     path.join(root, "apps/web/src/fixture.ts"),
-    options.remoteFont ? "export const css = 'https://fonts.googleapis.com/css2?family=Inter';\n" : "export const ok = true;\n",
+    options.remoteFont
+      ? "export const css = 'https://fonts.googleapis.com/css2?family=Inter';\n"
+      : "export const ok = true;\n",
   );
   if (options.missingLicense) {
     rmSync(path.join(fontRoot, "inter/OFL.txt"));

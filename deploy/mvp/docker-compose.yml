@@ -29,11 +29,15 @@ services:
       POSTGRES_INITDB_ARGS: --data-checksums --auth-local=peer --auth-host=reject --locale-provider=builtin --locale=C.UTF-8
     tmpfs:
       - /run/cartulary-postgres
+    # Probe TCP loopback, never the socket: while provisioning runs, the
+    # image's temporary server answers only on the socket, so a socket probe
+    # reports ready before the server that migrations connect to listens. A
+    # login the fixed HBA rejects still reports the server as accepting.
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "gosu postgres pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\"",
+          "gosu postgres pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\"",
         ]
       interval: 5s
       timeout: 5s

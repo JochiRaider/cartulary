@@ -732,7 +732,6 @@ func validateRecoveryCatalog(root string, catalog map[string]any) ([]string, err
 		"imports.source_streams",
 		"incident_bundles.files",
 		"reference_packs.members",
-		"reporting.render_preview_members",
 	}
 	gotObjectFamilies := make([]string, 0, len(objects))
 	for index, object := range objects {

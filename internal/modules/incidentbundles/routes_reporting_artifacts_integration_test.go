@@ -128,7 +128,7 @@ func testReportingArtifactRoundTrip(t *testing.T, runtime *appsupport.Runtime) {
 		}},
 		"releases": []map[string]any{{
 			"release_id": release, "snapshot_id": snapshot, "manifest_path": manifestPath,
-			"manifest_sha256": objectDigest("cartulary.render_bundle_manifest.v3", manifestPath),
+			"manifest_sha256": objectDigest("cartulary.render_bundle_manifest.v4", manifestPath),
 		}},
 	}
 	wantCatalogBytes, err := json.Marshal(wantCatalog)

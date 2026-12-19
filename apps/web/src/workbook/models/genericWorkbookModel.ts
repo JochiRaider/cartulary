@@ -14,6 +14,7 @@ import type {
 import { supportedPartyPairs } from "../features/parties/partyLinkModel";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { stringifyGridValue } from "../utils/workbookValueFormat";
+import { normalizeTagLabel } from "./workbookAuthoringValues";
 import {
   listWorkbookSurfaceRegistrations,
   requireWorkbookSurfaceRegistration,
@@ -41,18 +42,18 @@ export function buildGenericPatchChange(
   collectionMode: GenericCollectionMode = "add",
   viewSchemaId?: string,
 ): RecordPatchChange | null {
-  const value = normalizeValue(rawValue);
   if (field.writeKind === "action_payload") {
     const actionPayload = buildGenericCollectionActions(
       viewSchemaId ?? viewSchemaIdForField(field.fieldKey),
       field,
-      value,
+      rawValue,
       collectionMode,
     );
     return actionPayload === null
       ? null
       : { field_key: field.fieldKey, action_payload: actionPayload };
   }
+  const value = normalizeValue(rawValue);
   if (value === "" && !field.clearable) {
     return null;
   }
@@ -115,14 +116,18 @@ function buildGenericCollectionActions(
   rawValue: string,
   mode: GenericCollectionMode,
 ): WorkbookProtocolCollectionActions | null {
-  const tokens = splitDraftValues(rawValue);
-  if (tokens.length === 0) {
-    return null;
-  }
   const actionKind =
     requireWorkbookSurfaceRegistration(viewSchemaId).policy.collectionActions[
       field.fieldKey
     ] ?? "record";
+  const tags =
+    actionKind === "tag" && mode === "add"
+      ? rawValue.split(/\r?\n/u).map(normalizeTagLabel)
+      : null;
+  if (tags?.some((tag) => tag.error)) return null;
+  const tokens = tags
+    ? tags.map((tag) => tag.value).filter(Boolean)
+    : splitDraftValues(rawValue);
   const actions: Array<WorkbookProtocolCollectionActions["actions"][number]> =
     tokens.map((value) => {
       if (actionKind === "tag") {

@@ -19,6 +19,13 @@
       "required_marker": "^// Code generated .* DO NOT EDIT\\.$"
     },
     {
+      "path": "packages/slide-kit/src/generated",
+      "allowed_extensions": [
+        ".ts"
+      ],
+      "required_marker": "^// Code generated .* DO NOT EDIT\\.$"
+    },
+    {
       "path": "packages/view-contracts/src/generated",
       "allowed_extensions": [
         ".ts"

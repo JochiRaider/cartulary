@@ -25,6 +25,8 @@ describe("Workbook request decoders", () => {
       },
     };
     expect(decodeCreateViewRowRequest(timeline, create)).toEqual(create);
+    create["timeline.tags"].actions = [{ op: "add_tag", tag_name: "\uFEFF" }];
+    expect(decodeCreateViewRowRequest(timeline, create)).toEqual(create);
 
     const linkedNote = {
       client_txn_id: "txn-note",

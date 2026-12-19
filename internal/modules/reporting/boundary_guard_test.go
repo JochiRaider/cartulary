@@ -27,7 +27,6 @@ func TestReportingProductionImportBoundaries(t *testing.T) {
 		reportingRepoImportPrefix + "internal/modules/records/reportingprovider":           true,
 		reportingRepoImportPrefix + "internal/modules/recovery":                            true,
 		reportingRepoImportPrefix + "internal/modules/reference_data":                      true,
-		reportingRepoImportPrefix + "internal/modules/reportcomposition":                   true,
 		reportingRepoImportPrefix + "internal/modules/reporting/canonicaljson":             true,
 		reportingRepoImportPrefix + "internal/modules/reporting/diagramcontract":           true,
 		reportingRepoImportPrefix + "internal/modules/reporting/exportprovider":            true,
@@ -44,7 +43,8 @@ func TestReportingProductionImportBoundaries(t *testing.T) {
 		name, source string
 		allowed      bool
 	}{
-		{"renamed facade alias", "package reporting\nimport renamed \"github.com/JochiRaider/cartulary/internal/modules/reportcomposition\"", true},
+		{"renamed facade alias", "package reporting\nimport renamed \"github.com/JochiRaider/cartulary/internal/modules/incidents\"", true},
+		{"report composition owner", "package reporting\nimport \"github.com/JochiRaider/cartulary/internal/modules/reportcomposition\"", false},
 		{"extracted wire consumer", "package reporting\nimport \"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract\"", true},
 		{"source owner internals", "package reporting\nimport renamed \"github.com/JochiRaider/cartulary/internal/modules/entities/mentions/internal/storage\"", false},
 		{"unadmitted source root", "package reporting\nimport \"github.com/JochiRaider/cartulary/internal/modules/records\"", false},

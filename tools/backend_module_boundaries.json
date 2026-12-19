@@ -708,6 +708,16 @@
       "allowed_importers": []
     },
     {
+      "id": "evidence-image-port-import",
+      "import": "github.com/JochiRaider/cartulary/internal/modules/evidence/imageport",
+      "allowed_importers": [
+        "internal/modules/evidence/export_image_reader.go",
+        "internal/modules/evidence/export_image_reader_integration_test.go",
+        "internal/modules/reportcomposition/export_images.go",
+        "internal/modules/reportcomposition/export_images_test.go"
+      ]
+    },
+    {
       "id": "evidence-private-recovery-provider-import",
       "import": "github.com/JochiRaider/cartulary/internal/modules/evidence/internal/providers/recovery",
       "allowed_importers": [
@@ -1584,6 +1594,30 @@
       "production_only": true
     },
     {
+      "id": "reporting-no-report-composition-import",
+      "match_kind": "subtree",
+      "imports": [
+        "github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
+      ],
+      "scan_paths": [
+        "internal/modules/reporting/**"
+      ],
+      "allowed_paths": [],
+      "production_only": false
+    },
+    {
+      "id": "report-composition-no-reporting-import",
+      "match_kind": "subtree",
+      "imports": [
+        "github.com/JochiRaider/cartulary/internal/modules/reporting"
+      ],
+      "scan_paths": [
+        "internal/modules/reportcomposition/**"
+      ],
+      "allowed_paths": [],
+      "production_only": false
+    },
+    {
       "id": "extensions-owner-no-concrete-profile-implementations",
       "match_kind": "subtree",
       "imports": [
@@ -1860,6 +1894,7 @@
         "internal/modules/networkflow/*_test.go",
         "internal/modules/recovery/*_test.go",
         "internal/modules/reference_data/*_test.go",
+        "internal/modules/reportcomposition/*_test.go",
         "internal/modules/reporting/*_test.go"
       ],
       "production_only": false
@@ -2386,16 +2421,13 @@
         "pg_class",
         "pg_constraint",
         "pg_namespace",
-        "report_composition_preview_attempts",
-        "reporting_composition_preview_output_files",
-        "reporting_composition_preview_outputs",
         "reporting_imported_artifact_chunks",
         "reporting_imported_artifact_files",
         "reporting_job_payloads",
-        "reporting_preview_reveal_maps",
         "reporting_release_approvals",
         "reporting_release_reveal_maps",
         "reporting_releases",
+        "reporting_render_bundle_file_chunks",
         "reporting_render_bundle_files",
         "reporting_render_bundles",
         "reporting_render_failure_records",
@@ -2891,7 +2923,7 @@
         {
           "package": "internal/modules/entities/hostidentity/projectionprovider",
           "declaration": "hostProjectionSourceSQL",
-          "sql": "\nSELECT\n    h.record_id,\n    h.incident_id,\n    r.row_version,\n    h.display_name,\n    h.hostname,\n    h.host_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = h.incident_id\n           AND l.dst_record_id = h.record_id\n           AND l.link_type = 'observed_on_host'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = h.incident_id\n           AND l.src_record_id = h.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    h.location,\n    h.os_platform,\n    h.business_owner,\n    h.criticality,\n    h.containment_status,\n    r.updated_at\n  FROM hosts h\n  JOIN records r\n    ON r.record_id = h.record_id"
+          "sql": "\nSELECT\n    h.record_id,\n    h.incident_id,\n    r.row_version,\n    h.display_name,\n    h.hostname,\n    h.fqdn,\n    h.host_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = h.incident_id\n           AND l.dst_record_id = h.record_id\n           AND l.link_type = 'observed_on_host'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = h.incident_id\n           AND l.src_record_id = h.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    h.location,\n    h.os_platform,\n    h.business_owner,\n    h.criticality,\n    h.containment_status,\n    r.updated_at\n  FROM hosts h\n  JOIN records r\n    ON r.record_id = h.record_id"
         },
         {
           "package": "internal/modules/entities/hostidentity/projectionprovider",
@@ -2901,12 +2933,12 @@
         {
           "package": "internal/modules/entities/hostidentity/projectionprovider",
           "declaration": "source.LoadHostProjectionInputsTx",
-          "sql": "\nSELECT\n    h.record_id,\n    h.incident_id,\n    r.row_version,\n    h.display_name,\n    h.hostname,\n    h.host_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = h.incident_id\n           AND l.dst_record_id = h.record_id\n           AND l.link_type = 'observed_on_host'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = h.incident_id\n           AND l.src_record_id = h.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    h.location,\n    h.os_platform,\n    h.business_owner,\n    h.criticality,\n    h.containment_status,\n    r.updated_at\n  FROM hosts h\n  JOIN records r\n    ON r.record_id = h.record_id\n WHERE h.record_id = ANY($1::uuid[])\n   AND r.deleted_at IS NULL\n   AND h.host_state IN ('stub', 'canonical')\n ORDER BY h.record_id\n"
+          "sql": "\nSELECT\n    h.record_id,\n    h.incident_id,\n    r.row_version,\n    h.display_name,\n    h.hostname,\n    h.fqdn,\n    h.host_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = h.incident_id\n           AND l.dst_record_id = h.record_id\n           AND l.link_type = 'observed_on_host'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = h.incident_id\n           AND l.src_record_id = h.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    h.location,\n    h.os_platform,\n    h.business_owner,\n    h.criticality,\n    h.containment_status,\n    r.updated_at\n  FROM hosts h\n  JOIN records r\n    ON r.record_id = h.record_id\n WHERE h.record_id = ANY($1::uuid[])\n   AND r.deleted_at IS NULL\n   AND h.host_state IN ('stub', 'canonical')\n ORDER BY h.record_id\n"
         },
         {
           "package": "internal/modules/entities/hostidentity/projectionprovider",
           "declaration": "source.ListHostProjectionInputsTx",
-          "sql": "\nSELECT\n    h.record_id,\n    h.incident_id,\n    r.row_version,\n    h.display_name,\n    h.hostname,\n    h.host_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = h.incident_id\n           AND l.dst_record_id = h.record_id\n           AND l.link_type = 'observed_on_host'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = h.incident_id\n           AND l.src_record_id = h.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    h.location,\n    h.os_platform,\n    h.business_owner,\n    h.criticality,\n    h.containment_status,\n    r.updated_at\n  FROM hosts h\n  JOIN records r\n    ON r.record_id = h.record_id\n WHERE h.incident_id = $1\n   AND ($2::uuid IS NULL OR h.record_id > $2)\n   AND r.deleted_at IS NULL\n   AND h.host_state IN ('stub', 'canonical')\n ORDER BY h.record_id\n LIMIT $3\n"
+          "sql": "\nSELECT\n    h.record_id,\n    h.incident_id,\n    r.row_version,\n    h.display_name,\n    h.hostname,\n    h.fqdn,\n    h.host_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = h.incident_id\n           AND l.dst_record_id = h.record_id\n           AND l.link_type = 'observed_on_host'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = h.incident_id\n           AND l.src_record_id = h.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    h.location,\n    h.os_platform,\n    h.business_owner,\n    h.criticality,\n    h.containment_status,\n    r.updated_at\n  FROM hosts h\n  JOIN records r\n    ON r.record_id = h.record_id\n WHERE h.incident_id = $1\n   AND ($2::uuid IS NULL OR h.record_id > $2)\n   AND r.deleted_at IS NULL\n   AND h.host_state IN ('stub', 'canonical')\n ORDER BY h.record_id\n LIMIT $3\n"
         },
         {
           "package": "internal/modules/entities/hostidentity/projectionprovider",
@@ -3051,18 +3083,6 @@
     {
       "id": "reporting-external-pg-namespace-read-only",
       "table": "pg_namespace",
-      "scan_paths": [
-        "internal/modules/reporting/**"
-      ],
-      "read_allowed_paths": [
-        "internal/modules/reporting/*.go"
-      ],
-      "write_allowed_paths": [],
-      "lock_allowed_paths": []
-    },
-    {
-      "id": "reporting-external-report-composition-preview-attempts-read-only",
-      "table": "report_composition_preview_attempts",
       "scan_paths": [
         "internal/modules/reporting/**"
       ],
@@ -5206,6 +5226,11 @@
     }
   ],
   "sql_control_capabilities": [
+    {
+      "package": "internal/modules/entities/candidates",
+      "declaration": "Reader.Page",
+      "sql": "FETCH FORWARD 100 FROM candidate_scan"
+    },
     {
       "package": "internal/platform/postgres",
       "declaration": "connectionInitializer",

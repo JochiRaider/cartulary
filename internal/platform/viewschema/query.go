@@ -1,5 +1,13 @@
 package viewschema
 
+import "strings"
+
+// FoldsFilterOperands identifies scalar and set operands whose wire
+// spelling represents a Unicode comparison key (REQ-01-042).
+func FoldsFilterOperands(key, readKind string) bool {
+	return readKind == "text" || (readKind == "collection" && strings.HasSuffix(key, ".tags"))
+}
+
 type Filter struct {
 	FieldKey string         `json:"field_key"`
 	Op       string         `json:"op"`

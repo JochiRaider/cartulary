@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.performance_report_builder_typing_contract.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "contract_id",
+    "criterion_id",
+    "predicate_id",
+    "measurement_policy_id",
+    "warmup_passes",
+    "measured_samples",
+    "percentile",
+    "estimator",
+    "product_retries",
+    "threshold_ms",
+    "threshold_comparison",
+    "viewport",
+    "initiating_key",
+    "start_mark",
+    "stop_mark",
+    "fixture",
+    "workload"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.performance_report_builder_typing_contract.v1"
+    },
+    "contract_id": {
+      "const": "cartulary.performance.ac693.v1"
+    },
+    "criterion_id": {
+      "const": "AC-693"
+    },
+    "predicate_id": {
+      "const": "perf.report_builder_typing_ack.v1"
+    },
+    "measurement_policy_id": {
+      "const": "cartulary.measurement.interactive_p95.v1"
+    },
+    "warmup_passes": {
+      "const": 1
+    },
+    "measured_samples": {
+      "const": 100
+    },
+    "percentile": {
+      "const": 95
+    },
+    "estimator": {
+      "const": "nearest_rank"
+    },
+    "product_retries": {
+      "const": 0
+    },
+    "threshold_ms": {
+      "const": 100
+    },
+    "threshold_comparison": {
+      "const": "lte"
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "device_scale_factor"
+      ],
+      "properties": {
+        "width": {
+          "const": 1920
+        },
+        "height": {
+          "const": 1080
+        },
+        "device_scale_factor": {
+          "const": 1
+        }
+      }
+    },
+    "initiating_key": {
+      "const": "x"
+    },
+    "start_mark": {
+      "const": "cartulary.report_builder.typing_ack_accepted"
+    },
+    "stop_mark": {
+      "const": "cartulary.report_builder.typing_ack_visible_paint"
+    },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture_id",
+        "seed",
+        "deck_title",
+        "slides",
+        "diagram_columns",
+        "text_columns",
+        "diagram_boxes",
+        "analyst_sessions",
+        "background_sessions"
+      ],
+      "properties": {
+        "fixture_id": {
+          "const": "cartulary.perf.report_deck_60.v1"
+        },
+        "seed": {
+          "const": 20260405
+        },
+        "deck_title": {
+          "const": "Sixty-slide briefing"
+        },
+        "slides": {
+          "const": 60
+        },
+        "diagram_columns": {
+          "const": 7
+        },
+        "text_columns": {
+          "const": 5
+        },
+        "diagram_boxes": {
+          "const": 3
+        },
+        "analyst_sessions": {
+          "const": 1
+        },
+        "background_sessions": {
+          "const": 0
+        }
+      }
+    },
+    "workload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "foreground_role",
+        "typed_slide",
+        "deck_fonts_loaded",
+        "consecutive_frames",
+        "owning_viewport"
+      ],
+      "properties": {
+        "foreground_role": {
+          "const": "editor"
+        },
+        "typed_slide": {
+          "const": 30
+        },
+        "deck_fonts_loaded": {
+          "const": true
+        },
+        "consecutive_frames": {
+          "const": 2
+        },
+        "owning_viewport": {
+          "const": "slide_canvas"
+        }
+      }
+    }
+  }
+}

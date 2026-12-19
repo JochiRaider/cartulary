@@ -468,12 +468,19 @@ func requireExtensionStartupSelection(t testing.TB, data map[string]any, wantSou
 	requireExtensionSheetRef(t, data["selected_sheet_ref"])
 	availability := data["extension_workspace_availability"].(map[string]any)
 	rows := availability["workspaces"].([]any)
-	if len(rows) != 1 {
-		t.Fatalf("extension startup availability rows=%#v, want one", rows)
+	// Every recognized workspace, in the registry's order.
+	want := [][2]string{
+		{"network_flow_activity", "network_analysis"},
+		{"snapshot_reporting", "report_builder"},
 	}
-	row := rows[0].(map[string]any)
-	if row["extension_profile_id"] != "network_flow_activity" || row["workspace_key"] != "network_analysis" || len(row) != 2 {
-		t.Fatalf("unexpected extension startup availability row: %#v", row)
+	if len(rows) != len(want) {
+		t.Fatalf("extension startup availability rows=%#v, want %v", rows, want)
+	}
+	for index, workspace := range want {
+		row := rows[index].(map[string]any)
+		if row["extension_profile_id"] != workspace[0] || row["workspace_key"] != workspace[1] || len(row) != 2 {
+			t.Fatalf("unexpected extension startup availability row %d: %#v, want %v", index, row, workspace)
+		}
 	}
 }
 

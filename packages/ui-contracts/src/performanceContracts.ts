@@ -25,3 +25,4 @@ export {
   cartularyReferencePackProgressContract,
   cartularyReportingProgressContract,
 } from "./generated/performance-contracts";
+export { cartularyReportBuilderTypingContract } from "./generated/report-builder-typing-contract";

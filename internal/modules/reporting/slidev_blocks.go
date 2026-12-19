@@ -70,12 +70,6 @@ func serializeSlidevDiagramRef(block ReportingBlock, diagrams []preparedMermaidD
 	if target == nil {
 		return "", invalidSlidevBlock()
 	}
-	if target.Model.LayoutMode == "manual" {
-		if !renderDiagramPath.MatchString("diagrams/"+id+".svg") || validateRenderedSVG(target.SVG) != nil {
-			return "", invalidSlidevBlock()
-		}
-		return "![" + escapeMarkdownText(id) + "](diagrams/" + id + ".svg)", nil
-	}
 	if len(target.Source) == 0 || strings.Contains(string(target.Source), "```") {
 		return "", invalidSlidevBlock()
 	}
@@ -221,9 +215,6 @@ func serializeSlidevList(block ReportingBlock, depth int) (string, error) {
 
 func slideSpeakerNotes(slide reportingDeckSlide) ([]string, error) {
 	notes := []string{}
-	if slide.SpeakerNotes != nil {
-		notes = append(notes, *slide.SpeakerNotes)
-	}
 	for _, block := range slide.Blocks {
 		if block.BlockKind != "speaker_note" {
 			continue

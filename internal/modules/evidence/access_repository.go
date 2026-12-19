@@ -26,6 +26,17 @@ func (repository accessHandleRepository) loadEvidence(
 	return scanEvidenceAccess(row)
 }
 
+// loadIncidentEvidence answers a record of another incident exactly as a
+// missing one, so a caller learns nothing about the record's incident.
+func (repository accessHandleRepository) loadIncidentEvidence(
+	ctx context.Context,
+	incidentID uuid.UUID,
+	recordID uuid.UUID,
+) (evidenceAccessRecord, error) {
+	row := repository.db.QueryRow(ctx, evidenceAccessSelect+` WHERE e.incident_id = $1 AND e.record_id = $2`, incidentID, recordID)
+	return scanEvidenceAccess(row)
+}
+
 const evidenceAccessSelect = `
 SELECT e.incident_id, e.record_id, r.row_version, e.title, e.object_blob_id::text, b.object_blob_id IS NOT NULL, b.storage_key,
        e.lifecycle_state, COALESCE(b.upload_state, ''),

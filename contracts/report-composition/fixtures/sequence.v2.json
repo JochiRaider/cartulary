@@ -1,0 +1,58 @@
+{
+  "schema_id": "cartulary.report_composition.v2",
+  "slides": [
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_sequence",
+                  "diagram": {
+                    "dimmed_boxes": [],
+                    "marks": [],
+                    "mermaid": "sequenceDiagram\n  autonumber\n  actor U as Attacker\n  participant V as VPN gateway\n  participant D as Domain controller\n  participant F as File server\n  loop Password spray, 40 tries\n    U->>V: Login attempt\n    V-->>U: Denied\n  end\n  Note over U,V: Spray fails. Phishing works instead.\n  U->>V: Login with stolen token\n  activate V\n  V->>D: Kerberos request\n  alt Account has admin rights\n    D-->>V: Ticket granted\n  else Account is ordinary\n    D-->>V: Denied\n  end\n  deactivate V\n  par Copy data\n    U->>F: Read share\n  and Hide tracks\n    U->>D: Clear event log\n  end\n  rect rgb(255, 244, 214)\n    Note right of F: Data leaves here\n    F-)U: 3.2 GB archive\n  end\n",
+                    "positions": [],
+                    "reveals": []
+                  },
+                  "dimmed": false,
+                  "height": 1,
+                  "image": null,
+                  "kind": "diagram",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 9
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "b_sequence_note",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 1,
+                  "text": {
+                    "markdown": "- The spray fails 40 times\n- Copy and cleanup run in **parallel**\n- The archive leaves last",
+                    "size": "small"
+                  }
+                }
+              ],
+              "width": 3
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s_sequence",
+      "title": "Spray failed, phishing worked, and two things happened at once"
+    }
+  ]
+}

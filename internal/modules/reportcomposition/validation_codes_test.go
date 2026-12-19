@@ -1,98 +1,84 @@
 package reportcomposition
 
-import "testing"
+import (
+	"net/http"
+	"testing"
+)
 
-// Every declared code carries its Table 12-E token and stage, and the stages
-// follow Table 12-A order, so finding order and the first failing stage cannot
-// drift from the tables. The check runs both ways: every Table 12-E token is
-// declared here, or is one of the render-time codes only Reporting emits,
-// under its own reason-code registry (Reporting Table 23-F). A new Table 12-E
-// code must be placed on one side.
-func TestCompositionValidationCodesFollowTable12E_Unit(t *testing.T) {
-	stages := []string{
-		"schema_validation", "resource_binding_validation", "canonical_digest_validation",
-		"template_vocab_validation", "anchor_validation", "authored_text_validation",
-		"diagram_validation", "operation_validation",
+// TestCompositionValidationCodesFollowTable15A_Unit holds the declared codes
+// to Table 15-A, transcribed here, both ways: every declared code carries its
+// table token and status, and every table code is declared. Each rejection's
+// response carries error.code by status (REQ-RC-033a) and only the Table 15-B
+// keys its code takes (REQ-RC-171).
+func TestCompositionValidationCodesFollowTable15A_Unit(t *testing.T) {
+	table15A := map[string]int{
+		"composition_schema_invalid":          http.StatusBadRequest,
+		"composition_duplicate_id":            http.StatusBadRequest,
+		"composition_limit_exceeded":          http.StatusBadRequest,
+		"composition_not_found":               http.StatusNotFound,
+		"composition_export_not_found":        http.StatusNotFound,
+		"composition_draft_version_conflict":  http.StatusConflict,
+		"composition_resource_retired":        http.StatusConflict,
+		"composition_digest_mismatch":         http.StatusConflict,
+		"composition_export_empty":            http.StatusConflict,
+		"composition_export_limit_exceeded":   http.StatusConflict,
+		"composition_export_storage_exceeded": http.StatusConflict,
 	}
-	if len(validationStageTokens) != len(stages) {
-		t.Fatalf("declared %d stages, Table 12-A has %d", len(validationStageTokens), len(stages))
-	}
-	for index, want := range stages {
-		if got := validationStage(index).String(); got != want {
-			t.Errorf("stage %d = %q, want %q", index, got, want)
-		}
-	}
-	table12E := map[string]string{
-		"composition_schema_invalid":                    "schema_validation",
-		"composition_duplicate_id":                      "schema_validation",
-		"composition_incident_mismatch":                 "resource_binding_validation",
-		"composition_preview_input_invalid":             "resource_binding_validation",
-		"composition_preview_limit_exceeded":            "resource_binding_validation",
-		"composition_limit_exceeded":                    "schema_validation",
-		"composition_template_mismatch":                 "resource_binding_validation",
-		"composition_id_mismatch":                       "resource_binding_validation",
-		"composition_not_found":                         "resource_binding_validation",
-		"composition_version_not_found":                 "resource_binding_validation",
-		"composition_draft_version_conflict":            "resource_binding_validation",
-		"composition_digest_mismatch":                   "canonical_digest_validation",
-		"composition_source_invalid":                    "schema_validation",
-		"composition_validation_context_invalid":        "resource_binding_validation",
-		"composition_resource_retired":                  "resource_binding_validation",
-		"composition_anchor_unresolved":                 "anchor_validation",
-		"composition_anchor_ambiguous":                  "anchor_validation",
-		"composition_drop_invalid_for_external_release": "anchor_validation",
-		"composition_duplicate_diagram_insert":          "operation_validation",
-		"authored_text_not_permitted":                   "authored_text_validation",
-		"authored_title_limit_exceeded":                 "authored_text_validation",
-		"authored_text_limit_exceeded":                  "authored_text_validation",
-		"authored_subject_ref_unresolved":               "authored_text_validation",
-		"raw_generated_source_invalid":                  "diagram_validation",
-		"diagram_label_override_invalid":                "diagram_validation",
-		"diagram_selection_missing_ref":                 "diagram_validation",
-		"composition_replacement_target_missing":        "diagram_validation",
-		"diagram_layout_invalid":                        "diagram_validation",
-		"diagram_layout_missing_node_position":          "diagram_validation",
-		"diagram_layout_duplicate_target":               "diagram_validation",
-		"diagram_layout_unknown_target":                 "diagram_validation",
-		"manual_layout_not_supported_for_output_kind":   "diagram_validation",
-	}
-	renderOnly := map[string]bool{
-		"composition_anchor_unresolved":                 true,
-		"composition_anchor_ambiguous":                  true,
-		"composition_drop_invalid_for_external_release": true,
-		"authored_text_not_permitted":                   true,
-		"diagram_layout_missing_node_position":          true,
-		"manual_layout_not_supported_for_output_kind":   true,
-	}
-	if codeNone.String() != "" {
-		t.Fatalf("codeNone has token %q", codeNone.String())
+	if codeNone.String() != "" || codeNone.status() != 0 {
+		t.Fatalf("codeNone has token %q and status %d", codeNone.String(), codeNone.status())
 	}
 	seen := map[string]bool{}
 	for code := codeNone + 1; int(code) < len(validationCodes); code++ {
 		token := code.String()
-		want, ok := table12E[token]
+		status, ok := table15A[token]
 		switch {
 		case !ok:
-			t.Errorf("code %d declares %q, which Table 12-E does not define", code, token)
-		case renderOnly[token]:
-			t.Errorf("code %d declares %q, which only Reporting emits", code, token)
+			t.Errorf("code %d declares %q, which Table 15-A does not define", code, token)
 		case seen[token]:
 			t.Errorf("code %d repeats %q", code, token)
-		case code.stage().String() != want:
-			t.Errorf("%s has stage %q, Table 12-E gives %q", token, code.stage(), want)
+		case code.status() != status:
+			t.Errorf("%s has status %d, Table 15-A gives %d", token, code.status(), status)
 		}
 		seen[token] = true
 	}
-	for token := range table12E {
-		if !seen[token] && !renderOnly[token] {
-			t.Errorf("Table 12-E defines %q, which no code declares and Reporting does not own", token)
+	for token := range table15A {
+		if !seen[token] {
+			t.Errorf("Table 15-A defines %q, which no code declares", token)
 		}
 	}
-	public := issue(CodeDiagramLayoutInvalid, safeDetails{}).public()
-	if public.Code != "diagram_layout_invalid" || public.MessageKey != "report_composition.diagram_layout_invalid" || public.Severity != "error" {
-		t.Fatalf("issue does not carry its table token: %#v", public)
+	if ValidationCode(len(validationCodes)).String() != "" {
+		t.Fatal("an undeclared code has a token")
 	}
-	if err := newRenderSourceError(CodeIDMismatch); err.Error() != "reportcomposition: composition_id_mismatch" || err.Code != CodeIDMismatch {
-		t.Fatalf("render-source error lost its code: %#v", err)
+
+	errorCodes := map[int]string{http.StatusBadRequest: "invalid_request", http.StatusNotFound: "not_found", http.StatusConflict: "conflict"}
+	for _, tc := range []struct {
+		err     error
+		details map[string]any
+	}{
+		{schemaRejection("document.slides[0].title"), map[string]any{"code": "composition_schema_invalid", "field": "document.slides[0].title"}},
+		{schemaRejection(""), map[string]any{"code": "composition_schema_invalid"}},
+		{duplicateRejection("document.slides[1].slide_id"), map[string]any{"code": "composition_duplicate_id", "field": "document.slides[1].slide_id"}},
+		{limitRejection("document.slides", maxSlides), map[string]any{"code": "composition_limit_exceeded", "field": "document.slides", "limit": maxSlides}},
+		{limitRejection("", maxDocumentBytes), map[string]any{"code": "composition_limit_exceeded", "limit": maxDocumentBytes}},
+		{ErrNotFound, map[string]any{"code": "composition_not_found"}},
+		{draftVersionConflict(4), map[string]any{"code": "composition_draft_version_conflict", "current_draft_version": int64(4)}},
+		{errResourceRetired, map[string]any{"code": "composition_resource_retired"}},
+		{errDigestMismatch, map[string]any{"code": "composition_digest_mismatch"}},
+		{errExportStorageExceeded, map[string]any{"code": "composition_export_storage_exceeded"}},
+	} {
+		answer := answerOf(tc.err)
+		rejected := rejectionOf(tc.err)
+		if answer.Status != rejected.code.status() || answer.Code != errorCodes[answer.Status] {
+			t.Errorf("%s answers %d %s", rejected.code, answer.Status, answer.Code)
+		}
+		if len(answer.Details) != len(tc.details) {
+			t.Errorf("%s details = %#v, want %#v", rejected.code, answer.Details, tc.details)
+			continue
+		}
+		for key, want := range tc.details {
+			if answer.Details[key] != want {
+				t.Errorf("%s details[%s] = %#v, want %#v", rejected.code, key, answer.Details[key], want)
+			}
+		}
 	}
 }

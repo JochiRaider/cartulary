@@ -1,0 +1,292 @@
+// The builder's menus (Design §13.2): a menu button in the ribbon, and the
+// same items as a context menu at the pointer or under a focused element.
+// Keyboard behavior comes from the shell's overlay navigation: arrows, Home
+// and End move, Escape closes and returns focus (Design §8.5), Tab leaves.
+// An item that cannot act now stays listed, the arrows reach it, and it is
+// announced as unavailable; choosing it does nothing (Design §13.2).
+
+import type { StableTestId } from "@cartulary/ui-contracts";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import {
+  type RegisteredOverlayNavigation,
+  useRegisteredOverlayNavigation,
+} from "../shared/useRegisteredOverlayNavigation";
+
+/**
+ * Where a chosen item's menu was, for a menu that follows it: the point it
+ * showed at, and where its Escape would have returned focus.
+ */
+export interface MenuOrigin {
+  readonly at: { readonly x: number; readonly y: number };
+  readonly returnFocus: HTMLElement | null;
+}
+
+export interface MenuItem {
+  readonly key: string;
+  readonly label: string;
+  readonly testId?: StableTestId;
+  /** False shows the item as unavailable. */
+  readonly enabled?: boolean;
+  /**
+   * For one of a set of choices: whether it is the current one. The item is
+   * then a radio item, marked when current.
+   */
+  readonly checked?: boolean;
+  readonly onSelect: (origin: MenuOrigin) => void;
+}
+
+/** Where an open menu shows: under its trigger, or at a point. */
+type MenuPlace =
+  | { readonly kind: "trigger" }
+  | { readonly kind: "point"; readonly x: number; readonly y: number };
+
+type Navigation = RegisteredOverlayNavigation<string>;
+
+function useMenuNavigation(
+  id: string,
+  items: readonly MenuItem[],
+  isOpen: boolean,
+  onClose: () => void,
+  triggerRef: RefObject<HTMLElement | null>,
+): Navigation {
+  return useRegisteredOverlayNavigation({
+    initialItemKey: items[0]?.key ?? null,
+    isOpen,
+    itemKeys: items.map((item) => item.key),
+    onRequestClose: onClose,
+    reachUnavailableItems: true,
+    subjectKey: id,
+    triggerRef,
+  });
+}
+
+function MenuList({
+  id,
+  label,
+  items,
+  place,
+  testId,
+  navigation,
+  returnFocus,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly items: readonly MenuItem[];
+  readonly place: MenuPlace;
+  readonly testId?: StableTestId | undefined;
+  readonly navigation: Navigation;
+  /** Where Escape returns focus: the trigger, or the context menu's element. */
+  readonly returnFocus: RefObject<HTMLElement | null>;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  // A menu at the pointer stays inside the window.
+  const [style, setStyle] = useState<CSSProperties | undefined>(
+    place.kind === "point"
+      ? { position: "fixed", left: place.x, top: place.y }
+      : undefined,
+  );
+  useLayoutEffect(() => {
+    if (place.kind !== "point") return;
+    const list = listRef.current;
+    if (!list) return;
+    const { width, height } = list.getBoundingClientRect();
+    setStyle({
+      position: "fixed",
+      left: Math.max(0, Math.min(place.x, innerWidth - width)),
+      top: Math.max(0, Math.min(place.y, innerHeight - height)),
+    });
+  }, [place]);
+  const choose = (item: MenuItem) => {
+    if (item.enabled === false) return;
+    const box = listRef.current?.getBoundingClientRect();
+    const origin: MenuOrigin = {
+      at: { x: box?.left ?? 0, y: box?.top ?? 0 },
+      returnFocus: returnFocus.current,
+    };
+    // Focus goes back first, so an action that moves it wins.
+    navigation.close({ restoreTriggerFocus: true });
+    item.onSelect(origin);
+  };
+  return (
+    <div
+      aria-label={label}
+      className={`rb-menu${place.kind === "point" ? " rb-menu--point" : ""}`}
+      data-testid={testId}
+      id={id}
+      ref={listRef}
+      role="menu"
+      style={style}
+      tabIndex={-1}
+      onBlur={navigation.onOverlayBlur}
+    >
+      {items.map((item) => {
+        const shared = {
+          "aria-disabled": item.enabled === false ? true : undefined,
+          className: "rb-menu-item",
+          "data-testid": item.testId,
+          ref: navigation.registerItem(item.key),
+          tabIndex: navigation.tabIndexFor(item.key),
+          type: "button",
+          onClick: () => choose(item),
+          onKeyDown: (event: KeyboardEvent<HTMLElement>) =>
+            navigation.onItemKeyDown(event, item.key),
+          onMouseDown: (event: MouseEvent) => event.preventDefault(),
+        } as const;
+        return item.checked === undefined ? (
+          <button key={item.key} role="menuitem" {...shared}>
+            {item.label}
+          </button>
+        ) : (
+          <button
+            aria-checked={item.checked}
+            key={item.key}
+            role="menuitemradio"
+            {...shared}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A ribbon button that opens a menu under itself. */
+export function MenuButton({
+  label,
+  ariaLabel,
+  menuLabel,
+  items,
+  testId,
+  menuTestId,
+  enabled = true,
+  className,
+}: {
+  readonly label: string;
+  /** The button's accessible name when its label alone is ambiguous. */
+  readonly ariaLabel?: string;
+  /** The menu's accessible name; defaults to the button's label. */
+  readonly menuLabel?: string;
+  readonly items: readonly MenuItem[];
+  readonly testId?: StableTestId;
+  readonly menuTestId?: StableTestId;
+  readonly enabled?: boolean;
+  /** Another look for the button, in place of the ribbon's quiet one. */
+  readonly className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const usable = enabled && items.length > 0;
+  const shown = open && usable;
+  const navigation = useMenuNavigation(
+    id,
+    items,
+    shown,
+    () => setOpen(false),
+    triggerRef,
+  );
+  const show = () => {
+    navigation.prepareOpen(items[0]?.key ?? null);
+    setOpen(true);
+  };
+  return (
+    <span className="rb-menu-anchor">
+      <button
+        aria-controls={shown ? id : undefined}
+        aria-disabled={usable ? undefined : true}
+        aria-expanded={shown}
+        aria-haspopup="menu"
+        aria-label={ariaLabel}
+        className={className ?? "rb-button rb-button--quiet rb-menu-button"}
+        data-testid={testId}
+        ref={triggerRef}
+        type="button"
+        onClick={() => {
+          if (!usable) return;
+          if (shown) navigation.close({ restoreTriggerFocus: false });
+          else show();
+        }}
+        onKeyDown={(event) => {
+          if (!usable || event.key !== "ArrowDown" || shown) return;
+          event.preventDefault();
+          show();
+        }}
+      >
+        {label}
+      </button>
+      {shown ? (
+        <MenuList
+          id={id}
+          items={items}
+          label={menuLabel ?? ariaLabel ?? label}
+          navigation={navigation}
+          place={{ kind: "trigger" }}
+          returnFocus={triggerRef}
+          testId={menuTestId}
+        />
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * A context menu over `items`: `open` shows it at a point and Escape returns
+ * focus to the element given, as a menu button's Escape returns to it.
+ */
+export function useContextMenu(
+  label: string,
+  items: readonly MenuItem[],
+  testId?: StableTestId,
+): {
+  readonly open: (
+    at: { readonly x: number; readonly y: number },
+    returnFocus: HTMLElement | null,
+  ) => void;
+  readonly menu: ReactNode;
+} {
+  const [place, setPlace] = useState<{
+    readonly x: number;
+    readonly y: number;
+  } | null>(null);
+  const returnRef = useRef<HTMLElement | null>(null);
+  const id = useId();
+  const shown = place !== null && items.length > 0;
+  const navigation = useMenuNavigation(
+    id,
+    items,
+    shown,
+    () => setPlace(null),
+    returnRef,
+  );
+  return {
+    open: (at, returnFocus) => {
+      returnRef.current = returnFocus;
+      navigation.prepareOpen(items[0]?.key ?? null);
+      setPlace(at);
+    },
+    menu:
+      shown && place !== null ? (
+        <MenuList
+          id={id}
+          items={items}
+          label={label}
+          navigation={navigation}
+          place={{ kind: "point", x: place.x, y: place.y }}
+          returnFocus={returnRef}
+          testId={testId}
+        />
+      ) : null,
+  };
+}

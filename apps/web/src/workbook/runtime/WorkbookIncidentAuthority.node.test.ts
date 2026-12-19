@@ -4,6 +4,7 @@ import type {
   AuthorizationRecoveryResult,
 } from "../../shared/workbookShellContracts";
 import { deferred } from "../../testing/fetchMockTestSupport";
+import { workspaceDenialReport } from "../mutations/workbookMutationAuthority";
 import { WorkbookIncidentAuthority } from "./WorkbookIncidentAuthority";
 
 const incidentId = "10000000-0000-4000-8000-000000000001";
@@ -81,6 +82,20 @@ describe("WorkbookIncidentAuthority", () => {
   });
 
   it("drops an obsolete read when a terminal envelope observes loss", async () => {
+    const refreshed = harness();
+    const reporter = {
+      revision: () => refreshed.authority.getSnapshot().revision,
+      reportUncertain: vi.fn(),
+    };
+    const stale = workspaceDenialReport(reporter);
+    refreshed.recover.mockResolvedValueOnce(editor);
+    await refreshed.authority.refresh();
+    expect(stale()).toBe("obsolete");
+    expect(reporter.reportUncertain).not.toHaveBeenCalled();
+    expect(workspaceDenialReport(reporter)()).toBe("reported");
+    expect(reporter.reportUncertain).toHaveBeenCalledWith(1);
+    refreshed.authority.dispose();
+
     const read = deferred<AuthorizationRecoveryResult>();
     const { authority, effects, losses, recover } = harness(
       vi.fn<AuthorizationRecoveryPort["recover"]>(() => read.promise),

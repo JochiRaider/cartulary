@@ -50,9 +50,8 @@ type IncidentEffects struct {
 	Jobs [32]byte
 	// Workspace covers saved views and incident and user workbook preferences.
 	Workspace [32]byte
-	// Reporting covers report compositions, their versions and preview
-	// attempts, snapshots, releases and approvals, Reporting Job payloads, and
-	// incident bundle exports and Job payloads.
+	// Reporting covers report compositions, snapshots, releases and approvals,
+	// Reporting Job payloads, and incident bundle exports and Job payloads.
 	Reporting [32]byte
 }
 
@@ -147,8 +146,6 @@ func SnapshotIncidentEffects(t testing.TB, h *appsupport.ServerHarness, incident
 )::text`},
 		{"reporting", &effects.Reporting, `SELECT jsonb_build_object(
  'compositions',(SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.composition_id),'[]') FROM report_compositions c WHERE incident_id=$1),
- 'versions',(SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY to_jsonb(v)::text),'[]') FROM report_composition_versions v JOIN report_compositions c USING(composition_id) WHERE c.incident_id=$1),
- 'previews',(SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.preview_attempt_id),'[]') FROM report_composition_preview_attempts p WHERE incident_id=$1),
  'snapshots',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.snapshot_id),'[]') FROM reporting_snapshots s WHERE incident_id=$1),
  'releases',(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.release_id),'[]') FROM reporting_releases r WHERE incident_id=$1),
  'approvals',(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.approval_id),'[]') FROM reporting_release_approvals a JOIN reporting_releases r USING(release_id) WHERE r.incident_id=$1),

@@ -166,12 +166,10 @@ type concealmentEnv struct {
 }
 
 type reportFixture struct {
-	snapshotJobID      string
-	snapshotID         string
-	compositionID      string
-	compositionVersion any
-	releaseID          string
-	redactionDigest    string
+	snapshotJobID string
+	snapshotID    string
+	compositionID string
+	releaseID     string
 }
 
 type handleFixture struct {
@@ -226,29 +224,13 @@ func (e *concealmentEnv) reportFixtures() *reportFixture {
 		"incident_id": e.incidentID.String(), "client_txn_id": e.txn("snapshot"),
 	}, "snapshot")
 	composition := e.require(http.MethodPost, e.incidentPath()+"/report-compositions", map[string]any{
-		"client_txn_id": e.txn("composition"), "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
+		"client_txn_id": e.txn("composition"), "title": "Concealed deck",
 	}, http.StatusCreated)
 	fixture.compositionID = composition["composition_id"].(string)
-	version := e.require(http.MethodPost, e.incidentPath()+"/report-compositions/"+fixture.compositionID+"/versions", map[string]any{
-		"client_txn_id": e.txn("freeze"), "base_draft_version": composition["draft_version"],
-	}, http.StatusCreated)
-	fixture.compositionVersion = version["composition_version"]
 	_, fixture.releaseID = e.jobResource("/api/v1/releases", map[string]any{
 		"client_txn_id": e.txn("release"), "snapshot_id": fixture.snapshotID, "template_id": reporting.DefaultTemplateID,
 		"template_version": reporting.DefaultTemplateVersion, "output_kind": reporting.OutputKindSlidev, "release_scope": reporting.ReleaseScopeInternalReview,
 	}, "release")
-	var capture []byte
-	var digest string
-	if err := e.harness.DB.QueryRow(`SELECT p.request_json->'source_capture',s.source_capture_sha256 FROM reporting_snapshots s JOIN reporting_job_payloads p ON p.job_id=s.create_job_id WHERE s.snapshot_id::text=$1`, fixture.snapshotID).Scan(&capture, &digest); err != nil {
-		e.t.Fatalf("read snapshot capture: %v", err)
-	}
-	model, err := reporting.MaterializeSnapshotCapture(e.t.Context(), capture, digest)
-	if err != nil {
-		e.t.Fatalf("materialize snapshot capture: %v", err)
-	}
-	if _, fixture.redactionDigest, err = reporting.ResolveRedactionProfile(reporting.InternalRedactionProfileID, reporting.DefaultRedactionProfileVersion, nil, model.SnapshotContent); err != nil {
-		e.t.Fatalf("resolve redaction profile: %v", err)
-	}
 	e.report = fixture
 	return fixture
 }
@@ -256,6 +238,12 @@ func (e *concealmentEnv) reportFixtures() *reportFixture {
 func (e *concealmentEnv) compositionRequest(label string, body any) conformanceRequest {
 	request := e.incidentRequest(label, body)
 	request.params["composition_id"] = e.reportFixtures().compositionID
+	return request
+}
+
+func (e *concealmentEnv) exportRequest(label string, body any) conformanceRequest {
+	request := e.compositionRequest(label, body)
+	request.params["export_id"] = absentID
 	return request
 }
 
@@ -543,50 +531,23 @@ var concealmentCases = map[string]func(*concealmentEnv) []concealmentPair{
 		return incidentAddressed(request)
 	},
 
-	// Report compositions and retained report artifacts.
+	// Decks and retained report artifacts.
 	"listReportCompositions": func(e *concealmentEnv) []concealmentPair {
 		e.reportFixtures()
 		return incidentAddressed(e.incidentRequest("compositions", nil))
 	},
 	"createReportComposition": func(e *concealmentEnv) []concealmentPair {
-		return incidentAddressed(e.incidentRequest("default template", map[string]any{
-			"client_txn_id": e.txn("composition"), "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
+		return incidentAddressed(e.incidentRequest("empty deck", map[string]any{
+			"client_txn_id": e.txn("composition"), "title": "Concealed deck",
 		}))
 	},
 	"getReportComposition": func(e *concealmentEnv) []concealmentPair {
 		return incidentAddressed(e.compositionRequest("composition", nil))
 	},
 	"updateReportCompositionDraft": func(e *concealmentEnv) []concealmentPair {
-		return incidentAddressed(e.compositionRequest("draft texts", map[string]any{
-			"client_txn_id": e.txn("draft"), "base_draft_version": e.draftVersion(), "authored_texts": []any{},
+		return incidentAddressed(e.compositionRequest("deck title", map[string]any{
+			"client_txn_id": e.txn("draft"), "base_draft_version": e.draftVersion(), "title": "Concealed title",
 		}))
-	},
-	"previewReportComposition": func(e *concealmentEnv) []concealmentPair {
-		fixture := e.reportFixtures()
-		return incidentAddressed(e.compositionRequest("draft preview", map[string]any{
-			"client_txn_id": e.txn("preview"), "source_kind": "draft", "snapshot_id": fixture.snapshotID,
-			"derivation_version": reporting.DerivationVersion, "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
-			"redaction_profile_id": reporting.InternalRedactionProfileID, "redaction_profile_version": reporting.DefaultRedactionProfileVersion,
-			"redaction_profile_sha256": fixture.redactionDigest, "render_environment_profile_id": "cartulary.reporting.local.v1",
-			"output_kind": reporting.OutputKindSlidev, "output_options": map[string]any{}, "recipient_partition_refs": []any{}, "graph_projection_refs": []any{},
-		}))
-	},
-	"validateReportComposition": func(e *concealmentEnv) []concealmentPair {
-		return incidentAddressed(e.compositionRequest("draft validation", map[string]any{"source_kind": "draft"}))
-	},
-	"freezeReportCompositionVersion": func(e *concealmentEnv) []concealmentPair {
-		return incidentAddressed(e.compositionRequest("freeze", map[string]any{
-			"client_txn_id": e.txn("freeze"), "base_draft_version": e.draftVersion(),
-		}))
-	},
-	"getReportCompositionVersion": func(e *concealmentEnv) []concealmentPair {
-		request := e.compositionRequest("frozen version", nil)
-		version, err := json.Marshal(e.reportFixtures().compositionVersion)
-		if err != nil {
-			e.t.Fatal(err)
-		}
-		request.params["composition_version"] = strings.Trim(string(version), `"`)
-		return incidentAddressed(request)
 	},
 	"retireReportComposition": func(e *concealmentEnv) []concealmentPair {
 		// The base draft version is read at send time: AC-671 retires the
@@ -595,6 +556,26 @@ var concealmentCases = map[string]func(*concealmentEnv) []concealmentPair{
 		return incidentAddressed(e.compositionRequest("retire", func(*testing.T) any {
 			return map[string]any{"client_txn_id": txn, "base_draft_version": e.draftVersion()}
 		}))
+	},
+	// The fixture deck has no slides and so no export: the export routes
+	// address an absent export, which the incident's visibility precedes.
+	"startReportCompositionExport": func(e *concealmentEnv) []concealmentPair {
+		txn := e.txn("export")
+		return incidentAddressed(e.compositionRequest("export", func(*testing.T) any {
+			return map[string]any{"client_txn_id": txn, "base_draft_version": e.draftVersion()}
+		}))
+	},
+	"listReportCompositionExports": func(e *concealmentEnv) []concealmentPair {
+		return incidentAddressed(e.compositionRequest("exports", nil))
+	},
+	"getReportCompositionExport": func(e *concealmentEnv) []concealmentPair {
+		return incidentAddressed(e.exportRequest("export", nil))
+	},
+	"getReportCompositionExportContent": func(e *concealmentEnv) []concealmentPair {
+		return incidentAddressed(e.exportRequest("export content", nil))
+	},
+	"deleteReportCompositionExport": func(e *concealmentEnv) []concealmentPair {
+		return incidentAddressed(e.exportRequest("delete export", map[string]any{"client_txn_id": e.txn("export-delete")}))
 	},
 	"getRetainedReportArtifacts": func(e *concealmentEnv) []concealmentPair {
 		return incidentAddressed(e.incidentRequest("retained artifacts", nil))
@@ -815,6 +796,13 @@ var concealmentCases = map[string]func(*concealmentEnv) []concealmentPair{
 	},
 	"getRelease": func(e *concealmentEnv) []concealmentPair {
 		return one(addressed(conformanceRequest{label: "release", params: map[string]string{"release_id": e.reportFixtures().releaseID}}, "release_id"))
+	},
+	"listIncidentReleases": func(e *concealmentEnv) []concealmentPair {
+		e.reportFixtures()
+		return incidentAddressed(e.incidentRequest("releases", nil))
+	},
+	"getReleaseContent": func(e *concealmentEnv) []concealmentPair {
+		return one(addressed(conformanceRequest{label: "release file", params: map[string]string{"release_id": e.reportFixtures().releaseID}}, "release_id"))
 	},
 	"approveRelease": func(e *concealmentEnv) []concealmentPair {
 		return one(addressed(conformanceRequest{label: "approval", params: map[string]string{"release_id": e.reportFixtures().releaseID}, body: map[string]any{"client_txn_id": e.txn("approve"), "reason": "Concealed approval"}}, "release_id"))

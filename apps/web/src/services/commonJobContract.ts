@@ -8,7 +8,7 @@ export type CommonJobResource = GetJobResponse["data"];
  * type error; a test checks it against the Job-kind contracts.
  */
 export const jobResultSummaryCodes = [
-  "composition_preview_rendered",
+  "composition_exported",
   "evidence_blob_verified",
   "import_session_applied",
   "import_session_discovered",
@@ -25,6 +25,27 @@ export const jobResultSummaryCodes = [
 ] as const;
 
 export type JobResultSummaryCode = (typeof jobResultSummaryCodes)[number];
+
+/**
+ * The `error_summary.code` values the client branches on that only a failed
+ * Job carries: no operation returns them (Core 01 §3.3.6.2). The list is
+ * closed, so a comparison with any other literal is a type error; a test
+ * checks each is a registered public error code.
+ */
+export const jobErrorSummaryCodes = ["composition_export_failed"] as const;
+
+export type JobErrorSummaryCode = (typeof jobErrorSummaryCodes)[number];
+
+/** A failed job's error code, or null when it has none or another one. */
+export function jobErrorSummaryCode(
+  summary: { readonly code: string } | null | undefined,
+): JobErrorSummaryCode | null {
+  const code = summary?.code;
+  return code !== undefined &&
+    (jobErrorSummaryCodes as readonly string[]).includes(code)
+    ? (code as JobErrorSummaryCode)
+    : null;
+}
 
 /** A job's terminal result code, or null when it has none or an unrecognized one. */
 export function jobResultSummaryCode(job: {

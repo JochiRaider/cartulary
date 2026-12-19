@@ -205,10 +205,9 @@ completed("admitted failures retain terminal audit without partial publication")
 // determinism rerender; tokenized review exercises sensitive adjunct exclusion.
 const renderedReleases = [];
 function retainedPDF(stack, release) {
-  const rows = JSON.parse(stack.sql(`SELECT coalesce(json_agg(json_build_object('sha256',file_sha256,'actual_sha256',encode(sha256(inline_bytes),'hex'),'bytes',size_bytes,'actual_bytes',octet_length(inline_bytes),'magic',encode(substring(inline_bytes from 1 for 5),'hex'),'storage',storage_kind)), '[]'::json) FROM reporting_render_bundle_files WHERE release_id='${id(release)}' AND bundle_path='deck.pdf' AND role='rendered_pdf' AND media_type='application/pdf'`));
+  const rows = JSON.parse(stack.sql(`SELECT coalesce(json_agg(json_build_object('sha256',file_sha256,'actual_sha256',encode(sha256(stored.bytes),'hex'),'bytes',size_bytes,'actual_bytes',octet_length(stored.bytes),'magic',encode(substring(stored.bytes from 1 for 5),'hex'))), '[]'::json) FROM reporting_render_bundle_files f CROSS JOIN LATERAL (SELECT coalesce(string_agg(c.content,''::bytea ORDER BY c.chunk_ordinal),''::bytea) AS bytes FROM reporting_render_bundle_file_chunks c WHERE c.release_id=f.release_id AND c.bundle_path=f.bundle_path) stored WHERE f.release_id='${id(release)}' AND f.bundle_path='deck.pdf' AND f.role='rendered_pdf' AND f.media_type='application/pdf'`));
   assert.equal(rows.length, 1, "release must retain exactly one PDF");
   const value = rows[0];
-  assert.equal(value.storage, "database_inline");
   assert.equal(value.magic, "255044462d");
   assert.match(value.sha256, /^[0-9a-f]{64}$/);
   assert.equal(value.actual_sha256, value.sha256);
@@ -217,7 +216,7 @@ function retainedPDF(stack, release) {
   return {release_id: release, sha256: value.sha256, bytes: value.bytes};
 }
 for (const [txn, profile, scope] of [["render-review", "cartulary.redaction.tokenized_review", "internal_review"], ["render-external", "cartulary.redaction.external", "external_release"]]) {
-  const admitted = await source.post("/api/v1/releases", txn, { snapshot_id: snapshot, template_id: "cartulary.report.default", template_version: "4", redaction_profile_id: profile, redaction_profile_version: "5", release_scope: scope, output_kind: "slidev", recipient_partition_refs:scope === "external_release" ? [recipientPartition] : [] }, { status: 202 });
+  const admitted = await source.post("/api/v1/releases", txn, { snapshot_id: snapshot, template_id: "cartulary.report.default", template_version: "4", redaction_profile_id: profile, redaction_profile_version: "6", release_scope: scope, output_kind: "slidev", recipient_partition_refs:scope === "external_release" ? [recipientPartition] : [] }, { status: 202 });
   const terminal = await source.job(admitted);
   const release = id(terminal.result_summary.resource_refs.find((ref) => ref.kind === "release").id);
   assert.deepEqual(JSON.parse(source.sql(`SELECT bundle_manifest_json->'reference_packs' FROM reporting_render_bundles WHERE release_id='${release}'`)), JSON.parse(binding));

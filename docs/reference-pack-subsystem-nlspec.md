@@ -2,7 +2,7 @@
 title: Cartulary Reference Pack Subsystem NLSpec
 status: adopted/current
 document_class: nlspec
-document_version: 0.7.0
+document_version: 0.7.1
 contract_major: 4
 profile_id: reference_pack
 schema_id: cartulary.reference_pack_subsystem_nlspec.v1
@@ -46,6 +46,14 @@ answers a deployment that does not claim the profile with a typed code
 (RP-REQ-182). Contract major 4, pack contract v3, canonical bytes, identities,
 request and result shapes, public errors and every consumer answer are
 unchanged, which is why RP-REQ-019 permits a minor version.
+
+Version 0.7.1, adopted by the maintainer's adoption of report builder unit
+SU-8 part (c), recorded in Appendix J, is an editorial correction and nothing
+else. Report Composition 2.0.0 admits no preview, so RP-GATE-006 and the §13.4
+qualification sentence name Reporting only, and Table 4-B drops the Report
+Composition row. Contract major 4, pack contract v3, canonical bytes,
+identities, request and result shapes, public errors and every consumer answer
+are unchanged, which is why RP-REQ-019 permits a patch version.
 
 Current admission MUST validate the declared current artifact structure rather
 than recursively blacklist predecessor schema identifiers inside arbitrary JSON.
@@ -130,7 +138,7 @@ The Reference Pack Extension Profile MUST remain a deployment-scoped administrat
 | `RP-GATE-003` | Core 01 | Core 01 adds the removal route, required resource fields, public reason-code additions, refresh semantics, and reference-pack-set snapshot/release bindings named by this NLSpec. |
 | `RP-GATE-004` | Core 02 | Core 02 replaces undefined mutable local overrides with immutable signed replacement packs and adopts the persistence minima in §24. |
 | `RP-GATE-005` | Core 04 | Core 04 adopts the trust-bootstrap key, verification timeout key, security rules, and conformance mapping in this NLSpec. |
-| `RP-GATE-006` | Reporting and Report Composition Subsystem NLSpecs | Reporting binds every pack-sensitive derivation to the snapshot's exact `reference_pack_set_id`; Report Composition supplies the exact admitted preview identity and time. |
+| `RP-GATE-006` | Reporting Subsystem NLSpec | Reporting binds every pack-sensitive derivation to the snapshot's exact `reference_pack_set_id`. |
 | `RP-GATE-007` | OpenTelemetry NLSpec | The Reference Pack operation and safe-attribute registry in §27 is adopted by the telemetry owner. |
 | `RP-GATE-008` | Testing Harness NLSpec | Generated schemas, canonical fixtures, malicious-container fixtures, cryptographic fixtures, and drift checks in §29 are adopted by the harness owner. |
 | `RP-GATE-009` | `domain.md` | The concepts in Table 5-A are added without redefining this NLSpec's behavior. |
@@ -255,7 +263,6 @@ The dependencies in Table 4-B identify the imported owners and external contract
 | Core 03 | Workbook hot-path and no pack-defined surface boundary | Current adopted Core 03, §2. |
 | Core 04 | Authorization, roots, security, limits, conformance | Current adopted Core 04, §§2, 4.1, 9.4, and 12.3. |
 | Reporting Subsystem NLSpec | Pack-sensitive reporting consumer boundary | Reporting 1.4.0 companion amendment after `RP-GATE-006`. |
-| Report Composition Subsystem NLSpec | Exact admitted preview identity and time | Report Composition 1.3.0 companion amendment after `RP-GATE-006`. |
 | Extensions Subsystem NLSpec | Profile/configuration/Job version selection; transaction and deadline protocol | Coordinated companion amendment under `RP-GATE-013`. |
 | Core 01 incident portability owner | Format 8 references, embedding and destination reuse | Coordinated §12.3 companion amendment under `RP-GATE-014`. |
 | Core 01/Core 04 recovery owners | Current recovery catalog and historical integrity | Coordinated backup/restore companion amendments under `RP-GATE-015`. |
@@ -1486,7 +1493,7 @@ exact signed releases separately. Independently reviewed machine expectations
 compare meaningful content, identity, relationships, documentation, lookup values,
 notices and provenance, not counts alone. A fifth unrecognized advisory key MUST
 import and query without runtime or registry changes. Both dependency directions,
-optional-pack absence, Base readiness, Reporting/Composition, portability and
+optional-pack absence, Base readiness, Reporting, portability and
 Recovery require their participating-owner qualification. Neither prose nor live
 upstream sources may become product expectations. Engineering, distribution and
 deployment trust remain distinct recorded dispositions.

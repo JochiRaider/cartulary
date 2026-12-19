@@ -70,6 +70,7 @@ export async function seedWorkbookImport(
       await ownedJobsFor(page).admit(dispatch, async (job) => ({
         jobId: job.job_id,
         headers,
+        origin: apiBase,
       }))
     ).job_id;
   const settleJob = async (jobId: string): Promise<Job> => {

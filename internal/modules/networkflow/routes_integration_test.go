@@ -1618,8 +1618,8 @@ func TestNetworkFlowSavedGraphLifecycleRoutes_Integration(t *testing.T) {
 	if _, err := harness.Pool.Exec(context.Background(), `DELETE FROM network_flow_graph_views WHERE graph_view_id = $1`, unsupportedGraphViewID); err != nil {
 		t.Fatalf("remove intentionally unsupported declaration before current restore proof: %v", err)
 	}
-	reportingJobID, previewJobID := seedRestoredReportingGraphJob(t, harness, incidentID, adminLogin, projection, renderer)
-	frozenInputs := retainedReportingInputSnapshot(t, harness, reportingJobID, previewJobID)
+	reportingJobID := seedRestoredReportingGraphJob(t, harness, incidentID, adminLogin, projection, renderer)
+	frozenInputs := retainedReportingInputSnapshot(t, harness, reportingJobID)
 	networkFlowJobID := seedRestoredNetworkFlowGraphJob(t, harness, incidentID, adminID, projection)
 	t.Run("NF restore changes only attempt fields and rolls back", func(t *testing.T) {
 		ctx := context.Background()
@@ -1965,7 +1965,7 @@ SELECT fixture.*
 	if intentCount != 7 || renamedCount != 1 || removalCount != 1 {
 		t.Fatalf("saved graph outbox duplicated or omitted lifecycle effects: total=%d renamed=%d removed=%d", intentCount, renamedCount, removalCount)
 	}
-	assertFrozenReportingRestores(t, runtime, harness, adminLogin, frozenInputs, reportingJobID, previewJobID)
+	assertFrozenReportingRestores(t, runtime, harness, adminLogin, frozenInputs, reportingJobID)
 }
 
 func projectionObjectIDs(t testing.TB, projection map[string]any) ([]string, []string) {
@@ -2059,7 +2059,7 @@ func (r *restoredReportingRuntime) Run(ctx context.Context, input []byte, output
 	}
 }
 
-func seedRestoredReportingGraphJob(t testing.TB, harness *appsupport.ServerHarness, incidentID uuid.UUID, actor authcookietest.AuthCookies, projection map[string]any, renderer *restoredReportingRuntime) (uuid.UUID, uuid.UUID) {
+func seedRestoredReportingGraphJob(t testing.TB, harness *appsupport.ServerHarness, incidentID uuid.UUID, actor authcookietest.AuthCookies, projection map[string]any, renderer *restoredReportingRuntime) uuid.UUID {
 	t.Helper()
 	post := func(path string, body map[string]any) map[string]any {
 		return httptestx.RequireSuccessEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+path, body,
@@ -2087,7 +2087,6 @@ func seedRestoredReportingGraphJob(t testing.TB, harness *appsupport.ServerHarne
 		"release_scope": reporting.ReleaseScopeInternalReview, "graph_projection_refs": graphRefs,
 	})
 	jobID := uuid.MustParse(resource["job_id"].(string))
-	previewJobID := admitFrozenGraphPreview(t, harness, incidentID, actor, snapshotID, graphRefs)
 	select {
 	case <-renderer.started:
 	case <-time.After(10 * time.Second):
@@ -2098,7 +2097,7 @@ func seedRestoredReportingGraphJob(t testing.TB, harness *appsupport.ServerHarne
 	if err := harness.Pool.QueryRow(context.Background(), `SELECT status,handler_attempt_id FROM jobs WHERE job_id=$1`, jobID).Scan(&status, &attempt); err != nil || status != "running" || attempt == nil {
 		t.Fatalf("Reporting fixture has no actual running attempt: %s %v %v", status, attempt, err)
 	}
-	return jobID, previewJobID
+	return jobID
 }
 
 // restoredNetworkFlowSeedAttempt is the execution attempt a restored Network

@@ -17,11 +17,10 @@ func testSnapshotSupportClosure(t *testing.T, model ExportModel, source []Export
 	if got := model.Records[1].Fields[0].SupportRefs; len(got) != 1 || got[0] != want {
 		t.Fatal("retained field did not bind its indexed support identity", got)
 	}
-	id := "00000000-0000-0000-0000-000000000499"
 	snapshot := SnapshotModel{SourceFacts: fixtureSourceFactsForContent(model.SnapshotContent), SchemaID: SnapshotModelSchemaID, SnapshotModelID: model.SnapshotModelID, SnapshotContent: model.SnapshotContent}
-	preview, _, err := bindRenderModel(snapshot, RenderIdentity{PreviewAttemptID: &id, RenderAdmittedAt: model.RenderAdmittedAt}, ReleaseScopeInternalDraft, nil)
-	if err != nil || preview.SupportIndex[0].SupportRefID != want {
-		t.Fatal("preview changed snapshot support identity", err)
+	other, _, err := bindRenderModel(snapshot, RenderIdentity{ReleaseID: "00000000-0000-0000-0000-000000000499", RenderAdmittedAt: model.RenderAdmittedAt}, ReleaseScopeInternalDraft, nil)
+	if err != nil || other.SupportIndex[0].SupportRefID != want {
+		t.Fatal("another release changed snapshot support identity", err)
 	}
 	otherSnapshotID, err := supportReferenceID("00000000-0000-0000-0000-000000000498", supportTarget{"evidence_item", "evidence:metadata"})
 	if err != nil || otherSnapshotID == want {

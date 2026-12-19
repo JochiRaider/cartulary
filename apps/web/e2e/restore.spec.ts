@@ -27,9 +27,25 @@ import {
   type NetworkFlowFixtureFields,
   networkFlowFixtureSetup,
 } from "./support/extensions/network_flow_activity/workspace";
+import {
+  downloadExport,
+  drawnPixelsOf,
+  exportPdf,
+  openDeck,
+  openReportBuilder,
+} from "./support/reportBuilder/builder";
 
 type RestoreTarget = {
   backup_set_id: string;
+  // The deck the fixture made before the backup, for a new incident's restore.
+  deck?: {
+    composition_id: string;
+    image_block_id: string;
+    export_id: string;
+    export_pdf_sha256: string;
+    band_rgb: [number, number, number];
+    secret_rgb: [number, number, number];
+  };
   consistency_point_at: string;
   incident_id: string;
   origin: string;
@@ -299,32 +315,30 @@ async function verifyPortableDestination(
     return readFile(saved);
   };
   // output_sha256 identifies the approved render manifest, not an arbitrary
-  // Mermaid member. Verify that binding before checking the selected diagram.
+  // source member. Verify that binding before checking the deck source.
   const manifestBytes = await downloadReportFile("manifest.json");
   expect(
     createHash("sha256")
-      .update("cartulary.render_bundle_manifest.v3\n")
+      .update("cartulary.render_bundle_manifest.v4\n")
       .update(manifestBytes)
       .digest("hex"),
   ).toBe(portableSource.reportSHA256);
   const manifest = JSON.parse(manifestBytes.toString()) as {
     files: { path: string; sha256: string }[];
   };
-  const diagram = manifest.files.find(
-    (file) => file.path === "diagrams/browser-retained-flow.mmd",
-  );
-  if (!diagram) throw new Error("Selected graph report source absent");
-  const bytes = await downloadReportFile(path.basename(diagram.path));
-  expect(createHash("sha256").update(bytes).digest("hex")).toBe(diagram.sha256);
-  expect(bytes.toString()).toContain("flowchart");
+  const source = manifest.files.find((file) => file.path === "slides.md");
+  if (!source) throw new Error("Transferred report source absent");
+  const bytes = await downloadReportFile(path.basename(source.path));
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(source.sha256);
+  expect(bytes.toString()).toMatch(/^---\ntitle: /u);
   await page.screenshot({ path: info.outputPath(`${stage}-report-files.png`) });
 }
 
-test("restore recovers workbook surface and executes a built-in workbook query", async ({
+test("restore recovers workbook surface, executes a built-in workbook query, and reopens a deck with its covered screenshot, its export and the same PDF from a new export", async ({
   page,
   restoreTarget: ready,
-}) => {
-  test.setTimeout(120_000);
+}, info) => {
+  test.setTimeout(360_000);
   const incidentId = ready.incident_id;
   const summary = ready.timeline_summary;
   expect(ready.schema_id).toBe("cartulary.restore.browser_restore_target.v1");
@@ -360,6 +374,50 @@ test("restore recovers workbook surface and executes a built-in workbook query",
       (row) => row.cells["timeline.activity_synopsis_text"]?.value === summary,
     ),
   ).toBe(true);
+
+  // Report builder BW-9.3: the deck made before the backup opens with its
+  // screenshot drawn under its cover, its export downloads unchanged, and a
+  // new export of the restored deck is the same PDF (two exports of one
+  // document are identical, Phase 5).
+  const deck = ready.deck;
+  if (deck === undefined) throw new Error("the restored incident has no deck");
+  await openReportBuilder(page);
+  await openDeck(page, deck.composition_id);
+  await expect
+    .poll(() => drawnPixelsOf(page, deck.band_rgb), { timeout: 30_000 })
+    .toBeGreaterThan(0);
+  expect(await drawnPixelsOf(page, deck.secret_rgb)).toBe(0);
+  const exportsPath = `${ready.origin}/api/v1/incidents/${incidentId}/report-compositions/${deck.composition_id}/exports`;
+  const listExports = async () => {
+    const response = await page.request.get(exportsPath);
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return (
+      (await response.json()) as {
+        data: { exports: { export_id: string; pdf_sha256: string }[] };
+      }
+    ).data.exports;
+  };
+  expect(await listExports()).toEqual([
+    expect.objectContaining({
+      export_id: deck.export_id,
+      pdf_sha256: deck.export_pdf_sha256,
+    }),
+  ]);
+  const kept = await page.request.get(
+    `${exportsPath}/${deck.export_id}/content`,
+  );
+  expect(kept.ok()).toBeTruthy();
+  const keptPDF = Buffer.from(await kept.body());
+  expect(createHash("sha256").update(keptPDF).digest("hex")).toBe(
+    deck.export_pdf_sha256,
+  );
+  const result = await exportPdf(page, "slides");
+  const fresh = (await listExports()).find(
+    (exported) => exported.export_id !== deck.export_id,
+  );
+  if (fresh === undefined) throw new Error("the new export is not listed");
+  const freshPDF = await downloadExport(page, result, fresh.export_id, info);
+  expect(freshPDF.equals(keptPDF)).toBe(true);
 });
 
 async function loginTargetLocalSession(

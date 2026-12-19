@@ -1,6 +1,7 @@
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import {
   type CollectionFieldKey,
+  hasCollectionDraft,
   inputFocusKey,
   timelineCollectionBindings,
   timelineScalarBindings,
@@ -14,7 +15,7 @@ function buildCollectionActions(
 ) {
   const actions = rawInput
     .split(/\r?\n/u)
-    .filter((segment) => segment.trim() !== "")
+    .filter((segment) => hasCollectionDraft(fieldKey, segment))
     .map((rawText) =>
       fieldKey === "timeline.tags"
         ? { op: "add_tag", tag_name: rawText }

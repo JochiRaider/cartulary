@@ -8,8 +8,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func testGraphProfileRedaction(t *testing.T) {
@@ -82,26 +80,6 @@ func testGraphProfileRedaction(t *testing.T) {
 	if err != nil || compareRenderMaterialization(redacted, replay) != nil {
 		t.Fatal("graph replay differs", err)
 	}
-	t.Run("manual geometry and overrides resolve stable refs", func(t *testing.T) {
-		graph := diagram
-		graph.Nodes = append([]reportingDiagramNode{}, diagram.Nodes...)
-		graph.LayoutMode = "manual"
-		graph.CompositionLayout = &reportcomposition.Layout{SchemaID: "composition_diagram_layout.v1", CoordinateSpace: reportcomposition.CoordinateSpace{Unit: "css_px", Origin: "top_left", Width: 400, Height: 300},
-			NodePositions: []reportcomposition.NodePosition{{TargetRef: "v1", X: 10, Y: 20, Width: 80, Height: 40}, {TargetRef: "v2", X: 200, Y: 100, Width: 60, Height: 40}}, EdgeRoutes: []reportcomposition.EdgeRoute{}}
-		override := reportcomposition.LabelOverride{Label: "Reviewed endpoint"}
-		override.Target.Kind, override.Target.Ref = "vertex", "v1"
-		if err := applyDiagramLabelOverrides(&graph, []reportcomposition.LabelOverride{override}); err != nil {
-			t.Fatal(err)
-		}
-		wire, err := serializeManualDiagramSVG(graph)
-		if err != nil || !bytes.Contains(wire, []byte(override.Label)) || bytes.Contains(wire, []byte("192.0.2.1")) {
-			t.Fatal("manual render lost retained graph binding", err)
-		}
-		override.Target.Ref = "n0001"
-		if err := applyDiagramLabelOverrides(&graph, []reportcomposition.LabelOverride{override}); err == nil {
-			t.Fatal("renderer-local override target admitted")
-		}
-	})
 	t.Run("truncate uses the selected scalar rule", func(t *testing.T) {
 		candidate := input
 		count := 4

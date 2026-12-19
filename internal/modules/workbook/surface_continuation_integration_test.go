@@ -155,6 +155,30 @@ func TestWorkbookSurfaceContinuation_Integration(t *testing.T) {
 			if wantIDs := rowIDs(responseRows(baseline)); !reflect.DeepEqual(gotIDs, wantIDs) {
 				t.Fatalf("continuation lost, repeated or reordered records: got %v want %v", gotIDs, wantIDs)
 			}
+			if tc.name == "indicators" {
+				for _, key := range []string{"indicator.indicator_type", "indicator.value_kind", "indicator.lifecycle_summary"} {
+					resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, queryURL, map[string]any{"filters": []any{map[string]any{"field_key": key, "op": "prefix", "arg": map[string]string{"value": "a"}}}}, httptestx.WithCookies(login.Session))
+					httptestx.RequireErrorEnvelope(t, resp, http.StatusBadRequest, "invalid_view_query")
+				}
+				ip := create(view, map[string]any{"indicator.indicator_type": "ipv4_addr", "indicator.value_kind": "atomic", "indicator.display_value": "192.0.2.1"})
+				req := map[string]any{"sort": []any{map[string]string{"field_key": "indicator.indicator_type", "direction": "asc"}}, "limit": 1}
+				page := queryWorkbook(t, harness, login, queryURL, req)
+				if ids := rowIDs(responseRows(page)); !reflect.DeepEqual(ids, []string{ip}) {
+					t.Fatalf("vocabulary order: %v", ids)
+				}
+				req["cursor_token"] = responsePaging(page)["next_cursor"]
+				page = queryWorkbook(t, harness, login, queryURL, req)
+				if ids := rowIDs(responseRows(page)); len(ids) != 1 || ids[0] != gotIDs[0] {
+					t.Fatalf("enum continuation: %v", ids)
+				}
+				for token, count := range map[string]int{"DOMAIN_NAME": 0, "domain_name": 3} {
+					filter := map[string]any{"field_key": "indicator.indicator_type", "op": "eq", "arg": map[string]string{"value": token}}
+					match := queryWorkbook(t, harness, login, queryURL, map[string]any{"filters": []any{filter}})
+					if len(responseRows(match)) != count {
+						t.Fatalf("unexpected exact match for %q", token)
+					}
+				}
+			}
 		})
 	}
 }

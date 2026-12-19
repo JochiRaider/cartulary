@@ -112,6 +112,11 @@ func validateTemplateContract(c TemplateContract, kind, scope string) error {
 			}
 		}
 		for _, d := range section.DiagramDecls {
+			// REQ-RPT-079: a template-static diagram is future-only and is
+			// refused before admission.
+			if d.DiagramSourceKind == "template_static" {
+				return newRenderValidationError("invalid_release_request", "template_static_future_only")
+			}
 			if d.SchemaID != "template_diagram_decl.v1" || !validReportingIdentifier(d.DeclID) || diagrams[d.DeclID] || !slices.Contains([]string{"flowchart", "sequence"}, d.DiagramKind) || !slices.Contains([]string{"graph", "timeline"}, d.DiagramSourceKind) || (d.DiagramSourceKind == "graph") != (d.SourceGraphViewID != nil) || d.SelectionRule.SchemaID != "diagram_selection_rule.v1" {
 				return invalid()
 			}

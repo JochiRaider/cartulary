@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/platform/collectionvalue"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
@@ -28,11 +30,10 @@ const (
 )
 
 type Field struct {
-	Key      string
-	Expr     sqlshape.Fragment
-	SortExpr sqlshape.Fragment
-	Kind     FieldKind
-	Ordered  bool
+	Key     string
+	Expr    sqlshape.Fragment
+	Kind    FieldKind
+	Ordered bool
 }
 
 type Surface struct {
@@ -73,9 +74,6 @@ func CompileSurface(surface Surface) (Surface, error) {
 			return Surface{}, fmt.Errorf("%s declares query field with empty key", surface.ViewSchemaID)
 		}
 		if err := validateCompiledSQLFragment(surface.ViewSchemaID, "field "+field.Key+" expr", field.Expr, false); err != nil {
-			return Surface{}, err
-		}
-		if err := validateCompiledSQLFragment(surface.ViewSchemaID, "field "+field.Key+" sort_expr", field.SortExpr, true); err != nil {
 			return Surface{}, err
 		}
 		if err := validateFieldKind(field.Kind); err != nil {
@@ -164,13 +162,6 @@ func (d Surface) Field(key string) (Field, bool) {
 		}
 	}
 	return Field{}, false
-}
-
-func (f Field) OrderExpr() sqlshape.Fragment {
-	if !f.SortExpr.Empty() {
-		return f.SortExpr
-	}
-	return f.Expr
 }
 
 func ScanRows(rows pgx.Rows, definition Surface) ([]map[string]any, error) {
@@ -288,7 +279,7 @@ func BuildQueryPageSQL(incidentID uuid.UUID, definition Surface, query viewschem
 		builder.Write(sqlshape.Format(" AND %s = ANY($2::uuid[])", definition.RecordExpr))
 	}
 
-	for _, filter := range query.Filters {
+	for _, filter := range querypage.ComparisonFilters(definition.ViewSchemaID, query.Filters) {
 		if err := appendGenericFilter(&builder, &args, definition, filter); err != nil {
 			return sqlshape.Fragment{}, nil, err
 		}
@@ -307,52 +298,27 @@ func BuildQueryPageSQL(incidentID uuid.UUID, definition Surface, query viewschem
 		case FieldKindBool:
 			cast = sqlshape.Literal("boolean")
 		}
-		pageFields[field.Key] = querypage.Field{Expression: field.OrderExpr(), Cast: cast}
+		pageFields[field.Key] = querypage.ViewField(definition.ViewSchemaID, field.Key, field.Expr, cast)
 	}
-	appendPosition := querypage.AppendKeyset
-	if window.Before {
-		appendPosition = querypage.AppendBefore
-	}
-	if err := appendPosition(&builder, &args, query.Sort, pageFields, window.Position); err != nil {
-		return sqlshape.Fragment{}, nil, err
-	}
-
-	builder.Write(sqlshape.Literal(" ORDER BY "))
-	for index, entry := range query.Sort {
-		if index > 0 {
-			builder.Write(sqlshape.Literal(", "))
-		}
-		field, ok := definition.Field(entry.FieldKey)
-		if !ok {
-			return sqlshape.Fragment{}, nil, fmt.Errorf("sort field %q not mapped for %s", entry.FieldKey, definition.ViewSchemaID)
-		}
-		builder.Write(field.OrderExpr())
-		if (entry.Direction == "desc") != window.Before {
-			builder.Write(sqlshape.Literal(" DESC"))
-		} else {
-			builder.Write(sqlshape.Literal(" ASC"))
-		}
-		if window.Before {
-			builder.Write(sqlshape.Literal(" NULLS FIRST"))
-		} else {
-			builder.Write(sqlshape.Literal(" NULLS LAST"))
-		}
-	}
-	if err := querypage.AppendLimit(&builder, &args, window.Limit); err != nil {
+	if err := querypage.AppendWindow(&builder, &args, query.Sort, pageFields, window); err != nil {
 		return sqlshape.Fragment{}, nil, err
 	}
 	return builder.Fragment(), args, nil
 }
 
 func appendGenericFilter(builder *sqlshape.Builder, args *[]any, definition Surface, filter viewschema.Filter) error {
-	if filter.FieldKey == "note.full_text" {
-		query, _ := filter.Arg["query"].(string)
-		for _, token := range strings.Fields(query) {
-			builder.Write(sqlshape.Literal("\n   AND "))
-			builder.Write(bind(args, token))
-			builder.Write(sqlshape.Literal(" = ANY(regexp_split_to_array(lower(coalesce(p.title, '') || ' ' || coalesce(p.body, '')), '[^[:alnum:]]+'))"))
+	if viewschema.IsFullTextPredicate(filter.FieldKey) {
+		sources, err := fullTextSourceExprs(definition.ViewSchemaID, filter.FieldKey, func(key string) (sqlshape.Fragment, bool) {
+			field, ok := definition.Field(key)
+			return field.Expr, ok
+		})
+		if err != nil {
+			return err
 		}
-		return nil
+		return appendFullTextFilter(builder, args, sources, filter)
+	}
+	if viewschema.IsRecordIDPredicate(filter.FieldKey) {
+		return appendRecordIDFilter(builder, args, definition.RecordExpr, filter)
 	}
 	if filter.FieldKey == "note.tags" {
 		return appendTagFilter(builder, args, definition.RecordExpr, filter)
@@ -371,23 +337,33 @@ func appendGenericFilter(builder *sqlshape.Builder, args *[]any, definition Surf
 	if field.Kind == FieldKindCollection && strings.HasSuffix(field.Key, ".tags") {
 		return appendTagFilter(builder, args, definition.RecordExpr, filter)
 	}
+	return appendScalarFilter(builder, args, definition.ViewSchemaID, field, filter)
+}
+
+// Use the same comparison for generic, Host and Identity readers. The query
+// operand carries the key projected by querypage.ComparisonFilters.
+func appendScalarFilter(builder *sqlshape.Builder, args *[]any, schemaID string, field Field, filter viewschema.Filter) error {
+	contract, ok := viewschema.LookupField(schemaID, field.Key)
+	if !ok || !slices.Contains(contract.FilterOps, filter.Op) {
+		return fmt.Errorf("filter operator %q not mapped for %s", filter.Op, field.Key)
+	}
+	if field.Kind == FieldKindText {
+		field.Expr = sqlshape.Format("(%s)::text", field.Expr)
+		if contract.ReadKind == "text" {
+			field.Expr = querypage.FoldSQL(field.Expr)
+		}
+	}
 	switch filter.Op {
 	case "eq":
 		return appendEqualityFilter(builder, args, field, filter.Arg)
 	case "prefix":
 		value, _ := filter.Arg["value"].(string)
-		value = strings.ToLower(value)
-		builder.Write(sqlshape.Literal("\n   AND left(lower(coalesce(("))
-		builder.Write(field.Expr)
-		builder.Write(sqlshape.Literal(")::text, '')), char_length("))
-		builder.Write(bind(args, value))
-		builder.Write(sqlshape.Literal(")) = "))
-		builder.Write(bind(args, value))
+		builder.Write(sqlshape.Format("\n   AND starts_with(%s, %s)", field.Expr, bind(args, value)))
 		return nil
 	case "range":
 		return appendRangeFilter(builder, args, field, filter.Arg)
 	default:
-		return fmt.Errorf("filter operator %q not mapped for %s", filter.Op, filter.FieldKey)
+		return fmt.Errorf("unsupported filter operator %q", filter.Op)
 	}
 }
 
@@ -455,6 +431,72 @@ func appendRelatedRecordFilter(
 	return nil
 }
 
+// fullTextSourceExprs resolves the source fields of the text predicate
+// fieldKey (Core 01 REQ-01-719) to row-local expressions through the
+// surface's own field mapping, in declared order.
+func fullTextSourceExprs(viewSchemaID string, fieldKey string, fieldExpr func(string) (sqlshape.Fragment, bool)) ([]sqlshape.Fragment, error) {
+	keys, ok := viewschema.FullTextSources(fieldKey)
+	if !ok {
+		return nil, fmt.Errorf("text filter %q declares no source fields", fieldKey)
+	}
+	sources := make([]sqlshape.Fragment, 0, len(keys))
+	for _, key := range keys {
+		source, ok := fieldExpr(key)
+		if !ok {
+			return nil, fmt.Errorf("text filter %q: source field %q not mapped for %s", fieldKey, key, viewSchemaID)
+		}
+		sources = append(sources, source)
+	}
+	return sources, nil
+}
+
+// appendFullTextFilter keeps the rows whose source fields together hold every
+// query token as an exact token (Core 01 REQ-01-042, REQ-01-719). The sources
+// are joined by a space with a null source read as empty, split into maximal
+// runs of Unicode letters and numbers, and each run is folded as the query's
+// tokens were (querypage.FoldSQL); the query holds the unique folded tokens, so
+// the row's token set must contain all of them.
+func appendFullTextFilter(builder *sqlshape.Builder, args *[]any, sources []sqlshape.Fragment, filter viewschema.Filter) error {
+	query, _ := filter.Arg["query"].(string)
+	// Replayable token spellings can contain a composed letter whose key
+	// includes marks. Recover those keys without splitting them again.
+	tokens := strings.Fields(fieldnorm.FoldCase(query))
+	if filter.Op != "full_text" || len(tokens) == 0 || len(sources) == 0 {
+		return fmt.Errorf("text filter %q requires full_text with at least one token over its source fields", filter.FieldKey)
+	}
+	texts := make([]sqlshape.Fragment, 0, len(sources))
+	for _, source := range sources {
+		texts = append(texts, sqlshape.Format("coalesce((%s)::text, '')", source))
+	}
+	queryTokens := bind(args, tokens)
+	separator := bind(args, fieldnorm.TokenSeparatorPattern())
+	builder.Write(sqlshape.Format("\n   AND ARRAY(SELECT %s FROM regexp_split_to_table(%s, %s) AS token WHERE token <> '') @> (%s::text[] COLLATE \"C\")",
+		querypage.FoldSQL(sqlshape.Literal("token")), sqlshape.Join(texts, sqlshape.Literal("|| ' ' ||")), separator, queryTokens))
+	return nil
+}
+
+// appendRecordIDFilter keeps the rows whose own record is one of the
+// operand's identifiers (Core 01 REQ-01-720). The statement serves only the
+// surface's active rows of the addressed incident, so an identifier that is
+// absent, deleted, merged away, or in another incident matches nothing, and
+// the four cases are indistinguishable.
+func appendRecordIDFilter(builder *sqlshape.Builder, args *[]any, recordExpr sqlshape.Fragment, filter viewschema.Filter) error {
+	values, _ := filter.Arg["values"].([]any)
+	recordIDs := make([]string, 0, len(values))
+	for _, value := range values {
+		recordID, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("record-ID filter %q holds a non-text identifier", filter.FieldKey)
+		}
+		recordIDs = append(recordIDs, recordID)
+	}
+	if filter.Op != "eq" || len(recordIDs) == 0 {
+		return fmt.Errorf("record-ID filter %q requires eq with a set of record identifiers", filter.FieldKey)
+	}
+	builder.Write(sqlshape.Format("\n   AND (%s) = ANY(%s::uuid[])", recordExpr, bind(args, recordIDs)))
+	return nil
+}
+
 func appendTagFilter(builder *sqlshape.Builder, args *[]any, recordExpr sqlshape.Fragment, filter viewschema.Filter) error {
 	values, _ := filter.Arg["values"].([]any)
 	textValues := make([]string, 0, len(values))
@@ -485,9 +527,9 @@ func appendEqualityFilter(builder *sqlshape.Builder, args *[]any, field Field, a
 			builder.Write(sqlshape.Literal(" IS NULL"))
 			return nil
 		}
-		appendComparableExpr(builder, field)
+		builder.Write(field.Expr)
 		builder.Write(sqlshape.Literal(" = "))
-		builder.Write(bindWithFieldCast(args, comparableFilterValue(field, value), field))
+		builder.Write(bindWithFieldCast(args, value, field))
 		return nil
 	}
 	values, _ := arg["values"].([]any)
@@ -496,22 +538,12 @@ func appendEqualityFilter(builder *sqlshape.Builder, args *[]any, field Field, a
 		if index > 0 {
 			builder.Write(sqlshape.Literal(" OR "))
 		}
-		appendComparableExpr(builder, field)
+		builder.Write(field.Expr)
 		builder.Write(sqlshape.Literal(" = "))
-		builder.Write(bindWithFieldCast(args, comparableFilterValue(field, value), field))
+		builder.Write(bindWithFieldCast(args, value, field))
 	}
 	builder.Write(sqlshape.Literal(")"))
 	return nil
-}
-
-func comparableFilterValue(field Field, value any) any {
-	if field.Kind != FieldKindText {
-		return value
-	}
-	if text, ok := value.(string); ok {
-		return strings.ToLower(text)
-	}
-	return value
 }
 
 func appendRangeFilter(builder *sqlshape.Builder, args *[]any, field Field, arg map[string]any) error {
@@ -536,17 +568,6 @@ func appendRangeFilter(builder *sqlshape.Builder, args *[]any, field Field, arg 
 		builder.Write(bindWithFieldCast(args, value, field))
 	}
 	return nil
-}
-
-func appendComparableExpr(builder *sqlshape.Builder, field Field) {
-	switch field.Kind {
-	case FieldKindText:
-		builder.Write(sqlshape.Literal("lower(coalesce(("))
-		builder.Write(field.Expr)
-		builder.Write(sqlshape.Literal(")::text, ''))"))
-	default:
-		builder.Write(field.Expr)
-	}
 }
 
 func bind(args *[]any, value any) sqlshape.Fragment {

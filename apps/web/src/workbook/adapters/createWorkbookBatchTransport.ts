@@ -4,6 +4,7 @@ import {
 } from "@cartulary/protocol-ts/http";
 import { requireViewContract } from "@cartulary/view-contracts";
 import { apiPath, fetchHTTPOperation } from "../../services/browserApi";
+import { blankTagLabel } from "../models/workbookAuthoringValues";
 import {
   workbookPasteColumns,
   workbookPasteTargets,
@@ -67,7 +68,7 @@ export function createWorkbookBatchTransport(options: {
             : plan.request.kind === "fill_down_v1"
               ? contract.fieldMap[plan.request.field_key ?? ""]
                   ?.gridEditable !== true
-              : !plan.request.tag_name?.trim())
+              : blankTagLabel(plan.request.tag_name ?? ""))
         )
           throw new Error("Invalid bulk plan");
       }

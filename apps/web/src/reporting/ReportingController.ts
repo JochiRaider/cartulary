@@ -12,15 +12,44 @@ import {
   terminalCommonJob,
   validCommonJob,
 } from "../services/commonJobContract";
+import { authorityDenied } from "../services/protectedRequest";
 import {
   defaultReportTemplate,
+  type ReleaseFileType,
   type ReportingAttempt,
   type ReportingCancellation,
   type ReportingClient,
   type ReportingJob,
   type ReportingReceipt,
+  type ReportingRelease,
   type RetainedReportArtifact,
+  releaseFileTypes,
 } from "../services/reportingClient";
+import { TabFileURLs } from "../services/storedFileContent";
+import {
+  isUnappliedRefusal,
+  notAppliedText,
+  stillUnconfirmedText,
+  temporaryUnavailabilityText,
+} from "../shared/publicError";
+
+// A refusal before the idempotency lookup resolves only this dispatch.
+// A failed replay leaves the earlier command available for recovery.
+function commandFailure(receipt: ReportingReceipt | null, replay: boolean) {
+  if (!receipt || receipt.ok) return { rejected: false, temporary: false };
+  const {
+    status,
+    payload: { error },
+  } = receipt;
+  const temporary = isUnappliedRefusal(status, error);
+  const rejected = temporary
+    ? !replay
+    : status >= 400 &&
+      status < 500 &&
+      status !== 408 &&
+      !(replay && (authorityDenied(status, error.code) || status === 404));
+  return { rejected, temporary };
+}
 
 export type ReportingBinding = {
   readonly incidentId: string;
@@ -29,9 +58,27 @@ export type ReportingBinding = {
   readonly role: string | null;
   readonly client: ReportingClient;
   readonly current: () => boolean;
-  readonly accessFailure: () => void;
+};
+/** A listed release with the file actions Core 01 REQ-01-478b serves, if any. */
+export type ReportingReleaseItem = ReportingRelease & {
+  readonly file: {
+    readonly type: ReleaseFileType;
+    readonly filename: string;
+    readonly downloadHref: string;
+  } | null;
 };
 type ReportingState = {
+  readonly releases: readonly ReportingReleaseItem[] | null;
+  readonly releasesNext: string | null;
+  readonly releasesBusy: boolean;
+  readonly releasesProblem: string | null;
+  readonly opening: string | null;
+  readonly openProblem: string | null;
+  /** An SVG release shown as an image from browser memory. */
+  readonly imageView: {
+    readonly releaseId: string;
+    readonly url: string;
+  } | null;
   readonly retainedArtifacts:
     | readonly (RetainedReportArtifact & { readonly downloadHref: string })[]
     | null;
@@ -51,6 +98,13 @@ type ReportingState = {
   readonly problem: string | null;
 };
 const initial = (): ReportingState => ({
+  releases: null,
+  releasesNext: null,
+  releasesBusy: false,
+  releasesProblem: null,
+  opening: null,
+  openProblem: null,
+  imageView: null,
   retainedArtifacts: null,
   retainedBusy: false,
   retainedProblem: null,
@@ -74,6 +128,34 @@ const reportingSuccessCodes = {
 } as const satisfies Record<"snapshot" | "release", JobResultSummaryCode>;
 const canWrite = (role: string | null) =>
   ["editor", "reviewer", "admin"].includes(role ?? "");
+const servedStates = new Set(["pending_approval", "approved", "published"]);
+/**
+ * The rendered file a release serves: the PDF of a Slidev release or the SVG
+ * of a Mermaid one, unless its output options left that output out (Core 01
+ * REQ-01-478b). The resource's `output_media_type` names the source file.
+ */
+function renderedFileType(release: ReportingRelease): ReleaseFileType | null {
+  const options = release.output_options;
+  if (options.source_only === true) return null;
+  if (release.output_kind === "slidev" && options.pdf === true)
+    return "application/pdf";
+  if (release.output_kind === "mermaid" && options.svg === true)
+    return "image/svg+xml";
+  return null;
+}
+
+/**
+ * A release SVG as a data: URL, never a blob: URL. A blob: URL belongs to this
+ * application's origin, so the picture opened in its own tab would load as a
+ * document of this origin; a document from a data: URL has an opaque origin.
+ */
+async function svgDataURL(file: Blob): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  return `data:image/svg+xml;base64,${btoa(binary)}`;
+}
 
 /** Reporting owns captured commands and job observation, independently of the drawer. */
 export class ReportingController {
@@ -88,11 +170,17 @@ export class ReportingController {
   private disposed = false;
   private retainedEpoch = 0;
   private cancelRetainedRead = () => {};
+  private releasesEpoch = 0;
+  private cancelReleasesRead = () => {};
+  private cancelOpen = () => {};
+  private readonly tabFiles: TabFileURLs;
   constructor(
     private readonly clock: ObservationClock = browserObservationClock,
     private readonly transactionId: () => string = () =>
       createClientTransactionId("reporting"),
-  ) {}
+  ) {
+    this.tabFiles = new TabFileURLs(clock);
+  }
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -119,11 +207,13 @@ export class ReportingController {
     const writable = canWrite(binding.role);
     if (!this.state.available || this.state.writable !== writable)
       this.update({ available: true, writable });
+    this.showReleases();
   }
   setPresented(presented: boolean) {
     if (this.disposed || presented === this.state.presented) return;
     if (!presented) this.pause();
     this.update({ presented });
+    this.showReleases();
   }
   pause() {
     ++this.retainedEpoch;
@@ -132,6 +222,20 @@ export class ReportingController {
       retainedArtifacts: null,
       retainedBusy: false,
       retainedProblem: null,
+    });
+    ++this.releasesEpoch;
+    this.cancelReleasesRead();
+    this.cancelOpen();
+    this.tabFiles.close();
+    this.closeImage();
+    this.update({
+      releases: null,
+      releasesNext: null,
+      releasesBusy: false,
+      releasesProblem: null,
+      opening: null,
+      openProblem: null,
+      imageView: null,
     });
     ++this.epoch;
     this.cancelPoll();
@@ -151,6 +255,8 @@ export class ReportingController {
   }
   retire() {
     this.pause();
+    // Opened files are protected incident data: none outlives the authority that read it.
+    this.tabFiles.close();
     this.binding = null;
     this.state = initial();
     for (const listener of this.listeners) listener();
@@ -224,10 +330,172 @@ export class ReportingController {
       retainedBusy: false,
       retainedArtifacts: null,
       retainedProblem:
-        "Transferred report files could not be loaded. Try again after checking access.",
+        result.kind === "completed" &&
+        !result.value.ok &&
+        isUnappliedRefusal(result.value.status, result.value.payload.error)
+          ? temporaryUnavailabilityText()
+          : "Transferred report files could not be loaded. Try again after checking access.",
     });
-    if (result.kind === "completed" && [401, 403].includes(result.value.status))
-      b.accessFailure();
+  };
+  /** Lists the incident's releases once the drawer can show them. */
+  private showReleases() {
+    if (
+      this.state.presented &&
+      this.state.available &&
+      this.state.releases === null &&
+      !this.state.releasesBusy &&
+      !this.state.releasesProblem
+    )
+      void this.loadReleases();
+  }
+  /** Reads the first page of releases again, or the next page with `more`. */
+  loadReleases = async (more = false) => {
+    const b = this.authority(false);
+    const cursor = more ? this.state.releasesNext : null;
+    if (!b || this.state.releasesBusy || (more && cursor === null)) return;
+    const epoch = ++this.releasesEpoch;
+    this.update({ releasesBusy: true, releasesProblem: null });
+    const observation = observeAsyncOperation(
+      (signal) => b.client.releases(b.incidentId, cursor, signal),
+      this.clock,
+    );
+    this.cancelReleasesRead = observation.cancel;
+    const result = await observation.result;
+    if (epoch !== this.releasesEpoch || this.disposed) return;
+    if (!b.current()) {
+      this.pause();
+      return;
+    }
+    if (
+      result.kind === "completed" &&
+      result.value.ok &&
+      result.value.status === 200
+    ) {
+      const page = result.value.payload;
+      const paging = page.meta.paging;
+      const earlier = more ? (this.state.releases ?? []) : [];
+      const ids = [...earlier, ...page.data.releases].map(
+        (release) => release.release_id,
+      );
+      if (
+        paging &&
+        page.data.releases.every(
+          (release) =>
+            release.incident_id === b.incidentId &&
+            uuid.test(release.release_id),
+        ) &&
+        new Set(ids).size === ids.length &&
+        (paging.has_more
+          ? !!paging.next_cursor &&
+            paging.next_cursor !== cursor &&
+            page.data.releases.length > 0
+          : paging.next_cursor === null)
+      ) {
+        this.update({
+          releasesBusy: false,
+          releases: [
+            ...earlier,
+            ...page.data.releases.map((release) =>
+              this.releaseItem(release, b),
+            ),
+          ],
+          releasesNext: paging.has_more ? paging.next_cursor : null,
+        });
+        return;
+      }
+    }
+    this.update({
+      releasesBusy: false,
+      releasesProblem:
+        result.kind === "completed" &&
+        !result.value.ok &&
+        isUnappliedRefusal(result.value.status, result.value.payload.error)
+          ? temporaryUnavailabilityText()
+          : "Reports could not be loaded. Try again after checking access.",
+    });
+  };
+  private releaseItem(
+    release: ReportingRelease,
+    b: ReportingBinding,
+  ): ReportingReleaseItem {
+    const type = renderedFileType(release);
+    // Construct the file route from the admitted identity, never from a returned URL.
+    return {
+      ...release,
+      file:
+        servedStates.has(release.release_state) && type !== null
+          ? {
+              type,
+              filename: `release-${release.release_id}${releaseFileTypes[type]}`,
+              downloadHref: b.client.releaseContentHref(release.release_id),
+            }
+          : null,
+    };
+  }
+  /**
+   * Reads a release's file into browser memory. An SVG is shown as an image
+   * in the drawer; for a PDF the object URL is returned for the browser's PDF
+   * viewer, and revoked once the tab has had time to load it. Either way the
+   * bytes never load as a document of this origin. The read has no deadline
+   * of its own, since a release may be large: the client bounds each wait
+   * for the server instead.
+   */
+  openRelease = async (releaseId: string): Promise<string | null> => {
+    const b = this.authority(false);
+    const item = this.state.releases?.find(
+      (release) => release.release_id === releaseId,
+    );
+    if (!b || !item?.file || this.state.opening) return null;
+    const type = item.file.type;
+    const read = new AbortController();
+    this.cancelOpen = () => read.abort();
+    this.update({ opening: releaseId, openProblem: null });
+    const live = () => {
+      if (read.signal.aborted || this.disposed) return false;
+      if (b.current()) return true;
+      this.pause();
+      return false;
+    };
+    let problem =
+      "The report could not be opened. Refresh the list, or use Download.";
+    try {
+      const result = await b.client.releaseContent(
+        releaseId,
+        type,
+        read.signal,
+      );
+      if (!live()) return null;
+      if (result.kind === "file") {
+        if (type === "application/pdf")
+          return this.tabFiles.create(result.file);
+        const url = await svgDataURL(result.file);
+        if (!live()) return null;
+        if (url !== null) {
+          this.update({ imageView: { releaseId, url } });
+          return null;
+        }
+      } else if (result.kind === "failed" && result.temporary)
+        problem = temporaryUnavailabilityText("Open");
+    } catch {
+      // A transport failure or unreadable image leaves Open retryable.
+    } finally {
+      if (live()) {
+        this.cancelOpen = () => {};
+        this.update({ opening: null });
+      }
+    }
+    if (live()) this.update({ openProblem: problem });
+    return null;
+  };
+  /** Records that the browser refused the tab a PDF opens in. */
+  openBlocked = () => {
+    this.update({
+      openProblem:
+        "The browser blocked the new tab. Allow pop-ups for this site, or use Download.",
+    });
+  };
+  closeImage = () => {
+    if (this.state.imageView) this.update({ imageView: null });
   };
   private newIdentity() {
     try {
@@ -286,14 +554,12 @@ export class ReportingController {
     ) {
       this.update({
         problem:
-          "The snapshot could not be verified. Refresh authority and try again.",
+          outcome.kind === "completed" &&
+          !outcome.value.ok &&
+          isUnappliedRefusal(outcome.value.status, outcome.value.payload.error)
+            ? temporaryUnavailabilityText()
+            : "The snapshot could not be verified. Refresh authority and try again.",
       });
-      if (
-        outcome.kind === "completed" &&
-        !outcome.value.ok &&
-        [401, 403].includes(outcome.value.status)
-      )
-        b.accessFailure();
       return;
     }
     if (!this.authority(true)) return;
@@ -335,20 +601,18 @@ export class ReportingController {
       return;
     }
     const receipt = result.kind === "completed" ? result.value : null;
-    const rejected =
-      receipt &&
-      !receipt.ok &&
-      receipt.status >= 400 &&
-      receipt.status < 500 &&
-      receipt.status !== 408;
+    const { rejected, temporary } = commandFailure(receipt, replay);
     this.update({
       attempt: rejected ? null : attempt,
       paused: true,
-      problem: rejected
-        ? "The request was rejected. Review your access and request before trying again."
-        : "The request outcome is uncertain. Recover this exact request before starting another.",
+      problem: temporary
+        ? replay
+          ? stillUnconfirmedText()
+          : notAppliedText()
+        : rejected
+          ? "The request was rejected. Review your access and request before trying again."
+          : "The request outcome is uncertain. Recover this exact request before starting another.",
     });
-    if (receipt && [401, 403].includes(receipt.status)) b.accessFailure();
   }
   refresh = async () => {
     const b = this.authority(false),
@@ -375,10 +639,13 @@ export class ReportingController {
     }
     this.update({
       paused: true,
-      problem: "Job status is unavailable. Refresh to resume observation.",
+      problem:
+        result.kind === "completed" &&
+        !result.value.ok &&
+        isUnappliedRefusal(result.value.status, result.value.payload.error)
+          ? temporaryUnavailabilityText()
+          : "Job status is unavailable. Refresh to resume observation.",
     });
-    if (result.kind === "completed" && [401, 403].includes(result.value.status))
-      b.accessFailure();
   };
   cancel = async () => {
     const b = this.authority(true),
@@ -390,6 +657,7 @@ export class ReportingController {
       (!this.state.cancellation && !job.cancelable)
     )
       return;
+    const replay = !!this.state.cancellation;
     const id = this.state.cancellation?.client_txn_id ?? this.newIdentity();
     if (!id) {
       this.update({ problem: "Secure request identity is unavailable." });
@@ -408,6 +676,8 @@ export class ReportingController {
       result.kind === "completed" &&
       result.value.ok &&
       result.value.status === 200 &&
+      (terminalCommonJob(result.value.payload.data) ||
+        result.value.payload.data.status === "cancel_requested") &&
       this.accept(result.value.payload.data, b, false)
     ) {
       this.update({ cancellation: null, problem: null, paused: false });
@@ -416,20 +686,18 @@ export class ReportingController {
     }
     const receipt: ReportingReceipt | null =
       result.kind === "completed" ? result.value : null;
-    const rejected =
-      receipt &&
-      !receipt.ok &&
-      receipt.status >= 400 &&
-      receipt.status < 500 &&
-      receipt.status !== 408;
+    const { rejected, temporary } = commandFailure(receipt, replay);
     this.update({
       cancellation: rejected ? null : request,
       paused: true,
-      problem: rejected
-        ? "Cancellation was rejected. Refresh the current job status."
-        : "Cancellation is uncertain. Recover the same cancellation request.",
+      problem: temporary
+        ? replay
+          ? stillUnconfirmedText()
+          : notAppliedText()
+        : rejected
+          ? "Cancellation was rejected. Refresh the current job status."
+          : "Cancellation is uncertain. Recover the same cancellation request.",
     });
-    if (receipt && [401, 403].includes(receipt.status)) b.accessFailure();
   };
   private async observe<T>(
     b: ReportingBinding,
@@ -478,6 +746,7 @@ export class ReportingController {
         releaseId = null;
       } else releaseId = refs[0].id;
     }
+    const rendered = releaseId !== null && releaseId !== this.state.releaseId;
     this.update({
       job,
       snapshotId,
@@ -486,6 +755,7 @@ export class ReportingController {
         ? { cancellation: null }
         : {}),
     });
+    if (rendered) void this.loadReleases();
     return true;
   }
   private beginPolling() {

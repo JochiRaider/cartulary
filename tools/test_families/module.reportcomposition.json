@@ -3,6 +3,2183 @@
   "owner_id": "module.reportcomposition",
   "rows": [
     {
+      "row_id": "module.reportcomposition.accessibility.report_builder_keyboard_paths_focus_return_annou_8bdd86d876",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.accessibility",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.evidence",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.a11y.spec.ts",
+        "project_id": "chromium",
+        "stage": "accessibility",
+        "scenario_ids": [
+          "report_builder_accessibility"
+        ],
+        "titles": [
+          "a11y.report-builder.row-01 Verify the report builder's named controls, keyboard paths for slide order, block moves, column widths and crop, focus return from the create dialog, the drawer and presenting, announcements, contrast, and reflow at 200% zoom."
+        ]
+      },
+      "evidence_class": "accessibility",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.builder_diagram_frame_draws_the_five_deck_diagra_9898ed3e77",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_diagram_frame_types"
+        ],
+        "titles": [
+          "the diagram frame draws a flowchart, a sequence, a Gantt chart, a timeline and a state diagram, and names a pie chart as a type a slide does not draw"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.builder_diagram_frame_reaches_no_network_and_dis_a37a058aca",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_diagram_frame_headers",
+          "scenario_report_builder_diagram_frame_isolation"
+        ],
+        "titles": [
+          "the diagram frame makes no network request, and a frame that reloads is discarded while its diagram shows as not drawn and that text is never drawn again",
+          "the preview server and the application server send the diagram frame with exactly the headers its build emitted"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.builder_drafts_a_map_of_thirty_events_with_every_5eef5d9da5",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_event_map"
+        ],
+        "titles": [
+          "an analyst ticks thirty events with branches, failures and a return in the Incident panel and drafts a map holding every event once and no line without a recorded event"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.builder_draws_a_flowchart_without_typing_mermaid_6509a0cdb0",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_drawing"
+        ],
+        "titles": [
+          "an analyst draws a flowchart without typing Mermaid: renames boxes in place, adds a box, connects boxes by a drag and from the ribbon, styles them, places a box by hand and arranges it back, then drops an account on it as a box and inserts an event as a numbered arrow"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.builder_exports_a_five_slide_deck_as_one_pdf_de7e4f612e",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.evidence",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_deck_export_pdf"
+        ],
+        "titles": [
+          "an analyst builds a five-slide deck with two diagrams, a cropped screenshot and three columns, exports one PDF page per slide, opens and downloads it, and finds it among past exports"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.builder_incident_panel_finds_inserts_and_lists_s_08482dacca",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_incident_panel"
+        ],
+        "titles": [
+          "the Incident panel finds an event, a host and a note by search, inserts them as text from the keyboard and by a drop on the slide, and lists the screenshot attached to the slide's event first"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.builder_keeps_edits_across_a_lost_connection_and_5c9835e68e",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_offline_reload"
+        ],
+        "titles": [
+          "an edit made while the connection is down shows Syncing, survives a reload from the tab and saves when the connection returns, and a reload while a save is on its way loses nothing"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.builder_merges_two_analysts_by_slide_and_shows_c_a4afbcead5",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_two_analysts"
+        ],
+        "titles": [
+          "two analysts editing different slides of one deck both keep their work, and editing the same slide shows both versions until Keep mine resolves it"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.report_builder_covers_a_screenshot_s_secret_draw_8ed28a8289",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_canvas_cover"
+        ],
+        "titles": [
+          "a cover drawn over a screenshot's secret with the Cover tool removes its pixels from the builder's picture and from every image of the exported PDF"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.report_builder_offers_text_copied_from_a_record_e497f65e01",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_change_offers"
+        ],
+        "titles": [
+          "text copied from a record that changes is offered when the deck opens, Keep mine holds until the next change, Update puts the text now, and a deleted record offers Keep mine only"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.report_builder_steps_look_the_same_in_present_an_8af3548609",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_present_steps"
+        ],
+        "titles": [
+          "Present and the PDF with one page per step show the same stepped blocks, mark, boxes and arrows at each step, and no arrow before both of its ends"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.report_builder_withholds_a_screenshot_whose_file_c743d2572b",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_replaced_screenshot"
+        ],
+        "titles": [
+          "a screenshot whose file was replaced after its covers were set is withheld with Use the new file, its export fails naming the replaced file, and Use the new file keeps the covers on the new file"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.block_drawer_edits_move_a_block_to_its_own_slide_f468604123",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/blockEdits.node.test.ts",
+        "titles": [
+          "block drawer edits adds, changes and removes covers as the deck holds them when the edit applies",
+          "block drawer edits draws the block alone at full width filling the slide",
+          "block drawer edits moves a diagram onto a new slide of its own right after its slide, with the slide's title, at full width",
+          "block drawer edits offers the move only where it gives the block more room",
+          "block drawer edits refuses the move when the deck holds its most slides or the block is gone",
+          "block drawer edits starts a new cover at the top left of the kept area"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.block_drawer_gives_each_block_kind_its_controls_91b53288c0",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/BlockDrawer.test.tsx",
+        "titles": [
+          "block drawer gives an editor a text block's text size, leaving its kind to the drawer heading and its place, height and Delete to the canvas",
+          "block drawer gives an editor each kind's own controls, and says when the block has left the slide",
+          "block drawer shows a refused edit's message in a polite status line until a change goes through"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.builder_image_blocks_show_evidence_through_previ_fcb767e299",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/slideImages.test.ts",
+        "titles": [
+          "asks Evidence for every paint and shares only verified sources within its byte limit",
+          "cancels the last source redemption when the paint is abandoned",
+          "drops the shared source on revoked redemption and requires fresh bytes",
+          "fences both redemption orders after withdrawal across paints previews and grids",
+          "image blocks in the builder draws the crop of the stored grid and fills each cover inside it with opaque black before encoding a PNG",
+          "image blocks in the builder reports a failed issue or read as unavailable",
+          "image blocks in the builder withholds a picture whose decoded size differs from its stored grid, as a turned picture would",
+          "image blocks in the builder withholds a replaced file with its new SHA-256, a file Evidence names no SHA-256 for, and bytes that are not the file the handle names",
+          "image blocks in the builder withholds an image of another incident as not found without reading its file",
+          "image blocks in the builder withholds files that are not PNG, JPEG or GIF, grids over their pixel or progressive sample bound, and crops that keep no pixel",
+          "image blocks in the builder withholds with Evidence's reason when the handle is refused, the preview is not an image or the redemption is refused",
+          "retires a superseded digest first observed by selection, preview or paint"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.builder_services_keep_one_denial_report_across_s_0e565f68be",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/builderContext.test.tsx",
+        "titles": [
+          "Report builder services keep one denial report across shell renders that hand a new one, and reach the shell's latest"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.canvas_geometry_drop_places_shares_crops_and_con_2bb34c24d4",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/canvasGeometry.node.test.ts",
+        "titles": [
+          "canvas geometry chooses the height shares that bring both rows closest to a dragged row boundary",
+          "canvas geometry draws the landing line between the blocks the place falls between",
+          "canvas geometry finds where a dragged block lands, counting its index after it leaves its place",
+          "canvas geometry finds where dropped content is inserted and which block a drop falls on",
+          "canvas geometry keeps a dragged crop on the image and at least one pixel across, and leaves no crop for the whole image",
+          "canvas geometry lays a control on each column and block and a handle in each gap, at least the handle size across",
+          "canvas geometry moves the edges each crop handle holds by a drag, to whole pixels",
+          "canvas geometry places an area of the image on the slide through the picture that shows the crop",
+          "canvas geometry puts the title control over the title, or over the band above the body without one",
+          "canvas geometry shows the part of a crop inside the image, the whole image without a crop, and nothing for a crop off the image",
+          "canvas geometry turns a column boundary drag into whole twelfths that leave both columns at least one"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.canvas_places_default_places_move_targets_and_an_de4672dcec",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/canvasPlaces.node.test.ts",
+        "titles": [
+          "canvas places adds a block after the selected block, else at the end of the column",
+          "canvas places announces a moved block's row and column, with its position when the column holds others",
+          "canvas places finds each keyboard move's target and none at an edge",
+          "canvas places widens and narrows a column against its right neighbour, or its left one when last",
+          "canvas places works in the first empty column when nothing is selected, else the first column"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_change_notices_reload_merge_retire_or_conce_f1923a700b",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/remoteChange.node.test.ts",
+        "titles": [
+          "announced deck changes conceals the deck on an authorization_lost removal",
+          "announced deck changes ignores changes of other decks",
+          "announced deck changes leaves the merge to the next save when local work waits",
+          "announced deck changes marks the deck retired on a soft_deleted removal",
+          "announced deck changes reloads the deck on created, saved and renamed when nothing local waits",
+          "announced deck changes reloads the export list on exports_changed",
+          "announced deck changes treats a later additive reason as an invalidation"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_controller_saves_merges_recovers_and_follow_55fc45b845",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/DeckController.node.test.ts",
+        "titles": [
+          "access and roles refuses edits and sends nothing for a viewer",
+          "access and roles suspends on a refused save and repeats the same request after access is confirmed",
+          "access and roles takes a new role while shown and sends waiting work when writing is given back",
+          "announced changes counts export changes for the export list",
+          "announced changes ends editing when the deck is retired and keeps unsaved work",
+          "announced changes hides the deck on lost access, keeps the work and resumes it",
+          "announced changes merges on the next save when local work waits",
+          "announced changes reloads the deck when nothing local waits",
+          "conflicts drops this browser's side when the analyst keeps the deck's",
+          "conflicts holds the saved title when both renamed the deck, keeps this browser's for the analyst's pick across a reload, and refuses a rename until then",
+          "conflicts merges a slide another analyst saved with this browser's change to another slide",
+          "conflicts shows both versions of a slide both changed until the analyst picks",
+          "opening and saving keeps one save in flight and sends later changes after its answer",
+          "opening and saving opens the server's deck as Saved when no unsaved work is kept",
+          "opening and saving repeats a save answered with a server error or not answered in time",
+          "opening and saving repeats a save whose answer was lost with the same transaction and body",
+          "opening and saving saves by itself two seconds after the last change, naming its base and a fresh transaction",
+          "opening and saving sends only the title when the deck is renamed",
+          "recovery across a reload keeps unsaved work in session storage and restores it as Syncing",
+          "recovery across a reload keeps working in the page when storage refuses the work",
+          "recovery across a reload repeats an unanswered save exactly after a reload",
+          "recovery across a reload restores no work kept for another account",
+          "undo and redo through the controller joins a change that follows the typing in its field to that typing's undo step after any pause",
+          "undo and redo through the controller keeps another analyst's merged change when undoing this browser's",
+          "undo and redo through the controller undoes and redoes a change and saves each result"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_edits_keep_the_document_within_the_saved_st_4ca5a3ffbd",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/deckEdits.node.test.ts",
+        "titles": [
+          "block edits adds text, diagram and image blocks with new IDs where asked",
+          "block edits changing an image's evidence record sets its file, clears its crop, covers and marks and keeps its words",
+          "block edits deletes a block by its ID",
+          "block edits holds 30 blocks on a slide and refuses the 31st",
+          "block edits joins badge typing into one step only while the badge color stays",
+          "block edits moves a block to another column and to another row, keeping its ID",
+          "block edits places boxes by hand in whole drawing units, one entry per box in code point order, and arranges automatically",
+          "block edits refuses an image block without an evidence record",
+          "block edits reorders a block within its column",
+          "block edits sets Mermaid text up to 64 KiB of UTF-8",
+          "block edits sets a block's height share or makes it automatic",
+          "block edits sets a block's step from 0 to 20 and its dimming, and a flowchart's box and arrow steps and dimmed boxes, each name in one reveal",
+          "block edits sets alt text, a caption and a badge within their lengths",
+          "block edits sets an image's crop with a positive size, or removes it",
+          "block edits sets text markdown up to 5,000 characters and its size",
+          "block edits sets up to 50 covers on an image and refuses the 51st",
+          "row and column edits adds columns up to four with widths that stay whole and add up to 12",
+          "row and column edits adds rows up to three and refuses a fourth",
+          "row and column edits deletes a column with its blocks but keeps the last column",
+          "row and column edits deletes a row with its blocks but keeps the last row",
+          "row and column edits moves a column boundary while each column keeps a twelfth",
+          "row and column edits reorders columns with their widths",
+          "row and column edits reorders rows and sets their height shares",
+          "row and column edits sets widths only to whole numbers from 1 that add up to 12",
+          "slide edits adds a blank slide with a new valid ID at the requested place",
+          "slide edits copies a slide after itself with a new slide ID and new block IDs",
+          "slide edits copies a slide after itself with every block but the kept one dimmed, the kept flowchart dimming the boxes given, and leaves the original",
+          "slide edits deletes and reorders slides by slide ID",
+          "slide edits draws new IDs again when the source repeats an ID the deck uses",
+          "slide edits holds a deck at 120 slides and refuses the 121st with the limit",
+          "slide edits makes random IDs that satisfy the local ID rules",
+          "slide edits names the typed field so typing can join one undo step",
+          "slide edits sets a slide title up to 200 characters on one line",
+          "slide edits sets speaker notes up to 10,000 characters with tabs and line feeds",
+          "whole-document admission checks a deck title as a line of at most 200 characters",
+          "whole-document admission leaves its input document unchanged",
+          "whole-document admission refuses a document the server's structure check refuses",
+          "whole-document admission refuses an edit that would take the canonical document past 4 MiB"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_history_undoes_and_redoes_100_steps_by_slid_e25db44b91",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/history.node.test.ts",
+        "titles": [
+          "undo and redo covers the last 100 changes and forgets older ones",
+          "undo and redo drops what could be redone when a new change is made",
+          "undo and redo joins a change that follows the typing in its field to that step after any pause, and only while that step is the last",
+          "undo and redo joins consecutive typing in one field into one step",
+          "undo and redo refuses to undo a step on a slide someone else changed since, and drops that step",
+          "undo and redo starts a new step after a pause longer than the typing pause",
+          "undo and redo starts a new step after the history is sealed",
+          "undo and redo starts a new step when typing moves to another field",
+          "undo and redo undoes a change and redoes it",
+          "undo and redo undoes a rename of the deck",
+          "undo and redo undoes an added slide and a deleted slide by slide",
+          "undo and redo undoes only this browser's step and keeps a slide someone else changed since"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_list_creates_renames_copies_and_retires_dec_897b74d001",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/list/DeckList.test.tsx",
+        "titles": [
+          "deck list controls by role gives editors Create and, on each row, Open, Rename, Copy and Retire",
+          "deck list controls by role gives viewers Open only",
+          "deck list copy copies a deck from its document as an ordinary deck titled Copy of its title",
+          "deck list create closes on Escape with nothing sent and returns focus to Create",
+          "deck list create creates a deck from a starter deck with the starter's slides as ordinary content",
+          "deck list create creates a one-slide deck from a single starter slide",
+          "deck list create creates an empty deck from the dialog, announces it and opens it",
+          "deck list create sends the same request again after a lost answer, so a retry cannot make a second deck",
+          "deck list refused changes reports a refused retire to the shell, closes the dialog, says so assertively and reads the list again once access is confirmed",
+          "deck list rename keeps the title being typed when the deck keeps changing",
+          "deck list rename reads the deck after a version conflict and renames its current version once",
+          "deck list rename renames a deck in its row with a save that names only the title; Escape cancels",
+          "deck list retire retires through the destructive confirmation, Cancel first, then moves focus to the next row, the previous row or Create",
+          "deck list retire shows that the deck changed after a version conflict and retires its current version on a second confirmation",
+          "deck list rows and paging lists active decks in the server's order with their title and last change, leaving retired decks out",
+          "deck list rows and paging offers Show more while there is a next page, appends that page and focuses its first row",
+          "deck list states reads again at once when the shell drops a refused read's report as obsolete",
+          "deck list states reads the list once announced changes pause, keeping the rows and showing Refreshing only when a read takes a moment",
+          "deck list states reports a refused read to the shell, shows a restrained message with no action, and reads again once access is confirmed",
+          "deck list states shows a compact status region with no create action for viewers",
+          "deck list states shows a loading status line and no rows until the first page arrives",
+          "deck list states shows an error with Retry when the list is unavailable, and Retry reads it again",
+          "deck list states shows an operational empty state whose primary action is Create for editors"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_merge_combines_saved_decks_slide_by_slide_a_f42ff8c0c5",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/deckMerge.node.test.ts",
+        "titles": [
+          "merging by slide deletes a slide deleted on one side and unchanged on the other",
+          "merging by slide follows the order of the side that reordered, or the server's when both did",
+          "merging by slide gives this browser's copy of a block the server also holds a new block ID",
+          "merging by slide holds a slide both sides added under one ID with different content as a conflict",
+          "merging by slide holds a slide this browser changed and the server deleted as a conflict with its place",
+          "merging by slide keeps a slide this browser deleted and the server changed, with the deletion as a conflict",
+          "merging by slide keeps an open conflict until the deck holds this browser's side",
+          "merging by slide keeps slides added on either side after their predecessor",
+          "merging by slide keeps the server's side of a slide both changed and holds this browser's side as a conflict",
+          "merging by slide merges the deck title like a slide, holding the server's title when both renamed and saying they clash",
+          "merging by slide takes a slide both sides changed the same way without a conflict",
+          "merging by slide takes a slide changed on one side only from that side",
+          "resolving a conflict deletes the deck's slide when this browser's side is its deletion",
+          "resolving a conflict gives a kept block whose ID the deck now uses elsewhere a new ID",
+          "resolving a conflict keeps the deck's side by dropping only that conflict",
+          "resolving a conflict keeps this browser's side in place of the deck's slide",
+          "resolving a conflict puts this browser's side back at its place when the server deleted the slide",
+          "resolving a conflict refuses to keep a side that would exceed a limit",
+          "structural equality compares JSON values by content and member names, not member order"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_recovery_keeps_unsaved_work_per_account_in_4849b6ef45",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/recovery.node.test.ts",
+        "titles": [
+          "recovery in the tab's session storage keys a record by account, incident and deck",
+          "recovery in the tab's session storage reads back what it wrote, including an unanswered save",
+          "recovery in the tab's session storage removes and ignores a record that does not hold up",
+          "recovery in the tab's session storage removes every builder record and nothing else on sign-out",
+          "recovery in the tab's session storage removes one deck's record once it is saved",
+          "recovery in the tab's session storage reports when storage refuses a record, so work is kept only in the page",
+          "recovery in the tab's session storage restores nothing for another account",
+          "recovery in the tab's session storage uses the window's session storage, or none when the browser refuses it"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_save_answers_decide_retry_merge_or_stop_and_b36f88dbf6",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/savePolicy.node.test.ts",
+        "titles": [
+          "save answers asks for access to be confirmed on an authentication or authorization refusal",
+          "save answers reads composition_draft_version_conflict as a merge",
+          "save answers reads composition_resource_retired as the end of saving",
+          "save answers sends again after a digest mismatch, which stores nothing",
+          "save answers stops on a refusal that needs the analyst",
+          "save answers takes a stored resource as saved",
+          "save answers treats a lost answer as unknown and sends the same request again",
+          "save answers waits longer between attempts up to 30 seconds",
+          "save state shows Conflict while saving stopped with work unsaved",
+          "save state shows Conflict with the number of unresolved slides",
+          "save state shows Saved otherwise",
+          "save state shows Syncing while work waits, is in flight or is paused"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_starters_give_fresh_accepted_documents_3de2ee8f0d",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/starters.node.test.ts",
+        "titles": [
+          "starters gives starter content fresh IDs on every use",
+          "starters inserts every starter slide into a deck as an accepted edit",
+          "starters leaves image placement to the analyst, with no image block",
+          "starters makes before and after two slides as a deck and one slide alone",
+          "starters makes every starter deck a document the server accepts",
+          "starters makes the blank starter one empty full-width slide",
+          "starters offers the seven starters of the design in its order",
+          "starters takes every ID from the ID source, so no ID records the starter"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_drawing_cache_keeps_drawings_by_block_te_9b0200e1c4",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/diagramDrawingCache.node.test.ts",
+        "titles": [
+          "diagram drawing cache drops the least recently used drawing once it holds its limit",
+          "diagram drawing cache forgets every drawing of the texts it is given, of any block, and clears",
+          "diagram drawing cache keeps a drawing by block, text, positions, reveals and dimmed boxes and not by marks"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_editor_saves_mermaid_text_shows_faults_a_b6799478e1",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/DiagramEditor.test.tsx",
+        "titles": [
+          "diagram editor drops the hand placements of boxes the text no longer holds once the text is left, in the typing's undo step, and keeps them while the boxes are unknown",
+          "diagram editor keeps the caution but offers no split when the diagram is already alone on its slide",
+          "diagram editor names every other reason a diagram is not drawn in plain words without announcing it",
+          "diagram editor names the first line that keeps a drawn flowchart from drawing editing, without announcing it, and nothing for text it reads or another diagram type",
+          "diagram editor saves every input through setDiagramMermaid as one undo step and draws nothing of its own beside the text",
+          "diagram editor shows the error's line by the text, keeps saving, and announces each new error once",
+          "diagram editor shows the small-text caution with its split, announces it once until it clears, and leaves editing open",
+          "diagram editor splits the diagram onto a new slide right after the current one in one change"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_error_lines_name_the_analyst_line_mermai_dc92d3f5a0",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/diagramErrorLine.node.test.ts",
+        "titles": [
+          "diagram error line counts the comment lines, leading blank lines and carriage returns Mermaid takes out",
+          "diagram error line names the text's last line for an error after its end",
+          "diagram error line returns Mermaid's line when nothing is taken out of the text before parsing",
+          "diagram error line returns null for an error that names no line"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_frame_is_sandboxed_admits_drawings_and_d_5bae855fb5",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/diagramFrame.test.ts",
+        "titles": [
+          "diagram frame on the builder page answers a block's text again from the drawings it made without asking the frame, and asks for another block, positions, reveals or dimmed boxes",
+          "diagram frame on the builder page answers a drawing it kept only after the requests asked before it",
+          "diagram frame on the builder page asks only after the frame is ready and asks for one diagram at a time without marks",
+          "diagram frame on the builder page discards a frame that does not become ready or answer in time and may draw the same text again",
+          "diagram frame on the builder page discards a frame that loads again, refuses every text it was asked to draw, tells each view, never sends those texts again and draws on in a new frame",
+          "diagram frame on the builder page ignores messages from another window, from an origin other than null, of another request or of the wrong shape",
+          "diagram frame on the builder page keeps a fault the frame reported and answers it again without asking",
+          "diagram frame on the builder page loads the frame document by URL in a sandbox that allows scripts only",
+          "diagram frame on the builder page refuses a whole drawing when any of its SVGs fails the deck admission",
+          "diagram frame on the builder page removes the frame and stops listening when closed"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_frame_messages_admit_only_known_members_4f13d34d7c",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/diagramFrameProtocol.node.test.ts",
+        "titles": [
+          "diagram frame messages reads a draw request into a fresh body with known members only and no marks",
+          "diagram frame messages reads a drawing reply and a fault reply into fresh results",
+          "diagram frame messages reads a flowchart's places as names and finite numbers only, and refuses malformed places, too many boxes or places on another type",
+          "diagram frame messages refuses draw requests with a bad request number, block ID, text, positions, reveals or dimmed boxes",
+          "diagram frame messages refuses replies with an unknown type, reason or construct, too many drawings, mismatched reveal steps or a bad line"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.drawing_changes_add_a_box_or_an_arrow_as_new_lin_0a85accdb4",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/drawingEdits.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "drawing changes add a box or an arrow as new lines only, place a dropped box by hand, and target the copied sources at the new part",
+          "drawing changes delete a box with its placement, its arrows and the sources naming them, and focus the first box left",
+          "drawing changes number a new arrow after the arrows labelled with whole numbers",
+          "drawing changes relabel in place with spaces cleaned, refuse a label no drawing can show, and refuse text the editor cannot read"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.drawing_geometry_fits_the_view_box_places_contro_5db2328b33",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/drawingGeometry.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "drawing geometry fits the drawing's view box into its block as the slide kit draws it, centred at the largest scale",
+          "drawing geometry moves a box's centre by a drag or an arrow key, in whole drawing units, stepping from a placement not yet drawn",
+          "drawing geometry places a control on each box, along each group's title band and on each arrow's middle, in that Tab order, and a label field at least 160 px wide centred on its part"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.evidence_image_catalog_pages_the_evidence_view_w_d69d8dc5cc",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/services/evidenceImageCatalog.test.ts",
+        "titles": [
+          "Evidence image catalog observes denial before parsing either response and reports once",
+          "Evidence image catalog pages the Evidence view and completes each page with Evidence's preview metadata in view order",
+          "Evidence image catalog refuses a page that names another incident, repeats a record, breaks paging or does not match its metadata",
+          "Evidence image catalog reports a permission refusal from either read and a failure for anything else",
+          "Evidence image catalog returns an empty last page without asking for metadata",
+          "Evidence image catalog searches with Evidence's text predicate and reads chosen records with its record-ID predicate"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.evidence_preview_client_issues_and_redeems_handl_617dc44f74",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/services/evidencePreviewClient.test.ts",
+        "titles": [
+          "Evidence preview client fails a handle for another record, of another kind or with a link outside Evidence's handle route",
+          "Evidence preview client issues a preview handle for the record through Evidence's route and keeps its incident, preview kind and file SHA-256",
+          "Evidence preview client redeems a handle into the file's bytes and passes on Evidence's refusal at redemption",
+          "Evidence preview client refuses with not_found or Evidence's access reason and fails on anything else"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.export_panel_starts_follows_and_lists_deck_expor_eb440943b5",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/drawer/ExportPanel.test.tsx",
+        "titles": [
+          "Report builder export panel cancels a running export",
+          "Report builder export panel deletes an export after a confirmation whose Cancel takes focus first",
+          "Report builder export panel gives viewers past exports only and opens a PDF from memory in a new tab",
+          "Report builder export panel lists past exports newest first with time, page choice, Open and Download, and reads them again when the deck's exports change",
+          "Report builder export panel offers Retry when past exports cannot be read and asks the workspace to confirm access when refused",
+          "Report builder export panel retires the displayed result after deletion or authoritative eviction",
+          "Report builder export panel starts an export of the saved deck with the chosen pages, shows slides drawn with Cancel and ends with Open and Download",
+          "Report builder export panel waits for the deck to save before exporting and names a failing slide"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.export_runs_start_follow_cancel_and_explain_the_d6fcf1a1c5",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/drawer/exportRuns.node.test.ts",
+        "titles": [
+          "Report builder export runs accepts cancellation receipts before stale polls and rejects inconsistent answers",
+          "Report builder export runs cancels a running export, shows it canceling and ends canceled",
+          "Report builder export runs names the failing slide's number, title and the owner's reason",
+          "Report builder export runs parks retries and polling across suspension and resumes only permitted work",
+          "Report builder export runs recovers a lost export with the exact request after exhaustion denial and reader recovery",
+          "Report builder export runs refuses a Job of another incident or one that goes backwards, and ignores a second start while one runs",
+          "Report builder export runs sends a lost start again under one transaction, gives up after three tries and explains refusals",
+          "Report builder export runs starts from the saved draft, follows slides drawn every second and ends ready with its export",
+          "Report builder export runs stops reading when the workspace closes"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.image_block_controls_edit_words_crop_and_covers_8444945da3",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/ImageControls.test.tsx",
+        "titles": [
+          "image block controls adds, edits and removes covers",
+          "image block controls holds at most 50 covers",
+          "image block controls names the evidence record and opens the screenshot picker to replace it",
+          "image block controls offers Use the new file for a picture withheld because its file was replaced, which keeps the crop and covers and names the new file",
+          "image block controls recovers the grid when the selected image is restored without reselection",
+          "image block controls resets the crop to the whole image",
+          "image block controls saves alt text, caption and badge as they are typed",
+          "image block controls shows Evidence's reason in place of a withheld picture",
+          "image block controls starts the crop from the whole stored image and keeps it on the image",
+          "image block controls takes whole numbers from 0 for the crop when the image's grid is unknown"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.incident_panel_record_copies_and_sources_a7d04f6021",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/drawer/recordInsertion.node.test.ts",
+        "titles": [
+          "Incident panel record copies copies an event's time before its synopsis, a note's title over its body and otherwise the main text, naming every field copied",
+          "Incident panel record copies copies nothing from a record without a main text or longer than a text block holds",
+          "Incident panel record copies finds the events a slide's content came from, once each, in order",
+          "Incident panel record copies labels a box or arrow with the main text on one line",
+          "Incident panel record copies records each copied field's SHA-256 with the record and target"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.incident_panel_searches_one_kind_inserts_and_dra_0d9b10bfba",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/drawer/IncidentPanel.test.tsx",
+        "titles": [
+          "Report builder Incident panel keeps attachment recovery independent of ordinary loading and changes selection with the slide",
+          "Report builder Incident panel lists the screenshots attached to the slide's events first, under a heading, then the others that match the search",
+          "Report builder Incident panel names each result by its main text, offers its insertions in an Insert menu, and carries the record in a drag",
+          "Report builder Incident panel offers every record kind one at a time, searches the chosen kind once typing settles, and announces the number of results",
+          "Report builder Incident panel selects events for a map across searches with a checkbox each or Select all shown, up to 50 with a further one unavailable, and drafts a map of them",
+          "Report builder Incident panel shows more results on request, offers a retry after a failure and reports a refusal"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.incident_record_catalog_searches_a_kind_s_view_w_2602deedbf",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/services/incidentRecordCatalog.test.ts",
+        "titles": [
+          "Incident record catalog lists a kind without a filter when the search has no letter or number, and falls back through a kind's title fields",
+          "Incident record catalog reads records by ID with the record-ID predicate in one request, and refuses more IDs than the predicate takes or rows it did not ask for",
+          "Incident record catalog refuses a page for another incident or view, and reports a refused session or hidden incident apart from other failures",
+          "Incident record catalog searches a kind's view with its text predicate and reads each record's title, detail, time, attached evidence, sort time, and the resolved hosts and accounts it names, each once"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.live_slide_view_redraws_diagrams_and_images_and_b16bbddcaa",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/slideViewController.test.ts",
+        "titles": [
+          "live slide view asks Evidence each time the canvas or thumbnail shows an image",
+          "live slide view asks again for an image Evidence did not answer for and not for one it withheld",
+          "live slide view asks again in a thumbnail for an image Evidence did not answer for",
+          "live slide view clears the slide and ignores late answers once disposed",
+          "live slide view does not report the fault of text that has since changed",
+          "live slide view draws a changed diagram once its text has stopped changing for the pause",
+          "live slide view draws a presented slide's withheld image as an empty space of its size with no reason",
+          "live slide view draws nothing until the deck fonts have loaded and then draws the slide with the frame's drawing",
+          "live slide view drops the state of blocks no longer on the slide and stops a superseded image load",
+          "live slide view hands the image's PNG to the slide and draws a withheld image as a placeholder with Evidence's reason",
+          "live slide view keeps an image's last pixels with the new covers painted into them while new covers are read, and not for another crop or once its record is withheld",
+          "live slide view keeps the last good drawing on the slide and reports the fault with its line while the text does not parse, and drops it for text a slide may not show",
+          "live slide view redraws a thumbnail when the canvas reads a changed result for an image the thumbnail shows",
+          "live slide view reports diagrams whose smallest text is below 10 px on the slide and never withholds them",
+          "live slide view retires a published paint before its promise reaches the slide",
+          "live slide view takes an image off a thumbnail at once when another block of its record is withheld and reads it again",
+          "live slide view withdraws a drawing whose text a navigated frame drew, shows that diagram as not drawn and stops listening once disposed"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.open_deck_holds_the_deck_states_regions_drawer_c_71c091dbf1",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/deck/OpenDeck.test.tsx",
+        "titles": [
+          "open deck Incident panel drafts a map of the selected events as they are now on a new slide after the selected one, selects and announces it, and refuses with the reason and no change",
+          "open deck Incident panel inserts a record as a text block with a sources entry per copied field, and lists the drawing insertions as unavailable",
+          "open deck Incident panel offers a drop's insertions at the drop point and inserts at the place dropped on",
+          "open deck Incident panel opens on events from the ribbon for editors and names the events the slide's content came from",
+          "open deck announced changes passes a change of this deck, and of every deck, to the controller, and ignores other decks",
+          "open deck change checks reads each kind of copied record once as the deck opens, marks the slides of changed blocks, and applies Update and Keep mine as edits Undo reverses",
+          "open deck conflicts lists a slide the saved deck deleted at its place until the analyst picks",
+          "open deck conflicts marks the waiting slide with text, shows both versions side by side and keeps mine",
+          "open deck conflicts offers both titles of a deck renamed here and in the saved deck, refuses a rename until one is picked, and keeps the one picked",
+          "open deck conflicts shows a slide this browser deleted as deleted and keeps theirs",
+          "open deck drawer closes the drawer and focuses the slide's entry when the selected block is deleted",
+          "open deck drawer closes with Escape or its close button and returns focus to the control that opened it",
+          "open deck drawer follows the selected block to the slide a change moved it to and keeps the drawer on it",
+          "open deck drawer holds the selected block's controls, the Incident panel or the export panel, one at a time",
+          "open deck drawer inserts a screenshot from the Incident panel at the canvas's insertion place set on the file Evidence names, replaces an image block's record, and inserts nothing Evidence names no file for",
+          "open deck drawer returns focus to the selected block when the control that opened the drawer is gone",
+          "open deck drawing insertions offers a record as a box in the drawing, first on a drop on it and placed there, and an event as a numbered or labelled arrow from the first selected box to the second",
+          "open deck drawing insertions offers an event as an arrow from the focused box, or from the box it is dropped on first, to a box picked from the others",
+          "open deck header gives editors Back, the title, the save state, Undo, Redo, Present and Export PDF",
+          "open deck header gives viewers Present and Past exports, and no edit controls",
+          "open deck header renames in place: Enter commits, Escape leaves keeping the text, a refused title stays in the editor",
+          "open deck header shows the save state as Saved, Syncing and Conflict, with the slides waiting, and announces each change",
+          "open deck header undoes and redoes from the buttons and from Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y outside text fields",
+          "open deck presenting leaves presenting with Escape, returns focus to Present and ignores deck shortcuts meanwhile",
+          "open deck presenting presents from the selected slide at step 1 and moves by step and by slide with every key",
+          "open deck slide list adds a blank slide after the selected one, selects it and focuses it",
+          "open deck slide list adds a starter slide after the selected one",
+          "open deck slide list closes the starter list with Escape and returns focus to its button",
+          "open deck slide list copies a slide after it with every block but the selected one dimmed, from the Slide menu or a thumbnail's menu, dimming in drawing editing the flowchart's boxes outside the selection",
+          "open deck slide list copies the selected slide right after it",
+          "open deck slide list deletes a slide and moves focus to the next slide, or to the previous one when it was last",
+          "open deck slide list opens a thumbnail's context menu by right-click or Shift+F10 on its slide, adds a slide after it, and returns focus on Escape",
+          "open deck slide list reorders by pointer drag and announces the new place",
+          "open deck slide list reorders with Move earlier and Move later and announces the new place",
+          "open deck states cautions that unsaved work is kept only in this page when the tab's storage refuses it",
+          "open deck states conceals the deck when an announced change says access was lost and asks the host to confirm it",
+          "open deck states offers Retry when the deck cannot be opened and reads it again",
+          "open deck states reads again at once when the host ignores a report its authority already passed",
+          "open deck states says a deck that is gone is no longer available and goes back to decks",
+          "open deck states says a retired deck without unsaved work was retired",
+          "open deck states shows its own refusals near the canvas, and leaves the canvas's and drawer's refusals to them",
+          "open deck states shows loading until the deck is read, then the header, the slide list and the first slide on the canvas",
+          "open deck states shows nothing of the deck while access is confirmed, and resumes when the host confirms it",
+          "open deck states shows why saving stopped and turns read-only when the deck is retired with unsaved work",
+          "open deck states takes a new role when the context's writable changes"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.open_deck_slide_list_entries_and_presenting_orde_0a8e62885b",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/deck/deckNavigation.node.test.ts",
+        "titles": [
+          "open deck presenting order advances one step, then to the next slide's first step, and stays at the end",
+          "open deck presenting order goes back one step, then to the previous slide's last step, and stays at the start",
+          "open deck presenting order names a slide's place as Slide n of total",
+          "open deck slide list entries lists the deck's slides in order with their conflicts",
+          "open deck slide list entries puts a slide the saved deck deleted at the place it would go back to"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.report_builder_change_checks_read_each_copied_re_eaaa9e3255",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/deck/recordChecks.node.test.ts",
+        "titles": [
+          "deck change checks Keep mine gives a record's entries the digest of its text now or drops a removed record's entries, and the offer returns when that is undone",
+          "deck change checks Update puts the record's text now in a text block it alone filled with that copy's entries, relabels a box but not a numbered arrow, and changes nothing where the text has no place",
+          "deck change checks offers each block whose copied text changed or whose record left the incident since the deck opened, Update only where the record's text now has a place, and nothing for unchanged or later content",
+          "deck change checks reads each record the deck copied from once, by its field's kind, at most 100 a request, in the order the kinds are offered, skipping fields of no offered kind"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.report_builder_drawing_selection_picks_parts_in_b465ef2959",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/drawingSelection.node.test.ts",
+        "titles": [
+          "Report builder drawing selection acts on the boxes in a selected group and the groups inside it, and reads each box's and named arrow's step, the last reveal naming it winning",
+          "Report builder drawing selection selects a part alone or toggles it in order, an arrow with its ends, and keeps only parts the text still holds"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.report_builder_event_map_drafting_draws_only_the_e10ac79374",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/drawer/eventMap.node.test.ts",
+        "titles": [
+          "Report builder event map drafting continues a key longer than a text block's limit in the next block",
+          "Report builder event map drafting draws ends as boxes in order of first appearance, two-ended events as numbered lines without arrowheads, other events as numbered circles joined to their ends, and a numbered key beside it, the same whatever order the events were selected in",
+          "Report builder event map drafting maps thirty events with branches, failures and a return with every event once and no line without a recorded event, the same for any selection order",
+          "Report builder event map drafting numbers events by sort time to the nanosecond across zones, those without one last, ties by record ID",
+          "Report builder event map drafting refuses more than 50 events or a map of more than 150 boxes, naming the limit, and an end no longer in the incident"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.report_builder_image_marks_and_covers_map_draw_m_99eb2c5760",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/imageParts.node.test.ts",
+        "titles": [
+          "image marks and covers adds, changes and removes marks and covers as deck edits on the image as it is when they apply, refusing a 51st mark and a label without words",
+          "image marks and covers draws a part from a drag, an arrow pointing the way it was drawn, adds one in the middle of the picture from the keyboard, and draws nothing from a drag over no pixel",
+          "image marks and covers maps slide points to the image's grid through the picture, and places marks, arrows, one-line labels and covers on the slide",
+          "image marks and covers moves and resizes a part by whole pixels of the image and keeps it on the image, a label fitting its words and an arrow with two ends",
+          "image marks and covers names each part by its kind and number with its words, place and step"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.report_composition_client_types_each_deck_route_abdd7b4b6b",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/services/reportCompositionClient.node.test.ts",
+        "titles": [
+          "report composition client binds each protected operation to one authority observation including export continuations",
+          "report composition client creates, saves and retires a deck with the request body as given",
+          "report composition client decodes export errors and distinguishes incident denial from temporary outage",
+          "report composition client lists the incident's decks without documents",
+          "report composition client lists, starts, reads and deletes exports",
+          "report composition client passes a version conflict through with its details",
+          "report composition client prefixes every route with the API base",
+          "report composition client reads a deck whose document passes the slide kit's check",
+          "report composition client reads an export's PDF into memory typed as a PDF",
+          "report composition client reads and cancels an export's Job through the common Job routes",
+          "report composition client refuses export content that is not a PDF or does not arrive",
+          "report composition client reports a document the slide kit refuses as an invalid response"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.screenshot_picker_lists_image_evidence_with_prev_f370d82a8b",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/drawer/ScreenshotPicker.test.tsx",
+        "titles": [
+          "Report builder screenshot picker keeps attached order but uses the newest evidence eligibility regardless of arrival order",
+          "Report builder screenshot picker lists image evidence with titles, shows Evidence's reason for ineligible items and inserts only eligible images",
+          "Report builder screenshot picker pages with Show more, reads pages without images on its own up to five and keeps focus in the list",
+          "Report builder screenshot picker reads a preview only once its item scrolls into view and shows it in the stored grid or Evidence's reason",
+          "Report builder screenshot picker retries a temporarily unavailable preview independently of the list",
+          "Report builder screenshot picker shows loading, a failure with Retry, an empty incident and a refusal that asks the workspace to confirm access"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.slide_canvas_edits_in_place_selects_moves_sizes_022a632257",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/SlideEditor.test.tsx",
+        "titles": [
+          "slide canvas adds into the first empty column when nothing is selected",
+          "slide canvas adds text and diagram blocks after the selected block and asks for an image's place",
+          "slide canvas adds, moves, resizes and deletes columns with the column controls",
+          "slide canvas adds, moves, sizes and deletes rows with the row controls",
+          "slide canvas allows an empty title and offers its place over the top of the slide",
+          "slide canvas cancels only a crop drag in progress on Escape and applies nothing",
+          "slide canvas cancels only a drag in progress on Escape and restores the layout",
+          "slide canvas drags a block to another column, marks where it lands and announces the move",
+          "slide canvas drags a column boundary showing the change and applies it on release",
+          "slide canvas drags a crop handle through both scales, outlines the new crop and applies it in one change on release",
+          "slide canvas drags a row boundary and sets both rows' height shares in one change",
+          "slide canvas drawing editing cancels only a box drag in progress on Escape, and Edit drawing starts drawing editing too",
+          "slide canvas drawing editing keeps a diagram without drawn places to the drawer: chosen again it opens the block controls, and Edit drawing is unavailable",
+          "slide canvas drawing editing leaves drawing editing when the current layout fails",
+          "slide canvas drawing editing offers no drawing editing for a flowchart Mermaid drew otherwise than the editor reads it: chosen again it opens the block controls",
+          "slide canvas drawing editing starts on a selected flowchart chosen again, moves boxes by arrow key and drag as one placement each, arranges automatically and leaves on Escape",
+          "slide canvas drawing tools adds a box that opens its label for typing, sets shape, color and line from the ribbon, and deletes a box with its placement, one change each",
+          "slide canvas drawing tools connects two boxes by a drag from a connector or from Connect, one change each, and focuses the new arrow",
+          "slide canvas drawing tools edits the focused part's label in place on Enter, F2 or a double-click, keeping the text typed on Enter, Escape or leaving the field",
+          "slide canvas drawing tools selects boxes and arrows in the order chosen by a click, Shift-click or Space, an arrow with its two ends, reports the boxes left out, and offers the first two boxes with the drawing to insertions",
+          "slide canvas drawing tools sets the selected block's step and dimming from the ribbon and, in drawing editing, the step of the selected boxes and arrows, naming an arrow without an ID, with a step number beside each while editing",
+          "slide canvas draws the slide with the live view scaled to fit and passes every report on",
+          "slide canvas edits speaker notes below the canvas and returns focus to the notes region on Escape",
+          "slide canvas edits the title in place with one change per input and keeps the text on Escape",
+          "slide canvas image marks adds a highlight, a label and a cover from the keyboard in the middle of the picture, moves, resizes, colors, steps, retypes and deletes them by key, and gives viewers no marks to change",
+          "slide canvas image marks draws a cover and an arrow by dragging across the picture with a tool on, adds a highlight where the picture is clicked, moves and resizes a part by its control and handle, and cancels a drag or a tool on Escape",
+          "slide canvas image marks leaves focus where the analyst moves it after a new part takes focus, so the next tool adds its part when the slide draws again in between",
+          "slide canvas leaves the slide as it was on a refused edit and shows the refusal's message",
+          "slide canvas marks a block whose copied text changed at its corner and offers its records' Update and Keep mine there and, while it is selected, in the ribbon, to writers only",
+          "slide canvas marks an x typed at the end of the in-place text editor as AC-693's accepted input, and no other input",
+          "slide canvas moves, sizes and deletes the selected block with its controls and announces each move once",
+          "slide canvas names why a diagram is not drawn on its block, over the slide and never in it, to viewers and writers",
+          "slide canvas offers Use the new file on an image withheld because its file was replaced, which keeps the crop and covers and names the new file",
+          "slide canvas selects a block by click or by focus and Enter, outlines it, and Escape with no editor clears nothing",
+          "slide canvas selects a text block and edits its Markdown in place, keeping the text on Escape",
+          "slide canvas shows crop handles on a writer's selected image once it is drawn and its grid is known",
+          "slide canvas shows no crop handles to viewers, on an image not selected, or on a withheld image",
+          "slide canvas shows no step controls for a slide without reveal steps",
+          "slide canvas shows viewers the slide, title and notes read-only",
+          "slide canvas steps through reveal steps and still reaches blocks hidden at the step shown"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.slide_image_store_shares_reads_and_withholds_rec_8bc92153bd",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/slideImageStore.node.test.ts",
+        "titles": [
+          "slide image store drops a changed record's kept results and reads its reads in flight again, and drops every record's for every",
+          "slide image store drops other shown images on withholding or replacement except for an invalid crop or unavailable read",
+          "slide image store drops the least recently used images once the PNG bytes it keeps pass its limit",
+          "slide image store keeps the result it had while a fresh read it stops was in flight",
+          "slide image store reads again for a fresh caller and for a kept unavailable result, and answers an equal result with the object it kept",
+          "slide image store shares concurrent requests and asks Evidence on every later paint",
+          "slide image store stops a read once every caller waiting with a signal has aborted and not while another caller still waits",
+          "slide image store stops every read, keeps nothing and reads nothing once closed",
+          "slide image store tells subscribers when a kept result changes and not when a read returns the same result"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.slide_view_context_opens_one_frame_and_declares_d45d21de84",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/slideViewContext.test.ts",
+        "titles": [
+          "slide view context opens one sandboxed diagram frame and declares the deck faces from the build's Liberation files",
+          "slide view context reads images through its preview client into a store that stops every read when the builder closes",
+          "slide view context rejects its fonts with deck_fonts_missing when the deck faces are not declared"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.slide_view_draws_the_slide_scaled_at_its_proport_1e4154b8bb",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/SlideView.test.tsx",
+        "titles": [
+          "slide view component draws a thumbnail at once where IntersectionObserver is missing and never reports from it",
+          "slide view component draws a thumbnail only once its region first comes into view, fits it to the region and keeps the drawing when the region leaves the view",
+          "slide view component draws the chosen step and clears the slide when it unmounts",
+          "slide view component draws the slide in a shadow root at 1280 by 720 scaled to fit its region at the slide's proportions",
+          "slide view component shows a thumbnail's first slide at once and later changes only once they have stopped for 300 ms"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.stored_file_reads_bound_each_wait",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "module.reporting",
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/services/storedFileContent.node.test.ts",
+        "titles": [
+          "files shown in tabs revokes each URL once its tab has had time to load it, and the rest when closed",
+          "stored file reads bounds each wait and not the whole read, so a slow file arrives and a stalled one fails",
+          "stored file reads fails when the server does not answer in time, and stops when its signal aborts",
+          "stored file reads reads a file typed as its record says, without the response's parameters",
+          "stored file reads refuses another type, another status and a failed request"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.stored_image_grids_come_from_the_file_header_wit_6ac25c4c30",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/storedImage.node.test.ts",
+        "titles": [
+          "stored image grid counts a progressive JPEG's samples over its components at their sampling",
+          "stored image grid reads a GIF's grid from its logical screen and keeps every byte",
+          "stored image grid reads a PNG's grid and sample depth from its header and leaves out its eXIf and animation chunks only",
+          "stored image grid reads a baseline or progressive JPEG's grid and leaves out its Exif segments only",
+          "stored image grid refuses other formats, JPEG frames the export does not decode, broken structure and empty grids"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.the_builder_reads_a_changed_record_s_images_agai_e07f2598be",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/deckChanges.node.test.ts",
+        "titles": [
+          "builder collaboration events names the record a record change announces, every record after missed changes, and nothing for other events"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.integration.composition_store_mutations_replay_committed_res_255a291e09",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.integration",
@@ -14,10 +2191,10 @@
       "selector": {
         "package": "./internal/modules/reportcomposition",
         "tests": [
-          "TestCompositionFreezeVerifiesPersistedVersion_Integration",
           "TestCompositionListPageReadsOneConnection_Integration",
           "TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration",
-          "TestCompositionWritersAdmitOnlyReadableSources_Integration"
+          "TestCompositionSaveVerifiesPersistedDocument_Integration",
+          "TestCompositionSharedTestDecksRoundTrip_Integration"
         ]
       },
       "evidence_class": "integration",
@@ -33,24 +2210,25 @@
       "postgres_isolation": "shared"
     },
     {
-      "row_id": "module.reportcomposition.integration.preview_reporting_delegation_ecdd2bc64a",
+      "row_id": "module.reportcomposition.integration.deck_exports_refuse_lost_access_and_foreign_or_q_ddef8e5bf7",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.integration",
       "collaborator_ids": [
-        "module.reporting"
+        "module.evidence"
       ],
       "verification_ids": [
         "module.reportcomposition.verification.behavior_contract"
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/modules/reporting",
+        "package": "./internal/modules/reportcomposition",
         "tests": [
-          "TestCompositionPreviewDelegatesToReportingAndRemainsInternalDraft_Integration"
+          "TestCompositionExportAccessBeforeRead_Integration",
+          "TestCompositionExportForeignImage_Integration",
+          "TestCompositionExportImageQuarantinedAfterAdmission_Integration"
         ]
       },
       "evidence_class": "integration",
-      "estimated_work_ms": 29000,
       "runtime_profile_id": "default",
       "resource_profile_id": "standard",
       "claim_posture": "implementation",
@@ -61,10 +2239,226 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive",
-      "fixture_input_roots": [
-        "fixtures/reference-packs/dataset-v1/entra"
-      ]
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.integration.deck_exports_refuse_more_than_250_images_or_100_96b239ba88",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.integration",
+      "collaborator_ids": [
+        "module.evidence"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition",
+        "tests": [
+          "TestCompositionExportImageBounds_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.integration.deck_exports_run_in_the_installed_sandbox_and_na_1f93ea3691",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition",
+        "tests": [
+          "TestCompositionExportInstalledSandbox_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "renderer_browser",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "process_isolation": "exclusive",
+      "preparation_operations": [
+        "harness.build_report_renderer"
+      ],
+      "postgres_isolation": "none",
+      "reuse_exception": "kernel_sandbox"
+    },
+    {
+      "row_id": "module.reportcomposition.integration.deck_exports_store_frozen_documents_and_fail_wit_8db492f0ce",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition",
+        "tests": [
+          "TestCompositionExportFailures_Integration",
+          "TestCompositionExportLifecycle_Integration",
+          "TestCompositionExportStorageBound_Integration",
+          "TestCompositionPausedExportDownload_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.integration.deck_svg_admission_in_chromium_keeps_converter_o_e41a8acbc7",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/admit-svg.test.ts",
+        "titles": [
+          "deck SVG admission in Chromium rebuilds an admitted drawing with its text as characters and its numbers, paints and keywords as written",
+          "deck SVG admission in Chromium refuses a document type, a comment, a processing instruction, character data, a parse error and a root other than svg",
+          "deck SVG admission in Chromium refuses scripts, links, foreign content, images, styles, markers, identifiers and event attributes anywhere in the drawing",
+          "deck SVG admission in Chromium refuses values the converter never writes: other paints, url() references, units, non-finite numbers and unknown keywords",
+          "deck SVG admission in Chromium returns every drawing the deck converter emits for the five diagram types and a placed flowchart with reveals unchanged"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "renderer_browser",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "process_isolation": "exclusive",
+      "preparation_operations": [
+        "harness.playwright_install"
+      ],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.integration.decks_and_exports_survive_backup_and_restore_e248a41359",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.integration",
+      "collaborator_ids": [
+        "module.recovery"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition",
+        "tests": [
+          "TestCompositionDecksSurviveRestore_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "postgres_heavy",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.integration.decks_keep_working_on_closed_incidents_and_retir_35e0be5cd5",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition",
+        "tests": [
+          "TestCompositionClosedIncidentDecks_Integration",
+          "TestCompositionExportStageNotes_Integration",
+          "TestCompositionNestedRepeatedMember_Integration",
+          "TestCompositionRetiredDeckExportDownload_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.integration.installed_renderer_exports_decks_with_the_expect_e2e05e304d",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/report-renderer/src/deck-stage.integration.test.ts",
+        "titles": [
+          "deck stage in the installed renderer draws every page's slide text into the print page and never the speaker notes",
+          "deck stage in the installed renderer refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF",
+          "deck stage in the installed renderer renders the six shared decks in both page modes with the expected pages, repeatably and with nothing unsafe"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "renderer_browser",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "process_isolation": "exclusive",
+      "preparation_operations": [
+        "harness.build_report_renderer",
+        "harness.playwright_install"
+      ],
+      "postgres_isolation": "none"
     },
     {
       "row_id": "module.reportcomposition.integration.public_lifecycle_authority",
@@ -123,40 +2517,119 @@
       "postgres_isolation": "exclusive"
     },
     {
-      "row_id": "module.reportcomposition.integration.resolve_release_tuple_tx_reason_matrix_ad31a02455",
+      "row_id": "module.reportcomposition.integration.slide_kit_drawing_in_chromium_is_passive_and_rep_6c470ce0a7",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.integration",
       "collaborator_ids": [],
       "verification_ids": [
-        "module.reportcomposition.verification.source_contracts"
+        "module.reportcomposition.verification.behavior_contract"
       ],
-      "runner": "go",
+      "runner": "vitest",
       "selector": {
-        "package": "./internal/modules/reportcomposition",
-        "tests": [
-          "TestBindReleaseTupleTxRecordsReleaseBoundVersion_Integration",
-          "TestResolveReleaseTupleTxReasonMatrix_Integration"
-        ]
+        "file": "packages/slide-kit/src/drawing.test.ts",
+        "titles": [
+          "slide kit drawing in Chromium breaks a box label only where the analyst typed <br> and keeps an address on an arrow whole, so addresses and host names print whole",
+          "slide kit drawing in Chromium draws a hand-placed flowchart to the same SVG bytes twice and keeps every box in place while reveals are hidden",
+          "slide kit drawing in Chromium draws slide text as characters so markup, template syntax and scripts run nothing",
+          "slide kit drawing in Chromium draws the five allowed diagram types and refuses other types and Table 9-A constructs before any request leaves the page",
+          "slide kit drawing in Chromium fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole",
+          "slide kit drawing in Chromium fades dimmed boxes with every arrow they touch and every group they fill, and hides an arrow while either of its ends is hidden",
+          "slide kit drawing in Chromium hides later blocks and marks without moving anything else and frames each picture in its own proportions",
+          "slide kit drawing in Chromium passive SVG keeps dashes, caps, joins, italics and sequence markers only with the deck list and refuses filters with both"
+        ],
+        "project_id": "renderer-node"
       },
       "evidence_class": "integration",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "standard",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "renderer_browser",
       "claim_posture": "implementation",
       "status": "active",
-      "fixture_capability": "postgres_transaction",
+      "fixture_capability": "none",
       "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "process_isolation": "exclusive",
+      "preparation_operations": [
+        "harness.playwright_install"
+      ],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.integration.slide_kit_flowchart_editing_in_chromium_reads_30_1125c6e106",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/flowchart-mermaid.test.ts",
+        "titles": [
+          "slide kit flowchart editing in Chromium builds the incident map from a blank chart by edits alone and draws it as the hand-written map",
+          "slide kit flowchart editing in Chromium draws palette box and arrow colors with the deck's ink and tints in the passive SVG",
+          "slide kit flowchart editing in Chromium makes each edit kind's intended change in Mermaid's own model, arrow styles included",
+          "slide kit flowchart editing in Chromium matches the pinned HTML sanitizer for every named reference and draws each label kind",
+          "slide kit flowchart editing in Chromium reads 300 generated flowcharts as Mermaid does: boxes, labels, shapes, groups, arrows, IDs, classes and direction, and draws the labels it read"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "renderer_browser",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "process_isolation": "exclusive",
+      "preparation_operations": [
+        "harness.playwright_install"
+      ],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.measurement.report_builder_typing_ack",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.measurement",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.typing_measurement"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/measurement/report-builder-typing.spec.ts",
+        "project_id": "chromium",
+        "stage": "measurement",
+        "scenario_ids": [
+          "scenario_ac693_report_builder_typing_v1"
+        ],
+        "titles": [
+          "measures typing acknowledgment in slide 30 of a 60-slide deck within AC-693"
+        ]
+      },
+      "evidence_class": "measurement",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_measurement_quiet",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "fixture_profile_id": "report_deck_60_snapshot_v1",
+      "aggregate_placement": "explicit_only",
       "service_dependencies": [
+        "object_store",
         "postgres"
       ],
-      "postgres_isolation": "shared"
+      "browser_state_scope": "measurement",
+      "postgres_isolation": "exclusive"
     },
     {
       "row_id": "module.reportcomposition.unit.canonical_digests",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.unit",
-      "collaborator_ids": [
-        "module.reporting"
-      ],
+      "collaborator_ids": [],
       "verification_ids": [
         "module.reportcomposition.verification.behavior_contract"
       ],
@@ -166,8 +2639,7 @@
         "tests": [
           "TestCompositionCanonicalDigests_Unit",
           "TestCompositionCanonicalVectors_Unit",
-          "TestCompositionFreezeVerifiesPersistedBytes_Unit",
-          "TestCompositionRenderSourceAdmission_Unit"
+          "TestCompositionSharedTestDecks_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -181,12 +2653,69 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.unit.deck_exports_follow_the_deck_stage_protocol_and_99bda92474",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition",
+        "tests": [
+          "TestDeckStageImagesDigest_Unit",
+          "TestDeckStageResultIsStrict_Unit",
+          "TestExportFilename_Unit",
+          "TestExportPageCounts_Unit",
+          "TestExportRenderReadsRendererAnswers_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.deck_stage_requests_and_results_follow_the_deck_7a8555e76b",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/report-renderer/src/deck-stage.test.ts",
+        "titles": [
+          "deck stage admission refuses invalid documents, image sets that differ from the image blocks and page counts the document does not give",
+          "deck stage request decoding accepts the closed request and refuses open objects, wrong members, bad digests, bad images and out-of-bound sizes",
+          "deck stage request decoding digests the images by block id and bytes in request order as the Go worker does",
+          "deck stage request decoding finds the top-level schema id without decoding the request",
+          "deck stage results carry the page count and PDF digest, or only a refusal naming the slide, block, reason and construct"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.unit.document_validation",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.unit",
-      "collaborator_ids": [
-        "module.reporting"
-      ],
+      "collaborator_ids": [],
       "verification_ids": [
         "module.reportcomposition.verification.behavior_contract"
       ],
@@ -195,10 +2724,87 @@
         "package": "./internal/modules/reportcomposition",
         "tests": [
           "TestCompositionClosedObjectsNameOmittedMembers_Unit",
-          "TestCompositionDocumentRules_Unit",
-          "TestCompositionLocalValidationScopeAndOrdering_Unit",
-          "TestCompositionOperationMatrix_Unit",
-          "TestCompositionSourcesReportAlike_Unit"
+          "TestCompositionDocumentRules_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.export_image_failures_map_to_table_11_b_reasons_c8e72e3075",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition",
+        "tests": [
+          "TestCompositionExportImageReasons_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.exported_image_pixels_come_only_from_decoded_png_5ad1123749",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition/deckimage",
+        "tests": [
+          "TestDeckImageCarriesNoMetadata_Unit",
+          "TestDeckImageCropsAndCovers_Unit",
+          "TestDeckImageRefusesHostileFiles_Unit",
+          "TestDeckImageRoundTripsEachFormat_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.exported_pdfs_carry_the_expected_pages_and_no_ac_dcd7e29f50",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition/deckpdf",
+        "tests": [
+          "TestDeckPDFCountsPagesAndSkipsData_Unit",
+          "TestDeckPDFRefusesActiveContent_Unit",
+          "TestDeckPDFRefusesUnreadableFiles_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -215,9 +2821,7 @@
       "row_id": "module.reportcomposition.unit.request_admission",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.unit",
-      "collaborator_ids": [
-        "module.reporting"
-      ],
+      "collaborator_ids": [],
       "verification_ids": [
         "module.reportcomposition.verification.behavior_contract"
       ],
@@ -227,7 +2831,6 @@
         "tests": [
           "TestCompositionDocumentBounds_Unit",
           "TestCompositionListCursorPositions_Unit",
-          "TestCompositionPreviewOutputOptionsAdmission_Unit",
           "TestCompositionRequestScalars_Unit"
         ]
       },
@@ -242,12 +2845,209 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.unit.slide_kit_deck_document_check_matches_the_saved_9264b2bd64",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/document.test.ts",
+        "titles": [
+          "slide kit deck document check accepts the six shared decks with every block in reading order",
+          "slide kit deck document check refuses open and incomplete objects, duplicate ids, limits and non-canonical JSON like the saved-document check"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.slide_kit_diagram_checks_allow_five_types_and_re_a189ecd12c",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/diagram-checks.test.ts",
+        "titles": [
+          "slide kit diagram checks allow flowchart, sequence, gantt, timeline and state and no other Mermaid type",
+          "slide kit diagram checks refuse drawings over the box, arrow, participant, message, task, event and state limits",
+          "slide kit diagram checks refuse each Table 9-A construct by name before Mermaid draws"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.slide_kit_flowchart_edits_change_only_the_lines_e2a3eaaa79",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/flowchart-edit.test.ts",
+        "titles": [
+          "slide kit flowchart edits change only the lines naming what they edit and make exactly their change, for every edit kind on 300 generated charts",
+          "slide kit flowchart edits color boxes and arrows with palette classes defined once after the last statement and leave an analyst's classes alone",
+          "slide kit flowchart edits draw palette box text at a contrast ratio of at least 4.5:1 on its fill",
+          "slide kit flowchart edits give new box, arrow and group IDs no box, arrow, group, class or generated arrow ID uses",
+          "slide kit flowchart edits keep linkStyle indexes on their arrows and drop the indexes and lines of deleted arrows",
+          "slide kit flowchart edits refuse unknown boxes, arrows and groups, used or unreadable IDs and unwritable arrows with a clear error",
+          "slide kit flowchart edits write hostile labels, titles and arrow labels so Mermaid shows exactly the text given"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.slide_kit_flowchart_text_reads_1_000_generated_f_5f1b0b5004",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/flowchart-text.test.ts",
+        "titles": [
+          "slide kit flowchart text decodes # codes, <br> line breaks and markdown strings as Mermaid draws them",
+          "slide kit flowchart text follows Mermaid's membership, edge order and arrow IDs for chains, & and nodes named in several groups",
+          "slide kit flowchart text keeps every byte in one piece of one line, so edits print from the same lines",
+          "slide kit flowchart text reads 1,000 generated flowcharts and prints each back byte for byte",
+          "slide kit flowchart text reads every bracket shape, edge type and length of classic syntax",
+          "slide kit flowchart text reads the incident map's groups, shapes, labels, arrows and lines",
+          "slide kit flowchart text refuses each construct it does not read at its line"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.slide_kit_hand_placement_moves_named_boxes_repea_9b17801db6",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/layout.test.ts",
+        "titles": [
+          "slide kit hand placement leaves Mermaid's arrangement untouched when no named box is in the drawing",
+          "slide kit hand placement moves named boxes, regrows their group, bends parallel arrows apart and repeats exactly"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.slide_kit_reveal_steps_give_one_page_per_slide_o_c7d220391b",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/pages.test.ts",
+        "titles": [
+          "slide kit reveal steps count a slide's highest block, mark or reveal step plus one and give one page per step or per slide"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.slide_kit_text_format_draws_typed_characters_onl_374494be4f",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/text.test.ts",
+        "titles": [
+          "slide kit text format keeps markup, template syntax, component syntax, addresses and malformed forms as typed characters",
+          "slide kit text format parses paragraphs, emphasis, code, lists, badges, swatches and strips"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.unit.views_and_codes",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.unit",
-      "collaborator_ids": [
-        "module.reporting"
-      ],
+      "collaborator_ids": [],
       "verification_ids": [
         "module.reportcomposition.verification.behavior_contract"
       ],
@@ -255,7 +3055,7 @@
       "selector": {
         "package": "./internal/modules/reportcomposition",
         "tests": [
-          "TestCompositionValidationCodesFollowTable12E_Unit",
+          "TestCompositionValidationCodesFollowTable15A_Unit",
           "TestCompositionViewsFollowTheirTables_Unit"
         ]
       },
@@ -268,6 +3068,46 @@
       "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "module.evidence",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "report_builder_visual_states"
+        ],
+        "titles": [
+          "Capture the report builder deck list, an open deck with text, a diagram and a screenshot, the diagram drawer, drawing editing, the Incident panel, and marks and a cover on a selected screenshot beside a dimmed block at the deterministic desktop viewport."
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
     }
   ]
 }

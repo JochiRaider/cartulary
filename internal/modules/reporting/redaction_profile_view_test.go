@@ -40,7 +40,7 @@ func testNormalizedRedactionProfile(t *testing.T) {
 	if err := json.Unmarshal(encoded, &object); err != nil {
 		t.Fatal(err)
 	}
-	if len(object) != 13 || object["time_bucket_granularity"] != nil || object["redaction_profile_id"] == nil {
+	if _, retired := object["allow_authored_presentation_text"]; retired || len(object) != 12 || object["time_bucket_granularity"] != nil || object["redaction_profile_id"] == nil {
 		t.Fatal("profile view members/defaults differ", string(encoded))
 	}
 	trace, _ := canonicalJSON(view.ProfileDefault.SelectedRuleTrace)

@@ -83,14 +83,12 @@ import {
   workbookGridDataState,
 } from "../models/workbookGridState";
 import type { WorkbookQueryState } from "../models/workbookQuery";
-import {
-  compareWorkbookGroupValues,
-  workbookGroupValue,
-} from "../models/workbookQuery";
+import { workbookGroupValue } from "../models/workbookQuery";
 import { requireWorkbookSurfaceRegistration } from "../models/workbookSurfaceRegistration";
 import type { WorkbookMutationCommandPorts } from "../mutations/workbookMutationCommandPorts";
 import type { WorkbookNavigationActions } from "../navigation/WorkbookWorkbenchContext";
 import type { WorkbookIncidentPort } from "../ports/WorkbookIncidentPort";
+import { useGroupComparison } from "../query/useGroupComparison";
 import { useWorkbookQueryRestart } from "../query/WorkbookQueryBrowsingContext";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { WorkbookQuerySurfaceLayout } from "../query/WorkbookQuerySurfaceLayout";
@@ -439,6 +437,7 @@ export function ContractWorkbookSurface({
           },
     [showOrdinaryDraft, draftApiRow, surface],
   );
+  const compareValues = useGroupComparison(contract, queryState.groupBy);
   const grouping =
     useMemo<GridGroupingDescriptor<WorkbookQueryRow> | null>(() => {
       const fieldKey = queryState.groupBy;
@@ -447,7 +446,7 @@ export function ContractWorkbookSurface({
       }
       return {
         fieldKey,
-        compareValues: compareWorkbookGroupValues,
+        compareValues,
         formatLabel: (value) =>
           genericCellLabelForField(surface, fieldKey, value),
         getTestId: (groupFieldKey, _value, label) =>
@@ -457,7 +456,7 @@ export function ContractWorkbookSurface({
         getValue: (row) => workbookGroupValue(row, fieldKey),
         label: contract.fieldMap[fieldKey]?.label ?? fieldKey,
       };
-    }, [contract.fieldMap, queryState.groupBy, surface]);
+    }, [compareValues, contract.fieldMap, queryState.groupBy, surface]);
   const gridHandleRef = useRef<GridHandle | null>(null);
   useWorkbookColumnSizingBinding({
     columns: anchorColumns,

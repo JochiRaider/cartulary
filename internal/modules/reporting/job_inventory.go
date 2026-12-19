@@ -37,8 +37,16 @@ func ValidateRetainedJobInventory(ctx context.Context, jobReader jobs.RetainedJo
 			if err != nil {
 				return err
 			}
-			if retained.OwnerProfileID != ProfileID || retained.HandlerName != JobWorkerKind {
+			if retained.OwnerProfileID != ProfileID {
 				return errors.New("reporting: retained Job registration differs from its owner")
+			}
+			if retained.HandlerName != JobWorkerKind {
+				// Another module of this profile registered the Job, as Report
+				// Composition does its deck exports. The Jobs reader has
+				// checked it against that registration, and its owner keeps
+				// its private state.
+				after = id
+				continue
 			}
 			var want string
 			switch retained.JobKind {
@@ -46,8 +54,19 @@ func ValidateRetainedJobInventory(ctx context.Context, jobReader jobs.RetainedJo
 				want = reportingJobKindSnapshotCreate
 			case ReleaseCreateJobKind:
 				want = reportingJobKindReleaseCreate
-			case CompositionPreviewJobKind:
-				want = reportingJobKindCompositionPreview
+			case supersededReleaseJobKind:
+				// A release Job admitted before the REQ-RPT-039b step is
+				// history, checked only against the digests it recorded.
+				failed, err := validateSupersededJobInventoryTx(ctx, tx, id, retained)
+				if err != nil {
+					return err
+				}
+				inputs++
+				if failed {
+					failures++
+				}
+				after = id
+				continue
 			default:
 				return errors.New("reporting: unsupported retained Job kind")
 			}
@@ -81,4 +100,31 @@ func ValidateRetainedJobInventory(ctx context.Context, jobReader jobs.RetainedJo
 		return errors.New("reporting: orphaned private input or failure evidence")
 	}
 	return tx.Commit(ctx)
+}
+
+// validateSupersededJobInventoryTx reconciles a release Job admitted before
+// the REQ-RPT-039b step with its private input and failure evidence, by
+// presence and recorded digest only. It reports whether the Job has failure
+// evidence.
+func validateSupersededJobInventoryTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, retained jobs.RetainedExtensionJob) (bool, error) {
+	var kind, recipeSHA string
+	var recipe []byte
+	if err := tx.QueryRow(ctx, `SELECT job_kind,request_json,render_admission_sha256 FROM reporting_job_payloads WHERE job_id=$1`, id).Scan(&kind, &recipe, &recipeSHA); err != nil {
+		return false, err
+	}
+	if kind != reportingJobKindReleaseCreate {
+		return false, errors.New("reporting: private input differs from Jobs dispatch")
+	}
+	if !recordedDigestMatches(supersededRenderAdmissionDomain, recipe, recipeSHA) {
+		return false, errSupersededReleaseDigest
+	}
+	failed, err := supersededFailureRecordTx(ctx, tx, id)
+	if err != nil {
+		return false, err
+	}
+	status := retained.Resource.Status
+	if failed != (status == jobs.StatusFailed || status == jobs.StatusCanceled) {
+		return false, errors.New("reporting: unfinished or successful render has failure diagnostics")
+	}
+	return failed, nil
 }

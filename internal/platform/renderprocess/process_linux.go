@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -61,6 +62,9 @@ type Runtime struct {
 type Output struct {
 	Path     string
 	MaxBytes int64
+	// Optional admits a run that wrote nothing at Path: the result then has
+	// no file for it. A file that is there is admitted as a required one is.
+	Optional bool
 }
 
 type Result struct {
@@ -203,6 +207,9 @@ func (r Runtime) Run(ctx context.Context, input []byte, outputs []Output) (resul
 	files := make(map[string][]byte, len(outputs))
 	for _, output := range outputs {
 		content, err := readOutput(work, output)
+		if errors.Is(err, errOutputAbsent) {
+			continue
+		}
 		if err != nil {
 			return Result{}, err
 		}
@@ -226,7 +233,7 @@ func terminateProcessGroup(pid int, done <-chan error) {
 // Stderr can contain incident data. Only these fixed classifications leave the
 // supervisor; neither matched lines nor arbitrary tokens are exposed.
 func safeExitReason(data []byte) string {
-	for _, reason := range []string{"stage_browser_library_missing", "stage_browser_crashpad_failed", "stage_browser_operation_denied", "stage_browser_launch_failed", "renderer_server_start_failed", "renderer_page_load_failed", "renderer_print_surface_missing", "renderer_fonts_or_paint_failed", "renderer_pdf_export_failed", "browser_render_error", "browser_module_export_missing", "browser_slide_import_failed", "renderer_resource_missing", "renderer_resource_transform_failed", "renderer_resource_load_failed", "renderer_svg_export_failed", "invalid_mermaid_construct", "click_export_page_count_mismatch", "outbound_request_observed", "loopback_not_declared", "external_reference_in_rendered_output"} {
+	for _, reason := range []string{"stage_browser_library_missing", "stage_browser_crashpad_failed", "stage_browser_operation_denied", "stage_browser_launch_failed", "renderer_server_start_failed", "renderer_page_load_failed", "renderer_print_surface_missing", "renderer_fonts_or_paint_failed", "renderer_pdf_export_failed", "browser_render_error", "browser_module_export_missing", "browser_slide_import_failed", "renderer_resource_missing", "renderer_resource_transform_failed", "renderer_resource_load_failed", "renderer_svg_export_failed", "invalid_mermaid_construct", "click_export_page_count_mismatch", "outbound_request_observed", "loopback_not_declared", "external_reference_in_rendered_output", "deck_request_invalid", "deck_document_invalid", "deck_images_mismatch", "deck_page_count_mismatch", "deck_fonts_missing", "deck_pdf_unsafe", "deck_refusal_invalid"} {
 		if bytes.Contains(data, []byte("report-render-stage: "+reason+"\n")) {
 			return reason
 		}
@@ -289,6 +296,9 @@ func (b *boundedProtocol) Write(value []byte) (int, error) {
 
 func (b *boundedProtocol) Bytes() []byte { return b.buffer.Bytes() }
 
+// errOutputAbsent reports an optional output the run did not write.
+var errOutputAbsent = errors.New("render output absent")
+
 func readOutput(work string, output Output) ([]byte, error) {
 	root, err := os.OpenRoot(work)
 	if err != nil {
@@ -299,6 +309,9 @@ func readOutput(work string, output Output) ([]byte, error) {
 	for _, segment := range strings.Split(output.Path, "/") {
 		current = filepath.Join(current, segment)
 		info, err := root.Lstat(current)
+		if output.Optional && errors.Is(err, fs.ErrNotExist) {
+			return nil, errOutputAbsent
+		}
 		if err != nil || info.Mode()&os.ModeSymlink != 0 {
 			return nil, ErrOutput
 		}

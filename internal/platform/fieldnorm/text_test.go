@@ -3,6 +3,7 @@ package fieldnorm
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestNormalizeAliasTextV1(t *testing.T) {
@@ -135,6 +136,41 @@ func TestTextSortKeyFoldsNFCAndMatchesTagNormalization(t *testing.T) {
 		}
 		if key := TextSortKey(label); key != normalized {
 			t.Fatalf("tag %q: TextSortKey(label)=%q, normalized=%q", raw, key, normalized)
+		}
+	}
+}
+
+// FoldCase is Unicode full case folding: each Cherokee letter folds to its
+// capital, as CaseFolding.txt and PostgreSQL's casefold do, and folding is
+// idempotent on every scalar value, so a folded key compares equal to the key
+// of its own text.
+func TestFoldCaseIsUnicodeCaseFolding(t *testing.T) {
+	for _, tc := range []struct{ raw, want string }{
+		{"Ꭰ", "Ꭰ"},
+		{"ꭰ", "Ꭰ"},
+		{"ꮿ", "Ꮿ"},
+		{"Ᏽ", "Ᏽ"},
+		{"ᏽ", "Ᏽ"},
+		{"ᏣᎳᎩ ꮳꮃꭹ", "ᏣᎳᎩ ᏣᎳᎩ"},
+		{"Straße", "strasse"},
+		{"ﬁle", "file"},
+		{"İstanbul", "i̇stanbul"},
+		{"ΣΑΣ", "σασ"},
+	} {
+		if got := FoldCase(tc.raw); got != tc.want {
+			t.Fatalf("FoldCase(%q) = %+q, want %+q", tc.raw, got, tc.want)
+		}
+	}
+	if TextSortKey("ᏣᎳᎩ") != TextSortKey("ꮳꮃꭹ") {
+		t.Fatal("Cherokee capitals and small letters must share a sort key")
+	}
+	for r := rune(0); r <= utf8.MaxRune; r++ {
+		if r >= 0xD800 && r <= 0xDFFF {
+			continue
+		}
+		once := FoldCase(string(r))
+		if twice := FoldCase(once); twice != once {
+			t.Fatalf("U+%04X folds to %+q and then to %+q", r, once, twice)
 		}
 	}
 }

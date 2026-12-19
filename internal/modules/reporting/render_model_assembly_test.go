@@ -58,7 +58,7 @@ func testCanonicalRenderModelAssembly(t *testing.T) {
 	// Removing private selection indexes cannot change already assembled output.
 	consumer := result.Model
 	consumer.admittedFieldPaths, consumer.admittedPartyIDs, consumer.subjectDisplayTokens = nil, nil, nil
-	deck, err := deriveDeckModel(contract, consumer, renderOutputOptions{}, nil)
+	deck, err := deriveDeckModel(contract, consumer, renderOutputOptions{})
 	if err != nil || len(deck.Slides) != 3 {
 		t.Fatal("deck attempted source reselection", err)
 	}
@@ -84,12 +84,12 @@ func testCanonicalRenderModelAssembly(t *testing.T) {
 	}
 	unassembled := result.Model
 	unassembled.assembly = nil
-	if _, err := deriveDeckModel(contract, unassembled, renderOutputOptions{}, nil); err == nil {
+	if _, err := deriveDeckModel(contract, unassembled, renderOutputOptions{}); err == nil {
 		t.Fatal("unassembled model admitted")
 	}
 	changed := contract
 	changed.DeckTitle = "changed template"
-	if _, err := deriveDeckModel(changed, result.Model, renderOutputOptions{}, nil); err == nil {
+	if _, err := deriveDeckModel(changed, result.Model, renderOutputOptions{}); err == nil {
 		t.Fatal("different template admitted")
 	}
 	for _, bound := range []struct{ key, value, reason string }{{"sections.count", "2", "sections_count_exceeded"}, {"blocks.count", "4", "blocks_count_exceeded"}, {"fields.count", "4", "fields_count_exceeded"}, {"records.count", "1", "records_count_exceeded"}, {"subjects.count", "1", "subject_limit_exceeded"}, {"export_model.canonical_bytes", "1", "export_model_canonical_bytes_exceeded"}} {
@@ -132,19 +132,16 @@ func testCanonicalRenderModelAssembly(t *testing.T) {
 // Low-level serializer fixtures intentionally enter after admission. They may
 // contain invalid values whose rejection belongs to the serializer under test.
 // Production never uses this fixture adapter or accepts unassembled content.
-func fixtureAssembledModel(ctx context.Context, contract TemplateContract, model RedactedExportModel, kind string, raw json.RawMessage) (RedactedExportModel, error) {
-	composition, err := readRenderComposition(raw)
-	if err != nil {
-		return RedactedExportModel{}, err
-	}
+func fixtureAssembledModel(ctx context.Context, contract TemplateContract, model RedactedExportModel, kind string) (RedactedExportModel, error) {
 	instances := []templateSectionInstance{}
+	var err error
 	if kind == OutputKindSlidev {
 		instances, err = deriveTemplateSections(ctx, contract, model)
 		if err != nil {
 			return RedactedExportModel{}, err
 		}
 	}
-	diagrams, err := deriveDiagramModels(contract, model, composition, model.ReleaseScope, kind, nil)
+	diagrams, err := deriveDiagramModels(contract, model, model.ReleaseScope, nil)
 	if err != nil {
 		return RedactedExportModel{}, err
 	}
@@ -162,7 +159,7 @@ func fixtureAssembledModel(ctx context.Context, contract TemplateContract, model
 				}
 			}
 		}
-		rebuildCompositionBlocks(section.Blocks, section.SectionID, false)
+		rebuildSectionBlocks(section.Blocks, section.SectionID, false)
 		model.Sections = append(model.Sections, section)
 		for index, decl := range contract.Sections {
 			if decl.DeclID == instance.Declaration.DeclID {
@@ -183,30 +180,19 @@ func fixtureAssembledModel(ctx context.Context, contract TemplateContract, model
 	return model, nil
 }
 
-func fixtureDerivedDeck(contract TemplateContract, model RedactedExportModel, options renderOutputOptions, raw json.RawMessage) (reportingDeckModel, error) {
-	model, err := fixtureAssembledModel(context.Background(), contract, model, OutputKindSlidev, raw)
+func fixtureDerivedDeck(contract TemplateContract, model RedactedExportModel, options renderOutputOptions) (reportingDeckModel, error) {
+	model, err := fixtureAssembledModel(context.Background(), contract, model, OutputKindSlidev)
 	if err != nil {
 		return reportingDeckModel{}, err
 	}
-	composition, err := readRenderComposition(raw)
-	if err != nil {
-		return reportingDeckModel{}, err
-	}
-	return deriveDeckModel(contract, model, options, composition)
+	return deriveDeckModel(contract, model, options)
 }
 
-func (renderer *Renderer) fixtureRenderReportBundle(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, profile RedactionProfileView, manifestSHA, scope string, options, raw json.RawMessage, artifacts RedactionBundleArtifacts) (RenderBundle, error) {
-	composition, err := readRenderComposition(raw)
-	if err != nil {
-		return RenderBundle{}, err
-	}
-	if err := validateCompositionRenderBinding(composition, contract, model, scope, profile); err != nil {
-		return RenderBundle{}, err
-	}
+func (renderer *Renderer) fixtureRenderReportBundle(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, manifestSHA, scope string, options json.RawMessage, artifacts RedactionBundleArtifacts) (RenderBundle, error) {
 	model.ReleaseScope = scope
-	model, err = fixtureAssembledModel(ctx, contract, model, kind, raw)
+	model, err := fixtureAssembledModel(ctx, contract, model, kind)
 	if err != nil {
 		return RenderBundle{}, err
 	}
-	return renderer.renderReportBundle(ctx, contract, kind, model, profile, manifestSHA, scope, options, composition, artifacts)
+	return renderer.renderReportBundle(ctx, contract, kind, model, manifestSHA, scope, options, artifacts)
 }

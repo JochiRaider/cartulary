@@ -19,7 +19,7 @@ const flush = async () => {
 };
 function setup() {
   let role: "editor" | "viewer" = "editor",
-    major = 1,
+    major = 3,
     claimed = true;
   const application = new AppSessionController({
     session: async () => ({
@@ -52,6 +52,7 @@ function setup() {
               route_families: [
                 "/api/v1/snapshots",
                 "/api/v1/releases",
+                "/api/v1/incidents/{incident_id}/releases",
                 "/api/v1/incidents/{incident_id}/retained-report-artifacts",
                 "/api/v1/incidents/{incident_id}/report-compositions",
               ],
@@ -74,6 +75,7 @@ function setup() {
   });
   const props = {
     incidentId,
+    beginProtectedRequest: () => () => "reported" as const,
     currentIncidentRole: "editor" as const,
     activeSection: "snapshot-reports" as const,
     controller: workflow.controller,
@@ -146,14 +148,23 @@ it("binds reporting controls to claimed supported routes and current incident ro
 it("retains exact reporting admission across drawer detachment and purges withdrawn profile state", async () => {
   const h = setup();
   await h.refresh();
-  const fetch = vi.fn(() => new Promise<Response>(() => {}));
+  const fetch = vi.fn(
+    (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Promise<Response>(() => {}),
+  );
   vi.stubGlobal("fetch", fetch);
+  // Presenting the drawer also reads the release list; count the command.
+  const snapshotCommands = () =>
+    fetch.mock.calls.filter(
+      ([input, init]) =>
+        String(input).endsWith("/api/v1/snapshots") && init?.method === "POST",
+    ).length;
   const rendered = render(<ReportingFeature {...h.props} />);
   let pending!: Promise<void>;
   act(() => {
     pending = h.workflow.controller.createSnapshot();
   });
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(snapshotCommands()).toBe(1);
   const attempt = h.workflow.controller.getSnapshot().attempt;
   rendered.unmount();
   await act(async () => {
@@ -164,7 +175,7 @@ it("retains exact reporting admission across drawer detachment and purges withdr
   expect(
     screen.getByRole("button", { name: "Recover request" }).isConnected,
   ).toBe(true);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(snapshotCommands()).toBe(1);
   h.withdraw();
   await h.refresh();
   expect(h.workflow.controller.getSnapshot().attempt).toBeNull();

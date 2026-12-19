@@ -21,15 +21,12 @@ const (
 	reportingJobInternalErrorCode         = "internal_error"
 	reportingJobKindSnapshotCreate        = "snapshot_create"
 	reportingJobKindReleaseCreate         = "release_create"
-	reportingJobKindCompositionPreview    = "composition_preview"
 	reportingJobRenderFailedCode          = "release_render_failed"
 	reportingJobRenderFailedMessage       = "Release render failed."
 	reportingJobSnapshotCreatedCode       = "snapshot_created"
 	reportingJobSnapshotCreatedMessage    = "Snapshot created."
 	reportingJobReleaseCreatedCode        = "release_created"
 	reportingJobReleaseCreatedMessage     = "Release rendered."
-	reportingJobPreviewCreatedCode        = "composition_preview_rendered"
-	reportingJobPreviewCreatedMessage     = "Composition preview rendered."
 	reportingJobTimeoutMessage            = "Reporting job timed out."
 )
 
@@ -57,12 +54,10 @@ type reportingJobStore interface {
 	ReportingJobKind(context.Context, jobs.Execution) (string, error)
 	CompleteSnapshotCreateJobTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, SnapshotCandidate) error
 	ReleasePayloadForJob(context.Context, jobs.Execution) (releaseCreateJobPayload, error)
-	CompositionPreviewPayloadForJob(context.Context, jobs.Execution) (compositionPreviewJobPayload, error)
 	prepareRenderFailureCandidate(context.Context, jobs.Execution, RenderFailure) (renderFailureCandidate, error)
 	completeRenderFailureTx(context.Context, pgx.Tx, uuid.UUID, renderFailureCandidate, time.Time) (*uuid.UUID, error)
 	PrepareRenderCandidate(context.Context, jobs.Execution, renderInput, RenderedRelease) (RenderCandidate, error)
 	CompleteReleaseCreateJobTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, RenderCandidate, time.Time) error
-	CompleteCompositionPreviewJobTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, RenderCandidate, time.Time) error
 }
 
 type reportingJobManager interface {
@@ -140,123 +135,9 @@ func (w *reportingJobWorker) execute(ctx context.Context, parentCtx context.Cont
 		return w.executeSnapshotCreateJob(ctx, parentCtx, execution)
 	case reportingJobKindReleaseCreate:
 		return w.executeReleaseCreateJob(ctx, parentCtx, execution)
-	case reportingJobKindCompositionPreview:
-		return w.executeCompositionPreviewJob(ctx, parentCtx, execution)
 	default:
 		return w.failReportingJob(parentCtx, execution, reportingJobUnknownKindCode, nil, false, progress)
 	}
-}
-
-func (w *reportingJobWorker) executeCompositionPreviewJob(ctx context.Context, parentCtx context.Context, execution jobs.Execution) error {
-	started := time.Now()
-	jobID := execution.JobID()
-	total := 1
-	progress := jobs.Progress{Completed: 0, Total: &total}
-	var payload compositionPreviewJobPayload
-	workErr, controlErr := w.whileExecutionCurrent(ctx, execution, func(work context.Context) error {
-		var err error
-		payload, err = w.store.CompositionPreviewPayloadForJob(work, execution)
-		return err
-	})
-	if controlErr != nil {
-		return w.stopForRenderPreparationControl(ctx, parentCtx, execution, progress, controlErr)
-	}
-	err := workErr
-	if err != nil {
-		return w.finishRenderFailure(parentCtx, execution, err)
-	}
-	limits, err := resolveRenderLimits(payload.TemplateContract.DeclaredLimits)
-	if err != nil {
-		return w.finishRenderFailure(parentCtx, execution, err)
-	}
-	ctx, cancelAttempt := withRenderDeadlineFrom(ctx, started, limits.timeout("total_attempt"), "release_state", "timeout.total_attempt")
-	defer cancelAttempt()
-	workErr, controlErr = w.whileExecutionCurrent(ctx, execution, func(work context.Context) error {
-		var err error
-		payload.renderInput, err = admitFrozenRenderInput(work, payload.renderInput)
-		return err
-	})
-	if controlErr != nil {
-		return w.stopForRenderPreparationControl(ctx, parentCtx, execution, progress, controlErr)
-	}
-	if workErr != nil {
-		return w.finishRenderFailure(parentCtx, execution, workErr)
-	}
-	renderResult, controlErr := w.renderWhileCurrent(ctx, execution, payload.renderInput)
-	if controlErr != nil {
-		if parentCtx.Err() == nil && errors.Is(controlErr, context.DeadlineExceeded) {
-			if renderResult.err != nil {
-				return w.finishRenderFailure(parentCtx, execution, errors.Join(renderResult.err, controlErr))
-			}
-			return w.finishRenderFailure(parentCtx, execution, classifyRenderContextError(ctx, controlErr))
-		}
-		if errors.Is(controlErr, jobs.ErrCancellationRequested) {
-			return w.finishReportingFailureOutcome(parentCtx, execution, errors.Join(context.Canceled, renderResult.err), true)
-		}
-		return w.stopForRenderPreparationControl(ctx, parentCtx, execution, progress, controlErr)
-	}
-	if parentCtx.Err() != nil {
-		return parentCtx.Err()
-	}
-	if renderResult.reason == "partial_output_cleanup_failed" && renderResult.err != nil {
-		return w.finishRenderFailure(parentCtx, execution, renderResult.err)
-	}
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return w.finishRenderFailure(parentCtx, execution, classifyRenderContextError(ctx, ctx.Err()))
-	}
-	observationCtx, finishObservation := w.terminalContext(parentCtx)
-	stop, observationErr := w.stopIfInterrupted(observationCtx, parentCtx, execution, progress)
-	finishObservation()
-	if stop || observationErr != nil {
-		return observationErr
-	}
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return w.finishRenderFailure(parentCtx, execution, classifyRenderContextError(ctx, ctx.Err()))
-	}
-	if renderResult.err != nil {
-		return w.finishRenderFailure(parentCtx, execution, renderResult.err)
-	}
-	var candidate RenderCandidate
-	workErr, controlErr = w.whileExecutionCurrent(ctx, execution, func(work context.Context) error {
-		var err error
-		candidate, err = w.store.PrepareRenderCandidate(work, execution, payload.renderInput, renderResult.rendered)
-		return err
-	})
-	if controlErr != nil {
-		return w.stopForRenderPreparationControl(ctx, parentCtx, execution, progress, controlErr)
-	}
-	if workErr != nil {
-		return w.finishRenderFailure(parentCtx, execution, workErr)
-	}
-	_, err = w.jobFinalizer.FinalizeReportingJobSuccess(ctx, JobSuccessFinalization{
-		Execution: execution,
-		Completion: jobs.SuccessCompletion{
-			Progress: jobs.Progress{Completed: 1, Total: &total},
-			ResultSummary: jobs.ResultSummary{
-				Code:         reportingJobPreviewCreatedCode,
-				Message:      reportingJobPreviewCreatedMessage,
-				ResourceRefs: []jobs.ResourceRef{},
-			},
-		},
-		FinalCommitID: CompositionPreviewOperationKind + ":" + jobID.String(),
-		Mutate: func(ctx context.Context, tx pgx.Tx) error {
-			if err := w.store.authorizeExecutionTx(ctx, tx, execution); err != nil {
-				return err
-			}
-			if err := w.store.CompleteCompositionPreviewJobTx(
-				ctx,
-				tx,
-				jobID,
-				payload.PreviewAttemptID,
-				candidate,
-				w.now().UTC(),
-			); err != nil {
-				return err
-			}
-			return nil
-		},
-	})
-	return w.finishRenderPublication(ctx, parentCtx, execution, progress, err)
 }
 
 func (w *reportingJobWorker) executeSnapshotCreateJob(ctx context.Context, parentCtx context.Context, execution jobs.Execution) error {
@@ -542,11 +423,7 @@ func admitFrozenRenderInput(ctx context.Context, payload renderInput) (renderInp
 	if ctx.Err() != nil {
 		return renderInput{}, classifyRenderContextError(ctx, ctx.Err())
 	}
-	composition, err := readRenderComposition(payload.CompositionJSON)
-	if err == nil {
-		err = validateFrozenRenderProfile(payload, composition)
-	}
-	if err != nil {
+	if err := validateFrozenRenderProfile(payload); err != nil {
 		return renderInput{}, renderFailureAt(err, "redaction", "redaction_manifest_invalid", "redaction_profile_invalid")
 	}
 	model, err := admitFrozenExportModel(ctx, payload.ExportModel, payload.ExportModelSHA256)

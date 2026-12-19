@@ -25,6 +25,7 @@ type HostProjectionInput struct {
 	RowVersion        int64
 	DisplayName       string
 	Hostname          *string
+	FQDN              *string
 	HostState         string
 	LinkedEventCount  int
 	EvidenceCount     int

@@ -1,6 +1,6 @@
 {
   "schema_id": "cartulary.recovery_state_catalog.v3",
-  "catalog_digest_sha256": "fcf4d33319e1476a189fc7d3e58dbf5fbc901146f19e498fc9a29c9432423c33",
+  "catalog_digest_sha256": "5a243529b5150eb08f4b3caf3f7268fd51224891235a1171c496f721bc3dbfa1",
   "contribution_digests": [
     {
       "owner_id": "module.artifacts",
@@ -96,11 +96,11 @@
     },
     {
       "owner_id": "module.reportcomposition",
-      "sha256": "ad6179b08df1d7be525b794d12e9a0b68cee9464bbd908fcce39876b6168295b"
+      "sha256": "33ae27876ccff256e893eb3e2c23bce70e1154636486816fc44b1b97b3d6f5a4"
     },
     {
       "owner_id": "module.reporting",
-      "sha256": "933b9a192bf975d4b7db19d1a97230e6ec6dd68d2abab6acbab61813da3ff34e"
+      "sha256": "0b48cc6bd91d75326a3d7ef5ba2eda153e6b4600fcfc431f991d5c1865f689be"
     },
     {
       "owner_id": "module.revisions",
@@ -1359,7 +1359,7 @@
     },
     {
       "owner_id": "module.reportcomposition",
-      "table_name": "report_composition_preview_attempts",
+      "table_name": "report_composition_export_chunks",
       "state_class": "authoritative",
       "backup_inclusion": "authoritative_required",
       "restore_action": "restore",
@@ -1368,7 +1368,7 @@
     },
     {
       "owner_id": "module.reportcomposition",
-      "table_name": "report_composition_release_bindings",
+      "table_name": "report_composition_export_jobs",
       "state_class": "authoritative",
       "backup_inclusion": "authoritative_required",
       "restore_action": "restore",
@@ -1377,7 +1377,7 @@
     },
     {
       "owner_id": "module.reportcomposition",
-      "table_name": "report_composition_versions",
+      "table_name": "report_composition_exports",
       "state_class": "authoritative",
       "backup_inclusion": "authoritative_required",
       "restore_action": "restore",
@@ -1387,24 +1387,6 @@
     {
       "owner_id": "module.reportcomposition",
       "table_name": "report_compositions",
-      "state_class": "authoritative",
-      "backup_inclusion": "authoritative_required",
-      "restore_action": "restore",
-      "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "algorithm_id": null
-    },
-    {
-      "owner_id": "module.reporting",
-      "table_name": "reporting_composition_preview_output_files",
-      "state_class": "authoritative",
-      "backup_inclusion": "authoritative_required",
-      "restore_action": "restore",
-      "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "algorithm_id": null
-    },
-    {
-      "owner_id": "module.reporting",
-      "table_name": "reporting_composition_preview_outputs",
       "state_class": "authoritative",
       "backup_inclusion": "authoritative_required",
       "restore_action": "restore",
@@ -1440,15 +1422,6 @@
     },
     {
       "owner_id": "module.reporting",
-      "table_name": "reporting_preview_reveal_maps",
-      "state_class": "authoritative",
-      "backup_inclusion": "authoritative_required",
-      "restore_action": "restore",
-      "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "algorithm_id": null
-    },
-    {
-      "owner_id": "module.reporting",
       "table_name": "reporting_release_approvals",
       "state_class": "authoritative",
       "backup_inclusion": "authoritative_required",
@@ -1468,6 +1441,15 @@
     {
       "owner_id": "module.reporting",
       "table_name": "reporting_releases",
+      "state_class": "authoritative",
+      "backup_inclusion": "authoritative_required",
+      "restore_action": "restore",
+      "codec_id": "cartulary.postgres_snapshot_unit.v1",
+      "algorithm_id": null
+    },
+    {
+      "owner_id": "module.reporting",
+      "table_name": "reporting_render_bundle_file_chunks",
       "state_class": "authoritative",
       "backup_inclusion": "authoritative_required",
       "restore_action": "restore",
@@ -1697,16 +1679,6 @@
       "inventory_algorithm_id": "reference_data.snapshot_member_inventory.v4",
       "validation_algorithm_id": "reference_data.validate_member_inventory.v4",
       "restore_algorithm_id": "reference_data.restore_member_inventory.v4"
-    },
-    {
-      "owner_id": "module.reporting",
-      "object_family_id": "reporting.render_preview_members",
-      "state_class": "authoritative",
-      "backup_inclusion": "authoritative_required",
-      "restore_action": "restore",
-      "inventory_algorithm_id": "reporting.snapshot_output_inventory.v1",
-      "validation_algorithm_id": "reporting.validate_output_inventory.v1",
-      "restore_algorithm_id": "reporting.restore_output_inventory.v1"
     }
   ]
 }

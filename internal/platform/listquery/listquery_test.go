@@ -40,6 +40,18 @@ func TestParseRejectsListQueryFailures(t *testing.T) {
 	}{
 		{"duplicate", "search=a&search=b", ReasonDuplicateQueryMember},
 		{"duplicate precedes unknown", "unknown=value&status=active&status=closed", ReasonDuplicateQueryMember},
+		{"duplicate precedes alias", "page=1&%75nknown=a&unknown=b", ReasonDuplicateQueryMember},
+		{"malformed duplicate", "search=%ZZ&%73earch=b", ReasonDuplicateQueryMember},
+		{"unrelated malformed value", "unknown=1&search=%&unknown=2", ReasonDuplicateQueryMember},
+		{"invalid and escaped literal", "%ZZ=1&%25ZZ=2", ReasonUnknownQueryMember},
+		{"duplicate invalid names", "%ZZ=1&%ZZ=2&page=1", ReasonDuplicateQueryMember},
+		{"duplicate escaped names", "%25ZZ=1&%25%5AZ=2&page=1", ReasonDuplicateQueryMember},
+		{"malformed unknown", "unexpected=%ZZ", ReasonUnknownQueryMember},
+		{"malformed exact", "status=%ZZ", ReasonInvalidFilterValue},
+		{"malformed search", "search=%ZZ", ReasonInvalidSearch},
+		{"raw separator", "search=one;two", ReasonInvalidSearch},
+		{"padded", "status=+active%20", ReasonInvalidFilterValue},
+		{"padded Unicode", "status=active%C2%A0", ReasonInvalidFilterValue},
 		{"unknown", "sort=title", ReasonUnknownQueryMember},
 		{"invalid search", "search=%00", ReasonInvalidSearch},
 		{"zero tokens", "search=---", ReasonInvalidSearch},
@@ -63,13 +75,27 @@ func TestParseRejectsListQueryFailures(t *testing.T) {
 }
 
 func TestParseRejectsPaginationAliasesAsPaginationErrors(t *testing.T) {
-	_, queryErr := Parse("page=2", Config{Search: true})
-	if queryErr == nil || queryErr.Kind != ErrorKindPagination || queryErr.ReasonCode != pagination.ReasonInvalidLimit {
-		t.Fatalf("unexpected alias error: %#v", queryErr)
+	for _, key := range []string{"page", "offset", "block_size", "page_size"} {
+		for _, raw := range []string{key + "=2", key + "=2&unknown=1", "unknown=1&" + key + "=2&search=%01", "search=%ZZ&" + key + "=%", "%ZZ=1&%25ZZ=2&" + key + "=1", key + "=1&%25ZZ=1&%ZZ=2"} {
+			_, queryErr := Parse(raw, Config{Search: true})
+			if queryErr == nil || queryErr.Kind != ErrorKindPagination || queryErr.ReasonCode != pagination.ReasonInvalidLimit {
+				t.Fatalf("%s: unexpected alias error: %#v", raw, queryErr)
+			}
+		}
 	}
 }
 
 func TestMatchSearchTokensUsesSourceFieldTokens(t *testing.T) {
+	var match SearchMatcher
+	tokens := []string{"a", "al", "café"}
+	match.Reset(tokens)
+	if match.Include("alpha") || !match.Include("Cafe\u0301") {
+		t.Fatal("prefixes must accumulate across NFC source fields")
+	}
+	match.Reset(tokens)
+	if match.Include("café") || !match.Include("ALPHA") {
+		t.Fatal("reset must isolate resources and leave the query untouched")
+	}
 	uuidTokens, queryErr := NormalizeSearch("d56d8685-f36e-448c-8f44-bd2978aa26d8")
 	if queryErr != nil {
 		t.Fatalf("normalize uuid search: %#v", queryErr)

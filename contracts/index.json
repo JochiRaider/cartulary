@@ -40,6 +40,8 @@
         "internal/gen/contractviewschemas/artifacts_gen.go",
         "internal/gen/viewschemasource/types_gen.go",
         "packages/protocol-ts/src/generated/view-schema-registry.ts",
+        "packages/view-contracts/src/generated/text-fold-fixture.ts",
+        "packages/view-contracts/src/generated/text-fold.ts",
         "packages/view-contracts/src/generated/view-contract-projection.ts"
       ],
       "typescript_projections": [

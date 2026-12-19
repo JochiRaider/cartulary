@@ -235,7 +235,7 @@
       },
       "inspector_state": {
         "kind": "open_adjacent",
-      "description": "The base-mode inspector is adjacent to a still-visible Timeline grid. After metadata normalization, History and public-error targets align to the inspector scrollport start; the rollback confirmation is centered with Cancel focused."
+        "description": "The base-mode inspector is adjacent to a still-visible Timeline grid. After metadata normalization, History and public-error targets align to the inspector scrollport start; the rollback confirmation is centered with Cancel focused."
       },
       "dynamic_masks": [
         "Generated metadata only: incident identifiers; authored source values preserved",
@@ -1790,6 +1790,101 @@
         },
         "apps/web/e2e/visual-goldens/coordination-recovery-linux.png": {
           "viewport_css_px": "1280x720",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        }
+      }
+    },
+    {
+      "fixture_id": "visual.fixture.report_builder_workspace_states",
+      "fixture_title": "Report builder workspace states",
+      "status": "current",
+      "playwright_scenario_title": "Capture the report builder deck list, an open deck with text, a diagram and a screenshot, the diagram drawer, drawing editing, the Incident panel, and marks and a cover on a selected screenshot beside a dimmed block at the deterministic desktop viewport.",
+      "golden_filename": "apps/web/e2e/visual-goldens/report-builder-open-deck-linux.png",
+      "golden_artifacts": [
+        "apps/web/e2e/visual-goldens/report-builder-deck-list-linux.png",
+        "apps/web/e2e/visual-goldens/report-builder-open-deck-linux.png",
+        "apps/web/e2e/visual-goldens/report-builder-diagram-drawer-linux.png",
+        "apps/web/e2e/visual-goldens/report-builder-drawing-linux.png",
+        "apps/web/e2e/visual-goldens/report-builder-incident-panel-linux.png",
+        "apps/web/e2e/visual-goldens/report-builder-image-marks-linux.png"
+      ],
+      "seed_id": "visual.seed.report_builder_workspace_states",
+      "scroll_normalization": {
+        "kind": "top_left",
+        "anchor": "report-builder-workspace"
+      },
+      "capture_scope": {
+        "kind": "full_viewport"
+      },
+      "focus_state": {
+        "kind": "fixture_specific",
+        "description": "The deck list keeps focus on the workspace; the open deck keeps focus on the deck's opener; the drawer capture keeps focus in the block drawer; the drawing capture keeps focus on the flowchart's first box; the Incident panel capture keeps focus on its opener; the marks capture keeps focus on the screenshot's label."
+      },
+      "editor_state": {
+        "kind": "fixture_specific",
+        "description": "No text editor is open; the drawer shows the diagram's Mermaid text without an edit in progress, drawing editing shows its controls with no drag or label edit in progress, and the marks capture shows the screenshot's marks and cover with no drag or label edit in progress."
+      },
+      "inspector_state": {
+        "kind": "fixture_specific",
+        "description": "The builder's adjacent drawer is closed in the list and open-deck captures, shows the diagram block's controls in the drawer and drawing captures, shows the Incident panel's events in the Incident panel capture, and is closed in the marks capture."
+      },
+      "dynamic_masks": [
+        "Generated metadata only: incident identifiers; authored source values preserved",
+        "Generated metadata only: deck change times; authored source values preserved"
+      ],
+      "no_dynamic_regions": false,
+      "blocked_reason": "",
+      "replacement_fixture_id": "",
+      "catalog_row_ids": [
+        "module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b"
+      ],
+      "capture_profiles": {
+        "apps/web/e2e/visual-goldens/report-builder-deck-list-linux.png": {
+          "viewport_css_px": "1440x900",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        },
+        "apps/web/e2e/visual-goldens/report-builder-open-deck-linux.png": {
+          "viewport_css_px": "1440x900",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        },
+        "apps/web/e2e/visual-goldens/report-builder-diagram-drawer-linux.png": {
+          "viewport_css_px": "1440x900",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        },
+        "apps/web/e2e/visual-goldens/report-builder-drawing-linux.png": {
+          "viewport_css_px": "1440x900",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        },
+        "apps/web/e2e/visual-goldens/report-builder-incident-panel-linux.png": {
+          "viewport_css_px": "1440x900",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        },
+        "apps/web/e2e/visual-goldens/report-builder-image-marks-linux.png": {
+          "viewport_css_px": "1440x900",
           "device_scale_factor": 1,
           "browser_zoom_percent": 100,
           "theme_id": "dark_graphite",

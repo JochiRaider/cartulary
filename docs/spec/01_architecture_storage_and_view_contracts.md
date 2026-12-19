@@ -417,9 +417,8 @@ Nullable import/export payloads retain a global job FK alongside the composite
 export FK, so MATCH SIMPLE cannot bypass job existence. Entity child
 references MUST also retain their entity-type discriminator. Optional link
 field keys compare null-safely under the active `deleted_at IS NULL` uniqueness
-predicate. A Reporting release composition binding is either entirely absent or
-has a non-null identity, version and digest. Required constraints MUST be fully
-enforced and validated, and all indexes MUST be ready and valid at installation.
+predicate. Required constraints MUST be fully enforced and validated, and all
+indexes MUST be ready and valid at installation.
 
 Recovery MUST explicitly scan restored foreign-key relationships after bypass
 loading and before committing database restore, using each key's comparison and
@@ -1199,7 +1198,7 @@ Profiles: base
 Verified by: AC-175..AC-180, AC-186..AC-187, AC-370, AC-427, AC-552
 
 **REQ-01-033**
-Implementations that claim an extension profile MUST add that profile's route family under the same versioned root rather than overloading base workbook routes. This includes, at minimum, `/api/v1/import-sessions/*`, `/api/v1/incidents/{incident_id}/committed-sources/*`, `/api/v1/reference-packs/*`, `/api/v1/incidents/{incident_id}/report-compositions/*`, `/api/v1/snapshots/*`, `/api/v1/releases/*`, `/api/v1/incidents/{incident_id}/retained-report-artifacts/*`, `/api/v1/incident-bundles/*`, `/api/v1/auth/providers/*`, `/api/v1/auth/oidc/*`, `/api/v1/auth/saml/*`, and `/api/v1/users/{user_id}/auth-bindings*` for the corresponding claimed extension profiles.
+Implementations that claim an extension profile MUST add that profile's route family under the same versioned root rather than overloading base workbook routes. This includes, at minimum, `/api/v1/import-sessions/*`, `/api/v1/incidents/{incident_id}/committed-sources/*`, `/api/v1/reference-packs/*`, `/api/v1/incidents/{incident_id}/report-compositions/*`, `/api/v1/snapshots/*`, `/api/v1/releases/*`, `/api/v1/incidents/{incident_id}/releases`, `/api/v1/incidents/{incident_id}/retained-report-artifacts/*`, `/api/v1/incident-bundles/*`, `/api/v1/auth/providers/*`, `/api/v1/auth/oidc/*`, `/api/v1/auth/saml/*`, and `/api/v1/users/{user_id}/auth-bindings*` for the corresponding claimed extension profiles.
 Profiles: base, import, snapshot_reporting, incident_portability, reference_pack, enterprise_authentication
 Verified by: AC-175..AC-180, AC-186..AC-187, AC-262, AC-266, AC-270, AC-273, AC-348, AC-370..AC-371, AC-427
 
@@ -1253,6 +1252,7 @@ Verified by: AC-370, AC-427, EXT-AC-156..EXT-AC-157
 - `reference_pack`
   - `/api/v1/reference-packs`
 - `snapshot_reporting`
+  - `/api/v1/incidents/{incident_id}/releases`
   - `/api/v1/incidents/{incident_id}/report-compositions`
   - `/api/v1/incidents/{incident_id}/retained-report-artifacts`
   - `/api/v1/releases`
@@ -1260,7 +1260,7 @@ Verified by: AC-370, AC-427, EXT-AC-156..EXT-AC-157
 
 A `route_families[]` entry for an unclaimed profile reserves dispatch behavior
 only. It does not expose the profile's public routes while `claimed=false`.
-The current workspace mapping is exactly `network_flow_activity -> ["network_analysis"]`; every other current profile maps to `[]`. The current capability mapping is `[]` for every profile.
+The current workspace mapping is exactly `network_flow_activity -> ["network_analysis"]` and `snapshot_reporting -> ["report_builder"]`; every other current profile maps to `[]`. The current capability mapping is `[]` for every profile.
 Profiles: base
 Verified by: AC-370..AC-371, AC-427, EXT-AC-156..EXT-AC-157
 
@@ -1475,7 +1475,7 @@ Verified by: AC-471, AC-539
 | `range` | One or more of `gt`, `gte`, `lt`, `lte` | Timestamp and date | At least one bound is required; `gt` and `gte` cannot coexist; `lt` and `lte` cannot coexist; contradictory normalized bounds are invalid |
 | `contains_any` | `{ "values": [<scalar>, ...] }` | Multi-value collection fields | `values[]` is set-like, non-empty, and canonicalized after normalization |
 | `contains_all` | `{ "values": [<scalar>, ...] }` | Multi-value collection fields | `values[]` is set-like, non-empty, and canonicalized after normalization |
-| `prefix` | `{ "value": <string> }` | Scalar identifier text fields | Uses the shared query-time text-comparison substrate; match is anchored at code-point offset `0`; canonical stored form is the comparison-normalized prefix string |
+| `prefix` | `{ "value": <string> }` | Scalar identifier text fields | Uses the shared query-time text-comparison substrate; match is anchored at code-point offset `0`; canonical stored form is the replayable prefix spelling under REQ-01-042 |
 | `full_text` | `{ "query": <string> }` | Declared synthetic full-text predicate fields | Token order is non-semantic; duplicates coalesce; canonical stored form is the unique normalized token set sorted ascending and joined by one ASCII space |
 
 **Table 3.3.4.1-B. `invalid_view_query` reason summary**
@@ -1571,7 +1571,18 @@ For `prefix`:
 - comparison MUST use the shared query-time text-comparison substrate defined by REQ-01-488,
 - a match exists only when the comparison-normalized field value begins at code-point offset `0` with the comparison-normalized `prefix.value`,
 - `prefix` is not infix search, wildcard search, regex, or token search,
-- the canonical normalized form used for `meta.query`, saved-view persistence, and cursor binding MUST store `arg.value` in that comparison-normalized form.
+- the canonical normalized form used for `meta.query` and saved-view persistence MUST store `arg.value` in the replayable spelling below. Cursor binding uses its comparison key.
+
+For case-folded text equality, prefix and tag members, serialize the folded
+key whenever applying the input normalization and fold to it recovers the
+same key. Otherwise retain the trimmed NFC operand that produced it. For
+example, folding `ß` followed by U+0301 gives two letters s followed by
+U+0301. Reading those three scalars as input would instead compose the
+second letter with the accent, so retain the original NFC spelling. Use the
+folded key for comparison, cursor identity, deduplication and set ordering.
+When several supplied spellings share a key, keep the scalar-smallest
+replayable spelling among them. This rule leaves raw input normalization,
+enum tokens and tag creation unchanged.
 
 For `full_text`:
 
@@ -1581,9 +1592,10 @@ For `full_text`:
 - query token order is non-semantic and duplicate query tokens MUST coalesce after normalization,
 - a row matches only when every unique normalized query token appears as an exact token in the union of the predicate's declared source fields,
 - `full_text` is not phrase search, infix search inside a token, wildcard syntax, stemming, fuzzy matching, transliteration, or storage-engine query language,
-- the canonical normalized form used for `meta.query`, saved-view persistence, and cursor binding MUST store `arg.query` as the unique normalized token set sorted ascending and joined by one ASCII space.
+- the canonical normalized form used for `meta.query`, saved-view persistence, and cursor binding MUST store `arg.query` as the unique normalized token set sorted ascending and joined by one ASCII space. Deduplicate and order by folded key. Serialize each key as letters and numbers so replay tokenizes identically. Where folding produced a base followed by combining marks, use the canonically composed spelling of that cluster (`İ` for `i` followed by U+0307). Its fold MUST recover the same key. This encoding applies only to output. Raw combining marks remain separators on input.
+For tag collections, `contains_any` and `contains_all` MUST use the `tag_label_v1` key for each member before deduplication, ordering and comparison. Other collections retain their own identity rules.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184..AC-185, AC-387
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-387, AC-696
 
 **REQ-01-565**
 The current profile defines no public fuzzy, trigram, phrase, wildcard, stemming, accent-insensitive, transliteration, or language-aware operator on `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/query`. `full_text` remains the exact-token operator defined in this subsection.
@@ -1647,6 +1659,48 @@ REQ-01-290: it reinterprets no persisted `query_json` and does not change any
 Profiles: base
 Verified by: AC-620, AC-621
 
+**REQ-01-719**
+A view schema MAY declare one synthetic filter predicate whose key is the
+schema's field-key prefix followed by `.full_text`. The predicate is
+filter-only. It MUST NOT appear in `fields[]`, `sort_fields`, or
+`grouping_fields`, and it MUST declare `filter_ops=['full_text']`. It
+binds to the `full_text` operator contract of this subsection over the
+union of the normalized text of the source fields its schema section names.
+
+The current profile declares exactly six such predicates, each a member of
+its schema's `synthetic_filter_predicates`: `note.full_text`,
+`timeline.full_text`, `host.full_text`, `identity.full_text`,
+`evidence.full_text`, and `finding.full_text`. Declaring the predicate is
+additive under REQ-01-290: it reinterprets no persisted `query_json` and
+does not change any `view_schema_id`.
+Profiles: base
+Verified by: AC-387, AC-694
+
+**REQ-01-720**
+A view schema MAY declare one synthetic filter predicate whose key is the
+schema's field-key prefix followed by `.record_id`. The predicate is
+filter-only. It MUST NOT appear in `fields[]`, `sort_fields`, or
+`grouping_fields`, and it MUST declare `filter_ops=['eq']`.
+
+Its operand MUST be exactly `{ "values": [<record_id>, ...] }` holding 1 to
+100 canonical lowercase non-nil record identifiers after duplicates
+coalesce. `value`, `null`, an empty set, more than 100 identifiers, and any
+other shape MUST fail with `400`, `error.code = invalid_view_query`, and
+the most specific existing operand reason under REQ-01-043 through
+REQ-01-046. A row matches when its `record_id` is one of the identifiers.
+An identifier that is absent, deleted, merged away, or in another incident
+matches no row, and the response MUST NOT distinguish those cases. The
+predicate determines membership only; ordering, paging, cursor binding,
+and saved-view persistence follow the ordinary rules, and the canonical
+stored form is the sorted set of lowercase identifiers.
+
+The current profile declares exactly six such predicates:
+`note.record_id`, `timeline.record_id`, `host.record_id`,
+`identity.record_id`, `evidence.record_id`, and `finding.record_id`.
+Declaring the predicate is additive under REQ-01-290.
+Profiles: base
+Verified by: AC-695
+
 `filters[]` combine by conjunction.
 
 Within one filter:
@@ -1702,14 +1756,15 @@ For saved-view persistence, cursor binding, and `meta.query`, the server MUST no
 
 - `filters[]` MUST use the exact wire shape defined in this subsection and MUST be ordered canonically by `field_key asc`,
 - within `filters[]`, set-like `arg.values[]` MUST serialize the unique normalized member set in canonical ascending order whenever the selected `op` uses `values[]`,
-- within `filters[]`, `prefix.arg.value` MUST serialize the comparison-normalized value defined by REQ-01-042,
+- within `filters[]`, `prefix.arg.value` MUST serialize the replayable value defined by REQ-01-042,
 - within `filters[]`, `full_text.arg.query` MUST serialize the canonical normalized token string defined by REQ-01-042,
 - `sort[]` MUST preserve request order after per-entry normalization and duplicate rejection,
 - `group_by` MUST be omitted when grouping is inactive.
 
 For saved-view persistence, normalized `query_json.sort` stores only the normalized user sort override list and MUST use `[]` as the canonical persisted representation when no user sort override exists. Persisted `query_json.group_by` MUST be omitted when grouping is inactive. For `meta.query`, `sort[]` stores the effective applied sort tuple after the default-tail expansion defined by REQ-01-035.
+The three representations MUST identify the same comparison keys under REQ-01-042. String sets use scalar order of those keys after normalization.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184..AC-185, AC-360..AC-361, AC-387
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-360..AC-361, AC-387, AC-696
 
 **REQ-01-047**
 A declared full-text predicate that spans multiple read fields MUST have its own stable synthetic `field_key`. Clients MUST address that predicate by its declared synthetic key rather than by sending raw field lists or storage-specific search syntax.
@@ -2059,7 +2114,7 @@ Contract tables. The tables in §3.3.5 through §3.3.5.5 are the compact owner-l
 | Route | Target scope | Request contract summary | Replay and idempotency | Success summary | Primary error codes |
 | --- | --- | --- | --- | --- | --- |
 | `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows` | View-scoped row create | JSON object with required `client_txn_id` and zero or more create-time `field_key` members allowed by the addressed view | Keyed by `(actor_user_id, incident_id, view_schema_id, client_txn_id)` | First success `201 Created`; replay returns the original committed row refresh | `invalid_mutation_payload`, `client_txn_conflict` |
-| `POST /api/v1/incidents/{incident_id}/evidence-metadata` | Explicit Evidence metadata window | Closed `record_ids` array; REQ-01-328a | Read-only; no idempotency receipt or handle issuance | Ordered current metadata and preview eligibility for every requested record | `invalid_evidence_metadata_request`, `evidence_record_not_found`, ordinary authorization failures |
+| `POST /api/v1/incidents/{incident_id}/evidence-metadata` | Explicit Evidence metadata window | Closed `record_ids` array; REQ-01-328a | Read-only; no idempotency receipt or handle issuance | Ordered current metadata, preview kind and preview eligibility for every requested record | `invalid_evidence_metadata_request`, `evidence_record_not_found`, ordinary authorization failures |
 | `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/clipboard-paste` | View-scoped clipboard batch | Required `view_schema_id`, `client_txn_id`, `clipboard_text`, `start_field_key`, `columns[]`, and `targets[]`; `record` targets MUST identify active same-incident records for the addressed view; optional `format` | Keyed by `(actor_user_id, incident_id, view_schema_id, client_txn_id)` | `200 OK` with batch result containing `view_schema_id`, optional `change_set_id`, `rows[]`, and ordered `conflicts[]` | `invalid_mutation_payload`, `client_txn_conflict`, `row_version_conflict`, `reversible_change_set_limit_exceeded`, entity-match conflicts where applicable |
 | `GET /api/v1/incidents/{incident_id}/timeline-time-conversion-profile` | Incident-scoped Timeline settings read | Singleton read; no body members; pagination members are rejected with `invalid_pagination_request` and `reason_code=pagination_not_supported` | Read route | Returns the incident's `timeline_time_conversion_profile` resource, materialized with disabled defaults when absent | Ordinary authentication failures and `incident_not_found` for a non-member; `invalid_pagination_request`. Any incident member may read; no `authorization_denied`. |
 | `PUT /api/v1/incidents/{incident_id}/timeline-time-conversion-profile` | Incident-scoped Timeline settings mutation | Required `base_profile_version`, `enabled`, `local_offset_minutes`, and `local_label` | Ordinary optimistic concurrency through `base_profile_version`; no route idempotency key | Returns the committed `timeline_time_conversion_profile` resource | `invalid_mutation_payload`, `row_version_conflict` |
@@ -4324,8 +4379,8 @@ bound.
 | Class | Bound (encoded bytes) | Operations |
 | --- | ---: | --- |
 | Command | 65,536 | Every operation with a JSON request body that this table does not name. |
-| Record | 1,048,576 | `createIncident`, `patchIncident`, `createRecordLinkedNote`, `resolveRecordSameFieldConflict`, `applyWorkbookBulkMutation`, `appendIndicatorStateInterval`, `applyImportSession`, `createIncidentSavedView`, `patchIncidentSavedView`, `locateWorkbookViewRecord`, `createRelease`, `previewReportComposition`. |
-| Document | 8,388,608 | `createViewRow`, `patchRecord`, `queryWorkbookView`, `putImportUnitMapping`, `previewImportUnitExtensionMapping`, `createReportComposition`, `updateReportCompositionDraft`, `validateReportComposition`, and every Network Flow route that takes a JSON body. |
+| Record | 1,048,576 | `createIncident`, `patchIncident`, `createRecordLinkedNote`, `resolveRecordSameFieldConflict`, `applyWorkbookBulkMutation`, `appendIndicatorStateInterval`, `applyImportSession`, `createIncidentSavedView`, `patchIncidentSavedView`, `locateWorkbookViewRecord`, `createRelease`. |
+| Document | 8,388,608 | `createViewRow`, `patchRecord`, `queryWorkbookView`, `putImportUnitMapping`, `previewImportUnitExtensionMapping`, `createReportComposition`, `updateReportCompositionDraft`, and every Network Flow route that takes a JSON body. |
 | Clipboard | 17,825,792 | `pasteWorkbookClipboard`. |
 
 Each assignment admits every body the operation's field rules admit in the
@@ -4446,10 +4501,11 @@ Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-
 | `report_artifact_not_found` | `404` | `false` | No retained artifact exists in the authorized incident. Details are empty. |  |  |  |
 | `invalid_release_request` | `400` | `false` | A release-create or release-action request is malformed, omits a required member, supplies `null` where forbidden, or attempts to rely on implicit version selection rather than exact versioned identifiers where exact versioning is required. |  |  |  |
 | `release_not_found` | `404` | `false` | No visible release exists for the supplied `release_id`. |  |  |  |
-| `release_state_conflict` | `409` | `false` | The addressed release exists, but its current `release_state` does not allow the requested approve, publish, or invalidate action. `error.details.reason_code` MUST use the `release_state_conflict` registry in §3.3.6.2. |  |  |  |
+| `release_state_conflict` | `409` | `false` | The addressed release exists, but its current `release_state` does not allow the requested approve, publish, or invalidate action, or a read of its file (REQ-01-478b). `error.details.reason_code` MUST use the `release_state_conflict` registry in §3.3.6.2. |  |  |  |
 | `release_approval_rejected` | `409` | `false` | The addressed release exists, but the caller or current artifact tuple does not satisfy the approval requirements for the requested approval action. `error.details.reason_code` MUST use the `release_approval_rejected` registry in §3.3.6.2. |  |  |  |
 | `required_reference_pack_unavailable` | `409` | `false` | A pinned snapshot set cannot be reconstructed for a new render or re-derivation. No active or built-in substitution is allowed. | | | |
 | `release_render_failed` | `409` | `false` | A release render request reached the render phase but failed closed because the selected redaction profile, template contract, post-redaction model, or manifest encoding was invalid. `error.details.reason_code` MUST use the `release_render_failed` registry in §3.3.6.2. |  |  |  |
+| `composition_export_failed` | `409` | `false` | A deck export Job failed. `error.details` carry `reason_code` from Report Composition NLSpec 2.0.0 Table 11-B and, when a slide is at fault, `slide_number` and `slide_id`, with `block_id` when one block is. It appears only as a common Job `error_summary.code`, never as a route response. | REQ-01-479a | snapshot_reporting |  |
 | `invalid_reference_pack_request` | `400` | `false` | A reference-pack import, activation, disable, reverify, or refresh request is malformed, omits a required member, uses `null` where forbidden, includes an unknown top-level member, or fails the shared upload-envelope contract for `POST /api/v1/reference-packs/import`, including unsupported framing, missing or duplicate required parts, unexpected extra parts, invalid metadata encoding or JSON, or invalid part content type. |  |  |  |
 | `reference_pack_not_found` | `404` | `false` | No visible reference-pack version exists for the supplied `(pack_key, pack_version)` pair. |  |  |  |
 | `reference_pack_operation_rejected` | `409` | `false` | Reference Pack admission, lifecycle or compatibility rejection under the closed registry in REQ-01-482. It does not establish content invalidity. |  |  |  |
@@ -4956,13 +5012,6 @@ Boundary values that are syntactically valid but do not equal the current commit
 | `unsupported_output_kind` | The requested `output_kind` is outside the current Snapshot and Reporting profile. |
 | `unsupported_release_scope` | The requested `release_scope` is outside the current Snapshot and Reporting profile. |
 | `recipient_partitions_not_allowed` | `recipient_partition_refs[]` is non-empty for a non-external release scope. |
-| `composition_tuple_incomplete` | The composition tuple members `composition_id`, `composition_version`, and `composition_sha256` are neither all `null` nor all non-null (Reporting NLSpec REQ-RPT-027f). |
-| `composition_not_found` | The composition tuple names no composition resource in the release's incident. |
-| `composition_version_not_found` | The composition tuple names no immutable version of an in-incident composition resource. |
-| `composition_digest_mismatch` | The tuple's `composition_sha256` differs from the digest of the named composition version. |
-| `composition_template_mismatch` | The named composition's template id or version differs from the release's. |
-
-A stored composition version that the Report Composition reader refuses at release creation fails with the reason code Reporting NLSpec Table 23-F pairs with the refusal: one of `authored_title_limit_exceeded`, `authored_text_limit_exceeded`, `authored_subject_ref_unresolved`, `diagram_label_override_invalid`, `diagram_selection_missing_ref`, `composition_replacement_target_missing`, `diagram_layout_invalid`, `diagram_layout_duplicate_target`, `diagram_layout_unknown_target`, `composition_duplicate_diagram_insert`, `composition_digest_mismatch`, `composition_template_mismatch`, `invalid_schema_id`, or `invalid_scalar_value`.
 
 `release_render_failed` `error.details.reason_code` values:
 
@@ -4982,9 +5031,10 @@ A stored composition version that the Report Composition reader refuses at relea
 | `approval_required` | The requested publish action targeted a release that is not currently `approved`. |
 | `already_approved` | The requested approve action targeted a release already in `approved` state. |
 | `already_published` | The requested approve or publish action targeted a release already in `published` state. |
-| `already_invalidated` | The requested approve, publish, or invalidate action targeted a release already in `invalidated` state. |
+| `already_invalidated` | The requested approve, publish or invalidate action, or a content read, targeted a release already in `invalidated` state. |
 | `approval_not_available` | The current release state cannot accept approval. |
-| `render_failed` | The release render failed and cannot be published or invalidated. |
+| `render_failed` | The release render failed, so the release cannot be published or invalidated and has no file to read. |
+| `no_rendered_file` | A content read targeted a release whose output options left out its rendered PDF or SVG, so it has no file to read. |
 | `invalid_state` | The persisted release state is outside the legal action transition table. |
 
 `release_approval_rejected` `error.details.reason_code` values:
@@ -5141,8 +5191,9 @@ Verified by: AC-374..AC-375
 
 **REQ-01-559**
 The server MAY reject a cursor when its signature, version, route binding, actor binding, route-scoping identifiers, normalized query contract, effective limit, or server-owned continuation position is invalid or no longer supported. View-query routes MUST fail with `400`, `error.code='invalid_view_query'`, and the most specific pagination reason code. Other pageable public routes MUST fail with `400`, `error.code='invalid_pagination_request'`, and the most specific pagination reason code. If a future explicit snapshot-backed route family is added, unavailable snapshot runtime state MUST fail closed with `cursor_snapshot_unavailable`; live operational routes MUST NOT depend on retained in-memory row snapshots for continuation.
+Workbook view, location and entity candidate pagination MUST bind the comparison semantics in the cursor scope. A cursor issued under different semantics MUST be rejected as invalid. For continuation, apply the same sort key to each non-null served position value and the corresponding row value, including vocabulary ranks.
 Profiles: base
-Verified by: AC-375
+Verified by: AC-375, AC-697
 
 **REQ-01-559A**
 When the Network Flow Activity Extension Profile is claimed, every pageable route under `/api/v1/incidents/{incident_id}/network-flow` MUST use the common cursor request member `cursor_token` and the common response envelope members `meta.paging.limit`, `meta.paging.has_more`, and `meta.paging.next_cursor` from REQ-01-240 through REQ-01-242. The Network Flow owner MAY define route-specific initial-request schema IDs and route-specific continuation schema IDs, but a continuation request MUST contain no semantic input other than the continuation schema ID and `cursor_token`; it MUST NOT repeat or override table scope, filters, sort, limit, time range, aggregation, selector, or graph-contributor parameters. Mixed initial and continuation requests MUST fail closed with the Network Flow cursor-validation error.
@@ -5293,7 +5344,7 @@ Profiles: base
 Verified by: AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-543, AC-610
 
 **REQ-01-247**
-Preview and download MUST be issued only through `POST /api/v1/evidence-records/{record_id}/preview-handle` and `POST /api/v1/evidence-records/{record_id}/download-handle`, and redeemed only through `GET /api/v1/evidence-handles/{handle_token}`. These routes MUST return short-lived authorization-checked handles. They MUST NOT expose long-lived object-store credentials, bypass incident membership checks, or treat a `pending` blob slot as attached evidence.
+Preview and download MUST be issued only through `POST /api/v1/evidence-records/{record_id}/preview-handle` and `POST /api/v1/evidence-records/{record_id}/download-handle`, and redeemed only through `GET /api/v1/evidence-handles/{handle_token}`. These routes MUST return short-lived authorization-checked handles. They MUST NOT expose long-lived object-store credentials, bypass incident membership checks, or treat a `pending` blob slot as attached evidence. The Evidence image reader of REQ-01-465a is a server-internal read for the Report Composition export Job; it is not a preview or a download and issues no handle.
 
 The exact current-role matrix, closed-incident read posture, current-state
 rechecks, failure precedence, and concealment rules for issuance and redemption
@@ -5349,9 +5400,9 @@ replacement; Core terminal-receipt behavior remains as declared by its route.
 - `result_summary` and `error_summary` are mutually exclusive. On non-terminal states, both MUST be `null`. On `succeeded` and `canceled`, `result_summary` is required and `error_summary` MUST be `null`. On `failed`, `error_summary` is required and `result_summary` MUST be `null`. When `status = canceled`, `result_summary.code` MUST be exactly `job_canceled`.
 - `result_summary` MUST be compact and generic: `{ code, message, resource_refs? }`. `result_summary.code` is registry-backed, not opaque. When `status = succeeded`, `result_summary.code` MUST use one of the stable success codes declared by the adopted initiating route owner; Core initiating families are defined in §17 and Network Flow saved-graph success is owned by NF-REQ-170c. `result_summary.message` remains operator-visible text only, and clients MUST NOT branch protocol behavior on its contents.
 - Every recognized Job kind MUST bind one immutable terminal-success contract containing its exact result schema, permitted success-code set and resource-reference cardinalities. The code set MUST contain 1–64 distinct ASCII tokens matching `[a-z][a-z0-9_]{0,63}`, sorted by ascending UTF-8 bytes, and MUST equal the adopted initiating owner's successful outcomes. `job_canceled` MUST NOT appear in a success-code set. Resource declarations MUST state explicit minimum and maximum counts; live success publication and retained-success/proof admission MUST reject undeclared codes, undeclared kinds and counts outside those bounds before mutation. This shared structural validation MUST remain pure and MUST NOT resolve resource existence, authorize access or invoke an inactive profile. Owner semantic validation remains responsible for the actual resource association. The current base projection is `cartulary.base_job_catalog.v2`, with explicit `terminal_result_schema_id`, `terminal_success_codes` and `resource_ref_contracts` for every base kind; no absent-policy or handler-name default is permitted. Extensions §22 owns its corresponding current job-kind projection.
-- `resource_refs[]` is a compact, non-exhaustive navigation summary of durable outputs or newly relevant durable resources, not a deep result payload. The current-profile closed `resource_refs[].kind` vocabulary is exactly `incident`, `import_session`, `snapshot`, `release`, `reference_pack_version`, `incident_bundle`, `network_flow_table`, and `network_flow_graph_view`. Current-profile emissions MUST NOT use `job`, `blob`, `preview_handle`, `download_handle`, `saved_view`, `view_schema`, or free-form family-defined kinds. `network_flow_graph_view` refs MUST identify the declaration ID and canonical `/api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}` read route, only while Network Flow is claimed. `network_flow_table` refs MUST be emitted only by an adopted and claimed Network Flow Activity import apply path and MUST NOT be emitted while `network_flow_activity` is unclaimed.
+- `resource_refs[]` is a compact, non-exhaustive navigation summary of durable outputs or newly relevant durable resources, not a deep result payload. The current-profile closed `resource_refs[].kind` vocabulary is exactly `incident`, `import_session`, `snapshot`, `release`, `composition_export`, `reference_pack_version`, `incident_bundle`, `network_flow_table`, and `network_flow_graph_view`. Current-profile emissions MUST NOT use `job`, `blob`, `preview_handle`, `download_handle`, `saved_view`, `view_schema`, or free-form family-defined kinds. `network_flow_graph_view` refs MUST identify the declaration ID and canonical `/api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}` read route, only while Network Flow is claimed. `network_flow_table` refs MUST be emitted only by an adopted and claimed Network Flow Activity import apply path and MUST NOT be emitted while `network_flow_activity` is unclaimed. `composition_export` refs MUST be emitted only by the report-composition export Job (REQ-01-479a) and MUST identify the export and its `/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/exports/{export_id}` read route.
 - `resource_refs[].route` is the canonical same-origin `GET` path for the referenced durable resource. It MUST begin with `/api/v1/`, MUST use the canonical public read route for that durable resource, and MUST NOT include a query string or fragment. It MUST NOT be a UI-local route, a presigned URL, a preview handle, a download handle, or the job-status route. Clients MAY dereference `route` or resolve the target by `kind` and `id`, but they MUST treat `route` as opaque.
-- For `incident`, `import_session`, `snapshot`, `release`, `incident_bundle`, `network_flow_table`, and `network_flow_graph_view`, `resource_refs[].id` MUST equal the existing public identifier for that resource kind. For `reference_pack_version`, `route` is required and `id` MUST equal the exact canonical `route` string.
+- For `incident`, `import_session`, `snapshot`, `release`, `composition_export`, `incident_bundle`, `network_flow_table`, and `network_flow_graph_view`, `resource_refs[].id` MUST equal the existing public identifier for that resource kind. For `reference_pack_version`, `route` is required and `id` MUST equal the exact canonical `route` string.
 - Although `route` remains optional in the abstract job shell for forward compatibility, every current-profile `resource_ref` emitted by the route families in §17 MUST include `route`. If more than one current-profile ref is emitted, ordering MUST be deterministic. For `reference_packs_refreshed`, emitted refs MUST sort by `route asc`. Clients MUST ignore unknown future `kind` values rather than fail job rendering, even though current-profile servers are closed to the allowlist above.
 - `error_summary` MUST be compact and generic: `{ code, message, retryable, details? }`, where `details` is an optional JSON object. The common job resource MUST NOT carry job-family-specific deep result payloads.
 - `POST /api/v1/jobs/{job_id}/cancel` MUST require a JSON object containing required `client_txn_id` and optional `reason`. For idempotency comparison, omitted `reason` and explicit JSON `null` for `reason` compare equal. A cancel request body that is not a JSON object, omits required `client_txn_id`, or includes unknown top-level members MUST fail with `400` and `error.code = invalid_mutation_payload`.
@@ -5420,7 +5471,7 @@ Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-252A**
 A replayable `extension_resource_changed` event MUST identify one claimed extension profile, one extension-owned incident resource, and one invalidation outcome. The event MUST NOT identify a Core `record_id`, `view_schema_id`, saved-view object, storage table, or visible label as the resource identity. It exists to invalidate extension workspace state after owner-approved changes such as rename, soft delete, and authorization loss; it MUST NOT be used as a sparse row patch or as a second read API.
-Profiles: base, network_flow_activity
+Profiles: base, network_flow_activity, snapshot_reporting
 Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-253**
@@ -5606,10 +5657,10 @@ Profiles: base
 Verified by: AC-129, AC-131..AC-136, AC-156..AC-163, AC-368, AC-564
 
 **REQ-01-267A**
-`extension_resource_changed.payload` MUST include `extension_profile_id`, `resource_kind`, `resource_id`, `change_kind`, and `reason_code`. `extension_profile_id` MUST be a claimed extension-profile identifier. `resource_kind` MUST be an owner-defined extension resource kind; Network Flow Activity registers `network_flow_table`, `network_flow_graph_view`, and `network_flow_indicator_binding` within their adopted Network Flow scopes. `resource_id` MUST be the owner-defined stable resource identifier and MUST NOT be a `record_id`, `view_schema_id`, `saved_view_id`, import unit locator, visible label, route, or storage identifier. `change_kind` MUST be one of `invalidate` or `remove`. `reason_code` MUST be one of `renamed`, `soft_deleted`, `authorization_lost`, or an owner-declared future additive reason that clients can safely treat as `invalidate`.
+`extension_resource_changed.payload` MUST include `extension_profile_id`, `resource_kind`, `resource_id`, `change_kind`, and `reason_code`. `extension_profile_id` MUST be a claimed extension-profile identifier. `resource_kind` MUST be an owner-defined extension resource kind; Network Flow Activity registers `network_flow_table`, `network_flow_graph_view`, and `network_flow_indicator_binding` within their adopted Network Flow scopes, and Snapshot and Reporting registers `snapshot_reporting.report_composition` under Report Composition NLSpec 2.0.0 REQ-RC-140. `resource_id` MUST be the owner-defined stable resource identifier and MUST NOT be a `record_id`, `view_schema_id`, `saved_view_id`, import unit locator, visible label, route, or storage identifier. `change_kind` MUST be one of `invalidate` or `remove`. `reason_code` MUST be one of `renamed`, `soft_deleted`, `authorization_lost`, or an owner-declared future additive reason that clients can safely treat as `invalidate`.
 
 An `extension_resource_changed` event MAY include `workspace_refs[]`. When present, every item MUST be an `extension_workspace` `sheet_ref` for the same `extension_profile_id`, sorted by `workspace_key asc`, and duplicate workspace keys are forbidden. The event MUST NOT include raw row values, source bytes, import-source locators, cursor payloads, graph payloads, old labels, new labels, or authorization diagnostics. Rename is represented by `change_kind='invalidate'` and `reason_code='renamed'`; soft delete and authorization loss are represented by `change_kind='remove'` with their matching reason codes.
-Profiles: base, network_flow_activity
+Profiles: base, network_flow_activity, snapshot_reporting
 Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-268**
@@ -6427,8 +6478,9 @@ Unless explicitly overridden below:
 - fields not declared writable are read-only,
 - when patch decoding resolves a requested `field_key` to a schema-declared but non-writable field, `400 invalid_mutation_payload` MUST report that canonical requested key in `error.details.field` with `reason_code='unsupported_field_key'`; when the requested name is not declared by the schema, the same error MUST retain the generic `error.details.field='field_key'` mapping,
 - per-user hide/show or reordering MAY change presentation but MUST NOT change field identity, filter semantics, or write-back semantics.
+Text sort keys MUST compare the folded values in Unicode scalar order. Equal keys continue with the next sort term. In the absence of a declared override, closed vocabulary fields MUST expose and accept only `eq`. The server MUST apply each term’s comparator identically for ordering and continuation.
 Profiles: base, reference_pack
-Verified by: AC-116..AC-122, AC-124..AC-125, AC-184..AC-185, AC-281..AC-287, AC-300..AC-303, AC-359, AC-362..AC-363, AC-365..AC-368, AC-518
+Verified by: AC-116..AC-122, AC-124..AC-125, AC-184..AC-185, AC-281..AC-287, AC-300..AC-303, AC-359, AC-362..AC-363, AC-365..AC-368, AC-518, AC-697
 
 **REQ-01-311**
 Base-profile relationship mutations surfaced by these view contracts or their adjacent inspector or row-context actions MUST follow these routing rules:
@@ -6939,8 +6991,10 @@ Verified by: AC-633, AC-634
 - `default_sort`: `timeline.activity_sort_ts asc`, `record_id asc`. `timeline.activity_sort_ts` is the server-derived parseable Activity Date instant when available and otherwise `null`; nulls sort last.
 - `sort_fields`: `timeline.activity_sort_ts`, `timeline.date_entered_sort_day`, `timeline.activity_synopsis_text`, `timeline.analyst_text`, `timeline.mitre_stage_text`, `timeline.device_object_text`, `timeline.ip_address_text`, `timeline.data_source_text`, `timeline.edited_at`, `timeline.capture_state`, `timeline.evidence_count`, `timeline.has_evidence`, `timeline.has_unresolved_mentions`
 - `filter_fields`: `timeline.date_entered_sort_day`, `timeline.activity_time_pair_state`, `timeline.capture_state`, `timeline.has_evidence`, `timeline.has_unresolved_mentions`, `timeline.tags`
-- `synthetic_filter_predicates`: `timeline.related_record`
+- `synthetic_filter_predicates`: `timeline.related_record`, `timeline.full_text`, `timeline.record_id`
 - `timeline.related_record` is the filter-only related-record predicate of REQ-01-709, with `label='Related record'` and `filter_ops=['eq']`.
+- `timeline.full_text` is the filter-only text predicate of REQ-01-719, with `label='Text'`, over `timeline.activity_synopsis_text`, `timeline.raw_activity_text`, `timeline.device_object_text`, `timeline.ip_address_text`, `timeline.data_source_text`, and `timeline.mitre_stage_text`.
+- `timeline.record_id` is the filter-only record-ID predicate of REQ-01-720, with `label='Record'`.
 - `grouping_fields`: `timeline.date_entered_sort_day`, `timeline.activity_time_pair_state`, `timeline.capture_state`, `timeline.has_evidence`, `timeline.has_unresolved_mentions`
 - inline create: inline create from the sheet itself MUST create a `timeline_event` record. This view explicitly permits zero-field row creation on `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows` when the request body carries only `client_txn_id`, so screenshot-only or later rough-capture flows do not require structured fields at create time
 - all ten default-visible fields are nullable source-preserving text cells bound to `string_contract_id=timeline_visible_text_v1`; each is writable through `value`, serializes in `view_row_v1.cells` as exactly `{ "value": <string|null> }`, and MUST NOT serialize as a timestamp scalar, collection, object, chip, formula, formula result, URL object, MITRE object, entity reference, or indicator object
@@ -7162,8 +7216,10 @@ Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198
 - `default_sort`: `host.display_name asc`, `record_id asc`
 - `sort_fields`: `host.display_name`, `host.hostname`, `host.host_state`, `host.linked_event_count`, `host.evidence_count`, `host.location`, `host.os_platform`, `host.business_owner`, `host.criticality`, `host.containment_status`, `host.edited_at`
 - `filter_fields`: `host.host_state`, `host.business_owner`, `host.criticality`, `host.location`, `host.os_platform`, `host.containment_status`
-- `synthetic_filter_predicates`: `host.related_record`
+- `synthetic_filter_predicates`: `host.related_record`, `host.full_text`, `host.record_id`
 - `host.related_record` is the filter-only related-record predicate of REQ-01-709, with `label='Related record'` and `filter_ops=['eq']`.
+- `host.full_text` is the filter-only text predicate of REQ-01-719, with `label='Text'`, over `host.display_name`, `host.hostname`, and `host.fqdn`.
+- `host.record_id` is the filter-only record-ID predicate of REQ-01-720, with `label='Record'`.
 - inline create: direct row creation or paste on the Hosts sheet MUST create or upsert a `host` record using `entity_binding_mode=entity_origin`. A Host create MUST include at least one non-empty direct seed among `host.display_name`, `host.hostname`, `host.fqdn`, or `host.aad_device_id` after create-time normalization. `host.aliases` and server-filled defaults MUST NOT satisfy the minimum create signal by themselves.
 - create-or-upsert reuse on the Hosts sheet MUST apply the exact-match precedence in Core 02 §8.2. Suggestion-only candidates allowed by Core 02 §8.3 MUST NOT silently auto-merge or auto-resolve a host.
 - writable fields:
@@ -7263,8 +7319,10 @@ Verified by: AC-097, AC-118, AC-124..AC-125
 - `default_sort`: `identity.display_name asc`, `record_id asc`
 - `sort_fields`: `identity.display_name`, `identity.upn`, `identity.email`, `identity.sam_account_name`, `identity.identity_state`, `identity.linked_event_count`, `identity.evidence_count`, `identity.privilege_level`, `identity.mfa_state`, `identity.reset_status`, `identity.edited_at`
 - `filter_fields`: `identity.identity_state`, `identity.privilege_level`, `identity.mfa_state`, `identity.reset_status`
-- `synthetic_filter_predicates`: `identity.related_record`
+- `synthetic_filter_predicates`: `identity.related_record`, `identity.full_text`, `identity.record_id`
 - `identity.related_record` is the filter-only related-record predicate of REQ-01-709, with `label='Related record'` and `filter_ops=['eq']`.
+- `identity.full_text` is the filter-only text predicate of REQ-01-719, with `label='Text'`, over `identity.display_name`, `identity.upn`, `identity.email`, and `identity.sam_account_name`.
+- `identity.record_id` is the filter-only record-ID predicate of REQ-01-720, with `label='Record'`.
 - inline create: direct row creation or paste on the Identities sheet MUST create or upsert an `identity` record using `entity_binding_mode=entity_origin`. An Identity create MUST include at least one non-empty direct seed among `identity.display_name`, `identity.aad_object_id`, `identity.sid`, `identity.upn`, `identity.email`, or `identity.sam_account_name` after create-time normalization. `identity.aliases` and server-filled defaults MUST NOT satisfy the minimum create signal by themselves.
 - create-or-upsert reuse on the Identities sheet MUST apply the exact-match precedence in Core 02 §8.2. Suggestion-only candidates allowed by Core 02 §8.3 MUST NOT silently auto-merge or auto-resolve an identity.
 - writable fields:
@@ -7352,11 +7410,18 @@ the whole request fails with `404 evidence_record_not_found` without naming
 the missing or foreign identity. Success is the common envelope with closed
 `data={incident_id, items}`. Items preserve request order and contain exactly
 `record_id`, positive integer `row_version`, nullable `title`, `lifecycle_state`,
-`has_blob`, nullable `upload_state`, and `preview_eligibility`. The latter is
+`has_blob`, nullable `upload_state`, nullable `preview_kind`, and
+`preview_eligibility`. The latter is
 the closed object `{eligible, reason_code}`: eligible is boolean; reason is null
 iff eligible, otherwise an existing Evidence-access reason. Upload state is
 null without associated blob metadata and otherwise uses the existing blob-state
-vocabulary. The batch is read from one database statement snapshot.
+vocabulary. Preview kind is the Core 02 §18 `preview_kind` token that
+preview-handle issuance derives from the same blob media metadata under
+REQ-01-461: `image_inline`, `pdf_inline`, or `text_inline`. It is null without
+associated blob metadata and for media that has no inline preview kind. It
+reports the media kind only; lifecycle, upload state, quarantine and size stay
+in `preview_eligibility`, so a quarantined image reports `image_inline` with
+`eligible=false`. The batch is read from one database statement snapshot.
 
 Preview eligibility applies the same metadata, lifecycle, media-kind and size
 rules as preview-handle admission. It is a metadata observation, not a handle,
@@ -7368,7 +7433,7 @@ authorization, object-availability, and version checks. No handle token is
 returned by metadata reads. Consumers MUST discard responses after incident,
 session, selected-source, or window identity changes.
 Profiles: base
-Verified by: AC-045, AC-097, AC-118, AC-124..AC-125
+Verified by: AC-045, AC-097, AC-118, AC-124..AC-125, AC-691
 
 **REQ-01-328**
 - surface: built-in `Evidence` sheet
@@ -7386,8 +7451,10 @@ Verified by: AC-045, AC-097, AC-118, AC-124..AC-125
 - `default_sort`: `evidence.requested_at desc`, `record_id asc`
 - `sort_fields`: `evidence.title`, `evidence.lifecycle_state`, `evidence.requested_at`, `evidence.received_at`, `evidence.storage_ref`, `evidence.blob_hash`, `evidence.collector_party_text`, `evidence.source_party_text`, `evidence.upload_state`, `evidence.linked_record_count`, `evidence.edited_at`
 - `filter_fields`: `evidence.lifecycle_state`, `evidence.upload_state`, `evidence.requested_at`, `evidence.received_at`, `evidence.collector_party_text`, `evidence.source_party_text`, `evidence.storage_ref`, `evidence.blob_hash`
-- `synthetic_filter_predicates`: `evidence.related_record`
+- `synthetic_filter_predicates`: `evidence.related_record`, `evidence.full_text`, `evidence.record_id`
 - `evidence.related_record` is the filter-only related-record predicate of REQ-01-709, with `label='Related record'` and `filter_ops=['eq']`.
+- `evidence.full_text` is the filter-only text predicate of REQ-01-719, with `label='Text'`, over `evidence.title`.
+- `evidence.record_id` is the filter-only record-ID predicate of REQ-01-720, with `label='Record'`.
 - inline create: a blank zero-field create attempt MUST NOT commit. A create attempt that supplies no user-supplied non-empty writable evidence field MAY commit only when the same visible create flow successfully finalizes a blob attachment before first commit
 - minimum create signal: the first committed evidence row MUST include either at least one user-supplied non-empty writable evidence field after create-time normalization or one successfully finalized blob attachment from that same visible create flow
 - `evidence.collector_party_id` and `evidence.source_party_id` MAY be written through inspector or same-surface enrichment flows, but they MUST NOT by themselves satisfy the minimum create signal and MUST NOT clear preserved party text implicitly
@@ -7518,8 +7585,9 @@ Verified by: AC-100, AC-118, AC-124..AC-125, AC-128, AC-278..AC-280, AC-300..AC-
 - `default_sort`: `note.updated_at desc`, `record_id asc`
 - `sort_fields`: `note.title`, `note.body`, `note.linked_record_count`, `note.updated_at`, `note.created_by_user_id`
 - `filter_fields`: `note.tags`, `note.created_by_user_id`, `note.updated_at`
-- `synthetic_filter_predicates`: `note.full_text`
-- `note.full_text` is a filter-only synthetic predicate key declared by this view schema. It binds to the generic `full_text` operator contract in §3.3.4.1 over the union of the normalized `note.title` and `note.body` fields. It supports only `filter_ops=[full_text]`, is not a writable field, and need not be a visible column.
+- `synthetic_filter_predicates`: `note.full_text`, `note.record_id`
+- `note.full_text` is the filter-only text predicate of REQ-01-719, with `label='Full Text'`, over `note.title` and `note.body`. It is not a writable field and need not be a visible column.
+- `note.record_id` is the filter-only record-ID predicate of REQ-01-720, with `label='Record'`.
 - inline create: zero-field create is forbidden
 - minimum create signal: inline create from the sheet itself MUST commit only when at least one of `note.title` or `note.body` is non-empty after create-time normalization; whitespace-only text MUST be treated as absent
 - the server MUST fill `artifact_type='note'`, timestamps, and attribution on first commit
@@ -8316,6 +8384,9 @@ Verified by: AC-116..AC-118, AC-284, AC-300, AC-302..AC-303, AC-362, AC-395, AC-
 - `default_sort`: `finding.updated_at desc`, `record_id asc`
 - `sort_fields`: `finding.statement`, `finding.kind`, `finding.state`, `finding.owner_user_id`, `finding.confidence_score`, `finding.closed_at`, `finding.updated_at`, `finding.confidence_band`
 - `filter_fields`: `finding.kind`, `finding.state`, `finding.owner_user_id`, `finding.confidence_band`, `finding.closed_at`
+- `synthetic_filter_predicates`: `finding.full_text`, `finding.record_id`
+- `finding.full_text` is the filter-only text predicate of REQ-01-719, with `label='Text'`, over `finding.statement`.
+- `finding.record_id` is the filter-only record-ID predicate of REQ-01-720, with `label='Record'`.
 - `grouping_fields`: `finding.kind`, `finding.state`, `finding.owner_user_id`, `finding.confidence_band`
 - inline create: zero-field create is forbidden
 - minimum semantic create set: inline create from the sheet itself MUST commit only when `finding.statement` is non-empty after create-time normalization
@@ -8775,6 +8846,8 @@ This requirement exists to prevent drift in filtering, counts, inclusion rules, 
 
 **REQ-01-369**
 The **Snapshot and Reporting Extension Profile** is optional for base conformance. If implemented, it MUST satisfy all requirements in this section and the corresponding criteria in Core 04.
+
+Report compositions and their exports belong to this profile under Report Composition NLSpec 2.0.0 (REQ-01-479a). They are not releases. A composition export is not a rendered artifact of §§10.2 to 10.7: it binds no snapshot, export model, template, redaction profile, release tuple, release scope or approval.
 Profiles: snapshot_reporting
 Verified by: AC-030, AC-046
 
@@ -8823,7 +8896,7 @@ Verified by: AC-030..AC-032, AC-056..AC-058
 
 Render admission MUST resolve the exact `redaction_profile_id`, `redaction_profile_version`, authored policy bytes and independent authored-policy digest. Cancelable preparation MUST materialize and seal the snapshot-bound `redaction_profile_sha256` exactly once before redaction begins. That resolved profile digest MUST be recorded on the release record, the redaction manifest, each approval tuple, and the provenance used to compute `output_sha256`. A later change to profile bytes for the same id and version MUST NOT silently reuse an earlier approval or publication state.
 
-Release/preview Job admission MUST retain the exact authored policy bytes and
+Release Job admission MUST retain the exact authored policy bytes and
 digest before enqueue commits, with that digest also retained independently.
 Content-dependent materialization runs during cancelable worker preparation and
 seals the resulting model and materialized-policy digests as specified by
@@ -8912,10 +8985,8 @@ validation diagnostics and static template boilerplate use the four separate
 Reporting categories defined by REQ-RPT-041a. They do not replace the source
 classifications above. Source-derived values used in those categories MUST
 first pass this eligibility matrix, required support, partition filtering and
-redaction. Composition-authored text additionally requires Core 04's explicit
-permission and Reporting REQ-RPT-087f admission. The existence of a generated
-category never admits raw blob bytes, working material or unsupported curated
-narrative to external output.
+redaction. The existence of a generated category never admits raw blob bytes,
+working material or unsupported curated narrative to external output.
 Profiles: snapshot_reporting
 Verified by: AC-057, AC-059..AC-062, AC-071, AC-091, AC-113..AC-115, AC-333
 
@@ -9031,10 +9102,11 @@ it does not grant disclosure permission. Container `mask`, `truncate` and
 Profiles MUST be rejected before render admission when two rules at the same precedence match the same path or same `content_class`, unless a future owner spec defines an explicit tie-breaker.
 
 Core's adopted authored profile projection is
-`cartulary.redaction_profile.v3`. It explicitly binds lifecycle status,
+`cartulary.redaction_profile.v4`. It explicitly binds lifecycle status,
 allowed release scopes and superseded-record policy in addition to the rule and
-presentation policies. Retired time-bucket granularity and
-aggregate declassification members are rejected, including null or empty values.
+presentation policies. Retired time-bucket granularity, aggregate
+declassification and `allow_authored_presentation_text` members are rejected,
+including null or empty values.
 Reporting consumes the normalized Tables 13-A through 13-A3 view; mask and
 stub defaults are materialized as literals, and an explicit empty literal
 remains empty. `rule_order` is the positive one-based position in Core's
@@ -9043,15 +9115,17 @@ ordering ties in the normalized interface, but duplicate selectors at the
 same precedence remain invalid. Rule order never authorizes two competing
 rules for one path or content class. Built-in profiles
 `cartulary.redaction.internal`, `cartulary.redaction.tokenized_review`, and
-`cartulary.redaction.external` are at version `5`; their version `1`–`4` tuples
-and authored profile schemas v1/v2 are unsupported. The first two permit only
-internal draft/review; the external
+`cartulary.redaction.external` are at version `6`; their version `1`–`5` tuples
+and authored profile schemas v1 to v3 are unsupported for new admission. A
+release recorded before Reporting NLSpec REQ-RPT-039b keeps its version `5`
+profile bytes, which are checked only against their recorded digests. The
+first two permit only internal draft/review; the external
 profile permits only external release. External use requires
 `profile_status='adopted_current'`. Status and scopes MUST be explicit;
 neither is inferred from an arbitrary profile identifier or retained hash.
 
 The Core `internal_passthrough` materialization is the exact
-`cartulary.redaction.internal@5` profile, not a second selector or alias.
+`cartulary.redaction.internal@6` profile, not a second selector or alias.
 A new internal draft/review request may omit both profile ID and version;
 Core fills that pair before request normalization and retains the exact
 authored policy and independent digest with the authorized snapshot binding.
@@ -9172,6 +9246,8 @@ Generated presentations MUST NOT:
 - interpolate missing steps between observed events,
 - rewrite unreviewed working material into releasable claims,
 - present a reenactment as externally releasable observed operator activity unless the represented steps are themselves explicit evidence.
+
+This requirement governs content the server generates: what Reporting, its templates and its renderers derive, summarize, arrange, label or write from the export model. It does not limit what an analyst writes. It does not apply to the text, titles, notes, diagrams or marks of a report composition (Report Composition NLSpec 2.0.0), which are the analyst's own presentation content and may state what happened, in the deck and in its exports. Analyst-authored record content in a release remains governed by §10.3.
 Profiles: snapshot_reporting
 Verified by: AC-031, AC-061..AC-062
 
@@ -9478,10 +9554,10 @@ Capture and restore MUST NOT export, import, truncate or replace them, and
 disposable verification reset preserves them.
 
 The current object families are Evidence blobs, import source streams,
-Extension staged objects, Incident Bundle files, Reference Pack members, and
-Reporting render and preview members. An object present in the configured
-namespace but absent from every admitted inventory MUST be explicitly
-classified transient or MUST fail coverage; Recovery MUST NOT silently copy it.
+Extension staged objects, Incident Bundle files and Reference Pack members.
+An object present in the configured namespace but absent from every admitted
+inventory MUST be explicitly classified transient or MUST fail coverage;
+Recovery MUST NOT silently copy it.
 Profiles: base
 Verified by: AC-398, AC-399, AC-401, AC-440
 
@@ -13009,6 +13085,40 @@ Example blocked preview response:
 }
 ```
 
+**REQ-01-465a — Evidence image reader for deck exports**
+Evidence MUST provide one narrow reader port that application assembly
+supplies only to the Report Composition export Job,
+`snapshot_reporting.composition_export_v1`. The port is not a public route,
+handle, preview, or download, and no browser request reaches it. Its input is
+exactly one `incident_id` and one evidence `record_id`.
+
+At the time of each read, the port MUST apply to that record the same
+metadata, lifecycle, upload-state, quarantine, media-kind and size rules as
+preview-handle issuance under REQ-01-461, and MUST additionally require
+`preview_kind='image_inline'`. When they hold, it MUST read the complete file,
+compute the SHA-256 of the bytes read, and compare it with the blob's recorded
+SHA-256, the `sha256` that preview-handle issuance reports under REQ-01-460.
+Only when the two are equal MUST it return the bytes with that `size_bytes`
+and `sha256`; it returns the whole file or nothing. A record that does not
+exist, is deleted, or belongs to another incident MUST yield a not-found result
+that does not reveal the record's incident. Every other refusal MUST yield an
+unavailable result with the §3.3.6.2 `evidence_access_unavailable` reason code
+that preview-handle issuance would return for the record, `unsupported_preview`
+when its preview kind is not `image_inline`, or `blob_missing` when the blob
+has no recorded SHA-256 or the bytes read do not match it. The port does not
+decide the image type: Report Composition decides it from the bytes (Report
+Composition NLSpec 2.0.0 REQ-RC-123).
+
+A read MUST NOT change the evidence record, its linked blob, or its
+`row_version`, and MUST NOT write a custody event, revision, projection,
+handle, or idempotency record. The port authorizes no user: Report Composition
+checks the requester's current access before the read (Report Composition
+NLSpec 2.0.0 REQ-RC-131). Because only the export Job calls the port, making
+deck image pixels from evidence remains background evidence processing under
+REQ-01-452.
+Profiles: snapshot_reporting
+Verified by: AC-692
+
 
 ## 17. Extension route-family public contracts
 
@@ -13255,7 +13365,7 @@ Contract tables. The tables in §17 are the compact owner-local route-family con
 | --- | --- | --- | --- | --- | --- |
 | Import | `/api/v1/import-sessions`, `/api/v1/incidents/{incident_id}/committed-sources` | Yes | Yes for `POST /api/v1/import-sessions` | Discovery and apply use the common job resource | `import_session` workflow and immutable `committed_source` resources |
 | Network Flow Activity | `/api/v1/incidents/{incident_id}/network-flow` | Yes for mutating Network Flow routes; Core import apply uses Import idempotency | No; source upload remains owned by Import | Import apply uses the common job resource; queries are synchronous; saved-graph creation and explicit refresh use materialization jobs | `network_flow_table` resources |
-| Snapshot and Reporting | `/api/v1/incidents/{incident_id}/report-compositions`, `/api/v1/snapshots`, `/api/v1/releases`, `/api/v1/incidents/{incident_id}/retained-report-artifacts` | Yes for mutations | No | Snapshot create, release create, and report-composition preview use job or attempt identity as declared by the owner specs; release approve, publish, and invalidate are synchronous | `snapshot`, `release`, `report_composition`, and `report_composition_version` resources |
+| Snapshot and Reporting | `/api/v1/incidents/{incident_id}/report-compositions`, `/api/v1/snapshots`, `/api/v1/releases`, `/api/v1/incidents/{incident_id}/releases`, `/api/v1/incidents/{incident_id}/retained-report-artifacts` | Yes for mutations | No | Snapshot create, release create, and report-composition export use job or attempt identity as declared by the owner specs; release approve, publish, and invalidate are synchronous | `snapshot`, `release`, `report_composition`, and `report_composition_export` resources |
 | Reference Pack | `/api/v1/reference-packs` | Yes | Yes for `POST /api/v1/reference-packs/import` | Import, reverify, and refresh are background jobs; activate, disable, and remove complete synchronously | `reference_pack_version` resource |
 | Incident Portability | `/api/v1/incident-bundles` | Yes | Yes for `POST /api/v1/incident-bundles/import` | Export and import use the common job resource | `incident_bundle` export descriptor on export; imported `incident` on success |
 
@@ -14058,20 +14168,22 @@ Verified by: AC-265..AC-266, AC-323..AC-325, AC-664..AC-665
 ### 17.3 Snapshot and Reporting Extension Profile public contract
 
 **REQ-01-476**
-The Snapshot and Reporting Extension Profile MUST expose this minimum public route surface under `/api/v1/snapshots/*`, `/api/v1/releases/*`, `/api/v1/incidents/{incident_id}/retained-report-artifacts/*`, and `/api/v1/incidents/{incident_id}/report-compositions/*`:
+The Snapshot and Reporting Extension Profile MUST expose this minimum public route surface under `/api/v1/snapshots/*`, `/api/v1/releases/*`, `/api/v1/incidents/{incident_id}/releases`, `/api/v1/incidents/{incident_id}/retained-report-artifacts/*`, and `/api/v1/incidents/{incident_id}/report-compositions/*`:
 
 - `POST /api/v1/snapshots`,
 - `GET /api/v1/snapshots/{snapshot_id}`,
 - `POST /api/v1/releases`,
 - `GET /api/v1/releases/{release_id}`,
+- `GET /api/v1/incidents/{incident_id}/releases`,
+- `GET /api/v1/releases/{release_id}/content`,
 - `POST /api/v1/releases/{release_id}/approve`,
 - `POST /api/v1/releases/{release_id}/publish`,
 - `POST /api/v1/releases/{release_id}/invalidate`,
 - `GET /api/v1/incidents/{incident_id}/retained-report-artifacts`,
 - `GET /api/v1/incidents/{incident_id}/retained-report-artifacts/{artifact_id}/content`,
-- the report-composition route family adopted from `docs/report-composition-nlspec.md`.
+- the report-composition route family, including its export routes, owned by Report Composition NLSpec 2.0.0 §§6 and 11 under REQ-01-479a.
 Profiles: snapshot_reporting
-Verified by: AC-266, AC-267, AC-268
+Verified by: AC-266, AC-267, AC-268, AC-678, AC-679
 
 **Table 17.3-A. Snapshot and release route inventory**
 
@@ -14081,8 +14193,10 @@ Verified by: AC-266, AC-267, AC-268
 | `GET /api/v1/snapshots/{snapshot_id}` | Singleton read | `snapshot` resource | No | `snapshot_not_found`, `invalid_pagination_request` |
 | `GET /api/v1/incidents/{incident_id}/retained-report-artifacts` | Singleton incident-scoped read; editor, reviewer or admin | Reporting REQ-RPT-046pb catalog | No | `incident_not_found`, `authorization_denied`, `invalid_pagination_request` |
 | `GET /api/v1/incidents/{incident_id}/retained-report-artifacts/{artifact_id}/content` | Same incident authorization; exact retained locator | Streamed historical file with attachment disposition | No | `incident_not_found`, `authorization_denied`, `report_artifact_not_found`, `invalid_pagination_request` |
-| `POST /api/v1/releases` | JSON object with required `snapshot_id`, `client_txn_id`, `template_id`, `template_version`, `redaction_profile_id`, `redaction_profile_version`, and `output_kind`; optional `release_scope` defaulting to `internal_draft`; optional non-null `recipient_partition_refs[]`, `output_options`, `graph_projection_refs[]`, and all-or-none composition tuple fields | Common job resource; terminal success emits one `release` ref; failure after preparation persists a `render_failed` release; failure before preparation retains Job diagnostics without a release | Yes | `invalid_release_request`, `release_render_failed` |
+| `POST /api/v1/releases` | JSON object with required `snapshot_id`, `client_txn_id`, `template_id`, `template_version`, `redaction_profile_id`, `redaction_profile_version`, and `output_kind`; optional `release_scope` defaulting to `internal_draft`; optional non-null `recipient_partition_refs[]`, `output_options`, and `graph_projection_refs[]` | Common job resource; terminal success emits one `release` ref; failure after preparation persists a `render_failed` release; failure before preparation retains Job diagnostics without a release | Yes | `invalid_release_request`, `release_render_failed` |
 | `GET /api/v1/releases/{release_id}` | Singleton read | `release` resource | No | `release_not_found`, `invalid_pagination_request` |
+| `GET /api/v1/incidents/{incident_id}/releases` | Incident-scoped collection read; Core cursor pagination query only | Page of `release` resources, newest first (REQ-01-478a) | No | `incident_not_found`, `invalid_pagination_request`, `invalid_list_query` |
+| `GET /api/v1/releases/{release_id}/content` | Singleton read | Streamed rendered release file with attachment disposition (REQ-01-478b) | No | `release_not_found`, `release_state_conflict`, `invalid_pagination_request` |
 | `POST /api/v1/releases/{release_id}/approve` | JSON object with required `client_txn_id` and optional `reason` | `200 OK` with the post-commit `release` resource | No | `invalid_release_request`, `release_state_conflict`, `release_approval_rejected` |
 | `POST /api/v1/releases/{release_id}/publish` | JSON object with required `client_txn_id` and optional `reason` | `200 OK` with the post-commit `release` resource | No | `invalid_release_request`, `release_state_conflict` |
 | `POST /api/v1/releases/{release_id}/invalidate` | JSON object with required `client_txn_id` and optional `reason` | `200 OK` with the post-commit `release` resource | No | `invalid_release_request`, `release_state_conflict` |
@@ -14092,12 +14206,11 @@ Verified by: AC-266, AC-267, AC-268
 | Resource | Required members or properties |
 | --- | --- |
 | `snapshot` | `snapshot_id`, `incident_id`, `created_by_user_id`, `created_at`, `snapshot_at`, `source_change_set_high_watermark`, `derivation_version`, `source_capture_sha256` |
-| `release` | `release_id`, `incident_id`, `snapshot_id`, `snapshot_at`, `source_change_set_high_watermark`, `derivation_version`, `export_model_sha256`, `template_id`, `template_version`, `redaction_profile_id`, `redaction_profile_version`, `redaction_profile_sha256`, `output_kind`, `output_options`, `output_media_type`, `release_scope`, `recipient_partition_refs`, `graph_projection_refs`, `composition_id`, `composition_version`, `composition_sha256`, `render_admitted_at`, `output_sha256`, `redaction_manifest_sha256`, `release_state`, `render_failed_reason_code`, `created_by_user_id`, `created_at`, `approved_at`, `invalidated_at`, `published_at`, `invalidation_reason` |
+| `release` | `release_id`, `incident_id`, `snapshot_id`, `snapshot_at`, `source_change_set_high_watermark`, `derivation_version`, `export_model_sha256`, `template_id`, `template_version`, `redaction_profile_id`, `redaction_profile_version`, `redaction_profile_sha256`, `output_kind`, `output_options`, `output_media_type`, `release_scope`, `recipient_partition_refs`, `graph_projection_refs`, `render_admitted_at`, `output_sha256`, `redaction_manifest_sha256`, `release_state`, `render_failed_reason_code`, `created_by_user_id`, `created_at`, `approved_at`, `invalidated_at`, `published_at`, `invalidation_reason` |
 | `release_scope` omission rule | Omitted `release_scope` resolves to `internal_draft`; explicit `null` is invalid; omission and explicit `internal_draft` compare equal for idempotency |
 | `recipient_partition_refs[]` rule | Omission resolves to `[]`; explicit `null` is invalid; order is non-semantic; duplicates coalesce; canonical form sorts exact tokens ascending; non-empty values are valid only for `release_scope='external_release'` |
 | `output_options` rule | Omission resolves to the Reporting §7.5 default object; explicit `null` is invalid; materialized defaults participate in idempotency and release tuple hashing |
 | `graph_projection_refs[]` rule | Omission resolves to `[]`; explicit `null` is invalid; order is canonical by `graph_view_id`; duplicate `graph_view_id` values are invalid |
-| Composition tuple rule | `composition_id`, `composition_version`, and `composition_sha256` are omitted-or-null together for no composition and non-null together for one immutable composition version; partial nullability, `latest`, and digest mismatch are invalid |
 | `render_admitted_at` rule | Server-assigned exactly once at durable render admission; this timestamp is the only Reporting-generated timestamp allowed to participate in release-byte hashes |
 | `output_sha256` rule | For Reporting multi-file bundles, equals the canonical bundle-manifest SHA-256 rather than a single rendered-file hash; the exact current manifest schema and hash preimage are owned by the adopted Reporting NLSpec §22 |
 | `release_state` vocabulary | Exactly `pending_approval`, `approved`, `invalidated`, `published`, and `render_failed`; worker-phase tokens are forbidden |
@@ -14121,7 +14234,7 @@ Durable release-resource schemas MUST encode `release_scope` as the same closed 
 | Release-create render failure | `error_summary.code='release_render_failed'`, durable `release_state='render_failed'`, non-null `render_failed_reason_code`, nullable output and manifest fields, and no approval or publication eligibility |
 | Invalid release request registry | `invalid_release_request` for malformed create or action bodies |
 | Release render failure registry | `release_render_failed` with stable reason codes for invalid redaction profiles, post-redaction validation failure, template failures, manifest encoding failures, undeclared template bindings, and missing required fields |
-| Release state conflict registry | `release_state_conflict` with stable reason codes for approval-required, already-approved, already-published, already-invalidated, render-failed, and invalid-state cases |
+| Release state conflict registry | `release_state_conflict` with stable reason codes for approval-required, already-approved, already-published, already-invalidated, render-failed, no-rendered-file, and invalid-state cases |
 | Release approval rejection registry | `release_approval_rejected` with stable reason codes for actors lacking approval role or approvals supplied through the wrong approval role |
 
 
@@ -14145,9 +14258,9 @@ For `snapshot resource` serialization:
 - `source_change_set_high_watermark` MUST always serialize as the resolved committed boundary token, even when `POST /api/v1/snapshots` omitted it;
 - the `snapshot resource` MUST NOT include `template_id`, `template_version`, `redaction_profile_id`, `redaction_profile_version`, `release_state`, approval data, redaction manifests, or rendered-output bytes.
 
-`POST /api/v1/snapshots` MUST accept a JSON object with required `incident_id` and required `client_txn_id`. It MAY include optional `source_change_set_high_watermark`. For this member, omission means the committed incident head selected in the worker's consistent capture transaction, explicit JSON `null` is invalid, and any supplied value MUST be one exact committed source-boundary token for the addressed incident. The exact `cartulary.source_boundary.v1` object, selection, byte serialization, and digest rules are owned solely by Core 02 REQ-02-143b and MUST be used without a second local definition. Older incident-version-only tokens are not part of the current vocabulary and MUST NOT be accepted or translated. Omission and an explicit source-boundary token are distinct requests for idempotency: omission requests a new consistent capture, while an explicit token requires that exact boundary. Once a complete capture is retained, execution and replay MUST reuse its exact boundary object, source facts and capture timestamp. Before a capture commits, recovery MAY restart capture for an omitted boundary; it MUST NOT fabricate a historical capture time or publish partial materialization. A supplied boundary that is stale at route admission returns `409 snapshot_source_boundary_conflict`; if it changes before worker capture, the admitted Job fails with that same error code and no snapshot. Request admission MUST persist the Job, exact request and Reference Pack pin before source materialization. The source boundary, incident metadata and all owner contributions MUST be read from one repeatable-read transaction. `snapshot_at` is that transaction's timestamp, distinct from Job submission time. No Jobs transition lock may remain held during incident-sized capture or model construction. Cancellation and execution fencing MUST prevent publication of interrupted work. `snapshot_reporting.snapshot_create_v2` and `snapshot_reporting.snapshot_create_v3` are retired Job kinds; only `snapshot_reporting.snapshot_create_v4` carries these semantics. `POST /api/v1/releases` MUST accept a JSON object with required `snapshot_id`, required `template_id`, required `template_version`, required `output_kind`, and required `client_txn_id`. The `redaction_profile_id` and `redaction_profile_version` pair is required for `external_release`. For `internal_draft` and `internal_review`, omitting both selects the exact current `internal_passthrough` identity and built-in version from Reporting; supplying only one member or explicit null is invalid. The normalized pair participates in request identity. This default does not permit implicit latest-version lookup. It MAY include optional `release_scope` and optional `recipient_partition_refs[]`. For `release_scope`, omission means `internal_draft`, explicit JSON `null` is invalid, the allowed current-profile values are exactly `internal_draft`, `internal_review`, and `external_release`, and omission and explicit `internal_draft` MUST compare equal for idempotency and replay. For `recipient_partition_refs[]`, omission means `[]`, explicit JSON `null` is invalid, order is non-semantic, duplicates coalesce, and the canonical form sorts exact tokens ascending. Non-empty `recipient_partition_refs[]` are valid only with `release_scope='external_release'`; internal scopes MUST reject them with `invalid_release_request` and `reason_code='recipient_partitions_not_allowed'`. The durable `release resource` MUST always serialize the resolved closed-vocabulary `output_kind`, resolved closed-vocabulary `release_scope`, and canonical `recipient_partition_refs[]`. Both routes MUST run as background jobs. Release admission MUST retain the exact recipe and immutable dependencies defined by Reporting §5 without source expansion. Content-dependent recipient membership and materialized-policy checks run during cancelable preparation. The recipe and independently sealed preparation govern release/preview v4 Jobs; retired v2/v3 full-model Jobs are not translated. A failure before preparation cannot create a release with fabricated model or profile digests. Candidate validation runs before the final Jobs transition lock; publication rechecks its retained bindings and execution fence. The release-create route MUST fail closed if the request omits the template version or a required redaction-profile version, attempts implicit latest-version resolution, or supplies a `release_scope`, output selector, redaction-profile selector, template selector, or recipient-partition shape outside the closed current-profile vocabulary. After successful authentication and structural request-body validation sufficient to identify `snapshot_id`, `POST /api/v1/releases` MUST resolve snapshot visibility before validating template, redaction-profile, output-kind, release-scope, or recipient-partition semantics. A caller who lacks visibility to the addressed snapshot MUST receive `snapshot_not_found`, not an incident-level error or a selector-validation error.
+`POST /api/v1/snapshots` MUST accept a JSON object with required `incident_id` and required `client_txn_id`. It MAY include optional `source_change_set_high_watermark`. For this member, omission means the committed incident head selected in the worker's consistent capture transaction, explicit JSON `null` is invalid, and any supplied value MUST be one exact committed source-boundary token for the addressed incident. The exact `cartulary.source_boundary.v1` object, selection, byte serialization, and digest rules are owned solely by Core 02 REQ-02-143b and MUST be used without a second local definition. Older incident-version-only tokens are not part of the current vocabulary and MUST NOT be accepted or translated. Omission and an explicit source-boundary token are distinct requests for idempotency: omission requests a new consistent capture, while an explicit token requires that exact boundary. Once a complete capture is retained, execution and replay MUST reuse its exact boundary object, source facts and capture timestamp. Before a capture commits, recovery MAY restart capture for an omitted boundary; it MUST NOT fabricate a historical capture time or publish partial materialization. A supplied boundary that is stale at route admission returns `409 snapshot_source_boundary_conflict`; if it changes before worker capture, the admitted Job fails with that same error code and no snapshot. Request admission MUST persist the Job, exact request and Reference Pack pin before source materialization. The source boundary, incident metadata and all owner contributions MUST be read from one repeatable-read transaction. `snapshot_at` is that transaction's timestamp, distinct from Job submission time. No Jobs transition lock may remain held during incident-sized capture or model construction. Cancellation and execution fencing MUST prevent publication of interrupted work. `snapshot_reporting.snapshot_create_v2` and `snapshot_reporting.snapshot_create_v3` are retired Job kinds; only `snapshot_reporting.snapshot_create_v4` carries these semantics. `POST /api/v1/releases` MUST accept a JSON object with required `snapshot_id`, required `template_id`, required `template_version`, required `output_kind`, and required `client_txn_id`. The `redaction_profile_id` and `redaction_profile_version` pair is required for `external_release`. For `internal_draft` and `internal_review`, omitting both selects the exact current `internal_passthrough` identity and built-in version from Reporting; supplying only one member or explicit null is invalid. The normalized pair participates in request identity. This default does not permit implicit latest-version lookup. It MAY include optional `release_scope` and optional `recipient_partition_refs[]`. For `release_scope`, omission means `internal_draft`, explicit JSON `null` is invalid, the allowed current-profile values are exactly `internal_draft`, `internal_review`, and `external_release`, and omission and explicit `internal_draft` MUST compare equal for idempotency and replay. For `recipient_partition_refs[]`, omission means `[]`, explicit JSON `null` is invalid, order is non-semantic, duplicates coalesce, and the canonical form sorts exact tokens ascending. Non-empty `recipient_partition_refs[]` are valid only with `release_scope='external_release'`; internal scopes MUST reject them with `invalid_release_request` and `reason_code='recipient_partitions_not_allowed'`. The durable `release resource` MUST always serialize the resolved closed-vocabulary `output_kind`, resolved closed-vocabulary `release_scope`, and canonical `recipient_partition_refs[]`. Both routes MUST run as background jobs. Release admission MUST retain the exact recipe and immutable dependencies defined by Reporting §5 without source expansion. Content-dependent recipient membership and materialized-policy checks run during cancelable preparation. The recipe and independently sealed preparation govern release v4 Jobs; retired v2/v3 full-model Jobs are not translated. A failure before preparation cannot create a release with fabricated model or profile digests. Candidate validation runs before the final Jobs transition lock; publication rechecks its retained bindings and execution fence. The release-create route MUST fail closed if the request omits the template version or a required redaction-profile version, attempts implicit latest-version resolution, or supplies a `release_scope`, output selector, redaction-profile selector, template selector, or recipient-partition shape outside the closed current-profile vocabulary. After successful authentication and structural request-body validation sufficient to identify `snapshot_id`, `POST /api/v1/releases` MUST resolve snapshot visibility before validating template, redaction-profile, output-kind, release-scope, or recipient-partition semantics. A caller who lacks visibility to the addressed snapshot MUST receive `snapshot_not_found`, not an incident-level error or a selector-validation error.
 
-`POST /api/v1/releases` MAY also include optional `output_options`, optional `graph_projection_refs[]`, and optional composition tuple members `composition_id`, `composition_version`, and `composition_sha256`. For `output_options`, omission means the Reporting §7.5 default object, explicit JSON `null` is invalid, and the materialized object participates in idempotency comparison and release tuple hashing. For `graph_projection_refs[]`, omission means `[]`, explicit JSON `null` is invalid, duplicate `graph_view_id` values are invalid, and the canonical form sorts by exact `graph_view_id`. For composition tuple members, omission and explicit JSON `null` are equivalent only when all three members are absent or null. Supplying any one non-null composition member requires all three members to be non-null; `composition_version='latest'` is invalid; `composition_sha256` MUST be the digest byte form for `cartulary.report_composition.v1` declared by `docs/report-composition-nlspec.md`; and Core MUST freeze the referenced composition version at release binding. A partial composition tuple fails with `invalid_release_request` and `reason_code='composition_tuple_incomplete'`. A digest mismatch found before render admission fails with `invalid_release_request`; a mismatch found after render admission fails the durable render with `release_render_failed`. At durable render admission, Core MUST assign `render_admitted_at` exactly once, persist it in the independently bound render admission, and pass it unchanged to Reporting. A subsequently published release record MUST copy that same instant; an unprepared failed attempt MUST NOT create a release record with invented model or profile facts.
+`POST /api/v1/releases` MAY also include optional `output_options` and optional `graph_projection_refs[]`. For `output_options`, omission means the Reporting §7.5 default object, explicit JSON `null` is invalid, and the materialized object participates in idempotency comparison and release tuple hashing. For `graph_projection_refs[]`, omission means `[]`, explicit JSON `null` is invalid, duplicate `graph_view_id` values are invalid, and the canonical form sorts by exact `graph_view_id`. At durable render admission, Core MUST assign `render_admitted_at` exactly once, persist it in the independently bound render admission, and pass it unchanged to Reporting. A subsequently published release record MUST copy that same instant; an unprepared failed attempt MUST NOT create a release record with invented model or profile facts.
 
 For terminal common-job summaries produced by this family:
 
@@ -14157,8 +14270,8 @@ For terminal common-job summaries produced by this family:
 
 Current execution authority and authority-denial outcomes MUST follow Reporting
 REQ-RPT-130 before input processing and in the final success transaction.
-Snapshot authority denial uses `authorization_denied`; release and preview
-denial use `release_render_failed` and `initiating_actor_unavailable`.
+Snapshot authority denial uses `authorization_denied`; release denial uses
+`release_render_failed` and `initiating_actor_unavailable`.
 Profiles: snapshot_reporting
 Verified by: AC-266, AC-267
 
@@ -14185,9 +14298,6 @@ The `release resource` MUST expose exactly:
 - `release_scope`,
 - `recipient_partition_refs`,
 - `graph_projection_refs`,
-- `composition_id`,
-- `composition_version`,
-- `composition_sha256`,
 - `render_admitted_at`,
 - `output_sha256`,
 - `redaction_manifest_sha256`,
@@ -14207,7 +14317,6 @@ For `release resource` serialization:
 - every member above is required; members not explicitly nullable in this serialization rule are non-null in the current profile;
 - `output_options` MUST serialize as the materialized Reporting render options object;
 - `graph_projection_refs` MUST always serialize as an array sorted by exact `graph_view_id`, including `[]` when omitted at create time;
-- `composition_id`, `composition_version`, and `composition_sha256` MUST serialize as JSON `null` together when no composition is bound and non-null together when a composition version is bound;
 - `render_admitted_at` MUST serialize as the server-assigned durable render-admission timestamp and MUST NOT be recomputed on retry or read;
 - `output_kind` and `release_scope` MUST serialize only current-profile closed-vocabulary values;
 - `recipient_partition_refs` MUST always serialize as an array, including `[]` when no recipient partition is selected;
@@ -14218,13 +14327,84 @@ For `release resource` serialization:
 Profiles: snapshot_reporting
 Verified by: AC-268, AC-305, AC-306
 
+**REQ-01-478a**
+`GET /api/v1/incidents/{incident_id}/releases` MUST return a Core cursor page
+of `release resource` objects serialized exactly as REQ-01-478 defines them,
+one for each release of the route incident in every `release_state`. The
+logical collection is ordered by `created_at` descending, then by `release_id`
+descending in exact code point order of its canonical text, before
+pagination. The route has no filter. Omitted pagination members use the Core
+default limit.
+
+A caller may list the releases of an incident exactly when that caller may
+read each of them through `GET /api/v1/releases/{release_id}`: current
+incident membership in any role. The `deployment_admin` capability alone
+grants nothing. An unknown incident, or one the caller cannot see, returns
+`incident_not_found`. The incident is named by the route path, so this error
+does not disclose a hidden reporting resource under REQ-01-479.
+Profiles: snapshot_reporting
+Verified by: AC-678
+
+**REQ-01-721**
+For committed-source content and, under `snapshot_reporting`, release files,
+retained artifacts and deck PDFs, the server MUST authorize the caller and
+select the immutable file identity, length and SHA-256 in one consistent
+read transaction. It MUST end that transaction before writing any response
+bytes. It MUST read each chunk in an independent bounded statement against
+that identity, releasing database resources before waiting for the client.
+It MUST verify chunk order, exact length, end of stream and SHA-256
+incrementally and withhold the final piece until verification succeeds.
+Every write MUST have a bounded deadline. Missing, corrupt or extra bytes,
+a read failure or a stalled write MUST abort delivery and release resources.
+A download MUST use the route's media type and file name, exact
+`Content-Length`, attachment disposition, `Cache-Control: no-store`,
+`X-Content-Type-Options: nosniff` and
+`Content-Security-Policy: sandbox; default-src 'none'`.
+Profiles: import, snapshot_reporting
+Verified by: AC-699..AC-700
+
+**REQ-01-478b**
+`GET /api/v1/releases/{release_id}/content` MUST return the bytes of the
+release's rendered file (Reporting REQ-RPT-107b): for `output_kind='slidev'`
+the `rendered_pdf` member `deck.pdf`; for `output_kind='mermaid'` the
+`rendered_svg` member of the primary diagram, whose path is the bundle
+manifest's `primary_path` with its final `.mmd` replaced by `.svg`. It is a singleton read: pagination members fail with `invalid_pagination_request` and `reason_code='pagination_not_supported'`, as on `GET /api/v1/releases/{release_id}`.
+
+A caller who cannot read the release through `GET /api/v1/releases/{release_id}`
+receives `release_not_found`. A release whose `release_state` is
+`render_failed` has no file and fails with `409`, `release_state_conflict` and
+`reason_code='render_failed'`. An `invalidated` release fails with `409`,
+`release_state_conflict` and `reason_code='already_invalidated'`. A release
+whose output options left out its rendered file (`source_only`, `pdf=false`
+for `slidev`, or `svg=false` for `mermaid`) fails with `409`,
+`release_state_conflict` and `reason_code='no_rendered_file'`. Releases in
+`pending_approval`, `approved` and `published` are served, so reviewers can
+read what they approve.
+
+A successful response is `200` with `Content-Type` equal to the file item's
+`media_type`, `Content-Length` equal to its `byte_size`,
+`Content-Disposition: attachment` with the file name `release-` followed by
+the canonical `release_id` and the extension for that media type,
+`X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, and
+`Content-Security-Policy: sandbox; default-src 'none'`. The body is never
+wrapped in the success envelope.
+
+The server streams the file in bounded pieces and never holds a whole file
+in memory. It checks the byte count and the file item's `sha256` while
+streaming. A mismatch, or a read that cannot finish, aborts the response
+before its last byte, so a client never receives a complete substitute.
+Authorization and file selection share one read transaction.
+The release download MUST follow REQ-01-721.
+Profiles: snapshot_reporting
+Verified by: AC-679, AC-700
+
 **REQ-01-479**
-The snapshot and release route family MUST use only `invalid_snapshot_request`, `snapshot_not_found`, `snapshot_source_boundary_conflict`, `invalid_release_request`, `release_not_found`, `release_state_conflict`, `release_approval_rejected`, and `release_render_failed`. Snapshot member visibility failures MUST use `snapshot_not_found`; release member and action visibility failures MUST use `release_not_found`; neither family may expose incident-level not-found errors for hidden reporting resources. `invalid_release_request` applies to malformed release-create requests, unsupported selectors, invalid recipient partition shape or scope, and malformed approve, publish, or invalidate action bodies. `release_render_failed` MUST apply only after request-shape and selector validation admitted a durable render job; it MUST fail closed before approval or publication and MUST use only reason codes declared in the error registry. `release_state_conflict` MUST distinguish approval-required, already-approved, already-published, already-invalidated, render-failed, and invalid-state cases. `release_approval_rejected` is reserved for actor-role or approval-role failures while the durable release state still permits an approval attempt. Terminal-state failures MUST use `release_state_conflict`.
+The snapshot and release route family MUST use only `invalid_snapshot_request`, `snapshot_not_found`, `snapshot_source_boundary_conflict`, `invalid_release_request`, `release_not_found`, `release_state_conflict`, `release_approval_rejected` and `release_render_failed`, with the common `invalid_pagination_request` and `invalid_list_query` of its reads and the release list's `incident_not_found`. Snapshot member visibility failures MUST use `snapshot_not_found`; release member and action visibility failures MUST use `release_not_found`; neither family may expose incident-level not-found errors for hidden reporting resources. `invalid_release_request` applies to malformed release-create requests, unsupported selectors, invalid recipient partition shape or scope, and malformed approve, publish, or invalidate action bodies. `release_render_failed` MUST apply only after request-shape and selector validation admitted a durable render job; it MUST fail closed before approval or publication and MUST use only reason codes declared in the error registry. `release_state_conflict` MUST distinguish approval-required, already-approved, already-published, already-invalidated, render-failed, no-rendered-file, and invalid-state cases. `release_approval_rejected` is reserved for actor-role or approval-role failures while the durable release state still permits an approval attempt. Terminal-state failures MUST use `release_state_conflict`. Content reads of a `render_failed` or `invalidated` release also use `release_state_conflict` (REQ-01-478b). The incident-scoped release list returns `incident_not_found` for an incident the caller cannot see.
 Profiles: snapshot_reporting
 Verified by: AC-269, AC-307
 
 **REQ-01-479a**
-When `docs/report-composition-nlspec.md` is adopted, Core 01 MUST reserve `/api/v1/incidents/{incident_id}/report-compositions` as part of the Snapshot and Reporting Extension Profile and MUST use the Report Composition NLSpec as the owner for composition authoring route inventory, request bodies, response bodies, validation codes, immutable version freeze behavior, preview-source digest behavior, and release-bound deletion constraints. Core 01 owns only the public route-envelope, common idempotency substrate, incident path scoping, reserved-family discovery, and the fact that a release tuple binds an immutable composition version by `composition_id`, `composition_version`, and `composition_sha256`. If the Report Composition NLSpec is not adopted, all report-composition route-family requests MUST fail as unavailable for the claimed profile rather than accepting implementation-local composition bytes.
+Report Composition NLSpec 2.0.0 (`docs/report-composition-nlspec.md`) owns, within the Snapshot and Reporting Extension Profile, the report-composition route family `/api/v1/incidents/{incident_id}/report-compositions`, including its export routes (§§6, 10 and 11): route inventory, roles, request and response bodies, the deck document, validation codes, how image blocks show and export evidence images, the export Job with its `composition_exported` success summary, the `reason_code` values of `composition_export_failed`, and export retention. Core 01 owns only the public route envelope, the common idempotency substrate and Job resource, incident path scoping, reserved-family discovery (REQ-01-544), the `composition_export_failed` error code (§3.3.6.1) and the `composition_export` resource-reference kind (§3.3.9.1) for this family. If Report Composition NLSpec 2.0.0 is not adopted, every request to the family MUST fail as unavailable for the claimed profile rather than accepting implementation-local composition bytes.
 Profiles: snapshot_reporting
 Verified by: profile gate
 
@@ -14628,8 +14808,9 @@ Unless a bound contract below explicitly says otherwise:
 - diacritics remain significant under that substrate,
 - the same substrate, with Unicode NFC as the normalization, defines the label sort key for unordered collection items (REQ-01-067),
 - no compatibility folding, transliteration, punctuation stripping, tokenization, or extra whitespace collapse occurs beyond the bound field contract when that substrate is used.
+The fold MUST use Unicode default full case folding (common and full mappings, excluding Turkic tailoring). Comparison MUST be lexicographic by Unicode scalar value. This does not alter identity under REQ-01-504.
 Profiles: base
-Verified by: AC-015, AC-068, AC-085..AC-086, AC-112, AC-118, AC-152, AC-175..AC-176, AC-181..AC-182, AC-184..AC-186, AC-194, AC-196, AC-200, AC-202, AC-216, AC-221, AC-225, AC-300..AC-303, AC-315..AC-319, AC-603
+Verified by: AC-015, AC-068, AC-085..AC-086, AC-112, AC-118, AC-152, AC-175..AC-176, AC-181..AC-182, AC-184..AC-186, AC-194, AC-196, AC-200, AC-202, AC-216, AC-221, AC-225, AC-300..AC-303, AC-315..AC-319, AC-603, AC-696
 
 **REQ-01-489**
 `display_name_line_v1` is the required single-line display-name contract.
@@ -15178,7 +15359,9 @@ kind `network_flow_activity.graph_view_worker_v1`, progress unit, terminal
 success code and maximum-one-worker assignment under NF-REQ-170c. These facts
 belong to the Network Flow owner fragment, not the Core job fragment. Common
 Jobs owns execution mechanics for both families. Snapshot/Reporting owns its
-job and worker facts in the adopted Reporting NLSpec.
+job and worker facts in the adopted Reporting NLSpec, except the
+report-composition export Job `snapshot_reporting.composition_export_v1`,
+whose job and worker facts Report Composition NLSpec 2.0.0 §11 owns.
 
 Profiles: base, import, incident_portability, reference_pack, snapshot_reporting
 Verified by: EXT-AC-051..EXT-AC-053, EXT-AC-080, EXT-AC-088, EXT-AC-115, EXT-AC-158
@@ -15299,8 +15482,9 @@ reconciliation completes it. This retention covers only Incident
 Bundles-owned state: it deletes no Jobs row, and an imported incident is not
 job state. It is the cross-owner retention contract that the Jobs compaction
 paragraph requires for physical deletion keyed by a job.
+The committed-source content download MUST follow REQ-01-721.
 Profiles: import, incident_portability
-Verified by: AC-506, AC-653, AC-655, AC-656, AC-674
+Verified by: AC-506, AC-653, AC-655, AC-656, AC-674, AC-699
 
 **REQ-01-686**
 Bundle version 8 exports ZIP and accepts ZIP, TAR and TAR.GZ with the

@@ -62,7 +62,22 @@
     "finding.confidence_band",
     "finding.closed_at"
   ],
-  "synthetic_filter_predicates": [],
+  "synthetic_filter_predicates": [
+    {
+      "field_key": "finding.full_text",
+      "label": "Text",
+      "filter_ops": [
+        "full_text"
+      ]
+    },
+    {
+      "field_key": "finding.record_id",
+      "label": "Record",
+      "filter_ops": [
+        "eq"
+      ]
+    }
+  ],
   "grouping_fields": [
     "finding.kind",
     "finding.state",
@@ -109,8 +124,7 @@
       "sortable": true,
       "header_sort_field_key": null,
       "filter_ops": [
-        "eq",
-        "prefix"
+        "eq"
       ],
       "groupable": true,
       "read_kind": "enum",
@@ -137,8 +151,7 @@
       "sortable": true,
       "header_sort_field_key": null,
       "filter_ops": [
-        "eq",
-        "prefix"
+        "eq"
       ],
       "groupable": true,
       "read_kind": "enum",
@@ -301,8 +314,7 @@
       "sortable": true,
       "header_sort_field_key": null,
       "filter_ops": [
-        "eq",
-        "prefix"
+        "eq"
       ],
       "groupable": true,
       "read_kind": "enum",

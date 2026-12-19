@@ -5,11 +5,8 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
-	"mime"
 	"net/http"
 	"path"
-	"strconv"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
@@ -55,23 +52,23 @@ func retainedArtifactResource(incident uuid.UUID, member incidentportability.Mem
 	return result, nil
 }
 
-// All reads are bound to the same authorization and immutable member snapshot.
-func (s *ApplicationService) beginRetainedArtifactRead(ctx context.Context, incident, actor uuid.UUID) (pgx.Tx, *retainedArtifactMembers, *httpapi.APIError) {
+// Authorization and the immutable file inventory share a snapshot. Only
+// sealed metadata leaves it. No transaction escapes to the HTTP writer.
+func (s *ApplicationService) admitRetainedArtifacts(ctx context.Context, incident, actor uuid.UUID) ([]incidentportability.Member, *httpapi.APIError) {
 	tx, err := s.store.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
-		return nil, nil, internalAPIError(err)
+		return nil, internalAPIError(err)
 	}
+	defer rollbackSnapshotTx(tx)
 	grant, err := s.incidentAccess.CheckReadTx(ctx, tx, incident, actor, admission.Requirement{AllowedRoles: admission.RolesEditorReviewerAdmin, Lifecycle: admission.LifecycleAny})
 	if _, apiErr := reportingAdmissionResult(grant, err, "editor|reviewer|admin"); apiErr != nil {
-		rollbackSnapshotTx(tx)
-		return nil, nil, apiErr
+		return nil, apiErr
 	}
 	members, err := loadImportedArtifactMembers(ctx, tx, incident)
 	if err != nil {
-		rollbackSnapshotTx(tx)
-		return nil, nil, internalAPIError(err)
+		return nil, internalAPIError(err)
 	}
-	return tx, members, nil
+	return members.Members(), nil
 }
 
 func (s *Service) handleRetainedReportArtifacts(w http.ResponseWriter, r *http.Request) {
@@ -101,12 +98,11 @@ func (s *Service) serveRetainedReportArtifacts(w http.ResponseWriter, r *http.Re
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	tx, members, apiErr := s.app.beginRetainedArtifactRead(r.Context(), incident, principal.User.ID)
+	members, apiErr := s.app.admitRetainedArtifacts(r.Context(), incident, principal.User.ID)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	defer rollbackSnapshotTx(tx)
 	// REQ-01-707 step 5: the singleton-read query check is route handling,
 	// after the incident's visibility and role gate.
 	if apiErr := httpapi.ValidateSingletonReadQuery(r.URL.Query()); apiErr != nil {
@@ -114,7 +110,7 @@ func (s *Service) serveRetainedReportArtifacts(w http.ResponseWriter, r *http.Re
 		return
 	}
 	artifacts := []retainedReportArtifact{}
-	for _, member := range members.Members() {
+	for _, member := range members {
 		resource, err := retainedArtifactResource(incident, member)
 		if err != nil {
 			writeAPIError(w, r, internalAPIError(err))
@@ -127,32 +123,16 @@ func (s *Service) serveRetainedReportArtifacts(w http.ResponseWriter, r *http.Re
 		if resource.ID != requested {
 			continue
 		}
-		reader, err := incidentportability.OpenVerifiedMember(r.Context(), members, member)
-		if err != nil {
-			writeAPIError(w, r, internalAPIError(err))
-			return
-		}
-		defer reader.Close()
 		if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
 			writeAPIError(w, r, internalAPIError(err))
 			return
 		}
-		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": resource.Filename}))
-		w.Header().Set("Content-Length", strconv.FormatInt(member.ByteSize, 10))
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if _, err := io.CopyBuffer(w, reader, make([]byte, 32<<10)); err != nil {
-			panic(http.ErrAbortHandler)
-		}
+		reader := openRetainedArtifact(r.Context(), s.app.store.pool, incident, member)
+		httpapi.WriteAttachment(w, httpapi.Attachment{MediaType: "application/octet-stream", Filename: resource.Filename, Size: member.ByteSize, Body: reader})
 		return
 	}
 	if requested != "" {
 		writeAPIError(w, r, httpapi.NotFound("report_artifact_not_found"))
-		return
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
 	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {

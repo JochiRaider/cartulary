@@ -1,3 +1,4 @@
+import { blankTagLabel } from "../../models/workbookAuthoringValues";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { WorkbookBatchOperationOwner } from "../../runtime/WorkbookBatchOperationOwner";
 import type { TimelineBulkTagCommandPort } from "../ports/TimelineBulkTagCommandPort";
@@ -12,7 +13,7 @@ export function createTimelineBulkTagCommandAdapter(
     getSnapshot: owner.getSnapshot,
     assignTag(input, admission) {
       const [first, ...rest] = input.targets;
-      if (!first || !input.tagName.trim())
+      if (!first || blankTagLabel(input.tagName))
         return {
           kind: "rejected",
           message: "Select records and enter a tag. Nothing was sent.",

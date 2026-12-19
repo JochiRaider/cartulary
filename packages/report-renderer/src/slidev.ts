@@ -1,32 +1,28 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { createServer as createHTTPServer } from "node:http";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  createDataUtils,
-  createServer,
-  resolveOptions,
-  type ViteSlidevPlugin,
-} from "@slidev/cli";
+import { createDataUtils, resolveOptions } from "@slidev/cli";
 import MarkdownIt from "markdown-it";
 import type { Browser } from "playwright-chromium";
 
+import { releaseMermaidProfile } from "../../slide-kit/src/mermaid-profile.ts";
 import {
   type BrowserEndpoint,
   installBrowserPolicy,
 } from "./browser-policy.ts";
 import { RenderFailure } from "./failure.ts";
 import { renderLiteralText } from "./literal-text.ts";
-import { mermaidFailureAttribute, mermaidProfile } from "./mermaid-profile.ts";
 import { normalizeRenderedPDF, type PDFBinding } from "./pdf.ts";
+import { openSlidevHost, type SlidevHost } from "./slidev-host.ts";
 import {
   type StageAsset,
   stageAssetURL,
   validateStageAssets,
 } from "./stage-assets.ts";
 import { themeStyleHTML } from "./theme-style.ts";
+
+const mermaidFailureAttribute = "data-cartulary-mermaid-failed";
 
 export interface SlidevPDFInput extends PDFBinding {
   source: string;
@@ -56,7 +52,7 @@ export async function renderSlidevPDF(
     path.join(setup, "mermaid-renderer.mjs"),
     `import engine from ${JSON.stringify(fileURLToPath(import.meta.resolve("mermaid/dist/mermaid.esm.mjs")))};\n` +
       `export default () => async (source) => {\n` +
-      `  engine.initialize(${JSON.stringify(mermaidProfile())});\n` +
+      `  engine.initialize(${JSON.stringify(releaseMermaidProfile())});\n` +
       `  try { return (await engine.render("cartulary-diagram", source)).svg; }\n` +
       `  catch {\n` +
       `    document.documentElement.setAttribute(${JSON.stringify(mermaidFailureAttribute)}, "true");\n` +
@@ -157,44 +153,7 @@ export async function renderSlidevPDF(
     colorScheme: "light",
     serviceWorkers: "block",
   });
-  let server: Awaited<ReturnType<typeof createServer>> | undefined;
-  // Vite cancels a dependency bundle that is in flight when its server closes,
-  // but does not wait for it: the bundler still writes under cacheDir after
-  // close() has resolved, into a work directory its owner may have removed by
-  // then. The bundler reports the start and the end of each write to its
-  // plugins, so teardown can wait for one.
-  let dependencyBundleClosed: (() => void) | undefined;
-  let dependencyBundle = Promise.resolve();
-  const dependencyBundleLifecycle = {
-    name: "cartulary:dependency-bundle-lifecycle",
-    outputOptions() {
-      dependencyBundle = new Promise<void>((resolve) => {
-        dependencyBundleClosed = resolve;
-      });
-    },
-    closeBundle() {
-      dependencyBundleClosed?.();
-    },
-  };
-  const endpoint = createHTTPServer(async (request, response) => {
-    if (!server) return void response.writeHead(503).end();
-    if (request.method !== "GET") return void response.writeHead(405).end();
-    if (request.url === "/print?print=clicks") {
-      try {
-        // Middleware hosting must apply Vite's HTML transform explicitly. It
-        // installs the pinned client environment defines before Slidev starts.
-        const html = await server.transformIndexHtml(
-          request.url,
-          options.utils.indexHtml,
-        );
-        response
-          .writeHead(200, { "content-type": "text/html; charset=utf-8" })
-          .end(html);
-      } catch {
-        response.writeHead(500).end();
-      }
-    } else server.middlewares(request, response);
-  });
+  let host: SlidevHost | undefined;
   try {
     const policy = await installBrowserPolicy(
       context,
@@ -203,32 +162,11 @@ export async function renderSlidevPDF(
     );
     let failureReason = "renderer_server_start_failed";
     try {
-      // Slidev reads its plugin options from this Vite extension. Use the
-      // exported plugin's parameter type rather than weakening the config to any.
-      const serverOptions: NonNullable<Parameters<typeof createServer>[1]> & {
-        slidev: NonNullable<Parameters<typeof ViteSlidevPlugin>[1]>;
-      } = {
-        logLevel: "silent",
-        cacheDir: path.join(runtime.workDirectory, "vite-cache"),
-        // Slidev's CLI guesses global/local dependency preparation from argv.
-        // Our embedded entrypoint has neither CLI shape. Resolve its required
-        // CommonJS decoder from the admitted client package and explicitly
-        // prepare browser interop, independent of cwd or the launch path.
-        resolve: {
-          alias: [
-            {
-              find: /^lz-string$/,
-              replacement: createRequire(
-                path.join(options.clientRoot, "package.json"),
-              ).resolve("lz-string"),
-            },
-          ],
-        },
-        optimizeDeps: {
-          include: ["lz-string"],
-          needsInterop: ["lz-string"],
-          rolldownOptions: { plugins: [dependencyBundleLifecycle] },
-        },
+      host = await openSlidevHost({
+        options,
+        workDirectory: runtime.workDirectory,
+        endpoint: runtime.endpoint,
+        printPath: "/print?print=clicks",
         slidev: {
           // Authoring inspectors own extra RPC endpoints and are outside the
           // closed render profile, including when Vite runs as middleware.
@@ -276,31 +214,6 @@ export async function renderSlidevPDF(
             },
           },
         },
-        server: {
-          // Vite's ordinary listen path probes wildcard addresses even with
-          // strictPort. The supervisor owns the only endpoint, so use Vite as
-          // middleware and bind that endpoint directly without discovery.
-          middlewareMode: true,
-          hmr: false,
-          // Vite's client environment and Slidev's reactive print state use
-          // its websocket transport even with HMR disabled. Share the exact
-          // supervisor-owned HTTP endpoint; never allocate a second listener.
-          ws: {
-            server: endpoint,
-            host: "127.0.0.1",
-            port: runtime.endpoint.port,
-            clientPort: runtime.endpoint.port,
-          },
-          host: "127.0.0.1",
-          port: runtime.endpoint.port,
-          strictPort: true,
-          watch: null,
-        },
-      };
-      server = await createServer(options, serverOptions);
-      await new Promise<void>((resolve, reject) => {
-        endpoint.once("error", reject);
-        endpoint.listen(runtime.endpoint.port, "127.0.0.1", resolve);
       });
       const page = await context.newPage();
       let browserError: string | undefined;
@@ -535,17 +448,7 @@ export async function renderSlidevPDF(
     try {
       await context.close();
     } finally {
-      try {
-        await server?.close();
-      } finally {
-        // The bundler reports a write within the microtasks of the call that
-        // starts it. One turn of the event loop makes every write that began
-        // before the close visible here; none begins after it.
-        await new Promise<void>((resolve) => setImmediate(resolve));
-        await dependencyBundle;
-        endpoint.closeAllConnections();
-        await new Promise<void>((resolve) => endpoint.close(() => resolve()));
-      }
+      await host?.close();
     }
   }
 }

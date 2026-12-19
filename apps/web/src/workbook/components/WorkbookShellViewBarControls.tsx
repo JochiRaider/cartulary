@@ -66,7 +66,7 @@ export function workbookShellViewBarWorkingSet({
   currentIncidentRole,
   currentUserId,
   incidentId,
-  networkAnalysisActive,
+  extensionWorkspaceActive,
   navigation,
   runtime,
   preferenceController,
@@ -76,7 +76,7 @@ export function workbookShellViewBarWorkingSet({
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly currentUserId: string | null;
   readonly incidentId: string;
-  readonly networkAnalysisActive: boolean;
+  readonly extensionWorkspaceActive: boolean;
   readonly navigation: WorkbookNavigationActions;
   readonly runtime: WorkbookShellRuntime;
   readonly preferenceController?: WorkbookPreferenceController | undefined;
@@ -84,7 +84,7 @@ export function workbookShellViewBarWorkingSet({
     | ((target?: HTMLElement | null) => void)
     | undefined;
 }): WorkbookViewBarWorkingSetBinding {
-  if (networkAnalysisActive) return { query: null, savedView: null };
+  if (extensionWorkspaceActive) return { query: null, savedView: null };
 
   const { commands, snapshot } = runtime;
   const selectedSheetRef = snapshot.startupSheetRef;

@@ -10,8 +10,6 @@ import (
 	"time"
 	"unicode"
 
-	"golang.org/x/text/cases"
-
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
@@ -30,10 +28,15 @@ const (
 	FieldKindDate             FieldKind = "date"
 	FieldKindTimestamp        FieldKind = "timestamp"
 	FieldKindStringCollection FieldKind = "string_collection"
+	FieldKindTags             FieldKind = "tags"
 	FieldKindFullText         FieldKind = "full_text"
 	// FieldKindRecordID is the operand of the related-record predicate: one
 	// canonical record identifier (Core 01 REQ-01-709).
 	FieldKindRecordID FieldKind = "record_id"
+	// FieldKindRecordIDSet is the operand of the record-ID predicate: a set of
+	// one to viewschema.RecordIDPredicateMaxValues canonical record
+	// identifiers after duplicates coalesce (Core 01 REQ-01-720).
+	FieldKindRecordIDSet FieldKind = "record_id_set"
 )
 
 type ValidationError struct {
@@ -60,8 +63,6 @@ type PersistedQuery struct {
 	Filters []viewschema.Filter    `json:"filters"`
 	GroupBy *string                `json:"group_by,omitempty"`
 }
-
-var queryCaseFolder = cases.Fold()
 
 // RequireSchema reports a view schema the query contract cannot address. A
 // route checks it before admitting the body, so an unknown view schema keeps
@@ -496,6 +497,20 @@ func normalizeEqualityArg(index int, fieldKey string, kind FieldKind, arg map[st
 		}
 		return map[string]any{"value": value}, nil
 	}
+	if kind == FieldKindRecordIDSet {
+		// Only the set form: no single value and no null.
+		if !hasValues || len(arg) != 1 {
+			return nil, filterError(index, fieldKey, "invalid_filter_operand")
+		}
+		normalized, err := normalizeValuesArg(index, fieldKey, kind, valuesRaw)
+		if err != nil {
+			return nil, err
+		}
+		if values, _ := normalized["values"].([]any); len(values) > viewschema.RecordIDPredicateMaxValues {
+			return nil, filterError(index, fieldKey, "invalid_filter_operand")
+		}
+		return normalized, nil
+	}
 	if hasValue {
 		if len(arg) != 1 {
 			return nil, filterError(index, fieldKey, "invalid_filter_operand")
@@ -655,7 +670,7 @@ func normalizePrefixArg(index int, fieldKey string, kind FieldKind, arg map[stri
 	if !ok {
 		return nil, filterError(index, fieldKey, "invalid_filter_operand")
 	}
-	return map[string]any{"value": queryCaseFolder.String(normalized)}, nil
+	return map[string]any{"value": foldedSpelling(normalized)}, nil
 }
 
 func normalizeFullTextArg(index int, fieldKey string, kind FieldKind, arg map[string]json.RawMessage) (map[string]any, *ValidationError) {
@@ -694,7 +709,7 @@ func canonicalTokens(raw string) []string {
 		if builder.Len() == 0 {
 			return
 		}
-		token := queryCaseFolder.String(builder.String())
+		token := fieldnorm.FoldCase(builder.String())
 		builder.Reset()
 		if token == "" {
 			return
@@ -706,7 +721,7 @@ func canonicalTokens(raw string) []string {
 		tokens = append(tokens, token)
 	}
 	for _, r := range raw {
-		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+		if fieldnorm.IsTokenRune(r) {
 			builder.WriteRune(r)
 			continue
 		}
@@ -714,94 +729,95 @@ func canonicalTokens(raw string) []string {
 	}
 	flush()
 	slices.Sort(tokens)
+	for i, key := range tokens {
+		tokens[i] = fieldnorm.TokenSpelling(key)
+	}
 	return tokens
 }
 
+// A folded key can introduce a composition that the source never had
+// (ß followed by an acute accent). Keep the NFC operand in just that case.
+// Both wire forms yield the comparison key by folding once, without NFC.
+func foldedSpelling(normalized string) string {
+	key := fieldnorm.FoldCase(normalized)
+	if fieldnorm.TextSortKey(key) != key {
+		return normalized
+	}
+	return key
+}
+
+func foldedOperand(kind FieldKind) bool {
+	return kind == FieldKindTags || kind == FieldKindCaseFoldedString
+}
+
 func normalizeScalarSet(kind FieldKind, values []json.RawMessage) ([]any, *ValidationError) {
-	items := make([]scalarValue, 0, len(values))
-	seen := make(map[string]struct{}, len(values))
+	// Each set has one declared type. Use the same key for identity and
+	// ordering, with a deterministic spelling for equivalent inputs.
+	members := make(map[string]any, len(values))
+	keys := make([]string, 0, len(values))
 	for _, raw := range values {
-		if string(raw) == "null" {
-			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
-		}
 		value, err := normalizeScalar(kind, raw, false)
-		if err != nil {
+		if err != nil || value == nil {
 			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
 		}
-		item := makeScalarValue(value)
-		if _, ok := seen[item.DedupeKey]; ok {
+		var key string
+		switch v := value.(type) {
+		case string:
+			key = v
+			if foldedOperand(kind) {
+				key = fieldnorm.FoldCase(v)
+			}
+		case bool:
+			key = strconv.FormatBool(v)
+		default:
+			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
+		}
+		if prior, exists := members[key]; exists {
+			if foldedOperand(kind) && value.(string) < prior.(string) {
+				members[key] = value
+			}
 			continue
 		}
-		seen[item.DedupeKey] = struct{}{}
-		items = append(items, item)
+		members[key] = value
+		keys = append(keys, key)
 	}
-	if len(items) == 0 {
+	if len(keys) == 0 {
 		return nil, &ValidationError{ReasonCode: "empty_values_after_normalization"}
 	}
-	slices.SortFunc(items, func(left scalarValue, right scalarValue) int {
-		return strings.Compare(left.SortKey, right.SortKey)
-	})
-	result := make([]any, 0, len(items))
-	for _, item := range items {
-		result = append(result, item.Value)
+	slices.Sort(keys)
+	result := make([]any, len(keys))
+	for i, key := range keys {
+		result[i] = members[key]
 	}
 	return result, nil
 }
 
-type scalarValue struct {
-	Value     any
-	SortKey   string
-	DedupeKey string
-}
-
-func makeScalarValue(value any) scalarValue {
-	switch typed := value.(type) {
-	case string:
-		return scalarValue{
-			Value:     typed,
-			SortKey:   "s:" + typed,
-			DedupeKey: "s:" + typed,
-		}
-	case bool:
-		if typed {
-			return scalarValue{Value: true, SortKey: "b:1", DedupeKey: "b:1"}
-		}
-		return scalarValue{Value: false, SortKey: "b:0", DedupeKey: "b:0"}
-	default:
-		return scalarValue{
-			Value:     value,
-			SortKey:   "u:",
-			DedupeKey: "u:",
-		}
-	}
-}
-
 func normalizeScalar(kind FieldKind, raw json.RawMessage, allowNull bool) (any, *ValidationError) {
-	if allowNull && string(raw) == "null" {
-		return nil, nil
+	if string(raw) == "null" {
+		if allowNull {
+			return nil, nil
+		}
+		return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
 	}
 
 	switch kind {
-	case FieldKindString, FieldKindStringCollection:
+	case FieldKindString, FieldKindStringCollection, FieldKindTags, FieldKindCaseFoldedString:
 		var value string
 		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
 		}
-		normalized, ok := fieldnorm.NormalizeLine(value)
+		normalize := fieldnorm.NormalizeLine
+		if kind == FieldKindTags {
+			normalize = fieldnorm.NormalizeTagOperand
+		}
+		normalized, ok := normalize(value)
 		if !ok {
 			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
+		}
+		if foldedOperand(kind) {
+			return foldedSpelling(normalized), nil
 		}
 		return normalized, nil
-	case FieldKindCaseFoldedString:
-		var value string
-		if err := json.Unmarshal(raw, &value); err != nil {
-			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
-		}
-		normalized, ok := fieldnorm.NormalizeLine(value)
-		if !ok {
-			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
-		}
-		return queryCaseFolder.String(normalized), nil
 	case FieldKindBool:
 		var value bool
 		if err := json.Unmarshal(raw, &value); err != nil {
@@ -832,7 +848,7 @@ func normalizeScalar(kind FieldKind, raw json.RawMessage, allowNull bool) (any, 
 			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
 		}
 		return normalized, nil
-	case FieldKindRecordID:
+	case FieldKindRecordID, FieldKindRecordIDSet:
 		var value string
 		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
@@ -976,7 +992,7 @@ func loadQuerySpecs() {
 				continue
 			}
 			spec[fieldKey] = FieldSpec{
-				Kind:       fieldKindForContract(field.ReadKind, field.FilterOps),
+				Kind:       fieldKindForContract(field.FieldKey, field.ReadKind),
 				AllowedOps: allowedOps(field.FilterOps...),
 			}
 		}
@@ -993,7 +1009,13 @@ func loadQuerySpecs() {
 	}
 }
 
-func fieldKindForContract(readKind string, ops []string) FieldKind {
+func fieldKindForContract(key, readKind string) FieldKind {
+	if viewschema.FoldsFilterOperands(key, readKind) {
+		if readKind == "collection" {
+			return FieldKindTags
+		}
+		return FieldKindCaseFoldedString
+	}
 	switch readKind {
 	case "boolean":
 		return FieldKindBool
@@ -1004,9 +1026,6 @@ func fieldKindForContract(readKind string, ops []string) FieldKind {
 	case "collection":
 		return FieldKindStringCollection
 	default:
-		if slices.Contains(ops, "prefix") {
-			return FieldKindCaseFoldedString
-		}
 		return FieldKindString
 	}
 }
@@ -1017,6 +1036,9 @@ func syntheticFieldKind(fieldKey string, ops []string) FieldKind {
 	}
 	if viewschema.IsRelatedRecordPredicate(fieldKey) {
 		return FieldKindRecordID
+	}
+	if viewschema.IsRecordIDPredicate(fieldKey) {
+		return FieldKindRecordIDSet
 	}
 	return FieldKindString
 }

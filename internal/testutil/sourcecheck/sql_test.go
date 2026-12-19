@@ -42,6 +42,53 @@ func assertQualifiedSQLSites(t *testing.T, source string, got map[string][]SQLDe
 }
 
 func TestAnalyzeSQL(t *testing.T) {
+	t.Run("dynamic update producers retain embedded targets without a sink", func(t *testing.T) {
+		for _, expr := range []string{
+			`prefix + " UPDATE ONLY public.accounts AS a SET value=1"`,
+			`fmt.Sprintf("%v UPDATE ONLY public.accounts AS a SET value=1", prefix)`,
+			`fmt.Sprintf("%s UPDATE ONLY public.accounts AS a %s", prefix, prefix)`,
+		} {
+			source := "package p\nimport \"fmt\"\nfunc Produce(prefix string) string { return " + expr + " }"
+			got, err := AnalyzeSQL(map[string]string{"p.go": source})
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, declaration := range got["p.go"] {
+				for _, e := range declaration.SQL {
+					if declaration.Name == "Produce" && e.Kind == "statement" && e.Line == 3 && e.Column > 0 && e.Dynamic && e.Disposition == "rejected" && len(e.Unresolved) > 0 && strings.Contains(e.Text, "UPDATE ONLY public.accounts AS a") {
+						found = true
+					}
+				}
+			}
+			if !found {
+				t.Errorf("lost %s: %#v", expr, got)
+			}
+		}
+	})
+	t.Run("cursor producers retain complete commands without a sink", func(t *testing.T) {
+		const declaration = "DECLARE c NO SCROLL CURSOR FOR SELECT * FROM hosts"
+		const fetch = "fetch forward 100 from c"
+		const nested = "DECLARE c NO SCROLL CURSOR FOR WITH ids AS (SELECT record_id FROM hosts) SELECT * FROM ids"
+		got, err := AnalyzeSQL(map[string]string{"p.go": `package p
+const first = "DECLARE c NO SCROLL CURSOR FOR " + "SELECT * FROM hosts"
+var second = "fetch forward 100 from c"
+func third() string { return "DECLARE c NO SCROLL CURSOR FOR WITH ids AS (SELECT record_id FROM hosts) SELECT * FROM ids" }`})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]string{"first": declaration, "second": fetch, "third": nested}
+		for _, d := range got["p.go"] {
+			for _, e := range d.SQL {
+				if e.Kind == "statement" && e.Text == want[d.Name] && len(e.Unresolved) == 0 {
+					delete(want, d.Name)
+				}
+			}
+		}
+		if len(want) > 0 {
+			t.Errorf("missing cursor declarations %v in %+v", want, got)
+		}
+	})
 	runSQLHelperReturnTests(t)
 	runSQLBranchStateTests(t)
 	runSQLAssignmentStateTests(t)

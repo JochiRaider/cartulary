@@ -15,7 +15,7 @@ func testRetainedModelBytes(t *testing.T) {
 	if err := json.Unmarshal(result.ModelJSON, &object); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"schema_id", "export_model_id", "snapshot_model_id", "release_id", "preview_attempt_id", "reference_packs", "incident_id", "snapshot_id", "snapshot_at", "render_admitted_at", "source_change_set_high_watermark", "snapshot_boundary_kind", "derivation_version", "export_model_created_at", "export_model_generator_id", "export_model_generator_version", "release_scope", "recipient_partition_refs", "sections", "records", "relationships", "timeline_events", "subjects", "diagrams", "assets", "presentation_texts", "source_index", "support_index", "validation_summary"}
+	want := []string{"schema_id", "export_model_id", "snapshot_model_id", "release_id", "reference_packs", "incident_id", "snapshot_id", "snapshot_at", "render_admitted_at", "source_change_set_high_watermark", "snapshot_boundary_kind", "derivation_version", "export_model_created_at", "export_model_generator_id", "export_model_generator_version", "release_scope", "recipient_partition_refs", "sections", "records", "relationships", "timeline_events", "subjects", "diagrams", "assets", "source_index", "support_index", "validation_summary"}
 	if len(object) != len(want) {
 		t.Fatalf("canonical retained model has %d members, want %d", len(object), len(want))
 	}
@@ -24,7 +24,7 @@ func testRetainedModelBytes(t *testing.T) {
 			t.Fatal("canonical member absent", key)
 		}
 	}
-	for _, collection := range []string{"sections", "records", "relationships", "timeline_events", "subjects", "diagrams", "assets", "presentation_texts", "source_index", "support_index", "recipient_partition_refs"} {
+	for _, collection := range []string{"sections", "records", "relationships", "timeline_events", "subjects", "diagrams", "assets", "source_index", "support_index", "recipient_partition_refs"} {
 		if len(object[collection]) == 0 || object[collection][0] != '[' {
 			t.Fatal("collection is not an explicit array", collection)
 		}
@@ -45,7 +45,7 @@ func testRetainedModelBytes(t *testing.T) {
 	originalIndex := snapshotSourceIndex(source.SnapshotContent)
 	for _, ref := range result.Model.SourceIndex {
 		original := originalIndex[ref.SourceRefID]
-		if !sameOptionalText(ref.SourcePath, original.SourcePath) {
+		if !equalOptionalString(ref.SourcePath, original.SourcePath) {
 			t.Fatal("retained ordinal rebuilt immutable source address")
 		}
 	}

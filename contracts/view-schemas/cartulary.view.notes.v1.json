@@ -60,6 +60,13 @@
       "filter_ops": [
         "full_text"
       ]
+    },
+    {
+      "field_key": "note.record_id",
+      "label": "Record",
+      "filter_ops": [
+        "eq"
+      ]
     }
   ],
   "grouping_fields": [],

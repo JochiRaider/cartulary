@@ -18,6 +18,31 @@ describe("Timeline bulk-tag plan", () => {
       pendingSignature: "pending",
     };
     const second = committedRow("record-2", 4);
+    for (const tagName of ["\tpriority", "priority\u0085", "a".repeat(65)]) {
+      expect(
+        planTimelineBulkTag({
+          context,
+          queryMembers: null,
+          rows: [first],
+          selectedRecordIds: new Set(["record-1"]),
+          tagName,
+        }),
+      ).toMatchObject({ kind: "reject", reason: "invalid_tag" });
+    }
+    for (const [tagName, normalizedTagName] of [
+      ["\uFEFF", "\uFEFF"],
+      [" \uFEFFe\u0301 ", "\uFEFFé"],
+    ] as const) {
+      expect(
+        planTimelineBulkTag({
+          context,
+          queryMembers: null,
+          rows: [first],
+          selectedRecordIds: new Set(["record-1"]),
+          tagName,
+        }),
+      ).toMatchObject({ kind: "dispatch", normalizedTagName });
+    }
     const plan = planTimelineBulkTag({
       context,
       queryMembers: null,

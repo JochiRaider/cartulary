@@ -154,8 +154,8 @@ describe("extension availability lifecycle", () => {
       }),
       expect.objectContaining({
         profile_id: "snapshot_reporting",
-        supported_contract_majors: [1],
-        workspace_keys: [],
+        supported_contract_majors: [3],
+        workspace_keys: ["report_builder"],
         capability_ids: [],
       }),
     ]);

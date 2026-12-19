@@ -15,6 +15,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
+const identitiesViewSchemaID = "cartulary.view.identities.v1"
+
 type IdentityReader struct {
 	db dbport.DB
 }
@@ -165,6 +167,13 @@ var identitySortExpressions = map[string]sqlshape.Fragment{
 	"identity.edited_at":          sqlshape.Literal("p.edited_at"),
 }
 
+// identityTextExpr resolves an identity field the text predicate reads (Core
+// 01 REQ-01-719) to its row-local expression in the identity projection.
+func identityTextExpr(fieldKey string) (sqlshape.Fragment, bool) {
+	expression, ok := identitySortExpressions[fieldKey]
+	return expression, ok
+}
+
 func buildIdentityQueryPageSQL(
 	incidentID uuid.UUID,
 	query viewschema.QueryMeta,
@@ -193,9 +202,25 @@ SELECT
 		builder.Write(sqlshape.Literal(" AND p.record_id = ANY($2::uuid[])"))
 	}
 
-	for _, filter := range query.Filters {
+	for _, filter := range querypage.ComparisonFilters(identitiesViewSchemaID, query.Filters) {
 		if viewschema.IsRelatedRecordPredicate(filter.FieldKey) {
 			if err := appendRelatedRecordFilter(&builder, &args, sqlshape.Literal("p.record_id"), nil, filter); err != nil {
+				return sqlshape.Fragment{}, nil, err
+			}
+			continue
+		}
+		if viewschema.IsFullTextPredicate(filter.FieldKey) {
+			sources, err := fullTextSourceExprs(identitiesViewSchemaID, filter.FieldKey, identityTextExpr)
+			if err != nil {
+				return sqlshape.Fragment{}, nil, err
+			}
+			if err := appendFullTextFilter(&builder, &args, sources, filter); err != nil {
+				return sqlshape.Fragment{}, nil, err
+			}
+			continue
+		}
+		if viewschema.IsRecordIDPredicate(filter.FieldKey) {
+			if err := appendRecordIDFilter(&builder, &args, sqlshape.Literal("p.record_id"), filter); err != nil {
 				return sqlshape.Fragment{}, nil, err
 			}
 			continue
@@ -213,28 +238,13 @@ SELECT
 		default:
 			return sqlshape.Fragment{}, nil, fmt.Errorf("identity query filter field %q not mapped", filter.FieldKey)
 		}
-		if err := appendEntityQueryTextClause(&builder, &args, expression, filter); err != nil {
+		if err := appendScalarFilter(&builder, &args, identitiesViewSchemaID, Field{Key: filter.FieldKey, Kind: FieldKindText, Expr: expression}, filter); err != nil {
 			return sqlshape.Fragment{}, nil, err
 		}
 	}
 
-	appendPosition := querypage.AppendKeyset
-	if window.Before {
-		appendPosition = querypage.AppendBefore
-	}
-	if err := appendPosition(
-		&builder,
-		&args,
-		query.Sort,
-		entityPageFields(identitySortExpressions),
-		window.Position,
-	); err != nil {
-		return sqlshape.Fragment{}, nil, err
-	}
-	if err := appendEntityOrderBy(&builder, query.Sort, identitySortExpressions, window.Before); err != nil {
-		return sqlshape.Fragment{}, nil, err
-	}
-	if err := querypage.AppendLimit(&builder, &args, window.Limit); err != nil {
+	fields := entityPageFields(identitiesViewSchemaID, identitySortExpressions)
+	if err := querypage.AppendWindow(&builder, &args, query.Sort, fields, window); err != nil {
 		return sqlshape.Fragment{}, nil, err
 	}
 	return builder.Fragment(), args, nil

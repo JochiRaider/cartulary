@@ -57,7 +57,7 @@ func TestEvidenceHandles_Integration(t *testing.T) {
 			t.Fatal("metadata response lost its scope or selection")
 		}
 		first, second := items[0].(map[string]any), items[1].(map[string]any)
-		if len(first) != 7 || len(second) != 7 || first["record_id"] != unattached.String() || second["record_id"] != recordID.String() || first["title"] != nil || first["has_blob"] != false || first["upload_state"] != nil || second["has_blob"] != true || second["upload_state"] != "available" {
+		if len(first) != 8 || len(second) != 8 || first["record_id"] != unattached.String() || second["record_id"] != recordID.String() || first["title"] != nil || first["has_blob"] != false || first["upload_state"] != nil || first["preview_kind"] != nil || second["has_blob"] != true || second["upload_state"] != "available" || second["preview_kind"] != "text_inline" {
 			t.Fatal("metadata identity, null shape, or attachment state differs", data)
 		}
 		for index, item := range []map[string]any{first, second} {

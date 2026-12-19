@@ -69,7 +69,7 @@ export async function createPortableInvestigation(
         const jobId = jobIdentity(data);
         if (typeof jobId !== "string" || !jobId)
           throw new Error("Invalid portable investigation Job identity");
-        return { jobId, headers };
+        return { jobId, headers, origin: apiBase };
       },
     );
     expect(response.ok(), await response.text()).toBeTruthy();
@@ -134,54 +134,11 @@ export async function createPortableInvestigation(
     `${root}/graph-views/${created.graph_view.graph_view_id}/result`,
   );
   expect(graph.result.graph_projection_result.edges).toHaveLength(1);
-  const edge = graph.result.graph_projection_result.edges[0];
-  if (!edge) throw new Error("Missing independent minimal edge");
   const snapshot = await resource(
     "/api/v1/snapshots",
     { client_txn_id: uniqueTxn("portable-snapshot"), incident_id: incidentId },
     "snapshot",
   );
-  const compositions = `/api/v1/incidents/${incidentId}/report-compositions`;
-  const composition = await post<{
-    composition_id: string;
-    draft_version: number;
-  }>(compositions, {
-    client_txn_id: uniqueTxn("portable-composition"),
-    template_id: "cartulary.report.default",
-    template_version: "4",
-    deck_ops: [],
-    authored_texts: [],
-    diagram_decls: [
-      {
-        decl_id: "browser-retained-flow",
-        replaces_decl_id: null,
-        diagram_kind: "flowchart",
-        diagram_source_kind: "graph",
-        source_graph_view_id: graph.graph_view.graph_view_id,
-        layout_mode: "auto",
-        layout: null,
-        label_overrides: [],
-        selection_rule: {
-          schema_id: "diagram_selection_rule.v1",
-          rule_id: "explicit_refs",
-          vertex_refs: [edge.src_vertex_id, edge.dst_vertex_id],
-          edge_refs: [edge.edge_id],
-          seed_vertex_refs: [],
-          depth: null,
-          edge_kind_filter: [],
-          timeline_record_ids: [],
-          overflow_policy: "fail",
-        },
-      },
-    ],
-  });
-  const version = await post<{
-    composition_version: string;
-    composition_sha256: string;
-  }>(`${compositions}/${composition.composition_id}/versions`, {
-    client_txn_id: uniqueTxn("portable-freeze"),
-    base_draft_version: composition.draft_version,
-  });
   const releaseId = await resource(
     "/api/v1/releases",
     {
@@ -189,14 +146,11 @@ export async function createPortableInvestigation(
       snapshot_id: snapshot,
       template_id: "cartulary.report.default",
       template_version: "4",
-      output_kind: "mermaid",
+      output_kind: "slidev",
       output_options: { source_only: true },
       release_scope: "internal_draft",
       redaction_profile_id: "cartulary.redaction.internal",
-      redaction_profile_version: "5",
-      composition_id: composition.composition_id,
-      composition_version: version.composition_version,
-      composition_sha256: version.composition_sha256,
+      redaction_profile_version: "6",
       graph_projection_refs: [
         {
           source_owner_id: "network_flow_activity",

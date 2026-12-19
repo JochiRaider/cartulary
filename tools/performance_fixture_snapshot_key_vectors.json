@@ -15,6 +15,19 @@
       "snapshot_key": "aec7fc6f3a8cb44d07d9662190d814385358ad19d2c8957387f1b516589e8b72"
     },
     {
+      "name": "report_deck_60_snapshot_v1",
+      "input": {
+        "schema_id": "cartulary.performance_fixture_snapshot_key.v2",
+        "fixture_profile_id": "report_deck_60_snapshot_v1",
+        "migration_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "source_contract_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "fixture_version": "cartulary.perf.report_deck_60.v1",
+        "seed": 20260405
+      },
+      "canonical_json": "{\"fixture_profile_id\":\"report_deck_60_snapshot_v1\",\"fixture_version\":\"cartulary.perf.report_deck_60.v1\",\"migration_digest\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"schema_id\":\"cartulary.performance_fixture_snapshot_key.v2\",\"seed\":20260405,\"source_contract_digest\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\"}",
+      "snapshot_key": "4061f59045fb8a64075d431482ab152df113032cc96ac20ce996c43871ac4ed1"
+    },
+    {
       "name": "timeline_large_grid_import_snapshot_v1",
       "input": {
         "schema_id": "cartulary.performance_fixture_snapshot_key.v2",

@@ -167,6 +167,7 @@
         "import_source_unsupported",
         "import_source_rejected",
         "release_render_failed",
+        "composition_export_failed",
         "reference_pack_verification_failed",
         "evidence_blob_verification_failed",
         "incident_bundle_export_rejected",

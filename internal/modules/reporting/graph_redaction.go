@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/graphsourcecontract"
 )
 
@@ -26,9 +25,9 @@ type graphRedactionSelection struct {
 	sources  map[string]reportingFieldSource
 }
 
-func prepareGraphRedaction(ctx context.Context, input renderInput, composition *reportcomposition.RenderSource) (graphRedactionSelection, error) {
+func prepareGraphRedaction(ctx context.Context, input renderInput) (graphRedactionSelection, error) {
 	selection := graphRedactionSelection{diagrams: map[string]selectedGraphDiagram{}, sources: map[string]reportingFieldSource{}}
-	decls, _, err := resolveDiagramDeclarations(input.TemplateContract, composition)
+	decls, err := templateDiagramDeclarations(input.TemplateContract)
 	if err != nil {
 		return selection, err
 	}
@@ -58,13 +57,13 @@ func prepareGraphRedaction(ctx context.Context, input renderInput, composition *
 	return selection, nil
 }
 
-func (selection *graphRedactionSelection) include(decl reportcomposition.DiagramDecl, ref sourceProjectionRef, resolved resolvedGraphResult, scope string) error {
+func (selection *graphRedactionSelection) include(decl TemplateDiagramDeclaration, ref sourceProjectionRef, resolved resolvedGraphResult, scope string) error {
 	invalid := newRenderValidationError("graph_projection_unavailable", "graph_projection_digest_mismatch")
 	if resolved.Ref != ref || resolved.Result.Binding != ref.binding() || !validGraphLabelCandidates(graphsourcecontract.Result{Projection: resolved.Result, LabelCandidates: resolved.LabelCandidates}) {
 		return invalid
 	}
 	if _, exists := selection.diagrams[decl.DeclID]; exists {
-		return compositionFailure("duplicate_stable_id")
+		return newRenderValidationError("export_model_invalid", "duplicate_stable_id")
 	}
 	limit, err := diagramVertexLimit(decl.DiagramKind)
 	if err != nil {
@@ -167,7 +166,7 @@ func (selection *graphRedactionSelection) component(diagramID, collection, id st
 	return path, nil
 }
 
-func graphDiagramFromSelection(decl reportcomposition.DiagramDecl, selected selectedGraphDiagram, model RedactedExportModel) (reportingDiagramModel, error) {
+func graphDiagramFromSelection(decl TemplateDiagramDeclaration, selected selectedGraphDiagram, model RedactedExportModel) (reportingDiagramModel, error) {
 	fields := map[string]RedactedField{}
 	for _, field := range model.Fields {
 		fields[field.Path] = field
@@ -186,8 +185,8 @@ func graphDiagramFromSelection(decl reportcomposition.DiagramDecl, selected sele
 		return formatFieldValue(field.Value), nil
 	}
 	ref := selected.ref
-	diagram := reportingDiagramModel{SchemaID: "cartulary.reporting_diagram.v2", DiagramID: decl.DeclID, DiagramKind: decl.DiagramKind,
-		DiagramSourceKind: "graph", LayoutMode: "auto", SourceProjectionRef: &ref, SelectionRule: decl.SelectionRule, OverflowSummary: selected.overflow,
+	diagram := reportingDiagramModel{SchemaID: ReportingDiagramSchemaID, DiagramID: decl.DeclID, DiagramKind: decl.DiagramKind,
+		DiagramSourceKind: "graph", SourceProjectionRef: &ref, SelectionRule: decl.SelectionRule, OverflowSummary: selected.overflow,
 		SourceRefs: []string{}, SupportRefs: []string{}, DisclosurePartitionRefs: []string{"internal_only"},
 		IncludedVertexRefs: []string{}, IncludedEdgeRefs: []string{}, Nodes: []reportingDiagramNode{}, Edges: []reportingDiagramEdge{}}
 	for index, vertex := range selected.vertices {

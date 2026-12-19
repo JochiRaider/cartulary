@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"strconv"
 	"strings"
@@ -22,6 +24,83 @@ import (
 )
 
 const RequestIDHeader = "X-Request-Id"
+
+// The report builder draws diagrams with Mermaid in this frame only. Its
+// response policy bans every network source and sandboxes it into an opaque
+// origin, so it reaches neither the network nor the application's cookies,
+// storage or document, also when it is opened outside its iframe (Core 04
+// REQ-04-046e). The browser build authors those headers and emits them beside
+// the frame (apps/web/vite.config.ts); this server sends exactly that file's
+// headers, as the preview server does, so no second copy can differ.
+const (
+	diagramFramePath        = "/assets/report-builder/diagram-frame.html"
+	diagramFrameHeadersPath = "assets/report-builder/diagram-frame.headers.json"
+)
+
+// diagramFrameHeaders is the closed set of headers the build emits for the
+// frame.
+type diagramFrameHeaders struct {
+	ContentSecurityPolicy string `json:"Content-Security-Policy"`
+	ContentTypeOptions    string `json:"X-Content-Type-Options"`
+}
+
+// registerAssets serves the browser build's static files under /assets/, and
+// the diagram frame with the headers its build emitted. A build that holds the
+// frame without valid headers, or headers without the frame, is refused.
+func registerAssets(mux *http.ServeMux, staticFiles fs.FS) error {
+	files := http.StripPrefix("/", http.FileServerFS(staticFiles))
+	mux.Handle("/assets/", files)
+	headers, err := readDiagramFrameHeaders(staticFiles)
+	if err != nil || headers == nil {
+		return err
+	}
+	mux.Handle(diagramFramePath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", headers.ContentSecurityPolicy)
+		w.Header().Set("X-Content-Type-Options", headers.ContentTypeOptions)
+		files.ServeHTTP(w, r)
+	}))
+	return nil
+}
+
+// readDiagramFrameHeaders reads the frame's emitted headers; nil when the
+// build holds neither the frame nor its headers.
+func readDiagramFrameHeaders(staticFiles fs.FS) (*diagramFrameHeaders, error) {
+	_, frameErr := fs.Stat(staticFiles, strings.TrimPrefix(diagramFramePath, "/"))
+	body, headersErr := fs.ReadFile(staticFiles, diagramFrameHeadersPath)
+	frameMissing, headersMissing := errors.Is(frameErr, fs.ErrNotExist), errors.Is(headersErr, fs.ErrNotExist)
+	switch {
+	case frameMissing && headersMissing:
+		return nil, nil
+	case frameMissing || headersMissing:
+		return nil, errors.New("browser build: the diagram frame and its headers come together")
+	case frameErr != nil:
+		return nil, frameErr
+	case headersErr != nil:
+		return nil, headersErr
+	}
+	var headers diagramFrameHeaders
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&headers); err != nil || decoder.More() {
+		return nil, errors.New("browser build: the diagram frame's headers are not one object of its two headers")
+	}
+	if !validHeaderValue(headers.ContentSecurityPolicy) || !validHeaderValue(headers.ContentTypeOptions) {
+		return nil, errors.New("browser build: a diagram frame header is empty or not printable ASCII")
+	}
+	return &headers, nil
+}
+
+func validHeaderValue(value string) bool {
+	if value == "" || len(value) > 4096 {
+		return false
+	}
+	for i := range len(value) {
+		if value[i] < 0x20 || value[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
 
 type DependencySet struct {
 	BrowserBuild        *webassets.Build
@@ -213,7 +292,9 @@ func NewHandler(options ...Options) (http.Handler, error) {
 		}
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/assets/", http.StripPrefix("/", http.FileServerFS(staticFiles)))
+	if err := registerAssets(mux, staticFiles); err != nil {
+		return nil, err
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)

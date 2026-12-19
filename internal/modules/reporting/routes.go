@@ -14,14 +14,16 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
+	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 type Service struct {
-	app       *ApplicationService
-	authStore *authn.Store
-	now       func() time.Time
+	app         *ApplicationService
+	authStore   *authn.Store
+	cursorCodec *pagination.Codec
+	now         func() time.Time
 }
 
 type SourceBoundaryResolver interface {
@@ -63,10 +65,12 @@ func RegisterRoutes(options RouteOptions) httpapi.RouteRegistrar {
 			"createRelease":                    service.handleCreateRelease,
 			"createSnapshot":                   service.handleCreateSnapshot,
 			"getRelease":                       service.handleGetRelease,
+			"getReleaseContent":                service.handleGetReleaseContent,
 			"getSnapshot":                      service.handleGetSnapshot,
 			"getRetainedReportArtifacts":       service.handleRetainedReportArtifacts,
 			"getRetainedReportArtifactContent": service.handleRetainedReportArtifactContent,
 			"invalidateRelease":                service.handleInvalidateRelease,
+			"listIncidentReleases":             service.handleListIncidentReleases,
 			"publishRelease":                   service.handlePublishRelease,
 		})
 	}
@@ -111,10 +115,14 @@ func newService(deps httpapi.DependencySet, options RouteOptions) (*Service, err
 	if err != nil {
 		return nil, err
 	}
+	if deps.CursorCodec == nil {
+		return nil, fmt.Errorf("reporting routes require the pagination cursor codec")
+	}
 	return &Service{
-		app:       app,
-		authStore: authn.NewStore(deps.PostgresHandle()),
-		now:       now,
+		app:         app,
+		authStore:   authn.NewStore(deps.PostgresHandle()),
+		cursorCodec: deps.CursorCodec,
+		now:         now,
 	}, nil
 }
 

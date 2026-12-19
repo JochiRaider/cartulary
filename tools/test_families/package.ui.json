@@ -194,6 +194,35 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "package.ui.frontend_unit.report_builder_selector_contracts_f9a10d74ec",
+      "owner_id": "package.ui",
+      "family_id": "package.ui.frontend_unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "package.ui.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/ui-contracts/src/report-builder-selectors.node.test.ts",
+        "titles": [
+          "@cartulary/ui-contracts report builder selectors fails closed for an empty identifier or a place that is not a positive whole number",
+          "@cartulary/ui-contracts report builder selectors names decks, slides, blocks, evidence, exports and starters by their own identifiers, with an action after",
+          "@cartulary/ui-contracts report builder selectors names rows and columns by their slide and places counted from 1",
+          "@cartulary/ui-contracts report builder selectors preserves every closed report builder selector in exact order"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "package.ui.frontend_unit.selector_core_contracts_375732dc80",
       "owner_id": "package.ui",
       "family_id": "package.ui.frontend_unit",

@@ -53,11 +53,9 @@ import {
   workbookGridDataState,
 } from "../models/workbookGridState";
 import type { WorkbookQueryState } from "../models/workbookQuery";
-import {
-  compareWorkbookGroupValues,
-  workbookGroupValue,
-} from "../models/workbookQuery";
+import { workbookGroupValue } from "../models/workbookQuery";
 import { assessmentsViewSchemaId } from "../models/workbookSurfaceRegistry";
+import { useGroupComparison } from "../query/useGroupComparison";
 import { useWorkbookQueryRestart } from "../query/WorkbookQueryBrowsingContext";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { WorkbookQuerySurfaceLayout } from "../query/WorkbookQuerySurfaceLayout";
@@ -232,6 +230,10 @@ export function AssessmentWorkbookSurface({
       }),
     [assessmentRows, collaboration.presence],
   );
+  const compareValues = useGroupComparison(
+    assessmentsContract,
+    queryState.groupBy,
+  );
   const grouping =
     useMemo<GridGroupingDescriptor<WorkbookQueryRow> | null>(() => {
       const fieldKey = queryState.groupBy;
@@ -240,7 +242,7 @@ export function AssessmentWorkbookSurface({
       }
       return {
         fieldKey,
-        compareValues: compareWorkbookGroupValues,
+        compareValues,
         formatLabel: (value) => genericCellLabel(value),
         getTestId: (groupFieldKey, _value, label) =>
           label === null
@@ -249,7 +251,7 @@ export function AssessmentWorkbookSurface({
         getValue: (row) => workbookGroupValue(row, fieldKey),
         label: assessmentsContract.fieldMap[fieldKey]?.label ?? fieldKey,
       };
-    }, [queryState.groupBy]);
+    }, [compareValues, queryState.groupBy]);
   const gridHandleRef = useRef<GridHandle | null>(null);
   useWorkbookColumnSizingBinding({
     columns: defaultColumns,

@@ -34,7 +34,7 @@ func bindRenderFailureRecord(retained jobs.RetainedExtensionJob, summary []byte)
 	resource := retained.Resource
 	invalid := errors.New("reporting: failure record lacks independently retained admission")
 	if retained.OwnerProfileID != ProfileID || retained.HandlerName != JobWorkerKind ||
-		(retained.JobKind != ReleaseCreateJobKind && retained.JobKind != CompositionPreviewJobKind) ||
+		retained.JobKind != ReleaseCreateJobKind ||
 		resource.AuthPolicy != jobs.AuthPolicyIncidentMembership || resource.Scope.Kind != jobs.ScopeKindIncident ||
 		resource.Scope.IncidentID == nil || resource.SubmittedByUserID == nil ||
 		!canonicalUUID(resource.JobID) || !canonicalUUID(resource.Scope.IncidentID.String()) || !canonicalUUID(*resource.SubmittedByUserID) ||
@@ -90,7 +90,7 @@ func decodeRenderFailureRecord(raw []byte, digest string, retained jobs.Retained
 		summary.Result != "failed" || summary.FailureCode == nil || summary.ReasonCode == nil || len(summary.Issues) == 0 ||
 		summary.CreatedAt != record.AdmittedAt ||
 		summary.SnapshotID != nil && !canonicalUUID(*summary.SnapshotID) ||
-		summary.ReleaseID != nil && (summary.SnapshotID == nil || !canonicalUUID(*summary.ReleaseID) || record.JobKind == CompositionPreviewJobKind) {
+		summary.ReleaseID != nil && (summary.SnapshotID == nil || !canonicalUUID(*summary.ReleaseID)) {
 		return record, summary, invalid
 	}
 	if (record.InputBinding == nil) != (summary.SnapshotID == nil) || record.InputBinding == nil && summary.ReleaseID != nil {
@@ -115,7 +115,7 @@ func validateRenderFailureRecordBinding(record renderFailureRecord, retained job
 	resource := retained.Resource
 	at, err := normalizedReportingTimestamp(resource.SubmittedAt)
 	if err != nil || record.SchemaID != renderFailureRecordSchema || record.JobID != resource.JobID || !canonicalUUID(record.JobID) ||
-		record.JobKind != retained.JobKind || (record.JobKind != ReleaseCreateJobKind && record.JobKind != CompositionPreviewJobKind) ||
+		record.JobKind != retained.JobKind || record.JobKind != ReleaseCreateJobKind ||
 		retained.OwnerProfileID != ProfileID || retained.HandlerName != JobWorkerKind || resource.AuthPolicy != jobs.AuthPolicyIncidentMembership ||
 		resource.Scope.Kind != jobs.ScopeKindIncident || resource.Scope.IncidentID == nil || record.IncidentID != resource.Scope.IncidentID.String() ||
 		!canonicalUUID(record.IncidentID) || resource.SubmittedByUserID == nil || record.ActorUserID != *resource.SubmittedByUserID ||

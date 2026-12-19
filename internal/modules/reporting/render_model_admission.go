@@ -61,7 +61,7 @@ func admitFrozenExportModel(ctx context.Context, model ExportModel, digest strin
 func renderModelItemCount(model ExportModel) int {
 	count := len(model.Sections) + len(model.Records) + len(model.Relationships) +
 		len(model.TimelineEvents) + len(model.Subjects) + len(model.Diagrams) +
-		len(model.Assets) + len(model.SupportIndex) + len(model.SourceIndex) + len(model.PresentationTexts)
+		len(model.Assets) + len(model.SupportIndex) + len(model.SourceIndex)
 	var visit func([]ReportingBlock)
 	visit = func(blocks []ReportingBlock) {
 		count += len(blocks)

@@ -43,14 +43,14 @@ func TestReportingAdmittedModelIdentityAndTime(t *testing.T) {
 		func(m *ExportModel) { m.SchemaID = "cartulary.reporting_export_model.v2" },
 		func(m *ExportModel) { m.SchemaID = "cartulary.reporting_export_model.v3" },
 		func(m *ExportModel) { m.SchemaID = "cartulary.reporting_export_model.v4" },
+		func(m *ExportModel) { m.SchemaID = "cartulary.reporting_export_model.v7" },
 		func(m *ExportModel) { m.SourceIndex = nil },
-		func(m *ExportModel) { m.PresentationTexts = nil },
-		func(m *ExportModel) { m.PresentationTexts = []ReportingPresentationText{{AuthoredTextID: "injected"}} },
+		func(m *ExportModel) { m.ReleaseID = "" },
 	} {
 		candidate := model
 		change(&candidate)
 		if validateRenderModelIdentity(candidate) == nil {
-			t.Fatal("retired or prepopulated presentation model admitted")
+			t.Fatal("retired or incomplete model admitted")
 		}
 	}
 	token, err := model.RenderIdentity.generatedID("token", "tok_", map[string]any{"stable_subject_ref": "subject:host:record:host-1"})
@@ -65,18 +65,9 @@ func TestReportingAdmittedModelIdentityAndTime(t *testing.T) {
 	if !bytes.Equal(before, after) {
 		t.Fatal("render binding rewrote its snapshot")
 	}
-	previewID := *model.ReleaseID
-	preview := RenderIdentity{PreviewAttemptID: &previewID, RenderAdmittedAt: model.RenderAdmittedAt}
-	draft, _, err := bindRenderModel(snapshot, preview, ReleaseScopeInternalDraft, nil)
-	if err != nil || draft.ExportModelID == model.ExportModelID {
-		t.Fatal("preview identity collision", err)
-	}
-	if _, _, err := bindRenderModel(snapshot, preview, ReleaseScopeExternal, nil); err == nil {
-		t.Fatal("preview authorized external release")
-	}
 	for _, invalid := range []RenderIdentity{
 		{RenderAdmittedAt: model.RenderAdmittedAt},
-		{ReleaseID: model.ReleaseID, PreviewAttemptID: &previewID, RenderAdmittedAt: model.RenderAdmittedAt},
+		{ReleaseID: "not-a-release", RenderAdmittedAt: model.RenderAdmittedAt},
 		{ReleaseID: model.ReleaseID, RenderAdmittedAt: "2026-05-23T12:00:00Z"},
 		{ReleaseID: model.ReleaseID, RenderAdmittedAt: "2026-05-23T12:00:00.0000000Z"},
 	} {
@@ -109,12 +100,9 @@ func TestReportingAdmittedModelIdentityAndTime(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, key := range []string{"release_id", "preview_attempt_id", "render_admitted_at", "export_model_created_at", "snapshot_model_id"} {
+	for _, key := range []string{"release_id", "render_admitted_at", "export_model_created_at", "snapshot_model_id"} {
 		original := object[key]
 		for _, mutation := range []string{"omitted", "null", "wrong_type"} {
-			if key == "preview_attempt_id" && mutation == "null" {
-				continue
-			}
 			switch mutation {
 			case "omitted":
 				delete(object, key)

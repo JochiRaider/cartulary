@@ -1,6 +1,7 @@
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import {
+  hasCollectionDraft,
   timelineCollectionBindings,
   timelineScalarBindings,
   timelineScalarEditorSurfaces,
@@ -61,7 +62,7 @@ export function createTimelineBulkTagReadiness(input: {
               value === undefined ||
               (scalar
                 ? value === row.committedValues[binding.key]
-                : value.trim() === "")
+                : !hasCollectionDraft(binding.fieldKey, value))
             )
               continue;
             const revisions = input.drafts.captureRow(

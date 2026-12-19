@@ -6,12 +6,16 @@ own authenticated incident admission, list-query parsing and opaque cursors;
 the application composition root injects this narrow reader. No workbook
 projection, mutation store or inspector presentation dependency is required.
 
-Reads use the entity-view text ordering, bounded authoritative source batches and
-batch-local active aliases and eligible preserved identifiers. Sparse searches
-continue to exhaustion or cancellation, never a synthetic scan cutoff. Only one
-page plus a lookahead match is returned. Search does not resolve, reuse, create,
-merge or emit revisions. Existing source indexes are used; no migration or
-persistent search index is required.
+Each page starts at the entity-view keyset boundary. Browsing uses a single
+limited read. Search orders eligible entities once and fetches up to 100 rows
+at a time from a forward-only PostgreSQL cursor. The outer projection loads
+active aliases and eligible preserved identifiers after ordering. A read-only
+transaction holds one connection during the scan and closes the cursor before
+the route rechecks access. No database state persists between page requests.
+
+Search stops after one lookahead match, exhaustion or cancellation. A sparse
+search may still read every eligible row. It never resolves, reuses, creates,
+merges or emits revisions. Existing indexes suffice without a migration.
 
 The typed discovery projection is `contracts/entities/candidate-discovery.v1.json`.
 API and integration coverage routes through `module.entities`; use the current

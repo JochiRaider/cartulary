@@ -11,6 +11,7 @@ import { validateImportProgressObservation } from "./import-progress.mjs";
 import { validateReportingProgressObservation } from "./reporting-progress.mjs";
 
 import { validateReferencePackProgressObservation } from "./reference-pack-progress.mjs";
+import { validateReportBuilderTypingObservation } from "./report-builder-typing.mjs";
 import validatePerformanceInteractionContract from "../../contract/generated/schema-validators/validateCartularyPerformanceInteractionContract.cjs";
 import validatePerformanceViewChangeContract from "../../contract/generated/schema-validators/validateCartularyPerformanceViewChangeContract.cjs";
 
@@ -24,6 +25,7 @@ const observationValidators = new Map([
       validateImportProgressObservation(root, profile, observation);
     }
   }],
+  ["report_deck_60_snapshot_v1", validateReportBuilderTypingObservation],
   ["evidence_heavy_snapshot_v3", (root, profile, observation) => {
     if (observation.predicate_id === "perf.evidence_verification.visible_with_cancel.v1") validateEvidenceVerificationObservation(root, profile, observation);
     else validateEvidenceInspectorObservation(root, profile, observation);

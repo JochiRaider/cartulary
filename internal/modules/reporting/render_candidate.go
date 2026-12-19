@@ -114,8 +114,8 @@ func renderAdmissionMetadata(a renderAdmission, seal *renderPreparation) (render
 		TemplateID: a.TemplateContract.TemplateID, TemplateVersion: a.TemplateContract.TemplateVersion, TemplateContract: a.TemplateContract,
 		RedactionProfileID: a.Profile.ProfileID, RedactionProfileVersion: a.Profile.Version, RedactionProfile: a.Profile,
 		OutputKind: a.OutputKind, OutputOptions: a.OutputOptions, ReleaseScope: a.ReleaseScope, RecipientPartitionRefs: a.RecipientPartitionRefs,
-		GraphProjectionRefs: a.GraphProjectionRefs, CompositionJSON: a.CompositionJSON, CompositionID: a.CompositionID, CompositionVersion: a.CompositionVersion, CompositionSHA256: a.CompositionSHA256,
-		RenderAdmittedAt: at, ExportModel: ExportModel{RenderIdentity: a.Identity, SnapshotContent: SnapshotContent{ReferencePacks: a.ReferencePacks}}}
+		GraphProjectionRefs: a.GraphProjectionRefs,
+		RenderAdmittedAt:    at, ExportModel: ExportModel{RenderIdentity: a.Identity, SnapshotContent: SnapshotContent{ReferencePacks: a.ReferencePacks}}}
 	if seal != nil {
 		input.ExportModelSHA256 = seal.ExportModelSHA256
 		input.RedactionProfileSHA256 = seal.ProfileSHA256

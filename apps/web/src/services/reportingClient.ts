@@ -1,16 +1,20 @@
-import type {
-  CancelJobRequest,
-  CreateReleaseRequest,
-  CreateSnapshotRequest,
-  GetJobResponse,
-  GetRetainedReportArtifactsResponse,
-  GetSnapshotResponse,
-} from "@cartulary/protocol-ts/http";
 import {
-  apiPath,
-  fetchHTTPOperation,
-  type HTTPOperationResult,
-} from "./browserApi";
+  buildHTTPOperationPath,
+  type CancelJobRequest,
+  type CreateReleaseRequest,
+  type CreateSnapshotRequest,
+  type GetJobResponse,
+  type GetRetainedReportArtifactsResponse,
+  type GetSnapshotResponse,
+  type ListIncidentReleasesResponse,
+} from "@cartulary/protocol-ts/http";
+import { apiPath, type HTTPOperationResult } from "./browserApi";
+import {
+  type BeginProtectedRequest,
+  protectedJSON,
+  protectedRequest,
+} from "./protectedRequest";
+import { readStoredFile, type StoredFileResult } from "./storedFileContent";
 
 /** Exact built-in template projection; internal redaction is resolved by admission. */
 export const defaultReportTemplate = {
@@ -22,6 +26,15 @@ export type ReportingCancellation = Readonly<CancelJobRequest>;
 export type ReportingReceipt = HTTPOperationResult<GetJobResponse>;
 export type RetainedReportArtifact =
   GetRetainedReportArtifactsResponse["data"]["artifacts"][number];
+export type ReportingRelease =
+  ListIncidentReleasesResponse["data"]["releases"][number];
+/** The two primary file types a release can have (Core 01 REQ-01-478b). */
+export const releaseFileTypes = {
+  "application/pdf": ".pdf",
+  "image/svg+xml": ".svg",
+} as const;
+export type ReleaseFileType = keyof typeof releaseFileTypes;
+export type ReleaseContentResult = StoredFileResult;
 export type ReportingAttempt =
   | {
       readonly kind: "snapshot";
@@ -37,6 +50,18 @@ export interface ReportingClient {
     signal: AbortSignal,
   ): Promise<HTTPOperationResult<GetRetainedReportArtifactsResponse>>;
   retainedArtifactHref(incidentId: string, artifactId: string): string;
+  releases(
+    incidentId: string,
+    cursor: string | null,
+    signal: AbortSignal,
+  ): Promise<HTTPOperationResult<ListIncidentReleasesResponse>>;
+  releaseContentHref(releaseId: string): string;
+  /** Reads a release's primary file into browser memory, typed as expected. */
+  releaseContent(
+    releaseId: string,
+    expected: ReleaseFileType,
+    signal: AbortSignal,
+  ): Promise<ReleaseContentResult>;
   submit(
     attempt: ReportingAttempt,
     signal: AbortSignal,
@@ -52,10 +77,14 @@ export interface ReportingClient {
     signal: AbortSignal,
   ): Promise<HTTPOperationResult<GetSnapshotResponse>>;
 }
-export function createReportingClient(apiBase?: string): ReportingClient {
+export function createReportingClient(
+  apiBase: string | undefined,
+  begin: BeginProtectedRequest,
+): ReportingClient {
+  const dispatch = protectedJSON(begin);
   return {
     retainedArtifacts: (incidentId, signal) =>
-      fetchHTTPOperation({
+      dispatch({
         apiBase,
         operationID: "getRetainedReportArtifacts",
         pathParameters: { incident_id: incidentId },
@@ -66,29 +95,61 @@ export function createReportingClient(apiBase?: string): ReportingClient {
         apiBase,
         `/api/v1/incidents/${encodeURIComponent(incidentId)}/retained-report-artifacts/${encodeURIComponent(artifactId)}/content`,
       ),
+    releases: (incidentId, cursor, signal) =>
+      dispatch({
+        apiBase,
+        operationID: "listIncidentReleases",
+        pathParameters: { incident_id: incidentId },
+        query: {
+          limit: 50,
+          ...(cursor === null ? {} : { cursor_token: cursor }),
+        },
+        init: { signal, cache: "no-store" },
+      }),
+    releaseContentHref: (releaseId) =>
+      apiPath(
+        apiBase,
+        buildHTTPOperationPath("getReleaseContent", { release_id: releaseId }),
+      ),
+    releaseContent: (releaseId, expected, signal) =>
+      protectedRequest(signal, begin, "read", (observer) =>
+        readStoredFile(
+          "getReleaseContent",
+          apiPath(
+            apiBase,
+            buildHTTPOperationPath("getReleaseContent", {
+              release_id: releaseId,
+            }),
+          ),
+          expected,
+          signal,
+          undefined,
+          observer,
+        ),
+      ),
     submit: (attempt, signal) =>
-      fetchHTTPOperation({
+      dispatch({
         apiBase,
         operationID:
           attempt.kind === "snapshot" ? "createSnapshot" : "createRelease",
         init: { method: "POST", body: JSON.stringify(attempt.request), signal },
       }),
     read: (jobId, signal) =>
-      fetchHTTPOperation({
+      dispatch({
         apiBase,
         operationID: "getJob",
         pathParameters: { job_id: jobId },
         init: { signal, cache: "no-store" },
       }),
     cancel: (jobId, request, signal) =>
-      fetchHTTPOperation({
+      dispatch({
         apiBase,
         operationID: "cancelJob",
         pathParameters: { job_id: jobId },
         init: { method: "POST", body: JSON.stringify(request), signal },
       }),
     snapshot: (snapshotId, signal) =>
-      fetchHTTPOperation({
+      dispatch({
         apiBase,
         operationID: "getSnapshot",
         pathParameters: { snapshot_id: snapshotId },

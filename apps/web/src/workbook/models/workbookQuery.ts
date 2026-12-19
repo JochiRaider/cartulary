@@ -2,6 +2,7 @@ import type { GridGroupingScalar } from "@cartulary/grid-adapter";
 import {
   resolveHeaderSortFieldKey,
   type ViewContract,
+  type ViewFieldContract,
 } from "@cartulary/view-contracts";
 import type { WorkbookProtocolQueryViewRequest } from "../adapters/workbookProtocolTypes";
 import {
@@ -23,14 +24,46 @@ export type WorkbookFilter = {
   readonly op: WorkbookFilterOperator;
 };
 
-/** Core 03 grouping order is presentation policy; row order remains server-owned. */
+// JavaScript compares UTF-16 units. A scalar comparison also agrees with
+// UTF-8 byte order for supplementary characters and BMP private-use keys.
+function compareScalars(left: string, right: string): number {
+  let i = 0;
+  while (i < left.length && i < right.length) {
+    const a = left.codePointAt(i) ?? 0;
+    const b = right.codePointAt(i) ?? 0;
+    if (a !== b) return a - b;
+    i += a > 0xffff ? 2 : 1;
+  }
+  return left.length - right.length;
+}
+
+/** Core 03 group order leaves the server's row order within each group alone. */
 export function compareWorkbookGroupValues(
   left: GridGroupingScalar,
   right: GridGroupingScalar,
+  field?: Pick<ViewFieldContract, "readKind" | "enumValues">,
+  fold?: (value: string) => string,
 ): number {
   if (left === right) return 0;
   if (left === null) return 1;
   if (right === null) return -1;
+  if (typeof left === "string" && typeof right === "string") {
+    if (field?.readKind === "enum" && field.enumValues) {
+      return field.enumValues.indexOf(left) - field.enumValues.indexOf(right);
+    }
+    if (field?.readKind === "text") {
+      if (!fold) throw new Error("Text grouping requires the Unicode fold");
+      return (
+        compareScalars(fold(left), fold(right)) || compareScalars(left, right)
+      );
+    }
+    if (field?.readKind === "timestamp") {
+      const a = timestampFilterInstant(left),
+        b = timestampFilterInstant(right);
+      if (a !== null && b !== null) return a === b ? 0 : a < b ? -1 : 1;
+    }
+    return compareScalars(left, right);
+  }
   return left < right ? -1 : 1;
 }
 
@@ -1032,15 +1065,23 @@ function normalizeFilterArg(
   return filter.arg;
 }
 
+// Core 01 uses Unicode White_Space. ECMAScript trim also removes U+FEFF,
+// which is significant data in an accepted text or tag operand.
+function normalizedOperand(value: string): string {
+  return value
+    .normalize("NFC")
+    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+}
+
 function canonicalStringValues(values: readonly unknown[]): readonly string[] {
   return [
     ...new Set(
       values
         .filter((value): value is string => typeof value === "string")
-        .map((value) => value.trim())
+        .map(normalizedOperand)
         .filter((value) => value !== ""),
     ),
-  ].sort((left, right) => left.localeCompare(right));
+  ].sort(compareScalars);
 }
 
 function canonicalColumnOrder(
@@ -1097,12 +1138,22 @@ function canonicalColumnWidths(
     }));
 }
 
+// Number also consumes U+FEFF and turns empty input into zero. Only
+// accept decimal operands after stripping the contract's whitespace.
+function numericOperand(raw: string): number {
+  const value = normalizedOperand(raw);
+  return /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/u.test(
+    value,
+  )
+    ? Number(value)
+    : Number.NaN;
+}
+
 function isInvalidDraftMember(member: FilterDraftMember | undefined): boolean {
   return (
     typeof member?.value !== "string" ||
-    member.value.trim() === "" ||
-    /\p{Cf}/u.test(member.value) ||
-    /\p{Cc}/u.test(member.value.trim())
+    normalizedOperand(member.value) === "" ||
+    /\p{Cc}/u.test(member.value)
   );
 }
 
@@ -1139,7 +1190,7 @@ export function buildFilterFromDraft(
       if (draft.operandKind === "values") {
         if (draft.valueType === "number") {
           const values = draft.values.map((member) =>
-            Number(member.value.trim()),
+            numericOperand(member.value),
           );
           return values.every(Number.isFinite)
             ? { arg: { values }, fieldKey: draft.fieldKey, op: "eq" }
@@ -1152,10 +1203,10 @@ export function buildFilterFromDraft(
           ? null
           : { arg: { values }, fieldKey: draft.fieldKey, op: "eq" };
       }
-      const value = draft.value.trim();
-      if (value === "") return null;
+      const value = normalizedOperand(draft.value);
+      if (value === "" || /\p{Cc}/u.test(value)) return null;
       if (draft.valueType === "number") {
-        const numberValue = Number(value);
+        const numberValue = numericOperand(draft.value);
         return Number.isFinite(numberValue)
           ? { arg: { value: numberValue }, fieldKey: draft.fieldKey, op: "eq" }
           : null;
@@ -1185,8 +1236,8 @@ export function buildFilterFromDraft(
         : { arg: { values }, fieldKey: draft.fieldKey, op: draft.op };
     }
     case "prefix": {
-      const value = draft.value.trim();
-      return value === ""
+      const value = normalizedOperand(draft.value);
+      return value === "" || /\p{Cc}/u.test(value)
         ? null
         : { arg: { value }, fieldKey: draft.fieldKey, op: "prefix" };
     }

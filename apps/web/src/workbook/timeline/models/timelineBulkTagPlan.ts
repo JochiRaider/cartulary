@@ -1,3 +1,4 @@
+import { normalizeTagLabel } from "../../models/workbookAuthoringValues";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { WorkbookRow } from "./timelineRowModel";
 
@@ -20,6 +21,7 @@ export type TimelineBulkTagPlan =
       readonly reason:
         | "authorization_lost"
         | "capability_unavailable"
+        | "invalid_tag"
         | "empty_tag"
         | "empty_selection"
         | "partial_selection"
@@ -39,7 +41,10 @@ export function planTimelineBulkTag(options: {
   if (!options.context.capabilityAvailable) {
     return { kind: "reject", reason: "capability_unavailable" };
   }
-  const normalizedTagName = options.tagName.trim();
+  const { value: normalizedTagName, error } = normalizeTagLabel(
+    options.tagName,
+  );
+  if (error) return { kind: "reject", reason: "invalid_tag" };
   if (normalizedTagName === "") return { kind: "reject", reason: "empty_tag" };
   if (options.selectedRecordIds.size === 0) {
     return { kind: "reject", reason: "empty_selection" };

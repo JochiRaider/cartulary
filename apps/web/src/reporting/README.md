@@ -10,11 +10,15 @@ request recovery. Replacing the account or incident retires protected state.
 
 | File | Responsibility |
 | --- | --- |
-| [ReportingController.ts](ReportingController.ts) | Immutable request admission, bounded reads, monotonic Job receipts, exact cancellation and snapshot binding. |
+| [ReportingController.ts](ReportingController.ts) | Immutable request admission, bounded reads, monotonic Job receipts, exact cancellation, snapshot binding, and the incident's release list with files read into browser memory. |
 | [ReportingController.node.test.ts](ReportingController.node.test.ts) | Uncertain replay, identity rejection, authority retirement, cancellation and bounded observation. |
-| [ReportingPanel.tsx](ReportingPanel.tsx) | Nonmodal snapshot/internal-draft controls and retained Job status. |
+| [ReportingPanel.tsx](ReportingPanel.tsx) | Nonmodal snapshot/internal-draft controls, retained Job status, and the release list with `Open` and `Download`. |
 
-Internal drafts are not approvals or publication. This surface does not implement
-report composition authoring, external release approval, or artifact downloading.
+Internal drafts are not approvals or publication, and the list labels them so in
+every state. `Download` saves the file from the content route. `Open` reads it
+into browser memory: a PDF opens in the browser's PDF viewer, an SVG shows as an
+image. A release file never loads as a document of the application's origin.
+This surface does not implement report composition authoring or external
+release approval.
 
 Public transport is owned by [reportingClient](../services/reportingClient.ts).

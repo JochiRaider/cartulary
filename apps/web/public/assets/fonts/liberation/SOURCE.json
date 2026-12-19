@@ -1,0 +1,41 @@
+{
+  "family": "Liberation",
+  "upstream": "https://github.com/liberationfonts/liberation-fonts",
+  "version_or_ref": "2.1.5 (Ubuntu fonts-liberation 1:2.1.5-3build1)",
+  "source_archive": "build/report-renderer/ad455ab9afe2e0ef401d0c6b4dba88b53313efb753763f00b9930088dcfd9895.root/runtime/fonts",
+  "license": "OFL-1.1",
+  "files": [
+    {
+      "path": "LiberationSans-Regular.ttf",
+      "sha256": "075e71be4c58beda172ecb574a799308f04c3d054c6a5b7434954d3b0f1b28d8",
+      "bytes": 410820
+    },
+    {
+      "path": "LiberationSans-Bold.ttf",
+      "sha256": "b72c65e551d653b54217ffad0d1454ce0657e4e8d4a28bcc79e0acd2598f4bf3",
+      "bytes": 414568
+    },
+    {
+      "path": "LiberationSans-Italic.ttf",
+      "sha256": "4ccb79043bd3a6d131b5a53901abb21261b1417f6052b38a9fa9716a4e5a3d81",
+      "bytes": 415920
+    },
+    {
+      "path": "LiberationSans-BoldItalic.ttf",
+      "sha256": "64263238517af60213cdb469165fc7e9acd0c09c35f4155f924a379f97125a57",
+      "bytes": 409108
+    },
+    {
+      "path": "LiberationMono-Regular.ttf",
+      "sha256": "d18235f1e874771f4eaec3ddd6ddb4db849d334bdc6930c5c2185d9344834e62",
+      "bytes": 319624
+    },
+    {
+      "path": "LiberationMono-Bold.ttf",
+      "sha256": "50464e64aaadea741fb9516748aee296d570439406be11d63df22294e77ba867",
+      "bytes": 308068
+    }
+  ],
+  "retrieved_at": "2026-12-17T07:41:00.000Z",
+  "retrieved_by": "Copied byte for byte from the report renderer installation's runtime/fonts, which tools/report-renderer/build-runtime.mjs copies from /usr/share/fonts/truetype/liberation; LICENSE is /usr/share/doc/fonts-liberation/copyright"
+}

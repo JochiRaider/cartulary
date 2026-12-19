@@ -3,7 +3,7 @@
 This notice records the font software vendored for deterministic Cartulary browser UI, visual validation, documentation rendering, and generated report surfaces. The checksum authority is `FONT_MANIFEST.json` in this directory.
 
 Retrieved: 2026-05-14T15:33:29.139Z
-Total vendored font bytes: 3618520
+Total vendored font bytes: 5896628
 
 | Family | Upstream | Version or ref | License | Vendored files |
 | --- | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ Total vendored font bytes: 3618520
 | Source Serif 4 | https://github.com/adobe-fonts/source-serif/releases/download/4.005R/source-serif-4.005_WOFF2.zip | 4.005R (2823e993c53fca27c5c8749f529b56a5a7c77b6b) | OFL-1.1 | `source-serif-4/SourceSerif4Variable-Roman.ttf.woff2`<br>`source-serif-4/SourceSerif4Variable-Italic.ttf.woff2` |
 | Atkinson Hyperlegible | https://github.com/googlefonts/atkinson-hyperlegible/tree/1cb311624b2ddf88e9e37873999d165a8cd28b46 | main 1cb311624b2ddf88e9e37873999d165a8cd28b46 | OFL-1.1 | `atkinson-hyperlegible/AtkinsonHyperlegible-Regular.woff2`<br>`atkinson-hyperlegible/AtkinsonHyperlegible-Italic.woff2`<br>`atkinson-hyperlegible/AtkinsonHyperlegible-Bold.woff2`<br>`atkinson-hyperlegible/AtkinsonHyperlegible-BoldItalic.woff2` |
 | IBM Plex Sans Condensed | https://github.com/IBM/plex/releases/download/%40ibm/plex-sans-condensed%402.0.0/ibm-plex-sans-condensed.zip | @ibm/plex-sans-condensed@2.0.0 (003d81ba2d9cfdd61ba39fdc60cc3dac44186a96) | OFL-1.1 | `ibm-plex-sans-condensed/IBMPlexSansCondensed-Regular.woff2`<br>`ibm-plex-sans-condensed/IBMPlexSansCondensed-SemiBold.woff2`<br>`ibm-plex-sans-condensed/IBMPlexSansCondensed-Bold.woff2` |
+| Liberation | https://github.com/liberationfonts/liberation-fonts | 2.1.5 (Ubuntu fonts-liberation 1:2.1.5-3build1) | OFL-1.1 | `liberation/LiberationSans-Regular.ttf`<br>`liberation/LiberationSans-Bold.ttf`<br>`liberation/LiberationSans-Italic.ttf`<br>`liberation/LiberationSans-BoldItalic.ttf`<br>`liberation/LiberationMono-Regular.ttf`<br>`liberation/LiberationMono-Bold.ttf` |
 
 ## Font Role Status
 
@@ -22,6 +23,12 @@ Inter is the active default sans family for `ui`, `grid`, and `grid-cell` roles.
 Atkinson Hyperlegible is active only when rendered code sets `data-reading-profile="hyperlegible"`. IBM Plex Sans Condensed is active only for compact metadata marked with `data-density-role="narrow-metadata"`.
 
 Geist is staged/inactive for the `alternate-ui` role, and Geist Mono is staged/inactive for the paired `alternate-mono` role. They are held for a future owner-backed optional typography profile and are not reachable through runtime selectors in this revision.
+
+Liberation is active only at run time for the `report-deck` role. The slide kit
+(`packages/slide-kit/src/fonts.ts`) declares its faces on the report builder's
+slide pages and the report renderer's deck page, so that slides measure and
+draw alike in the builder and in exported PDFs. `fonts.css` never references
+it.
 
 Source Serif 4 is staged/inactive for the `report-narrative` role. It is held for a future report preview or export visual-design task because the current frontend has no report-preview surface, and this revision does not change backend report output.
 

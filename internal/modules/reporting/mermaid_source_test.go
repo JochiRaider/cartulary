@@ -12,7 +12,6 @@ import (
 )
 
 func TestMermaidSourceCanonicalGrammar(t *testing.T) {
-	testDiagramDirection(t)
 	//cartulary:reads contracts/reporting/fixtures/mermaid-source.v4.json
 	data, err := os.ReadFile(checkout.Path(t, "contracts/reporting/fixtures/mermaid-source.v4.json"))
 	if err != nil {

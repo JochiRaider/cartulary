@@ -85,8 +85,8 @@ func testRenderIssueCollection(t *testing.T) {
 	// checks. Canonical failure choice must not depend on input traversal order.
 	limits["slides.count"], limits["blocks_per_slide"], limits["speaker_notes_chars_per_slide"] = 1, 1, 1
 	deck := reportingDeckModel{Slides: []reportingDeckSlide{
-		{Blocks: make([]ReportingBlock, 2), SpeakerNotes: fixtureNote("xx")},
-		{Blocks: make([]ReportingBlock, 3), SpeakerNotes: fixtureNote("xxx")},
+		{Blocks: append(make([]ReportingBlock, 1), fixtureTextBlock("speaker_note", "xx"))},
+		{Blocks: append(make([]ReportingBlock, 2), fixtureTextBlock("speaker_note", "xxx"))},
 	}}
 	failure := renderFailureDetails(validateDeckLimits(limits, deck))
 	if failure.issues == nil || failure.issues.count != 5 {
@@ -120,8 +120,8 @@ func testRenderIssueCollection(t *testing.T) {
 		t.Fatal("nested stage collection lost evaluated issues")
 	}
 	deck = reportingDeckModel{Title: "Safe", Slides: []reportingDeckSlide{
-		{Title: "bad\nheading", Layout: "unknown", Blocks: []ReportingBlock{{BlockKind: "unknown"}, {BlockKind: "paragraph", Fields: []ReportingField{{Value: "bad\x00"}}}}, SpeakerNotes: fixtureNote("bad\x00 -->")},
-		{Title: "Safe", Layout: "default", SpeakerNotes: fixtureNote("-->")},
+		{Title: "bad\nheading", Layout: "unknown", Blocks: []ReportingBlock{{BlockKind: "unknown"}, {BlockKind: "paragraph", Fields: []ReportingField{{Value: "bad\x00"}}}, fixtureTextBlock("speaker_note", "bad\x00 -->")}},
+		{Title: "Safe", Layout: "default", Blocks: []ReportingBlock{fixtureTextBlock("speaker_note", "-->")}},
 	}}
 	template, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
 	template.Author = "Safe"

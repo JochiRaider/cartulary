@@ -131,16 +131,17 @@ func checkCurrentOwnerOutcomes(t *testing.T, definitions []jobs.Definition) {
 		"reference_pack.reverify_v2":                      {"reference_pack_reverified"},
 		"reference_pack.refresh_v2":                       {"reference_packs_refreshed"},
 		"network_flow_activity.graph_view_materialize_v1": {"network_flow_graph_view_materialized"},
-		"snapshot_reporting.composition_preview_v4":       {"composition_preview_rendered"},
 		"snapshot_reporting.snapshot_create_v4":           {"snapshot_created"},
-		"snapshot_reporting.release_create_v4":            {"release_created"},
+		"snapshot_reporting.release_create_v5":            {"release_created"},
+		"snapshot_reporting.composition_export_v1":        {"composition_exported"},
 	}
 	primary := map[string]string{
 		"import.discovery_v1": "import_session", "import.apply_v1": "import_session",
 		"incident_portability.export_v2": "incident_bundle", "incident_portability.import_v2": "incident",
 		"reference_pack.import_v2": "reference_pack_version", "reference_pack.reverify_v2": "reference_pack_version",
 		"network_flow_activity.graph_view_materialize_v1": "network_flow_graph_view",
-		"snapshot_reporting.snapshot_create_v4":           "snapshot", "snapshot_reporting.release_create_v4": "release",
+		"snapshot_reporting.snapshot_create_v4":           "snapshot", "snapshot_reporting.release_create_v5": "release",
+		"snapshot_reporting.composition_export_v1": "composition_export",
 	}
 	id := "11111111-1111-4111-8111-111111111111"
 	ref := func(kind string) jobs.ResourceRef {
@@ -165,6 +166,8 @@ func checkCurrentOwnerOutcomes(t *testing.T, definitions []jobs.Definition) {
 		case "reference_pack_version":
 			value.ID = "/api/v1/reference-packs/example.pack/2026.11+build"
 			value.Route = value.ID
+		case "composition_export":
+			value.Route = "/api/v1/incidents/" + id + "/report-compositions/" + id + "/exports/" + id
 		default:
 			t.Fatal("uncovered current resource kind", kind)
 		}
@@ -200,5 +203,68 @@ func checkCurrentOwnerOutcomes(t *testing.T, definitions []jobs.Definition) {
 				}
 			}
 		})
+	}
+}
+
+// A retained definition keeps finished Jobs of a retired kind catalog-backed
+// (Core 01). It must carry exactly the policy of the job-kind contract it
+// retired, which no current extension contract still declares, and no runtime
+// selection may run it.
+func TestRetainedJobDefinitionsAreRecognizedButNeverSelected(t *testing.T) {
+	coordinator, err := extensions.NewGeneratedCoordinator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := map[string]bool{}
+	for _, contract := range coordinator.JobKindContracts() {
+		declared[contract.JobKind] = true
+	}
+	deployment, err := ResolveDeployment(coordinator, []string{"snapshot_reporting"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := jobs.NewCatalog(deployment.Recognized); err != nil {
+		t.Fatalf("the recognized catalog refuses a retained definition: %v", err)
+	}
+	selected, err := SelectedDefinitions(deployment.Publication)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retained := retainedDefinitions()
+	if len(retained) == 0 {
+		t.Fatal("no retained Job definitions")
+	}
+	for _, definition := range retained {
+		if declared[definition.JobKind] {
+			t.Fatalf("retained Job kind %q is still declared by an extension contract", definition.JobKind)
+		}
+		if !slices.ContainsFunc(deployment.Recognized, func(d jobs.Definition) bool { return d.JobKind == definition.JobKind }) {
+			t.Fatalf("retained Job kind %q is not recognized", definition.JobKind)
+		}
+		if slices.ContainsFunc(selected, func(d jobs.Definition) bool { return d.JobKind == definition.JobKind }) {
+			t.Fatalf("retained Job kind %q is selected for execution", definition.JobKind)
+		}
+		policy := definition.Extension
+		if policy == nil {
+			t.Fatalf("retained Job kind %q has no extension policy", definition.JobKind)
+		}
+		proof := "none"
+		if policy.ProofRequired {
+			proof = "required_on_terminal_success"
+		}
+		refs := make([]extensions.JobResourceRefContract, 0, len(definition.Terminal.Resources))
+		for _, ref := range definition.Terminal.Resources {
+			refs = append(refs, extensions.JobResourceRefContract{ResourceRefKind: ref.Kind, ResourceIDSchemaID: ref.SchemaID, MinRefs: ref.MinRefs, MaxRefs: ref.MaxRefs})
+		}
+		contract := extensions.JobKindContract{
+			ProfileID: policy.OwnerProfileID, JobKind: definition.JobKind, ProgressUnitID: definition.ProgressUnitID,
+			OperationKind: policy.OperationKind, ProofPolicy: proof, IdempotencyPolicy: policy.IdempotencyPolicy,
+			IdempotencyIdentitySchemaID: policy.IdentitySchemaID, TerminalResultSchemaID: definition.Terminal.SchemaID,
+			TerminalSuccessCodes: definition.Terminal.SuccessCodes, ResourceRefContracts: refs,
+			CancellationPolicy: policy.CancellationPolicy, MaxProofBytes: policy.MaxProofBytes,
+		}
+		if got := contract.SHA256(); got != policy.ContractSHA256 {
+			t.Fatalf("retained Job kind %q policy digest %s does not match its recorded contract digest %s", definition.JobKind, got, policy.ContractSHA256)
+		}
 	}
 }

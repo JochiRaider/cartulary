@@ -149,29 +149,6 @@ func TestReportingJobWorkerInvalidModelPublishesNoRenderOutput(t *testing.T) {
 	}
 }
 
-func TestReportingPreviewWorkerHonorsCancellationAndInvalidModel(t *testing.T) {
-	canceledManager := &fakeReportingJobManager{status: jobs.StatusCancelRequested}
-	canceledStore := &fakeReportingJobStore{kind: reportingJobKindCompositionPreview}
-	canceledWorker := newFakeReportingJobWorker(canceledStore, canceledManager, succeedingReleaseRenderer{})
-	if err := canceledWorker.Handle(context.Background(), jobs.Execution{}); err != nil {
-		t.Fatal(err)
-	}
-	if canceledManager.status != jobs.StatusCanceled || canceledStore.completePreviewCalls != 0 {
-		t.Fatalf("canceled preview executed: status=%q complete=%d", canceledManager.status, canceledStore.completePreviewCalls)
-	}
-
-	failedManager := &fakeReportingJobManager{status: jobs.StatusRunning}
-	failedStore := &fakeReportingJobStore{kind: reportingJobKindCompositionPreview}
-	failedWorker := newFakeReportingJobWorker(failedStore, failedManager, succeedingReleaseRenderer{})
-	failedStore.corruptModel = true
-	if err := failedWorker.Handle(context.Background(), jobs.Execution{}); err != nil {
-		t.Fatal(err)
-	}
-	if failedManager.status != jobs.StatusFailed || failedStore.completePreviewCalls != 0 {
-		t.Fatalf("failed preview published output: status=%q complete=%d", failedManager.status, failedStore.completePreviewCalls)
-	}
-}
-
 func newFakeReportingJobWorker(store *fakeReportingJobStore, manager *fakeReportingJobManager, renderer candidateRenderer) *reportingJobWorker {
 	if renderer == nil {
 		renderer = succeedingReleaseRenderer{releaseID: uuid.MustParse("00000000-0000-0000-0000-000000000399")}
@@ -205,7 +182,6 @@ type fakeReportingJobStore struct {
 	releasePayloadReads      int
 	renderFailedReleaseCalls int
 	completeReleaseCalls     int
-	completePreviewCalls     int
 }
 
 func (s *fakeReportingJobStore) authorizeExecutionTx(context.Context, pgx.Tx, jobs.Execution) error {
@@ -291,14 +267,6 @@ func (s *fakeReportingJobStore) ReleasePayloadForJob(ctx context.Context, _ jobs
 	}, nil
 }
 
-func (s *fakeReportingJobStore) CompositionPreviewPayloadForJob(ctx context.Context, _ jobs.Execution) (compositionPreviewJobPayload, error) {
-	payload, err := s.ReleasePayloadForJob(ctx, jobs.Execution{})
-	return compositionPreviewJobPayload{
-		PreviewAttemptID: uuid.MustParse("00000000-0000-0000-0000-000000000314"),
-		renderInput:      payload.renderInput,
-	}, err
-}
-
 func (s *fakeReportingJobStore) prepareRenderFailureCandidate(ctx context.Context, _ jobs.Execution, failure RenderFailure) (renderFailureCandidate, error) {
 	return renderFailureCandidate{failure: failure}, ctx.Err()
 }
@@ -325,11 +293,6 @@ func (s *fakeReportingJobStore) CompleteReleaseCreateJobTx(ctx context.Context, 
 	}
 	s.completeReleaseCalls++
 	s.releaseID = releaseID
-	return nil
-}
-
-func (s *fakeReportingJobStore) CompleteCompositionPreviewJobTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, RenderCandidate, time.Time) error {
-	s.completePreviewCalls++
 	return nil
 }
 
@@ -490,7 +453,7 @@ func (succeedingReleaseRenderer) Render(context.Context, renderInput) (RenderedR
 // The handler returns persistence errors to the shared Jobs supervisor. It must
 // never infer a rollback, fabricate a second terminal write, or expose raw errors.
 func TestReportingJobWorkerExecutionBoundary(t *testing.T) {
-	for _, kind := range []string{reportingJobKindReleaseCreate, reportingJobKindCompositionPreview} {
+	for _, kind := range []string{reportingJobKindReleaseCreate} {
 		for _, tc := range []struct {
 			reason string
 			cause  error
@@ -508,14 +471,14 @@ func TestReportingJobWorkerExecutionBoundary(t *testing.T) {
 				if err := worker.Handle(t.Context(), jobs.Execution{}); err != nil {
 					t.Fatalf("publication integrity rejection escaped the worker: %v", err)
 				}
-				if finalizer.successCalls != 1 || manager.status != jobs.StatusFailed || manager.failed == nil || manager.failed.ErrorSummary.Retryable || manager.failed.ErrorSummary.Details["reason_code"] != tc.reason || store.completeReleaseCalls != 0 || store.completePreviewCalls != 0 {
+				if finalizer.successCalls != 1 || manager.status != jobs.StatusFailed || manager.failed == nil || manager.failed.ErrorSummary.Retryable || manager.failed.ErrorSummary.Details["reason_code"] != tc.reason || store.completeReleaseCalls != 0 {
 					t.Fatalf("publication rejection did not terminate with %s: status=%s failure=%v", tc.reason, manager.status, manager.failed)
 				}
 			})
 		}
 	}
 
-	for _, kind := range []string{reportingJobKindSnapshotCreate, reportingJobKindReleaseCreate, reportingJobKindCompositionPreview} {
+	for _, kind := range []string{reportingJobKindSnapshotCreate, reportingJobKindReleaseCreate} {
 		t.Run(kind+"/authority lost at final publication", func(t *testing.T) {
 			manager := &fakeReportingJobManager{status: jobs.StatusRunning}
 			store := &fakeReportingJobStore{kind: kind, authorityErr: errReportingAuthorityUnavailable}
@@ -524,7 +487,7 @@ func TestReportingJobWorkerExecutionBoundary(t *testing.T) {
 				t.Fatal(err)
 			}
 			if manager.status != jobs.StatusFailed || manager.failed == nil || manager.failed.ErrorSummary.Retryable ||
-				store.completeSnapshotCalls != 0 || store.completeReleaseCalls != 0 || store.completePreviewCalls != 0 {
+				store.completeSnapshotCalls != 0 || store.completeReleaseCalls != 0 {
 				t.Fatal("authority denial published output or lost its terminal failure")
 			}
 			if kind == reportingJobKindSnapshotCreate {
@@ -538,7 +501,7 @@ func TestReportingJobWorkerExecutionBoundary(t *testing.T) {
 		})
 	}
 	persistenceErr := errors.New("private persistence detail /incident/source")
-	for _, kind := range []string{reportingJobKindReleaseCreate, reportingJobKindCompositionPreview} {
+	for _, kind := range []string{reportingJobKindReleaseCreate} {
 		for _, outcome := range []string{"success", "failure", "cleanup failure"} {
 			t.Run(kind+"/cancellation at "+outcome+" commit", func(t *testing.T) {
 				manager := &fakeReportingJobManager{status: jobs.StatusRunning}
@@ -561,7 +524,7 @@ func TestReportingJobWorkerExecutionBoundary(t *testing.T) {
 				if outcome == "cleanup failure" {
 					want = "partial_output_cleanup_failed"
 				}
-				if finalizer.rejected != 1 || manager.status != jobs.StatusCanceled || manager.failed != nil || store.failure == nil || store.failure.ReasonCode != want || store.completeReleaseCalls != 0 || store.completePreviewCalls != 0 {
+				if finalizer.rejected != 1 || manager.status != jobs.StatusCanceled || manager.failed != nil || store.failure == nil || store.failure.ReasonCode != want || store.completeReleaseCalls != 0 {
 					t.Fatal("cancellation race lost owner diagnostics or published output")
 				}
 			})
@@ -590,7 +553,7 @@ func TestReportingJobWorkerExecutionBoundary(t *testing.T) {
 		}
 	})
 
-	for _, kind := range []string{reportingJobKindSnapshotCreate, reportingJobKindReleaseCreate, reportingJobKindCompositionPreview} {
+	for _, kind := range []string{reportingJobKindSnapshotCreate, reportingJobKindReleaseCreate} {
 		for _, renderFails := range []bool{false, true} {
 			if renderFails && kind != reportingJobKindReleaseCreate {
 				continue
@@ -695,33 +658,20 @@ func TestReportingJobWorkerExecutionBoundary(t *testing.T) {
 			t.Fatal("render outcome replaced cancellation")
 		}
 	})
-	for _, kind := range []string{reportingJobKindSnapshotCreate, reportingJobKindCompositionPreview} {
-		t.Run(kind+"/safe failure summary", func(t *testing.T) {
-			manager := &fakeReportingJobManager{status: jobs.StatusRunning}
-			store := &fakeReportingJobStore{kind: kind}
-			worker := newFakeReportingJobWorker(store, manager, failingReleaseRenderer{reasonCode: "remote_asset_reference_invalid"})
-			if kind == reportingJobKindSnapshotCreate {
-				store.kindErr = persistenceErr
-			}
-			if err := worker.Handle(context.Background(), jobs.Execution{}); err != nil {
-				t.Fatal(err)
-			}
-			want := "Reporting job failed."
-			if kind == reportingJobKindCompositionPreview {
-				want = reportingJobRenderFailedMessage
-			}
-			if manager.failed == nil || manager.failed.ErrorSummary.Message != want {
-				t.Fatal("raw error crossed public Jobs boundary")
-			}
-			if kind == reportingJobKindCompositionPreview {
-				if len(manager.failed.ErrorSummary.Details) != 1 || manager.failed.ErrorSummary.Details["reason_code"] != "remote_asset_reference_invalid" {
-					t.Fatal("preview must retain only the closed failure identity")
-				}
-			} else if len(manager.failed.ErrorSummary.Details) != 0 {
-				t.Fatal("raw persistence detail crossed public Jobs boundary")
-			}
-		})
-	}
+	t.Run(reportingJobKindSnapshotCreate+"/safe failure summary", func(t *testing.T) {
+		manager := &fakeReportingJobManager{status: jobs.StatusRunning}
+		store := &fakeReportingJobStore{kind: reportingJobKindSnapshotCreate, kindErr: persistenceErr}
+		worker := newFakeReportingJobWorker(store, manager, failingReleaseRenderer{reasonCode: "remote_asset_reference_invalid"})
+		if err := worker.Handle(context.Background(), jobs.Execution{}); err != nil {
+			t.Fatal(err)
+		}
+		if manager.failed == nil || manager.failed.ErrorSummary.Message != "Reporting job failed." {
+			t.Fatal("raw error crossed public Jobs boundary")
+		}
+		if len(manager.failed.ErrorSummary.Details) != 0 {
+			t.Fatal("raw persistence detail crossed public Jobs boundary")
+		}
+	})
 }
 
 type faultReportingJobFinalizer struct {

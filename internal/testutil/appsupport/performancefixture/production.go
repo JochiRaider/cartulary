@@ -35,6 +35,10 @@ func NewProduction(
 	if !ok {
 		return nil, errors.New("performance fixture requires the typed object store capability")
 	}
+	// The deck fixture builds no record owner, so it needs none of theirs.
+	if profile.FixtureProfileID == "report_deck_60_snapshot_v1" {
+		return newReportDeckProduction(pool, actor, profile)
+	}
 	owners, err := NewOwners(pool, typedObjects, conflicttest.NewCodec(conflictTokenSeed[:16]))
 	if err != nil {
 		return nil, err

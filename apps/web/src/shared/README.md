@@ -19,7 +19,7 @@ navigation uses semantic element refs without timers.
 | [publicError.ts](publicError.ts) | Shared public-error normalization helpers and the closed client-local error-code set. |
 | [publicErrorPresentation.ts](publicErrorPresentation.ts) | Maps structured public errors and operation families to safe presentation. |
 | [sheetRef.ts](sheetRef.ts) | Workbook sheet-reference validation, stable keys, and semantic equality. |
-| [useRegisteredOverlayNavigation.ts](useRegisteredOverlayNavigation.ts) | Overlay keyboard navigation and focus restoration through registered semantic element refs. |
+| [useRegisteredOverlayNavigation.ts](useRegisteredOverlayNavigation.ts) | Overlay keyboard navigation and focus restoration through registered semantic element refs; arrow keys reach `aria-disabled` items only when the consumer asks. |
 | [useTransientMessageController.ts](useTransientMessageController.ts) | Transient-message visibility timer with interaction pauses and explicit dismissal. |
 | [workbookShellContracts.ts](workbookShellContracts.ts) | Shared app/workbook shell contracts for account identity, application menu handoff, incident-controls renderer props, and the authorization-recovery capability and outcomes. |
 

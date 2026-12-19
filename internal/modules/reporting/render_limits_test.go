@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -61,15 +60,15 @@ func TestReportingDeclaredLimits(t *testing.T) {
 	if err := limits.check("rendered_pdf.byte_size", 500<<20+1); !errors.As(err, &failure) || failure.ReasonCode != "rendered_pdf_bytes_exceeded" {
 		t.Fatal(err)
 	}
-	deck := reportingDeckModel{Slides: []reportingDeckSlide{{Blocks: make([]ReportingBlock, 30), SpeakerNotes: fixtureNote(strings.Repeat("é", 10000))}}}
+	deck := reportingDeckModel{Slides: []reportingDeckSlide{{Blocks: append(make([]ReportingBlock, 29), fixtureTextBlock("speaker_note", strings.Repeat("é", 10000)))}}}
 	if err := validateDeckLimits(defaults, deck); err != nil {
 		t.Fatal(err)
 	}
-	deck.Slides[0].SpeakerNotes = fixtureNote(*deck.Slides[0].SpeakerNotes + "x")
+	deck.Slides[0].Blocks[29] = fixtureTextBlock("speaker_note", strings.Repeat("é", 10000)+"x")
 	if err := validateDeckLimits(defaults, deck); !errors.As(err, &failure) || failure.ReasonCode != "speaker_notes_limit_exceeded" {
 		t.Fatal(err)
 	}
-	deck.Slides[0].SpeakerNotes = nil
+	deck.Slides[0].Blocks[29] = ReportingBlock{}
 	deck.Slides[0].Blocks = append(deck.Slides[0].Blocks, ReportingBlock{})
 	if err := validateDeckLimits(defaults, deck); !errors.As(err, &failure) || failure.ReasonCode != "slide_block_limit_exceeded" {
 		t.Fatal(err)
@@ -150,7 +149,7 @@ func TestReportingDeckChunkingPreservesContent(t *testing.T) {
 	for i := range blocks {
 		blocks[i] = ReportingBlock{BlockID: fmt.Sprintf("block-%d", i), Fields: []ReportingField{{FieldKey: "value", FieldOrdinal: 1, Value: fmt.Sprintf("value-%d", i)}}}
 	}
-	input := []reportingDeckSlide{{Title: "Evidence", Layout: "default", Blocks: blocks, SpeakerNotes: fixtureNote("whole section note")}, {Title: "Summary", Layout: "section", Blocks: []ReportingBlock{}, SpeakerNotes: nil}}
+	input := []reportingDeckSlide{{Title: "Evidence", Layout: "default", Blocks: blocks}, {Title: "Summary", Layout: "section", Blocks: []ReportingBlock{}}}
 	slides, err := chunkDeckSlides(input, limits)
 	if err != nil {
 		t.Fatal(err)
@@ -163,12 +162,9 @@ func TestReportingDeckChunkingPreservesContent(t *testing.T) {
 		if slide.Ordinal != i+1 || len(slide.Blocks) > 2 {
 			t.Fatal(slides)
 		}
-		if i > 0 && slide.SpeakerNotes != nil {
-			t.Fatal("notes duplicated")
-		}
 		collected = append(collected, slide.Blocks...)
 	}
-	if len(collected) != len(blocks) || !reflect.DeepEqual(slides[0].SpeakerNotes, input[0].SpeakerNotes) {
+	if len(collected) != len(blocks) {
 		t.Fatal("chunking changed content")
 	}
 	for i, block := range collected {

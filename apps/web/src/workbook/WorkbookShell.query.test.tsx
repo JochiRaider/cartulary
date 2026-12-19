@@ -605,8 +605,12 @@ describe("workbook query controls", () => {
     const fieldSelect = screen.getByTestId(
       gridFilterFieldTestId(timelineViewSchemaId),
     ) as HTMLSelectElement;
+    // Every declared filter field except the record-ID predicate, which takes
+    // raw record identifiers.
     expect([...fieldSelect.options].map((option) => option.value)).toEqual(
-      contract.filterFields,
+      contract.filterFields.filter(
+        (fieldKey) => fieldKey !== "timeline.record_id",
+      ),
     );
 
     fireEvent.click(

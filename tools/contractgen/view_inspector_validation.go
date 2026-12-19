@@ -8,10 +8,6 @@ import (
 	"strings"
 )
 
-// relatedRecordPredicateSuffix ends the key of the Core 01 REQ-01-709
-// related-record predicate.
-const relatedRecordPredicateSuffix = ".related_record"
-
 const (
 	viewInspectorRegistrySchemaID = "cartulary.view_inspector_registry.v3"
 	viewInspectorRegistryID       = "cartulary.view_inspector.base.v3"

@@ -6,7 +6,6 @@ import type {
 } from "@playwright/test";
 import { expect } from "@playwright/test";
 import type { OwnedBrowserScope } from "../runtime/cleanup";
-import { apiBase } from "../runtime/configuration";
 import type { StallSubject } from "../runtime/stallDiagnostics";
 import { publicHttpOperation } from "../transport/publicHttpOperationClient";
 import { atJsonOrigin } from "../transport/publicJsonClient";
@@ -14,8 +13,16 @@ import { atJsonOrigin } from "../transport/publicJsonClient";
 // These feature admissions return the public Job envelope. Presentation fixtures
 // intercept above this context route, so synthetic Jobs never enter this owner.
 const jobAdmissionPath =
-  /^\/api\/v1\/(?:object-blobs\/[^/]+\/verify|incident-bundles\/(?:import|export)|reference-packs\/(?:import|refresh|[^/]+\/[^/]+\/(?:activate|disable|reverify))|import-sessions(?:\/[^/]+\/apply)?|snapshots|releases)$/u;
+  /^\/api\/v1\/(?:object-blobs\/[^/]+\/verify|incident-bundles\/(?:import|export)|reference-packs\/(?:import|refresh|[^/]+\/[^/]+\/(?:activate|disable|reverify))|import-sessions(?:\/[^/]+\/apply)?|incidents\/[^/]+\/report-compositions\/[^/]+\/exports|snapshots|releases)$/u;
 const owners = new WeakMap<BrowserContext, OwnedJobs>();
+
+/** An admitted Job, observed where it was admitted and with the authority that admitted it. */
+export type OwnedJobIdentity = {
+  readonly jobId: string;
+  readonly headers: Record<string, string>;
+  /** The deployment that admitted the Job; a test may drive more than one. */
+  readonly origin: string;
+};
 
 /** Own admission before dispatch, including replies lost before browser delivery. */
 export class OwnedJobs {
@@ -26,17 +33,12 @@ export class OwnedJobs {
   #completion: Promise<void> | undefined;
 
   constructor(
-    private readonly observeTerminal: (
-      jobId: string,
-      headers: Record<string, string>,
-    ) => Promise<void>,
+    private readonly observeTerminal: (job: OwnedJobIdentity) => Promise<void>,
   ) {}
 
   admit<T>(
     dispatch: () => Promise<T>,
-    identify: (
-      response: T,
-    ) => Promise<{ jobId: string; headers: Record<string, string> } | null>,
+    identify: (response: T) => Promise<OwnedJobIdentity | null>,
   ): Promise<T> {
     if (this.#stopping) throw new Error("Feature job admission has stopped");
     const response = Promise.resolve()
@@ -45,7 +47,7 @@ export class OwnedJobs {
         const job = await identify(result);
         if (job !== null && !this.#jobs.has(job.jobId)) {
           const terminal = Promise.resolve()
-            .then(() => this.observeTerminal(job.jobId, job.headers))
+            .then(() => this.observeTerminal(job))
             .catch(() => {
               this.#failed = true;
             });
@@ -97,9 +99,14 @@ export class OwnedJobs {
           !job.job_id
         )
           throw new Error("Invalid feature job admission identity");
-        // Use the authority that actually dispatched the request, independent of
-        // later account replacement or cookie changes in the owning context.
-        return { jobId: job.job_id, headers };
+        // Use the authority and deployment that actually dispatched the
+        // request, independent of later account replacement or cookie changes
+        // in the owning context.
+        return {
+          jobId: job.job_id,
+          headers,
+          origin: new URL(route.request().url()).origin,
+        };
       },
     ).then(({ response }) => response);
   }
@@ -111,7 +118,7 @@ export async function installOwnedJobs(
   timeoutMs: number,
   onStall: (subject: StallSubject) => Promise<void>,
 ) {
-  const jobs = new OwnedJobs(async (jobId, headers) => {
+  const jobs = new OwnedJobs(async ({ jobId, headers, origin }) => {
     let lastStatus: string | null = null;
     try {
       await expect
@@ -121,7 +128,7 @@ export async function installOwnedJobs(
               operationID: "getJob",
               pathParameters: { job_id: jobId },
               headers,
-              request: atJsonOrigin(context.request, apiBase),
+              request: atJsonOrigin(context.request, origin),
             });
             if (!result.ok)
               throw new Error("Owned feature job observation failed");

@@ -5,7 +5,6 @@ type preparedMermaidDiagram struct {
 	Model     reportingDiagramModel
 	ModelJSON []byte
 	Source    []byte
-	SVG       []byte
 }
 
 type preparedMermaid struct {
@@ -30,24 +29,15 @@ func prepareDiagrams(contract TemplateContract, model RedactedExportModel, kind 
 	prepared := preparedMermaid{Diagrams: []preparedMermaidDiagram{}, Files: []RenderBundleFile{}}
 	issues := renderIssueCollector{stage: "mermaid_source"}
 	for _, diagram := range diagrams {
-		var source, svg []byte
-		if diagram.LayoutMode == "manual" {
-			svg, err = serializeManualDiagramSVG(diagram)
-		} else {
-			source, err = serializeMermaidSource(diagram)
-		}
+		source, err := serializeMermaidSource(diagram)
 		issues.add(err)
 		model, err := canonicalJSON(diagram)
 		if err != nil {
 			return preparedMermaid{}, err
 		}
-		prepared.Diagrams = append(prepared.Diagrams, preparedMermaidDiagram{ID: diagram.DiagramID, Model: diagram, ModelJSON: model, Source: source, SVG: svg})
+		prepared.Diagrams = append(prepared.Diagrams, preparedMermaidDiagram{ID: diagram.DiagramID, Model: diagram, ModelJSON: model, Source: source})
 		prepared.Files = append(prepared.Files, newBundleFile("intermediate/diagrams/"+diagram.DiagramID+".json", renderBundleRoleDiagramModel, "application/vnd.cartulary.reporting-diagram+json", model, true))
-		if diagram.LayoutMode == "manual" {
-			prepared.Files = append(prepared.Files, newBundleFile("diagrams/"+diagram.DiagramID+".svg", renderBundleRoleRenderedSVG, "image/svg+xml", svg, true))
-		} else {
-			prepared.Files = append(prepared.Files, newBundleFile("diagrams/"+diagram.DiagramID+".mmd", renderBundleRoleSourceMermaid, "text/vnd.cartulary.mermaid; charset=utf-8", source, true))
-		}
+		prepared.Files = append(prepared.Files, newBundleFile("diagrams/"+diagram.DiagramID+".mmd", renderBundleRoleSourceMermaid, "text/vnd.cartulary.mermaid; charset=utf-8", source, true))
 	}
 	if err := issues.finish(); err != nil {
 		return preparedMermaid{}, err

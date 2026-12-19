@@ -24,9 +24,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// The preview owner path supplies actual completed release and preview Jobs.
-// Both databases and filesystem roots are disposable harness-owned fixtures.
-func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runtime, source *appsupport.ServerHarness, releaseID, previewID string) {
+// The release owner path supplies an actual completed release Job. Both
+// databases and filesystem roots are disposable harness-owned fixtures.
+func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runtime, source *appsupport.ServerHarness, releaseID string) {
 	t.Helper()
 	ctx := context.Background()
 	sourceDSN, err := source.Database.DSNForPurpose(postgres.PurposeRecovery)
@@ -64,7 +64,14 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	if err != nil {
 		t.Fatal(err)
 	}
-	inventories, err := recoveryassembly.CurrentObjectInventoryCatalog(recoveryassembly.NewObjectSource(source.ObjectStore), sourcePacks, nil)
+	// Portable exports of the incident are retained state too; capture reads
+	// them from the source's export root as the operator recovery does.
+	sourceExports, err := incidentportabilityassembly.NewRecoveryStorage(source.Server.Config.Roots.ExportOutputs.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sourceExports.Close()
+	inventories, err := recoveryassembly.CurrentObjectInventoryCatalog(recoveryassembly.NewObjectSource(source.ObjectStore), sourcePacks, sourceExports)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,13 +152,9 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	if err := reporting.ValidateRetainedReleases(ctx, source.Jobs, targetPool, retained); err != nil {
 		t.Fatal("restored release admission invalid", err)
 	}
-	if err := reporting.ValidateRetainedPreviews(ctx, source.Jobs, targetPool, retained); err != nil {
-		t.Fatal("restored preview admission invalid", err)
-	}
 
 	for _, item := range []struct{ id, selectSQL, deleteSQL, insertSQL string }{
 		{releaseID, `SELECT canonical_bytes,reveal_map_sha256,created_at FROM reporting_release_reveal_maps WHERE release_id=$1`, `DELETE FROM reporting_release_reveal_maps WHERE release_id=$1`, `INSERT INTO reporting_release_reveal_maps(release_id,canonical_bytes,reveal_map_sha256,created_at) VALUES($1,$2,$3,$4)`},
-		{previewID, `SELECT canonical_bytes,reveal_map_sha256,created_at FROM reporting_preview_reveal_maps WHERE preview_attempt_id=$1`, `DELETE FROM reporting_preview_reveal_maps WHERE preview_attempt_id=$1`, `INSERT INTO reporting_preview_reveal_maps(preview_attempt_id,canonical_bytes,reveal_map_sha256,created_at) VALUES($1,$2,$3,$4)`},
 	} {
 		var original, restored []byte
 		var originalSHA, restoredSHA string

@@ -4962,6 +4962,7 @@
           "tools/harness/contract/tests/test-artifact-reader.mjs",
           "tools/harness/performance-fixture/tests/test-registry-boundaries.mjs",
           "tools/harness/performance-fixture/tests/test-evidence-inspector-proof.mjs",
+          "tools/harness/performance-fixture/tests/test-report-builder-typing-proof.mjs",
           "tools/harness/browser/tests/test-frontend-publication.mjs",
           "tools/harness/browser/tests/test-measurement-diagnostics.mjs",
           "tools/harness/browser/tests/test-measurement-evidence.mjs",

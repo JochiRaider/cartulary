@@ -69,17 +69,14 @@ func testSnapshotContentClasses(t *testing.T) {
 		t.Fatal("classification or redaction changed the immutable source")
 	}
 	for name, change := range map[string]func(*SnapshotModel){
-		"retired section": func(m *SnapshotModel) { m.Sections[0].SchemaID = "cartulary.reporting_section.v1" },
-		"retired block":   func(m *SnapshotModel) { m.Sections[0].Blocks[0].SchemaID = "cartulary.reporting_block.v1" },
-		"source reclassified as presentation": func(m *SnapshotModel) {
-			m.Sections[0].Blocks[0].ContentClass = ContentClassPresentationText
-			m.Sections[0].ContentClassSummary, _ = summarizeReportingBlocks(m.Sections[0].Blocks)
-		},
-		"retired case fact":        func(m *SnapshotModel) { m.Sections[0].Blocks[0].ContentClass = "case_fact" },
-		"retired derived summary":  func(m *SnapshotModel) { m.Sections[0].Blocks[0].ContentClass = "derived_summary" },
-		"negative count":           func(m *SnapshotModel) { m.Sections[0].ContentClassSummary.WorkingMaterial = -1 },
-		"hidden working count":     func(m *SnapshotModel) { m.Sections[0].ContentClassSummary.WorkingMaterial = 0 },
-		"invented generated count": func(m *SnapshotModel) { m.Sections[0].ContentClassSummary.PresentationText = 1 },
+		"retired section":           func(m *SnapshotModel) { m.Sections[0].SchemaID = "cartulary.reporting_section.v1" },
+		"retired block":             func(m *SnapshotModel) { m.Sections[0].Blocks[0].SchemaID = "cartulary.reporting_block.v1" },
+		"retired presentation text": func(m *SnapshotModel) { m.Sections[0].Blocks[0].ContentClass = "presentation_text" },
+		"retired case fact":         func(m *SnapshotModel) { m.Sections[0].Blocks[0].ContentClass = "case_fact" },
+		"retired derived summary":   func(m *SnapshotModel) { m.Sections[0].Blocks[0].ContentClass = "derived_summary" },
+		"negative count":            func(m *SnapshotModel) { m.Sections[0].ContentClassSummary.WorkingMaterial = -1 },
+		"hidden working count":      func(m *SnapshotModel) { m.Sections[0].ContentClassSummary.WorkingMaterial = 0 },
+		"invented generated count":  func(m *SnapshotModel) { m.Sections[0].ContentClassSummary.TemplateBoilerplate = 1 },
 	} {
 		t.Run(name, func(t *testing.T) {
 			candidate := build()
@@ -129,8 +126,8 @@ func testRedactionContentClassSelectors(t *testing.T) {
 		accepted bool
 	}{
 		{"source_evidence", true}, {"derived_analytic", true}, {"curated_narrative", true}, {"working_material", true},
-		{"presentation_text", true}, {"support_reference", true}, {"validation", true}, {"template_boilerplate", true},
-		{"case_fact", false}, {"derived_summary", false}, {"unknown", false}, {" source_evidence ", false}, {"", false},
+		{"support_reference", true}, {"validation", true}, {"template_boilerplate", true},
+		{"presentation_text", false}, {"case_fact", false}, {"derived_summary", false}, {"unknown", false}, {" source_evidence ", false}, {"", false},
 	} {
 		class := tc.class
 		profile := internalRedactionProfile()

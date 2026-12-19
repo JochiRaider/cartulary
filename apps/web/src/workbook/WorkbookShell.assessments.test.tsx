@@ -1016,7 +1016,7 @@ describe("Assessment workbook surface", () => {
       }
       if (url.includes(`/views/${hostsViewSchemaId}/query`)) {
         const value = stringFilterValue(parseRequestBody(init));
-        if (value === "older") {
+        if (value === "stub") {
           staleHostQueryStarted = true;
           return staleHostQuery.promise;
         }
@@ -1025,7 +1025,7 @@ describe("Assessment workbook surface", () => {
           view_schema_id: hostsViewSchemaId,
           rows: [
             hostRow(
-              value === "newer"
+              value === "canonical"
                 ? {
                     recordId: "00000000-0000-4000-8000-000000000112",
                     displayName: "newer",
@@ -1071,11 +1071,11 @@ describe("Assessment workbook surface", () => {
       "00000000-0000-4000-8000-000000000111",
     ]);
 
-    applyHostStateFilter("older");
+    applyHostStateFilter("stub");
     await waitFor(() => {
       expect(staleHostQueryStarted).toBe(true);
     });
-    applyHostStateFilter("newer");
+    applyHostStateFilter("canonical");
     await expectRecordIds(hostsViewSchemaId, [
       "00000000-0000-4000-8000-000000000112",
     ]);

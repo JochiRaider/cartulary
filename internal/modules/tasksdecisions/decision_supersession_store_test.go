@@ -152,7 +152,7 @@ func TestDecisionLifecycleSupersessionAndConsistency_Unit(t *testing.T) {
 		t.Fatalf("query provider missing for %s", tasksdecisions.DecisionsViewSchemaID)
 	}
 	sourceRowsPage, err := queryProvider2.QueryRowsPage(ctx, workbook.QueryCommand{IncidentID: incident.ID, ViewSchemaID: tasksdecisions.DecisionsViewSchemaID, Query: viewschema.QueryMeta{
-		Filters: []viewschema.Filter{{FieldKey: "decision.supersedes_record_id", Op: "eq", Arg: map[string]any{"value": target.String()}}},
+		Filters: []viewschema.Filter{{FieldKey: "decision.status", Op: "eq", Arg: map[string]any{"value": "approved"}}},
 		Sort:    []viewschema.SortEntry{{FieldKey: "decision.updated_at", Direction: "desc"}},
 	}, Window: querypage.Window{Limit: 100}})
 	if sourceRowsPage.HasMore {
@@ -165,6 +165,7 @@ func TestDecisionLifecycleSupersessionAndConsistency_Unit(t *testing.T) {
 	if len(sourceRows) != 1 || sourceRows[0]["record_id"] != source.String() {
 		t.Fatalf("superseding decision missing from projection rows: %#v", sourceRows)
 	}
+	requireCellValue(t, sourceRows[0], "decision.supersedes_record_id", target.String())
 	afterSupersessionEffects := decisionSupersessionIncidentEffects(t, harness.DB, incident.ID)
 	replay, err := supersedeDecision(ctx, owner, actor, target, request, "req-workbook_interaction-task-decision-decision-supersede-replay", testTime(2*time.Hour))
 	if err != nil {

@@ -31,6 +31,11 @@ func NewRenderer(runtime RenderRuntime) (*Renderer, error) {
 	return &Renderer{runtime: runtime}, nil
 }
 
+// SandboxRuntime is the narrow rendering port Report Composition's export Job
+// uses (REQ-RC-076a): the same installation, under the same sandbox policy
+// and toolchain pins, without Reporting's stage protocol.
+func (r *Renderer) SandboxRuntime() RenderRuntime { return r.runtime }
+
 // NewInstalledRenderer admits an exact complete installation. Missing or altered
 // installations never select another binary or fall back to source placeholders.
 func NewInstalledRenderer(directory, temporaryRoot string) (*Renderer, error) {
@@ -253,20 +258,14 @@ func (r *Renderer) Render(ctx context.Context, payload renderInput) (RenderedRel
 		return RenderedRelease{}, "toolchain_snapshot_mismatch", newRenderValidationError("nondeterministic_render", "toolchain_snapshot_mismatch")
 	}
 	contract := payload.TemplateContract
-	// The composition is read once for the render; every check and stage
-	// below receives the typed source.
-	composition, err := readRenderComposition(payload.CompositionJSON)
-	if err == nil {
-		err = validateFrozenRenderProfile(payload, composition)
-	}
-	if err != nil {
+	if err := validateFrozenRenderProfile(payload); err != nil {
 		failure := renderFailureAt(err, "redaction", "redaction_manifest_invalid", "redaction_profile_invalid")
 		return RenderedRelease{}, failure.ReasonCode, failure
 	}
 	profile, profileSHA := payload.RedactionProfile, payload.RedactionProfileSHA256
 	partial := RenderedRelease{Profile: profile, ProfileSHA256: profileSHA}
 	redactionCtx, finishRedaction := withRenderDeadline(ctx, limits.timeout("redaction_tokenization"), "redaction", "timeout.redaction_tokenization")
-	redaction, err := redactComposedRenderInput(redactionCtx, payload, composition)
+	redaction, err := redactRenderInput(redactionCtx, payload)
 	if redactionCtx.Err() != nil {
 		err = classifyRenderContextError(redactionCtx, redactionCtx.Err())
 	}
@@ -282,7 +281,7 @@ func (r *Renderer) Render(ctx context.Context, payload renderInput) (RenderedRel
 	partial.Redaction = redaction
 	if payload.ReleaseScope == ReleaseScopeExternal {
 		repeatCtx, finish := withRenderDeadline(ctx, limits.timeout("redaction_tokenization"), "determinism", "timeout.redaction_tokenization")
-		repeated, repeatErr := redactComposedRenderInput(repeatCtx, payload, composition)
+		repeated, repeatErr := redactRenderInput(repeatCtx, payload)
 		if repeatCtx.Err() != nil {
 			repeatErr = classifyRenderContextError(repeatCtx, repeatCtx.Err())
 		}
@@ -295,7 +294,7 @@ func (r *Renderer) Render(ctx context.Context, payload renderInput) (RenderedRel
 			return partial, failure.ReasonCode, failure
 		}
 	}
-	bundle, err := r.renderReportBundle(ctx, contract, payload.OutputKind, redaction.Model, redaction.ProfileView, redaction.ManifestSHA256, payload.ReleaseScope, payload.OutputOptions, composition, RedactionBundleArtifacts{
+	bundle, err := r.renderReportBundle(ctx, contract, payload.OutputKind, redaction.Model, redaction.ManifestSHA256, payload.ReleaseScope, payload.OutputOptions, RedactionBundleArtifacts{
 		RedactionManifestJSON: redaction.ManifestJSON,
 		ProfileViewJSON:       redaction.ProfileViewJSON,
 		TokenManifestJSON:     redaction.TokenManifestJSON,

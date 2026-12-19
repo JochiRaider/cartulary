@@ -134,6 +134,26 @@ export function registerBoundariesTests() {
     }
   });
 
+  test("backend policy: Reporting and Report Composition never import each other", () => {
+    const rules = repositoryPolicy().forbiddenGoImports.filter((rule) =>
+      rule.id === "reporting-no-report-composition-import" || rule.id === "report-composition-no-reporting-import");
+    assert.equal(rules.length, 2);
+    const composition = "github.com/JochiRaider/cartulary/internal/modules/reportcomposition";
+    const reporting = "github.com/JochiRaider/cartulary/internal/modules/reporting";
+    for (const [relative, imported, refused] of [
+      ["internal/modules/reporting/routes.go", composition, true],
+      ["internal/modules/reporting/outputcontract/fixture_test.go", composition, true],
+      ["internal/modules/reportcomposition/routes.go", reporting, true],
+      ["internal/modules/reportcomposition/document_test.go", `${reporting}/canonicaljson`, true],
+      ["internal/modules/reportcomposition/document.go", "github.com/JochiRaider/cartulary/internal/platform/canonicaljson", false],
+      ["internal/app/server/runtime_assembly.go", composition, false],
+      ["internal/app/server/runtime_assembly.go", reporting, false],
+    ]) {
+      const findings = checkForbiddenGoImports([{relative, content: `package fixture\nimport "${imported}"`}], rules);
+      assert.equal(findings.some((finding) => finding.code === "forbidden_go_import"), refused, `${relative} ${imported}`);
+    }
+  });
+
   test("backend policy: HostIdentity scalar conflicts consume only the owner-local entity contract", () => {
     const rules = repositoryPolicy().forbiddenGoImports.filter((rule) => rule.id === "entities-entitycontract-remains-owner-local");
     assert.equal(rules.length, 1);
@@ -455,7 +475,7 @@ export function registerBoundariesTests() {
       ["internal/modules/reporting/graph_source.go", 'SELECT * FROM jobs'],
       ["internal/modules/revisions/extracted.go", 'SELECT * FROM change_set_mutations'],
     ]) assert.deepEqual(evaluate(file,sql),[],sql);
-    for (const table of ["jobs", "route_idempotency", "pg_class", "report_composition_preview_attempts"]) {
+    for (const table of ["jobs", "route_idempotency", "pg_class", "pg_namespace"]) {
       const file = table === "route_idempotency" ? "store.go" : "cutover.go";
       for (const [sql,code] of [[`UPDATE ${table} SET id=1`,"sql_table_write_access"],[`SELECT * FROM ${table} x FOR UPDATE OF x`,"sql_table_lock_access"]])
         assert.ok(evaluate(`internal/modules/reporting/${file}`,sql).some((entry)=>entry.code===code),sql);
@@ -1396,6 +1416,63 @@ test('SQL forwarding is exact declaration transport authority, never constructio
     assert.deepEqual(inspect([file(grant.sql)],policy,{completeSourceSet:true}),[]);
     for(const sql of ['SET ROLE cartulary_schema_owner','SET ROLE cartulary_runtime;SET LOCAL row_security = off']) assert.ok(inspect([file(sql)],policy,{completeSourceSet:true}).some(v=>v.code==='sql_control_access'));
     assert.ok(inspect([{...file(grant.sql),relative:'internal/platform/session/child/read.go'}],policy,{completeSourceSet:true}).some(v=>v.code==='sql_control_access'));
+    const fetch = {...grant,sql:"FETCH FORWARD 100 FROM candidates"};
+    const standalone = (name, sql) => ({
+      relative: "internal/platform/session/commands.go",
+      content: `package session\nconst ${name} = ${JSON.stringify(sql)}`,
+    });
+    const standalonePolicy = prepareBoundaryPolicy(emptyPolicy({sql_control_capabilities:[{...fetch, declaration:"ReadBatch"}]}));
+    const complete = {completeSourceSet: true};
+    for (const expression of ['fmt.Sprintf("update account failed: %v", reason)','"could not fetch account: " + reason','fmt.Sprintf("fetch account failed: %v", reason)','fmt.Sprintf("could not fetch account: %v", reason)']) {
+      const content = `package session\nimport "fmt"\nfunc Message(reason string) string {return ${expression}}`;
+      assert.deepEqual(inspect([{...standalone("Message",""),content}], {}, complete), []);
+    }
+    for (const expression of [
+      'fmt.Sprintf("FETCH %v", reason)',
+      'fmt.Sprintf("UPDATE %v", reason)',
+      'fmt.Sprintf("UPDATE accounts %v", reason)',
+      'fmt.Sprintf("UPDATE ONLY public.accounts AS a %v", reason)',
+      '"UPDATE accounts " + reason',
+      'fmt.Sprintf("UPDATE accounts /* audit */ %s", reason)',
+      'reason+"UPDATE public.accounts SET value=1"',
+      'reason+" UPDATE public.accounts SET value=1"',
+      'reason+" UPDATE ONLY public.accounts AS a "+reason',
+      'reason+" UpDaTe accounts a SET value=1"',
+      'fmt.Sprintf("%s UPDATE ONLY public.accounts a SET value=1", reason)',
+      'fmt.Sprintf("%v UPDATE ONLY public.accounts AS a SET value=1", reason)',
+      'reason+fmt.Sprintf(" UPDATE /* audit */ public.accounts %s", reason)',
+      'reason+" UPDATE \\"public\\".\\"accounts\\" AS a SET value=1"',
+      'reason+" FETCH NEXT FROM c"',
+      '"fetch failed; SELECT * FROM "+reason',
+    ]) {
+      const content = `package session\nimport "fmt"\nfunc Open(reason string) string {return ${expression}}`;
+      assert.ok(inspect([{...standalone("Open",""),content}],{},complete).some(v=>v.code==="sql_construction_unresolved"));
+    }
+    for (const diagnostic of ["fetch account failed", "fetch next page failed", "fetch first batch failed", "fetch all records failed", "fetch 100 rows failed"]) {
+      assert.deepEqual(inspect([standalone("Message", diagnostic)], {}, complete), []);
+      const message = {...standalone("Message",""),content:`package session\nfunc Message(cause string) string {return "${diagnostic}: " + cause}`};
+      assert.deepEqual(inspect([message], {}, complete), []);
+    }
+    for(const sql of ["FETCH NEXT FROM candidates","FETCH FIRST candidates","FETCH ALL IN candidates","FETCH 100 candidates"]) {
+      assert.ok(inspect([standalone("Open", sql)], {}, complete).length>0, sql);
+    }
+    for (const prefix of ["DECLARE ", "DECLARE c NO SCROLL ", "FETCH "]) {
+      const dynamic = {...standalone("Open", ""), content:
+        `package session\nfunc Open(rest string) string { return ${JSON.stringify(prefix)} + rest }`};
+      assert.ok(inspect([dynamic], {}, complete).some(v => v.code === "sql_construction_unresolved"), prefix);
+    }
+    assert.deepEqual(inspect([standalone("ReadBatch", fetch.sql)], standalonePolicy, {completeSourceSet:true}), []);
+    for (const [name, sql] of [["Other", fetch.sql], ["ReadBatch", "FETCH FORWARD 101 FROM candidates"]]) {
+      assert.ok(inspect([standalone(name, sql)], standalonePolicy, {completeSourceSet:true}).some(v=>v.code==="sql_control_access"));
+    }
+    const rule = repositoryPolicy().sqlTableAccess.find(entry => entry.id === "records-current-envelope-access");
+    const cursor = standalone("Open", "DECLARE c NO SCROLL CURSOR FOR SELECT record_id FROM records");
+    assert.ok(checkSQLTableAccess([{...cursor, relative:"internal/modules/entities/read.go"}], [rule]).some(v=>v.code==="sql_table_read_access"));
+    const fetchPolicy = prepareBoundaryPolicy(emptyPolicy({sql_control_capabilities:[fetch]}));
+    assert.deepEqual(inspect([file(fetch.sql)],fetchPolicy,{completeSourceSet:true}),[]);
+    for (const sql of ["FETCH FORWARD 101 FROM candidates","FETCH FORWARD 100 FROM other"]) {
+      assert.ok(inspect([file(sql)],fetchPolicy,{completeSourceSet:true}).some(v=>v.code==="sql_control_access"),sql);
+    }
     // A session that is idle by design may switch off its own idle timeout,
     // under the same exact grant. No other value, scope or setting is a session
     // command.

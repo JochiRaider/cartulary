@@ -71,7 +71,7 @@ func testBoundRedactionPaths(t *testing.T) {
 				t.Fatal("shape-valid profile rejected before binding", err)
 			}
 			payload := renderInput{ExportModel: model, RedactionProfile: profile, RedactionProfileSHA256: digest, RedactionProfileID: profile.ProfileID, RedactionProfileVersion: profile.Version, ReleaseScope: ReleaseScopeInternalReview}
-			bindingErr := validateFrozenRenderProfile(payload, nil)
+			bindingErr := validateFrozenRenderProfile(payload)
 			result, err := RedactExportModel(model, fixtureSourceFactsForContent(model.SnapshotContent), profile, digest, "", ReleaseScopeInternalReview, nil)
 			if path == validPath {
 				if err != nil || bindingErr != nil || len(result.Model.Fields) != 0 || len(result.Manifest.Entries) != 1 || result.Manifest.Entries[0].Outcome != "dropped" {

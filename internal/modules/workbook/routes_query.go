@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
@@ -163,15 +164,31 @@ func decodeViewQueryRequest(r *http.Request, viewSchemaID string) (viewquery.Que
 }
 
 func workbookQueryScope(incidentID uuid.UUID, viewSchemaID string, queryMeta viewschema.QueryMeta) (map[string]string, error) {
+	queryMeta.Filters = querypage.ComparisonFilters(viewSchemaID, queryMeta.Filters)
 	payload, err := json.Marshal(queryMeta)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{
-		"incident_id":    incidentID.String(),
-		"view_schema_id": viewSchemaID,
-		"query_contract": string(payload),
-	}, nil
+	scope := map[string]string{
+		"incident_id":     incidentID.String(),
+		"view_schema_id":  viewSchemaID,
+		"query_contract":  string(payload),
+		"text_comparison": fieldnorm.TextComparison,
+	}
+	// A cursor carries display values. Reclassification or reordering of
+	// a closed vocabulary must never reinterpret those values as new ranks.
+	for _, term := range queryMeta.Sort {
+		field, ok := viewschema.LookupField(viewSchemaID, term.FieldKey)
+		if !ok || field.ReadKind != "enum" {
+			continue
+		}
+		order, err := json.Marshal(field.EnumValues)
+		if err != nil {
+			return nil, err
+		}
+		scope["order:"+term.FieldKey] = string(order)
+	}
+	return scope, nil
 }
 
 func invalidViewQuery(field string, reasonCode string) *httpapi.APIError {

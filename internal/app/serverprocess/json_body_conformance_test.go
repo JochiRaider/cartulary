@@ -40,25 +40,27 @@ func jsonBodyOperations(operations map[string]httpapi.ContractOperation) []strin
 // a duplicate member still must fail body admission instead of answering from
 // the earlier request.
 var retryAfterRejection = map[string]string{
-	"cancelJob":                    "public fixtures offer only terminal Jobs, whose cancel is rejected with 409 job_cancel_rejected",
-	"activateReferencePackVersion": absentReferencePack,
-	"disableReferencePackVersion":  absentReferencePack,
-	"removeReferencePackVersion":   absentReferencePack,
-	"reverifyReferencePackVersion": absentReferencePack,
-	"changeCurrentPassword":        adminHoldsTOTP,
-	"beginTOTPEnrollment":          adminHoldsTOTP,
-	"completeTOTPEnrollment":       "no TOTP setup is pending for the bootstrap admin, so completion is rejected with 409 totp_setup_not_pending",
-	"rotateEnterpriseAuthBinding":  absentAuthBinding,
-	"retireEnterpriseAuthBinding":  absentAuthBinding,
-	"approveRelease":               "the fixture release is an internal review, which only a reviewer approves, and the bootstrap admin approves as an admin, so approval is rejected with 409 release_approval_rejected reviewer_approval_required",
-	"publishRelease":               "the fixture release awaits approval, so publication is rejected with 409 release_state_conflict approval_required",
-	"nf.tables.patch":              absentNetworkFlowTableReason,
-	"nf.tables.delete":             absentNetworkFlowTableReason,
-	"nf.graph_views.create":        "the graph view selects an absent Network Flow table, so its creation is rejected",
-	"nf.graph_views.patch":         absentGraphViewReason,
-	"nf.graph_views.delete":        absentGraphViewReason,
-	"nf.graph_views.refresh":       absentGraphViewReason,
-	"nf.indicator_links.create":    "the selector names a row of an absent Network Flow table, so the link is rejected",
+	"cancelJob":                     "public fixtures offer only terminal Jobs, whose cancel is rejected with 409 job_cancel_rejected",
+	"activateReferencePackVersion":  absentReferencePack,
+	"disableReferencePackVersion":   absentReferencePack,
+	"removeReferencePackVersion":    absentReferencePack,
+	"reverifyReferencePackVersion":  absentReferencePack,
+	"changeCurrentPassword":         adminHoldsTOTP,
+	"beginTOTPEnrollment":           adminHoldsTOTP,
+	"completeTOTPEnrollment":        "no TOTP setup is pending for the bootstrap admin, so completion is rejected with 409 totp_setup_not_pending",
+	"rotateEnterpriseAuthBinding":   absentAuthBinding,
+	"retireEnterpriseAuthBinding":   absentAuthBinding,
+	"approveRelease":                "the fixture release is an internal review, which only a reviewer approves, and the bootstrap admin approves as an admin, so approval is rejected with 409 release_approval_rejected reviewer_approval_required",
+	"publishRelease":                "the fixture release awaits approval, so publication is rejected with 409 release_state_conflict approval_required",
+	"startReportCompositionExport":  "the fixture deck has no slides, so its export is rejected with 409 composition_export_empty",
+	"deleteReportCompositionExport": "the fixture deck has no export, so the deletion is rejected with 404 composition_export_not_found",
+	"nf.tables.patch":               absentNetworkFlowTableReason,
+	"nf.tables.delete":              absentNetworkFlowTableReason,
+	"nf.graph_views.create":         "the graph view selects an absent Network Flow table, so its creation is rejected",
+	"nf.graph_views.patch":          absentGraphViewReason,
+	"nf.graph_views.delete":         absentGraphViewReason,
+	"nf.graph_views.refresh":        absentGraphViewReason,
+	"nf.indicator_links.create":     "the selector names a row of an absent Network Flow table, so the link is rejected",
 }
 
 const (
@@ -72,10 +74,9 @@ const (
 // this order, the operations whose acceptance ends a fixture that earlier
 // operations address: invalidating the fixture release, which publication
 // precedes; creating a release with the fixture release's snapshot and tuple,
-// which supersedes and so invalidates it; retiring the fixture composition,
-// which its draft update, freeze and preview precede; and closing the fixture
-// incident, which would reject every later mutation, then reopening it, which
-// needs it closed.
+// which supersedes and so invalidates it; retiring the fixture deck, which
+// its save precedes; and closing the fixture incident, which would reject
+// every later mutation, then reopening it, which needs it closed.
 var retryLast = []string{"invalidateRelease", "createRelease", "retireReportComposition", "closeIncident", "reopenIncident"}
 
 const absentReferencePack = "the conformance deployment retains no reference pack version, so the action on an absent one is rejected with 404 reference_pack_not_found"

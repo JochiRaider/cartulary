@@ -3,7 +3,10 @@ import { terminalCommonJob } from "../services/commonJobContract";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type { WorkbookIncidentControlsRendererProps } from "../shared/workbookShellContracts";
 import type { AttachWorkflow } from "../shared/workflowAttachment";
-import type { ReportingController } from "./ReportingController";
+import type {
+  ReportingController,
+  ReportingReleaseItem,
+} from "./ReportingController";
 
 const stack: CSSProperties = {
   display: "grid",
@@ -29,6 +32,67 @@ const fileLink: CSSProperties = {
   overflowWrap: "anywhere",
   textUnderlineOffset: "0.2em",
 };
+const releaseRow: CSSProperties = {
+  display: "grid",
+  gap: "var(--ct-spacing-xs)",
+  minWidth: 0,
+};
+const releaseImage: CSSProperties = {
+  maxWidth: "100%",
+  height: "auto",
+  background: "var(--ct-colors-surface-1)",
+};
+const scopeLabels: Record<ReportingReleaseItem["release_scope"], string> = {
+  internal_draft: "Internal draft",
+  internal_review: "Internal review",
+  external_release: "External release",
+};
+const outputLabels: Record<ReportingReleaseItem["output_kind"], string> = {
+  slidev: "Slides (PDF)",
+  mermaid: "Diagram (SVG)",
+};
+/** An internal draft is never presented as approved or published (Core 03 REQ-03-287b). */
+function releaseLabel(release: ReportingReleaseItem) {
+  const scope = scopeLabels[release.release_scope];
+  if (release.release_state === "render_failed")
+    return `${scope}, render failed`;
+  if (release.release_state === "invalidated") return `${scope}, invalidated`;
+  if (release.release_scope === "internal_draft") return scope;
+  return `${scope}, ${release.release_state.replaceAll("_", " ")}`;
+}
+function releaseTime(value: string) {
+  const time = new Date(value);
+  return Number.isNaN(time.getTime())
+    ? value
+    : time.toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+}
+/**
+ * Opens a release from browser memory. A PDF goes to the browser's PDF viewer
+ * in a new tab, which is opened at once so the browser keeps the click's
+ * permission while the file loads; an SVG is shown as an image in the drawer.
+ */
+function openRelease(
+  controller: ReportingController,
+  release: ReportingReleaseItem,
+) {
+  if (release.file?.type !== "application/pdf") {
+    void controller.openRelease(release.release_id);
+    return;
+  }
+  const tab = window.open("", "_blank");
+  if (!tab) {
+    controller.openBlocked();
+    return;
+  }
+  tab.opener = null;
+  void controller.openRelease(release.release_id).then((url) => {
+    if (url) tab.location.replace(url);
+    else tab.close();
+  });
+}
 export function ReportingFeature({
   controller,
   attachSurface,
@@ -166,6 +230,104 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
         <p>
           Internal draft ready: <code>{state.releaseId}</code>
         </p>
+      )}
+      {admitted && (
+        <section aria-label="Reports" style={stack}>
+          <h3>Reports</h3>
+          <button
+            type="button"
+            style={button}
+            disabled={state.releasesBusy}
+            onClick={() => void controller.loadReleases()}
+          >
+            Refresh reports
+          </button>
+          {state.releasesBusy && <p role="status">Loading reports…</p>}
+          {state.releasesProblem && <p role="alert">{state.releasesProblem}</p>}
+          {state.openProblem && <p role="alert">{state.openProblem}</p>}
+          {state.releases?.length === 0 && (
+            <p role="status">
+              No reports have been rendered for this incident.
+            </p>
+          )}
+          {state.releases && state.releases.length > 0 && (
+            <ul style={stack}>
+              {state.releases.map((release) => {
+                const label = `${releaseLabel(release)}, ${releaseTime(release.created_at)}`;
+                return (
+                  <li
+                    key={release.release_id}
+                    style={releaseRow}
+                    data-release-id={release.release_id}
+                    data-release-state={release.release_state}
+                  >
+                    <span>
+                      {releaseLabel(release)} ·{" "}
+                      {outputLabels[release.output_kind]} ·{" "}
+                      <time dateTime={release.created_at}>
+                        {releaseTime(release.created_at)}
+                      </time>
+                    </span>
+                    {release.file ? (
+                      <span style={actions}>
+                        <button
+                          type="button"
+                          style={button}
+                          aria-label={`Open ${label}`}
+                          disabled={state.opening !== null}
+                          onClick={() => openRelease(controller, release)}
+                        >
+                          {state.opening === release.release_id
+                            ? "Opening…"
+                            : "Open"}
+                        </button>
+                        <a
+                          href={release.file.downloadHref}
+                          download={release.file.filename}
+                          aria-label={`Download ${label}`}
+                          style={fileLink}
+                        >
+                          Download
+                        </a>
+                      </span>
+                    ) : (
+                      <span>No file to open.</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {state.releasesNext && (
+            <button
+              type="button"
+              style={button}
+              disabled={state.releasesBusy}
+              onClick={() => void controller.loadReleases(true)}
+            >
+              Load more reports
+            </button>
+          )}
+          {state.imageView && (
+            <figure
+              style={stack}
+              data-release-image={state.imageView.releaseId}
+            >
+              <img
+                src={state.imageView.url}
+                alt="Report diagram"
+                style={releaseImage}
+              />
+              <button
+                type="button"
+                style={button}
+                onClick={controller.closeImage}
+              >
+                Close diagram
+              </button>
+            </figure>
+          )}
+        </section>
       )}
       {admitted && state.writable && (
         <section aria-label="Transferred report files" style={stack}>

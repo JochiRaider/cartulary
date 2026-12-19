@@ -1,4 +1,7 @@
-import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
+import type {
+  AuthorizationDenialReport,
+  WorkbookIncidentRole,
+} from "../../shared/workbookShellContracts";
 
 export type WorkbookMutationAuthority = Readonly<{
   actorId: string;
@@ -71,4 +74,16 @@ export function authorityDenialReport(
 ): () => void {
   const origin = reporter.revision();
   return () => reporter.reportUncertain(origin);
+}
+
+/** A workspace also needs to know whether to present a denial. */
+export function workspaceDenialReport(
+  reporter: WorkbookAuthorityReporter,
+): AuthorizationDenialReport {
+  const origin = reporter.revision();
+  return () => {
+    if (reporter.revision() !== origin) return "obsolete";
+    reporter.reportUncertain(origin);
+    return "reported";
+  };
 }

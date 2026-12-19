@@ -22,6 +22,7 @@ const item = (
   lifecycle_state: "available",
   has_blob: true,
   upload_state: "available",
+  preview_kind: "image_inline",
   preview_eligibility: { eligible: true, reason_code: null },
 });
 const envelope = (items: unknown[], incident = incidentId) =>

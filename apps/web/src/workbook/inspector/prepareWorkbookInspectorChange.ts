@@ -102,11 +102,9 @@ export function prepareWorkbookInspectorChange(
         const contract =
           key === "alias_text"
             ? "alias_text_v1"
-            : key === "tag_name"
-              ? "tag_label_v1"
-              : key === "risk_ref_text"
-                ? "single_line_title_v1"
-                : null;
+            : key === "risk_ref_text"
+              ? "single_line_title_v1"
+              : null;
         if (contract) {
           const normalized = normalizeWorkbookAuthoringText(
             String(item),

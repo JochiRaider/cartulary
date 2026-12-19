@@ -78,15 +78,15 @@ func testTypedSlidevBlocks(t *testing.T) {
 			t.Fatal("admitted nesting rejected", err)
 		}
 	}
-	deck := reportingDeckModel{Title: "Typed", Slides: []reportingDeckSlide{{Title: "Slide", Layout: "default", SpeakerNotes: fixtureNote("whole slide"), Blocks: []ReportingBlock{
-		paragraph, fixtureTextBlock("speaker_note", "first note"), metric, fixtureTextBlock("speaker_note", "second note"),
+	deck := reportingDeckModel{Title: "Typed", Slides: []reportingDeckSlide{{Title: "Slide", Layout: "default", Blocks: []ReportingBlock{
+		fixtureTextBlock("speaker_note", "whole slide"), paragraph, fixtureTextBlock("speaker_note", "first note"), metric, fixtureTextBlock("speaker_note", "second note"),
 	}}}}
 	template, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
 	data, err := serializeSlidevMarkdown(deck, template)
 	if err != nil || strings.Count(string(data), "<!--") != 1 || !strings.HasSuffix(string(data), "<!--\nwhole slide\nfirst note\nsecond note\n-->\n") {
 		t.Fatal("speaker-note blocks were rendered into the body or reordered", err)
 	}
-	deck.Slides[0].Blocks[3].Fields[0].Value = "-->"
+	deck.Slides[0].Blocks[4].Fields[0].Value = "-->"
 	data, err = serializeSlidevMarkdown(deck, template)
 	assertSlidevSourceFailure(t, data, err, "invalid_speaker_note_sequence")
 	testTypedDeckProjection(t)
@@ -99,11 +99,11 @@ func testTypedDeckProjection(t *testing.T) {
 	redacted := RedactedExportModel{ExportModel: ExportModel{RenderIdentity: model.RenderIdentity, SnapshotContent: SnapshotContent{SnapshotID: model.SnapshotID, Sections: []ReportingSection{{SectionID: "sec-0001", OrderingKey: "0001", SectionKind: "appendix", Title: "Retained", Blocks: []ReportingBlock{block}}}}}, admittedFieldPaths: map[string]string{"source-a": "$.sections['sec-0001'].blocks['sec-0001.b0001'].fields['value']"}}
 	contract, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
 	options := renderOutputOptions{SchemaID: "cartulary.reporting_render_request_options.v1", SourceOnly: true}
-	deck, err := fixtureDerivedDeck(contract, redacted, options, nil)
+	deck, err := fixtureDerivedDeck(contract, redacted, options)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if deck.OutputOptions != options || deck.SlideCount != 1 || deck.ClickStepCount != 0 || deck.ExpectedPageCount != 1 || deck.Slides[0].Layout != "cover" || deck.Slides[0].ClickSteps == nil || deck.Slides[0].SpeakerNotes != nil || !reflect.DeepEqual(deck.SourceRefs, field.SourceRefs) || !reflect.DeepEqual(deck.Slides[0].DisclosurePartitionRefs, field.DisclosurePartitionRefs) {
+	if deck.OutputOptions != options || deck.SlideCount != 1 || deck.ClickStepCount != 0 || deck.ExpectedPageCount != 1 || deck.Slides[0].Layout != "cover" || deck.Slides[0].ClickSteps == nil || !reflect.DeepEqual(deck.SourceRefs, field.SourceRefs) || !reflect.DeepEqual(deck.Slides[0].DisclosurePartitionRefs, field.DisclosurePartitionRefs) {
 		t.Fatal("deck metadata differs from admitted input")
 	}
 	raw, err := canonicalJSON(deck)
@@ -123,7 +123,7 @@ func testTypedDeckProjection(t *testing.T) {
 	if err := json.Unmarshal(object["slides"], &slides); err != nil {
 		t.Fatal(err)
 	}
-	if len(slides[0]) != 10 || string(slides[0]["slide_ordinal"]) != "1" || string(slides[0]["speaker_notes"]) != "null" || string(slides[0]["click_steps"]) != "[]" {
+	if _, retired := slides[0]["speaker_notes"]; retired || len(slides[0]) != 9 || string(slides[0]["slide_ordinal"]) != "1" || string(slides[0]["click_steps"]) != "[]" {
 		t.Fatal("slide wire contract differs")
 	}
 	sourceOnly, err := serializeSlidevMarkdown(deck, contract)
@@ -134,7 +134,7 @@ func testTypedDeckProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pdfDeck, err := fixtureDerivedDeck(contract, redacted, pdfOptions, nil)
+	pdfDeck, err := fixtureDerivedDeck(contract, redacted, pdfOptions)
 	if err != nil {
 		t.Fatal(err)
 	}

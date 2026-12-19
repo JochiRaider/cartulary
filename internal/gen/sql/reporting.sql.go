@@ -16,8 +16,7 @@ INSERT INTO reporting_releases (
     release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state,
     snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256,
     template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256,
-    output_kind, output_options, graph_projection_refs, composition_id, composition_version,
-    composition_sha256, render_admitted_at,
+    output_kind, output_options, graph_projection_refs, render_admitted_at,
     output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json,
     create_job_id, render_failed_reason_code, recipient_partition_refs, created_at, updated_at
 )
@@ -25,11 +24,11 @@ VALUES (
     $1, $2, $3, $4, $5, $6, 'render_failed',
     $7, $8, $9, $10,
     $11, $12, $13, $14, $15,
-    $16, $17, $18, $19, $20,
-    $21, $22, NULL, NULL, NULL, NULL,
-    $23, $24, $25, $26, $26
+    $16, $17, $18, $19,
+    NULL, NULL, NULL, NULL,
+    $20, $21, $22, $23, $23
 )
-RETURNING release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, composition_id, composition_version, composition_sha256, render_admitted_at
+RETURNING release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, render_admitted_at
 `
 
 type CreateRenderFailedReportingReleaseParams struct {
@@ -51,9 +50,6 @@ type CreateRenderFailedReportingReleaseParams struct {
 	OutputKind                   string             `json:"output_kind"`
 	OutputOptions                []byte             `json:"output_options"`
 	GraphProjectionRefs          []byte             `json:"graph_projection_refs"`
-	CompositionID                pgtype.UUID        `json:"composition_id"`
-	CompositionVersion           pgtype.Text        `json:"composition_version"`
-	CompositionSha256            pgtype.Text        `json:"composition_sha256"`
 	RenderAdmittedAt             pgtype.Timestamptz `json:"render_admitted_at"`
 	CreateJobID                  pgtype.UUID        `json:"create_job_id"`
 	RenderFailedReasonCode       pgtype.Text        `json:"render_failed_reason_code"`
@@ -81,9 +77,6 @@ func (q *Queries) CreateRenderFailedReportingRelease(ctx context.Context, arg Cr
 		arg.OutputKind,
 		arg.OutputOptions,
 		arg.GraphProjectionRefs,
-		arg.CompositionID,
-		arg.CompositionVersion,
-		arg.CompositionSha256,
 		arg.RenderAdmittedAt,
 		arg.CreateJobID,
 		arg.RenderFailedReasonCode,
@@ -124,9 +117,6 @@ func (q *Queries) CreateRenderFailedReportingRelease(ctx context.Context, arg Cr
 		&i.RecipientPartitionRefs,
 		&i.OutputOptions,
 		&i.GraphProjectionRefs,
-		&i.CompositionID,
-		&i.CompositionVersion,
-		&i.CompositionSha256,
 		&i.RenderAdmittedAt,
 	)
 	return i, err
@@ -171,8 +161,7 @@ INSERT INTO reporting_releases (
     release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state,
     snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256,
     template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256,
-    output_kind, output_options, graph_projection_refs, composition_id, composition_version,
-    composition_sha256, render_admitted_at,
+    output_kind, output_options, graph_projection_refs, render_admitted_at,
     output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json,
     create_job_id, recipient_partition_refs, approved_at, created_at, updated_at
 )
@@ -180,11 +169,11 @@ VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11,
     $12, $13, $14, $15, $16,
-    $17, $18, $19, $20, $21,
-    $22, $23, $24, $25, $26,
-    $27, $28, $29, $30, $31, $31
+    $17, $18, $19, $20,
+    $21, $22, $23, $24,
+    $25, $26, $27, $28, $28
 )
-RETURNING release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, composition_id, composition_version, composition_sha256, render_admitted_at
+RETURNING release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, render_admitted_at
 `
 
 type CreateReportingReleaseParams struct {
@@ -207,9 +196,6 @@ type CreateReportingReleaseParams struct {
 	OutputKind                   string             `json:"output_kind"`
 	OutputOptions                []byte             `json:"output_options"`
 	GraphProjectionRefs          []byte             `json:"graph_projection_refs"`
-	CompositionID                pgtype.UUID        `json:"composition_id"`
-	CompositionVersion           pgtype.Text        `json:"composition_version"`
-	CompositionSha256            pgtype.Text        `json:"composition_sha256"`
 	RenderAdmittedAt             pgtype.Timestamptz `json:"render_admitted_at"`
 	OutputMediaType              pgtype.Text        `json:"output_media_type"`
 	OutputSha256                 pgtype.Text        `json:"output_sha256"`
@@ -242,9 +228,6 @@ func (q *Queries) CreateReportingRelease(ctx context.Context, arg CreateReportin
 		arg.OutputKind,
 		arg.OutputOptions,
 		arg.GraphProjectionRefs,
-		arg.CompositionID,
-		arg.CompositionVersion,
-		arg.CompositionSha256,
 		arg.RenderAdmittedAt,
 		arg.OutputMediaType,
 		arg.OutputSha256,
@@ -289,9 +272,6 @@ func (q *Queries) CreateReportingRelease(ctx context.Context, arg CreateReportin
 		&i.RecipientPartitionRefs,
 		&i.OutputOptions,
 		&i.GraphProjectionRefs,
-		&i.CompositionID,
-		&i.CompositionVersion,
-		&i.CompositionSha256,
 		&i.RenderAdmittedAt,
 	)
 	return i, err
@@ -376,7 +356,7 @@ func (q *Queries) GetReportingJobPayload(ctx context.Context, jobID pgtype.UUID)
 }
 
 const getReportingRelease = `-- name: GetReportingRelease :one
-SELECT release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, composition_id, composition_version, composition_sha256, render_admitted_at
+SELECT release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, render_admitted_at
   FROM reporting_releases
  WHERE release_id = $1
 `
@@ -417,16 +397,13 @@ func (q *Queries) GetReportingRelease(ctx context.Context, releaseID pgtype.UUID
 		&i.RecipientPartitionRefs,
 		&i.OutputOptions,
 		&i.GraphProjectionRefs,
-		&i.CompositionID,
-		&i.CompositionVersion,
-		&i.CompositionSha256,
 		&i.RenderAdmittedAt,
 	)
 	return i, err
 }
 
 const getReportingReleaseByCreateJob = `-- name: GetReportingReleaseByCreateJob :one
-SELECT release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, composition_id, composition_version, composition_sha256, render_admitted_at
+SELECT release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, render_admitted_at
   FROM reporting_releases
  WHERE create_job_id = $1
 `
@@ -467,16 +444,13 @@ func (q *Queries) GetReportingReleaseByCreateJob(ctx context.Context, createJobI
 		&i.RecipientPartitionRefs,
 		&i.OutputOptions,
 		&i.GraphProjectionRefs,
-		&i.CompositionID,
-		&i.CompositionVersion,
-		&i.CompositionSha256,
 		&i.RenderAdmittedAt,
 	)
 	return i, err
 }
 
 const getReportingReleaseForUpdate = `-- name: GetReportingReleaseForUpdate :one
-SELECT release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, composition_id, composition_version, composition_sha256, render_admitted_at
+SELECT release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, render_admitted_at
   FROM reporting_releases
  WHERE release_id = $1
  FOR UPDATE
@@ -518,9 +492,6 @@ func (q *Queries) GetReportingReleaseForUpdate(ctx context.Context, releaseID pg
 		&i.RecipientPartitionRefs,
 		&i.OutputOptions,
 		&i.GraphProjectionRefs,
-		&i.CompositionID,
-		&i.CompositionVersion,
-		&i.CompositionSha256,
 		&i.RenderAdmittedAt,
 	)
 	return i, err
@@ -611,7 +582,7 @@ UPDATE reporting_releases
        invalidation_reason = COALESCE($3, invalidation_reason, 'explicit_invalidation'),
        updated_at = $2
  WHERE release_id = $1
-RETURNING release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, composition_id, composition_version, composition_sha256, render_admitted_at
+RETURNING release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, render_admitted_at
 `
 
 type InvalidateReportingReleaseParams struct {
@@ -656,9 +627,6 @@ func (q *Queries) InvalidateReportingRelease(ctx context.Context, arg Invalidate
 		&i.RecipientPartitionRefs,
 		&i.OutputOptions,
 		&i.GraphProjectionRefs,
-		&i.CompositionID,
-		&i.CompositionVersion,
-		&i.CompositionSha256,
 		&i.RenderAdmittedAt,
 	)
 	return i, err
@@ -667,9 +635,9 @@ func (q *Queries) InvalidateReportingRelease(ctx context.Context, arg Invalidate
 const invalidateSupersededReportingReleases = `-- name: InvalidateSupersededReportingReleases :exec
 UPDATE reporting_releases
    SET release_state = 'invalidated',
-       invalidated_at = COALESCE(invalidated_at, $15),
+       invalidated_at = COALESCE(invalidated_at, $12),
        invalidation_reason = COALESCE(invalidation_reason, 'superseded_by_new_render'),
-       updated_at = $15
+       updated_at = $12
  WHERE snapshot_id = $1
    AND output_kind = $2
    AND release_scope = $3
@@ -680,10 +648,7 @@ UPDATE reporting_releases
    AND recipient_partition_refs = $8
    AND output_options = $9
    AND graph_projection_refs = $10
-   AND composition_id IS NOT DISTINCT FROM $11
-   AND composition_version IS NOT DISTINCT FROM $12
-   AND composition_sha256 IS NOT DISTINCT FROM $13
-   AND release_id <> $14
+   AND release_id <> $11
    AND release_state IN ('pending_approval', 'approved', 'published')
 `
 
@@ -698,9 +663,6 @@ type InvalidateSupersededReportingReleasesParams struct {
 	RecipientPartitionRefs  []byte             `json:"recipient_partition_refs"`
 	OutputOptions           []byte             `json:"output_options"`
 	GraphProjectionRefs     []byte             `json:"graph_projection_refs"`
-	CompositionID           pgtype.UUID        `json:"composition_id"`
-	CompositionVersion      pgtype.Text        `json:"composition_version"`
-	CompositionSha256       pgtype.Text        `json:"composition_sha256"`
 	ReleaseID               pgtype.UUID        `json:"release_id"`
 	UpdatedAt               pgtype.Timestamptz `json:"updated_at"`
 }
@@ -717,13 +679,88 @@ func (q *Queries) InvalidateSupersededReportingReleases(ctx context.Context, arg
 		arg.RecipientPartitionRefs,
 		arg.OutputOptions,
 		arg.GraphProjectionRefs,
-		arg.CompositionID,
-		arg.CompositionVersion,
-		arg.CompositionSha256,
 		arg.ReleaseID,
 		arg.UpdatedAt,
 	)
 	return err
+}
+
+const listIncidentReportingReleases = `-- name: ListIncidentReportingReleases :many
+SELECT release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, render_admitted_at
+  FROM reporting_releases
+ WHERE incident_id = $1
+   AND ($2::timestamptz IS NULL
+        OR (created_at, release_id) < ($2::timestamptz, $3::uuid))
+ ORDER BY created_at DESC, release_id DESC
+ LIMIT $4
+`
+
+type ListIncidentReportingReleasesParams struct {
+	IncidentID     pgtype.UUID        `json:"incident_id"`
+	AfterCreatedAt pgtype.Timestamptz `json:"after_created_at"`
+	AfterReleaseID pgtype.UUID        `json:"after_release_id"`
+	PageLimit      int32              `json:"page_limit"`
+}
+
+// One page of an incident's releases, newest first: created_at descending,
+// then release_id descending, after the cursor's last listed release.
+func (q *Queries) ListIncidentReportingReleases(ctx context.Context, arg ListIncidentReportingReleasesParams) ([]ReportingRelease, error) {
+	rows, err := q.db.Query(ctx, listIncidentReportingReleases,
+		arg.IncidentID,
+		arg.AfterCreatedAt,
+		arg.AfterReleaseID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReportingRelease
+	for rows.Next() {
+		var i ReportingRelease
+		if err := rows.Scan(
+			&i.ReleaseID,
+			&i.IncidentID,
+			&i.SnapshotID,
+			&i.CreatedByUserID,
+			&i.ClientTxnID,
+			&i.ReleaseScope,
+			&i.ReleaseState,
+			&i.SnapshotAt,
+			&i.SourceChangeSetHighWatermark,
+			&i.DerivationVersion,
+			&i.ExportModelSha256,
+			&i.TemplateID,
+			&i.TemplateVersion,
+			&i.RedactionProfileID,
+			&i.RedactionProfileVersion,
+			&i.RedactionProfileSha256,
+			&i.OutputKind,
+			&i.OutputMediaType,
+			&i.OutputSha256,
+			&i.RedactionManifestSha256,
+			&i.RedactionManifestJson,
+			&i.CreateJobID,
+			&i.RenderFailedReasonCode,
+			&i.ApprovedAt,
+			&i.PublishedAt,
+			&i.InvalidatedAt,
+			&i.InvalidationReason,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RecipientPartitionRefs,
+			&i.OutputOptions,
+			&i.GraphProjectionRefs,
+			&i.RenderAdmittedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listReportingReleaseApprovals = `-- name: ListReportingReleaseApprovals :many
@@ -788,7 +825,7 @@ UPDATE reporting_releases
        published_at = CASE WHEN $2 = 'published' THEN COALESCE(published_at, $3) ELSE published_at END,
        updated_at = $3
  WHERE release_id = $1
-RETURNING release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, composition_id, composition_version, composition_sha256, render_admitted_at
+RETURNING release_id, incident_id, snapshot_id, created_by_user_id, client_txn_id, release_scope, release_state, snapshot_at, source_change_set_high_watermark, derivation_version, export_model_sha256, template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256, output_kind, output_media_type, output_sha256, redaction_manifest_sha256, redaction_manifest_json, create_job_id, render_failed_reason_code, approved_at, published_at, invalidated_at, invalidation_reason, created_at, updated_at, recipient_partition_refs, output_options, graph_projection_refs, render_admitted_at
 `
 
 type UpdateReportingReleaseStateParams struct {
@@ -833,9 +870,6 @@ func (q *Queries) UpdateReportingReleaseState(ctx context.Context, arg UpdateRep
 		&i.RecipientPartitionRefs,
 		&i.OutputOptions,
 		&i.GraphProjectionRefs,
-		&i.CompositionID,
-		&i.CompositionVersion,
-		&i.CompositionSha256,
 		&i.RenderAdmittedAt,
 	)
 	return i, err

@@ -289,6 +289,24 @@ export function applyWorkbookSortCommand(
   }
 }
 
+/**
+ * The fields the Filters control offers for a draft on `currentFieldKey`. A
+ * record-ID predicate takes raw record identifiers (Core 01 REQ-01-720),
+ * which analysts never type, so it is listed only when the draft already
+ * holds it.
+ */
+export function workbookFilterControlFields(
+  contract: ViewContract,
+  currentFieldKey: string,
+): readonly string[] {
+  return contract.filterFields.filter(
+    (fieldKey) =>
+      fieldKey === currentFieldKey ||
+      !fieldKey.endsWith(".record_id") ||
+      contract.fieldMap[fieldKey]?.readKind !== "synthetic_filter",
+  );
+}
+
 export function parseDeclaredFieldKey(
   value: string,
   declaredFieldKeys: readonly string[],

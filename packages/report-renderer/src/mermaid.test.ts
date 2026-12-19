@@ -4,8 +4,11 @@ import { createServer } from "node:net";
 import { chromium } from "playwright-chromium";
 import { expect, it, vi } from "vitest";
 
+import {
+  materializePassiveSVG,
+  releaseSVGList,
+} from "../../slide-kit/src/passive-svg.ts";
 import { renderMermaidSVG, validateMermaidSource } from "./mermaid.ts";
-import { materializePassiveSVG } from "./passive-svg.ts";
 
 const flowchart =
   'flowchart TD\n  n0001["First node"]\n  n0002["Second node"]\n  n0001 -->|"Connects"| n0002\n';
@@ -259,7 +262,10 @@ it("passive SVG construction rejects active elements references and unsupported 
         `<svg xmlns="http://www.w3.org/2000/svg">${content}</svg>`,
       );
       await expect(
-        page.evaluate(materializePassiveSVG, "svg"),
+        page.evaluate(materializePassiveSVG, {
+          selector: "svg",
+          list: releaseSVGList,
+        }),
       ).rejects.toThrow();
     }
   } finally {

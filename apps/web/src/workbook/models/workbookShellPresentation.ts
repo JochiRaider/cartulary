@@ -1,17 +1,31 @@
 import {
+  networkAnalysisTestId,
+  reportBuilderTestId,
+  type StableTestId,
+} from "@cartulary/ui-contracts";
+import {
+  type ExtensionWorkspaceEntry,
   networkAnalysisWorkspaceKey,
-  networkFlowActivityProfileId,
+  reportBuilderWorkspaceKey,
 } from "../../extensions/extensionWorkspaceIdentities";
-import type { SheetRef } from "../../shared/sheetRef";
 import type { WorkbookAccountModel } from "../../shared/workbookShellContracts";
 import { requiredBuiltInWorkbookSurfaceIds } from "./workbookSurfaceRegistry";
 
-export function isNetworkAnalysisSheetRef(sheetRef: SheetRef): boolean {
-  return (
-    sheetRef.kind === "extension_workspace" &&
-    sheetRef.extension_profile_id === networkFlowActivityProfileId &&
-    sheetRef.workspace_key === networkAnalysisWorkspaceKey
-  );
+const extensionWorkspaceTabTestIds: Readonly<Record<string, StableTestId>> = {
+  [networkAnalysisWorkspaceKey]: networkAnalysisTestId("tab"),
+  [reportBuilderWorkspaceKey]: reportBuilderTestId("tab"),
+};
+
+/** The More views entry's selector for one extension workspace. */
+export function extensionWorkspaceTabTestId(
+  entry: ExtensionWorkspaceEntry,
+): StableTestId {
+  const testId = extensionWorkspaceTabTestIds[entry.sheetRef.workspace_key];
+  if (testId === undefined)
+    throw new Error(
+      `no tab selector for workspace ${entry.sheetRef.workspace_key}`,
+    );
+  return testId;
 }
 
 export function workbookAccountPresentation(
@@ -31,10 +45,10 @@ export function workbookAccountPresentation(
 export function workbookActiveSystemSurfaceTitle(
   surface: string,
   activeContractTitle: string,
-  networkAnalysisActive: boolean,
+  extensionWorkspaceActive: boolean,
 ): string | null {
   return requiredBuiltInWorkbookSurfaceIds.includes(surface) ||
-    networkAnalysisActive
+    extensionWorkspaceActive
     ? null
     : activeContractTitle;
 }

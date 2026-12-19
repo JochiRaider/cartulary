@@ -8322,7 +8322,8 @@
       "selector": {
         "package": "./internal/modules/workbook",
         "tests": [
-          "TestLocatorValidationPrecedence_Unit"
+          "TestLocatorValidationPrecedence_Unit",
+          "TestWorkbookRejectsPreFoldCursor"
         ]
       },
       "evidence_class": "unit",
@@ -8347,8 +8348,10 @@
       "selector": {
         "package": "./internal/modules/workbook",
         "tests": [
+          "TestRecordIDPredicates_Integration",
           "TestReferenceCellMembers_Integration",
-          "TestRelatedRecordPredicate_Integration"
+          "TestRelatedRecordPredicate_Integration",
+          "TestTextPredicates_Integration"
         ]
       },
       "evidence_class": "integration",

@@ -4,14 +4,20 @@ status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
 schema_id: cartulary.reporting_subsystem_nlspec.v1
-document_version: 1.6.0
+document_version: 2.0.1
 ---
 
 # 1. Status, scope, and authority
 
-Version `1.6.0` is adopted/current by the maintainer’s 2026-12-16 answer
-adopting the composition release-creation envelope and its reason-code
-correction, recorded in Appendix J. Version `1.5.0` was adopted by the
+Version `2.0.1` adopts FU-2 and FU-3 on 2026-12-18 for retained downloads
+and the release layout profile. Version `2.0.0` was adopted by the maintainer’s adoption of report
+builder unit SU-2, recorded in Appendix J: Reporting renders generated reports
+only, accepts no report composition input, and decks leave the release flow
+(REQ-RPT-021a); the members that served compositions and previews leave the
+generated-report schemas in one versioned step (REQ-RPT-039b). Version `1.6.0`
+was adopted by the maintainer’s 2026-12-16 answer adopting the composition
+release-creation envelope and its reason-code correction, recorded in
+Appendix J. Version `1.5.0` was adopted by the
 maintainer’s 2026-11-04 instruction to implement the coordinated
 orientation-aware Network Flow remediation.
 The prior version `1.4.1` was adopted on 2026-10-31 under Core 00 §1.7. The frozen-input amendment adopted on 2026-11-02 makes admitted render
@@ -30,10 +36,10 @@ This NLSpec governs only reporting-subsystem behavior inside the Snapshot and Re
 - report, deck, and diagram intermediate models;
 - party-scoped disclosure partitioning after snapshot materialization;
 - redaction, token substitution, token manifests, and reveal-map production;
-- Mermaid auto-layout source generation, manual-layout SVG serialization, validation, and local rendering;
+- Mermaid source generation, validation, and local rendering;
 - Slidev source generation, validation, rendering, and export;
 - reveal-only presentation click steps;
-- digest-bound report-composition consumption as a render input;
+- the installed renderer and render sandbox, including their use by Report Composition deck export under REQ-RPT-021a;
 - render validation;
 - deterministic render-bundle packaging and hashing;
 - reporting-subsystem behavioral acceptance outcomes.
@@ -64,9 +70,7 @@ A repository MUST NOT promote this NLSpec to `adopted/current` until the promoti
 | Core 03 party-assignment editing | Workbook or inspector editing behavior for Host and Identity party assignment is adopted without creating a hot-path recipient-visibility workflow. |
 | Core 04 reveal-map boundary | Reveal maps are classified as internal sensitive release artifacts with authorization and retention rules. |
 | Core 04 render sandbox | The render sandbox security boundary is adopted. |
-| Core 01 composition tuple | Nullable composition tuple fields and composition byte-form recognition are adopted. |
-| Core 04 authored presentation text gate | `allow_authored_presentation_text` is adopted with default `false`. |
-| Report Composition NLSpec (`docs/report-composition-nlspec.md`) | `cartulary.report_composition.v1` is adopted as the authoring and schema owner for compositions consumed by this NLSpec. |
+| Report Composition NLSpec (`docs/report-composition-nlspec.md`) | Version 2.0.0 is adopted as the owner of the deck document and deck export outside the release flow (REQ-RPT-021a). |
 | Reporting derivation profile | `cartulary.reporting_derivation_profile.v2` is adopted and every `derivation_version` resolves to it under REQ-RPT-027a. |
 | Reporting behavioral validation | Every current behavior in this NLSpec has an implementation disposition and production-facing validation where implemented. |
 
@@ -103,9 +107,9 @@ The subsystem MUST make the reporting questions in Table 3-A answerable without 
 | Question | Required subsystem support |
 | --- | --- |
 | What timeline facts are eligible for a recipient-specific report or deck? | Canonical export-model sections, timeline-selection rules, content classes, support references, disclosure partitions, and redaction outcomes. |
-| How are identities, hosts, indicators, evidence, parties, and related entities represented in diagrams? | Completed Graph Projection consumption, diagram objects, auto-layout Mermaid source generation, manual-layout SVG serialization, source references, overflow reporting, and validation. |
+| How are identities, hosts, indicators, evidence, parties, and related entities represented in diagrams? | Completed Graph Projection consumption, diagram objects, Mermaid source generation, source references, overflow reporting, and validation. |
 | Which values are visible, tokenized, stubbed, masked, dropped, or blocked for a recipient? | Disclosure partitions, redaction profiles, token manifests, redaction manifests, and reveal-map handling. |
-| How are Slidev decks generated reproducibly? | `cartulary.reporting_slide_deck.v2`, Slidev subset validation, reveal-only click-step profile, toolchain snapshot, and deterministic render bundle. |
+| How are Slidev decks generated reproducibly? | `cartulary.reporting_slide_deck.v3`, Slidev subset validation, reveal-only click-step profile, toolchain snapshot, and deterministic render bundle. |
 | What bytes are approved and published? | Per-file SHA-256 entries, canonical render-bundle manifest, root `output_sha256`, release binding, and rerender determinism. |
 
 **REQ-RPT-015**
@@ -125,12 +129,7 @@ The Reporting Subsystem MUST NOT introduce behavior in Table 4-A.
 | New first-class `post` record family | External or analyst “post” language MUST map through §6.3 unless a later Core owner defines a source record family. |
 | Graph-projection redefinition | Graph derivation, projected identity, lifecycle, query behavior, traversal, and graph validation remain owned by the Graph Projection NLSpec. |
 | New public reporting routes | Snapshot and release route families remain Core-owned. This NLSpec owns render semantics after route admission. |
-| Composition authoring ownership | Composition authoring routes, resource lifecycle, version history, operation wire schemas, and builder-facing validation codes remain owned by Core 01 and `docs/report-composition-nlspec.md`. |
-| Raw generated-source editing | Report composition MUST NOT edit generated `slides.md`, `.mmd`, rendered files, bundle manifests, or post-redaction output bytes. |
-| Composition workbook mutation | Report composition MUST NOT create, update, or delete workbook records, links, graph-projection output, snapshots, or template packs. |
-| Cross-template composition portability | A composition binds to one exact template version; cross-template migration is future-only. |
-| Collaborative composition editing | Concurrent builder co-editing and WebSocket collaboration are future-only and do not affect Reporting conformance. |
-| Composition-authored case facts | Free-text findings, analysis, causal chains, commands, timestamps, actors, or conclusions authored in a composition are invalid for current Reporting; source case narrative must enter through snapshot artifact records and template narrative slots. |
+| Report composition input | Reporting MUST NOT accept a report composition, a deck document, a composition preview, or authored presentation text as render input. Decks are authored and exported under Report Composition NLSpec 2.0.0 and never become releases (REQ-RPT-021a). |
 | Template-executed arbitrary code | Templates MUST NOT execute arbitrary user-supplied code or fetch undeclared resources. |
 | Remote runtime assets | External release outputs MUST be self-contained and MUST NOT require remote JavaScript, CSS, fonts, images, media, themes, or package resolution. |
 | Interactive external deck runtime | External release v1 outputs MUST NOT require viewer-side JavaScript interaction beyond ordinary PDF, PPTX, SVG, or image viewing. |
@@ -164,8 +163,6 @@ A `blocked-until-core-adoption` row MUST name the affected Reporting requirement
 | Core 00 | Adopted-subsystem registry entry and precedence. | `core-owned-current` | REQ-RPT-001..REQ-RPT-006 |
 | Core 01 | Snapshot and release route admission; public release resource state; public route error envelope; release tuple fields. | `core-owned-current` | REQ-RPT-022..REQ-RPT-035, REQ-RPT-109..REQ-RPT-115 |
 | Core 01 | `render_admitted_at` binding, `output_options` if public, and `output_sha256=bundle_manifest_sha256`. | `core-owned-current` | REQ-RPT-027..REQ-RPT-035, REQ-RPT-047..REQ-RPT-052, REQ-RPT-097..REQ-RPT-099, REQ-RPT-105..REQ-RPT-108 |
-| Core 01 | Nullable composition tuple fields, composition digest byte form, composition authoring route family, and version freeze at release binding. | `core-owned-current`; Report Composition adoption still required for authoring owner conformance | REQ-RPT-027f, REQ-RPT-053..REQ-RPT-054, REQ-RPT-087d..REQ-RPT-087h |
-| Core 01 | Report-composition preview job or attempt identity for `cartulary.report_composition_preview_view.v1`. | `core-owned-current`; Reporting imports identity only | REQ-RPT-087h |
 | Core 01 | Release tuple `graph_projection_refs[]` admission and exact completed-projection binding. | `core-owned-current`; Graph Projection remains adopted owner of lifecycle/output | REQ-RPT-027g, REQ-RPT-076..REQ-RPT-080 |
 | Core 01 | Redaction-profile actions `mask` and `stub`; Reporting-owned token substitution consumes those actions through the closed Reporting-facing profile view. | `core-owned-current`; token derivation remains `reporting-owned-current` | REQ-RPT-091..REQ-RPT-105 |
 | Core 02 | `record_party_assignment.v1` source-state relation for Host and Identity records. | `core-owned-current` | REQ-RPT-055..REQ-RPT-056 |
@@ -175,12 +172,11 @@ A `blocked-until-core-adoption` row MUST name the affected Reporting requirement
 | Core 04 | Live authorization remains incident-role based; export partitions do not affect live workspace access. | `core-owned-current` | REQ-RPT-016, REQ-RPT-055..REQ-RPT-061 |
 | Core 04 | Reveal-map sensitive-release-artifact authorization and retention. | `core-owned-current` | REQ-RPT-100..REQ-RPT-105 |
 | Core 04 | Render sandbox trust boundary. | `core-owned-current` | REQ-RPT-119..REQ-RPT-122 |
-| Core 04 | Redaction-profile `allow_authored_presentation_text` control with default `false`. | `core-owned-current` | REQ-RPT-062, REQ-RPT-087f |
 | Core 01 | Release-create recipient partition validation against the selected redaction profile. | `core-owned-current` | REQ-RPT-027b, REQ-RPT-059a |
 | Core 01 | Redaction-manifest digest byte form recognition. | `core-owned-current` | REQ-RPT-062a |
 | Core 02 / Core 04 | Party public-directory eligibility and redaction-profile permission for public Party labels. | `core-owned-current` | Public-label branch of REQ-RPT-058 |
 | Graph Projection NLSpec | Projection input, output, lifecycle, validation, identity, and consumer behavior. | `adopted-subsystem-current` | REQ-RPT-076..REQ-RPT-080 |
-| Report Composition NLSpec (`docs/report-composition-nlspec.md`) | Composition schema, operation vocabulary, semantic anchors, lifecycle, authorization surface, versioning, and builder-facing validation codes. | `adopted-subsystem-current` | REQ-RPT-027f, REQ-RPT-053..REQ-RPT-054, REQ-RPT-079e, REQ-RPT-087d..REQ-RPT-087h |
+| Report Composition NLSpec 2.0.0 (`docs/report-composition-nlspec.md`) | Deck document, deck lifecycle and deck PDF export. Its export (§11) uses Reporting's installed renderer and render sandbox under its own document contract and creates no snapshot, release, approval or redaction input. | `adopted-subsystem-current` | REQ-RPT-021a |
 | Reporting derivation profile | Adoption of `cartulary.reporting_derivation_profile.v2` as the versioned owner of snapshot-to-export-model content derivation referenced by `derivation_version`. | `reporting-owned-current` | REQ-RPT-027a |
 
 ## 5.2 Companion edit status
@@ -193,33 +189,34 @@ The companion edits in Table 5-C record the owner status required for this NLSpe
 | Owner | Status | Dependency closed |
 | --- | --- | --- |
 | Core 00 | `closed` | Adopted-subsystem precedence for this NLSpec. |
-| Core 01 | `closed` | Reporting v1 route output vocabulary, `render_admitted_at`, `output_options`, `output_sha256=bundle_manifest_sha256`, composition tuple fields, composition byte form, composition authoring route reservation, preview identity, redaction-manifest byte form, and `graph_projection_refs[]`. |
+| Core 01 | `closed` | Reporting v1 route output vocabulary, `render_admitted_at`, `output_options`, `output_sha256=bundle_manifest_sha256`, redaction-manifest byte form, and `graph_projection_refs[]`. |
 | Core 02 | `closed` | `record_party_assignment.v1`, stable Party partition segments, Party public-directory eligibility, immutable timeline `record_created_at`, and source/export metadata needed for current snapshot derivation. |
 | Core 03 | `closed` | Workbook and inspector interaction boundary for Core-owned party assignment source state without creating a hot-path recipient-visibility workflow. |
-| Core 04 | `closed` | Reveal-map sensitive-artifact authorization and retention, render sandbox boundary, authored-presentation-text default, superseded-record external-release default, `neutral_token_family` default, recipient partition validation boundary, and public Party-label permission default. |
-| Report Composition NLSpec | `closed` | The adopted Report Composition NLSpec owns `cartulary.report_composition.v1` authoring and schema, satisfying REQ-RPT-027f, REQ-RPT-053..054 and REQ-RPT-087d..087h. |
+| Core 04 | `closed` | Reveal-map sensitive-artifact authorization and retention, render sandbox boundary, superseded-record external-release default, `neutral_token_family` default, recipient partition validation boundary, and public Party-label permission default. |
+| Report Composition NLSpec | `closed` | The adopted Report Composition NLSpec 2.0.0 owns the deck document and deck export outside the release flow, satisfying REQ-RPT-021a. |
 | Graph Projection NLSpec | `closed` | Completed digest-bound graph projection output lifecycle and consumer validation. |
 | Reporting derivation profile | `closed` | §7 of this NLSpec adopts `cartulary.reporting_derivation_profile.v2`, its algorithm vocabulary and Table 7-A1 obligations, satisfying REQ-RPT-027a. |
 
 **REQ-RPT-019a**
 The Core-managed `snapshot_reporting` profile selects
 `snapshot_reporting_mode='no_participation'`. Its routes, Jobs, worker,
-renderer-runtime admission and state ownership remain Reporting-owned.
-Rendering is execution of this subsystem, not an extension source contribution.
-Reporting consumes only explicitly selected typed sources admitted under
-Extensions EXT-REQ-232; no profile is queried merely because it is claimed.
+renderer-runtime admission and state ownership remain Reporting-owned, except
+the deck routes, Job and state that Report Composition NLSpec 2.0.0 owns under
+REQ-RPT-021a. Rendering is execution of this subsystem, not an extension source
+contribution. Reporting consumes only explicitly selected typed sources admitted
+under Extensions EXT-REQ-232; no profile is queried merely because it is claimed.
 
-Release and authoritative preview execution MUST admit the exact frozen
-`cartulary.reporting_export_model.v7` under the current derivation and
+Release execution MUST admit the exact frozen
+`cartulary.reporting_export_model.v8` under the current derivation and
 schema-domain digest before rendering. Admission validates model identity,
 retained preparation and Reference Pack bindings, the frozen redaction profile,
 schema, canonical bytes, field classification and item limits. A changed model
 MUST NOT be accepted merely because a replacement digest is internally
 consistent. Canonical model bytes are bounded at 67,108,864 and model items at
 1,048,576. The item count is the sum of sections, records, relationships,
-timeline events, subjects, diagrams, assets, support/source indices,
-presentation texts and all nested reporting blocks. No invocation envelope is
-added to these bounds. A rejected model causes no renderer call or output.
+timeline events, subjects, diagrams, assets, support/source indices and all
+nested reporting blocks. No invocation envelope is added to these bounds. A
+rejected model causes no renderer call or output.
 
 Admission returns an isolated model so subsequent mutation cannot alter the
 retained input. It respects cancellation and the manifest-owned
@@ -228,46 +225,41 @@ deadline. Failed-preparation, failed-render, atomic publication, proven-commit
 and indeterminate-commit rules remain unchanged. There is no render-export
 self-participant, generic emit context/result or injected identity transformation.
 
-The exact durable job facts owned by this profile are
+The exact durable job facts Reporting owns in this profile are
 `snapshot_reporting.snapshot_create_v4` ->
 `snapshot_reporting.snapshot_create` with progress unit
-`snapshot_reporting.snapshot_create.materialization.v1`,
-`snapshot_reporting.release_create_v4` ->
+`snapshot_reporting.snapshot_create.materialization.v1`, and
+`snapshot_reporting.release_create_v5` ->
 `snapshot_reporting.release_create` with progress unit
-`snapshot_reporting.release_create.render_attempt.v1`, and
-`snapshot_reporting.composition_preview_v4` ->
-`snapshot_reporting.composition_preview` with progress unit
-`snapshot_reporting.composition_preview.render_attempt.v1`. Their only worker kind is
-`snapshot_reporting.job_worker_v2`. All three jobs require route-scoped
+`snapshot_reporting.release_create.render_attempt.v1`. Their only worker kind is
+`snapshot_reporting.job_worker_v2`. Both jobs require route-scoped
 idempotency, a proof on terminal success, and precommit-observable
 cancellation under Core 01 REQ-01-634. Snapshot create permits one `snapshot`
-resource ref, release create permits one `release` resource ref, and
-composition preview permits no resource ref. Preview still commits a canonical
-terminal success and proof.
+resource ref, and release create permits one `release` resource ref.
 
-Release and preview v4 Jobs MUST retain a closed
-`cartulary.reporting_render_admission.v1` recipe before enqueue commits. The
+Release v5 Jobs MUST retain a closed
+`cartulary.reporting_render_admission.v2` recipe before enqueue commits. The
 recipe freezes `preparation_algorithm=materialize_retained_reporting_render_v1`,
 the exact request, actor, snapshot metadata and source-capture digest, Reference
-Pack binding, nullable release/preview identity pair, fixed admission timestamp,
-complete template manifest and files, exact authored redaction policy, output
-options, recipients, Graph results and Composition bytes. Authored policy,
-template, Graph and whole-recipe schema-domain digests MUST also be retained as
-independent typed admission metadata. Readers reject unknown members, missing
-members, changed bytes, retired algorithms or a mismatch with Jobs, snapshot or
-Composition admission. Private byte arrays use JSON base64 before canonicalization.
-The recipe MUST NOT contain an expanded snapshot or export model.
+Pack binding, release identity, fixed admission timestamp, complete template
+manifest and files, exact authored redaction policy, output options, recipients
+and Graph results. Authored policy, template, Graph and whole-recipe
+schema-domain digests MUST also be retained as independent typed admission
+metadata. Readers reject unknown members, missing members, changed bytes,
+retired algorithms or a mismatch with Jobs or snapshot admission. Private byte
+arrays use JSON base64 before canonicalization. The recipe MUST NOT contain an
+expanded snapshot or export model.
 
 Source expansion and content-dependent policy materialization MUST run as
 cancelable worker preparation, without retaining a Jobs transition lock. An
 unsupported selector or malformed public request still rejects before enqueue.
-Recipient membership in retained source and a preview's expected materialized
-profile digest are checked during preparation; failure produces a failed Job
-with owner diagnostics and no publishable output. This distinction MUST NOT
-weaken authentication, snapshot visibility, role or CSRF checks at admission.
-Worker preparation uses the retained authored policy bytes, never a fresh
-selector resolution. The public request/idempotency digest remains the exact
-normalized public request and is not replaced by a recipe or model digest.
+Recipient membership in retained source is checked during preparation; failure
+produces a failed Job with owner diagnostics and no publishable output. This
+distinction MUST NOT weaken authentication, snapshot visibility, role or CSRF
+checks at admission. Worker preparation uses the retained authored policy
+bytes, never a fresh selector resolution. The public request/idempotency digest
+remains the exact normalized public request and is not replaced by a recipe or
+model digest.
 
 If the snapshot's exact pinned Reference Pack set cannot be reconstructed during
 worker preparation, the Job MUST fail with `error.code=required_reference_pack_unavailable`.
@@ -293,15 +285,19 @@ output. No incident-sized model construction or redaction runs under that lock.
 A failure before preparation has no valid model or materialized-profile digest:
 it retains Job diagnostics and MUST NOT invent a release row or sentinel digest.
 After preparation, failed release rendering retains the truthful `render_failed`
-release identity and prepared digests. Preview failure never creates a release.
-Recovery accepts these distinct states only with their exact retained evidence.
+release identity and prepared digests. Recovery accepts these distinct states
+only with their exact retained evidence.
 
 Release/preview v2 and v3 Jobs and their full-model input formats are retired.
 The pre-production cutover rejects incompatible history before mutation; it
-provides no legacy reader, inferred provenance or in-place downgrade.
+provides no legacy reader, inferred provenance or in-place downgrade. Release v4
+Jobs are superseded under REQ-RPT-039b. Composition preview v4 Jobs are
+retired: the cutover deletes every retained composition preview Job, preview
+failure record, preview output and preview reveal map, and Reporting keeps no
+reader for any of them.
 
 Reporting admits only the immutable frozen model and its original digest before
-redaction and rendering. Release creation and authoritative preview require the
+redaction and rendering. Release creation requires the
 `snapshot_reporting` claim and exact retained snapshot. Profile-local extension
 state metadata, migrations, codecs and backup bindings remain forbidden for this
 Core-managed profile. The former `snapshot_reporting.render_export` contribution
@@ -337,12 +333,9 @@ The terms in Table 6-A have the meanings defined here inside this NLSpec.
 | `token` | Deterministic replacement string emitted by token-backed `mask` or `stub` redaction for an eligible subject. |
 | `reveal map` | Sensitive internal adjunct that maps emitted tokens back to original subjects and display values. |
 | `template pack` | Versioned local bundle that declares output kinds, bindings, sections, layouts, local assets, and renderer profiles. |
-| `Mermaid source` | Validated `.mmd` text generated by this subsystem for auto-layout diagrams from redacted export-model and graph-projection data. |
-| `manual diagram SVG` | Deterministic `image/svg+xml` generated by this subsystem for a manual-layout diagram from closed composition layout data and the post-redaction resolved diagram. |
+| `Mermaid source` | Validated `.mmd` text generated by this subsystem for retained diagrams from redacted export-model and graph-projection data. |
 | `Slidev source` | Generated `slides.md` conforming to `slidev_markdown_serialize_v2`. |
 | `click step` | One deterministic reveal step under `cartulary.slidev_reveal_only.v2`. |
-| `report composition` | Digest-bound companion-spec document that carries presentation operations, authored presentation text, and composition diagram declarations consumed before deck chunking and rendering. |
-| `composition anchor` | Companion-spec semantic target reference resolved by Reporting against template declarations, source records, block context, or diagram declarations. Structural ordinal-path IDs are not composition anchors. |
 | `render attempt` | One admitted Reporting-owned execution after Core route admission. |
 
 ## 6.2 Closed schema and algorithm identifiers
@@ -358,8 +351,8 @@ validation where implemented.
 | --- | --- | --- |
 | `cartulary.reporting_render_request_options.v1` | schema | §7 |
 | `cartulary.reporting_derivation_profile.v2` | schema | §7 |
-| `cartulary.reporting_export_model.v7` | schema | §9 |
-| `cartulary.reporting_section.v2` | schema | §9 |
+| `cartulary.reporting_export_model.v8` | schema | §9 |
+| `cartulary.reporting_section.v3` | schema | §9 |
 | `cartulary.reporting_block.v3` | schema | §9 |
 | `cartulary.reporting_field.v1` | schema | §9 |
 | `cartulary.reporting_record_summary.v1` | schema | §9 |
@@ -371,18 +364,18 @@ validation where implemented.
 | `cartulary.reporting_timeline_event.v1` | schema | §14 |
 | `cartulary.tokenizable_subject.v1` | schema | §13 |
 | `stable_subject_ref_v1` | identifier grammar | §13 |
-| `cartulary.reporting_token_manifest.v3` | schema | §13 |
-| `cartulary.reporting_token_reveal_map.v3` | schema | §13 |
-| `cartulary.reporting_redaction_profile_view.v2` | schema | §13 |
+| `cartulary.reporting_token_manifest.v4` | schema | §13 |
+| `cartulary.reporting_token_reveal_map.v4` | schema | §13 |
+| `cartulary.reporting_redaction_profile_view.v3` | schema | §13 |
 | `cartulary.reporting_redaction_rule_view.v1` | schema | §13 |
 | `selected_rule_trace.v1` | schema | §13 |
-| `cartulary.reporting_diagram.v2` | schema | §15 |
+| `cartulary.reporting_diagram.v3` | schema | §15 |
 | `source_projection_ref.v2` | schema | §15 |
 | `diagram_selection_rule.v1` | schema | §15 |
 | `diagram_overflow_summary.v1` | schema | §15 |
 | `derive_diagram_label_v2` | derivation algorithm | §15 |
 | `mermaid_source_serialize_v4` | serializer | §16 |
-| `cartulary.reporting_slide_deck.v2` | schema | §17 |
+| `cartulary.reporting_slide_deck.v3` | schema | §17 |
 | `slidev_markdown_serialize_v2` | serializer | §18 |
 | `field_value_to_text_v1` | serialization algorithm | §18 |
 | `click_step.v1` | schema | §19 |
@@ -392,10 +385,10 @@ validation where implemented.
 | `template_asset_item.v1` | schema | §21 |
 | `cartulary.reporting_timeline_adjacency.v1` | identity preimage | §15.2; exact directional Timeline edge identity, not a persisted source record. |
 | `template_diagram_decl.v1` | schema | §21 |
-| `cartulary.render_bundle_manifest.v3` | schema | §22 |
+| `cartulary.render_bundle_manifest.v4` | schema | §22 |
 | `cartulary.reporting_render_validation_summary.v1` | schema | §23 |
 | `cartulary.reporting_export_model_validation.v1` | schema | §9 |
-| `cartulary.redaction_manifest.v5` | schema | §13 |
+| `cartulary.redaction_manifest.v6` | schema | §13 |
 | `safe_details.v1` | schema | §23 |
 | `first_failure.v1` | schema | §23 |
 | `cartulary.reporting_export_model_id.v1` | schema | §10 |
@@ -413,10 +406,7 @@ validation where implemented.
 | `derive_section_ordering_key_v1` | derivation algorithm | §9 |
 | `derive_display_token_v1` | derivation algorithm | §13 |
 | `derive_deck_v1` | derivation algorithm | §17 |
-| `derive_deck_v2` | derivation algorithm | §17 |
-| `template_and_composition_reachable_records_v1` | derivation-profile algorithm token | §7 |
 | `truncate_label_v1` | serialization algorithm | §16 |
-| `diagram_layout_svg_serialize_v2` | serialization algorithm | §16 |
 | `serialize_block_markdown_v1` | serialization algorithm | §18 |
 | `slidev_markdown_escape_v3` | serialization algorithm | §18 |
 | `render_slidev_bundle_v1` | render algorithm | §24 |
@@ -425,23 +415,28 @@ validation where implemented.
 | `render_sandbox_observation.v1` | schema | §24 |
 | `render_attempt_lifecycle_v1` | lifecycle | §24 |
 | `validate_release_render_v1` | validation algorithm | §23 |
+| `cartulary.reporting_render_admission.v2` | schema | §5 |
+| `cartulary.reporting_render_preparation.v1` | schema | §5 |
+| `cartulary.reporting_snapshot_capture.v1` | schema | §9 |
+| `cartulary.reporting_snapshot_admission.v1` | schema | §9 |
+| `cartulary.reporting_snapshot_model.v7` | schema | §9 |
+| `cartulary.reporting_render_failure_record.v1` | schema | §24 |
 
 **REQ-RPT-021a**
-Reporting imports the companion-owned identifiers in Table 6-B1 only for consumer-boundary validation and deterministic render behavior. This NLSpec MUST NOT define their authoring route shape, persistence model, draft mutation behavior, builder UI behavior, or complete wire schema. If the companion owner is not adopted/current, every non-null composition tuple MUST fail closed with `error.code='release_render_failed'`, `failure_code='composition_invalid'`, and `reason_code='blocked_core_dependency'`.
+Reporting MUST NOT accept report composition input. A render attempt binds no
+composition, deck document, composition preview, authored presentation text,
+operation, anchor or diagram layout, and Reporting imports no Report Composition
+identifier. Decks leave the release flow: Report Composition NLSpec 2.0.0 owns
+the deck document, its lifecycle and its PDF export, and an exported deck never
+becomes a release, an approval subject or a render-bundle member.
 
-**Table 6-B1. Imported Report Composition identifiers**
-
-| Identifier | Kind | Reporting consumer use |
-| --- | --- | --- |
-| `cartulary.report_composition.v1` | companion schema | Canonical digest-bound composition document named by the release tuple. |
-| `composition_op.v1` | companion schema | Closed operation object whose Reporting effect is Table 17-D. |
-| `section_anchor` | companion anchor grammar | Resolves to one emitted section instance using template declaration identity and expansion-dimension key. |
-| `record_anchor` | companion anchor grammar | Resolves to one Reporting-generated record summary by source `record_id`. |
-| `block_anchor` | companion anchor grammar | Resolves to one derived block by section anchor, block kind, and optional record anchor. |
-| `diagram_anchor` | companion anchor grammar | Resolves to one template-owned or composition-owned diagram declaration by `decl_id`. |
-| `authored_text.v1` | companion schema | Presentation-tier text node admitted only through REQ-RPT-087f. |
-| `composition_diagram_decl.v1` | companion schema | Composition-owned diagram declaration mapped into `cartulary.reporting_diagram.v2`. |
-| `cartulary.report_composition_preview_source.v1` | companion schema | Internal-draft preview descriptor accepted only by REQ-RPT-087h and never by external release. |
+Report Composition NLSpec 2.0.0 §11 uses Reporting's installed renderer (§20)
+and render sandbox (§24.3) for deck PDF export under its own document contract.
+Reporting continues to own that renderer, its runtime admission and the sandbox
+policy. Report Composition owns the deck document, how a deck is drawn, the SVG
+allow-list for deck diagrams, its export Job and its failures. The release tuple
+(§7.2), Table 24-E, the render bundle (§22) and the §23 failure and reason
+registries govern generated reports only.
 
 ## 6.3 `post` source-family mapping
 
@@ -785,9 +780,6 @@ A render operation MUST bind to one immutable source tuple with at least the mem
 | `template_id` | `identifier` | Yes | No | None | Local template identity. |
 | `template_version` | `identifier` | Yes | No | None | Exact template version; `latest` is invalid. |
 | `template_manifest_sha256` | `sha256_hex` | Yes | No | None | Digest of canonical template-pack manifest bytes. |
-| `composition_id` | `identifier` | Yes | Yes | None | Null only when no composition is bound. Must be non-null exactly when `composition_version` and `composition_sha256` are non-null. |
-| `composition_version` | `identifier` | Yes | Yes | None | Exact companion-owned composition version; `latest` is invalid. Null only when no composition is bound. |
-| `composition_sha256` | `sha256_hex` | Yes | Yes | None | Digest of `cartulary.report_composition.v1` canonical bytes. Null only when no composition is bound. |
 | `redaction_profile_id` | `identifier` | Yes | No | None | Exact redaction profile identity. |
 | `redaction_profile_version` | `identifier` | Yes | No | None | Exact redaction profile version. |
 | `redaction_profile_sha256` | `sha256_hex` | Yes | No | None | Digest of redaction profile bytes. |
@@ -797,11 +789,6 @@ A render operation MUST bind to one immutable source tuple with at least the mem
 | `output_kind` | string | Yes | No | None | Closed token from §7.4. |
 | `output_options` | `cartulary.reporting_render_request_options.v1` | Yes | No | §7.5 defaults before Reporting receives tuple | Normalized object conforming to §7.5. If omitted on a public route, Core 01 MUST materialize defaults before Reporting receives the tuple. |
 | `render_environment_profile_id` | `identifier` | Yes | No | None | Exact profile identifier from the template pack and toolchain snapshot. |
-
-**REQ-RPT-027f**
-The composition tuple fields `composition_id`, `composition_version`, and `composition_sha256` MUST be all `null` or all non-null. All-null means the render has no composition input, `derive_deck_v1` remains the only deck derivation algorithm, and existing no-composition canonical bytes MUST remain unchanged. A partial-null tuple MUST fail before render output bytes with `error.code='invalid_release_request'`, `failure_code=null`, and `reason_code='composition_tuple_incomplete'`.
-
-When the composition tuple is non-null, Reporting MUST resolve it through the companion-owned Report Composition consumer interface and load exactly the companion-owned `cartulary.report_composition.v1` canonical bytes named by the tuple. An absent composition, including a composition that exists only in a different incident, MUST fail before render output bytes with `reason_code='composition_not_found'`. An absent immutable version under an otherwise valid in-incident composition MUST fail with `reason_code='composition_version_not_found'`. At release creation, a digest mismatch MUST fail before admission with `error.code='invalid_release_request'`, `failure_code=null`, and `reason_code='composition_digest_mismatch'`; a composition whose `template_id` or `template_version` differs from the release tuple MUST fail the same way with `reason_code='composition_template_mismatch'`; and a stored version that the Report Composition reader refuses MUST fail the same way with the reason code Table 23-F pairs with the refusal. The same mismatches found after admission fail with `failure_code='composition_invalid'`. A non-null composition tuple is valid only after the Core 01 and `docs/report-composition-nlspec.md` dependencies in §5 are adopted.
 
 **REQ-RPT-027a**
 `derivation_version` MUST resolve to exactly one adopted `cartulary.reporting_derivation_profile.v2`. That profile is the versioned owner of every snapshot-to-export-model content-derivation decision that an export-model schema in §9 does not itself fix, and it MUST close each obligation in Table 7-A1 deterministically. The Reporting-owned derivations `derive_section_ordering_key_v1` (REQ-RPT-040a), `derive_display_token_v1` (REQ-RPT-063a), `filter_disclosure_partitions_v1` (REQ-RPT-059a), and `select_timeline_rows_v1` (REQ-RPT-073) are fixed by this NLSpec and MUST NOT be redefined by a derivation profile. An unresolved or unsupported derivation profile MUST fail before render output bytes with `error.code='release_render_failed'`, `failure_code='export_model_invalid'`, and `reason_code='unsupported_derivation_algorithm'`.
@@ -827,7 +814,7 @@ For `external_release`, every member of `recipient_partition_refs[]` MUST match 
 **REQ-RPT-027g**
 `graph_projection_refs[]` is the release tuple's complete graph-projection binding surface. It MUST materialize to `[]` when the route request omits graph projections and omission is valid. Every item MUST satisfy Table 15-A and bind an exact immutable projection result. `source_snapshot_id` may equal the Reporting snapshot or the Network Flow owner-declared alternate immutable source boundary. The array MUST sort bytewise ascending by `graph_view_id`, and two items with the same `graph_view_id` are invalid before render output bytes with `error.code='invalid_release_request'`, `failure_code=null`, and `reason_code='graph_projection_ambiguous'`.
 
-A graph-derived template or composition diagram MUST resolve its `source_graph_view_id` against `graph_projection_refs[]` to exactly one item. No match MUST fail with `failure_code='graph_projection_unavailable'` and `reason_code='graph_projection_not_bound'`. More than one match MUST fail with `failure_code='graph_projection_unavailable'` and `reason_code='graph_projection_ambiguous'`. Reporting MUST NOT select a latest result, request projection during render, fall back to a mutable declaration, or substitute a result whose exact tuple differs.
+A graph-derived template diagram MUST resolve its `source_graph_view_id` against `graph_projection_refs[]` to exactly one item. No match MUST fail with `failure_code='graph_projection_unavailable'` and `reason_code='graph_projection_not_bound'`. More than one match MUST fail with `failure_code='graph_projection_unavailable'` and `reason_code='graph_projection_ambiguous'`. Reporting MUST NOT select a latest result, request projection during render, fall back to a mutable declaration, or substitute a result whose exact tuple differs.
 
 **REQ-RPT-027c**
 `cartulary.reporting_derivation_profile.v2` MUST use Table 7-A2. Unknown members
@@ -843,7 +830,7 @@ revision.
 | `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_derivation_profile.v2`. |
 | `derivation_version` | `identifier` | Yes | No | None | Exact value referenced by the release tuple. |
 | `profile_status` | string | Yes | No | None | `adopted_current`, `adopted_deprecated`, or `future_only`; only `adopted_current` may satisfy external-release conformance. |
-| `record_selection_algorithm` | string | Yes | No | None | Exact `template_binding_reachable_records_v1` when the composition tuple is all-null; exact `template_and_composition_reachable_records_v1` when the composition tuple is non-null. |
+| `record_selection_algorithm` | string | Yes | No | None | Exact `template_binding_reachable_records_v1`. |
 | `timeline_selection_algorithm` | string | Yes | No | None | Exact `template_timeline_sections_v1`; it selects timeline records reachable from timeline section declarations and orders them only through `select_timeline_rows_v1`. |
 | `field_key_algorithm` | string | Yes | No | None | Exact `view_schema_member_name_v1`; standardized view-schema field IDs emit their `member_name`, and derived fields emit the `member_name` declared by this profile. |
 | `display_label_algorithm` | string | Yes | No | None | Exact `view_schema_label_or_null_v1`; standardized labels are copied when redaction-safe, and absent labels emit explicit `null`. |
@@ -857,8 +844,6 @@ revision.
 **REQ-RPT-027d**
 The v1 derivation algorithms named by Table 7-A2 MUST use only immutable snapshot state, the release tuple, the selected template manifest, and typed owner contracts projected from the adopted owners. Adopted documents govern human fidelity review; algorithms MUST NOT read, stat, hash, or otherwise consume those documents. They MUST NOT read live workbook state, mutable graph projections, renderer output, system time, filesystem order, map iteration order, or network resources. A profile that names any algorithm token outside Table 7-A2 MUST fail before render output bytes with `error.code='release_render_failed'`, `failure_code='export_model_invalid'`, and `reason_code='unsupported_derivation_algorithm'`.
 
-The `record_selection_algorithm` token MUST match the composition tuple state in Table 7-A2. A profile that names `template_binding_reachable_records_v1` for a non-null composition tuple, or `template_and_composition_reachable_records_v1` for an all-null composition tuple, MUST fail with `failure_code='export_model_invalid'` and `reason_code='unsupported_derivation_algorithm'`.
-
 **REQ-RPT-027e**
 The algorithm tokens in `cartulary.reporting_derivation_profile.v2` MUST have the semantics in Table 7-A3. The profile MUST choose source families, fields, section declarations, narrative slots, and diagram declarations only through its declared template manifest and `derived_field_keys[]`; it MUST NOT add an implementation-local selection rule.
 
@@ -866,8 +851,7 @@ The algorithm tokens in `cartulary.reporting_derivation_profile.v2` MUST have th
 
 | Algorithm token | Required generative behavior |
 | --- | --- |
-| `template_binding_reachable_records_v1` | Parse every valid template `bindings[]`, section `bindings[]`, narrative-slot binding, timeline declaration, and diagram declaration into source-family and source-record predicates. Exact stable-ID predicates select only the named record. Wildcard predicates select every snapshot record of the addressed source family that has at least one addressed field or relationship, sorted by `(record_type, record_id)`. Relationship predicates also select their endpoint records. Evidence and artifact references reachable only as support material produce support refs but do not become record summaries unless a binding addresses their record family directly. Deleted records are selected only for validation counts and never for rendered bytes. This token is valid only when the release tuple has no composition. |
-| `template_and_composition_reachable_records_v1` | Execute `template_binding_reachable_records_v1`, then add every record, timeline event, subject, relationship, support target, diagram vertex, and diagram edge reachable from the digest-bound composition's valid diagram declarations, operation anchors, authored subject placeholders, and authored block insertion targets. Added records use the same source-family predicates, relationship endpoint inclusion, support-ref emission, deleted-record exclusion, and deterministic `(record_type, record_id)` ordering as `template_binding_reachable_records_v1`. A composition reference to a source record, subject, vertex, edge, or support target outside the immutable snapshot or completed projection fails at composition validation or graph adapter validation; it MUST NOT be silently omitted from reachability. This token is valid only when the release tuple has a non-null composition. |
+| `template_binding_reachable_records_v1` | Parse every valid template `bindings[]`, section `bindings[]`, narrative-slot binding, timeline declaration, and diagram declaration into source-family and source-record predicates. Exact stable-ID predicates select only the named record. Wildcard predicates select every snapshot record of the addressed source family that has at least one addressed field or relationship, sorted by `(record_type, record_id)`. Relationship predicates also select their endpoint records. Evidence and artifact references reachable only as support material produce support refs but do not become record summaries unless a binding addresses their record family directly. Deleted records are selected only for validation counts and never for rendered bytes. |
 | `template_timeline_sections_v1` | Select only source records addressed by template sections whose `section_kind='timeline'` or by diagram declarations whose `diagram_source_kind='timeline'`. The selected rows are converted to `cartulary.reporting_timeline_event.v1` and ordered only by `select_timeline_rows_v1`; source insertion order is never an input. |
 | `view_schema_member_name_v1` | For standardized source fields, `field_key` equals the adopted view-schema `member_name`. For derived fields, `field_key` must appear in `derived_field_keys[]`. If two selected source fields would emit the same `field_key` in one field list, materialization fails with `failure_code='export_model_invalid'` and `reason_code='duplicate_stable_id'` before returning model bytes. It MUST NOT silently discard one source value, assign an ordinal-derived replacement key, or prefer traversal order. Every retained field list must have unique keys at admission, replay and recovery. |
 | `view_schema_label_or_null_v1` | `display_label` equals the adopted view-schema display label only when the label is not source content and passes `safe_string`; otherwise it is explicit `null`. Derived fields use the profile-declared label when present and safe, otherwise explicit `null`. Visible workbook labels, localized UI text, and storage-column names are not inputs. |
@@ -888,18 +872,14 @@ continue to validate against the full admitted candidate inventory, including
 currently unselected fields; reachability cannot hide a stale rule.
 
 Required derivation dependencies are explicit: a Party expansion using
-`{expansion_label}` selects its participating Party's `display_name`; an authored
-subject placeholder selects that subject's `display_name` or unresolved mention
-`raw_text`; a Timeline diagram selects the fields of its exact declared event
-IDs. A selected relationship selects its structural source fields and endpoint
-Core records. A composition block anchor with an exact Core record selects that
-record's fields, except an `exclude_block` operation does not expand selection.
+`{expansion_label}` selects its participating Party's `display_name`; a
+Timeline diagram selects the fields of its exact declared event IDs. A selected
+relationship selects its structural source fields and endpoint Core records.
 Support-only references retain citation metadata without selecting record
 values. Each dependency undergoes the same disclosure, lifecycle and Core
 action checks as ordinary bindings. Dependency selection never restores a
 dropped display value; required unresolved uses fail at their owning validation
-stage. A composition dependency alone grants no external superseded opt-in;
-an explicitly bound section/diagram placement must also permit it under §14.
+stage.
 
 Field ordinals inside each emitted field list are assigned after redaction filtering from the deterministic source order: template binding order first, then adopted view-schema field order, then `field_key` bytewise ascending. Block ordinals inside a section are assigned after redaction filtering from section declaration order, then selected record order `(record_type, record_id)`, then block kind order as declared by the template. No ordinal may depend on map iteration order or database row-return order without an explicit owner sort key.
 
@@ -919,10 +899,10 @@ The reporting subsystem MUST use the release-scope vocabulary in Table 7-B. It M
 **REQ-RPT-028a**
 Redaction is not optional in any release scope. `internal_passthrough` is the default internal-scope profile and MUST behave as a profile whose `profile_default.action='allow'`, whose `allowed_disclosure_partition_refs[]` is `{public, internal_only} plus every party:{party_partition_segment} present in the snapshot`, whose authored rule arrays are empty, and whose token-backed parameters are absent. Materialization adds the deterministic typed-container allow rules under REQ-RPT-060b without changing field disclosure or default allow behavior. Omission behavior: if an internal-scope request omits `redaction_profile_id`, Core normalizes the exact `internal_passthrough` identity and version before admission, and Reporting derives and seals the materialized profile digest during worker preparation; if Reporting cannot materialize that retained profile, Reporting fails before render output bytes with `error.code='release_render_failed'`, `failure_code='export_model_invalid'`, and `reason_code='blocked_core_dependency'`. External release has no default profile; omission of any redaction-profile tuple member is a schema failure.
 
-For this coordinated cutover, `cartulary.redaction.tokenized_review` version `5` is an internal-scope profile that permits review of source-evidence subjects through tokenized display values. It MUST preserve the same release-resource shape and sensitive-artifact non-exposure rules as every other profile: token manifests may be bound by digest and persisted in the release bundle, while reveal maps remain internal sensitive artifacts and are not public release resources.
+For this coordinated cutover, `cartulary.redaction.tokenized_review` version `6` is an internal-scope profile that permits review of source-evidence subjects through tokenized display values. It MUST preserve the same release-resource shape and sensitive-artifact non-exposure rules as every other profile: token manifests may be bound by digest and persisted in the release bundle, while reveal maps remain internal sensitive artifacts and are not public release resources.
 
 Core's coordinated projection identifies `internal_passthrough` as
-`cartulary.redaction.internal@5`; no additional selector alias is admitted.
+`cartulary.redaction.internal@6`; no additional selector alias is admitted.
 Both public request members may be omitted together only for internal scopes.
 Partial, null and empty tuples remain invalid. The defaulted pair participates
 in request normalization. Admission retains the exact authored policy and its
@@ -939,8 +919,8 @@ The Reporting Subsystem MUST accept only the output kinds in Table 7-C for curre
 
 | `output_kind` | Required behavior |
 | --- | --- |
-| `mermaid` | Generate canonical `.mmd` source using `mermaid_source_serialize_v4` for auto-layout diagrams, reject retained manual-layout diagrams, render SVG when required by §7.5, reject unsupported rendered PNG requests, validate security and bundle requirements. |
-| `slidev` | Generate canonical `slides.md` using `slidev_markdown_serialize_v2`, route auto-layout diagrams through Mermaid and manual-layout diagrams through `diagram_layout_svg_serialize_v2`, render PDF for external release, reject unsupported PPTX/PNG requests, validate click steps, security, toolchain, and bundle requirements. |
+| `mermaid` | Generate canonical `.mmd` source using `mermaid_source_serialize_v4` for every retained diagram, render SVG when required by §7.5, reject unsupported rendered PNG requests, validate security and bundle requirements. |
+| `slidev` | Generate canonical `slides.md` using `slidev_markdown_serialize_v2`, route diagrams through Mermaid, render PDF for external release, reject unsupported PPTX/PNG requests, validate click steps, security, toolchain, and bundle requirements. |
 
 **REQ-RPT-030**
 `markdown`, `html`, and `reenactment` are future-only in this revision. A release request for one of those values, an unknown string, an alias, or a case variant MUST fail before render output bytes with `error.code='invalid_release_request'` and `reason_code='unsupported_output_kind'` unless Core 01 retains the value only as a non-conformant future selector outside this NLSpec's adopted Reporting v1 profile.
@@ -976,10 +956,9 @@ The output-option conflicts in Table 7-E MUST fail before render output bytes ar
 | `svg=false` for external `mermaid` | `invalid_release_request` | null | `required_output_omitted` |
 | `rendered_diagrams=false` for external release containing diagrams | `invalid_release_request` | null | `required_output_omitted` |
 | Internal `source_only=true` with any explicit `pdf`, `svg`, `png`, `pptx`, or `rendered_diagrams` set to `true` | `invalid_release_request` | null | `source_only_conflict` |
-| Internal `source_only=true` with any retained manual-layout diagram | `invalid_release_request` | null | `source_only_conflict` |
 
 **REQ-RPT-032a**
-When `source_only=true` (valid only for `internal_draft` and `internal_review`), default materialization MUST force `pdf`, `svg`, `png`, `pptx`, and `rendered_diagrams` to `false`, and the render bundle MUST contain only source-role files plus the mandatory manifest and validation-role files required by §22. A request that sets `source_only=true` together with any of those members explicitly `true` MUST fail before render output bytes with `error.code='invalid_release_request'` and `reason_code='source_only_conflict'`. Because manual-layout diagrams require a generated SVG dependency rather than a source Mermaid file, a source-only request with any retained manual-layout diagram MUST fail with the same error and reason before bundle bytes persist. `source_only` retains its default `false` when omitted.
+When `source_only=true` (valid only for `internal_draft` and `internal_review`), default materialization MUST force `pdf`, `svg`, `png`, `pptx`, and `rendered_diagrams` to `false`, and the render bundle MUST contain only source-role files plus the mandatory manifest and validation-role files required by §22. A request that sets `source_only=true` together with any of those members explicitly `true` MUST fail before render output bytes with `error.code='invalid_release_request'` and `reason_code='source_only_conflict'`. `source_only` retains its default `false` when omitted.
 
 # 8. Common scalar contracts and schema notation
 
@@ -1012,7 +991,7 @@ Unless a narrower scalar contract is defined, Reporting schemas MUST use the sca
 | `positive_integer` | `finite_integer` with mathematical value in `[1, 9007199254740991]`. |
 
 **REQ-RPT-036a**
-`safe_string` members MUST be single-line unless this NLSpec explicitly allows multiline text for that member. Documentary `fields[].value` strings inside blocks whose `block_kind='paragraph'`, and their frozen record and Timeline field copies, MUST retain HT (U+0009), LF (U+000A), and CR (U+000D) exactly. Immutable source capture MUST preserve those code points, including CRLF pairs, without whitespace normalization. All other C0/C1 controls remain invalid. `speaker_notes` and composition-authored presentation text permit LF only under their respective role contracts; this documentary allowance MUST NOT broaden authored-text, identifier, label, or path admission. A LF in any other `safe_string` member MUST fail with `failure_code='export_model_invalid'` and `reason_code='invalid_multiline_value'`. Generated source escaping owns safe presentation; it MUST NOT rewrite retained source values.
+`safe_string` members MUST be single-line unless this NLSpec explicitly allows multiline text for that member. Documentary `fields[].value` strings inside blocks whose `block_kind='paragraph'`, and their frozen record and Timeline field copies, MUST retain HT (U+0009), LF (U+000A), and CR (U+000D) exactly. Immutable source capture MUST preserve those code points, including CRLF pairs, without whitespace normalization. All other C0/C1 controls remain invalid. This documentary allowance MUST NOT broaden identifier, label, or path admission. A LF in any other `safe_string` member MUST fail with `failure_code='export_model_invalid'` and `reason_code='invalid_multiline_value'`. Generated source escaping owns safe presentation; it MUST NOT rewrite retained source values.
 
 **REQ-RPT-037**
 Every schema object defined by this NLSpec is closed. Unknown members are invalid unless the object contains an explicitly named extension container defined by this revision. Omitted optional members MUST materialize to their declared default before canonical serialization when the member participates in hash input. Explicit JSON `null` is valid only for members whose `Nullable` column says `Yes`.
@@ -1022,7 +1001,7 @@ Every schema object defined by this NLSpec is closed. Unknown members are invali
 ## 9.1 Top-level export model
 
 **REQ-RPT-038**
-`cartulary.reporting_export_model.v7` is the only canonical case-content render input for this subsystem. Templates, Mermaid generation, Slidev generation, render validation, redaction, tokenization, and bundle generation MUST read case content only from this model after materialization.
+`cartulary.reporting_export_model.v8` is the only canonical case-content render input for this subsystem. Templates, Mermaid generation, Slidev generation, render validation, redaction, tokenization, and bundle generation MUST read case content only from this model after materialization.
 
 **REQ-RPT-039**
 A reporting export model MUST be a JSON-compatible object with exactly the top-level members in Table 9-A. Unknown top-level members are invalid.
@@ -1038,15 +1017,14 @@ The post-redaction digest covers its complete canonical bytes under the export
 model schema domain. The independently bound admitted-input digest remains
 distinct. Validation summaries MUST describe the reconstructed collections.
 
-**Table 9-A. `cartulary.reporting_export_model.v7` top-level schema**
+**Table 9-A. `cartulary.reporting_export_model.v8` top-level schema**
 
 | Member | Type | Required | Nullable | Default | Ordering and notes |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_export_model.v7`. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_export_model.v8`. |
 | `export_model_id` | `generated_id` | Yes | No | None | Generated under Table 10-B. |
 | `snapshot_model_id` | `generated_id` | Yes | No | None | Exact immutable materialization identity from REQ-RPT-039a. |
-| `release_id` | `identifier` | Yes | Yes | None | Non-null for release renders; null for previews. |
-| `preview_attempt_id` | `identifier` | Yes | Yes | None | Non-null only for an admitted internal-draft preview; null for release renders. |
+| `release_id` | `identifier` | Yes | No | None | Exact admitted release identity. |
 | `reference_packs` | `reference_pack_set_binding.v1` | Yes | No | None | Exact set and immutable provenance captured and pinned in snapshot admission. |
 | `incident_id` | `identifier` | Yes | No | None | Copied from release tuple. |
 | `snapshot_id` | `identifier` | Yes | No | None | Copied from release tuple. |
@@ -1060,14 +1038,13 @@ distinct. Validation summaries MUST describe the reconstructed collections.
 | `export_model_generator_version` | `identifier` | Yes | No | None | Exact generator version. |
 | `release_scope` | string | Yes | No | None | Token from §7.3. |
 | `recipient_partition_refs[]` | array | Yes | No | None | Ordered by §12.2. |
-| `sections[]` | array of `cartulary.reporting_section.v2` | Yes | No | `[]` invalid for external release | Ordered by `ordering_key`, then `section_id`; empty external-release sections fail with `reason_code='empty_export_model_sections'`. |
+| `sections[]` | array of `cartulary.reporting_section.v3` | Yes | No | `[]` invalid for external release | Ordered by `ordering_key`, then `section_id`; empty external-release sections fail with `reason_code='empty_export_model_sections'`. |
 | `records[]` | array of `cartulary.reporting_record_summary.v1` | Yes | No | `[]` | Ordered by `record_type`, then `record_id`. |
 | `relationships[]` | array of `cartulary.reporting_relationship_summary.v1` | Yes | No | `[]` | Ordered by `relationship_id`. |
 | `timeline_events[]` | array of `cartulary.reporting_timeline_event.v1` | Yes | No | `[]` | Ordered by §14.2. |
 | `subjects[]` | array of `cartulary.tokenizable_subject.v1` | Yes | No | `[]` | Ordered by `stable_subject_ref`. |
-| `diagrams[]` | array of `cartulary.reporting_diagram.v2` | Yes | No | `[]` | Ordered by `diagram_id`. |
+| `diagrams[]` | array of `cartulary.reporting_diagram.v3` | Yes | No | `[]` | Ordered by `diagram_id`. |
 | `assets[]` | array of `cartulary.reporting_asset_declaration.v1` | Yes | No | `[]` | Ordered by `bundle_path`, then `asset_id`. |
-| `presentation_texts[]` | array of `cartulary.reporting_presentation_text.v1` | Yes | No | `[]` | Ordered by exact `authored_text_id`; empty at render admission, derived only from the independently bound composition by REQ-RPT-087f. |
 | `source_index[]` | array of Table 9-H objects | Yes | No | `[]` | Snapshot-bound source identities, strictly ordered by `source_ref_id`. |
 | `support_index[]` | array of `cartulary.reporting_support_ref.v1` | Yes | No | `[]` | Ordered by `support_ref_id`. |
 | `validation_summary` | `cartulary.reporting_export_model_validation.v1` | Yes | No | None | Export-model-local validation summary per Table 9-I (REQ-RPT-046a); distinct from the render validation summary. |
@@ -1075,21 +1052,21 @@ distinct. Validation summaries MUST describe the reconstructed collections.
 ## 9.2 Section object
 
 **REQ-RPT-039a**
-The release/preview identity union changes adopted artifact schemas. The current
-slide-deck schema is v2; token and reveal artifacts are v3 with the subject/use
-ownership correction in §13, and the redaction manifest is v5 with the closed
-field and structural-removal evidence defined there. Retired variants are not
-admitted by this cutover. Immutable capture uses
+Generated artifacts carry the release identity only (REQ-RPT-039b). The current
+slide-deck schema is v3; token and reveal artifacts are v4, keeping the
+subject/use ownership correction in §13, and the redaction manifest is v6 with
+the closed field and structural-removal evidence defined there. Retired variants
+are not admitted for new releases. Immutable capture uses
 `cartulary.reporting_snapshot_capture.v1`, snapshot materialization uses
-`cartulary.reporting_snapshot_model.v6`, and the admitted render projection uses
-`cartulary.reporting_export_model.v7`. Their identity preimages retain the exact
+`cartulary.reporting_snapshot_model.v7`, and the admitted render projection uses
+`cartulary.reporting_export_model.v8`. Their identity preimages retain the exact
 schema identifiers in §10; artifact revisions do not implicitly rename them.
 
 The snapshot worker MUST retain `cartulary.reporting_snapshot_capture.v1` from the single consistent capture defined by Core 01 REQ-01-477, using the exact snapshot identity allocated by its admitted Job and the Reference Data binding pinned at request admission. Job admission and immutable source capture are separate durable steps. The closed `cartulary.reporting_snapshot_admission.v1` retains the exact Job, incident, actor, transaction, admission timestamp, nullable requested boundary and Reference Pack binding under a schema-domain digest. The complete capture payload retains its own timestamp, the admission timestamp and requested boundary, exact source-boundary bytes, source capture and schema-domain digest. A retained capture MUST match the independently retained admission and Jobs request identity. Unknown, omitted, altered or retired admission input fails closed. Capture is cancelable work; completion MUST never reread current source or replace an already retained capture. Validation of retained case-content bytes MUST complete before acquiring the Jobs transition lock. Snapshot publication MUST use a short-lived, owner-created validated candidate containing only bounded metadata and MUST recheck that the exact retained payload version validated by that candidate is still current. A changed payload invalidates the candidate even if its embedded digest is unchanged or its former bytes are restored. Candidate validation remains cancelable and MUST drain before a terminal cancellation is published. The final transaction rechecks the independent admission and publishes only snapshot metadata plus the Jobs outcome; it MUST NOT decode, hash or materialize the full capture under the Jobs lock. Recovery independently validates retained capture bytes and their snapshot digest.
 
 The capture has exactly `schema_id`, `snapshot_id`, `incident_id`, `snapshot_at`, `source_change_set_high_watermark`, `derivation_version`, `reference_packs`, `incident`, `source_facts`, `fields`, and `timeline_sort`. `incident` contains exactly `id`, `title`, nullable `description`, `status`, nullable `severity`, nullable `tlp`, nullable `current_phase`, and positive integer `version`. Each field retains exactly `source_record_id`, `source_record_type`, `path`, `content_class`, `source_family`, required `value` (including explicit null), `disclosure_partition_refs`, and `support_refs`. Fields sort by unique source path; Timeline sort facts sort by unique record ID and cover the captured Timeline roster exactly. Source selectors are inert owner-port identifiers and never filesystem paths. Support selectors must resolve to captured source identities. Source facts, classification, content admission, disclosure labels, and source-owner closed-member selection retain their existing requirements. No raw binary, generated presentation, or undeclared private source value is admitted.
 
-The capture retains source values once; sections, record summaries and Timeline presentation are derived projections. The snapshot record independently binds `source_capture_sha256` to its create Job's retained capture. The API exposes that digest, not a digest falsely described as an already materialized render model. The retired full-model snapshot storage and Job formats have no compatibility reader. Render preparation derives `cartulary.reporting_snapshot_model.v6` from the retained capture and then binds the release or preview identity. This projection remains deterministic and subject to all model validation below. Its top-level members are Table 9-A with `schema_id` replaced by that snapshot schema, and with `export_model_id`, `release_id`, `preview_attempt_id`, `render_admitted_at`, `export_model_created_at`, `release_scope`, `recipient_partition_refs`, and `presentation_texts` removed. `snapshot_model_id` and `source_facts` are required. `source_facts` is a closed `cartulary.reporting_source_facts.v2` object with required non-null arrays `parties`, `assignments`, and `deleted_records`. Each Party fact has exactly `party_id`, `party_partition_segment`, and boolean `public_directory_eligible`; Core 02 REQ-02-143a.2 owns their source meaning. Parties are ordered by exact Party ID, and assignments contain the complete Table 12-A objects ordered by exact assignment ID. Duplicate identities, duplicate active assignment tuples, missing Party facts, unknown members and facts whose endpoints do not match the snapshot fail materialization. Each deletion fact has exactly `record_id` and the closed Core `record_type`; the Records owner collects the complete incident-scoped deleted-identity roster in the same snapshot transaction. It contains no deleted values, deletion actors or deletion timestamps. Deletion facts are strictly ordered by record ID, reject duplicate or invalid identities and types, and MUST NOT overlap Core source content. Only the Records provider may contribute them. Empty collections are explicit arrays. These private source facts are frozen at the consistent snapshot capture and retained in release and preview Job input with their schema-domain digest; replay additionally compares them to the independently retained snapshot. They MUST NOT be included in a distributable post-redaction ExportModel, native renderer input or ordinary diagnostics. Historical v1 snapshots and jobs without these admitted facts are unsupported; preflight rejects before mutation rather than inferring facts. All remaining nested schemas, required nullable members and ordering rules are unchanged. Unknown members are invalid. Every nested `source_snapshot_id`, including support references and relationship endpoints, MUST equal the allocated snapshot ID. Completion MUST NOT repair an empty reference or recalculate materialization identity.
+The capture retains source values once; sections, record summaries and Timeline presentation are derived projections. The snapshot record independently binds `source_capture_sha256` to its create Job's retained capture. The API exposes that digest, not a digest falsely described as an already materialized render model. The retired full-model snapshot storage and Job formats have no compatibility reader. Render preparation derives `cartulary.reporting_snapshot_model.v7` from the retained capture and then binds the release identity. This projection remains deterministic and subject to all model validation below. Its top-level members are Table 9-A with `schema_id` replaced by that snapshot schema, and with `export_model_id`, `release_id`, `render_admitted_at`, `export_model_created_at`, `release_scope`, and `recipient_partition_refs` removed. `snapshot_model_id` and `source_facts` are required. `source_facts` is a closed `cartulary.reporting_source_facts.v2` object with required non-null arrays `parties`, `assignments`, and `deleted_records`. Each Party fact has exactly `party_id`, `party_partition_segment`, and boolean `public_directory_eligible`; Core 02 REQ-02-143a.2 owns their source meaning. Parties are ordered by exact Party ID, and assignments contain the complete Table 12-A objects ordered by exact assignment ID. Duplicate identities, duplicate active assignment tuples, missing Party facts, unknown members and facts whose endpoints do not match the snapshot fail materialization. Each deletion fact has exactly `record_id` and the closed Core `record_type`; the Records owner collects the complete incident-scoped deleted-identity roster in the same snapshot transaction. It contains no deleted values, deletion actors or deletion timestamps. Deletion facts are strictly ordered by record ID, reject duplicate or invalid identities and types, and MUST NOT overlap Core source content. Only the Records provider may contribute them. Empty collections are explicit arrays. These private source facts are frozen at the consistent snapshot capture and retained in release Job input with their schema-domain digest; replay additionally compares them to the independently retained snapshot. They MUST NOT be included in a distributable post-redaction ExportModel, native renderer input or ordinary diagnostics. Historical v1 snapshots and jobs without these admitted facts are unsupported; preflight rejects before mutation rather than inferring facts. All remaining nested schemas, required nullable members and ordering rules are unchanged. Unknown members are invalid. Every nested `source_snapshot_id`, including support references and relationship endpoints, MUST equal the allocated snapshot ID. Completion MUST NOT repair an empty reference or recalculate materialization identity.
 
 Snapshot Job failures MAY include closed, value-free `error_summary.details`: `snapshot_stage` is one of `request_validation`, `source_capture`, `model_materialization`, `model_serialization`, or `capture_persistence`; `failure_kind` is one of `internal`, `canceled`, `deadline`, `storage_limit`, `storage_constraint`, `transaction_conflict`, `storage`, or `model_validation`. When serialization completed, `canonical_input_bytes` MAY report its exact nonnegative byte count. Only `model_validation` additionally includes the already owned `failure_code` and `reason_code` pair. Unknown stages or diagnoses MUST NOT expose raw error text, SQL, source values, paths or database details. These details do not change terminal status, retry policy or the public error-code vocabulary.
 
@@ -1108,15 +1085,21 @@ Selected-rule evidence continues to address the pre-removal model.
 
 Release worker preparation MUST derive a distinct Table 9-A model from the exact retained source capture, preserving source fields, `snapshot_model_id`, and the complete Reference Pack binding. It MUST allocate the release identity before rendering, freeze one `render_admitted_at`, set `export_model_created_at` to that instant, and derive `export_model_id` from Table 10-B. Its immutable recipe and preparation seal bind the exact derived model and its schema-domain digest without retaining another expanded model. Successful and prepared failed render finalization MUST use that same release identity. Restart, model admission, redaction, rendering, rerendering and completion MUST NOT substitute execution wall time or the snapshot's capture time. A new render admission gets its own identity; replay of one admitted Job preserves its identity and bytes.
 
-An authoritative composition preview uses the companion's exact `preview_attempt_id` and admission instant. Exactly one of `release_id` and `preview_attempt_id` MUST be non-null; both members MUST appear. Preview-generated IDs use Table 10-B's separate preview domains. Preview identity is admitted only for `internal_draft` and MUST NOT authorize external release, approval or release publication. Generated artifacts carry the same required nullable identity pair; tables naming a required release identity apply to release artifacts, while preview artifacts substitute the required preview identity and explicit null release identity. The render model, redacted model, redaction/token/reveal manifests, deck and bundle retain the exact snapshot ID and identity pair. Their generated timestamps follow §10, including the required `created_at` on retained toolchain and validation objects and `bundle_created_at` on the bundle.
+Generated artifacts carry the required, non-null `release_id` of the admitted
+release; Reporting admits no preview identity. The render model, redacted model,
+redaction/token/reveal manifests, deck and bundle retain the exact snapshot ID
+and release identity. Their generated timestamps follow §10, including the
+required `created_at` on retained toolchain and validation objects and
+`bundle_created_at` on the bundle.
 
 Local admission captures time at microsecond precision once. Input with more than six fractional digits is rejected at subsequent canonical boundaries; consumers MUST NOT round, truncate, or replace received or retained time values. Snapshot capture is source time and is distinct from render admission. A snapshot has no generated render timestamps.
 
 For native retained output, internally consistent hashes do not establish
 fidelity to admission. Candidate validation, replay and recovery MUST recompute canonical
 presentation models and generated source from the independently retained recipe and capture,
-profile, template, composition and output options, and compare the exact bytes
-and required member identities. This pure comparison MUST NOT invoke a renderer,
+profile, template and output options, and compare the exact bytes
+and required member identities. A release recorded before the REQ-RPT-039b
+step is checked only under REQ-RPT-039b. This pure comparison MUST NOT invoke a renderer,
 read live workbook state or substitute the current machine's toolchain for the
 recorded one. Missing, renamed, extra or changed presentation members, and
 rendered artifacts not authorized by the admitted options, fail validation even
@@ -1125,15 +1108,73 @@ supported renderer contract; a retired producer cannot be silently interpreted
 as current. This is distinct from portable historical artifact integrity, which
 retains its own provenance and admission requirements.
 
+**REQ-RPT-039b**
+Version 2.0.0 removes the members that served report compositions and
+composition previews from generated reports in one versioned step. Table 9-L
+names every identifier and version the step changes. Every other Reporting
+identifier keeps its version, including the snapshot create Job
+`snapshot_reporting.snapshot_create_v4`,
+`cartulary.reporting_snapshot_admission.v1`,
+`cartulary.reporting_snapshot_capture.v1`,
+`cartulary.reporting_render_preparation.v1`,
+`materialize_retained_reporting_render_v1`,
+`cartulary.reporting_derivation_profile.v2`, `cartulary.reporting_block.v3`,
+`cartulary.reporting_field.v1`, `cartulary.reporting_render_failure_record.v1`,
+`cartulary.reporting_toolchain_snapshot.v2`, the generated-identifier preimages
+of Table 10-B, and every serializer, derivation and render algorithm.
+
+**Table 9-L. Identifiers changed by the 2.0.0 generated-report step**
+
+| Identifier | Before | After | Change |
+| --- | --- | --- | --- |
+| Core authored redaction profile schema | `cartulary.redaction_profile.v3` | `cartulary.redaction_profile.v4` | Drops `allow_authored_presentation_text`. Core 01 owns this schema. |
+| Built-in profiles `cartulary.redaction.internal`, `cartulary.redaction.tokenized_review`, `cartulary.redaction.external` | version `5` | version `6` | Profile bytes use schema v4; `internal_passthrough` is `cartulary.redaction.internal@6`. |
+| Redaction profile view | `cartulary.reporting_redaction_profile_view.v2` | `cartulary.reporting_redaction_profile_view.v3` | Drops `allow_authored_presentation_text`. |
+| Section | `cartulary.reporting_section.v2` | `cartulary.reporting_section.v3` | `content_class_summary` drops `presentation_text`. |
+| Snapshot model | `cartulary.reporting_snapshot_model.v6` | `cartulary.reporting_snapshot_model.v7` | Carries section v3. |
+| Diagram | `cartulary.reporting_diagram.v2` | `cartulary.reporting_diagram.v3` | Drops `layout_mode` and `composition_layout`. |
+| Export model | `cartulary.reporting_export_model.v7` | `cartulary.reporting_export_model.v8` | Drops `preview_attempt_id` and `presentation_texts[]`; `release_id` is not nullable; carries section v3 and diagram v3. |
+| Slide deck | `cartulary.reporting_slide_deck.v2` | `cartulary.reporting_slide_deck.v3` | Drops `preview_attempt_id` and the slide member `speaker_notes`, which only `set_speaker_notes` filled; speaker-note blocks stay. |
+| Token manifest | `cartulary.reporting_token_manifest.v3` | `cartulary.reporting_token_manifest.v4` | Drops `preview_attempt_id`; `release_id` is not nullable. |
+| Reveal map | `cartulary.reporting_token_reveal_map.v3` | `cartulary.reporting_token_reveal_map.v4` | Drops `preview_attempt_id`; `release_id` is not nullable. |
+| Redaction manifest | `cartulary.redaction_manifest.v5` | `cartulary.redaction_manifest.v6` | Drops `preview_attempt_id`; `release_id` is not nullable. |
+| Bundle manifest | `cartulary.render_bundle_manifest.v3`, `manifest_version` `3` | `cartulary.render_bundle_manifest.v4`, `manifest_version` `4` | Drops `preview_attempt_id`; `release_id` is not nullable. |
+| Render admission recipe | `cartulary.reporting_render_admission.v1` | `cartulary.reporting_render_admission.v2` | Drops the composition bytes and tuple, the preview identity and a preview's expected materialized profile digest; retains profile v4 bytes. |
+| Release Job kind | `snapshot_reporting.release_create_v4` | `snapshot_reporting.release_create_v5` | Retains recipe v2. Job type `snapshot_reporting.release_create` and progress unit `snapshot_reporting.release_create.render_attempt.v1` are unchanged. |
+
+Only release v5 Jobs admit, prepare and render a release. A release v4 Job is
+never translated into a v5 Job, re-admitted or run, and Reporting provides no
+inferred provenance or in-place conversion for it. The pre-production cutover
+rejects, before mutation, a deployment that holds a release v4 Job that is still
+queued or running, including cancel-requested. Finished v4 Jobs are retained
+history.
+
+A release recorded before this step, including a `render_failed` release and
+its failure record, keeps the bytes it recorded: its admission recipe,
+preparation seal, bundle and manifests, profile view, redaction and token
+artifacts, reveal map and approvals are not rewritten. Readiness, recovery,
+download and portable export check such a release only by comparing its
+stored bytes with the digests it recorded: `output_sha256`, each file's
+SHA-256, and the manifest, recipe, seal, reveal-map and failure-record digests
+as stored. They recompute nothing and parse no superseded identifier of
+Table 9-L, and Reporting keeps no reader for any of them. Such a release keeps
+opening and downloading unchanged. Its recorded identifiers never admit,
+prepare or render a new release.
+
+Portable import MUST refuse, before any change, a bundle that carries a release
+recorded before this step. An imported bundle supplies its own digests, so
+digest comparison alone cannot show that its manifest names the imported
+release and snapshot; only the current representations are imported.
+
 
 **REQ-RPT-040**
-`cartulary.reporting_section.v2` MUST use Table 9-B.
+`cartulary.reporting_section.v3` MUST use Table 9-B.
 
 **Table 9-B. Section object schema**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_section.v2`. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_section.v3`. |
 | `section_id` | `identifier` | Yes | No | None | Structural ID from REQ-RPT-040b; unique in export model. |
 | `section_kind` | string | Yes | No | None | `timeline`, `entity_summary`, `evidence_summary`, `relationship_summary`, `diagram`, `narrative`, `appendix`, or `validation`. |
 | `title` | `safe_string` | Yes | No | None | Redaction-safe after redaction phase. |
@@ -1179,7 +1220,7 @@ Structural IDs are assigned after disclosure filtering and ordinal recomputation
 | `block_kind` | string | Yes | No | None | `paragraph`, `bullet_list`, `table`, `metric`, `timeline_rows`, `diagram_ref`, `asset_ref`, `speaker_note`, or `overflow_summary`. |
 | `block_ordinal` | `finite_integer` | Yes | No | None | Starts at `1` within parent container, no gaps. |
 | `parent_block_id` | `identifier` | Yes | Yes | None | Null for top-level blocks. |
-| `content_class` | string | Yes | No | None | `source_evidence`, `derived_analytic`, `curated_narrative`, `working_material`, `presentation_text`, `support_reference`, `validation`, or `template_boilerplate`; admission by origin follows REQ-RPT-041a. |
+| `content_class` | string | Yes | No | None | `source_evidence`, `derived_analytic`, `curated_narrative`, `working_material`, `support_reference`, `validation`, or `template_boilerplate`; admission by origin follows REQ-RPT-041a. |
 | `fields[]` | array of field objects | Yes | No | `[]` | Ordered by `field_ordinal`. |
 | `children[]` | array of block objects | Yes | No | `[]` | Ordered by `block_ordinal`. |
 | `source_refs[]` | array | Yes | No | `[]` | Ordered by exact identifier. |
@@ -1192,27 +1233,26 @@ verbatim: `source_evidence`, `derived_analytic`, `curated_narrative`, and
 `working_material`. Snapshot case-data blocks admit only those four tokens.
 Release scope, template choice, rendering, or summary generation MUST NOT
 reclassify them. The former `case_fact` and `derived_summary` tokens are retired,
-not aliases. Source owners cannot contribute the four generated categories.
+not aliases. Source owners cannot contribute the three generated categories.
 
-Reporting-generated `presentation_text`, `support_reference`, `validation`, and
+Reporting-generated `support_reference`, `validation`, and
 `template_boilerplate` remain distinct closed categories. Their eligibility is
-defined by the respective derivation and security owners: author-declared text
-uses REQ-RPT-087f, support references use REQ-RPT-046, diagnostics use §23, and
-static template text uses §21. Copying or transforming case content into a
-generated block MUST first satisfy the source classification, support,
-partition and redaction rules; changing its category cannot authorize a value.
-Authored presentation prose MUST NOT be relabeled `curated_narrative` or given
-inferred supporting evidence. Profile content-class selectors admit exactly
-the eight Table 9-C tokens; missing, padded, retired and unknown tokens are
+defined by the respective derivation and security owners: support references
+use REQ-RPT-046, diagnostics use §23, and static template text uses §21.
+Copying or transforming case content into a generated block MUST first satisfy
+the source classification, support, partition and redaction rules; changing its
+category cannot authorize a value. Profile content-class selectors admit exactly
+the seven Table 9-C tokens; missing, padded, retired and unknown tokens are
 invalid before rendering.
 
-The changed block vocabulary and section summary use independent v2 schemas.
-Retained v1 sections/blocks are rejected by the pre-production cutover. There is
-no reader that guesses a classification or converts an old summary. Table 9-J
-counts every top-level and nested block once under its actual classification;
-zero counts are explicit. Snapshot admission checks these counts against frozen
-blocks. After filtering or derivation, Reporting recomputes the counts for the
-resulting model under REQ-RPT-059b, never by counting fields or assuming a class.
+The block vocabulary and section summary use independent schemas. Retired
+section and block representations are rejected by the pre-production cutover.
+There is no reader that guesses a classification or converts an old summary.
+Table 9-J counts every top-level and nested block once under its actual
+classification; zero counts are explicit. Snapshot admission checks these counts
+against frozen blocks. After filtering or derivation, Reporting recomputes the
+counts for the resulting model under REQ-RPT-059b, never by counting fields or
+assuming a class.
 
 **REQ-RPT-042**
 `cartulary.reporting_field.v1` MUST use Table 9-D.
@@ -1234,7 +1274,7 @@ resulting model under REQ-RPT-059b, never by counting fields or assuming a class
 | `disclosure_partition_refs[]` | array | Yes | No | None | Non-empty after partition assignment. |
 
 **REQ-RPT-042a**
-Retained field values MUST satisfy Table 9-D1. A retained canonical export model MUST NOT contain a field whose `redacted_value_state` is `dropped` or `blocked`; those outcomes appear only in `cartulary.redaction_manifest.v5`. If a redaction action removes a field, the field is absent after ordinal recomputation under REQ-RPT-059b and the redaction manifest records the removal. In current v1, `raw_value_sha256` MUST be `null` for every retained field in every release scope; a later revision that emits raw-value digests MUST define a separate internal-only artifact and MUST NOT place those digests in an external bundle.
+Retained field values MUST satisfy Table 9-D1. A retained canonical export model MUST NOT contain a field whose `redacted_value_state` is `dropped` or `blocked`; those outcomes appear only in `cartulary.redaction_manifest.v6`. If a redaction action removes a field, the field is absent after ordinal recomputation under REQ-RPT-059b and the redaction manifest records the removal. In current v1, `raw_value_sha256` MUST be `null` for every retained field in every release scope; a later revision that emits raw-value digests MUST define a separate internal-only artifact and MUST NOT place those digests in an external bundle.
 
 **Table 9-D1. Retained field value-state matrix**
 
@@ -1349,15 +1389,11 @@ Auxiliary IDs MUST NOT be conflated
 with Core IDs. An external superseded candidate requires both profile permission
 and a matching opted-in template declaration. Selection in one declaration
 MUST NOT grant it to another declaration. Exact bindings to a deleted record
-or Timeline identity, and composition operations forcing content at a deleted
-record anchor or Timeline diagram selection, MUST fail with
-`deleted_record_not_releasable`. An exclusion
-operation supplies no inclusion authority. No lifecycle decision may query
-current mutable state during replay. A template diagram inherits its owning
-section's opt-in; a composition diagram also requires every explicit insertion
-section to opt in. An unplaced composition diagram has no such permission.
-Derived diagram selection and the final post-composition source-bound slide
-content MUST enforce these restrictions before any renderer receives bytes.
+or Timeline identity MUST fail with `deleted_record_not_releasable`. No
+lifecycle decision may query current mutable state during replay. A template
+diagram inherits its owning section's opt-in. Derived diagram selection and the
+final source-bound slide content MUST enforce these restrictions before any
+renderer receives bytes.
 
 **Table 9-E1. Record release eligibility by `deleted_state`**
 
@@ -1562,7 +1598,6 @@ The nested objects `validation_summary` (a member of Table 9-A), `content_class_
 | `derived_analytic` | `finite_integer` | Yes | No | `0` | Count of deterministic analytic blocks. |
 | `curated_narrative` | `finite_integer` | Yes | No | `0` | Count of curated narrative blocks. |
 | `working_material` | `finite_integer` | Yes | No | `0` | Count of working-material blocks. |
-| `presentation_text` | `finite_integer` | Yes | No | `0` | Count for `presentation_text`. |
 | `support_reference` | `finite_integer` | Yes | No | `0` | Count for `support_reference`. |
 | `validation` | `finite_integer` | Yes | No | `0` | Count for `validation`. |
 | `template_boilerplate` | `finite_integer` | Yes | No | `0` | Count for `template_boilerplate`. |
@@ -1581,7 +1616,7 @@ Snapshot admission MUST capture and pin one current Reference Pack set in the sa
 
 Incident exports obtain Reporting's exact retained snapshot bindings through a narrow owner interface in the export's consistent transaction. Reporting verifies snapshot identity, derivation, admitted source-capture shape and its independent stored digest before returning a binding. Repeated uses of one set coalesce only when the whole immutable binding agrees. More than 1024 distinct sets fails under the Reference Data portable catalog bound. This discovery is independent of whether optional snapshot payloads are embedded and remains available for retained snapshots when current Reporting routes are unclaimed. It never resolves the current active set.
 
-Snapshot export models, release inputs, composition previews, render outputs and rerenders MUST preserve this binding. Render admission and execution MUST validate the retained binding and bytes through Reference Data's interface. Missing, altered or unavailable required content MUST fail explicitly without resolving the current deployment set or substituting Base. A participant MUST NOT change the binding. Pack-sensitive derived fields MUST additionally retain the exact entry identity and the member's immutable provenance. The new export model and derivation contracts are v2; retained v1 inputs are rejected by the coordinated cutover preflight, never assigned a guessed set.
+Snapshot export models, release inputs, render outputs and rerenders MUST preserve this binding. Render admission and execution MUST validate the retained binding and bytes through Reference Data's interface. Missing, altered or unavailable required content MUST fail explicitly without resolving the current deployment set or substituting Base. A participant MUST NOT change the binding. Pack-sensitive derived fields MUST additionally retain the exact entry identity and the member's immutable provenance. The new export model and derivation contracts are v2; retained v1 inputs are rejected by the coordinated cutover preflight, never assigned a guessed set.
 
 ## 9.9 Portable historical artifacts
 
@@ -1614,16 +1649,17 @@ within that same read transaction through its retained-binding interface.
 Validation does not create a pin, alter availability, select today's active set,
 or require a historical attestation to remain fresh today. Imported artifact
 validation remains the separate REQ-RPT-046pa boundary. This check does not
-substitute for release-bundle, preview-output, pending-job or restored object
+substitute for release-bundle, pending-job or restored object
 inventory validation.
 
 **REQ-RPT-046rr — Native release completion and readiness**
 Before application readiness, Reporting MUST validate every native release
 against its independently retained release Job admission and originating
-snapshot admission. Immutable bindings include the derived release identity,
+snapshot admission; a release recorded before the REQ-RPT-039b step is checked
+only under REQ-RPT-039b. Immutable bindings include the derived release identity,
 incident, actor, transaction identity, snapshot/capture boundary, derivation,
 source-model digest, template, profile, output kind/options, graph selection,
-composition tuple, recipient partitions, scope and fixed render-admission time.
+recipient partitions, scope and fixed render-admission time.
 The complete closed Job payload and its independent Jobs admission MUST be
 validated before either first completion or replayed completion can succeed.
 Changing a self-reported digest does not authorize replacing those bindings.
@@ -1647,14 +1683,14 @@ release. The native reader uses a consistent read-only transaction, bounded
 per-release traversal, and Reference Data's retained-binding interface. It MUST
 NOT rerender, repair, select current source or apply portable-catalog cardinality
 limits. This boundary does not establish renderer/sandbox conformance and does
-not replace preview-output or pending-job recovery validation.
+not replace pending-job recovery validation.
 
 **REQ-RPT-046pa**
 When an incident export selects `optional_sections=['snapshots']` (possibly alongside other admitted tokens), Reporting supplies a canonical `cartulary.reporting_portable_artifacts.v3` catalog at `ext/snapshots/catalog.json`. The catalog is a transport object using Reference Data's strict JSON admission and RFC 8785 canonical serialization; it does not change the Reporting canonical bytes or digest of a transported artifact. Its required, non-null members are `schema_id`, `incident_id`, `snapshots`, and `releases`. Unknown members are invalid at every catalog object boundary. Empty inventories serialize as arrays, never null or omission. An export with no artifacts emits the empty catalog. A wholly absent optional section on import means no artifact payloads to retain; it never selects the current pack set.
 
 Each snapshot row contains exactly `snapshot_id`, `source_capture_path`, and `source_capture_sha256`. The path is `ext/snapshots/{snapshot_id}/source-capture.json`. Each release row contains exactly `release_id`, `snapshot_id`, `manifest_path`, and `manifest_sha256`; its snapshot must occur in the same catalog, and its path is `ext/snapshots/releases/{release_id}/manifest.json`. Identifiers use lowercase canonical non-nil UUID syntax. Digests use lowercase SHA-256 hexadecimal. `source_capture_sha256` and `manifest_sha256` are the schema-domain object digests from REQ-RPT-049, not checksums of the archive member bytes alone. The enclosing portability archive inventory and each rendered file inventory use SHA-256 of exact file bytes. Implementations must retain this distinction for token manifests and all other schema-bearing files as well. Snapshot and release arrays sort by their respective identities and prohibit duplicates. Limits are 1024 snapshots and 4096 releases; the enclosing archive member and extracted-byte limits apply additionally. Catalog bytes are bounded at 16 MiB before decoding. Equality is admitted by each guard; a complete fixture must also satisfy the enclosing archive's limits. The byte ceiling is a defensive parser guard: the other closed catalog bounds and path lengths make a valid 16 MiB catalog unreachable, so validation uses a constraint argument plus an isolated guard test rather than increasing any limit.
 
-The transported source capture must bind the same incident and snapshot and use the adopted derivation and `cartulary.reporting_snapshot_capture.v1` schema. Its closed source inventory and all source identities must validate. A release manifest must bind the catalog release and snapshot, carry null preview identity, and preserve its generated admission time. Its complete immutable Reference Pack binding must agree with the incident's exact reference catalog. A release's complete binding must equal its snapshot's binding. Reporting must validate stored object shape and digest before recovering bytes from JSONB. Import must additionally receive those exact producer bytes. Unknown, omitted, malformed or digest-inconsistent admitted content fails the import before publication; the consumer must not repair the source bytes or replace their provenance with destination verification.
+The transported source capture must bind the same incident and snapshot and use the adopted derivation and `cartulary.reporting_snapshot_capture.v1` schema. Its closed source inventory and all source identities must validate. A release manifest must bind the catalog release and snapshot and preserve its generated admission time. A bundle that carries a release recorded before the REQ-RPT-039b step is refused at import under REQ-RPT-039b. Its complete immutable Reference Pack binding must agree with the incident's exact reference catalog. A release's complete binding must equal its snapshot's binding. Reporting must validate stored object shape and digest before recovering bytes from JSONB. Import must additionally receive those exact producer bytes. Unknown, omitted, malformed or digest-inconsistent admitted content fails the import before publication; the consumer must not repair the source bytes or replace their provenance with destination verification.
 
 Every rendered member is carried under `ext/snapshots/releases/{release_id}/files/{original_path}` and checked against its original manifest's byte count, digest, role and media type. Original paths are at most 512 UTF-8 bytes, relative, and contain no empty, dot or parent segment, reverse solidus, colon, ASCII control or DEL. The original manifest is retained unchanged. Every declared member, including the primary output, must be present; undeclared members and duplicate paths are invalid. Members sort by original path. Sensitive reveal maps are private adjuncts outside the bundle inventory under REQ-RPT-069. Their role, internal namespace, media type and bytes are invalid in this section; import must not admit a sensitive member by marking it omitted. The retired v1/v2 catalogs, full-model snapshot members, and `omitted_files` member are rejected. Retained incompatible history requires the coordinated clean cutover; readers do not convert it.
 
@@ -1673,7 +1709,7 @@ derivation with repeated field projections, not another wire control object.
 Its source bytes MUST originate in an admitted capture of at most 64 MiB and
 its total collection/block expansion MUST NOT exceed 1,048,576 items. It MUST
 NOT be retained, transferred, or sent to the renderer in that expanded form.
-The template/composition reachability and redaction rules select the report
+The template reachability and redaction rules select the report
 content; the resulting canonical export model remains subject to the unchanged
 `export_model.canonical_bytes` operative limit before rendering. Selecting a
 bounded summary MUST NOT fail solely because unselected incident fields have
@@ -1727,8 +1763,8 @@ Content is streamed from immutable retained chunks with incremental integrity
 verification, exact Content-Length, attachment disposition,
 `application/octet-stream`, `Cache-Control: no-store`, and nosniff. It is never
 served as executable HTML. Interrupted or corrupt reads abort the response;
-they cannot publish a successful substituted artifact. Authorization and file
-selection share one read transaction; closing the reader releases it. The
+they cannot publish a successful substituted artifact. Core 01 REQ-01-721
+applies. The transaction ends before the response streams. The
 browser labels these files as transferred reporting evidence and offers
 downloads without presenting source approval as a destination approval.
 
@@ -1738,7 +1774,7 @@ downloads without presenting source approval as a destination approval.
 `reporting_canonical_json_v1` MUST be used for every Reporting-owned canonical object that participates in a hash. It MUST reject non-JSON values, duplicate object members, numbers outside `finite_integer`, NaN, infinities, binary blobs, and host-language object values.
 
 **REQ-RPT-048**
-Canonical object members MUST be serialized in bytewise ascending UTF-8 order of member names. Arrays MUST preserve the owner-defined order from the relevant schema or algorithm. Strings MUST serialize using JSON string escaping with shortest valid escapes for quotation mark, reverse solidus, and required control escapes. No insignificant whitespace is emitted. In particular, `&`, `<`, `>`, U+2028 and U+2029 serialize as their literal UTF-8 bytes, without HTML or JavaScript escaping. Report Composition imports this serialization profile; its composition and preview-source digests retain their companion-owned self-member exclusion and do not acquire the schema-domain prefix in REQ-RPT-049.
+Canonical object members MUST be serialized in bytewise ascending UTF-8 order of member names. Arrays MUST preserve the owner-defined order from the relevant schema or algorithm. Strings MUST serialize using JSON string escaping with shortest valid escapes for quotation mark, reverse solidus, and required control escapes. No insignificant whitespace is emitted. In particular, `&`, `<`, `>`, U+2028 and U+2029 serialize as their literal UTF-8 bytes, without HTML or JavaScript escaping.
 
 **REQ-RPT-049**
 The hash input for a canonical object MUST be:
@@ -1765,10 +1801,7 @@ Reporting-generated hash IDs MUST use Table 10-B. No other Reporting-generated h
 | `token_id` | `tok_` | Canonical object `{schema_id:'cartulary.reporting_token_id.v1', release_id, stable_subject_ref}` hashed under REQ-RPT-049. |
 | `snapshot_model_id` | `snapm_` | Canonical object `{schema_id:'cartulary.reporting_snapshot_model_id.v1', snapshot_id, derivation_version, snapshot_at}`; timestamp uses six fractional digits. |
 | `source_ref_id` | `src_` | Canonical object `{schema_id:'cartulary.reporting_source_ref_id.v1', snapshot_id, source_family, source_record_id, source_path}` hashed under REQ-RPT-049. `source_path` is the immutable keyed snapshot field address or explicit null for a record-level reference. |
-| `support_ref_id` | `sup_` | Canonical object `{schema_id:'cartulary.reporting_support_ref_id.v1', snapshot_id, support_kind, support_target_ref}` hashed under REQ-RPT-049. The identity belongs to the snapshot and is preserved across release and preview bindings. |
-| Preview `export_model_id` | `expm_` | The release export tuple with `schema_id='cartulary.reporting_preview_export_model_id.v1'` and `preview_attempt_id` replacing `release_id`. |
-| Preview `deck_id` | `deck_` | The release deck tuple with `schema_id='cartulary.reporting_preview_deck_id.v1'` and `preview_attempt_id` replacing `release_id`. |
-| Preview `token_id` | `tok_` | The release token tuple with `schema_id='cartulary.reporting_preview_token_id.v1'` and `preview_attempt_id` replacing `release_id`. |
+| `support_ref_id` | `sup_` | Canonical object `{schema_id:'cartulary.reporting_support_ref_id.v1', snapshot_id, support_kind, support_target_ref}` hashed under REQ-RPT-049. The identity belongs to the snapshot and is preserved across release bindings. |
 
 
 **REQ-RPT-050a**
@@ -1814,7 +1847,6 @@ The fields in Table 10-A MUST equal `render_admitted_at` whenever they appear in
 | 1 | Decode and validate release tuple | Validate tuple fields, defaults, output options, and Core dependency status. |
 | 2 | Bind deterministic timestamps | Copy `render_admitted_at` into every hash-participating generated timestamp field. |
 | 3 | Validate template manifest | Validate `cartulary.reporting_template_pack_manifest.v3`, supported output kind, supported release scope, bindings, assets, and render profiles. |
-| 3a | Validate composition input | When the composition tuple is non-null, validate `cartulary.report_composition.v1` canonical bytes, tuple digest, template binding, schema closure, layout and click-profile references, authored-text role limits, diagram declarations, and pre-snapshot anchor syntax. |
 | 4 | Read immutable snapshot | Read only the Core-owned immutable snapshot boundary. |
 | 5 | Materialize source refs | Create source-reference objects for selected source material. |
 | 6 | Materialize records and relationships | Emit record summaries and relationship summaries using §9 schemas. |
@@ -1839,25 +1871,12 @@ The canonical byte limit applies after this assembly.
 
 Deck derivation and diagram serialization MUST consume this assembled model.
 They MUST NOT reselect fields from the snapshot or re-resolve diagram content
-from graph inputs. Composition operations and chunking work on independent
-copies and MUST NOT mutate the canonical model. Private semantic origin indexes
+from graph inputs. Chunking works on an independent copy and MUST NOT
+mutate the canonical model. Private semantic origin indexes
 MAY bind section IDs to declaration/dimension identities; they MUST NOT hold a
 parallel case-content tree. An altered model or different template must be
 rejected before source generation. Replay performs the same deterministic
 assembly from the frozen admission, without live source reads.
-
-**REQ-RPT-053a**
-Composition validation in Table 11-A stage 3a MUST be fail-closed and MUST complete before snapshot-dependent anchor resolution. The stage MUST validate only the normalized release tuple, the selected template manifest, the digest-bound composition bytes, adopted companion-schema closure, and declared template vocabularies. It MUST NOT read live workbook state, mutable projections, renderer output, system time, filesystem order, map iteration order, or network resources.
-
-A valid non-null composition input MAY affect export-model admission only through the following Reporting-owned surfaces:
-
-- replacement section or slide titles;
-- inserted `paragraph` blocks with `content_class='presentation_text'`;
-- inserted or replaced `speaker_note` blocks and slide `speaker_notes`;
-- composition-owned diagram declarations admitted into `diagrams[]` with `diagram_id` equal to the composition declaration `decl_id`;
-- deck-overlay operations whose effects are defined in Table 17-D.
-
-No other composition-authored case content is valid in Reporting v1. Raw Markdown, raw Mermaid, raw HTML, arbitrary diagram vertices, arbitrary diagram edges, post-redaction bytes, and workbook mutations MUST fail with `failure_code='composition_invalid'` and the most specific reason code in §23.6 when attributable.
 
 **REQ-RPT-054**
 Materialization failures MUST use Table 11-B. The first failure MUST be selected by validation issue ordering in §23.4.
@@ -1877,7 +1896,6 @@ Materialization failures MUST use Table 11-B. The first failure MUST be selected
 | Export model exceeds resource limit | `release_render_failed` | `export_model_resource_limit_exceeded` | Limit-specific reason from §25 |
 | Missing blocked Core dependency | `release_render_failed` | `export_model_invalid` | `blocked_core_dependency` |
 | Required pinned Reference Pack unavailable during preparation | `required_reference_pack_unavailable` | `export_model_invalid` | `required_reference_pack_unavailable` |
-| Composition tuple digest, template binding, schema, or vocabulary invalid | `release_render_failed` | `composition_invalid` | Composition-specific reason from §23 |
 | Required section becomes empty after filtering | `release_render_failed` | `export_model_invalid` | `required_section_empty` |
 | External release has no emitted sections | `release_render_failed` | `export_model_invalid` | `empty_export_model_sections` |
 
@@ -2086,11 +2104,11 @@ never chooses a more permissive redaction action.
 **REQ-RPT-062**
 Reporting MUST consume a Core-owned redaction profile through the closed Reporting-facing view in Tables 13-A through 13-A3. Token substitution is Reporting-owned behavior triggered only by token-backed `mask` or `stub` rules in that view. Unknown members in any redaction-profile view object are invalid.
 
-**Table 13-A. `cartulary.reporting_redaction_profile_view.v2`**
+**Table 13-A. `cartulary.reporting_redaction_profile_view.v3`**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_redaction_profile_view.v2`. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_redaction_profile_view.v3`. |
 | `redaction_profile_id` | `identifier` | Yes | No | None | Selected profile identity. |
 | `redaction_profile_version` | `identifier` | Yes | No | None | Exact selected profile version. |
 | `redaction_profile_sha256` | `sha256_hex` | Yes | No | None | Digest of selected profile bytes. |
@@ -2099,7 +2117,6 @@ Reporting MUST consume a Core-owned redaction profile through the closed Reporti
 | `allowed_disclosure_partition_refs[]` | array | Yes | No | None | Declared allowed partitions for this profile, ordered by §12.2. |
 | `include_superseded` | boolean | Yes | No | `false` | If `false`, superseded records are excluded from external release under REQ-RPT-043a. |
 | `neutral_token_family` | boolean | Yes | No | `false` | Consumed by `derive_display_token_v1`. |
-| `allow_authored_presentation_text` | boolean | Yes | No | `false` | If `false`, external release MUST reject composition-authored presentation text under REQ-RPT-087f. Internal scopes still apply partition filtering and redaction. |
 | `path_rules[]` | array of `cartulary.reporting_redaction_rule_view.v1` | Yes | No | `[]` | Each item has `selector_kind='path'`; ordered by `rule_order`, then `rule_id`. |
 | `content_class_rules[]` | array of `cartulary.reporting_redaction_rule_view.v1` | Yes | No | `[]` | Each item has `selector_kind='content_class'`; ordered by `rule_order`, then `rule_id`. |
 | `profile_default` | `cartulary.reporting_redaction_rule_view.v1` | Yes | No | None | Exactly one rule with `selector_kind='profile_default'`. |
@@ -2163,13 +2180,19 @@ that cannot preserve the typed container schema fail; JSON stringification,
 coercion to a paragraph and invented content classes are prohibited.
 
 **REQ-RPT-062e**
-`allow_authored_presentation_text` controls only composition-authored presentation text. It MUST NOT permit composition-authored case facts, raw source values, post-redaction edits, raw Markdown, raw Mermaid, raw HTML, arbitrary diagram nodes, arbitrary diagram edges, or workbook mutations. When the member is absent from a Core-owned profile view, Reporting MUST materialize the default `false`; if Core cannot expose the member, external release MUST fail with `failure_code='redaction_manifest_invalid'` and `reason_code='redaction_profile_invalid'`.
+Redaction profiles govern only the generated reports that Reporting renders.
+Reporting MUST NOT admit authored presentation text, raw Markdown, raw Mermaid,
+raw HTML, post-redaction edits, arbitrary diagram nodes or edges, or workbook
+mutations into a release, and no redaction-profile member can admit them. This
+requirement and the redaction profile do not apply to a deck: Report
+Composition NLSpec 2.0.0 decks are not releases (REQ-RPT-021a), and nothing in
+this NLSpec limits what an analyst writes in one.
 
 **REQ-RPT-062d**
 Every redaction-manifest entry MUST include the selected rule's `selected_rule_trace.v1`. Trace objects MUST NOT contain raw source values, literal replacement values, token display values, credentials, raw evidence, object-store keys, or external URLs. Omission behavior: if Core omits a trace object, Reporting MUST synthesize the Table 13-A3 object from the selected rule metadata; if any required metadata is unavailable, materialization fails with `failure_code='redaction_manifest_invalid'` and `reason_code='redaction_profile_invalid'`.
 
 **REQ-RPT-062a**
-The redaction manifest byte form MUST be `cartulary.redaction_manifest.v5` from §13.5, serialized under `reporting_canonical_json_v1` and hashed under REQ-RPT-049. It MUST NOT contain source values, post-redaction literal values, replacement text, stub text, or mask parameters. The internal-scope and external-scope byte forms are identical for the same redaction outcomes.
+The redaction manifest byte form MUST be `cartulary.redaction_manifest.v6` from §13.5, serialized under `reporting_canonical_json_v1` and hashed under REQ-RPT-049. It MUST NOT contain source values, post-redaction literal values, replacement text, stub text, or mask parameters. The internal-scope and external-scope byte forms are identical for the same redaction outcomes.
 
 **REQ-RPT-062b**
 Core redaction actions consumed by Reporting MUST map to retained field states and manifest outcomes through Table 13-A1. Reporting MUST NOT reinterpret a selected Core action, invent a replacement value, or choose a different action to make a section renderable. If the selected action cannot produce a retained value that satisfies Table 9-D1 and the action is not `drop`, materialization MUST fail with `error.code='release_render_failed'`, `failure_code='redaction_manifest_invalid'`, and `reason_code='redaction_action_unresolved'`.
@@ -2188,7 +2211,7 @@ Core redaction actions consumed by Reporting MUST map to retained field states a
 | `stub` | Rule emits a non-token literal output. | `redacted_value_state='stubbed'`; `value` is the literal output. | `stubbed`. |
 | `stub` | Rule is token-backed and the field resolves to exactly one stable subject. | `redacted_value_state='tokenized'`; `value` is the `display_token`. | `tokenized`. |
 
-The coordinated cutover admits built-in profile revision `3`. Its internal
+The current built-in profile version is `6` (REQ-RPT-039b). Its internal
 passthrough policy remains `allow` with no rule array entries. The external and
 tokenized-review profiles materialize an exact-path `allow` rule for every
 selected source field whose frozen `source_value_state` is `null`, except
@@ -2276,15 +2299,14 @@ An unresolved subject without `entity_mention_id` MUST fail with `failure_code='
 ## 13.3 Token manifest
 
 **REQ-RPT-067**
-`cartulary.reporting_token_manifest.v3` MUST contain exactly the top-level fields in Table 13-D. External token manifests MUST NOT include raw subject display values or reversible display material.
+`cartulary.reporting_token_manifest.v4` MUST contain exactly the top-level fields in Table 13-D. External token manifests MUST NOT include raw subject display values or reversible display material.
 
 **Table 13-D. Token manifest schema**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_token_manifest.v3`. |
-| `release_id` | `identifier` | Yes | Yes | None | Exact admitted release identity, or null for a preview. |
-| `preview_attempt_id` | `identifier` | Yes | Yes | None | Exact admitted preview identity, or null for a release. Exactly one identity arm is non-null. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_token_manifest.v4`. |
+| `release_id` | `identifier` | Yes | No | None | Exact admitted release identity. |
 | `render_admitted_at` | `timestamp` | Yes | No | None | Exact normalized admission time; never recomputed during rendering or recovery. |
 | `snapshot_id` | `identifier` | Yes | No | None | From release tuple. |
 | `redaction_profile_sha256` | `sha256_hex` | Yes | No | None | Exact selected profile digest. |
@@ -2313,15 +2335,14 @@ the complete emitted subject set.
 ## 13.4 Reveal map
 
 **REQ-RPT-068**
-`cartulary.reporting_token_reveal_map.v3` MUST use Table 13-E and MUST be retained only as a Core-authorized internal sensitive release artifact.
+`cartulary.reporting_token_reveal_map.v4` MUST use Table 13-E and MUST be retained only as a Core-authorized internal sensitive release artifact.
 
 **Table 13-E. Reveal-map schema**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_token_reveal_map.v3`. |
-| `release_id` | `identifier` | Yes | Yes | None | Exact admitted release identity, or null for a preview. |
-| `preview_attempt_id` | `identifier` | Yes | Yes | None | Exact admitted preview identity, or null for a release. Exactly one identity arm is non-null. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_token_reveal_map.v4`. |
+| `release_id` | `identifier` | Yes | No | None | Exact admitted release identity. |
 | `render_admitted_at` | `timestamp` | Yes | No | None | Exact normalized admission time; never recomputed during rendering or recovery. |
 | `snapshot_id` | `identifier` | Yes | No | None | From release tuple. |
 | `token_manifest_sha256` | `sha256_hex` | Yes | No | None | Digest of Table 13-D canonical bytes. |
@@ -2358,9 +2379,9 @@ before schema mutation. Nullable members and empty arrays remain explicit;
 unknown or omitted members and duplicate JSON keys are invalid.
 
 **REQ-RPT-069**
-Reveal maps MUST remain private Reporting adjuncts, separately persisted from all shareable release and preview bundle members. They MUST NOT appear in any ordinary bundle manifest, token manifest, download, or incident-portability inventory. The renderer's artifact input MUST NOT include reveal-map bytes. Release approval hashes continue to bind shareable bundle content; a private reveal-map digest MUST NOT be added as an external child-file descriptor.
+Reveal maps MUST remain private Reporting adjuncts, separately persisted from all shareable release bundle members. They MUST NOT appear in any ordinary bundle manifest, token manifest, download, or incident-portability inventory. The renderer's artifact input MUST NOT include reveal-map bytes. Release approval hashes continue to bind shareable bundle content; a private reveal-map digest MUST NOT be added as an external child-file descriptor.
 
-The sensitive adjunct and its parent output MUST commit atomically. A private map MUST bind the exact release or preview identity, snapshot, admission time, token-manifest digest, canonical subject-display digests and the complete token inventory. A preview map MUST NOT acquire a synthetic release identity. Missing, mismatched, truncated, duplicate or altered adjuncts MUST prevent successful output persistence. Core 04 authorization and retention apply independently of ordinary bundle access; this separation introduces no public reveal-map read route.
+The sensitive adjunct and its parent output MUST commit atomically. A private map MUST bind the exact release identity, snapshot, admission time, token-manifest digest, canonical subject-display digests and the complete token inventory. Missing, mismatched, truncated, duplicate or altered adjuncts MUST prevent successful output persistence. Core 04 authorization and retention apply independently of ordinary bundle access; this separation introduces no public reveal-map read route.
 
 Every retained token use MUST agree with its exact path's selected-rule entry in
 the bound redaction manifest, including the rule identity, action and disclosure
@@ -2375,25 +2396,26 @@ Completion and recovery MUST validate these relationships from the retained
 canonical artifacts, including their identity, profile, model and digest bindings;
 recomputing a modified private artifact's own digest does not satisfy them.
 Native completion and recovery MUST additionally verify redaction, token and
-private-map bytes against the exact retained admission model and profile. This
+private-map bytes against the exact retained admission model and profile; a
+release recorded before the REQ-RPT-039b step is checked only under
+REQ-RPT-039b. This
 verification uses deterministic redaction only, without rerendering, live-source
 queries, current-profile substitution or artifact repair. Matching display-value digests
 inside an altered map do not establish agreement with the admitted source.
 
-Full deployment recovery MUST preserve the canonical sensitive bytes and their schema-domain digests in Reporting's authoritative state. Before readiness, Reporting MUST validate each retained map against its own parent and token manifest in a consistent read-only transaction, using bounded per-record traversal without portable-catalog limits. Missing or altered required maps block readiness and MUST NOT be reconstructed. This adjunct check does not substitute for complete release/preview, renderer, or authorization qualification. Bundle v2 already excludes the sensitive role; enforcing this boundary corrects implementation without changing that schema identity.
+Full deployment recovery MUST preserve the canonical sensitive bytes and their schema-domain digests in Reporting's authoritative state. Before readiness, Reporting MUST validate each retained map against its own parent and token manifest in a consistent read-only transaction, using bounded per-record traversal without portable-catalog limits; a map recorded before the REQ-RPT-039b step is checked only against its recorded digest under REQ-RPT-039b. Missing or altered required maps block readiness and MUST NOT be reconstructed. This adjunct check does not substitute for complete release, renderer, or authorization qualification. The bundle manifest already excludes the sensitive role, so enforcing this boundary changes no schema identity.
 
 ## 13.5 Redaction manifest
 
 **REQ-RPT-069a**
-`cartulary.redaction_manifest.v5` MUST use Table 13-F. The object is canonicalized under §10 and its digest is the `redaction_manifest_sha256` bound by the release record and bundle manifest.
+`cartulary.redaction_manifest.v6` MUST use Table 13-F. The object is canonicalized under §10 and its digest is the `redaction_manifest_sha256` bound by the release record and bundle manifest.
 
 **Table 13-F. Redaction manifest schema**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.redaction_manifest.v5`. |
-| `release_id` | `identifier` | Yes | Yes | None | Exact admitted release identity, or null for a preview. |
-| `preview_attempt_id` | `identifier` | Yes | Yes | None | Exact admitted preview identity, or null for a release. Exactly one identity arm is non-null. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.redaction_manifest.v6`. |
+| `release_id` | `identifier` | Yes | No | None | Exact admitted release identity. |
 | `render_admitted_at` | `timestamp` | Yes | No | None | Exact normalized admission time; never recomputed during rendering or recovery. |
 | `snapshot_id` | `identifier` | Yes | No | None | From release tuple. |
 | `redaction_profile_id` | `identifier` | Yes | No | None | Exact selected profile identity. |
@@ -2543,9 +2565,8 @@ Chunked timeline slide IDs MUST use `{base_slide_id}__chunk_{0001..N}`. Slide ti
 
 The same chunk identity and title rules apply to block-count chunking in §17.
 The base ID uses the first emitted chunk's final slide ordinal. Subsequent
-slides continue the final ordinal sequence. Notes attached to the unchunked
-slide by `set_speaker_notes` appear on its first chunk only; speaker-note blocks
-stay with the chunk containing those blocks. Chunking MUST preserve every block
+slides continue the final ordinal sequence. Speaker-note blocks stay with the
+chunk containing those blocks. Chunking MUST preserve every block
 exactly once in its prior order and MUST NOT modify block identities or content.
 
 # 15. Graph Projection consumption and diagram model
@@ -2562,7 +2583,7 @@ source-owner registry. The current registry contains exactly
 `network_flow_activity`. Its adapter validates incident ownership, active
 declaration visibility, selected exact result, alternate immutable source
 boundary, and all digests using the same database transaction and visibility
-snapshot that admits the release or preview. That transaction freezes the
+snapshot that admits the release. That transaction freezes the
 complete validated contribution and independent digest under REQ-RPT-099g
 before the worker can observe its payload. An independent pool read or mutable
 latest-declaration lookup cannot substitute for this admission.
@@ -2608,7 +2629,7 @@ Graph adapter failures MUST use Table 15-B.
 ## 15.2 Diagram selection rules
 
 **REQ-RPT-079**
-Diagram selection rules MUST use Table 15-C. A graph-derived diagram MUST name `source_graph_view_id` and MUST resolve that value through release tuple `graph_projection_refs[]` under REQ-RPT-027g before diagram model validation. If no graph view is named, the diagram source kind MUST be `timeline`. `template_static` is future-only in Reporting v1 and MUST fail template or composition validation with `reason_code='template_static_future_only'` before render output bytes. Reporting MUST NOT construct ad hoc Graph Projection input inside export-model materialization or render execution. It consumes only the exact admitted, privately retained tuple-bound contribution under REQ-RPT-099g or fails with Table 15-B.
+Diagram selection rules MUST use Table 15-C. A graph-derived diagram MUST name `source_graph_view_id` and MUST resolve that value through release tuple `graph_projection_refs[]` under REQ-RPT-027g before diagram model validation. If no graph view is named, the diagram source kind MUST be `timeline`. `template_static` is future-only in Reporting v1 and MUST fail template validation with `reason_code='template_static_future_only'` before render output bytes. Reporting MUST NOT construct ad hoc Graph Projection input inside export-model materialization or render execution. It consumes only the exact admitted, privately retained tuple-bound contribution under REQ-RPT-099g or fails with Table 15-B.
 
 **Table 15-C. Diagram selection rules**
 
@@ -2698,11 +2719,8 @@ The final diagram retains labels and topology, not the pre-redaction components.
 Network Flow graph-source v3 supplies no Core subject mapping. Reporting MUST
 NOT infer one from IP text, a Graph label, or a source object reference. A
 token-backed rule therefore fails the ordinary unique-subject binding check.
-Under this exact contract a structured label override targets a non-tokenized
-vertex or edge by its opaque selected ref and remains subject to the existing
-composition text and label safety rules. A future source contract introducing
-subject mappings must also implement the token-priority and override-denial
-rules; it cannot inherit this v3 absence of mappings.
+A future source contract introducing subject mappings must also implement the
+token-priority rules; it cannot inherit this v3 absence of mappings.
 
 For internal diagrams, `derive_diagram_label_v2` MUST construct endpoint labels
 from deterministic post-redaction endpoint components. A temporal edge label
@@ -2757,7 +2775,7 @@ rows; exact frozen-input fidelity remains mandatory under REQ-RPT-099g.
 | Timeline-sequence edge | Literal `next` unless the template declares an edge label literal; the literal MUST be `safe_string`. |
 
 Timeline diagrams are never synthesized from arbitrary report fields. With no
-retained template or composition diagram declaration, Mermaid output fails with
+retained template diagram declaration, Mermaid output fails with
 `mermaid_invalid` / `no_diagrams_selected` before renderer execution. A Timeline
 record removed by disclosure or redaction cannot satisfy a selection reference.
 Until a template display binding explicitly selects a retained time field, its
@@ -2773,22 +2791,12 @@ no delimiter parsing or renderer ordinal participates in identity. This object
 is an identity preimage, not another persisted graph or source record. Bounds
 retain a prefix, so retained adjacency identities stay unchanged when later
 vertices are omitted. Flowcharts admit at most 80 vertices; sequences admit at
-most 24 participants; both admit at most 160 edges. A composition declaration
-alone cannot authorize the external template-owned summarization exception.
-
-**REQ-RPT-079e**
-When the release tuple carries a non-null composition, Reporting MUST admit composition-owned diagram declarations and composition label overrides only through the closed consumer rules in this requirement. A composition-owned diagram declaration MUST map to `cartulary.reporting_diagram.v2`, MUST set `diagram_id` to the composition declaration `decl_id`, MUST use one Table 15-C selection rule, MUST carry the companion-owned `layout_mode` and `composition_diagram_layout.v1` when present, and MUST validate against the same completed digest-bound projection or selected timeline input as a template-owned diagram declaration.
-
-Diagram replacement MUST execute before duplicate `diagram_id` validation. If a composition-owned diagram declaration has `replaces_decl_id=null`, its `decl_id` MUST NOT equal any template-owned or composition-owned retained diagram ID. If `replaces_decl_id` is non-null, `replaces_decl_id` MUST equal `decl_id`, MUST resolve to exactly one template-owned diagram declaration, and Reporting MUST remove that template-owned declaration before inserting the composition-owned declaration. A missing replacement target fails with `failure_code='composition_invalid'` and `reason_code='composition_replacement_target_missing'`. Replacing a composition-owned declaration, replacing more than one declaration, or replacing a template declaration under a different ID fails with `failure_code='composition_invalid'` and `reason_code='diagram_layout_invalid'` unless the companion validation fails earlier with a narrower code. After replacement, any duplicate `diagram_id` values across retained template-owned and composition-owned diagrams fail with `failure_code='composition_invalid'` and `reason_code='duplicate_stable_id'`.
-
-Composition label overrides are presentation hints applied before Table 15-C4 label fallback and before Table 16-B normalization. Each companion-owned structured override target MUST resolve to exactly one selected vertex or edge in the resolved diagram by exact opaque ref equality; Reporting MUST NOT parse colon-delimited target strings or accept generated Mermaid IDs, rendered SVG IDs, or DOM selectors as override targets. Override values MUST be `safe_string`, MUST satisfy Table 16-A label bounds, and MUST NOT contain LF. A label override targeting a vertex mapped to a tokenized subject is invalid and MUST fail with `failure_code='composition_invalid'` and `reason_code='diagram_label_override_invalid'`; the visible label for that vertex remains governed by `display_token` priority in Table 15-C4. Raw `.mmd`, arbitrary node declarations, arbitrary edge declarations, renderer-local Mermaid syntax, and graph-projection mutation are invalid composition inputs and MUST fail with `failure_code='composition_invalid'` and `reason_code='invalid_mermaid_construct'` or `reason_code='diagram_selection_missing_ref'` when that narrower reason is attributable.
-
-Composition manual layout is presentation data applied after diagram selection and before diagram rendering. Reporting imports `composition_diagram_layout.v1` from the Report Composition NLSpec and MUST NOT redefine its schema. Manual layout targets MUST resolve by exact opaque ref equality against `included_vertex_refs[]` and `included_edge_refs[]`. Reporting MUST reject generated Mermaid IDs, rendered SVG IDs, DOM IDs, labels, array indexes, React Flow IDs, React Flow handles, or endpoint-changing route data with `failure_code='composition_invalid'` and the narrowest applicable layout reason code in Table 23-F.
+most 24 participants; both admit at most 160 edges.
 
 ## 15.3 Diagram object
 
 **REQ-RPT-080**
-`cartulary.reporting_diagram.v2` MUST include Table 15-D fields.
+`cartulary.reporting_diagram.v3` MUST include Table 15-D fields.
 
 Every `edges[]` item MUST contain the required closed `direction` member
 specified in REQ-RPT-084. Missing or unsupported direction is invalid; source
@@ -2799,7 +2807,7 @@ typed components, preserving null absence. No legacy diagram decoder remains.
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_diagram.v2`. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_diagram.v3`. |
 | `diagram_id` | `identifier` | Yes | No | None | Template declaration `decl_id`; unique in the export model. |
 | `diagram_kind` | string | Yes | No | None | `flowchart` or `sequence`. |
 | `diagram_source_kind` | string | Yes | No | None | `graph` or `timeline`. `template_static` is future-only in v1. |
@@ -2809,8 +2817,6 @@ typed components, preserving null absence. No legacy diagram decoder remains.
 | `included_edge_refs[]` | array | Yes | No | `[]` | Ordered by the selection rule. |
 | `nodes[]` | array of closed node objects | Yes | No | `[]` | Each object contains exactly string `node_id` and string `label`. Node IDs equal `included_vertex_refs[]` in the same order. Labels contain only retained values selected under REQ-RPT-079d. |
 | `edges[]` | array of closed edge objects | Yes | No | `[]` | Each object contains string `edge_id`, `from`, and `to`, plus optional string `label`. Edge IDs equal `included_edge_refs[]` in the same order; endpoints name retained nodes. Omitted label means empty and an empty label is omitted canonically. |
-| `layout_mode` | string | Yes | No | `auto` | `auto` or `manual`; template-owned diagrams materialize `auto` in this revision. |
-| `composition_layout` | Report Composition `composition_diagram_layout.v1` | Yes | Yes | None | Non-null only when `layout_mode='manual'`; schema ownership remains with the Report Composition NLSpec. |
 | `source_refs[]` | array | Yes | No | `[]` | Ordered by exact identifier. |
 | `support_refs[]` | array | Yes | No | `[]` | Ordered by exact identifier. |
 | `overflow_summary` | `diagram_overflow_summary.v1` | Yes | Yes | None | Null unless content was omitted by a declared bound. |
@@ -2820,21 +2826,22 @@ typed components, preserving null absence. No legacy diagram decoder remains.
 Rendered diagram outputs MUST be located only by the §22 bundle path convention: `diagrams/{diagram_id}.svg` for SVG. `diagrams/{diagram_id}.png` is reserved future-only vocabulary and is not admitted by the current renderer profile. The diagram object MUST NOT include post-render file references in the pre-render export model.
 
 **REQ-RPT-080b**
-Diagram rendering mode MUST follow Table 15-E. Reporting MUST NOT silently convert a manual-layout diagram to Mermaid auto-layout. A retained diagram whose `layout_mode` is unsupported by the selected output kind MUST fail before approvable bytes with `failure_code='composition_invalid'` and `reason_code='manual_layout_not_supported_for_output_kind'`.
-
-**Table 15-E. Diagram rendering modes**
-
-| `layout_mode` | Diagram source artifact | Render path | Valid output kinds |
-| --- | --- | --- | --- |
-| `auto` | `diagrams/{diagram_id}.mmd` | Existing `mermaid_source_serialize_v4` then Mermaid render. | `mermaid`, `slidev`. |
-| `manual` | No raw Mermaid source; composition bytes are the source authority. | `diagram_layout_svg_serialize_v2`, then local SVG embedding or bundling. | `slidev`; standalone manual-diagram export is future-only. |
+Every retained diagram MUST render through `mermaid_source_serialize_v4` and
+Mermaid rendering. Its source artifact is `diagrams/{diagram_id}.mmd`, and it is
+valid for output kinds `mermaid` and `slidev`.
 
 # 16. Diagram source and SVG generation
 
 ## 16.1 Mermaid bounds
 
 **REQ-RPT-081**
-Reporting v1 supports only Mermaid `flowchart` and `sequenceDiagram` sources. It MUST reject all other Mermaid diagram types.
+Mermaid source that Reporting generates for a generated report MUST be a
+`flowchart` or `sequenceDiagram` source; Reporting MUST reject every other
+Mermaid diagram type. This requirement, REQ-RPT-084 and REQ-RPT-085 govern only
+source produced by `mermaid_source_serialize_v4`. They do not govern a deck
+diagram: Report Composition NLSpec 2.0.0 §9 owns the Mermaid text, diagram types
+and constructs a deck may use. The release profile MUST explicitly use
+ELK for generated flowcharts in standalone SVG and Slidev output.
 
 **REQ-RPT-082**
 Mermaid diagram bounds MUST use Table 16-A. Reporting v1 does not define graph chunking. Flowchart nodes or edges beyond hard limits MUST fail.
@@ -2882,7 +2889,7 @@ Label truncation MUST use `truncate_label_v1`, applied after the Table 16-B norm
 | Security profile | Renderer MUST use strict Mermaid security configuration that disables HTML labels, raw HTML, and click functionality; a wrapper configuration is valid only when it rejects HTML and click functionality before render and emits the same failure codes as this section. |
 
 **REQ-RPT-084**
-Flowchart source MUST use this grammar exactly after variable substitution:
+Flowchart source that Reporting generates for a generated report MUST use this grammar exactly after variable substitution:
 
 ```text
 flowchart TD
@@ -2904,7 +2911,7 @@ is not converted or silently admitted.
 Mermaid source identifiers MUST be ordinal and derived only from diagram selection order. For flowcharts, `node_id = 'n' + zeropad4(i)` where `i` is the 1-based position of the vertex in `included_vertex_refs[]`. Edge declarations reference the node IDs of their endpoints. An edge whose endpoint is absent from `included_vertex_refs[]` MUST fail with `failure_code='mermaid_invalid'` and `reason_code='invalid_mermaid_construct'`. For sequence diagrams, `participant_id = 'p' + zeropad4(i)` over `included_vertex_refs[]`; participant declarations emit in that order; message lines emit in `included_edge_refs[]` order, with `escaped_message` derived from the edge label after Table 16-B normalization and Table 16-C escaping. The §16 Mermaid hard limits guarantee four digits suffice. The vertex-to-Mermaid-ID mapping is fully determined by order and MUST NOT be persisted as a separate artifact.
 
 **REQ-RPT-085**
-Sequence source MUST use this grammar exactly after variable substitution:
+Sequence source that Reporting generates for a generated report MUST use this grammar exactly after variable substitution:
 
 ```text
 sequenceDiagram
@@ -2916,15 +2923,14 @@ Sequence diagrams admit only `forward` and `reverse`; reverse swaps the
 message endpoints. Undirected or bidirectional selections MUST fail with
 `failure_code=mermaid_invalid` and `reason_code=diagram_direction_unsupported`.
 Timeline sequence edges explicitly use `forward`. Only `participant`
-declarations and `->>` messages are valid. Mermaid notes, loops, boxes, links, actor menus, autonumber, styling, activation, comments, and other arrows are future-only.
+declarations and `->>` messages are valid in generated sequence source. Mermaid notes, loops, boxes, links, actor menus, autonumber, styling, activation, comments, and other arrows are future-only for generated reports.
 
-Direction MUST survive selection, redaction, freezing and both serializers.
-Manual SVG flowcharts emit the arrowheads indicated by the same four variants;
-undirected edges have none, bidirectional edges have two. Frozen input v2 and
-diagram v2 retain explicit topology. Removing a label component never changes
-topology and MUST NOT recover values from Graph properties or selectors.
-Admitted frozen inputs continue to render independently of later source removal,
-restart or derived reconstruction under REQ-RPT-099g.
+Direction MUST survive selection, redaction, freezing and the serializer.
+Frozen input v2 and diagram v3 retain explicit topology. Removing a label
+component never changes topology and MUST NOT recover values from Graph
+properties or selectors. Admitted frozen inputs continue to render
+independently of later source removal, restart or derived reconstruction under
+REQ-RPT-099g.
 
 **REQ-RPT-086**
 Mermaid escaping MUST use Table 16-C.
@@ -2964,68 +2970,28 @@ in §20; a version string without those bindings is insufficient. The serializer
 identity change does not authorize reading or translating retired source formats.
 
 **REQ-RPT-086a**
-`render_mermaid_bundle_v1` MUST emit one source file for every retained auto-layout diagram after disclosure filtering, redaction, diagram selection, and render-mode validation. Retained auto-layout diagrams sort bytewise ascending by `diagram_id`; each retained auto-layout diagram emits exactly one `diagrams/{diagram_id}.mmd` file whose bytes are produced by `mermaid_source_serialize_v4`. A conforming implementation MUST NOT concatenate multiple diagrams into one `.mmd` file, drop a retained auto-layout diagram because another diagram rendered successfully, or synthesize a placeholder diagram for an empty selection. A retained manual-layout diagram for `output_kind='mermaid'` MUST fail before source serialization with `failure_code='composition_invalid'` and `reason_code='manual_layout_not_supported_for_output_kind'`.
+`render_mermaid_bundle_v1` MUST emit one source file for every retained diagram after disclosure filtering, redaction, and diagram selection. Retained diagrams sort bytewise ascending by `diagram_id`; each retained diagram emits exactly one `diagrams/{diagram_id}.mmd` file whose bytes are produced by `mermaid_source_serialize_v4`. A conforming implementation MUST NOT concatenate multiple diagrams into one `.mmd` file, drop a retained diagram because another diagram rendered successfully, or synthesize a placeholder diagram for an empty selection.
 
-For `release_scope='external_release'` and `output_kind='mermaid'`, every retained auto-layout diagram MUST also emit exactly one `diagrams/{diagram_id}.svg` rendered under the §16 security profile. For internal scopes with `source_only=true`, rendered SVG and PNG auto-layout diagram artifacts are omitted and only the `.mmd` files plus required validation and manifest artifacts are emitted. Mermaid PNG output is future-only; the current profile rejects its request before rendering. If no diagrams remain after filtering, selection, and render-mode validation for `output_kind='mermaid'`, render MUST fail before publishable bundle bytes with `failure_code='mermaid_invalid'` and `reason_code='no_diagrams_selected'`.
+For `release_scope='external_release'` and `output_kind='mermaid'`, every retained diagram MUST also emit exactly one `diagrams/{diagram_id}.svg` rendered under the §16 security profile. For internal scopes with `source_only=true`, rendered SVG and PNG diagram artifacts are omitted and only the `.mmd` files plus required validation and manifest artifacts are emitted. Mermaid PNG output is future-only; the current profile rejects its request before rendering. If no diagrams remain after filtering and selection for `output_kind='mermaid'`, render MUST fail before publishable bundle bytes with `failure_code='mermaid_invalid'` and `reason_code='no_diagrams_selected'`.
 
-**REQ-RPT-086b**
-`diagram_layout_svg_serialize_v2` MUST serialize a retained manual-layout flowchart from the post-redaction resolved `cartulary.reporting_diagram.v2` plus the companion-owned `composition_diagram_layout.v1`. Labels are derived by `derive_diagram_label_v2`, then normalized and bounded under Table 16-A, Table 16-A1, and the Table 16-B label rules before SVG serialization. Node order follows `included_vertex_refs[]`. Edge order follows `included_edge_refs[]`. Node boxes render at exact integer `x`, `y`, `width`, and `height` from `node_positions[]`. Edge paths render only selected existing edges; omitted edge routes use deterministic straight routing.
-
-**REQ-RPT-086c**
-`diagram_layout_svg_serialize_v2` MUST use a deterministic endpoint algorithm. For each edge, build the route point list as source node center, declared interior waypoints in authored order, and target node center. A node center is `(x + floor(width / 2), y + floor(height / 2))`. For the source endpoint, compare the source center to the next route point. For the target endpoint, compare the target center to the previous route point. If `dx=0` and `dy=0`, the route is invalid and fails with `failure_code='composition_invalid'` and `reason_code='diagram_layout_invalid'`. If `abs(dx) >= abs(dy)`, choose the right side when `dx > 0` and the left side when `dx < 0`; the endpoint y coordinate is `y + floor(height / 2)`. If `abs(dx) < abs(dy)`, choose the bottom side when `dy > 0` and the top side when `dy < 0`; the endpoint x coordinate is `x + floor(width / 2)`. SVG path data MUST emit an `M` command for the source endpoint, `L` commands for every waypoint, and one final `L` command for the target endpoint. Numeric output MUST be base-10 integer text with no leading plus sign, decimal point, exponent, or negative zero.
-
-The SVG bytes MUST be UTF-8 with LF line endings, deterministic element ordering, deterministic attribute ordering, no comments, no script, no event-handler attributes, no `foreignObject`, no external references, no remote assets, no `data:` URLs, and no renderer-local syntax. The root SVG MUST use `viewBox="0 0 {coordinate_space.width} {coordinate_space.height}"`. Manual-layout SVG output MUST pass the rendered-output security checks and external-release determinism validation in §24 before bundle persistence.
-
-The v1 manual serializer uses the following fixed presentation profile. The root
-attributes are `xmlns`, then `viewBox`. Each child is indented by two ASCII
-spaces and followed by LF; the closing root is also followed by LF. In selected
-edge order, emit a `path` with attributes `d`, `fill="none"`,
-`stroke="#334155"`, `stroke-width="2"`. Commands are `M{x} {y}` followed by
-` L{x} {y}` for every remaining route point. Immediately after each path,
-emit its marker-free arrow `polygon`, with attributes `points`, then
-`fill="#334155"`. Let `E` be the clipped target endpoint and `U` the outward
-axis unit vector selected by REQ-RPT-086c for that endpoint (left `(-1,0)`,
-right `(1,0)`, top `(0,-1)`, bottom `(0,1)`). Its three points are `E`,
-`E+6U+3(-Uy,Ux)`, and `E+6U-3(-Uy,Ux)`, serialized as six space-separated
-integers in that order. This preserves edge direction without SVG marker IDs.
-For a nonempty normalized edge
-label, emit `text` at the integer midpoint of the two clipped endpoints, rounding
-each coordinate down. Its attributes are `x`, `y`, `font-family="sans-serif"`,
-`font-size="12"`, `fill="#0f172a"`. Then, in selected vertex order, emit a
-`rect` with `x`, `y`, `width`, `height`, `fill="#ffffff"`, `stroke="#334155"`,
-`stroke-width="1"`, followed by its centered label `text` with `x`, `y`,
-`font-family="sans-serif"`, `font-size="14"`, `text-anchor="middle"`,
-`fill="#0f172a"`. The rect/path/polygon tags are self-closing. Text uses literal UTF-8
-except XML escaping: `&`, `<`, `>`, double quote and apostrophe become
-`&amp;`, `&lt;`, `&gt;`, `&#34;` and `&#39;`. No theme, host defaults, current
-time or generated renderer IDs enter these bytes. This profile defines first
-implementation bytes; it does not reinterpret an already published manual
-serializer.
-
-A manual SVG is deterministic source material for a Slidev diagram reference,
-including a source-only deck. It remains a required `rendered_svg` bundle member
-even when browser rendering is disabled. Its presence alone does not assert
-browser execution. Auto-layout source-only decks retain Mermaid source without
-SVG. A native Slidev render receives only the exact retained manual SVG bytes
-at `diagrams/{diagram_id}.svg`; it MUST reject substituted bytes, duplicate or
-escaping paths and active SVG constructs before launch. The private stage
-request/result v4 bind local assets independently of source text. Retired stage
-v1/v2/v3 requests and results have no reader fallback. Completion and recovery
-recompute manual SVG and source/model members from frozen inputs; matching
-hashes among substituted bundle files alone do not establish fidelity.
+The private stage request/result v5 bind local assets independently of source
+text. Retired stage v1 to v4 requests and results have no reader fallback.
+Completion and recovery recompute source and model members from frozen inputs;
+matching hashes among substituted bundle files alone do not establish fidelity.
 
 # 17. Slide-deck model
 
 **REQ-RPT-087**
-`cartulary.reporting_slide_deck.v2` MUST use Table 17-A.
+`cartulary.reporting_slide_deck.v3` MUST use Table 17-A.
 
 **Table 17-A. Slide-deck schema**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_slide_deck.v2`. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_slide_deck.v3`. |
 | `deck_id` | `generated_id` | Yes | No | None | Generated ID from Table 10-B. |
 | `release_id` | `identifier` | Yes | No | None | From release tuple. |
+| `render_admitted_at` | `timestamp` | Yes | No | None | Exact normalized admission time; never recomputed during rendering or recovery. |
 | `snapshot_id` | `identifier` | Yes | No | None | From release tuple. |
 | `template_id` | `identifier` | Yes | No | None | From release tuple. |
 | `template_version` | `identifier` | Yes | No | None | Exact template version. |
@@ -3050,6 +3016,13 @@ For `output_kind='slidev'`, `derive_deck_v1` MUST derive the deck model from the
 
 Two conforming implementations given the same post-redaction export model and template manifest MUST produce byte-identical canonical deck models.
 
+A `diagram_ref` block carries exactly one derived field named `diagram_id`,
+whose string value identifies the retained diagram. It has no children. Its
+content class is `derived_analytic`; its field and container reference unions
+come from that diagram, never from an inferred source path or a default public
+partition. Template-owned diagram references appear in their declaring section,
+in declaration-array order.
+
 **REQ-RPT-087c**
 The deck model `title` MUST equal the template manifest `deck_title`. If the template omits `deck_title`, the default is the literal `Cartulary Report`. `deck_title` is template-owned presentation text, not case content; v1 permits no title placeholders, incident-field interpolation, date interpolation, or renderer-local title derivation. A title containing C0/C1 controls, LF, or more than `120` Unicode scalar values fails with `failure_code='deck_model_invalid'` and `reason_code='deck_title_invalid'`.
 
@@ -3061,138 +3034,6 @@ The deck model `title` MUST equal the template manifest `deck_title`. If the tem
 - `reveal_list_items` emits one `reveal` click step for each direct child item of each top-level `bullet_list`, in block order then child order, with `component='v-clicks'`. Each target is the child block ID. Nested lists reveal with their containing item; other top-level blocks are not click targets.
 
 `hide` actions and `v-after` components are schema-valid for future profiles only. No v1 `click_profile` generates them.
-
-**REQ-RPT-087d**
-`derive_deck_v2` is selected only when the release tuple carries a non-null composition. When the composition tuple is all-null, Reporting MUST select `derive_deck_v1`, MUST NOT execute composition validation beyond the all-null tuple check, and MUST produce byte-identical canonical deck models and downstream source bytes for every existing no-composition fixture.
-
-For a non-null composition, `derive_deck_v2` MUST execute these steps in order:
-
-1. Execute `derive_deck_v1` steps 1 through 3 to produce the base, unchunked slide list from the post-redaction export model and template manifest.
-2. Resolve composition anchors under REQ-RPT-087e against the post-redaction export model, selected template manifest, and admitted composition-owned diagram declarations.
-3. Apply composition operations in array order using Table 17-D.
-4. Execute `derive_deck_v1` steps 4 through 6: chunking, click-step generation, slide ordinal assignment, structural-ID assignment, and `slide_count`, `click_step_count`, and `expected_export_page_count` computation.
-
-Two conforming implementations given the same post-redaction export model, template manifest, and digest-bound composition MUST produce byte-identical canonical deck models.
-
-**REQ-RPT-087e**
-Composition operations MUST target semantic anchors, never Reporting structural IDs derived from ordinal paths. A composition anchor vocabulary imported from Table 6-B1 resolves as follows:
-
-| Anchor kind | Resolution input | Required unique target |
-| --- | --- | --- |
-| `section_anchor` | Template `decl_id` plus the expansion-dimension key supplied by `template_sections_expansion_v1`. | One emitted section instance before deck chunking. |
-| `record_anchor` | Source `record_id`. | One `cartulary.reporting_record_summary.v1` in the post-redaction export model. |
-| `block_anchor` | `section_anchor`, block kind, and optional `record_anchor`. | One top-level or nested block before deck chunking; bare `block_ordinal` is invalid. |
-| `diagram_anchor` | Diagram declaration `decl_id`. | One template-owned or composition-owned diagram declaration. |
-
-For a record-qualified block anchor, the record must first resolve uniquely in
-the retained Core summary collection. A candidate derived block matches that
-record only through a current field source reference in its own or descendant
-derived blocks. The source index must bind that reference to the exact Core ID
-through a Core source family or its generic `record_envelope` projection.
-Auxiliary source IDs, display values, selector spelling and cached container
-reference aggregates MUST NOT establish record membership. Removed children and
-composition-authored insertions MUST NOT manufacture a derived target. Matching
-multiple blocks remains ambiguous even when they reference the same record.
-
-An anchor that resolves to zero targets MUST fail with `failure_code='composition_invalid'` and `reason_code='composition_anchor_unresolved'`. An anchor that resolves to more than one target MUST fail with `failure_code='composition_invalid'` and `reason_code='composition_anchor_ambiguous'`. Every operation's `on_unresolved` policy defaults to `fail`; `on_unresolved='drop'` is invalid for `external_release` and MUST fail with `reason_code='composition_drop_invalid_for_external_release'`. Structural identifiers such as `sec-0001`, `sec-0001.b0001`, `sld-0001`, chunk IDs, and split IDs MUST NOT be accepted as composition targets.
-
-**REQ-RPT-087f**
-Composition-authored text is presentation-tier text only. The only valid authored text roles are `title_override`, `speaker_notes`, and `authored_text`. Every authored text node MUST carry exactly one author-declared `disclosure_partition_ref` matching Table 12-B except `blocked`, and Reporting MUST admit it into the post-redaction model as a singleton `disclosure_partition_refs[]` so that `filter_disclosure_partitions_v1`, Core redaction rule selection, and token substitution apply exactly as for derived presentation text.
-
-The v3 export model adds the required `presentation_texts` collection. It is
-empty in an admitted render model; immutable snapshot materialization has no
-such collection. A participant cannot prepopulate it. Reporting alone derives
-its retained nodes from the independently digest-bound composition. This is a
-clean cutover from export-model v2; no reader upgrades retained models or
-reinterprets earlier completed output as evidence of this contract.
-
-Each `cartulary.reporting_presentation_text.v1` object has exactly `schema_id`
-(the schema token), `authored_text_id` (the companion identity), `text_role`
-(the companion role), `content_class` (exact `presentation_text`), and `body`
-(a Table 9-D field with `field_key='body'`, ordinal 1, source state `derived`,
-null display label and raw-value digest). Its disclosure array is the singleton
-author-declared partition. Its source/support arrays are the sorted unions of
-explicit resolved subject placeholders; literal prose receives no inferred
-source record or supporting evidence. The same references survive insertion,
-title override and speaker-note derivation, including chunk-specific note
-placement. The pool is ordered by exact authored-text identity.
-
-The selected-rule address is
-`$.presentation_texts['<authored_text_id>'].body`, using the ordinary exact-path
-escaping grammar. Select and retain a decision for every declared body, including
-unused or dropped nodes. Resolve placeholders only through eligible snapshot
-subject uses, then choose an assigned display token before the selected
-post-redaction `display_name` (or unresolved mention `raw_text`). An absent,
-filtered or ambiguous display has no fallback. A whole-body token-backed rule
-requires exactly one distinct placeholder subject; zero or multiple subjects
-fail the ordinary unique-subject rule. Such uses participate in the same token
-ordinal allocation as snapshot field uses.
-
-Apply the selected action to the substituted body without selecting another
-rule. Validate role, NFC, controls and operative scalar limits before and after
-substitution and after any retained literal replacement. Substitution MUST retain
-at most the body's operative scalar limit; reject before appending
-a fragment that would exceed that limit. A short placeholder must not trigger
-unbounded allocation from a large selected display value. Each body contributes
-one selected-rule manifest entry with its exact outcome. A dropped body is
-absent from the retained pool; its operation resolves its semantic anchor using
-the ordinary policy, then has no presentation effect. Dropping a body cannot
-hide an invalid anchor or restore an earlier raw body. Deck derivation consumes
-only the retained body and its redaction state. Completion, replay and recovery
-recompute both the presentation pool and its decisions from frozen admission.
-
-For `external_release`, any composition-authored text MUST fail with `failure_code='composition_invalid'` and `reason_code='authored_text_not_permitted'` unless the selected redaction profile has `allow_authored_presentation_text=true`. When permitted, the authored text still MUST satisfy partition filtering and redaction; the profile permission does not imply `allow`.
-
-`title_override` MUST be single-line, MUST satisfy `composition.authored_title_chars`, and is admitted only as a section or slide title. `speaker_notes` MAY contain LF, MUST satisfy `speaker_notes_chars_per_slide` after placeholder substitution, and is admitted only as slide `speaker_notes` or `speaker_note` blocks. `authored_text` MAY contain LF, MUST satisfy `composition.authored_text_chars`, and is admitted only as `paragraph` blocks with `content_class='presentation_text'`. Reporting v1 does not semantically classify authored free text as fact, conclusion, or presentation prose; deterministic admission is governed only by role, partition, profile permission, placeholder, limit, redaction, and schema rules. Case facts, actors, timestamps, commands, causal chains, source evidence, party relationships, or conclusions belong in snapshot artifact records and template narrative slots as an authoring policy outside release-byte conformance.
-
-Inline subject placeholders MUST use the exact form `{{subject:<stable_subject_ref>}}`. Each placeholder MUST resolve to exactly one selected `cartulary.tokenizable_subject.v1` and MUST be substituted through the existing post-redaction display-token or display-name priority used for subjects. An unresolved, filtered, ambiguous, malformed, or unreleasable placeholder MUST fail with `failure_code='composition_invalid'` and `reason_code='authored_subject_ref_unresolved'`. Reporting v1 does not scan authored free text for literal sensitive values; builder linting and review guidance for such values are non-normative and cannot satisfy or fail this requirement.
-
-**REQ-RPT-087g**
-Composition operations MUST use the Reporting effects in Table 17-D. The companion `docs/report-composition-nlspec.md` owns each operation's complete wire schema, but Reporting owns the observable deck, diagram, validation, and determinism effects listed here.
-
-**Table 17-D. Composition operation effects**
-
-| `op_kind` | Reporting effect | Resolution rule |
-| --- | --- | --- |
-| `exclude_section` | Remove an emitted section before chunking. If the resolved section was declared `required=true`, the operation fails with `required_section_empty`. | `section_anchor` |
-| `reorder_sections` | Move listed sections before unlisted retained sections in listed order; unlisted retained sections keep their derived relative order. Duplicate section anchors are invalid. | `section_anchor[]` |
-| `override_slide_layout` | Replace `layout_id` with a template-declared layout token before block-kind validation. | `section_anchor` |
-| `override_title` | Replace section or slide title with an admitted `title_override` authored text node. | `section_anchor`, `authored_text_ref` |
-| `set_speaker_notes` | Attach or replace speaker notes on the resolved base slide using an admitted `speaker_notes` authored text node. | `section_anchor`, `authored_text_ref` |
-| `insert_authored_block` | Insert one admitted `authored_text` paragraph block before or after the resolved block. | `block_anchor`, `position`, `authored_text_ref` |
-| `exclude_block` | Remove one derived block before chunking; if the section becomes empty, REQ-RPT-059b and `required_section_empty` apply. | `block_anchor` |
-| `override_click_profile` | Replace the section declaration click profile with `none`, `reveal_blocks`, or `reveal_list_items`. | `section_anchor` |
-| `insert_diagram_slide` | Emit a base slide for a composition-owned diagram declaration before chunking. | `diagram_anchor`, `section_anchor`, `position` |
-| `exclude_diagram` | Remove a template-declared diagram before diagram serialization and deck serialization. | `diagram_anchor` |
-| `override_diagram_labels` | Apply valid label overrides under REQ-RPT-079e before diagram serialization. | `diagram_anchor` |
-
-A `diagram_ref` block carries exactly one derived field named `diagram_id`,
-whose string value identifies the retained diagram. It has no children. Its
-content class is `derived_analytic`; its field and container reference unions
-come from that diagram, never from an inferred source path or a default public
-partition. A composition-inserted diagram slide initially uses the declaration
-ID as its title, template layout token `default`, and click profile `none`.
-These values are presentation defaults; generated slide/block identities are
-assigned after operations and chunking. Template-owned diagram references
-appear in their declaring section, in declaration-array order.
-
-If more than one operation writes the same scalar property, the later operation in array order wins unless a narrower row says the operation is invalid. If an operation removes a target, a later operation targeting that removed object MUST resolve according to `on_unresolved`; Reporting MUST NOT retain hidden tombstones to make later ordinal-path targeting work. Repeated `reorder_sections` operations each apply to the current retained section list. Multiple `insert_authored_block` or `insert_diagram_slide` operations with the same resolved anchor and `position` emit in `deck_ops[]` order relative to that anchor. A second `insert_diagram_slide` for the same composition-owned diagram declaration MUST fail with `failure_code='composition_invalid'` and `reason_code='composition_duplicate_diagram_insert'`.
-
-**REQ-RPT-087h**
-Authoritative report-composition previews are ordinary `internal_draft` render attempts through `render_slidev_bundle_v1` or `render_mermaid_bundle_v1` using a companion-owned `cartulary.report_composition_preview_source.v1` for draft previews or the immutable composition tuple for version previews. A preview source descriptor is valid only for `internal_draft`; it MUST NOT be accepted for `external_release`, approval, release publication, or bundle evidence. Draft preview descriptors MUST bind by `preview_source_sha256`, not by release tuple `composition_sha256`; immutable-version previews MAY also report the immutable `composition_sha256` supplied by the companion owner. Previews use the same tuple validation, composition validation, partition assignment, redaction, sandbox, limits, source serialization, and bundle validation as any other internal draft. A builder UI MAY provide a client-side live approximation, but that approximation is non-normative, is not reviewable or approvable bytes, and MUST NOT be used as evidence that external-release bytes will pass.
-
-Preview admission MUST atomically retain the exact normalized public request,
-Composition-owned immutable source bytes and attempt identity, fixed microsecond
-admission time, authored policy, Graph results and template pack as the §5 recipe.
-The expected materialized-profile digest remains an exact request expectation
-checked during worker preparation. Preview v2/v3 Jobs and full-model inputs are
-retired. Completion and recovery validate retained bindings and independent Jobs
-outcomes; unsuccessful or unfinished attempts have no output. Public-response
-expiry preserves this private admission. Validation MUST NOT re-render, recreate
-missing inputs, reacquire Graph leases, select a later draft, or replace the exact
-Reference Pack binding. Composition owns its source read and enumeration inside
-the caller's consistent transaction. Shared Jobs and Auth idempotency retain the
-same normalized public-request digest.
 
 **REQ-RPT-088**
 A slide object MUST use Table 17-B.
@@ -3207,7 +3048,6 @@ A slide object MUST use Table 17-B.
 | `layout_id` | `identifier` | Yes | No | None | Closed layout token declared by template manifest. |
 | `blocks[]` | array | Yes | No | `[]` | Allowed slide block kinds in `block_ordinal` order. |
 | `click_steps[]` | array of `click_step.v1` | Yes | No | `[]` | Empty when no click steps are generated. |
-| `speaker_notes` | `safe_string` | Yes | Yes | None | Null when omitted; LF allowed by REQ-RPT-036a. |
 | `source_refs[]` | array | Yes | No | `[]` | Ordered by exact identifier. |
 | `support_refs[]` | array | Yes | No | `[]` | Ordered by exact identifier. |
 | `disclosure_partition_refs[]` | array | Yes | No | None | Required non-empty array. |
@@ -3252,7 +3092,7 @@ Reporting v1 MUST generate only the Slidev subset defined by this section. Arbit
 | Block serialization | Blocks serialize in `block_ordinal` order under `serialize_block_markdown_v1` (Table 18-D), separated by exactly one blank line. |
 | Markdown escaping | Escape generated text runs per `slidev_markdown_escape_v3` (Table 18-B, REQ-RPT-091a). |
 | Raw HTML | Forbidden except allowed reveal-only components and speaker-note comments. |
-| Diagram refs | Auto-layout refs emit exact opening ```` ```mermaid```` and canonical `.mmd` source bytes inside; manual-layout refs emit one local SVG image reference. |
+| Diagram refs | Emit exact opening ```` ```mermaid```` and canonical `.mmd` source bytes inside. |
 | Speaker notes | Final slide block serialized as `<!--\n{escaped note lines}\n-->`. |
 | Tables | Pipe table, deterministic column order, escaped cells, no alignment syntax. |
 | Code fences | Only `text` and `mermaid`. A later revision that adds a code-fence language MUST define the language token, allowed source positions, escaping rules, parser safety checks, render behavior, and behavioral validation in the same revision. |
@@ -3354,7 +3194,7 @@ database does not become a second template registry.
 | `table` | GFM pipe table. Header row uses `display_label`, or `field_key` when label is null, from the first child block's fields in `field_ordinal` order. Body rows follow child `block_ordinal`; cells follow field `field_ordinal`; cell values convert through `field_value_to_text_v1` and escape per Table 18-B. Delimiter row uses `---` per column with no alignment syntax. |
 | `metric` | One line per field in `field_ordinal` order: `**{escaped label}:** {escaped value}`. Null label uses `field_key`; value converts through `field_value_to_text_v1`. |
 | `timeline_rows` | Pipe table. Column 1 header is `Time`; value is `display_times.primary_display` or the literal `unresolved`. Remaining columns use the event fields as in `table`, including `field_value_to_text_v1`. Rows follow §14.2 order. |
-| `diagram_ref` | Auto-layout diagrams serialize as a Mermaid fence per Table 18-A containing the referenced diagram's canonical `.mmd` bytes verbatim. Manual-layout diagrams serialize as `![{escaped diagram_id}](diagrams/{diagram_id}.svg)`. |
+| `diagram_ref` | Serialize as a Mermaid fence per Table 18-A containing the referenced diagram's canonical `.mmd` bytes verbatim. |
 | `asset_ref` | Resolve `asset_id` to exactly one template `assets[]` item and serialize `![{escaped display_label or asset_id}]({bundle_path})` using that asset item's declared `bundle_path`. The serializer MUST NOT derive a filename, directory, extension, or media type from `asset_id`, source path, or renderer output. |
 | `speaker_note` | Not serialized in the body. Speaker-note blocks are collected in `block_ordinal` order, joined by LF, and emitted as the slide-final speaker-note comment. |
 | `overflow_summary` | One paragraph with exact form `Omitted {omitted_row_count} rows under {selection_rule_id}. {escaped filter_summary}`. The trailing space and `{escaped filter_summary}` segment are omitted when `filter_summary` is null. |
@@ -3370,9 +3210,9 @@ by two additional spaces. A table has no own fields, at least one paragraph row,
 and at least one column. Every row has the same ordered field keys as the first
 row and no child blocks. Invalid shapes fail with `slidev_source_invalid` /
 `invalid_slidev_construct`; a missing cell is never repaired by shifting later
-columns. Metric blocks have no child blocks. Slide-level speaker notes, when
-present, precede speaker-note block values in the single final note comment.
-The combined note text is subject to the per-slide limit and delimiter check.
+columns. Metric blocks have no child blocks. Speaker-note block values form the
+single final note comment, which is subject to the per-slide limit and delimiter
+check.
 
 **REQ-RPT-091b**
 A speaker-note line set containing the byte sequence `-->` before or after escaping MUST fail before persistence with `failure_code='slidev_source_invalid'` and `reason_code='invalid_speaker_note_sequence'`. The serializer MUST NOT mutate, split, or further escape that sequence inside the HTML comment wrapper.
@@ -3538,7 +3378,7 @@ temporary-work root supplies private attempt directories. These host paths MUST
 NOT enter release content or safe diagnostic values.
 
 **REQ-RPT-099g**
-Admission of a release or preview that names completed Graph Projection results
+Admission of a release that names completed Graph Projection results
 MUST retain the exact source-owner contributions inside the same admission
 transaction: the complete projection binding, ordered vertices and edges,
 canonical result object, and typed label candidates. Reporting MUST retain a
@@ -3554,7 +3394,7 @@ empty selection. Historical inputs MUST remain in their original compatible
 environment; migration MUST NOT convert, delete or relabel them. Snapshot jobs
 retain their existing contract because they contain no frozen graph input.
 
-Admission of a release or composition preview naming Graph results MUST require
+Admission of a release naming Graph results MUST require
 the source profile's successful current claim and the source's current derived
 Graph readiness. Through the admission transaction, the source owner MUST
 validate the exact selected binding, lock the immutable result against cleanup,
@@ -3573,7 +3413,7 @@ binding, canonical bytes, admission digest, model membership and requested
 artifact membership. They MUST NOT substitute a newly selected result or
 reconstruct missing historical input.
 
-An admitted release or preview therefore does not depend on subsequent source
+An admitted release therefore does not depend on subsequent source
 profile availability, derived reconstruction, declaration retirement or result
 cleanup. It remains subject to Reporting's own claim, current actor/incident
 authorization, immutable input validation and ordinary Core Jobs lifecycle.
@@ -3721,7 +3561,7 @@ back to an unmasked display field. Remaining fallbacks are `Party NNNN` and
 retain their exact selected source/support refs and partitions in deck evidence.
 The fixed placeholder introduces no other template expression language. Repeated
 sections, blocks, and fields count on each emission against the existing §25
-limits. Section anchors bind the declaration and exact dimension key.
+limits.
 
 **Table 21-D. Layout declaration schema (`layouts[]` items)**
 
@@ -3789,14 +3629,14 @@ Reporting owns the immutable template pack registry independently of Reference
 Packs. Admission selects an exact `(template_id, template_version)` from that
 registry; duplicate identities fail assembly. The registered manifest and all
 declared regular-file bytes are copied into owner-controlled immutable values.
-No release or preview request supplies file paths, bytes, URLs, executable code
+No release request supplies file paths, bytes, URLs, executable code
 or a resolver capability. Source paths are unique within a pack and files are
 ordered by source path. Missing, extra, repeated or hash/size-mismatched file
 contents fail admission. A pack installer must reject links and special files
 before constructing these regular-file values; the render path does not open
 source paths at all.
 
-Release and preview admission retain the complete manifest and exact file bytes
+Release admission retains the complete manifest and exact file bytes
 in the frozen job input. An independently retained job-row digest binds the
 manifest, including every declared asset's path, media type, byte size and hash.
 Replay, completion and recovery validate that binding and the exact bytes
@@ -3901,9 +3741,12 @@ Template nested objects in Tables 21-C through 21-I are closed. Unknown members,
 Template manifest v3 rejects the retired aggregate allowlist member under
 REQ-RPT-060b. Its `manifest_version` is exactly `3`. The required built-in
 candidate is `cartulary.report.default@4`; earlier built-in versions are retired
-without aliases. Redaction profile schema v3 and normalized view v2 omit the
-retired bucketing setting. The current built-in redaction profile version is
-`5`; prior built-in revisions cannot satisfy current admission or replay.
+without aliases. Redaction profile schema v4 and normalized view v3 omit the
+retired bucketing setting and the retired `allow_authored_presentation_text`
+member. The current built-in redaction profile version is `6`; prior built-in
+revisions cannot satisfy current admission. Revision `5` remains only in the
+recorded bytes of releases recorded before the REQ-RPT-039b step, which are
+checked only against their recorded digests.
 
 **REQ-RPT-104**
 Local assets MUST be declared in the template manifest before use. A generated source file that references an undeclared asset, remote asset, absolute file path, path traversal, `data:` URI, `javascript:` URI, or non-relative URL MUST fail with `failure_code='undeclared_asset'` or `failure_code='remote_asset_reference'` as applicable.
@@ -3926,20 +3769,19 @@ Physical archive bytes are a delivery wrapper, not the approval hash. `output_sh
 ## 22.2 Bundle manifest schema
 
 **REQ-RPT-107**
-`cartulary.render_bundle_manifest.v3` MUST include exactly the fields in Table 22-A. Unknown members are invalid.
+`cartulary.render_bundle_manifest.v4` MUST include exactly the fields in Table 22-A. Unknown members are invalid.
 
 **Table 22-A. Bundle manifest top-level schema**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.render_bundle_manifest.v3`. |
-| `manifest_version` | string | Yes | No | None | Exact `3`. |
-| `release_id` | `identifier` | Yes | Yes | None | Exact admitted release identity; null for preview. |
-| `preview_attempt_id` | `identifier` | Yes | Yes | None | Exact admitted preview identity; null for release. Exactly one identity is non-null. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.render_bundle_manifest.v4`. |
+| `manifest_version` | string | Yes | No | None | Exact `4`. |
+| `release_id` | `identifier` | Yes | No | None | Exact admitted release identity. |
 | `render_admitted_at` | `timestamp` | Yes | No | None | Frozen admission time with six fractional digits. |
 | `snapshot_id` | `identifier` | Yes | No | None | Exact frozen snapshot identity. |
 | `export_model_id` | `identifier` | Yes | No | None | Deterministic render-bound model identity from §10. |
-| `admitted_export_model_sha256` | `sha256_hex` | Yes | No | None | Schema-domain digest of the frozen admitted model before redaction and final assembly; equals the release/preview admission's `export_model_sha256`. |
+| `admitted_export_model_sha256` | `sha256_hex` | Yes | No | None | Schema-domain digest of the frozen admitted model before redaction and final assembly; equals the release admission's `export_model_sha256`. |
 | `export_model_sha256` | `sha256_hex` | Yes | No | None | Schema-domain digest of the final retained, expanded canonical export model consumed by renderer-source generation. |
 | `renderer_id` | `identifier` | Yes | No | None | Exact producer identity, independently checked by native completion/recovery. |
 | `renderer_version` | string | Yes | No | None | Exact producer version; no inferred historical producer. |
@@ -3976,6 +3818,15 @@ This binding does not add private canonical-model content to shareable bundles.
 **REQ-RPT-107a**
 `bundle_manifest_sha256` MUST be computed over `reporting_canonical_json_v1` serialization of the manifest object after deleting only the top-level `bundle_manifest_sha256` member. Every listed child file digest MUST be validated before the manifest is publishable. A verifier MUST first recompute `bundle_manifest_sha256` from the root `manifest.json`, then validate every listed non-manifest file item. A missing root `manifest.json`, any listed child file with role `manifest`, or any listed child file with path `manifest.json` MUST fail bundle validation with `failure_code='bundle_manifest_invalid'` and `reason_code='bundle_manifest_self_reference'`.
 
+**REQ-RPT-107b**
+A successful release's rendered file is its `rendered_pdf` member for
+`slidev`, or the `rendered_svg` member of its primary diagram for `mermaid`;
+a release whose output options turn that output off has none. Reporting MUST
+retain the bytes of every listed file, unchanged, for as long as the release
+record exists, so that Core 01 REQ-01-478b can serve and verify them against
+the file item's `byte_size` and `sha256`. Serving a file does not change the
+release, its manifest, its approvals or its state.
+
 **REQ-RPT-108**
 Every file item MUST contain `path`, `role`, `media_type`, `byte_size`, `sha256`, and `required_for_release`. File item roles, path patterns, media types, required conditions, and `required_for_release` values MUST follow Table 22-B.
 
@@ -3991,11 +3842,11 @@ Every file item MUST contain `path`, `role`, `media_type`, `byte_size`, `sha256`
 | `source_slidev` | `slides.md` | `text/markdown; charset=utf-8` | `slidev` | `true` |
 | `deck_model` | `intermediate/deck-model.json` | `application/vnd.cartulary.reporting-deck-model+json` | `slidev`; exact final deck used by the serializer | `true` |
 | `diagram_model` | `intermediate/diagrams/{diagram_id}.json` | `application/vnd.cartulary.reporting-diagram+json` | Every retained diagram; exact typed model used by its serializer | `true` |
-| `source_mermaid` | `diagrams/{diagram_id}.mmd` | `text/vnd.cartulary.mermaid; charset=utf-8` | Every retained auto-layout diagram under REQ-RPT-086a, including auto-layout diagrams embedded in Slidev decks | `true` |
+| `source_mermaid` | `diagrams/{diagram_id}.mmd` | `text/vnd.cartulary.mermaid; charset=utf-8` | Every retained diagram under REQ-RPT-086a, including diagrams embedded in Slidev decks | `true` |
 | `rendered_pdf` | `deck.pdf` | `application/pdf` | External `slidev` | `true` |
 | `rendered_pptx` | `deck.pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | Future-only; rejected by current renderer profiles | `true` |
 | `rendered_png` | `slides/page-{0001..N}.png` | `image/png` | Future-only; rejected by current renderer profiles | `true` |
-| `rendered_svg` | `diagrams/{diagram_id}.svg` | `image/svg+xml` | External `mermaid` for every retained auto-layout diagram, every retained manual-layout diagram in Slidev, or requested auto-layout diagram render | `true` |
+| `rendered_svg` | `diagrams/{diagram_id}.svg` | `image/svg+xml` | External `mermaid` for every retained diagram, or requested diagram render | `true` |
 | `rendered_png` | `diagrams/{diagram_id}.png` | `image/png` | Future-only; rejected by current renderer profiles | `true` |
 | `local_asset` | `assets/{asset_id}/{filename}` | `image/png`, `image/jpeg`, sanitized `image/svg+xml` | Referenced by source | `true` |
 | `local_theme` | `theme/{path}` | `text/css; charset=utf-8`, `font/woff2`, sanitized `image/svg+xml`, `image/png` | Referenced by template | `true` |
@@ -4028,15 +3879,15 @@ alongside path, media type and raw-byte SHA-256. Its asset digest uses the domai
 `cartulary.reporting_render_assets.v2` plus NUL, followed in bytewise path order
 by decimal-byte-length/colon framed path, media type and raw file octets. It has
 no executable, source-directory or network-selector fields. Stage admission
-allows at most 500 declared local assets and theme members (50 MiB each, 250 MiB total) and 100
-manual diagram SVGs (8 MiB each, 32 MiB total); operative template limits remain
-additional. Source text is bounded at 64 MiB and the entire private JSON request
-at 768 MiB. Unknown fields, noncanonical base64, duplicate/escaping paths,
-hash disagreement and other media reject before copying. The runtime writes
-only into the fresh attempt's private `public/assets`, `public/diagrams` and `public/theme`
-trees with exclusive file creation. The bounded theme profile and complete
-font inventory and the closed structural-redaction model define renderer version 21; earlier renderer evidence cannot qualify
-these added paths.
+allows at most 500 declared local assets and theme members (50 MiB each, 250 MiB
+total); operative template limits remain additional. Source text is bounded at
+64 MiB and the entire private JSON request at 768 MiB. Unknown fields,
+noncanonical base64, duplicate/escaping paths, hash disagreement and other media
+reject before copying. The runtime writes only into the fresh attempt's private
+`public/assets` and `public/theme` trees with exclusive file creation. The
+bounded theme profile and complete font inventory and the closed
+structural-redaction model define renderer version 21; earlier renderer evidence
+cannot qualify these added paths.
 
 # 23. Validation, error-envelope model, and reason codes
 
@@ -4095,7 +3946,6 @@ Validation stage tokens MUST use this exact ordered vocabulary:
 
 ```text
 route_admission
-composition_validation
 export_model_materialization
 redaction
 token_manifest
@@ -4122,9 +3972,9 @@ Validation issues MUST sort by the Table 23-B2 key. A conforming implementation 
 | ---: | --- | --- |
 | 1 | Stage | Ordered by §23.3 stage vocabulary. |
 | 2 | Severity | `error` before `warning`. |
-| 3 | Source kind | `export_model_path`, then `bundle_path`, then `composition_source`, then `safe_detail_only`, then `unattributed`. |
+| 3 | Source kind | `export_model_path`, then `bundle_path`, then `safe_detail_only`, then `unattributed`. |
 | 4 | Primary path | Canonical `export_model_path` or `bundle_path`; null sorts after all non-null paths. |
-| 5 | Source array name | `deck_ops`, `diagram_decls`, `authored_texts`, `layout.node_positions`, `layout.edge_routes`, `graph_projection_refs`, `assets`, `sections`, `blocks`, `fields`, then exact code point order for future named arrays. |
+| 5 | Source array name | `graph_projection_refs`, `assets`, `sections`, `blocks`, `fields`, then exact code point order for future named arrays. |
 | 6 | Source index | Zero-based array index after default materialization and canonical array ordering; absent index sorts after all numeric indexes. |
 | 7 | `failure_code` | Null sorts after non-null; otherwise exact code point order. |
 | 8 | `reason_code` | Null sorts after non-null; otherwise exact code point order. |
@@ -4154,10 +4004,6 @@ Validation issues MUST sort by the Table 23-B2 key. A conforming implementation 
 | `bundle_path` | `bundle_path` | Bundle path. |
 | `pre_release` | boolean | True when this diagnostic has no validated release binding, including unavailable/untrusted input under REQ-RPT-131. |
 | `blocked_core_dependency` | string | Dependency ID from §5. |
-| `composition_id` | `identifier` | Composition identity from the release tuple. |
-| `composition_version` | `identifier` | Composition version from the release tuple. |
-| `composition_op_id` | `identifier` | Companion-owned operation identity when safe and attributable. |
-| `composition_anchor_kind` | string | `section_anchor`, `record_anchor`, `block_anchor`, or `diagram_anchor`. |
 | `diagram_id` | `identifier` | Diagram identity when safe and attributable. |
 | `ordering_mode` | string | `projection_output_order` or `bytewise_ref_sort`. |
 | `network_policy_id` | `identifier` | Render sandbox policy ID. |
@@ -4226,7 +4072,6 @@ Reporting failure codes MUST use Table 23-E.
 | `export_model_invalid` | export model materialization |
 | `export_model_resource_limit_exceeded` | export model materialization |
 | `content_class_missing` | export model materialization |
-| `composition_invalid` | composition validation and deck overlay |
 | `redaction_manifest_invalid` | redaction |
 | `token_manifest_invalid` | token manifest |
 | `graph_projection_unavailable` | diagram model |
@@ -4267,26 +4112,6 @@ Reason codes MUST use the closed registry in Table 23-F. A later revision MAY ad
 | `unsupported_derivation_algorithm` | `export_model_invalid` |
 | `unsupported_source_family` | `export_model_invalid` |
 | `required_reference_pack_unavailable` | `export_model_invalid` |
-| `composition_tuple_incomplete` | null before admission |
-| `composition_not_found` | null before admission |
-| `composition_version_not_found` | null before admission |
-| `composition_digest_mismatch` | null before admission; `composition_invalid` after admission |
-| `composition_template_mismatch` | null before admission; `composition_invalid` after admission |
-| `composition_anchor_unresolved` | `composition_invalid` |
-| `composition_anchor_ambiguous` | `composition_invalid` |
-| `composition_drop_invalid_for_external_release` | `composition_invalid` |
-| `composition_duplicate_diagram_insert` | `composition_invalid` |
-| `composition_replacement_target_missing` | `composition_invalid` |
-| `authored_text_not_permitted` | `composition_invalid` |
-| `authored_subject_ref_unresolved` | `composition_invalid` |
-| `authored_title_limit_exceeded` | `composition_invalid` |
-| `authored_text_limit_exceeded` | `composition_invalid` |
-| `diagram_label_override_invalid` | `composition_invalid` |
-| `diagram_layout_invalid` | `composition_invalid` |
-| `diagram_layout_missing_node_position` | `composition_invalid` |
-| `diagram_layout_duplicate_target` | `composition_invalid` |
-| `diagram_layout_unknown_target` | `composition_invalid` |
-| `manual_layout_not_supported_for_output_kind` | `composition_invalid` |
 | `invalid_schema_id` | `export_model_invalid` after admission; stage-specific failure when validating another object |
 | `required_member_missing` | `export_model_invalid` after admission; stage-specific failure when validating another object |
 | `unknown_object_member` | `export_model_invalid` after admission; stage-specific failure when validating another object |
@@ -4322,10 +4147,11 @@ Reason codes MUST use the closed registry in Table 23-F. A later revision MAY ad
 | `graph_projection_ambiguous` | `graph_projection_unavailable` |
 | `graph_projection_selection_unresolved` | `graph_projection_unavailable` |
 | `graph_projection_digest_mismatch` | `graph_projection_unavailable` |
-| `diagram_selection_missing_ref` | `composition_invalid` when a composition label override names the reference; otherwise `graph_projection_unavailable` |
+| `diagram_selection_missing_ref` | `graph_projection_unavailable` |
 | `diagram_selection_duplicate_ref` | `graph_projection_unavailable` |
 | `diagram_hard_limit_exceeded` | `mermaid_invalid` |
-| `template_static_future_only` | null before admission; `composition_invalid` after admission |
+| `diagram_direction_unsupported` | `mermaid_invalid` |
+| `template_static_future_only` | null before admission |
 | `invalid_mermaid_construct` | `mermaid_invalid` |
 | `label_length_exceeded` | `mermaid_invalid` |
 | `no_diagrams_selected` | `mermaid_invalid` |
@@ -4397,14 +4223,13 @@ Reason codes MUST use the closed registry in Table 23-F. A later revision MAY ad
 ## 24.1 Render-attempt lifecycle
 
 **REQ-RPT-130**
-On every snapshot, release or Composition preview attempt, Reporting MUST derive
+On every snapshot or release attempt, Reporting MUST derive
 the initiating actor, incident and job kind from the fenced, independently bound
 Jobs admission before processing private input. The user MUST exist and be
 active, and the incident MUST exist with current membership granting the
 initiating operation. Snapshot and release creation require `editor`, `reviewer`
-or `admin`; Composition preview permits every incident role, including `viewer`.
-Deployment administration alone grants no incident access. Active and closed
-incidents remain permitted under the existing initiating route rules.
+or `admin`. Deployment administration alone grants no incident access. Active
+and closed incidents remain permitted under the existing initiating route rules.
 
 Reporting MUST repeat this check in the final success transaction before owner
 effects, resource references, a success proof or terminal success can commit.
@@ -4420,8 +4245,8 @@ MUST terminate as a determinate nonretryable authority denial. Further rendering
 output publication and a success proof are forbidden. The immutable initiating
 identity and input MUST remain retained. Snapshot denial MUST use common Job
 `error_summary.code='authorization_denied'`, message `Initiating actor is no longer
-authorized.`, and `retryable=false`. Release and preview denial MUST use
-`release_render_failed` with `reason_code='initiating_actor_unavailable'`; their
+authorized.`, and `retryable=false`. Release denial MUST use
+`release_render_failed` with `reason_code='initiating_actor_unavailable'`; its
 validation summary MUST use stage `release_state`, failure code
 `authorization_denied`, and that reason code. Authority-specific safe-detail
 fields are forbidden; existing lifecycle context markers remain permitted.
@@ -4438,7 +4263,7 @@ handling remain mandatory.
 Reporting MUST apply the following independent render-failure evidence rules.
 The canonical record is private owner state, never a shareable render artifact.
 
-- Release and Composition preview failures and cancellations retain exactly one
+- Release failures and cancellations retain exactly one
   immutable `cartulary.reporting_render_failure_record.v1` per Job. Reporting
   owns that record independently of private recipe/preparation presence and
   validity. Successful attempts have no failure record.
@@ -4446,8 +4271,9 @@ The canonical record is private owner state, never a shareable render artifact.
   `incident_id`, `actor_user_id`, `admitted_at`, `request_sha256`, `input_binding`
   and `summary`. Every member is required; only `input_binding` is nullable. `schema_id` is the exact identifier
   above. UUIDs and the timestamp use the existing Core/Reporting canonical
-  forms. `job_kind` is exactly `snapshot_reporting.release_create_v4` or
-  `snapshot_reporting.composition_preview_v4`. `request_sha256` is the original
+  forms. `job_kind` is exactly `snapshot_reporting.release_create_v5`; a record retained
+  from a release v4 Job keeps `snapshot_reporting.release_create_v4` under
+  REQ-RPT-039b. `request_sha256` is the original
   Jobs normalized public-request digest, not a private recipe/model digest.
   `summary` is the complete canonical Table 23-B failure summary.
 - `input_binding` is null when private input was not validated. Otherwise it is
@@ -4485,8 +4311,7 @@ The canonical record is private owner state, never a shareable render artifact.
 - A validated retained preparation permits the existing failed-release outcome.
   Without that proof the journal and Job are sufficient; a release row must not
   be manufactured merely to retain an error. Authority denial before private
-  work remains recordable without reading private case content. A preview never
-  allocates a release identity.
+  work remains recordable without reading private case content.
 - Private byte decoding, hashing, materialization and diagnostic serialization
   occur outside the Jobs terminal transaction. An owner-created candidate
   carries bounded validated metadata, immutable diagnostic bytes and the exact
@@ -4575,7 +4400,7 @@ If a stage timer and the total timer fire in the same scheduler tick, total time
 Bundle publish is atomic at the logical release-resource boundary. Files may be written in a staging directory or object-store prefix only while unpublished. The bundle becomes publishable only when the canonical bundle manifest, every listed file digest, validation summary, redaction manifest, token manifest when present, and `bundle_manifest_sha256` have been validated. A reader MUST observe either no publishable bundle or the complete manifest-bound bundle; it MUST NOT observe a partially published release bundle. A publish race, missing staged file, digest mismatch, or non-atomic visibility failure MUST fail with `failure_code='bundle_manifest_invalid'` and `reason_code='atomic_publish_failed'`.
 
 **REQ-RPT-117c**
-Failed and canceled admitted render attempts, including Composition previews,
+Failed and canceled admitted render attempts
 MUST retain their canonical Table 23-B validation summary in the independent
 Jobs-admission-bound record defined by REQ-RPT-131. The summary and terminal Jobs
 outcome MUST commit atomically with
@@ -4584,11 +4409,10 @@ An unprepared attempt MUST retain admission-bound diagnostics without creating a
 release row with fabricated source or model facts. Diagnostic
 retention MUST survive public Jobs response expiry and full recovery; it MUST
 NOT turn failed output into a release bundle or add diagnostics to the portable
-shareable-artifact catalog. Preview diagnostics bind the admitted preview through
-its independently retained Jobs admission, use `release_id=null` and `safe_details.pre_release=true`, and
-MUST NOT allocate a synthetic release identity. Recovery MUST reject missing,
-altered or admission-mismatched diagnostics, including after Jobs response expiry.
-An exact terminal replay MUST preserve the original bytes; it MUST NOT reconstruct
+shareable-artifact catalog. Recovery MUST reject missing,
+altered or admission-mismatched diagnostics, including after Jobs response expiry;
+a failure record of a release recorded before the REQ-RPT-039b step is checked
+only under REQ-RPT-039b. An exact terminal replay MUST preserve the original bytes; it MUST NOT reconstruct
 missing diagnostics from a reason code or rerun a participant. The pre-production
 cutover rejects incompatible retained history before mutation.
 
@@ -4661,10 +4485,10 @@ If a render attempt performs browser rendering and emits no sandbox observation 
 ## 24.4 Render algorithms
 
 **REQ-RPT-120**
-`render_mermaid_bundle_v1` MUST execute these steps in order: validate release tuple and output options; validate composition input when the composition tuple is non-null; materialize export model; apply redaction and token manifests; resolve template-owned and composition-owned diagrams; apply valid composition label overrides and layout-mode validation; fail any retained manual-layout diagram with `failure_code='composition_invalid'` and `reason_code='manual_layout_not_supported_for_output_kind'`; serialize `.mmd` bytes for retained auto-layout diagrams under §16; render the admitted SVG output according to §7.5 and §22; validate rendered SVG security when SVG is emitted; validate sandbox evidence; build bundle manifest; run determinism validation for external release under REQ-RPT-122a; persist bundle only after validation passes.
+`render_mermaid_bundle_v1` MUST execute these steps in order: validate release tuple and output options; materialize export model; apply redaction and token manifests; resolve template-owned diagrams; serialize `.mmd` bytes for retained diagrams under §16; render the admitted SVG output according to §7.5 and §22; validate rendered SVG security when SVG is emitted; validate sandbox evidence; build bundle manifest; run determinism validation for external release under REQ-RPT-122a; persist bundle only after validation passes.
 
 **REQ-RPT-121**
-`render_slidev_bundle_v1` MUST execute these steps in order: validate release tuple and output options; validate composition input when the composition tuple is non-null; materialize export model; apply redaction and token manifests; resolve template-owned and composition-owned diagrams; apply valid composition label overrides and layout-mode validation; for each retained diagram in `diagram_id` order, produce Mermaid source and rendered SVG through `mermaid_source_serialize_v4` when `layout_mode='auto'`, or produce rendered SVG through `diagram_layout_svg_serialize_v2` when `layout_mode='manual'`; generate the deck model using `derive_deck_v1` when the composition tuple is all-null and `derive_deck_v2` when it is non-null; embed diagram outputs into the deck model using local bundle paths only; serialize `slides.md` under §18; render the admitted PDF output according to §7.5 and §22; validate rendered SVG security for emitted diagram SVG files; validate click page count; validate sandbox evidence; build bundle manifest; run determinism validation for external release under REQ-RPT-122a; persist bundle only after validation passes.
+`render_slidev_bundle_v1` MUST execute these steps in order: validate release tuple and output options; materialize export model; apply redaction and token manifests; resolve template-owned diagrams; for each retained diagram in `diagram_id` order, produce Mermaid source and rendered SVG through `mermaid_source_serialize_v4`; generate the deck model using `derive_deck_v1`; embed diagram outputs into the deck model using local bundle paths only; serialize `slides.md` under §18; render the admitted PDF output according to §7.5 and §22; validate rendered SVG security for emitted diagram SVG files; validate click page count; validate sandbox evidence; build bundle manifest; run determinism validation for external release under REQ-RPT-122a; persist bundle only after validation passes.
 
 **REQ-RPT-122**
 For external release, the same tuple rendered twice in clean working directories under the same toolchain snapshot MUST produce byte-identical canonical export model, redaction manifest, token manifest, toolchain snapshot, validation summary, render-bundle manifest, and `output_sha256`. A mismatch MUST fail with `failure_code='nondeterministic_render'` and a reason code identifying the first mismatching artifact class.
@@ -4738,8 +4562,6 @@ Resource-limit units and count points are closed. `MiB` means `1,048,576` octets
 | `diagrams.count` | 50 | 100 | `export_model_resource_limit_exceeded` | `diagrams_count_exceeded` |
 | `subjects.count` | 25,000 | 50,000 | `token_manifest_invalid` | `subject_limit_exceeded` |
 | `support_refs.count` | 100,000 | 250,000 | `support_ref_limit_exceeded` | `support_ref_limit_exceeded` |
-| `composition.authored_title_chars` | 120 | 120 | `composition_invalid` | `authored_title_limit_exceeded` |
-| `composition.authored_text_chars` | 2,000 | 5,000 | `composition_invalid` | `authored_text_limit_exceeded` |
 | `slides.count` | 120 | 240 | `slidev_source_invalid` | `slide_count_exceeded` |
 | `blocks_per_slide` | 30 | 60 | `slidev_source_invalid` | `slide_block_limit_exceeded` |
 | `speaker_notes_chars_per_slide` | 10,000 | 25,000 | `slidev_source_invalid` | `speaker_notes_limit_exceeded` |
@@ -4767,7 +4589,7 @@ result exercises production code and proves the complete observable outcome.
 | Scenario label | Scenario | Required result |
 | --- | --- | --- |
 | `RPT-FIX-001` | Minimal external Mermaid release with no tokens. | Passes and emits `.mmd`, SVG, validation, manifests, and deterministic `output_sha256`. |
-| `RPT-FIX-002` | Minimal external Slidev release with one auto-layout diagram. | Passes and emits `slides.md`, PDF, `.mmd`, SVG, validation, manifests, and deterministic `output_sha256`. |
+| `RPT-FIX-002` | Minimal external Slidev release with one diagram. | Passes and emits `slides.md`, PDF, `.mmd`, SVG, validation, manifests, and deterministic `output_sha256`. |
 | `RPT-FIX-003` | Request `markdown`, `html`, or `reenactment`. | Fails with `invalid_release_request`, `unsupported_output_kind`. |
 | `RPT-FIX-004` | Same tuple rendered with different system clocks. | Canonical bytes and `output_sha256` identical. |
 | `RPT-FIX-005` | Duplicate active party assignments. | Fails with `duplicate_active_party_assignment`. |
@@ -4776,7 +4598,7 @@ result exercises production code and proves the complete observable outcome.
 | `RPT-FIX-008` | Unstable unresolved subject without mention ID. | Fails with `token_subject_not_stable`. |
 | `RPT-FIX-009` | Reveal map present in external bundle. | Bundle validation fails. |
 | `RPT-FIX-010` | Stale Graph Projection snapshot. | Fails with `graph_projection_stale`. |
-| `RPT-FIX-011` | Auto-layout Mermaid golden source. | `.mmd` bytes match exactly. |
+| `RPT-FIX-011` | Mermaid golden source. | `.mmd` bytes match exactly. |
 | `RPT-FIX-012` | Slidev golden source. | `slides.md` bytes match exactly. |
 | `RPT-FIX-013` | Invalid template binding pattern with `**` or array index. | Fails with `invalid_template_binding_pattern`. |
 | `RPT-FIX-014` | Missing font manifest in toolchain snapshot. | Fails before external release. |
@@ -4795,7 +4617,7 @@ result exercises production code and proves the complete observable outcome.
 | `RPT-FIX-027` | Label of 121–240 scalars with and without template truncation, and a label over 240. | With truncation, exactly 120 scalars ending in U+2026; without, fails with `label_length_exceeded`; over 240 fails. |
 | `RPT-FIX-028` | Export model with empty and populated nested validation objects. | `validation_summary`, `content_class_summary`, `section_validation`, and `display_times` serialize full fixed key sets; canonical bytes stable. |
 | `RPT-FIX-029` | Timeline exceeding 240 rows with no template `selection_rule_id`. | Internal scope emits the overflow block; `external_release` fails with `timeline_overflow_unresolved`. |
-| `RPT-FIX-030` | Internal `source_only=true` deck, including explicit rendered-output true and retained manual-layout diagram cases. | Explicit `pdf=true` and retained manual-layout diagrams fail with `source_only_conflict`; valid defaults suppress all rendered-output roles and emit a source-only bundle. |
+| `RPT-FIX-030` | Internal `source_only=true` deck, including an explicit rendered-output true case. | Explicit `pdf=true` fails with `source_only_conflict`; valid defaults suppress all rendered-output roles and emit a source-only bundle. |
 | `RPT-FIX-031` | `snapshot_at='2026-02-30T00:00:00Z'`. | Fails with `invalid_timestamp_value`. |
 | `RPT-FIX-032` | Font and package sets enumerated in shuffled filesystem order. | `content_manifest_digest_v1` digests are identical across orderings. |
 | `RPT-FIX-033` | Export model with more than 100 diagrams. | Fails with `diagrams_count_exceeded`. |
@@ -4807,7 +4629,7 @@ result exercises production code and proves the complete observable outcome.
 | `RPT-FIX-039` | External recipient ref does not match the selected profile's allowed `party:*` set. | Fails before render output bytes with `recipient_partition_profile_mismatch`. |
 | `RPT-FIX-040` | Deck derived from mixed singleton and expanded sections with chunking. | `derive_deck_v1` golden matches, including `slide_id`, per-slide `layout`, block distribution, and `expected_export_page_count`. |
 | `RPT-FIX-041` | Section declaration with `click_profile='reveal_blocks'`. | Emits `N-1` click steps for `N` top-level blocks, fixed `resulting_state_hash` values, and `N` page states. |
-| `RPT-FIX-042` | Redaction manifest with `allow`, tokenized, and partition-filter-dropped entries. | `cartulary.redaction_manifest.v5` bytes match the golden and contain no literal source or replacement values. |
+| `RPT-FIX-042` | Redaction manifest with `allow`, tokenized, and partition-filter-dropped entries. | `cartulary.redaction_manifest.v6` bytes match the golden and contain no literal source or replacement values. |
 | `RPT-FIX-043` | Export model with nested, pruned, and chunked structures. | Section, block, slide, diagram, and generated hash IDs match the ID goldens. |
 | `RPT-FIX-044` | Valid and invalid support refs for source records, evidence items, artifacts, timeline events, relationships, and diagrams. | Valid support refs serialize as `cartulary.reporting_support_ref.v1`; refs containing raw evidence bytes, object-store keys, blob hashes, or multiple targets fail with `invalid_support_ref`. |
 | `RPT-FIX-045` | Retained fields covering every Table 9-D1 source/redaction state combination and every Table 9-D2 source input state, plus invalid retained `dropped`, `blocked`, and deleted-source states. | Valid fields canonicalize with `raw_value_sha256=null`; deleted sources do not retain fields; retained `dropped` or `blocked` fields fail export-model validation. |
@@ -4824,28 +4646,14 @@ result exercises production code and proves the complete observable outcome.
 | `RPT-FIX-056` | Render timeout after partial renderer files are created. | Renderer process group is terminated then killed after 2 seconds if needed, partial release-output files are deleted, and no approvable bytes are exposed. |
 | `RPT-FIX-057` | Atomic publish race with a missing staged file. | Release remains unpublished and fails with `bundle_manifest_invalid`, `atomic_publish_failed`. |
 | `RPT-FIX-058` | Browser render with loopback access, undeclared loopback access, non-loopback DNS, and missing sandbox evidence. | Declared loopback is allowed; undeclared loopback fails with `loopback_not_declared`; non-loopback fails with `outbound_request_observed`; missing evidence fails with `sandbox_observation_missing`. |
-| `RPT-FIX-059` | Tuple with all composition fields null for an existing Slidev golden. | Selects `derive_deck_v1`; deck model, `slides.md`, bundle manifest, and `output_sha256` match the pre-composition golden bytes exactly. |
-| `RPT-FIX-060` | Composition tuple partial-null, absent/cross-incident resource, missing version, digest mismatch, and template mismatch cases. | Partial-null fails before admission with `composition_tuple_incomplete`; absent and cross-incident resources fail with `composition_not_found`; missing versions fail with `composition_version_not_found`; digest mismatch fails with `composition_digest_mismatch`; template mismatch fails with `composition_template_mismatch`. |
-| `RPT-FIX-061` | Composition anchors covering resolved, unresolved, ambiguous, and `on_unresolved='drop'` external-release cases. | Resolved anchors apply the expected operation; unresolved and ambiguous anchors fail with exact composition reasons; external drop fails with `composition_drop_invalid_for_external_release`. |
-| `RPT-FIX-062` | External authored text with profile default `allow_authored_presentation_text=false`, then with explicit `true`. | Default fails with `authored_text_not_permitted`; explicit permission admits the text only after partition filtering, redaction, and limit validation. |
-| `RPT-FIX-063` | Authored subject placeholders for tokenized, display-name, unresolved, filtered, and malformed subjects. | Valid placeholders resolve through the existing token/display pipeline; invalid placeholders fail with `authored_subject_ref_unresolved`; no raw subject value appears in external bundle diagnostics. |
-| `RPT-FIX-064` | Composition-owned diagrams selecting records outside template reachability. | `template_and_composition_reachable_records_v1` includes required records, subjects, support refs, and diagram refs; missing projection refs fail with existing graph adapter reasons. |
-| `RPT-FIX-065` | Composition diagram label overrides for tokenized-subject and non-tokenized vertices. | Non-tokenized overrides serialize deterministically; tokenized-subject overrides fail with `diagram_label_override_invalid`. |
-| `RPT-FIX-066` | Composition operation matrix covering every Table 17-D `op_kind`. | `derive_deck_v2` deck-model goldens match exactly, including operation order, chunking after overlay, click steps, structural IDs, and page counts. |
 | `RPT-FIX-067` | Bundle containing a `manifest` file item, and the same bundle with `manifest.json` present only as the root object. | Listed manifest fails with `bundle_manifest_self_reference`; unlisted root manifest verifies and determines `output_sha256`. |
 | `RPT-FIX-068` | Timeline rows tied on activity, precision, and date-entered fields but differing in `record_created_at` and `record_id`. | Rows sort by `record_created_at`, then `record_id`; missing `record_created_at` fails with `timeline_sort_key_missing`. |
 | `RPT-FIX-069` | Template `declared_limits` timeout keys and local asset references, including invalid units, unknown timeout key, undeclared asset refs, remote asset refs, `font/ttf`, unsafe SVG, and HTML. | Valid integer-second timeouts and allowed media types pass; invalid timeout keys fail with `invalid_template_timeout_key`; undeclared assets fail with `undeclared_asset_ref`; remote refs fail with `remote_asset_reference_invalid`; media mismatches fail with `invalid_asset_media_type`. |
 | `RPT-FIX-083` | Derived content contains restricted contributors and the selected rule would retain them outside the allowed recipient set. | The partition subset check fails; contributor count and category spelling never grant public eligibility. |
-| `RPT-FIX-071` | Template and composition diagram declarations using `diagram_source_kind='template_static'`. | Both fail before render output bytes with `template_static_future_only`. |
-| `RPT-FIX-072` | Authoritative preview using `cartulary.report_composition_preview_source.v1` for `internal_draft`, then attempting the same descriptor for `external_release`. | Internal preview passes through Reporting validation by `preview_source_sha256`; external release rejects the descriptor before approvable bytes exist. |
+| `RPT-FIX-071` | Template diagram declaration using `diagram_source_kind='template_static'`. | Fails before render output bytes with `template_static_future_only`. |
 | `RPT-FIX-073` | Graph-derived diagrams with one matching tuple ref, no tuple ref, duplicate tuple refs for one `graph_view_id`, absent selected result, and digest mismatch. | Exact-one immutable tuple binding renders; no binding fails with `graph_projection_not_bound`; duplicate binding fails with `graph_projection_ambiguous`; absent and mismatched refs use their exact graph adapter reasons. |
-| `RPT-FIX-074` | Mermaid output with three retained auto-layout diagrams and with zero retained diagrams after filtering. | Multi-diagram output emits one `.mmd` and required render per auto-layout diagram in `diagram_id` order; zero diagrams fail with `no_diagrams_selected`. |
-| `RPT-FIX-075` | Draft preview source bytes and immutable-version preview bytes for the same composition resource. | Draft preview binds by `preview_source_sha256` over `cartulary.report_composition_preview_source.v1`; immutable preview may also expose `composition_sha256`; neither digest is accepted as external-release evidence unless the immutable tuple is bound. |
+| `RPT-FIX-074` | Mermaid output with three retained diagrams and with zero retained diagrams after filtering. | Multi-diagram output emits one `.mmd` and required render per retained diagram in `diagram_id` order; zero diagrams fail with `no_diagrams_selected`. |
 | `RPT-FIX-076` | `click_step.v1` with valid bounds and invalid zero, negative, exponent notation, decimal notation, `-0`, and above-limit ordinals or `at` values. | Valid values pass; every invalid scalar fails with `click_step_limit_exceeded` before rendered output persists. |
-| `RPT-FIX-077` | Composition operation sequence with repeated excludes, repeated reorders, same-anchor inserts, later scalar overrides, and duplicate diagram-slide insertion. | Array-order effects match the golden; later scalar overrides win; duplicate insertion of the same composition-owned diagram fails with `composition_duplicate_diagram_insert`. |
-| `RPT-FIX-078` | Slidev bundle containing one manual-layout composition flowchart and one auto-layout diagram. | Manual diagram emits deterministic `diagrams/{diagram_id}.svg` and no `.mmd`; auto diagram emits `.mmd`; `slides.md` references only local bundle paths. |
-| `RPT-FIX-079` | Mermaid output request containing a retained manual-layout diagram. | Render fails before approvable bytes with `failure_code='composition_invalid'` and `reason_code='manual_layout_not_supported_for_output_kind'`. |
-| `RPT-FIX-080` | Same manual-layout Slidev tuple and toolchain rendered twice in clean working directories. | Manual SVG bytes, bundle manifest, and `output_sha256` are byte-identical across both attempts. |
 
 # 27. Behavioral acceptance criteria
 
@@ -4905,13 +4713,7 @@ A conforming implementation MUST satisfy Table 27-A.
 | `RPT-AC-DERIVE-001` | `derivation_version` resolves to an adopted `cartulary.reporting_derivation_profile.v2`; an unresolved or unsupported profile fails closed with `unsupported_derivation_algorithm`, and every Table 7-A1 obligation is closed. |
 | `RPT-AC-DERIVE-002` | `cartulary.reporting_derivation_profile.v2` accepts only Table 7-A2 algorithm tokens and fails unknown tokens with `unsupported_derivation_algorithm`. |
 | `RPT-AC-DERIVE-003` | V1 derivation algorithms in Table 7-A3 select records, timelines, field keys, labels, support refs, subjects, field-subject mappings, and ordinals identically across implementations. |
-| `RPT-AC-COMP-001` | Composition tuple all-null selects `derive_deck_v1` and preserves no-composition golden bytes; partial-null, digest mismatch, and template mismatch fail with exact composition reason codes. |
-| `RPT-AC-COMP-002` | `template_and_composition_reachable_records_v1` includes composition-reachable records, relationships, subjects, diagram refs, authored placeholders, and support refs without reading live state. |
-| `RPT-AC-COMP-003` | `section_anchor`, `record_anchor`, `block_anchor`, and `diagram_anchor` resolve semantically; zero, multiple, ordinal-path, and invalid external-drop targets fail with exact reasons. |
-| `RPT-AC-COMP-004` | Authored text roles, LF rules, mandatory disclosure partition refs, profile permission, redaction participation, subject placeholders, and authored-text limits behave exactly as REQ-RPT-087f. |
-| `RPT-AC-COMP-005` | Composition-owned diagrams use Table 15-C selection rules, completed projections, v2 reachability, deterministic label overrides, closed manual layout objects, and reject raw Mermaid, arbitrary nodes or edges, endpoint mutation, and tokenized-subject label overrides. |
-| `RPT-AC-COMP-006` | `derive_deck_v2` applies Table 17-D operations in array order before chunking and click generation, while `derive_deck_v1` remains byte-identical for no-composition renders. |
-| `RPT-AC-OPT-003` | Internal `source_only=true` forces every rendered-output member to `false`; an explicit rendered-output `true` or any retained manual-layout diagram fails with `source_only_conflict`. |
+| `RPT-AC-OPT-003` | Internal `source_only=true` forces every rendered-output member to `false`; an explicit rendered-output `true` fails with `source_only_conflict`. |
 | `RPT-AC-ORDER-001` | `derive_section_ordering_key_v1` yields identical `ordering_key` values and section order for the same template manifest and content. |
 | `RPT-AC-PART-004` | `deleted` records never appear in rendered bytes; `superseded` records are excluded from external release unless the template opts in; forced inclusion fails with `deleted_record_not_releasable`. |
 | `RPT-AC-SCHEMA-003` | `validation_summary`, `content_class_summary`, `section_validation`, and `display_times` always serialize their full closed member sets and canonicalize deterministically. |
@@ -4922,14 +4724,14 @@ A conforming implementation MUST satisfy Table 27-A.
 | `RPT-AC-TOOLCHAIN-002` | `content_manifest_digest_v1` produces identical `font_manifest_sha256` and `package_store_digest` regardless of file enumeration order and excludes mtime, ownership, and permission bits. |
 | `RPT-AC-TIME-003` | Invalid calendar timestamps fail with `invalid_timestamp_value`; source timestamps are not rebucketed by Reporting to broaden disclosure. |
 | `RPT-AC-PART-005` | Disclosure filtering uses the subset predicate, profile-rule-only resolution, post-filter ordinal recomputation, required-empty-section failure, and redaction-manifest removal entries. |
-| `RPT-AC-REDACT-001` | `cartulary.redaction_manifest.v5` canonical bytes match the digest-bound artifact, include allow and removal entries, and exclude source and replacement values. |
+| `RPT-AC-REDACT-001` | `cartulary.redaction_manifest.v6` canonical bytes match the digest-bound artifact, include allow and removal entries, and exclude source and replacement values. |
 | `RPT-AC-REDACT-002` | Core redaction actions map through Table 13-A1; unresolved actions fail with `redaction_action_unresolved` and never invent replacement values. |
 | `RPT-AC-REDACT-003` | Redaction executes in every scope; omitted internal profiles materialize `internal_passthrough`; rule precedence, trace objects, token-backed parameters, and truncation bounds follow §13. |
 | `RPT-AC-SUPPORT-001` | `cartulary.reporting_support_ref.v1` identifies exactly one support target, rejects raw evidence/storage/blob material, orders by `support_ref_id`, and fails invalid refs with `invalid_support_ref`. |
 | `RPT-AC-FIELD-001` | Every retained field satisfies Table 9-D1 and every selected source value maps through Table 9-D2; external bundles contain no raw-value digests, deleted sources retain no fields, and retained `dropped` or `blocked` field states are invalid. |
 | `RPT-AC-ID-002` | Generated IDs follow Table 10-B and structural IDs follow REQ-RPT-040b across nested, pruned, and chunked models. |
 | `RPT-AC-DECK-002` | `derive_deck_v1` and `serialize_block_markdown_v1` produce golden deck models and `slides.md` bytes for every Table 18-D block kind, including list-depth failure. |
-| `RPT-AC-DOCUMENTARY-001` | Source capture and paragraph field projections preserve Unicode, HT, CR, and CRLF exactly; generated Markdown encodes HT/CR as inert character references, while authored roles and one-line fields retain stricter admission and other control characters fail. |
+| `RPT-AC-DOCUMENTARY-001` | Source capture and paragraph field projections preserve Unicode, HT, CR, and CRLF exactly; generated Markdown encodes HT/CR as inert character references, while one-line fields retain stricter admission and other control characters fail. |
 | `RPT-AC-DECK-003` | Deck title defaulting and validation follow REQ-RPT-087c, and `field_value_to_text_v1` stringifies every valid scalar and scalar array while rejecting objects and nested arrays. |
 | `RPT-AC-MMD-004` | Mermaid node and participant IDs are ordinal, independent of source vertex-ref characters, and dangling edge endpoints fail. |
 | `RPT-AC-GRAPH-003` | Graph-derived diagrams consume only exact retained contributions identified by `source_projection_ref.v2`; Reporting does not construct ad hoc projection input during materialization or render execution. |
@@ -4946,9 +4748,7 @@ A conforming implementation MUST satisfy Table 27-A.
 | `RPT-AC-SANDBOX-003` | Sandbox observations use `render_sandbox_observation.v1`; declared loopback is allowed, undeclared loopback and non-loopback attempts fail with exact reason codes, and raw URLs are not retained. |
 | `RPT-AC-LIFE-002` | Timeout and cancellation terminate renderer process groups, wait 2 seconds before kill, delete partial release-output files, retain only safe validation summaries, and publish bundles atomically. |
 | `RPT-AC-SLIDEV-004` | `slides.md` headmatter always emits `export.format: "pdf"`; source bytes remain stable across supported PDF and internal source-only variants. Unsupported rendered PNG/PPTX requests and template capabilities reject before render execution. |
-| `RPT-AC-MMD-005` | Mermaid bundles emit one `.mmd` and required render per retained auto-layout diagram in `diagram_id` order; zero retained diagrams fail with `no_diagrams_selected`. |
-| `RPT-AC-DIAGRAM-LAYOUT-001` | Manual layout succeeds only through render paths that honor exact positions, emits deterministic safe SVG, emits no `.mmd`, and fails for `output_kind='mermaid'` with `manual_layout_not_supported_for_output_kind`. |
-| `RPT-AC-PREVIEW-001` | `cartulary.report_composition_preview_source.v1` is accepted only for `internal_draft`, binds by `preview_source_sha256`, and never becomes approval or external-release evidence. |
+| `RPT-AC-MMD-005` | Mermaid bundles emit one `.mmd` and required render per retained diagram in `diagram_id` order; zero retained diagrams fail with `no_diagrams_selected`. |
 | `RPT-AC-CLICK-002` | `click_step.v1.ordinal` and `click_step.v1.at` use `positive_integer`, reject non-integer JSON number forms and out-of-bound values, and remain contiguous `1..N`. |
 | `RPT-AC-EXTENSIONS-001` | Reporting invokes only explicitly selected, admitted and claimed typed sources, never queries a `no_participation` profile, and owns frozen-model admission and rendering without a self-participant. |
 | `RPT-AC-EXTENSIONS-002` | Reporting participant schemas and procedural validators declare every reachable condition, emit no unregistered condition, and apply the shared validation-result precedence and exact finding-count boundaries. |
@@ -4978,13 +4778,6 @@ The areas in Table 28-A are future-only. A conforming v1 implementation MUST use
 | External reveal-map sharing | Reveal maps remain internal sensitive release artifacts. |
 | New `post` record family | Invalid unless a later Core owner defines it. |
 | PDF/PPTX rendered-content scanning | No current v1 scanner claim; SVG content checks remain mandatory under REQ-RPT-122b. |
-| Standalone manual-diagram export | Manual layout is current only through `output_kind='slidev'`; standalone manual-diagram export requires a later output-kind amendment. |
-| Raw Markdown, Mermaid, HTML, or rendered-byte composition editing | Invalid composition input; Reporting consumes only composition-as-data through the companion schema. |
-| Post-redaction composition editing | Invalid; composition is applied before chunking, redaction-sensitive serialization, and render. |
-| Composition-driven workbook, snapshot, or projection mutation | Invalid; source changes must occur through workbook owners and new immutable snapshots. |
-| Cross-template composition portability | Not current; compositions bind to exact template version and migration requires a later owner. |
-| Collaborative composition editing | Not current Reporting behavior; any builder collaboration belongs to a later authoring-surface owner. |
-| Free-text sensitive-value scanning of authored presentation text | Not current; v1 relies on profile permission, disclosure partitions, subject placeholders, redaction gates, and non-normative builder linting. |
 
 # 29. Revision completion checklist
 
@@ -5008,8 +4801,7 @@ A document revision that claims to close this draft MUST satisfy Table 29-A.
 | Timeline closure | Sort materialization, precision ranks, `record_created_at` tie-breaks, unresolved-time ordering, bounds, and overflow summary are specified. |
 | Graph closure | Reporting consumes only exact immutable Graph Projection output through release tuple `graph_projection_refs[]`, `source_projection_ref.v2`, retained inputs, typed source-owner admission, and closed selection rules. |
 | Diagram selection closure | Selection-rule schemas, traversal order, duplicate handling, missing-ref handling, overflow summaries, and label-source priority are closed. |
-| Mermaid closure | `.mmd` bytes are deterministically serializable from auto-layout diagram objects; mermaid bundles emit one source and required render per retained auto-layout diagram, manual layout fails closed for Mermaid output, and zero retained diagrams fail closed. |
-| Manual layout closure | Manual-layout diagrams consume only closed composition layout objects, emit deterministic safe SVG through `diagram_layout_svg_serialize_v2`, never emit `.mmd`, and cannot mutate selected graph or timeline semantics. |
+| Mermaid closure | `.mmd` bytes are deterministically serializable from diagram objects; mermaid bundles emit one source and required render per retained diagram, and zero retained diagrams fail closed. |
 | Slidev closure | `slides.md` bytes are deterministically serializable from deck objects. |
 | Slidev option stability | `slides.md` headmatter uses `export.format: "pdf"`; supported PDF and internal source-only variants preserve identical source bytes, while unsupported PPTX/PNG requests and capabilities reject before execution. |
 | Field stringification closure | Field-value scalar and array stringification is closed, and invalid value shapes fail with mapped reasons. |
@@ -5025,17 +4817,10 @@ A document revision that claims to close this draft MUST satisfy Table 29-A.
 | Escaping closure | Mermaid and Slidev generated text have closed escape sets, deterministic label truncation, and no unnamed raw-HTML detector. |
 | Digest closure | Multi-file digests use `content_manifest_digest_v1` and are enumeration-order-independent and filesystem-metadata-free. |
 | Derivation-profile closure | `derivation_version` resolves to an adopted derivation profile that deterministically closes snapshot-to-export-model content derivation. |
-| Composition tuple closure | Nullable composition tuple fields are all-null or all non-null; all-null preserves no-composition golden bytes, and non-null tuple validation has exact failure codes. |
-| Composition consumer-boundary closure | Reporting imports the companion composition identifiers without owning authoring routes, lifecycle, builder UI, or full wire schema; draft previews bind by `cartulary.report_composition_preview_source.v1` and `preview_source_sha256`, not release `composition_sha256`. |
-| Composition reachability closure | `template_and_composition_reachable_records_v1` includes composition-reachable records, subjects, diagrams, placeholders, and support refs without live-state reads. |
-| Composition anchor closure | Semantic anchors are the only valid operation targets; zero, multiple, ordinal-path, and external-drop cases fail deterministically. |
-| Authored-presentation-text closure | Text roles, profile permission, partition labels, LF rules, subject placeholders, limits, and residual free-text-scanning boundary are explicit. |
-| Composition diagram closure | Composition diagrams use existing selection rules, completed projections, and optional closed layout data; raw Mermaid, arbitrary nodes or edges, endpoint mutation, and tokenized-subject label overrides are invalid. |
-| Deck v2 closure | `derive_deck_v2` applies composition operations before chunking and click generation while preserving `derive_deck_v1` for all-null composition; operation conflicts and duplicate diagram insertion fail deterministically. |
 | Behavioral disposition | Every current behavior is retained and routed, implemented and tested, or revised before being pruned or moved to a future profile. |
 | Filtering algorithm | `filter_disclosure_partitions_v1` exists with effective-set construction, subset predicate, profile-rule-only resolution, and fail-closed unresolved-disclosure behavior. |
 | Recipient validation | `external_release` recipient partitions are validated against snapshot Parties and the selected redaction profile's allowed `party:*` set. |
-| Redaction-manifest bytes | `cartulary.redaction_manifest.v5` is defined, digest-bound, safe, and acceptance-covered. |
+| Redaction-manifest bytes | `cartulary.redaction_manifest.v6` is defined, digest-bound, safe, and acceptance-covered. |
 | Generated-ID registry | Every Reporting-generated hash ID appears in Table 10-B, and every structural ID has an ordinal derivation rule. |
 | Deck derivation | `derive_deck_v1`, `serialize_block_markdown_v1`, click-profile generation, and per-slide layout frontmatter are closed. |
 | Template nested schemas | Section, layout, narrative-slot, render-profile, output-support, and limit declarations have requiredness, defaults, and failure behavior. |
@@ -5058,7 +4843,7 @@ This section is non-normative. It records supporting inputs used to shape this r
 | `docs/research/R02-cartulary_crm_tem_dfir_research_report.md` | Supported keeping briefings, training cadence, and playbook guidance out of the Reporting artifact contract unless represented as snapshot artifacts. | Product-versus-playbook separation remains a Core/domain boundary, not a Reporting workflow addition. |
 | `docs/research/R03-Kanvas_technical_research_report.md` | Supported self-contained export bundles, no remote/CDN asset dependency, closed schema names, and avoiding separate report implementations that silently omit fields or drift from canonical case state. | Normative closure remains in the export model, redaction, template asset, bundle, and sandbox sections. |
 | `docs/research/R06-spreadsheet_of_doom_dfir_research_report.md` | Supported first-class timeline, evidence-reference, support-reference, custody-state, and raw-evidence-outside-report boundaries. | Reporting support refs point to metadata and redacted summaries; raw evidence bytes remain outside release bundles. |
-| `docs/research/R07-spreadsheet-of-doom-sod-report.cr.md` | Supported keeping source-of-truth findings and case facts in structured source records or narrative slots rather than treating presentation composition as an evidence source. | Authored presentation text remains governed by role, partition, placeholder, and redaction rules; review guidance is non-normative. |
+| `docs/research/R07-spreadsheet-of-doom-sod-report.cr.md` | Supported keeping source-of-truth findings and case facts in structured source records or narrative slots rather than treating presentation composition as an evidence source. | Reporting accepts no authored presentation text (REQ-RPT-062e); decks are outside the release flow (REQ-RPT-021a). |
 | `docs/research/R04-responsive_browser_spreadsheet_ui_research_memo.md`, `docs/research/R05-responsive-interface-design-report.cr.md`, `docs/research/R08-handsontable-react-research-report.md`, and `docs/research/R09-react-data-grid-research-report.md` | Reviewed as adjacent workbook/front-end implementation research. They did not materially change the Reporting artifact contract. | They remain implementation-support inputs, not Reporting conformance sources. |
 
 **Table 30-B. External source freshness notes**
@@ -5075,8 +4860,8 @@ This section is non-normative. It records supporting inputs used to shape this r
 ## Incident portability and retained graph history amendment (2026-11-05)
 
 New Reporting admissions select an exact eligible saved-graph result under the
-existing source-selection rules. Retained composition, snapshot, graph inputs
-and approved release bytes remain immutable after source import, rename,
+existing source-selection rules. Retained snapshot, graph inputs and approved
+release bytes remain immutable after source import, rename,
 refresh, retirement or soft deletion. Historical graph retention does not make
 retired declarations eligible for new admissions.
 

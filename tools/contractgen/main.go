@@ -116,6 +116,9 @@ func main() {
 	if err := writeViewContractProjectionTypeScript(root); err != nil {
 		fatal(err)
 	}
+	if err := writeTextFold(root); err != nil {
+		fatal(err)
+	}
 	if err := writeImportTargetRegistryTypeScript(root, families); err != nil {
 		fatal(err)
 	}

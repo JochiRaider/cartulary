@@ -72,7 +72,11 @@ export function discoverRunnerSources(root, runner) {
 }
 
 export function frontendSourceProject(file) {
-  if (file.startsWith("packages/report-renderer/src/")) return "renderer-node";
+  if (
+    file.startsWith("packages/report-renderer/src/") ||
+    file.startsWith("packages/slide-kit/src/")
+  )
+    return "renderer-node";
   if (file.startsWith("apps/web/e2e/")) return "harness-node";
   return file.endsWith(".node.test.ts") ? "node-unit" : "browser-unit";
 }

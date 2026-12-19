@@ -7,6 +7,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
 
@@ -38,6 +39,24 @@ func newCollaborationExtensionResourceChangeTranslator(appender collaboration.Ex
 }
 
 func (a collaborationExtensionResourceChangeTranslator) AppendResourceIntentTx(ctx context.Context, tx pgx.Tx, source networkflow.ResourceIntent) error {
+	return a.appender.AppendExtensionResourceChangedTx(ctx, tx, collaboration.ExtensionResourceChangeIntentInput{
+		IntentKey: source.IntentKey, IncidentID: source.IncidentID, CanonicalPayload: source.CanonicalPayload,
+		SourceIdentity: source.SourceIdentity, CreatedAt: source.CreatedAt,
+	})
+}
+
+// collaborationReportCompositionChangeTranslator is the application-owned
+// translation boundary between Report Composition and Collaboration
+// persistence.
+type collaborationReportCompositionChangeTranslator struct {
+	appender collaboration.ExtensionResourceChangedAppender
+}
+
+func newCollaborationReportCompositionChangeTranslator(appender collaboration.ExtensionResourceChangedAppender) collaborationReportCompositionChangeTranslator {
+	return collaborationReportCompositionChangeTranslator{appender: appender}
+}
+
+func (a collaborationReportCompositionChangeTranslator) AppendResourceIntentTx(ctx context.Context, tx pgx.Tx, source reportcomposition.ResourceIntent) error {
 	return a.appender.AppendExtensionResourceChangedTx(ctx, tx, collaboration.ExtensionResourceChangeIntentInput{
 		IntentKey: source.IntentKey, IncidentID: source.IncidentID, CanonicalPayload: source.CanonicalPayload,
 		SourceIdentity: source.SourceIdentity, CreatedAt: source.CreatedAt,

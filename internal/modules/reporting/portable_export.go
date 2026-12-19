@@ -13,7 +13,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
-	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -141,17 +140,28 @@ func (source PortableReferenceSource) ExportArtifactsTx(ctx context.Context, tx 
 		seen[r.ReleaseID] = true
 	}
 	for _, id := range ids {
-		var snapshot uuid.UUID
+		var snapshot, job uuid.UUID
 		var digest string
 		var raw []byte
-		if err := tx.QueryRow(ctx, `SELECT r.snapshot_id,b.bundle_manifest_sha256,b.bundle_manifest_json FROM reporting_releases r JOIN reporting_render_bundles b USING(release_id) WHERE r.incident_id=$1 AND r.release_id=$2`, incident, id).Scan(&snapshot, &digest, &raw); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT r.snapshot_id,r.create_job_id,b.bundle_manifest_sha256,b.bundle_manifest_json FROM reporting_releases r JOIN reporting_render_bundles b USING(release_id) WHERE r.incident_id=$1 AND r.release_id=$2`, incident, id).Scan(&snapshot, &job, &digest, &raw); err != nil {
 			return err
 		}
-		if len(raw) > int(incidentportability.MaxControlMemberBytes) {
+		if len(raw) > int(incidentportability.MaxControlMemberBytes) || seen[id.String()] {
 			return artifactport.ErrInvalid
 		}
+		if _, superseded, err := readSupersededReleaseJobTx(ctx, tx, job); err != nil {
+			return err
+		} else if superseded {
+			descriptor, err := exportSupersededReleaseTx(ctx, tx, id, snapshot, digest, raw, write)
+			if err != nil {
+				return err
+			}
+			seen[id.String()] = true
+			catalog.Releases = append(catalog.Releases, descriptor)
+			continue
+		}
 		manifest, data, err := decodePortableObject[RenderBundleManifest](raw, digest)
-		if err != nil || validateBundleIdentity(manifest) != nil || manifest.ReleaseID == nil || *manifest.ReleaseID != id.String() || manifest.SnapshotID != snapshot.String() || manifest.SchemaID != RenderBundleManifestSchemaID || manifest.ManifestVersion != RenderBundleManifestVersion || len(manifest.Files) == 0 || len(manifest.Files) > 10000 || seen[id.String()] {
+		if err != nil || validateBundleIdentity(manifest) != nil || manifest.ReleaseID != id.String() || manifest.SnapshotID != snapshot.String() || manifest.SchemaID != RenderBundleManifestSchemaID || manifest.ManifestVersion != RenderBundleManifestVersion || len(manifest.Files) == 0 || len(manifest.Files) > 10000 || seen[id.String()] {
 			return artifactport.ErrInvalid
 		}
 		binding, exists := snapshots[snapshot.String()]
@@ -170,40 +180,16 @@ func (source PortableReferenceSource) ExportArtifactsTx(ctx context.Context, tx 
 				return artifactport.ErrInvalid
 			}
 			previous = f.Path
-			var kind, digest, role, media string
-			var data []byte
-			var object *string
+			var digest, role, media string
 			var size int64
-			err := tx.QueryRow(ctx, `SELECT storage_kind,inline_bytes,object_ref,file_sha256,size_bytes,role,media_type FROM reporting_render_bundle_files WHERE release_id=$1 AND bundle_path=$2`, descriptor.ReleaseID, f.Path).Scan(&kind, &data, &object, &digest, &size, &role, &media)
+			err := tx.QueryRow(ctx, `SELECT file_sha256,size_bytes,role,media_type FROM reporting_render_bundle_files WHERE release_id=$1 AND bundle_path=$2`, descriptor.ReleaseID, f.Path).Scan(&digest, &size, &role, &media)
 			if err != nil {
 				return err
 			}
 			if digest != f.SHA256 || size != f.SizeBytes || role != f.Role || media != f.MediaType {
 				return artifactport.ErrInvalid
 			}
-			var reader io.ReadCloser
-			switch kind {
-			case renderBundleStorageInline:
-				if object != nil || int64(len(data)) != size {
-					return artifactport.ErrInvalid
-				}
-				reader = io.NopCloser(bytes.NewReader(data))
-			case "object_store":
-				if source.Outputs == nil || object == nil || data != nil {
-					return artifactport.ErrInvalid
-				}
-				var info objectstore.ObjectInfo
-				reader, info, err = source.Outputs.Get(ctx, objectstore.GetObjectRequest{Key: *object, Purpose: objectstore.PurposeProductRead})
-				if err != nil {
-					return err
-				}
-				if info.Size != size {
-					_ = reader.Close()
-					return artifactport.ErrInvalid
-				}
-			default:
-				return artifactport.ErrInvalid
-			}
+			reader := openReleaseFile(ctx, tx, id, f)
 			h := sha256.New()
 			var evidence bytes.Buffer
 			stream := io.TeeReader(io.LimitReader(reader, size+1), h)
@@ -258,4 +244,57 @@ func (source PortableReferenceSource) ExportArtifactsTx(ctx context.Context, tx 
 		return err
 	}
 	return write(ctx, portableArtifactCatalogPath, int64(len(data)), bytes.NewReader(data))
+}
+
+// exportSupersededReleaseTx exports a release recorded before the
+// REQ-RPT-039b step with the bytes it recorded, checked only against the
+// digests it recorded: the manifest under its recorded schema domain, and
+// each stored file's size and SHA-256. The stored file records, not the
+// superseded manifest, name the files.
+func exportSupersededReleaseTx(ctx context.Context, tx pgx.Tx, id, snapshot uuid.UUID, digest string, raw []byte, write artifactport.WriteFile) (portableRelease, error) {
+	data, err := canonicalReportingBytes(raw)
+	if err != nil || reportingObjectDigest(supersededBundleManifestDomain, data) != digest {
+		return portableRelease{}, artifactport.ErrInvalid
+	}
+	var primaryPath, primaryMedia string
+	if err := tx.QueryRow(ctx, `SELECT primary_bundle_path,primary_media_type FROM reporting_render_bundles WHERE release_id=$1`, id).Scan(&primaryPath, &primaryMedia); err != nil {
+		return portableRelease{}, err
+	}
+	files, err := supersededReleaseFilesTx(ctx, tx, id)
+	if err != nil {
+		return portableRelease{}, err
+	}
+	if len(files) == 0 || len(files) > 10000 {
+		return portableRelease{}, artifactport.ErrInvalid
+	}
+	descriptor := portableRelease{ReleaseID: id.String(), SnapshotID: snapshot.String(), ManifestPath: portableManifestPath(id.String()), ManifestSHA256: digest}
+	primary := false
+	for _, f := range files {
+		if !portableMemberPath(f.Path) || f.SizeBytes < 0 || !portableDigestPattern.MatchString(f.SHA256) {
+			return portableRelease{}, artifactport.ErrInvalid
+		}
+		reader := openReleaseFile(ctx, tx, id, f)
+		h := sha256.New()
+		err := write(ctx, portableReleasePath(descriptor.ReleaseID, f.Path), f.SizeBytes, io.TeeReader(io.LimitReader(reader, f.SizeBytes+1), h))
+		closeErr := reader.Close()
+		if err != nil {
+			return portableRelease{}, err
+		}
+		if closeErr != nil {
+			return portableRelease{}, closeErr
+		}
+		if hex.EncodeToString(h.Sum(nil)) != f.SHA256 {
+			return portableRelease{}, artifactport.ErrInvalid
+		}
+		if f.Path == primaryPath && f.MediaType == primaryMedia {
+			primary = true
+		}
+	}
+	if !primary {
+		return portableRelease{}, artifactport.ErrInvalid
+	}
+	if err := write(ctx, descriptor.ManifestPath, int64(len(data)), bytes.NewReader(data)); err != nil {
+		return portableRelease{}, err
+	}
+	return descriptor, nil
 }

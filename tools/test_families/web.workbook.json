@@ -2576,6 +2576,7 @@
           "WorkbookGridControls leaves native filter control keys alone and contains the complete range Tab order after pointer focus",
           "WorkbookGridControls names range operands associates contradictions and completes correction before reopening",
           "WorkbookGridControls offers ordered enum choices without implicit admission and preserves null and set shapes",
+          "WorkbookGridControls offers the text predicate but not the record-ID predicate as a filter field",
           "WorkbookGridControls opens a focused filter chip for editing instead of removing it",
           "WorkbookGridControls parses filter controls exactly and restores focus on Escape",
           "WorkbookGridControls reopens boolean sets and null with typed explicit choices",

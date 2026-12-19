@@ -69,9 +69,18 @@ type sqlAnalyzer struct {
 
 var sqlPreparedName = regexp.MustCompile(`^[A-Za-z_][A-Za-z_0-9]*$`)
 
-var sqlStart = regexp.MustCompile(`(?is)^\s*(?:/\*|--|(?:select|with|insert|update|delete|from|join|left\s+join|right\s+join|cross\s+join|lock\s+table|truncate|table)\b)`)
-var sqlAnywhere = regexp.MustCompile(`(?is)\b(?:select|with|insert\s+into|update\s+\w+\s+set|delete\s+from|for\s+(?:update|share|no\s+key\s+update|key\s+share))\b`)
+var sqlStart = regexp.MustCompile(`(?is)^\s*(?:/\*|--|(?:declare|fetch|select|with|insert|update|delete|from|join|left\s+join|right\s+join|cross\s+join|lock\s+table|truncate|table)\b)`)
+var sqlAnywhere = regexp.MustCompile(`(?is)\b(?:declare|fetch|select|with|insert\s+into|update|delete\s+from|for\s+(?:update|share|no\s+key\s+update|key\s+share))\b`)
 var sqlNested = regexp.MustCompile(`(?is)\(\s*(?:select|with|table|values)\b`)
+
+// This is a discovery filter only. An unknown operand may supply the
+// separator before UPDATE, its target, or the SET clause. Preserve literal
+// context for the shared classifier, including in invalid format strings.
+var sqlAfterFormat = regexp.MustCompile(`(?i)%[^%\s]*?update\b`)
+
+func embeddedSQLCandidate(text string) bool {
+	return sqlAnywhere.MatchString(text) || sqlAfterFormat.MatchString(text)
+}
 
 func unknownSQL(reason string) []sqlValue { return []sqlValue{{"%s", []string{reason}}} }
 func copySQLEnv(env sqlEnv) sqlEnv {
@@ -513,12 +522,19 @@ func (a *sqlAnalyzer) formatted(args []ast.Expr) []sqlValue {
 	// Unsupported formatting must remain visible even when a SQL-producing
 	// declaration has no execution call in the inspected package.
 	failure := func(reason string) []sqlValue {
+		// Keep each candidate's literal context for the shared standalone
+		// classifier. A synthetic SELECT loses the distinction between
+		// diagnostic prose and an unresolved cursor command.
+		var candidates []sqlValue
 		for _, format := range formats {
-			if sqlStart.MatchString(format.text) || sqlAnywhere.MatchString(format.text) || sqlNested.MatchString(format.text) {
-				return []sqlValue{{"SELECT %s", []string{reason}}}
+			if sqlStart.MatchString(format.text) || embeddedSQLCandidate(format.text) || sqlNested.MatchString(format.text) {
+				candidates = append(candidates, sqlValue{format.text, []string{reason}})
 			}
 		}
-		return unknownSQL(reason)
+		if len(candidates) == 0 {
+			return unknownSQL(reason)
+		}
+		return candidates
 	}
 	out := []sqlValue{}
 	for _, format := range formats {
@@ -571,9 +587,9 @@ func (a *sqlAnalyzer) emit(values []sqlValue, sink bool) {
 		if !sqlStart.MatchString(text) {
 			if sqlNested.MatchString(text) {
 				text = "SELECT " + text
-			} else if len(value.unknown) > 0 && (sink || sqlAnywhere.MatchString(text)) {
+			} else if sink && len(value.unknown) > 0 {
 				text = ""
-			} else if !sink {
+			} else if !sink && (len(value.unknown) == 0 || !embeddedSQLCandidate(text)) {
 				continue
 			}
 		}

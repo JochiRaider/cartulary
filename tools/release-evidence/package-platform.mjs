@@ -59,7 +59,7 @@ export function rendererProbe(work, artifacts, project, image, host, lsm) {
     assert.equal(state.ExitCode,0);assert.equal(state.OOMKilled,false);
     assert.equal(result.schema_id,"cartulary.packaged_renderer_qualification.v1");assert.equal(result.status,"pass");
     assert.equal(result.outer_policy_verified,true);
-    assert.deepEqual(result.operations.map(item=>item.operation),["mermaid_svg","slidev_pdf"]);
+    assert.deepEqual(result.operations.map(item=>item.operation),["mermaid_svg","slidev_pdf","deck_pdf"]);
     for(const item of result.operations) {assert.equal(item.fresh_attempts,2);assert.equal(item.native_loopback_observed,true);assert.equal(item.cleanup_verified,true);}
   } catch(error) {primary=error;throw error;}
   finally {
@@ -118,6 +118,9 @@ async function main() {
    const fixtures=path.join(work,"render-fixtures");mkdirSync(fixtures,{mode:0o755});chmodSync(fixtures,0o755);
    const vector=path.join(fixtures,"slidev-source.v2.json");
    copyFileSync("contracts/reporting/fixtures/slidev-source.v2.json",vector);chmodSync(vector,0o444);
+   // A contract deck with a diagram and text, exported as decks are (BR-9.4).
+   const deck=path.join(fixtures,"deck.v2.json");
+   copyFileSync("contracts/report-composition/fixtures/full-map.v2.json",deck);chmodSync(deck,0o444);
    return;
  }
  if(operation!=="observe" && operation!=="replace") throw new Error("unsupported package platform operation");

@@ -822,6 +822,7 @@ type HostGridProjection struct {
 	Criticality       pgtype.Text        `json:"criticality"`
 	ContainmentStatus pgtype.Text        `json:"containment_status"`
 	EditedAt          pgtype.Timestamptz `json:"edited_at"`
+	Fqdn              pgtype.Text        `json:"fqdn"`
 }
 
 type Identity struct {
@@ -1918,95 +1919,49 @@ type ReferencePackVersionPin struct {
 }
 
 type ReportComposition struct {
-	CompositionID             pgtype.UUID        `json:"composition_id"`
-	IncidentID                pgtype.UUID        `json:"incident_id"`
-	CreatedByUserID           pgtype.UUID        `json:"created_by_user_id"`
-	TemplateID                string             `json:"template_id"`
-	TemplateVersion           string             `json:"template_version"`
-	DraftVersion              int64              `json:"draft_version"`
-	AuthoredAgainstSnapshotID pgtype.Text        `json:"authored_against_snapshot_id"`
-	LatestCompositionVersion  pgtype.Int8        `json:"latest_composition_version"`
-	RetiredAt                 pgtype.Timestamptz `json:"retired_at"`
-	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt                 pgtype.Timestamptz `json:"updated_at"`
-	CanonicalDraftBytes       []byte             `json:"canonical_draft_bytes"`
+	CompositionID   pgtype.UUID        `json:"composition_id"`
+	IncidentID      pgtype.UUID        `json:"incident_id"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	DraftVersion    int64              `json:"draft_version"`
+	RetiredAt       pgtype.Timestamptz `json:"retired_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	Title           string             `json:"title"`
+	DocumentBytes   []byte             `json:"document_bytes"`
+	DocumentSha256  string             `json:"document_sha256"`
+	UpdatedByUserID pgtype.UUID        `json:"updated_by_user_id"`
 }
 
-type ReportCompositionPreviewAttempt struct {
-	PreviewAttemptID           pgtype.UUID        `json:"preview_attempt_id"`
-	IncidentID                 pgtype.UUID        `json:"incident_id"`
-	CompositionID              pgtype.UUID        `json:"composition_id"`
-	SourceKind                 string             `json:"source_kind"`
-	DraftVersion               pgtype.Int8        `json:"draft_version"`
-	CompositionVersion         pgtype.Int8        `json:"composition_version"`
-	PreviewSourceSha256        string             `json:"preview_source_sha256"`
-	CompositionSha256          pgtype.Text        `json:"composition_sha256"`
-	SnapshotID                 string             `json:"snapshot_id"`
-	DerivationVersion          string             `json:"derivation_version"`
-	TemplateID                 string             `json:"template_id"`
-	TemplateVersion            string             `json:"template_version"`
-	RedactionProfileID         string             `json:"redaction_profile_id"`
-	RedactionProfileVersion    string             `json:"redaction_profile_version"`
-	RedactionProfileSha256     string             `json:"redaction_profile_sha256"`
-	RenderEnvironmentProfileID string             `json:"render_environment_profile_id"`
-	OutputKind                 string             `json:"output_kind"`
-	OutputOptions              []byte             `json:"output_options"`
-	RecipientPartitionRefs     []byte             `json:"recipient_partition_refs"`
-	GraphProjectionRefs        []byte             `json:"graph_projection_refs"`
-	RenderAttemptID            pgtype.UUID        `json:"render_attempt_id"`
-	CreatedByUserID            pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt                  pgtype.Timestamptz `json:"created_at"`
-	PreviewSourceBytes         []byte             `json:"preview_source_bytes"`
+type ReportCompositionExport struct {
+	ExportID        pgtype.UUID        `json:"export_id"`
+	IncidentID      pgtype.UUID        `json:"incident_id"`
+	CompositionID   pgtype.UUID        `json:"composition_id"`
+	DraftVersion    int64              `json:"draft_version"`
+	Pages           string             `json:"pages"`
+	DocumentBytes   []byte             `json:"document_bytes"`
+	DocumentSha256  string             `json:"document_sha256"`
+	PageCount       int32              `json:"page_count"`
+	ByteSize        int64              `json:"byte_size"`
+	PdfSha256       string             `json:"pdf_sha256"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
 }
 
-type ReportCompositionReleaseBinding struct {
-	CompositionID      pgtype.UUID        `json:"composition_id"`
-	CompositionVersion int64              `json:"composition_version"`
-	CompositionSha256  string             `json:"composition_sha256"`
-	ReleaseID          pgtype.UUID        `json:"release_id"`
-	ReleaseScope       string             `json:"release_scope"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+type ReportCompositionExportChunk struct {
+	ExportID     pgtype.UUID `json:"export_id"`
+	ChunkOrdinal int64       `json:"chunk_ordinal"`
+	Content      []byte      `json:"content"`
 }
 
-type ReportCompositionVersion struct {
-	CompositionID             pgtype.UUID        `json:"composition_id"`
-	CompositionVersion        int64              `json:"composition_version"`
-	CompositionSha256         string             `json:"composition_sha256"`
-	CreatedByUserID           pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
-	CanonicalCompositionBytes []byte             `json:"canonical_composition_bytes"`
-}
-
-type ReportingCompositionPreviewOutput struct {
-	PreviewAttemptID        pgtype.UUID        `json:"preview_attempt_id"`
-	RenderAttemptID         pgtype.UUID        `json:"render_attempt_id"`
-	ReleaseScope            string             `json:"release_scope"`
-	OutputKind              string             `json:"output_kind"`
-	OutputMediaType         string             `json:"output_media_type"`
-	OutputSha256            string             `json:"output_sha256"`
-	RedactionProfileID      string             `json:"redaction_profile_id"`
-	RedactionProfileVersion string             `json:"redaction_profile_version"`
-	RedactionProfileSha256  string             `json:"redaction_profile_sha256"`
-	RedactionManifestSha256 string             `json:"redaction_manifest_sha256"`
-	RedactionManifestJson   []byte             `json:"redaction_manifest_json"`
-	BundleManifestSha256    string             `json:"bundle_manifest_sha256"`
-	BundleManifestJson      []byte             `json:"bundle_manifest_json"`
-	PrimaryBundlePath       string             `json:"primary_bundle_path"`
-	PrimaryMediaType        string             `json:"primary_media_type"`
-	CreatedAt               pgtype.Timestamptz `json:"created_at"`
-}
-
-type ReportingCompositionPreviewOutputFile struct {
-	PreviewAttemptID pgtype.UUID        `json:"preview_attempt_id"`
-	BundlePath       string             `json:"bundle_path"`
-	Role             string             `json:"role"`
-	MediaType        string             `json:"media_type"`
-	FileSha256       string             `json:"file_sha256"`
-	SizeBytes        int64              `json:"size_bytes"`
-	StorageKind      string             `json:"storage_kind"`
-	ObjectRef        pgtype.Text        `json:"object_ref"`
-	InlineBytes      []byte             `json:"inline_bytes"`
-	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+type ReportCompositionExportJob struct {
+	JobID          pgtype.UUID `json:"job_id"`
+	IncidentID     pgtype.UUID `json:"incident_id"`
+	CompositionID  pgtype.UUID `json:"composition_id"`
+	ExportID       pgtype.UUID `json:"export_id"`
+	DraftVersion   int64       `json:"draft_version"`
+	Pages          string      `json:"pages"`
+	DocumentBytes  []byte      `json:"document_bytes"`
+	DocumentSha256 string      `json:"document_sha256"`
 }
 
 type ReportingImportedArtifactChunk struct {
@@ -2042,13 +1997,6 @@ type ReportingJobPayload struct {
 	RenderPreparationSha256        pgtype.Text        `json:"render_preparation_sha256"`
 }
 
-type ReportingPreviewRevealMap struct {
-	PreviewAttemptID pgtype.UUID        `json:"preview_attempt_id"`
-	RevealMapSha256  string             `json:"reveal_map_sha256"`
-	CanonicalBytes   []byte             `json:"canonical_bytes"`
-	CreatedAt        pgtype.Timestamptz `json:"created_at"`
-}
-
 type ReportingRelease struct {
 	ReleaseID                    pgtype.UUID        `json:"release_id"`
 	IncidentID                   pgtype.UUID        `json:"incident_id"`
@@ -2082,9 +2030,6 @@ type ReportingRelease struct {
 	RecipientPartitionRefs       []byte             `json:"recipient_partition_refs"`
 	OutputOptions                []byte             `json:"output_options"`
 	GraphProjectionRefs          []byte             `json:"graph_projection_refs"`
-	CompositionID                pgtype.UUID        `json:"composition_id"`
-	CompositionVersion           pgtype.Text        `json:"composition_version"`
-	CompositionSha256            pgtype.Text        `json:"composition_sha256"`
 	RenderAdmittedAt             pgtype.Timestamptz `json:"render_admitted_at"`
 }
 
@@ -2118,16 +2063,20 @@ type ReportingRenderBundle struct {
 }
 
 type ReportingRenderBundleFile struct {
-	ReleaseID   pgtype.UUID        `json:"release_id"`
-	BundlePath  string             `json:"bundle_path"`
-	Role        string             `json:"role"`
-	MediaType   string             `json:"media_type"`
-	FileSha256  string             `json:"file_sha256"`
-	SizeBytes   int64              `json:"size_bytes"`
-	StorageKind string             `json:"storage_kind"`
-	ObjectRef   pgtype.Text        `json:"object_ref"`
-	InlineBytes []byte             `json:"inline_bytes"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ReleaseID  pgtype.UUID        `json:"release_id"`
+	BundlePath string             `json:"bundle_path"`
+	Role       string             `json:"role"`
+	MediaType  string             `json:"media_type"`
+	FileSha256 string             `json:"file_sha256"`
+	SizeBytes  int64              `json:"size_bytes"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
+type ReportingRenderBundleFileChunk struct {
+	ReleaseID    pgtype.UUID `json:"release_id"`
+	BundlePath   string      `json:"bundle_path"`
+	ChunkOrdinal int64       `json:"chunk_ordinal"`
+	Content      []byte      `json:"content"`
 }
 
 type ReportingRenderFailureRecord struct {

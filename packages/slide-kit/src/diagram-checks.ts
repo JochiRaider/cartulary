@@ -1,0 +1,275 @@
+// Diagram checks of Report Composition §9.1 that run before Mermaid draws:
+// the allowed types (REQ-RC-110) and the refused constructs of Table 9-A.
+// Text checks read the diagram text; model checks read what Mermaid parsed,
+// before anything is drawn, because Mermaid fetches image and icon addresses
+// while drawing (tracker §3.3).
+
+export const diagramReasons = [
+  "diagram_unparsable",
+  "diagram_layout_failed",
+  "diagram_type_unsupported",
+  "diagram_construct_refused",
+  "diagram_conversion_refused",
+] as const;
+export type DiagramReason = (typeof diagramReasons)[number];
+
+// Construct names carried with diagram_construct_refused.
+export const diagramConstructs = [
+  "directive",
+  "front_matter",
+  "click",
+  "href",
+  "call",
+  "link",
+  "links",
+  "img",
+  "icon",
+  "url",
+  "excludes",
+  "flowchart_boxes",
+  "flowchart_arrows",
+  "sequence_participants",
+  "sequence_messages",
+  "gantt_tasks",
+  "timeline_events",
+  "state_states",
+] as const;
+export type DiagramConstruct = (typeof diagramConstructs)[number];
+
+export interface DiagramFault {
+  readonly reason: DiagramReason;
+  readonly construct: DiagramConstruct | null;
+}
+
+export type DiagramType =
+  | "flowchart"
+  | "sequence"
+  | "gantt"
+  | "timeline"
+  | "state";
+
+// Mermaid's detector names for the allowed types. flowchart-elk is another
+// layout engine, not the flowchart type of REQ-RC-110.
+const detectedTypes: Readonly<Record<string, DiagramType>> = {
+  flowchart: "flowchart",
+  "flowchart-v2": "flowchart",
+  sequence: "sequence",
+  gantt: "gantt",
+  timeline: "timeline",
+  stateDiagram: "state",
+  state: "state",
+};
+
+export function allowedDiagramType(detected: string): DiagramType | null {
+  return Object.hasOwn(detectedTypes, detected)
+    ? (detectedTypes[detected] ?? null)
+    : null;
+}
+
+const refused = (construct: DiagramConstruct): DiagramFault => ({
+  reason: "diagram_construct_refused",
+  construct,
+});
+
+// Directives and front matter come first: they could change the security
+// settings Mermaid uses to detect and parse the rest.
+export function checkDiagramPreamble(text: string): DiagramFault | null {
+  if (text.includes("%%{")) return refused("directive");
+  const first = text.split("\n").find((line) => line.trim() !== "");
+  if (first !== undefined && /^\s*-{3,}\s*$/.test(first))
+    return refused("front_matter");
+  return null;
+}
+
+// Statement keywords of Table 9-A, by type. Each lexer's own case rule
+// applies: the flowchart lexer is case-sensitive, the others are not.
+interface KeywordRules {
+  readonly caseSensitive: boolean;
+  readonly semicolonSeparates: boolean;
+  readonly links: readonly ("click" | "href" | "call" | "link" | "links")[];
+  readonly styles: readonly string[];
+  // Statements refused for what Mermaid does with them. A Gantt chart's
+  // excludes makes Mermaid walk every day of each task while it reads the
+  // chart, with no bound on a task's length.
+  readonly refusedStatements: readonly "excludes"[];
+}
+
+const keywordRules: Readonly<Record<DiagramType, KeywordRules>> = {
+  flowchart: {
+    caseSensitive: true,
+    semicolonSeparates: true,
+    links: ["click", "href", "call"],
+    styles: ["classDef", "style", "linkStyle"],
+    refusedStatements: [],
+  },
+  sequence: {
+    caseSensitive: false,
+    semicolonSeparates: true,
+    links: ["link", "links"],
+    styles: [],
+    refusedStatements: [],
+  },
+  gantt: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: ["click", "href", "call"],
+    styles: [],
+    refusedStatements: ["excludes"],
+  },
+  timeline: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: [],
+    refusedStatements: [],
+  },
+  state: {
+    caseSensitive: false,
+    semicolonSeparates: true,
+    links: ["click", "href", "call"],
+    styles: ["classDef", "style"],
+    refusedStatements: [],
+  },
+};
+
+function statements(text: string, semicolonSeparates: boolean): string[] {
+  return text
+    .split("\n")
+    .filter((line) => !/^\s*%%/.test(line))
+    .flatMap((line) => (semicolonSeparates ? line.split(";") : [line]))
+    .map((statement) => statement.trim())
+    .filter((statement) => statement !== "");
+}
+
+export function checkDiagramKeywords(
+  text: string,
+  type: DiagramType,
+): DiagramFault | null {
+  const rules = keywordRules[type];
+  const flags = rules.caseSensitive ? "u" : "iu";
+  for (const statement of statements(text, rules.semicolonSeparates)) {
+    for (const keyword of rules.links) {
+      if (!new RegExp(`^${keyword}(?![A-Za-z0-9_-])`, flags).test(statement))
+        continue;
+      // A click statement names its target kind; report what it opens.
+      if (keyword === "click") {
+        if (new RegExp("\\shref(?![A-Za-z0-9_-])", flags).test(statement))
+          return refused("href");
+        if (new RegExp("\\scall(?![A-Za-z0-9_-])", flags).test(statement))
+          return refused("call");
+      }
+      return refused(keyword);
+    }
+    for (const keyword of rules.styles) {
+      if (
+        new RegExp(`^${keyword}(?![A-Za-z0-9_-])`, "iu").test(statement) &&
+        /url\(/i.test(statement)
+      )
+        return refused("url");
+    }
+    for (const keyword of rules.refusedStatements)
+      if (new RegExp(`^${keyword}(?![A-Za-z0-9_-])`, flags).test(statement))
+        return refused(keyword);
+  }
+  return null;
+}
+
+// The parts of Mermaid's parsed models the model checks read.
+interface FlowModel {
+  getVertices(): Map<string, { img?: unknown; icon?: unknown }>;
+  getEdges(): readonly unknown[];
+}
+interface SequenceModel {
+  getActors(): Map<
+    string,
+    { properties?: Record<string, unknown>; links?: Record<string, unknown> }
+  >;
+  getMessages(): readonly { from?: unknown; to?: unknown; type?: unknown }[];
+}
+interface GanttModel {
+  getTasks(): readonly unknown[];
+}
+interface TimelineModel {
+  getTasks(): readonly { events?: readonly unknown[] }[];
+}
+interface StateModel {
+  getData(): { nodes: readonly { shape?: unknown }[] };
+}
+
+// Mermaid's sequence message type for notes.
+const sequenceNote = 2;
+export const diagramSizeLimits = Object.freeze({
+  flowchartBoxes: 80,
+  flowchartArrows: 160,
+  sequenceParticipants: 24,
+  sequenceMessages: 160,
+  ganttTasks: 160,
+  timelineEvents: 160,
+  stateStates: 160,
+});
+
+export function checkDiagramModel(
+  type: DiagramType,
+  model: unknown,
+): DiagramFault | null {
+  const limits = diagramSizeLimits;
+  switch (type) {
+    case "flowchart": {
+      const flow = model as FlowModel;
+      const vertices = [...flow.getVertices().values()];
+      for (const vertex of vertices) {
+        if (vertex.img) return refused("img");
+        if (vertex.icon) return refused("icon");
+      }
+      if (vertices.length > limits.flowchartBoxes)
+        return refused("flowchart_boxes");
+      if (flow.getEdges().length > limits.flowchartArrows)
+        return refused("flowchart_arrows");
+      return null;
+    }
+    case "sequence": {
+      const sequence = model as SequenceModel;
+      const actors = [...sequence.getActors().values()];
+      // A details statement can add links and properties without the
+      // link, links or properties keyword.
+      for (const actor of actors) {
+        if (actor.links && Object.keys(actor.links).length > 0)
+          return refused("links");
+        if (actor.properties && Object.hasOwn(actor.properties, "icon"))
+          return refused("icon");
+      }
+      if (actors.length > limits.sequenceParticipants)
+        return refused("sequence_participants");
+      const messages = sequence
+        .getMessages()
+        .filter(
+          (message) =>
+            message.from !== undefined &&
+            message.to !== undefined &&
+            message.type !== sequenceNote,
+        );
+      if (messages.length > limits.sequenceMessages)
+        return refused("sequence_messages");
+      return null;
+    }
+    case "gantt":
+      return (model as GanttModel).getTasks().length > limits.ganttTasks
+        ? refused("gantt_tasks")
+        : null;
+    case "timeline": {
+      // A period and each of its events count.
+      const count = (model as TimelineModel)
+        .getTasks()
+        .reduce((sum, period) => sum + 1 + (period.events?.length ?? 0), 0);
+      return count > limits.timelineEvents ? refused("timeline_events") : null;
+    }
+    case "state": {
+      const count = (model as StateModel)
+        .getData()
+        .nodes.filter(
+          (node) => node.shape !== "note" && node.shape !== "noteGroup",
+        ).length;
+      return count > limits.stateStates ? refused("state_states") : null;
+    }
+  }
+}

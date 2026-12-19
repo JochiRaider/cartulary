@@ -132,20 +132,20 @@ func ArtifactPlans() []Surface {
 	return []Surface{
 		artifactSurface(artifactFindingsViewSchemaID, "finding", []Field{
 			{Key: "finding.statement", Expr: sqlshape.Literal("p.finding_statement"), Kind: FieldKindText},
-			{Key: "finding.kind", Expr: sqlshape.Literal("p.finding_kind"), SortExpr: enumSortExpr(sqlshape.Literal("p.finding_kind"), "finding", "hypothesis"), Kind: FieldKindText},
-			{Key: "finding.state", Expr: sqlshape.Literal("p.finding_state"), SortExpr: enumSortExpr(sqlshape.Literal("p.finding_state"), "open", "closed"), Kind: FieldKindText},
+			{Key: "finding.kind", Expr: sqlshape.Literal("p.finding_kind"), Kind: FieldKindText},
+			{Key: "finding.state", Expr: sqlshape.Literal("p.finding_state"), Kind: FieldKindText},
 			{Key: "finding.owner_user_id", Expr: sqlshape.Literal("p.finding_owner_user_id"), Kind: FieldKindText},
 			{Key: "finding.confidence_score", Expr: sqlshape.Literal("p.finding_confidence_score"), Kind: FieldKindNumber},
 			{Key: "finding.closed_at", Expr: sqlshape.Literal("p.finding_closed_at"), Kind: FieldKindTimestamp},
 			{Key: "finding.updated_at", Expr: sqlshape.Literal("p.finding_updated_at"), Kind: FieldKindTimestamp},
 			{Key: "finding.supporting_refs", Expr: recordRefCollectionExprFor("finding.supporting_refs", "supported_by"), Kind: FieldKindCollection},
 			{Key: "finding.contradictory_refs", Expr: recordRefCollectionExprFor("finding.contradictory_refs", "references_record"), Kind: FieldKindCollection},
-			{Key: "finding.confidence_band", Expr: sqlshape.Literal("p.finding_confidence_band"), SortExpr: enumSortExpr(sqlshape.Literal("p.finding_confidence_band"), "unset", "low", "medium", "high"), Kind: FieldKindText},
+			{Key: "finding.confidence_band", Expr: sqlshape.Literal("p.finding_confidence_band"), Kind: FieldKindText},
 		}),
 		artifactSurface(artifactForensicKeywordsViewSchemaID, "forensic_keyword", []Field{
 			{Key: "forensic_keyword.pattern", Expr: sqlshape.Literal("p.forensic_keyword_pattern"), Kind: FieldKindText},
 			{Key: "forensic_keyword.reason", Expr: sqlshape.Literal("p.forensic_keyword_reason"), Kind: FieldKindText},
-			{Key: "forensic_keyword.match_mode", Expr: sqlshape.Literal("p.forensic_keyword_match_mode"), SortExpr: enumSortExpr(sqlshape.Literal("p.forensic_keyword_match_mode"), "literal", "regex"), Kind: FieldKindText},
+			{Key: "forensic_keyword.match_mode", Expr: sqlshape.Literal("p.forensic_keyword_match_mode"), Kind: FieldKindText},
 			{Key: "forensic_keyword.case_sensitive", Expr: sqlshape.Literal("p.forensic_keyword_case_sensitive"), Kind: FieldKindBool},
 			{Key: "forensic_keyword.created_at", Expr: sqlshape.Literal("p.forensic_keyword_created_at"), Kind: FieldKindTimestamp},
 			{Key: "forensic_keyword.keyword_id", Expr: sqlshape.Literal("p.forensic_keyword_keyword_id"), Kind: FieldKindText},
@@ -197,7 +197,7 @@ func ArtifactPlans() []Surface {
 			{Key: "handoff.acknowledged_at", Expr: sqlshape.Literal("p.acknowledged_at"), Kind: FieldKindTimestamp},
 			{Key: "handoff.handoff_id", Expr: sqlshape.Literal("p.handoff_id"), Kind: FieldKindText},
 			{Key: "handoff.timestamp_day", Expr: sqlshape.Literal("p.timestamp_day"), Kind: FieldKindDate},
-			{Key: "handoff.ack_state", Expr: sqlshape.Literal("p.ack_state"), SortExpr: enumSortExpr(sqlshape.Literal("p.ack_state"), "pending", "acknowledged"), Kind: FieldKindText},
+			{Key: "handoff.ack_state", Expr: sqlshape.Literal("p.ack_state"), Kind: FieldKindText},
 			{Key: "handoff.updated_at", Expr: sqlshape.Literal("p.updated_at"), Kind: FieldKindTimestamp},
 		}),
 		artifactSurface(artifactStatusReviewViewSchemaID, "status_review", []Field{
@@ -237,22 +237,6 @@ func artifactSurface(viewSchemaID string, artifactType string, fields []Field) S
 		WhereSQL:     sqlshape.Format("p.artifact_type = %s", sqlshape.Quote(artifactType)),
 		Fields:       fields,
 	}
-}
-
-func enumSortExpr(expr sqlshape.Fragment, values ...string) sqlshape.Fragment {
-	var builder sqlshape.Builder
-	builder.Write(sqlshape.Literal("CASE"))
-	builder.Write(expr)
-	for index, value := range values {
-		builder.Write(sqlshape.Literal("WHEN"))
-		builder.Write(sqlshape.Quote(value))
-		builder.Write(sqlshape.Literal("THEN"))
-		builder.Write(sqlshape.Number(index))
-	}
-	builder.Write(sqlshape.Literal("ELSE"))
-	builder.Write(sqlshape.Number(len(values)))
-	builder.Write(sqlshape.Literal("END"))
-	return builder.Fragment()
 }
 
 func recordRefCollectionExpr(fieldKey string) sqlshape.Fragment {

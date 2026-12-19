@@ -179,7 +179,7 @@ retained historical manifest but MUST NOT satisfy a current publication claim.
 Profiles: claim_publication
 Verified by: PC-003
 
-For the current profile, the timed or fixture-sensitive criteria are `AC-003`, `AC-008`, `AC-011`, `AC-016`, `AC-027`, `AC-030`, `AC-033`, `AC-043`, `AC-044`, `AC-045`, `AC-046`, `AC-047`, `AC-132`, and `AC-668`.
+For the current profile, the timed or fixture-sensitive criteria are `AC-003`, `AC-008`, `AC-011`, `AC-016`, `AC-027`, `AC-030`, `AC-033`, `AC-043`, `AC-044`, `AC-045`, `AC-046`, `AC-047`, `AC-132`, `AC-668`, and `AC-693`.
 
 **REQ-05-012**
 Claim-bearing publication MUST use the fixture, geometry, seed, traffic,

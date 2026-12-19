@@ -1,5 +1,6 @@
 import { extensionRouteReadiness } from "../extensions/extensionAvailability";
 import {
+  reportingIncidentReleasesRoute,
   reportingProfileId,
   reportingReleasesRoute,
   reportingRetainedArtifactsRoute,
@@ -20,6 +21,7 @@ function eligible(state: AppSessionSnapshot) {
     [
       reportingSnapshotsRoute,
       reportingReleasesRoute,
+      reportingIncidentReleasesRoute,
       reportingRetainedArtifactsRoute,
     ].every(
       (route) =>
@@ -45,7 +47,11 @@ export function createReportingWorkflow(
     null;
   let disposed = false;
   let apiBase: string | undefined;
-  let client = createReportingClient();
+  const begin = () =>
+    disposed || !options().accepting()
+      ? null
+      : (surface?.beginProtectedRequest?.() ?? null);
+  let client = createReportingClient(apiBase, begin);
   const retire = () => {
     surface = null;
     scope = null;
@@ -73,6 +79,7 @@ export function createReportingWorkflow(
     }
     if (
       !surface ||
+      surface.authoritySuspended ||
       surface.incidentId !== incidentId ||
       state.state !== "authenticated" ||
       state.authenticationTransportPending ||
@@ -88,7 +95,7 @@ export function createReportingWorkflow(
     if (apiBase !== surface.apiBase) {
       controller.retire();
       apiBase = surface.apiBase;
-      client = createReportingClient(apiBase);
+      client = createReportingClient(apiBase, begin);
     }
     const accepted = {
       incidentId,
@@ -100,10 +107,6 @@ export function createReportingWorkflow(
       ...accepted,
       client,
       role: member.role,
-      accessFailure: () => {
-        controller.pause();
-        void surface?.onSessionRoleChange?.();
-      },
       current: () => {
         const now = options().sessionController.getSnapshot();
         return (

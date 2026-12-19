@@ -13,7 +13,10 @@ import { waitForTimelineRecordEvidence } from "../hooks/useTimelineCommittedReco
 import { TimelineCaptureLifecycle } from "../models/TimelineCaptureLifecycle";
 import { projectAcceptedTimelineRow } from "../models/timelineAcceptedProjection";
 import type { TimelineRetainedRecordPort } from "../models/timelineControllerPorts";
-import { inputFocusKey } from "../models/timelineFieldRegistry";
+import {
+  hasCollectionDraft,
+  inputFocusKey,
+} from "../models/timelineFieldRegistry";
 import { buildCreatePayload } from "../models/timelineMutationIntents";
 import { timelinePendingSavesRefsFor } from "../models/timelinePendingSaves";
 import {
@@ -444,8 +447,8 @@ export class WorkbookTimelineMutationOwner {
               field as keyof typeof materialized.values
             ],
         ) ||
-        Object.values(materialized.collectionDrafts).some(
-          (value) => value.trim() !== "",
+        Object.entries(materialized.collectionDrafts).some(([key, value]) =>
+          hasCollectionDraft(key, value),
         )
       );
     });

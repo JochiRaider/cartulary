@@ -713,7 +713,7 @@ SELECT a.record_id, a.incident_id, r.row_version, a.subject_record_id, a.subject
  WHERE a.record_id = $1
 `, recordID)
 			},
-			filter:    prefixFilter("assessment.assessment_state", "conf"),
+			filter:    eqFilter("assessment.assessment_state", "confirmed"),
 			wantField: "assessment.confidence_band",
 			wantValue: "high",
 		},
@@ -727,7 +727,7 @@ VALUES ($1, $2, 'Collect firewall logs', 'open', 'high', '2026-04-24T11:00:00Z')
 `, recordID, incidentID)
 				seedTaskRequestProjection(t, harness, recordID)
 			},
-			filter:    prefixFilter("task.status", "op"),
+			filter:    eqFilter("task.status", "open"),
 			wantField: "task.title",
 			wantValue: "Collect firewall logs",
 		},
@@ -741,7 +741,7 @@ VALUES ($1, $2, 'Contain workstation', 'approved', 'containment', '2026-04-24T12
 `, recordID, incidentID)
 				seedDecisionProjection(t, harness, recordID)
 			},
-			filter:    prefixFilter("decision.status", "app"),
+			filter:    eqFilter("decision.status", "approved"),
 			wantField: "decision.summary",
 			wantValue: "Contain workstation",
 		},
@@ -771,7 +771,7 @@ VALUES ($1, $2, 'Contain workstation', 'approved', 'containment', '2026-04-24T12
 					"comm_log.summary":            "Initial update",
 				}
 			},
-			filter:    prefixFilter("comm_log.comm_type", "brief"),
+			filter:    eqFilter("comm_log.comm_type", "briefing"),
 			sortField: "comm_log.timestamp_day",
 			groupBy:   "comm_log.comm_type",
 			wantField: "comm_log.summary",
@@ -818,7 +818,7 @@ VALUES ($1, $2, 'Contain workstation', 'approved', 'containment', '2026-04-24T12
 					"lesson.summary": "Preserve VPN logs earlier",
 				}
 			},
-			filter:    prefixFilter("lesson.closure_state", "op"),
+			filter:    eqFilter("lesson.closure_state", "open"),
 			sortField: "lesson.timestamp_day",
 			groupBy:   "lesson.closure_state",
 			wantField: "lesson.summary",

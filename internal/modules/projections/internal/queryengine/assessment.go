@@ -32,7 +32,7 @@ LEFT JOIN LATERAL (
 			{Key: "assessment.subject_ref", Expr: sqlshape.Literal("a.subject_ref"), Kind: FieldKindText},
 			{Key: "assessment.subject_type", Expr: sqlshape.Literal("a.subject_type"), Kind: FieldKindText},
 			{Key: "assessment.assessment_state", Expr: sqlshape.Literal("a.assessment_state"), Kind: FieldKindText},
-			{Key: "assessment.confidence_band", Expr: sqlshape.Literal("a.confidence_band"), SortExpr: enumSortExpr(sqlshape.Literal("a.confidence_band"), "unset", "low", "medium", "high"), Kind: FieldKindText},
+			{Key: "assessment.confidence_band", Expr: sqlshape.Literal("a.confidence_band"), Kind: FieldKindText},
 			{Key: "assessment.confidence_score", Expr: sqlshape.Literal("a.confidence_score"), Kind: FieldKindNumber},
 			{Key: "assessment.rationale", Expr: sqlshape.Literal("a.rationale"), Kind: FieldKindText},
 			{Key: "assessment.assessor", Expr: sqlshape.Literal("a.assessor"), Kind: FieldKindText},

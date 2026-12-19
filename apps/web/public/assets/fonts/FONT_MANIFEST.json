@@ -291,6 +291,52 @@
           "bytes": 63344
         }
       ]
+    },
+    {
+      "family": "Liberation",
+      "directory": "liberation",
+      "role": "report-deck",
+      "role_ids": [
+        "report-deck"
+      ],
+      "activation_status": "active_runtime",
+      "activation_owner": "packages/slide-kit/src/fonts.ts",
+      "active_by_default": false,
+      "license": "OFL-1.1",
+      "version_or_ref": "2.1.5 (Ubuntu fonts-liberation 1:2.1.5-3build1)",
+      "source": "https://github.com/liberationfonts/liberation-fonts",
+      "files": [
+        {
+          "path": "liberation/LiberationSans-Regular.ttf",
+          "sha256": "075e71be4c58beda172ecb574a799308f04c3d054c6a5b7434954d3b0f1b28d8",
+          "bytes": 410820
+        },
+        {
+          "path": "liberation/LiberationSans-Bold.ttf",
+          "sha256": "b72c65e551d653b54217ffad0d1454ce0657e4e8d4a28bcc79e0acd2598f4bf3",
+          "bytes": 414568
+        },
+        {
+          "path": "liberation/LiberationSans-Italic.ttf",
+          "sha256": "4ccb79043bd3a6d131b5a53901abb21261b1417f6052b38a9fa9716a4e5a3d81",
+          "bytes": 415920
+        },
+        {
+          "path": "liberation/LiberationSans-BoldItalic.ttf",
+          "sha256": "64263238517af60213cdb469165fc7e9acd0c09c35f4155f924a379f97125a57",
+          "bytes": 409108
+        },
+        {
+          "path": "liberation/LiberationMono-Regular.ttf",
+          "sha256": "d18235f1e874771f4eaec3ddd6ddb4db849d334bdc6930c5c2185d9344834e62",
+          "bytes": 319624
+        },
+        {
+          "path": "liberation/LiberationMono-Bold.ttf",
+          "sha256": "50464e64aaadea741fb9516748aee296d570439406be11d63df22294e77ba867",
+          "bytes": 308068
+        }
+      ]
     }
   ]
 }

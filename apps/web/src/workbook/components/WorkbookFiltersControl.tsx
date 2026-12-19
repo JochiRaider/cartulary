@@ -26,6 +26,7 @@ import {
   type WorkbookGridQueryCommand,
   type WorkbookGridQueryControlProjection,
   type WorkbookRequestedFilterChange,
+  workbookFilterControlFields,
 } from "../models/workbookGridQueryControls";
 import {
   changeFilterDraftOperandKind,
@@ -111,6 +112,7 @@ export function WorkbookFiltersControl({
   const panel = useRef<HTMLDivElement>(null);
   useWorkbookMenuPlacement(isOpen, panel, triggerRef);
   const feedbackId = useId();
+  const fieldKeys = workbookFilterControlFields(contract, draft.fieldKey);
   const isBoolean = isBooleanEqualityFilter(contract, draft.fieldKey, draft.op);
   const enumChoices = enumFilterChoices(contract, draft);
   const enumDisclosure = useEnumLiteralDisclosure(
@@ -269,13 +271,13 @@ export function WorkbookFiltersControl({
               onChange={(event) => {
                 const fieldKey = parseDeclaredFieldKey(
                   event.currentTarget.value,
-                  contract.filterFields,
+                  fieldKeys,
                 );
                 if (fieldKey === null) return;
                 onChangeDraft(filterDraftForField(contract, fieldKey));
               }}
             >
-              {contract.filterFields.map((fieldKey) => (
+              {fieldKeys.map((fieldKey) => (
                 <option key={fieldKey} value={fieldKey}>
                   {contract.fieldMap[fieldKey]?.label ?? fieldKey}
                 </option>

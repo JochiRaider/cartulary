@@ -546,6 +546,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		reporting.ProfileID,
 		"http_route_family",
 		[]string{
+			reporting.IncidentReleasesRouteContributionID,
 			reporting.ReleasesRouteContributionID,
 			reporting.ReportCompositionsRouteContributionID,
 			reporting.RetainedArtifactsRouteContributionID,
@@ -859,6 +860,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	recordChanges := collaborationRuntime.RecordChanges()
 	jobProgressIntents := newCollaborationJobProgressTranslator(collaborationRuntime.JobProgress())
 	extensionResourceChangeIntents := newCollaborationExtensionResourceChangeTranslator(collaborationRuntime.ExtensionResourceChanges())
+	reportCompositionResourceChangeIntents := newCollaborationReportCompositionChangeTranslator(collaborationRuntime.ExtensionResourceChanges())
 	jobOwnerPorts := extensionassembly.JobOwnerTransactionAdapters{}
 	jobRuntime, err := deployment.Runtime(jobProgressIntents, reference_data.JobTerminalEffects{})
 	if err != nil {
@@ -967,6 +969,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	var extensionJobFinalizer *extensionstore.OwnerFinalizer
 	var networkFlowJobFinalizer *extensionstore.OwnerFinalizer
 	var reportingJobFinalizer *extensionstore.OwnerFinalizer
+	var reportCompositionJobFinalizer *extensionstore.OwnerFinalizer
 	if extensionStateStore != nil {
 		// Every owner Job finalizer reports an indeterminate commit through the
 		// one classifier, so a classified cause maps to the same fatal reason on
@@ -988,6 +991,11 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		if err != nil {
 			runtime.Close()
 			return nil, fmt.Errorf("compose Reporting receipt finalizer: %w", err)
+		}
+		reportCompositionJobFinalizer, err = newJobFinalizer(extensionassembly.ReportCompositionReceiptReconciler{})
+		if err != nil {
+			runtime.Close()
+			return nil, fmt.Errorf("compose Report Composition receipt finalizer: %w", err)
 		}
 
 	}
@@ -1237,10 +1245,6 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		runtime.Close()
 		return nil, fmt.Errorf("validate retained reporting releases: %w", err)
 	}
-	if err := reporting.ValidateRetainedPreviews(ctx, jobTransactions, postgresPool, referenceRetention); err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("validate retained Reporting previews: %w", err)
-	}
 
 	if err := reporting.ValidateRetainedSensitiveArtifacts(ctx, postgresPool); err != nil {
 		runtime.Close()
@@ -1272,7 +1276,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		SourceCatalog:           incidentSourceCatalog,
 		BlobPortability:         evidenceBlobPort,
 		ReferencePacks:          incidentReferences,
-		ArtifactReferences:      reporting.PortableReferenceSource{Outputs: typedObjectStore},
+		ArtifactReferences:      reporting.PortableReferenceSource{},
 		Now:                     now,
 		Reconciliation:          incidentportabilityassembly.NewReconciliationObserver(normalizedCfg.Telemetry.Resource.ServiceVersion),
 		MemberReads:             options.ObserveIncidentBundleMemberReads,
@@ -1500,16 +1504,30 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		},
 	}, jobTransactions, jobManager, runtime.jobRunner)
 	reportingRoutes := reporting.RegisterRoutes(reportingRouteOptions)
-	// The composition routes exist only with Snapshot Reporting, whose
-	// preview Jobs they admit; unadmitted, the binding below is skipped.
+	// The deck routes exist only with Snapshot Reporting; unadmitted, the
+	// binding below is skipped.
 	var reportCompositionRoutes httpapi.RouteRegistrar
 	if snapshotReportingRoutesAdmitted {
-		compositionPreviewJobs, err := reporting.NewCompositionPreviewJobPort(runtime.jobRunner, jobTransactions, referenceRetention, templatePacks, reportcomposition.DefaultPreviewJobLimit, reportingRouteOptions.GraphSourceProviders...)
+		exportImages, err := evidence.NewExportImageReader(evidence.ExportImageReaderDependencies{
+			Postgres: postgresHandle, ObjectStore: typedObjectStore,
+			PreviewMax: normalizedCfg.Limits.Previews.MaxPreviewablePayloadBytes,
+		})
 		if err != nil {
 			runtime.Close()
-			return nil, fmt.Errorf("compose Report Composition preview job port: %w", err)
+			return nil, fmt.Errorf("compose deck export image reader: %w", err)
 		}
-		reportCompositionRoutes = reportcomposition.RegisterRoutes(compositionPreviewJobs)
+		// The export Job renders with Reporting's installation under the
+		// same sandbox (REQ-RC-076a), and reads images through Evidence's
+		// read-only image port.
+		reportCompositionRoutes = reportcomposition.RegisterRoutes(reportcomposition.Options{
+			Intents:      reportCompositionResourceChangeIntents,
+			JobAdmission: jobTransactions,
+			JobManager:   jobManager,
+			JobRunner:    runtime.jobRunner,
+			JobFinalizer: extensionassembly.NewReportCompositionExportJobFinalizer(reportCompositionJobFinalizer),
+			Images:       exportImages,
+			Renderer:     reportRenderer.SandboxRuntime(),
+		})
 	}
 	moduleOverrides := maps.Clone(testRuntimeDeps.ModuleOverrides)
 	delete(moduleOverrides, networkflow.KeyRingsOverrideKey)
@@ -1639,7 +1657,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		{id: "reference_pack", contributionIDs: []string{reference_data.PacksRouteContributionID}, registrar: referencePackRoutes},
 		{
 			id:              "snapshot_reporting_resources",
-			contributionIDs: []string{reporting.ReleasesRouteContributionID, reporting.SnapshotsRouteContributionID, reporting.RetainedArtifactsRouteContributionID},
+			contributionIDs: []string{reporting.IncidentReleasesRouteContributionID, reporting.ReleasesRouteContributionID, reporting.SnapshotsRouteContributionID, reporting.RetainedArtifactsRouteContributionID},
 			registrar:       reportingRoutes,
 		},
 		{

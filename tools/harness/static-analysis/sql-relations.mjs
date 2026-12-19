@@ -8,7 +8,10 @@ const reserved = new Set(('select with table insert update delete lock truncate 
 // errors even when the visible prefix already looks like a complete statement.
 export function analyzedSQLStatements(declarations) {
   return declarations.flatMap(declaration => declaration.sql.flatMap(expression => {
-    if (expression.kind === "statement" && expression.text && !isSQLSegment(expression.text)) return [];
+    // The collector also encounters ordinary strings such as Markdown
+    // starting with --. Never filter execution sites or opaque SQL.
+    if (expression.kind === "statement" && expression.text &&
+        !isSQLSegment(expression.text, expression.dynamic)) return [];
     if (expression.unresolved.length) throw new Error(`${declaration.name}:${expression.line}:${expression.column}: unresolved SQL construction: ${expression.unresolved.join(", ")}`);
     if (expression.kind === "closed" || expression.kind === "empty") return [];
     if (expression.kind === "copy") return sqlStatements(`INSERT INTO ${expression.text}`).map(statement=>({...statement,declaration:declaration.name}));
@@ -19,7 +22,6 @@ export function analyzedSQLStatements(declarations) {
       return statements.map(statement=>({...statement,declaration:declaration.name}));
     }
     if (!expression.text) throw new Error(`${declaration.name}: empty SQL expression`);
-    if (expression.kind === "statement" && !isSQLSegment(expression.text)) return [];
     return sqlStatements(expression.text).map(statement=>({...statement,dynamic:statement.dynamic||expression.dynamic,declaration:declaration.name}));
   }));
 }
@@ -32,7 +34,7 @@ function fragmentStatements(text) {
   const words = tokens.filter((token,index)=>token.kind==="word" && tokens[index-1]?.value!==".");
   // Reject operation keywords even when split across separate fragments.
   // Read templates cannot introduce SELECT INTO, COPY or indirect commands.
-  if (words.some(token=>["update","insert","delete","merge","lock","truncate","share","into","copy","create","alter","drop","execute","do","call","grant","revoke","prepare","deallocate","set","reset","vacuum","analyze","refresh","reindex","cluster","comment","discard","listen","notify","unlisten","load"].includes(token.value))) throw new Error("closed query fragments cannot write, lock or execute commands");
+  if (words.some(token=>["update","insert","delete","merge","lock","truncate","share","into","copy","create","alter","drop","execute","do","call","grant","revoke","declare","fetch","prepare","deallocate","set","reset","vacuum","analyze","refresh","reindex","cluster","comment","discard","listen","notify","unlisten","load"].includes(token.value))) throw new Error("closed query fragments cannot write, lock or execute commands");
   if (!words.some(token=>["from","join","table"].includes(token.value))) return [];
   const source = isSQLSegment(text) || (tokens[0]?.kind === "word" && tokens[0].value === "table") ? text : `SELECT ${text}`;
   const statements = sqlStatements(source);
@@ -40,13 +42,63 @@ function fragmentStatements(text) {
   return statements;
 }
 
-function isSQLSegment(text) {
+// Standalone Go strings also include human diagnostics. Consume the longest
+// FETCH prefix (direction, count, separator, name) before deciding whether
+// extra prose rules out a statement. Keep holes and statement separators
+// for strict analysis. Execution sites never pass through this filter.
+function isFetchCandidate(tokens, dynamic) {
+  if (tokens.some(token => token.value === ";")) return true;
+  let at = 1;
+  const word = (...values) => tokens[at]?.kind === "word" && values.includes(tokens[at].value);
+  if (!tokens[at]) return dynamic;
+  if (word("first", "last", "next", "prior", "all")) at++;
+  else {
+    const travel = word("forward", "backward");
+    if (travel || word("absolute", "relative")) at++;
+    if (travel && word("all")) at++;
+    else {
+      if (["+", "-"].includes(tokens[at]?.value)) at++;
+      if (tokens[at]?.kind === "number") at++;
+    }
+  }
+  if (word("from", "in")) at++;
+  // A dynamic suffix may supply the cursor name or part of the command.
+  if (!["word", "identifier"].includes(tokens[at]?.kind)) return true;
+  const after = tokens[at + 1];
+  return !after || (after.kind !== "word" && after.value !== ":");
+}
+
+function isSQLSegment(text, dynamic = false) {
   // Recognize statement shapes with the same comment/identifier lexer used by
   // relation classification. Formatting between SQL keywords cannot hide access.
-  if (!/^\s*(?:--|\/\*|(?:with|select|merge|table|insert|update|delete|from|join|left|right|cross|lock|truncate)\b)/iu.test(text)) return false;
+  if (!/^\s*(?:--|\/\*|(?:with|select|merge|table|insert|update|delete|from|join|left|right|cross|lock|truncate|declare|fetch)\b)/iu.test(text)) {
+    if (!dynamic) return false;
+    // Only a fixed prose prefix can disambiguate an embedded FETCH.
+    // Holes before the keyword, SQL clauses and separators stay opaque.
+    const tokens = tokenize(text);
+    const cursor = tokens.findIndex(token => token.kind === "word" && token.value === "fetch");
+    if (cursor < 1 || tokens.slice(0, cursor).some(token =>
+      token.kind !== "word" || reserved.has(token.value) || token.value === "declare")) return true;
+    return isFetchCandidate(tokens.slice(cursor), true);
+  }
   const tokens = tokenize(text, true);
   const is = (index, word) => tokens[index]?.kind === "word" && tokens[index].value === word;
-  if (is(0, "update")) return tokens.some((token) => token.kind === "word" && token.value === "set");
+  if (is(0, "declare")) return dynamic || tokens.some(token => token.kind === "word" && token.value === "cursor");
+  if (is(0, "fetch")) return isFetchCandidate(tokens, dynamic);
+  // An unresolved format can supply the rest of a statement. Require
+  // literal evidence of prose before discarding a dynamic command.
+  if (dynamic && tokens[0]?.kind === "word" && tokens[1]?.value === "%") return true;
+  if (is(0, "update")) {
+    // SET can be supplied by any unresolved operand after the target,
+    // including after ONLY, qualification or an alias. Discard a dynamic
+    // diagnostic only when its fixed words end in a prose delimiter
+    // before any hole. A second statement always requires analysis.
+    if (tokens.some(token => token.kind === "word" && token.value === "set")) return true;
+    if (!dynamic) return false;
+    if (tokens.some(token => token.value === ";")) return true;
+    const boundary = tokens.findIndex(token => token.kind !== "word");
+    return boundary < 2 || tokens[boundary].value !== ":";
+  }
   if (is(0, "insert") || is(0, "merge")) return is(1, "into");
   if (is(0, "delete")) return is(1, "from");
   if (is(0, "lock")) return is(1, "table") && tokens.length > 2;
@@ -143,6 +195,31 @@ function classify(source) {
       if(value(at)===';') {query(start,at,inherited);query(at+1,end,inherited);return;}
     }
     if(value(start)==='(' && pairs.get(start)===end-1) {query(start+1,end-1,inherited);return;}
+    // A forward-only, transaction-local cursor inherits all the underlying
+    // read checks. Never treat its body as opaque session configuration.
+    if (is(start, 'declare')) {
+      if (start !== 0 || !identifier(start + 1) || !is(start + 2, 'no') ||
+          !is(start + 3, 'scroll') || !is(start + 4, 'cursor') || !is(start + 5, 'for') ||
+          !(is(start + 6, 'with') || is(start + 6, 'select'))) {
+        throw new Error('unsupported SQL cursor declaration');
+      }
+      query(start + 6, end, inherited);
+      if (controls.length || accesses.some(access => access.dynamic || access.operation !== 'read')) {
+        throw new Error('cursor requires a static read');
+      }
+      return;
+    }
+    // Fetches have no table references of their own. Require an exact
+    // package and declaration grant for both the count and the cursor.
+    if (is(start, 'fetch')) {
+      if (start !== 0 || end !== start + 5 || !is(start + 1, 'forward') ||
+          tokens[start + 2]?.kind !== 'number' || !/^[1-9][0-9]*$/u.test(value(start + 2)) ||
+          !is(start + 3, 'from') || tokens[start + 4]?.kind !== 'word') {
+        throw new Error('unsupported SQL cursor fetch');
+      }
+      controls.push(tokens.slice(start, end).map(token => token.value).join(' '));
+      return;
+    }
     const ctes = new Set(inherited);
     let i = start;
     if (is(i, 'with')) {

@@ -782,25 +782,25 @@
       "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "table_name": "report_composition_preview_attempts",
+      "table_name": "report_composition_export_chunks",
       "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "logical_ref": "postgres/report_composition_preview_attempts",
+      "logical_ref": "postgres/report_composition_export_chunks",
       "row_count": 0,
       "plaintext_bytes": 0,
       "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "table_name": "report_composition_release_bindings",
+      "table_name": "report_composition_export_jobs",
       "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "logical_ref": "postgres/report_composition_release_bindings",
+      "logical_ref": "postgres/report_composition_export_jobs",
       "row_count": 0,
       "plaintext_bytes": 0,
       "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "table_name": "report_composition_versions",
+      "table_name": "report_composition_exports",
       "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "logical_ref": "postgres/report_composition_versions",
+      "logical_ref": "postgres/report_composition_exports",
       "row_count": 0,
       "plaintext_bytes": 0,
       "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -809,22 +809,6 @@
       "table_name": "report_compositions",
       "codec_id": "cartulary.postgres_snapshot_unit.v1",
       "logical_ref": "postgres/report_compositions",
-      "row_count": 0,
-      "plaintext_bytes": 0,
-      "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "table_name": "reporting_composition_preview_output_files",
-      "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "logical_ref": "postgres/reporting_composition_preview_output_files",
-      "row_count": 0,
-      "plaintext_bytes": 0,
-      "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "table_name": "reporting_composition_preview_outputs",
-      "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "logical_ref": "postgres/reporting_composition_preview_outputs",
       "row_count": 0,
       "plaintext_bytes": 0,
       "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -854,14 +838,6 @@
       "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "table_name": "reporting_preview_reveal_maps",
-      "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "logical_ref": "postgres/reporting_preview_reveal_maps",
-      "row_count": 0,
-      "plaintext_bytes": 0,
-      "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
       "table_name": "reporting_release_approvals",
       "codec_id": "cartulary.postgres_snapshot_unit.v1",
       "logical_ref": "postgres/reporting_release_approvals",
@@ -881,6 +857,14 @@
       "table_name": "reporting_releases",
       "codec_id": "cartulary.postgres_snapshot_unit.v1",
       "logical_ref": "postgres/reporting_releases",
+      "row_count": 0,
+      "plaintext_bytes": 0,
+      "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "table_name": "reporting_render_bundle_file_chunks",
+      "codec_id": "cartulary.postgres_snapshot_unit.v1",
+      "logical_ref": "postgres/reporting_render_bundle_file_chunks",
       "row_count": 0,
       "plaintext_bytes": 0,
       "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

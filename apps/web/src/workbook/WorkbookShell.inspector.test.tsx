@@ -196,6 +196,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
             lifecycle_state: "available",
             has_blob: true,
             upload_state: "available",
+            preview_kind: "text_inline",
             preview_eligibility: { eligible: true, reason_code: null },
           },
         ],

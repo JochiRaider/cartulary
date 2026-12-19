@@ -3,13 +3,11 @@ package reporting
 import (
 	"bytes"
 	"errors"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 // Content hashes establish internal consistency, not fidelity to the frozen
 // source. Recompute deterministic presentation artifacts without a renderer.
-func validateSlidevCandidateBinding(payload renderInput, composition *reportcomposition.RenderSource, retained RedactedExportModel, bundle RenderBundle) error {
+func validateSlidevCandidateBinding(payload renderInput, retained RedactedExportModel, bundle RenderBundle) error {
 	invalid := errors.New("reporting: retained presentation differs from admission")
 	options, err := parseRenderOutputOptions(payload.OutputOptions, payload.OutputKind, payload.ReleaseScope)
 	if err != nil {
@@ -23,7 +21,7 @@ func validateSlidevCandidateBinding(payload renderInput, composition *reportcomp
 	if err != nil || validateFrozenGraphSources(payload.GraphSources, refs) != nil {
 		return invalid
 	}
-	prepared, err := prepareSlidev(payload.TemplateContract, retained, options, composition, limits)
+	prepared, err := prepareSlidev(payload.TemplateContract, retained, options, limits)
 	if err != nil {
 		return invalid
 	}
@@ -35,9 +33,7 @@ func validateSlidevCandidateBinding(payload renderInput, composition *reportcomp
 	rendered := map[string]bool{}
 	if options.RenderedDiagrams && !options.SourceOnly {
 		for _, d := range prepared.Diagrams {
-			if d.Model.LayoutMode == "auto" {
-				rendered["diagrams/"+d.ID+".svg"] = true
-			}
+			rendered["diagrams/"+d.ID+".svg"] = true
 		}
 	}
 	for _, file := range bundle.Files {
@@ -54,17 +50,10 @@ func validateSlidevCandidateBinding(payload renderInput, composition *reportcomp
 				return invalid
 			}
 		case renderBundleRoleRenderedSVG:
-			if want, exists := expected[file.Path]; exists {
-				if want.RenderBundleManifestFile != file.RenderBundleManifestFile || !bytes.Equal(want.Bytes, file.Bytes) {
-					return invalid
-				}
-				delete(expected, file.Path)
-			} else {
-				if !rendered[file.Path] || file.MediaType != "image/svg+xml" || !file.RequiredForRelease {
-					return invalid
-				}
-				delete(rendered, file.Path)
+			if !rendered[file.Path] || file.MediaType != "image/svg+xml" || !file.RequiredForRelease {
+				return invalid
 			}
+			delete(rendered, file.Path)
 		}
 	}
 	wantPDF := 0

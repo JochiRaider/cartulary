@@ -297,6 +297,210 @@
       }
     },
     {
+      "status": "active",
+      "compatibility": {
+        "runner": "playwright",
+        "evidence_class": "measurement",
+        "selector_stage": "measurement",
+        "runtime_profile_id": "default",
+        "resource_profile_id": "browser_measurement_quiet",
+        "fixture_capability": "browser_stack",
+        "service_dependencies": [
+          "object_store",
+          "postgres"
+        ]
+      },
+      "artifact_policy": {
+        "snapshot_key_schema_id": "cartulary.performance_fixture_snapshot_key.v2",
+        "build_schema_id": "cartulary.performance_fixture_snapshot.v3",
+        "lease_schema_id": "cartulary.performance_fixture_snapshot_lease.v3",
+        "runtime_schema_id": "cartulary.performance_fixture_runtime.v2",
+        "observation_schema_id": "cartulary.frontend_measurement_observation.v4",
+        "summary_schema_id": "cartulary.frontend_measurement_summary.v5",
+        "aggregate_schema_id": "cartulary.frontend_measurement_aggregate.v5"
+      },
+      "redaction_policy": {
+        "policy_id": "cartulary.performance_fixture_redaction.v2",
+        "forbidden_fields": [
+          "bucket_name",
+          "cookie",
+          "database_name",
+          "dsn",
+          "email",
+          "password",
+          "runtime_path",
+          "session",
+          "token",
+          "transaction_id",
+          "user_id"
+        ]
+      },
+      "fixture_profile_id": "report_deck_60_snapshot_v1",
+      "fixture_version": "cartulary.perf.report_deck_60.v1",
+      "seed": 20260405,
+      "verification_bindings": [
+        {
+          "verification_id": "module.reportcomposition.verification.typing_measurement",
+          "predicate_id": "perf.report_builder_typing_ack.v1"
+        }
+      ],
+      "source_contract_refs": [
+        {
+          "path": "contracts/performance/ac693.v1.json",
+          "schema_id": "cartulary.performance_report_builder_typing_contract.v1",
+          "contract_id": "cartulary.performance.ac693.v1"
+        }
+      ],
+      "contributions": [
+        {
+          "contribution_id": "auth.foreground_analyst.v1",
+          "owner_id": "module.auth",
+          "version": "auth.foreground_analyst.v1",
+          "dependencies": [],
+          "source_contract_ids": [
+            "cartulary.performance.ac693.v1"
+          ],
+          "expected_receipt_counts": [
+            {
+              "count_id": "accounts",
+              "exact": 1
+            },
+            {
+              "count_id": "sessions",
+              "exact": 0
+            }
+          ]
+        },
+        {
+          "contribution_id": "incidents.report_deck_workspace.v1",
+          "owner_id": "module.incidents",
+          "version": "incidents.report_deck_workspace.v1",
+          "dependencies": [
+            "auth.foreground_analyst.v1"
+          ],
+          "source_contract_ids": [
+            "cartulary.performance.ac693.v1"
+          ],
+          "expected_receipt_counts": [
+            {
+              "count_id": "incidents",
+              "exact": 1
+            },
+            {
+              "count_id": "memberships",
+              "exact": 1
+            },
+            {
+              "count_id": "workspaces",
+              "exact": 1
+            }
+          ]
+        },
+        {
+          "contribution_id": "reportcomposition.deck_60.v1",
+          "owner_id": "module.reportcomposition",
+          "version": "reportcomposition.deck_60.v1",
+          "dependencies": [
+            "incidents.report_deck_workspace.v1"
+          ],
+          "source_contract_ids": [
+            "cartulary.performance.ac693.v1"
+          ],
+          "expected_receipt_counts": [
+            {
+              "count_id": "decks",
+              "exact": 1
+            },
+            {
+              "count_id": "slides",
+              "exact": 60
+            }
+          ]
+        },
+        {
+          "contribution_id": "collaboration.fixture_publications.v1",
+          "owner_id": "module.collaboration",
+          "version": "collaboration.fixture_publications.v1",
+          "dependencies": [
+            "reportcomposition.deck_60.v1"
+          ],
+          "source_contract_ids": [
+            "cartulary.performance.ac693.v1"
+          ],
+          "expected_receipt_counts": [
+            {
+              "count_id": "pending_intents",
+              "exact": 0
+            }
+          ]
+        }
+      ],
+      "semantic_expectations": {
+        "counts": [
+          {
+            "expectation_id": "active_sessions",
+            "exact": 0
+          },
+          {
+            "expectation_id": "analyst_accounts",
+            "exact": 1
+          },
+          {
+            "expectation_id": "decks",
+            "exact": 1
+          },
+          {
+            "expectation_id": "pending_publication_intents",
+            "exact": 0
+          },
+          {
+            "expectation_id": "slides",
+            "exact": 60
+          }
+        ],
+        "conditions": [
+          {
+            "expectation_id": "authorization",
+            "required": true
+          },
+          {
+            "expectation_id": "construction_publications_sequenced",
+            "required": true
+          },
+          {
+            "expectation_id": "deck_binding",
+            "required": true
+          },
+          {
+            "expectation_id": "default_view",
+            "required": true
+          },
+          {
+            "expectation_id": "no_active_sessions",
+            "required": true
+          }
+        ]
+      },
+      "runtime_credential_sets": [
+        {
+          "set_id": "foreground_analysts",
+          "credential_kind": "email_password",
+          "account_count": 1
+        }
+      ],
+      "object_population": {
+        "object_count": 0,
+        "total_bytes": 0
+      },
+      "cleanup_policy": {
+        "template_owner": "suite",
+        "clone_owner": "predicate_lease",
+        "bucket_owner": "predicate_lease",
+        "active_cleanup": true,
+        "janitor_fallback": "lease_scoped_bounded"
+      }
+    },
+    {
       "fixture_profile_id": "timeline_large_grid_import_snapshot_v1",
       "status": "active",
       "fixture_version": "cartulary.perf.large_grid.v1",

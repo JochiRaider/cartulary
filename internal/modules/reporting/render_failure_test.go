@@ -17,11 +17,8 @@ func TestReportingFailureDiagnosticsBindAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, preview := range []bool{false, true} {
+	{
 		input := payload.renderInput
-		if preview {
-			input.ExportModel.PreviewAttemptID, input.ExportModel.ReleaseID = input.ExportModel.ReleaseID, nil
-		}
 		failure := RenderFailure{Stage: "release_state", FailureCode: "render_timeout", ReasonCode: "render_timeout", SafeDetails: map[string]any{"stage": "release_state", "timeout_kind": "total", "limit_key": "timeout.total_attempt", "limit": 1}}
 		raw, err := failedRenderSummary(input, failure)
 		if err != nil {

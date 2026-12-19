@@ -77,16 +77,10 @@ func redactionSubjectIndex(model SnapshotContent) (map[string][]TokenizableSubje
 	return index, nil
 }
 
-func assignDisplayTokens(model ExportModel, selected []selectedRedactionField, neutralFamily bool, presentation map[string][]TokenizableSubject) (map[string]redactionDisplayToken, error) {
+func assignDisplayTokens(model ExportModel, selected []selectedRedactionField, neutralFamily bool) (map[string]redactionDisplayToken, error) {
 	subjectIndex, err := redactionSubjectIndex(model.SnapshotContent)
 	if err != nil {
 		return nil, err
-	}
-	for path, subjects := range presentation {
-		if _, exists := subjectIndex[path]; exists {
-			return nil, newRenderValidationError("token_manifest_invalid", "token_subject_not_unique")
-		}
-		subjectIndex[path] = subjects
 	}
 	byPath := map[string]redactionDisplayToken{}
 	bySubject := map[string]redactionDisplayToken{}

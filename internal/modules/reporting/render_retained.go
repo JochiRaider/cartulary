@@ -10,25 +10,11 @@ import (
 )
 
 func releasePayloadFromPrepared(a renderAdmission, input renderInput) (releaseCreateJobPayload, error) {
-	if a.Identity.ReleaseID == nil {
-		return releaseCreateJobPayload{}, errors.New("reporting: release requires release admission")
-	}
 	request, apiErr := decodeRetainedRequest(a.NormalizedRequest, DecodeCreateReleaseRequest)
 	if apiErr != nil {
 		return releaseCreateJobPayload{}, errors.New("reporting: invalid retained release request")
 	}
 	return releaseCreateJobPayload{renderInput: input, ClientTxnID: a.ClientTxnID, NormalizedRequest: bytes.Clone(a.NormalizedRequest), Request: request}, nil
-}
-
-func previewPayloadFromPrepared(a renderAdmission, input renderInput) (compositionPreviewJobPayload, error) {
-	if a.Identity.PreviewAttemptID == nil {
-		return compositionPreviewJobPayload{}, errors.New("reporting: preview requires preview admission")
-	}
-	id, err := uuid.Parse(*a.Identity.PreviewAttemptID)
-	if err != nil {
-		return compositionPreviewJobPayload{}, err
-	}
-	return compositionPreviewJobPayload{renderInput: input, PreviewAttemptID: id, NormalizedRequest: bytes.Clone(a.NormalizedRequest)}, nil
 }
 
 // Recovery derives against retained sources in a consistent read transaction.

@@ -604,6 +604,7 @@ For the current profile, `deployment_admin` authorization is exactly:
 | Create an incident | Not required. Any active authenticated account may create one. |
 | Read or modify incident data | Insufficient by itself; ordinary incident membership and role remain required. |
 | Network Flow Activity routes under `/api/v1/incidents/{incident_id}/network-flow` when the extension is claimed | Not required and insufficient by itself; current incident membership and the Network Flow route-family role matrix are required. |
+| Report Composition routes under `/api/v1/incidents/{incident_id}/report-compositions` when Snapshot and Reporting is claimed | Not required and insufficient by itself; current incident membership and the route-family roles of Report Composition NLSpec 2.0.0 §6 are required (REQ-04-046h). |
 | Manage incident memberships | Insufficient by itself; current incident role `admin` is required. |
 | Read extension-claim discovery | Not required; any authenticated session may read it. |
 | Configure enterprise providers | Not a runtime capability; startup configuration only through `enterprise_authentication.provider_manifest_path`. |
@@ -1120,7 +1121,7 @@ Verified by: AC-532, AC-533
 ### 2.1 Snapshot and Reporting Extension Profile release gate
 
 **REQ-04-031**
-If the implementation claims the Snapshot and Reporting Extension Profile, it MUST provide a narrow artifact-scoped release gate for rendered outputs. This release gate MUST NOT become a generalized workflow engine for routine record editing or arbitrary record approvals.
+If the implementation claims the Snapshot and Reporting Extension Profile, it MUST provide a narrow artifact-scoped release gate for the outputs Reporting renders. A Report Composition deck export is not a release (REQ-04-046h). This release gate MUST NOT become a generalized workflow engine for routine record editing or arbitrary record approvals.
 Profiles: snapshot_reporting
 Verified by: AC-059..AC-060, AC-104..AC-106, AC-268
 
@@ -1138,9 +1139,6 @@ Each release approval record MUST bind, at minimum, to:
 - `release_scope`,
 - `recipient_partition_refs[]`,
 - `graph_projection_refs[]`,
-- `composition_id`,
-- `composition_version`,
-- `composition_sha256`,
 - `render_admitted_at`,
 - `output_sha256`,
 - `redaction_manifest_sha256`.
@@ -1361,15 +1359,14 @@ Profiles: snapshot_reporting, incident_portability
 Verified by: AC-031, AC-057, AC-059..AC-062, AC-091, AC-113..AC-115, AC-164..AC-169
 
 **REQ-04-046a**
-For the Snapshot and Reporting Extension Profile, Core 04 MUST provide the security controls consumed by the Reporting and Report Composition NLSpecs with the following defaults and omission behavior:
+For the Snapshot and Reporting Extension Profile, Core 04 MUST provide the security controls consumed by the Reporting NLSpec with the following defaults and omission behavior; a Report Composition deck export uses only the `Render sandbox` row (REQ-04-046d, REQ-04-046h):
 
 | Control | Default when omitted | Required boundary |
 | --- | --- | --- |
-| `allow_authored_presentation_text` | `false` | External releases reject composition-authored presentation text unless the selected redaction profile explicitly enables it. |
 | Public Party display labels | Not permitted | A Party label is public only when Core source state marks it public-directory eligible and the selected redaction profile explicitly permits public Party labels. |
 | Superseded-record external release | Excluded | A superseded record appears in external release only when both template opt-in and redaction-profile permission are present. |
 | Recipient partition validation | Fail closed | `recipient_partition_refs[]` MUST resolve to snapshot Parties and exactly match the selected redaction profile's allowed `party:*` subset. |
-| Reveal-map access and retention | Sensitive internal artifact | Release and preview reveal maps require separate sensitive-artifact authorization and parent retention controls. They remain outside ordinary workbook reads, bundle manifests, downloads and incident-portability inventories; full deployment recovery retains and validates them. |
+| Reveal-map access and retention | Sensitive internal artifact | Release reveal maps require separate sensitive-artifact authorization and parent retention controls. They remain outside ordinary workbook reads, bundle manifests, downloads and incident-portability inventories; full deployment recovery retains and validates them. |
 | Render sandbox | Non-egress | Rendering MUST run inside a boundary that blocks non-loopback network egress, remote package resolution, undeclared filesystem reads, arbitrary environment access, and remote runtime assets. |
 
 These controls are release-time and render-time security boundaries. They MUST NOT alter live workbook row visibility, field visibility, evidence visibility, search results, saved views, or incident membership authorization.
@@ -1378,8 +1375,6 @@ Reporting's generated-text categories MUST NOT act as alternative source
 security classifications. Source adapters admit only the four Core 01 source
 classes. Copying, formatting, token substitution or adding a generated label
 MUST NOT bypass source eligibility, required support or disclosure filtering.
-Composition-authored text uses its explicit permission and redaction rules;
-Reporting MUST NOT invent curation or supporting evidence for that text.
 Profiles: snapshot_reporting
 Verified by: AC-031, AC-057, AC-059..AC-062, AC-091, AC-113..AC-115, AC-164..AC-169
 
@@ -1396,6 +1391,9 @@ follows Reporting's closed headmatter contract. These environment
 controls MUST be applied before constructing the renderer's derived HTML and
 browser configuration, and the resulting configuration MUST be represented in
 the toolchain snapshot. Templates and release input MUST NOT override them.
+Deck exports of Report Composition NLSpec 2.0.0 §11 MUST resolve fonts under
+the same rule, only from this pinned local font set and font configuration; a
+deck document MUST NOT select or override a font source.
 The process locale is `C.UTF-8`; the browser's corresponding fixed Unicode
 English locale is `en-US`, with UTC timezone and light color scheme. Browser
 arguments come from the installed `cartulary.reporting_browser_profile.v1` file
@@ -1405,7 +1403,7 @@ host working paths or driver-generated random profile paths. The ordered array,
 including the pipe transport and profile directory, is recorded without
 normalization or omitted arguments in the toolchain snapshot.
 Profiles: snapshot_reporting
-Verified by: AC-031, AC-057, AC-059..AC-062, AC-091, AC-113..AC-115, AC-164..AC-169
+Verified by: AC-031, AC-057, AC-059..AC-062, AC-091, AC-113..AC-115, AC-164..AC-169, AC-680
 
 **REQ-04-046c**
 The isolated Reporting runtime MUST be installed as a complete, content-bound
@@ -1467,6 +1465,138 @@ value digests MUST be bound by the render toolchain evidence. A successful
 installation build alone does not establish sandbox or product conformance.
 Profiles: snapshot_reporting
 Verified by: AC-031, AC-057, AC-059..AC-062, AC-091, AC-113..AC-115, AC-164..AC-169
+
+**REQ-04-046d**
+The content of a Report Composition deck MUST NOT run a script or cause a
+network request wherever one of its slides is drawn: in the report builder's
+live view, in presentation, and in the render sandbox of REQ-04-046a that
+makes an export. An image reaches a slide only through Evidence: in the
+builder through an Evidence preview handle (REQ-04-156), and in an export
+through the export Job's read of the evidence file (REQ-04-046f); never
+through an address in deck content.
+
+Deck text is incident-authored content under REQ-04-053 CWE-79. In the deck
+title, slide titles, text blocks, speaker notes, and the words of images,
+badges and marks, HTML, Vue expressions and Slidev components MUST be shown as
+the characters typed and never interpreted. Report Composition NLSpec 2.0.0 §8
+defines the small Markdown subset that is interpreted; a web address in deck
+text is shown as text, not as a link.
+
+In a diagram label, HTML tags and Vue expressions MUST be drawn as the
+characters typed and never interpreted, as in text blocks; Mermaid's `<br>`
+line break stays a line break. A diagram MUST NOT be drawn, and the builder
+MUST show a reason that names the construct, when its Mermaid text holds a
+configuration directive or front matter; `click`, `href`, `call` or another
+link or callback; or an image, an icon or another outside resource, whether
+named by `img`, `icon`, box metadata or `url(` in a style. Report Composition
+NLSpec 2.0.0 Table 9-A names the exact constructs. The refusal
+applies when a diagram is drawn, not when its deck is saved. The render
+sandbox MUST apply the same refusals to the document it receives before it
+draws, so a deck saved without the builder gains nothing. An exported PDF
+holds no script and no link or action that opens an address.
+
+Deck documents and diagram text are hostile input. The server MUST refuse,
+before any change, a deck document that repeats a member, holds a member that
+Report Composition NLSpec 2.0.0 §7 does not define, or nests deeper than §7
+defines. The builder and the render sandbox MUST refuse a diagram by size or
+arrow count rather than draw it: text over the Report Composition NLSpec
+2.0.0 §13 Mermaid text limit before Mermaid parses it, and a diagram over a
+count of its §9 Table 9-A, such as the boxes and arrows of a flowchart or the
+participants and messages of a sequence, before Mermaid lays it out. Report
+Composition NLSpec 2.0.0 §9 and §13 own those limits.
+
+This requirement and REQ-04-046e to REQ-04-046h are the deck-specific
+security rules. Core 04 states no rule about what a deck says, cites or
+contains.
+Profiles: snapshot_reporting
+Verified by: AC-680, AC-681, AC-682, AC-683
+
+**REQ-04-046e**
+The report builder MUST draw each Mermaid diagram, in its live view and in
+presentation, inside a sandboxed frame whose page can start no network
+request to any origin, the application's included, other than a navigation
+of the frame itself, and can read none of the application's cookies, web
+storage or document. The frame receives a
+diagram's text and returns its drawing by message. With a flowchart's drawing the frame MAY also return the names of its boxes, groups and arrows and where each was drawn, in the drawing's units. The application page MUST read only names and finite numbers from that answer and MUST use them only to place its own editing controls over the drawing it shows and to check that the builder read the text as Mermaid did. The application page MUST
+show only that drawing after the passive SVG conversion of Report Composition
+NLSpec 2.0.0 §9, never the frame's own output. The frame's own document MUST
+NOT navigate the frame. When the frame loads a second time, the application
+page MUST discard the frame and any answer it was waiting for and draw later
+diagrams in a new frame. A navigation can finish after the frame has answered,
+so the page MUST treat every diagram text that frame was asked to draw as
+refused for the rest of the builder session: it shows each such diagram as not
+drawn with the reason `diagram_conversion_refused`, withdraws any drawing of
+one already shown, and MUST NOT ask a new frame to draw any of those texts. The frame protects against a
+construct that the refusals of REQ-04-046d miss: Mermaid fetches some image
+addresses while it draws, before its output can be checked, and inside the
+frame such a fetch loads nothing. The render sandbox of REQ-04-046a gives an
+export the same protection.
+Profiles: snapshot_reporting
+Verified by: AC-684
+
+**REQ-04-046f**
+An image block names an evidence record (Report Composition NLSpec 2.0.0
+§10). The builder MUST show it only through an Evidence preview handle issued
+under REQ-04-156, so its file is shown exactly while Evidence would preview it
+to the viewer. The export Job MUST read the file through Evidence only while
+Evidence would issue the export's requester a preview handle for it with an
+image preview kind, evaluated when the Job reads it; a decision made earlier,
+such as at admission or when the block was added, MUST NOT authorize that
+read. A file that Evidence would not preview, such as a quarantined one,
+therefore never appears on a slide, whether its quarantine began before or
+after its block was added: the builder draws the block withheld, and an export
+of a deck that uses it fails naming the slide and stores no PDF. Both work
+again once Evidence would preview the file.
+
+An image MUST come only from the deck's own incident. Because a preview handle
+is not scoped to an incident, the builder MUST compare the handle's
+`incident_id` with the deck's incident and withhold the image when they
+differ (Report Composition NLSpec 2.0.0 REQ-RC-121), even though Evidence
+issued the viewer that handle. The export Job MUST treat a record of another
+incident as one that does not exist: the export fails naming the slide, with a
+reason that does not distinguish the other incident's record from an absent
+one, and no PDF holds pixels from another incident's file.
+Profiles: snapshot_reporting
+Verified by: AC-685, AC-686
+
+**REQ-04-046g**
+Showing an image block and exporting a deck MUST NOT change the evidence
+record, its file, or the file's recorded size and SHA-256. Covers are applied
+to the pixels. In the builder's live view and in presentation, the crop and
+covers MUST be applied to the image's pixels before it is shown, and the
+uncovered original MUST NOT be drawn on a slide. Before an export is stored,
+the export Job MUST crop the decoded pixels, fill every covered area with
+opaque black, and encode a new PNG from those pixels alone, carrying no
+metadata, embedded preview or other data of the original file. No covered
+pixel's original value reaches the PDF, and the PDF never holds the original
+file, or the original with a shape drawn over it.
+
+Evidence files are hostile content under REQ-04-053 CWE-434. Before it
+decodes pixels, the export Job MUST read the file's declared dimensions and
+refuse a file over the Report Composition NLSpec 2.0.0 §13 source-image limit.
+It MUST refuse a file whose bytes do not decode completely as an image type
+that §10 supports, whatever its declared media type or filename. A refused
+file fails the export naming the slide.
+Profiles: snapshot_reporting
+Verified by: AC-687, AC-688
+
+**REQ-04-046h**
+A deck is internal to its incident. A deck and its exports are incident data
+under REQ-04-022: only current members of the deck's incident may reach them,
+under the route-family roles of Report Composition NLSpec 2.0.0 §6, and
+`deployment_admin` alone grants nothing. An image block's file is shown under
+Evidence's own authorization (REQ-04-156) and gains no reader from its deck.
+
+No release, approval, publication, redaction profile or recipient partition
+applies to a deck or an export, and no route serves one to anyone other than a
+current member of its incident. Sharing a deck outside the organization
+requires its own adopted design.
+
+An export Job MUST re-derive its requester's authority under REQ-04-023
+before it reads the deck and again before it stores the PDF. A requester who
+no longer holds that authority receives no PDF.
+Profiles: snapshot_reporting
+Verified by: AC-689, AC-690
 
 **REQ-04-047**
 If the Incident Portability Extension Profile is implemented:
@@ -1719,12 +1849,19 @@ complete PNG bytes against the expected size and hash, and discard every handle.
 No raw access handle, URL, object key, credential or binary payload belongs in
 retained measurement evidence. The immutable build and clone proofs establish
 the complete physical population independently of this preview-access check.
+
+With `snapshot_reporting` claimed, `cartulary.perf.report_deck_60.v1` contains
+one incident with one deck of 60 slides. Each slide has one row with a diagram
+block seven columns wide and a text block five columns wide; each diagram is a
+three-box flowchart. It uses a 1920 by 1080 viewport, the deck fonts loaded,
+one authenticated analyst, and no other session on the incident.
+
 `cartulary.perf.evidence_heavy.v1` and `cartulary.perf.evidence_heavy.v2` are
 not members of this closed set. These fixtures define
 product-supported shape and load independently of any Core 05 publication
 environment.
 Profiles: base
-Verified by: AC-043, AC-044, AC-045, AC-047
+Verified by: AC-043, AC-044, AC-045, AC-047, AC-693
 
 **REQ-04-158**
 The current implementation profile owns the following closed
@@ -1771,6 +1908,7 @@ remains rendered, visible, and anchored on the second frame.
 | `perf.timeline_group.stable_viewport.v1` | `AC-044` | Default Timeline; the group workload below is accepted. | The Core 04 stable viewport is visible. | `cartulary.perf.large_grid.v1`; independent p95 |
 | `perf.evidence_inspector.metadata_shell.v2` | `AC-045` | The inspector is closed on the selected 100-link target; the product accepts the ordinary inspector-open action. | The target summary, attached and linked counts of 100, and first five Evidence items satisfy the metadata-shell workload below on two consecutive frames in the clipped inspector viewport. | `cartulary.perf.evidence_heavy.v3`; p95 <=300 ms |
 | `perf.anchor_stability_under_live_updates.v2` | `AC-047` | The deterministic live-update trace begins while an analyst holds an edit anchored to one `record_id`. | The edit remains on that record throughout scrolling, sorting, filtering, grouping, and live updates, and viewport stabilization avoids a full-sheet rerender. | `cartulary.perf.large_grid.v1`; seeded pass/fail scenario |
+| `perf.report_builder_typing_ack.v1` | `AC-693` | Slide 30 of the fixture's deck is selected on the canvas and its text block is in in-place edit; the editor is focused; the caret is collapsed at the rendered text end; there is no selection and IME composition is inactive; the literal ASCII character `x` is accepted. | The same editor visibly renders the prior text plus one trailing `x` inside the slide canvas, the owning viewport. The save state, the slide list, the block drawer and network completion do not satisfy this predicate. | `cartulary.perf.report_deck_60.v1`; p95 |
 
 The two Reporting predicates above are independent single observations. Use the
 `cartulary.perf.large_grid.v1` population and seed, 1920×1080 CSS pixels,
@@ -1788,7 +1926,7 @@ prepared fixture through that same ordinary UI before starting background traffi
 Accept one `Render internal report` for that exact snapshot, built-in template
 `cartulary.report.default@4`, output kind `slidev`, `internal_draft`, and both
 redaction fields omitted so admission binds the current internal profile. Do not
-request graphs, composition, external recipients, PNG or PPTX. Preparation is
+request graphs, external recipients, PNG or PPTX. Preparation is
 outside the measured interval; the supporting snapshot read after accepting the
 render action remains inside it.
 
@@ -2270,7 +2408,7 @@ evidence only; other surfaces
 MUST retain independent applicability and assurance dispositions, and MUST NOT
 inherit its measured results.
 Profiles: base
-Verified by: AC-003, AC-008, AC-011, AC-016, AC-027, AC-030, AC-033, AC-043, AC-044, AC-045, AC-046, AC-047, AC-132, AC-668
+Verified by: AC-003, AC-008, AC-011, AC-016, AC-027, AC-030, AC-033, AC-043, AC-044, AC-045, AC-046, AC-047, AC-132, AC-668, AC-693
 
 **REQ-04-159**
 Every p95 implementation predicate uses one discarded warm-up operation and
@@ -2283,7 +2421,7 @@ threshold interval. The exact stages, when applicable, are driver dispatch,
 accepted-action-to-request, request round trip, response decode, client apply,
 apply-to-visible-paint, and total.
 Profiles: base
-Verified by: AC-043, AC-044, AC-045
+Verified by: AC-043, AC-044, AC-045, AC-693
 
 **REQ-04-160**
 Timeline implementation conformance MUST prove all of the following as one
@@ -2743,10 +2881,10 @@ These criteria provide direct runtime-family verification for substantive base-p
   unique Revisions conflict-fact entry; evidence remains v2, remediation
   remains v1, and public product behavior and SQLC have no unexplained delta.
   Behavioral evidence proves incident isolation, null-safe active-link identity,
-  complete composition tuples, and rejection and rollback of bypass-loaded
-  orphans, of change sets without `history_order`, and of incidents whose
-  history-order allocator is absent or below their greatest restored order,
-  even when catalog constraints remain marked valid.
+  and rejection and rollback of bypass-loaded orphans, of change sets without
+  `history_order`, and of incidents whose history-order allocator is absent or
+  below their greatest restored order, even when catalog constraints remain
+  marked valid.
   - Claim: `base`
 
 - **AC-666**: Migrate failure-output evidence proves, for each resolver
@@ -3421,7 +3559,7 @@ guarantees.
   - Claim: `snapshot_reporting`
 - **AC-032**: Snapshot-derived outputs preserve stable identifiers and ordering consistent with the canonical derivation layer.
   - Claim: `snapshot_reporting`
-- **AC-056**: Re-rendering the same admitted release recipe and independently sealed preparation reproduces the same canonical export model, `export_model_sha256`, and deterministic export ordering. The binding includes the original release identity and admission instant, immutable snapshot capture, exact Reference Pack set, template and redaction policy, Composition tuple, graph inputs, and output options. Independently admitted releases are distinct identities; equality of snapshot and selector strings alone does not imply equality of their model digests.
+- **AC-056**: Re-rendering the same admitted release recipe and independently sealed preparation reproduces the same canonical export model, `export_model_sha256`, and deterministic export ordering. The binding includes the original release identity and admission instant, immutable snapshot capture, exact Reference Pack set, template and redaction policy, graph inputs, and output options. Independently admitted releases are distinct identities; equality of snapshot and selector strings alone does not imply equality of their model digests.
   - Claim: `snapshot_reporting`
 - **AC-057**: Rendering for a chosen `release_scope` fails closed if the selected redaction profile is invalid or post-redaction validation rejects the rendered export-model fields or blocks, and the rendered artifact includes a `redaction_manifest` keyed by stable export-model path and rule identifier.
   - Claim: `snapshot_reporting`
@@ -3451,17 +3589,154 @@ guarantees.
 
 - **AC-266**: `POST /api/v1/snapshots` accepts a JSON object with required `incident_id` and required `client_txn_id`; omitting `source_change_set_high_watermark` resolves snapshot materialization to the current committed incident head in the worker capture transaction as the exact Core 02 REQ-02-143b `cartulary.source_boundary.v1:<sha256>` token; zero, one, many, and equal-timestamp change-set cases produce the specified member order, null behavior, lowercase UUIDs, UTC RFC3339Nano timestamps, `created_at DESC, change_set_id DESC` selection, exact bytes without whitespace or newline, and SHA-256 token; incident version, change-set selection, and materialization share one repeatable-read snapshot; explicit `null` fails with `400 error.code='invalid_snapshot_request'` and `reason_code='field_not_nullable'`; a supplied boundary outside the exact committed source-boundary vocabulary for that incident fails with `409 error.code='snapshot_source_boundary_conflict'`; older incident-version-only tokens are rejected rather than translated; omission and an explicit boundary are distinct idempotency requests; exact replay returns the original Job; admission retains the request and exact Reference Pack pin without incident-sized capture; cancellation and execution fencing prevent partial snapshot publication; exact replay uses the originally committed canonical bytes and boundary rather than a later incident head; the route returns `202` with the common job resource; on success the terminal job summary uses `result_summary.code='snapshot_created'` and exactly one `resource_refs[]` item `{ kind='snapshot', id=<snapshot_id>, route='/api/v1/snapshots/{snapshot_id}' }`; and `GET /api/v1/snapshots/{snapshot_id}` rejects pagination members and returns exactly `snapshot_id`, `incident_id`, `created_by_user_id`, `created_at`, `snapshot_at`, `source_change_set_high_watermark`, `derivation_version`, and `source_capture_sha256`, with the resolved `source_change_set_high_watermark` always serialized and no inlined template, redaction-profile, release-state, approval, redaction-manifest, or rendered-byte fields.
   - Claim: `snapshot_reporting`
-- **AC-267**: `POST /api/v1/releases` requires exact `snapshot_id`, `template_id`, `template_version`, `output_kind`, and `client_txn_id`; both redaction-profile selector members are required for external releases and may be omitted together only for internal scopes, which materialize the exact current internal profile; partial, null or empty selector tuples reject; render admission fixes `render_admitted_at` and retains the immutable recipe and authored policy, while cancelable preparation seals the materialized `redaction_profile_sha256` and export model before rendering; successful release provenance binds those original values, and failure before preparation never fabricates a release or model digest; the only allowed `output_kind` values are `slidev` and `mermaid`; omitting `release_scope`, `recipient_partition_refs[]`, `output_options`, `graph_projection_refs[]`, and composition tuple fields materializes the declared defaults; explicit `null` fails except for all-null composition tuple members; the only allowed `release_scope` values are `internal_draft`, `internal_review`, and `external_release`; non-empty recipient partitions are valid only for `external_release`; `graph_projection_refs[]` sorts by `graph_view_id`; composition tuple members are all-null or all non-null and reject `latest`; omission and explicit defaults compare equal for idempotency and replay; requests using `latest`, `current`, or missing required version selectors fail closed with `400 error.code='invalid_release_request'`; render starts as a `202` common job rather than a blocking route; and on success the terminal job summary uses `result_summary.code='release_created'` and exactly one `resource_refs[]` item `{ kind='release', id=<release_id>, route='/api/v1/releases/{release_id}' }`, with the durable `release resource` always serializing the materialized release tuple fields.
+- **AC-267**: `POST /api/v1/releases` requires exact `snapshot_id`, `template_id`, `template_version`, `output_kind`, and `client_txn_id`; both redaction-profile selector members are required for external releases and may be omitted together only for internal scopes, which materialize the exact current internal profile; partial, null or empty selector tuples reject; render admission fixes `render_admitted_at` and retains the immutable recipe and authored policy, while cancelable preparation seals the materialized `redaction_profile_sha256` and export model before rendering; successful release provenance binds those original values, and failure before preparation never fabricates a release or model digest; the only allowed `output_kind` values are `slidev` and `mermaid`; omitting `release_scope`, `recipient_partition_refs[]`, `output_options`, and `graph_projection_refs[]` materializes the declared defaults; explicit `null` fails; a request that supplies `composition_id`, `composition_version` or `composition_sha256` fails with `400 error.code='invalid_release_request'` and `reason_code='unknown_field'` and creates no Job; the only allowed `release_scope` values are `internal_draft`, `internal_review`, and `external_release`; non-empty recipient partitions are valid only for `external_release`; `graph_projection_refs[]` sorts by `graph_view_id`; omission and explicit defaults compare equal for idempotency and replay; requests using `latest`, `current`, or missing required version selectors fail closed with `400 error.code='invalid_release_request'`; render starts as a `202` common job rather than a blocking route; and on success the terminal job summary uses `result_summary.code='release_created'` and exactly one `resource_refs[]` item `{ kind='release', id=<release_id>, route='/api/v1/releases/{release_id}' }`, with the durable `release resource` always serializing the materialized release tuple fields.
   - Claim: `snapshot_reporting`
-- **AC-268**: `GET /api/v1/releases/{release_id}` returns exactly the durable `release resource` members including `recipient_partition_refs`, `output_options`, `graph_projection_refs`, `composition_id`, `composition_version`, `composition_sha256`, `render_admitted_at`, `redaction_profile_sha256`, `output_media_type`, `redaction_manifest_sha256`, and `render_failed_reason_code`; nullable timestamps, invalidation reason, render failure reason, and all-null composition tuple members serialize as JSON `null` when unset; output and manifest fields are non-null except on `render_failed` releases; rendered release resources use only current-profile closed-vocabulary `output_kind`, current-profile closed-vocabulary `release_scope`, and only `pending_approval`, `approved`, `invalidated`, `published`, and `render_failed` as `release_state`; `internal_draft` candidates become `approved` immediately on successful render; `approve`, `publish`, and `invalidate` each require `client_txn_id`, reject pagination members, and enforce their declared legal state transitions without introducing `queued`, `running`, or `rendering` into `release_state`; `publish` and `invalidate` additionally require current incident `admin` role; and the durable release resource never inlines approval records, full redaction manifests, rendered bytes, or worker-phase status.
+- **AC-268**: `GET /api/v1/releases/{release_id}` returns exactly the durable `release resource` members including `recipient_partition_refs`, `output_options`, `graph_projection_refs`, `render_admitted_at`, `redaction_profile_sha256`, `output_media_type`, `redaction_manifest_sha256`, and `render_failed_reason_code`, and no composition member; nullable timestamps, invalidation reason, and render failure reason serialize as JSON `null` when unset; output and manifest fields are non-null except on `render_failed` releases; rendered release resources use only current-profile closed-vocabulary `output_kind`, current-profile closed-vocabulary `release_scope`, and only `pending_approval`, `approved`, `invalidated`, `published`, and `render_failed` as `release_state`; `internal_draft` candidates become `approved` immediately on successful render; `approve`, `publish`, and `invalidate` each require `client_txn_id`, reject pagination members, and enforce their declared legal state transitions without introducing `queued`, `running`, or `rendering` into `release_state`; `publish` and `invalidate` additionally require current incident `admin` role; and the durable release resource never inlines approval records, full redaction manifests, rendered bytes, or worker-phase status.
   - Claim: `snapshot_reporting`
-- **AC-269**: Snapshot and release routes use only `invalid_snapshot_request`, `snapshot_not_found`, `snapshot_source_boundary_conflict`, `invalid_release_request`, `release_not_found`, `release_state_conflict`, `release_approval_rejected`, and `release_render_failed`; hidden snapshot member resources fail as `snapshot_not_found`, hidden release member or action resources fail as `release_not_found`, and reporting routes do not expose incident-level not-found errors for hidden reporting resources; render failures use only the stable `release_render_failed` reason codes declared by the error registry; state conflicts use only stable `release_state_conflict` reason codes declared by the error registry; and approval rejections use only stable `release_approval_rejected` reason codes while the durable release state still permits an approval attempt.
+- **AC-269**: Snapshot and release routes use only `invalid_snapshot_request`, `snapshot_not_found`, `snapshot_source_boundary_conflict`, `invalid_release_request`, `release_not_found`, `release_state_conflict`, `release_approval_rejected`, and `release_render_failed`, besides the common codes of Core 01 REQ-01-471 the incident release list's `incident_not_found` (AC-678), and the base list-query error `invalid_list_query` (Core 01 REQ-01-583); hidden snapshot member resources fail as `snapshot_not_found`, hidden release member or action resources fail as `release_not_found`, and reporting routes do not expose incident-level not-found errors for hidden reporting resources; render failures use only the stable `release_render_failed` reason codes declared by the error registry; state conflicts use only stable `release_state_conflict` reason codes declared by the error registry; and approval rejections use only stable `release_approval_rejected` reason codes while the durable release state still permits an approval attempt.
   - Claim: `snapshot_reporting`
 - **AC-305**: `POST /api/v1/releases/{release_id}/approve`, `publish`, and `invalidate` accept only a JSON object with required `client_txn_id` and optional `reason`; if present, `reason` accepts only JSON string or JSON `null` and normalizes under `reason_note_v1`; omission, explicit `null`, and normalized-empty input compare equal; unknown top-level members, non-object bodies, missing `client_txn_id`, or `null` for non-nullable members fail with `400 error.code='invalid_release_request'`; idempotency is route-scoped on `(actor_user_id, release_id, action_route, client_txn_id)`; exact replay returns the original committed success before fresh state evaluation; and same-key different-request reuse fails with `409 error.code='client_txn_conflict'`.
   - Claim: `snapshot_reporting`
 - **AC-306**: A successful `approve` returns `200 OK` with the common success envelope and `data` equal to the same exact durable `release resource` shape returned by `GET /api/v1/releases/{release_id}`; a valid approval may leave the durable `release_state` at `pending_approval` when the full approval set is not yet satisfied.
   - Claim: `snapshot_reporting`
 - **AC-307**: A fresh `approve` against an already `approved` release fails with `409 error.code='release_state_conflict'` and `reason_code='already_approved'`; a fresh `approve` or `publish` against an already `published` release fails with `reason_code='already_published'`; a caller or artifact tuple that cannot contribute a valid approval while the release remains `pending_approval` fails with `409 error.code='release_approval_rejected'` using the registry-declared actor or approval-role reason; and invalidated-state failures use the `release_state_conflict` family.
+  - Claim: `snapshot_reporting`
+- **AC-678**: `GET /api/v1/incidents/{incident_id}/releases` returns every
+  release of the incident, in every `release_state`, as exact REQ-01-478
+  `release resource` objects, newest `created_at` first with `release_id` as
+  the tie-breaker, across Core cursor pages; any current incident member may
+  list; a deployment administrator without membership, an unknown incident and
+  a hidden incident all receive `incident_not_found`.
+  - Claim: `snapshot_reporting`
+- **AC-679**: `GET /api/v1/releases/{release_id}/content` returns the rendered
+  file of a `pending_approval`, `approved` or `published` release with its
+  recorded media type and size, attachment disposition, `nosniff`, `no-store`
+  and a sandbox content security policy, and bytes whose SHA-256 equals the
+  file item's; a caller who cannot read the release, including a member of
+  another incident, receives `release_not_found`; a `render_failed` release
+  fails with `release_state_conflict` and `reason_code='render_failed'`, an
+  `invalidated` one with `reason_code='already_invalidated'`, a release
+  rendered without that file with `reason_code='no_rendered_file'`; stored
+  bytes that no longer match the recorded digest end the response before its
+  last byte.
+  - Claim: `snapshot_reporting`
+- **AC-680**: With `snapshot_reporting` claimed, a deck whose title, slide
+  titles, text blocks, speaker notes, image `alt`, `caption` and `badge`, the
+  contents of `:badge`, `:swatch` and `:seg` items, and the labels of marks on
+  diagrams and images each hold `<script>`, `<img src=x onerror=...>`, a
+  `javascript:` address, a Vue `{{ }}` expression and a Slidev component tag
+  shows each as the characters typed in the builder's live view, in
+  presentation, and in an exported PDF; no script runs, no expression is
+  evaluated, no component mounts, no request is made to an address taken from
+  the deck, and the PDF holds no script and no link or action that opens an
+  address. For each diagram type Report Composition NLSpec 2.0.0 §9 allows,
+  a diagram whose box, arrow and other labels hold HTML tags, including
+  `<script>` and `<img src=x onerror=...>`, and a Vue `{{ }}` expression is
+  drawn, with each label shown as the characters typed, in the builder's live
+  view, in presentation and in an exported PDF, with the same results; a
+  `<br>` in a label draws a line break. Every font embedded in that PDF comes
+  from the pinned local font set of REQ-04-046b, and the export requests no
+  font.
+  - Claim: `snapshot_reporting`
+- **AC-681**: For each diagram type Report Composition NLSpec 2.0.0 §9 allows
+  and each construct that type accepts, a diagram whose Mermaid text holds a
+  `%%{init}%%` directive, front matter, `click`, `href`, `call`, a sequence
+  `link` or `links` line, an `img` or `icon` member or other box metadata naming an image, an
+  icon or an address, or `url(` in `classDef`, `style` or `linkStyle` is
+  refused when drawn: the live view and presentation show a reason that names
+  the construct and draw nothing from that text, and an export of a deck
+  holding it, including a deck saved through the route without the builder,
+  fails naming the slide and stores no PDF. Saving that deck is not refused
+  for the construct.
+  - Claim: `snapshot_reporting`
+- **AC-682**: A diagram one byte over the Report Composition NLSpec 2.0.0 §13
+  Mermaid text limit is refused in the builder and in the render sandbox
+  before Mermaid parses it; a diagram one over any count of Report
+  Composition NLSpec 2.0.0 Table 9-A, among them a flowchart one box and one
+  arrow over its counts and a sequence one participant and one message over
+  its counts, is refused before Mermaid lays it out. Each shows its reason in
+  the builder, and an export of a deck holding a diagram over a Table 9-A count fails naming the slide without a PDF. Saving refuses Mermaid text over the §13 limit (REQ-RC-150), so no stored deck holds it. A diagram exactly at each limit is not refused for its size
+  or count.
+  - Claim: `snapshot_reporting`
+- **AC-683**: A create or save whose deck document repeats a member at any
+  depth, holds a member that Report Composition NLSpec 2.0.0 §7 does not
+  define at that place, or nests arrays or objects deeper than §7 defines, up
+  to thousands of levels within the Core 01 REQ-01-716 body bound, is refused;
+  the deck's title, stored document, draft version and exports are unchanged,
+  and no change is announced.
+  - Claim: `snapshot_reporting`
+- **AC-684**: In the builder's live view and in presentation, with the text
+  refusals of REQ-04-046d turned off for the test, a flowchart whose box
+  carries `img:` with an address on a test server, and a diagram that names
+  an icon, start no network request from the diagram frame to any origin, the
+  application's included; script in the frame cannot read the application's
+  cookies, web storage or document; and the application page holds only
+  converted SVG, with no element or attribute outside the Report Composition
+  NLSpec 2.0.0 §9 deck list. A test frame that navigates itself while drawing
+  is discarded: every diagram that frame drew, the one it was drawing
+  included, shows as not drawn with `diagram_conversion_refused`, and the next
+  diagram is drawn in a new frame.
+  - Claim: `snapshot_reporting`
+- **AC-685**: An image block that names an evidence file quarantined before
+  the block was added, and one whose file's quarantine begins after the slide
+  was made, each show as withheld in the builder, with Evidence's reason and
+  no pixel of the file, because Evidence refuses a preview handle; an export
+  of a deck holding either, including one admitted before the quarantine began
+  whose Job reads the file during it, fails naming the slide and stores no
+  PDF; when the quarantine ends, the builder shows the image and the export
+  succeeds. The same holds while the evidence record is deleted, while its
+  blob is missing, pending, failed or inconsistent, and for a file that
+  Evidence would not preview as an image for its size or kind.
+  - Claim: `snapshot_reporting`
+- **AC-686**: For a caller who is a current member of incidents A and B, a
+  deck in A whose image block names an evidence record of B shows the block
+  withheld in the builder, with no pixel of B's file, although Evidence issues
+  that caller a preview handle for it whose `incident_id` is B; an export of
+  the deck fails naming the slide, with the reason given for an evidence
+  record that does not exist, and no byte or pixel of B's file reaches any
+  PDF. A member of A alone gets the same results.
+  - Claim: `snapshot_reporting`
+- **AC-687**: Showing an image block with a crop and covers in the builder,
+  presenting it, and exporting a deck that uses it leave the evidence record,
+  its row version, and its file's bytes, size and recorded SHA-256 unchanged.
+  In the builder's live view and in presentation, no pixel under a cover shows
+  the original's value and no element of the slide draws the uncovered
+  original. For a source PNG and a source JPEG that carry location and author
+  metadata and an embedded thumbnail, the exported PDF holds the image as a
+  PNG encoded from the cropped pixels with every covered pixel opaque black;
+  no covered pixel's original value, no metadata, no thumbnail and no copy of
+  the original file can be found in the PDF, and the PDF holds no shape drawn
+  over the original.
+  - Claim: `snapshot_reporting`
+- **AC-688**: An export of a deck whose image block names an evidence file
+  whose header claims 100,000 by 100,000 pixels fails naming the slide before
+  decoding, raising server memory by less than 10 MiB; an export fails the
+  same way for a file whose bytes are not an image type that Report
+  Composition NLSpec 2.0.0 §10 supports, whatever its declared media type or
+  filename, and for a file whose image data is cut off; for a file with data
+  after the end of its image, the PDF holds an image made from the decoded
+  pixels alone, without that data.
+  - Claim: `snapshot_reporting`
+- **AC-689**: With `snapshot_reporting` claimed, every route under
+  `/api/v1/incidents/{incident_id}/report-compositions` gives a caller without
+  current membership in the incident, a deployment administrator included, the
+  answer given for an incident that does not exist; with the minimum roles of
+  Report Composition NLSpec 2.0.0 Table 6-A, a current `viewer` can list and
+  read decks and list and download exports, and is refused without effect
+  when creating, saving, retiring or exporting a deck or deleting an export,
+  which `editor`, `reviewer` and `admin` can each do; and no release, approval
+  or publication route accepts or returns a deck or export identifier.
+  - Claim: `snapshot_reporting`
+- **AC-690**: An export whose requester loses membership in the deck's
+  incident, or is demoted below `editor`, after the export is admitted and
+  before its Job reads the deck, and one whose requester loses it after the Job
+  reads the deck and before it stores the PDF, each end without a PDF, and no
+  PDF of either can be downloaded; an export of the same deck by an unaffected
+  requester finishes.
+  - Claim: `snapshot_reporting`
+- **AC-692**: The Evidence image reader of Core 01 REQ-01-465a returns the whole file, with the `size_bytes` and `sha256` that preview-handle issuance reports, for a live same-incident Evidence record whose available blob has `preview_kind='image_inline'`, is within `limits.previews.max_previewable_payload_bytes`, and whose stored bytes match its recorded SHA-256. It yields not found for a missing, deleted or other-incident record, and unavailable with the preview reason code for a record with no visible blob, a pending, failed or quarantined blob, and a file over the preview size ceiling, with `unsupported_preview` for a PDF or text file, and with `blob_missing` and no bytes when the stored object's bytes were replaced so that their SHA-256 differs from the recorded one. After every read, successful or refused, the record's `row_version`, custody history, revisions and projections are unchanged and no handle exists. No browser-reachable route reaches the reader.
+  - Claim: `snapshot_reporting`
+- **AC-693**: With `snapshot_reporting` claimed, `perf.report_builder_typing_ack.v1` remains at or below 100 ms p95 on fixture `cartulary.perf.report_deck_60.v1`.
   - Claim: `snapshot_reporting`
 
 ### 9.4 Reference Pack Extension Profile criteria
@@ -3648,11 +3923,11 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-543**: Table-driven, service-backed Evidence authorization evidence covers every combination required by REQ-04-156 across missing, expired, revoked, and valid sessions; missing, invalid, and valid cookie CSRF; no membership and every current incident role; `deployment_admin` false and true; same, foreign, and closed incidents; malformed, unknown, cross-session, cross-incident, expired, consumed, and valid capabilities; active, deleted, and restored Evidence; absent, pending, available, failed, quarantined, missing, and inconsistent blobs; successful, object-not-found, and typed transient object-store results; and role or membership changes between issuance and use. Every denial cell asserts the exact Core 01 status, `error.code`, safe `reason_code` or its required absence, concealment posture, object-store invocation count, handle-consumption result, and absence of durable effects. The suite proves the exact Table 2-A role sets, Table 2-B precedence, Table 2-C state-change consequences, current authorization at use time, and the insufficiency of `deployment_admin` without current incident membership.
   - Claim: `base`
-- **AC-104**: Rendering a report or presentation artifact creates a release record bound to one immutable release tuple, including materialized `output_options`, canonical `recipient_partition_refs[]`, canonical `graph_projection_refs[]`, all-null or all-non-null composition tuple fields, `render_admitted_at`, `redaction_profile_sha256`, `redaction_manifest_sha256`, and `output_sha256`; the record starts in `pending_approval` when approvals are required and starts in `approved` only for an internal-draft scope with no separate approval requirement.
+- **AC-104**: Rendering a Reporting report or presentation artifact creates a release record bound to one immutable release tuple, including materialized `output_options`, canonical `recipient_partition_refs[]`, canonical `graph_projection_refs[]`, `render_admitted_at`, `redaction_profile_sha256`, `redaction_manifest_sha256`, and `output_sha256`; the record starts in `pending_approval` when approvals are required and starts in `approved` only for an internal-draft scope with no separate approval requirement.
   - Claim: `snapshot_reporting`
 - **AC-105**: Satisfying the required approval set moves that exact release record to `approved`, and any attempted publish action on a non-approved record is rejected.
   - Claim: `snapshot_reporting`
-- **AC-106**: Rendering a superseding artifact for the same logical output slot with a different bound tuple, different composition tuple, different graph projection binding, different `redaction_profile_sha256`, different `redaction_manifest_sha256`, or different `output_sha256` creates a distinct candidate and invalidates the prior current artifact rather than inheriting its approval or publication state.
+- **AC-106**: Rendering a superseding artifact for the same logical output slot with a different bound tuple, different graph projection binding, different `redaction_profile_sha256`, different `redaction_manifest_sha256`, or different `output_sha256` creates a distinct candidate and invalidates the prior current artifact rather than inheriting its approval or publication state.
   - Claim: `snapshot_reporting`
 - **AC-107**: For every normative lifecycle machine claimed by the implementation, the happy-path transitions succeed only in the documented order and the persisted authoritative state matches the documented machine condition after each step.
   - Claim: `base`
@@ -3770,6 +4045,8 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
 - **AC-255**: If a handle is issued before blob detach, pending or failed transition, missing backing object, quarantine, evidence delete or restore, or detected evidence/blob inconsistency, redeeming that same handle later fails closed with `409 error.code='evidence_access_unavailable'` and the correct `reason_code`; when preview is blocked for one of those reasons, the workbook remains in place and surfaces the blocked state inline rather than silently falling back to download.
   - Claim: `base`
 - **AC-256**: Issuance returns sanitized `filename` and `disposition`; preview redeem uses `Content-Disposition: inline`; download redeem uses `Content-Disposition: attachment`; each disposition header includes both `filename=` and `filename*=` parameters; and when the authoritative filename is empty or unusable after sanitization, the fallback name is `evidence-<record_id><canonical_extension_if_known>`.
+  - Claim: `base`
+- **AC-691**: Each item of `POST /api/v1/incidents/{incident_id}/evidence-metadata` carries `preview_kind`: `image_inline`, `pdf_inline` or `text_inline` for a linked blob whose media metadata preview-handle issuance classifies so, and `null` for a record without blob metadata and for media with no inline preview kind. `preview_kind` does not depend on lifecycle, upload state, quarantine or size: a quarantined PNG reports `image_inline` with `preview_eligibility.eligible=false`. The route still reads no blob bytes.
   - Claim: `base`
 - **AC-124**: `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/query` accepts a field-key-based sort, filter, and grouping contract and returns `rows[]` serialized as `view_row_v1` objects with top-level `record_id` and `row_version`, schema-declared non-technical fields in `cells`, full `group_values` for schemas that declare grouping keys, and cursor metadata; group headers are not serialized as writable rows.
   - Claim: `base`
@@ -4921,6 +5198,20 @@ capture, conflict, queue, saved-view and authorization criteria apply.
   - Claim: `base`
 - **AC-621**: Every emitted `surface_pivot` binding names a seed target that is filterable on its target schema, and a binding seeded with `record_id` fails validation. For each pivot in the Core 01 §7.4.1A pivot table, activation opens the target base surface with exactly the seeded filter and returns the linked fixture rows and no unrelated row.
   - Claim: `base`
+- **AC-694**: The six text predicates of REQ-01-719 are discoverable as filter-only synthetic predicates. On each surface a row matches exactly when every query token is a token of one of the predicate's source fields; a token found only in another field matches no row, and `note.full_text` returns the same rows as before.
+  - Claim: `base`
+- **AC-695**: The six record-ID predicates of REQ-01-720 are discoverable as filter-only synthetic predicates. A set of 1 to 100 identifiers returns exactly the active rows among them in the addressed incident, in the ordinary sort order. `value`, `null`, an empty set, 101 identifiers and a malformed identifier fail with `invalid_view_query`. Identifiers that are absent, deleted, merged away, or in another incident return no row, and the response is identical across those cases.
+  - Claim: `base`
+- **AC-696**: Equality and prefix over folded text agree on sharp s, Cherokee and canonically equivalent values. Accents remain significant. Tag filters coalesce equivalent members in metadata, saved queries and cursors. Text equality, prefix and tag operands containing sharp s followed by a combining acute accent replay without composing the folded key, changing matches or losing continuation. Enum prefix requests fail. A dotted capital I and letters that fold to combining sequences retain their token keys, matches and cursor scope after metadata replay, saved-view reload and bundle transfer.
+  - Claim: `base`
+- **AC-697**: Paging and locating with folded ties, enum ranks and nulls in either direction reproduce the full ordered result without omissions or repeats. Candidate ordering agrees with the corresponding view. A cursor bound to previous semantics fails.
+  - Claim: `base`
+- **AC-698**: Text groups with equal folds remain separate in scalar tie order. Enum groups use vocabulary order, nulls come last and the Timeline override holds.
+  - Claim: `base`
+- **AC-699**: Committed-source downloads return exact bytes and the REQ-01-721 headers. A pause holds no database transaction. Corruption or deletion during transfer prevents a complete body. A stalled writer terminates within its deadline.
+  - Claim: `import`
+- **AC-700**: Each release file, retained artifact and deck PDF passes the same byte, header, pause, corruption, deletion and stalled-writer checks as AC-699.
+  - Claim: `snapshot_reporting`
 - **AC-622**: Related-record opening locates the activated reference on the base surface that the reference itself supplies, with no surface chooser, handles outside-query and unavailable outcomes without disclosing existence, pushes one Return origin, and Return restores the originating record. A reference, whether a collection item or the cell of a single record-reference field, that carries no `view_schema_id` is shown as unavailable and offers no open command. A single record-reference cell presents its `display_text` as the primary label and never its identifier. Neither a pivot nor related-record opening submits or discards authoring.
   - Claim: `base`
 - **AC-623**: On Evidence and Task Requests, each party-pair key offers `Create party from text`, `Link existing party`, `Clear party link`, `Clear party text`, and `Clear both` for its pair. Each mode changes only the pair's two fields through the ordinary patch route, and `Clear both` requires explicit confirmation. Parties emits no party-pair key. On every surface, an edit submitted from Details is unavailable exactly when `details.update` is absent or disabled, and a role below `editor` is refused by the patch route regardless of client state.

@@ -5712,6 +5712,126 @@
         "x-cartulary-state-changing": true
       }
     },
+    "/api/v1/incidents/{incident_id}/releases": {
+      "get": {
+        "operationId": "listIncidentReleases",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "incident_not_found"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor_token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasePageEnvelope"
+                }
+              }
+            },
+            "description": "Release resources of the incident, newest first"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid list query or pagination request",
+            "x-cartulary-error-codes": [
+              "invalid_list_query",
+              "invalid_pagination_request"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required",
+            "x-cartulary-error-codes": [
+              "session_required"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Incident is not visible to the caller",
+            "x-cartulary-error-codes": [
+              "extension_profile_not_claimed",
+              "incident_not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request conflicts with current state",
+            "x-cartulary-error-codes": [
+              "credential_bootstrap_rejected"
+            ]
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "summary": "List an incident's releases, newest first.",
+        "tags": [
+          "snapshot-reporting"
+        ],
+        "x-cartulary-availability": "snapshot_reporting",
+        "x-cartulary-state-changing": false
+      }
+    },
     "/api/v1/incidents/{incident_id}/reopen": {
       "parameters": [
         {
@@ -5883,6 +6003,23 @@
               "type": "string"
             },
             "x-cartulary-not-found-code": "incident_not_found"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor_token",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5894,7 +6031,7 @@
                 }
               }
             },
-            "description": "Composition resource list"
+            "description": "One page of decks"
           },
           "400": {
             "content": {
@@ -5965,7 +6102,7 @@
             "bearerSession": []
           }
         ],
-        "summary": "List report-composition resources visible in one incident.",
+        "summary": "List the decks of one incident, active decks first.",
         "tags": [
           "report-composition"
         ],
@@ -5996,14 +6133,10 @@
           },
           "required": true,
           "x-cartulary-json-body": {
-            "class_reason_codes": {
-              "duplicate_member": "duplicate_object_member"
-            },
             "details": {
-              "validation_code": "composition_schema_invalid"
+              "code": "composition_schema_invalid"
             },
             "malformed_error_code": "invalid_request",
-            "malformed_reason_code": "request_not_object",
             "max_bytes": 8388608,
             "strict_unicode": true
           }
@@ -6017,7 +6150,7 @@
                 }
               }
             },
-            "description": "Composition resource created or replayed"
+            "description": "Deck created or replayed"
           },
           "400": {
             "content": {
@@ -6027,7 +6160,7 @@
                 }
               }
             },
-            "description": "Invalid composition request",
+            "description": "Invalid deck request",
             "x-cartulary-error-codes": [
               "invalid_request"
             ]
@@ -6081,9 +6214,10 @@
                 }
               }
             },
-            "description": "Composition idempotency conflict",
+            "description": "Idempotency conflict or stored document mismatch",
             "x-cartulary-error-codes": [
               "client_txn_conflict",
+              "conflict",
               "credential_bootstrap_rejected"
             ]
           },
@@ -6117,7 +6251,7 @@
             "bearerSession": []
           }
         ],
-        "summary": "Create or replay one report-composition draft resource.",
+        "summary": "Create or replay one deck, empty or with a first document.",
         "tags": [
           "report-composition"
         ],
@@ -6149,7 +6283,7 @@
             },
             "x-cartulary-not-found-code": "not_found",
             "x-cartulary-not-found-details": {
-              "validation_code": "composition_not_found"
+              "code": "composition_not_found"
             }
           }
         ],
@@ -6157,20 +6291,16 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReportCompositionDraftVersionRequest"
+                "$ref": "#/components/schemas/ReportCompositionRetireRequest"
               }
             }
           },
           "required": true,
           "x-cartulary-json-body": {
-            "class_reason_codes": {
-              "duplicate_member": "duplicate_object_member"
-            },
             "details": {
-              "validation_code": "composition_schema_invalid"
+              "code": "composition_schema_invalid"
             },
             "malformed_error_code": "invalid_request",
-            "malformed_reason_code": "request_not_object",
             "max_bytes": 65536,
             "strict_unicode": true
           }
@@ -6184,7 +6314,7 @@
                 }
               }
             },
-            "description": "Retired composition resource"
+            "description": "Retired deck"
           },
           "400": {
             "content": {
@@ -6286,7 +6416,7 @@
             "bearerSession": []
           }
         ],
-        "summary": "Retire or replay one unbound report-composition resource.",
+        "summary": "Retire or replay one active deck.",
         "tags": [
           "report-composition"
         ],
@@ -6316,7 +6446,7 @@
             },
             "x-cartulary-not-found-code": "not_found",
             "x-cartulary-not-found-details": {
-              "validation_code": "composition_not_found"
+              "code": "composition_not_found"
             }
           }
         ],
@@ -6329,7 +6459,7 @@
                 }
               }
             },
-            "description": "Composition resource"
+            "description": "Deck"
           },
           "400": {
             "content": {
@@ -6365,7 +6495,7 @@
                 }
               }
             },
-            "description": "Composition resource is not visible",
+            "description": "Deck is not visible",
             "x-cartulary-error-codes": [
               "extension_profile_not_claimed",
               "incident_not_found",
@@ -6400,7 +6530,7 @@
             "bearerSession": []
           }
         ],
-        "summary": "Read one report-composition resource.",
+        "summary": "Read one deck with its document.",
         "tags": [
           "report-composition"
         ],
@@ -6430,7 +6560,7 @@
             },
             "x-cartulary-not-found-code": "not_found",
             "x-cartulary-not-found-details": {
-              "validation_code": "composition_not_found"
+              "code": "composition_not_found"
             }
           }
         ],
@@ -6438,20 +6568,16 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReportCompositionUpdateRequest"
+                "$ref": "#/components/schemas/ReportCompositionSaveRequest"
               }
             }
           },
           "required": true,
           "x-cartulary-json-body": {
-            "class_reason_codes": {
-              "duplicate_member": "duplicate_object_member"
-            },
             "details": {
-              "validation_code": "composition_schema_invalid"
+              "code": "composition_schema_invalid"
             },
             "malformed_error_code": "invalid_request",
-            "malformed_reason_code": "request_not_object",
             "max_bytes": 8388608,
             "strict_unicode": true
           }
@@ -6465,7 +6591,7 @@
                 }
               }
             },
-            "description": "Updated composition resource"
+            "description": "Saved deck"
           },
           "400": {
             "content": {
@@ -6530,7 +6656,7 @@
                 }
               }
             },
-            "description": "Draft version or idempotency conflict",
+            "description": "Draft version, retirement, stored document or idempotency conflict",
             "x-cartulary-error-codes": [
               "client_txn_conflict",
               "conflict",
@@ -6567,7 +6693,7 @@
             "bearerSession": []
           }
         ],
-        "summary": "Update or replay the active report-composition draft.",
+        "summary": "Save or replay the title, the document or both of an active deck.",
         "tags": [
           "report-composition"
         ],
@@ -6575,497 +6701,9 @@
         "x-cartulary-state-changing": true
       }
     },
-    "/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/preview": {
-      "post": {
-        "operationId": "previewReportComposition",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "incident_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "x-cartulary-not-found-code": "incident_not_found"
-          },
-          {
-            "in": "path",
-            "name": "composition_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "x-cartulary-not-found-code": "not_found",
-            "x-cartulary-not-found-details": {
-              "validation_code": "composition_not_found"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReportCompositionPreviewRequest"
-              }
-            }
-          },
-          "required": true,
-          "x-cartulary-json-body": {
-            "class_reason_codes": {
-              "duplicate_member": "duplicate_object_member"
-            },
-            "details": {
-              "validation_code": "composition_schema_invalid"
-            },
-            "malformed_error_code": "invalid_request",
-            "malformed_reason_code": "request_not_object",
-            "max_bytes": 1048576,
-            "strict_unicode": true
-          }
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReportCompositionPreviewEnvelope"
-                }
-              }
-            },
-            "description": "Composition preview attempt accepted or replayed"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Invalid request",
-            "x-cartulary-error-codes": [
-              "invalid_request"
-            ]
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Authentication required",
-            "x-cartulary-error-codes": [
-              "session_required"
-            ]
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Authenticated caller lacks the required authorization or CSRF verification failed",
-            "x-cartulary-error-codes": [
-              "csrf_verification_failed"
-            ]
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Resource not found",
-            "x-cartulary-error-codes": [
-              "extension_profile_not_claimed",
-              "incident_not_found",
-              "not_found"
-            ]
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Request conflicts with current state",
-            "x-cartulary-error-codes": [
-              "client_txn_conflict",
-              "conflict",
-              "credential_bootstrap_rejected"
-            ]
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
-            "x-cartulary-error-codes": [
-              "request_body_too_large"
-            ]
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalServerErrorResponse"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
-          }
-        },
-        "security": [
-          {
-            "csrfCookie": [],
-            "csrfHeader": [],
-            "sessionCookie": []
-          },
-          {
-            "bearerSession": []
-          }
-        ],
-        "summary": "Create or replay an authoritative internal-draft composition preview attempt.",
-        "tags": [
-          "report-composition"
-        ],
-        "x-cartulary-availability": "snapshot_reporting",
-        "x-cartulary-state-changing": true
-      }
-    },
-    "/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/validate": {
-      "post": {
-        "operationId": "validateReportComposition",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "incident_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "x-cartulary-not-found-code": "incident_not_found"
-          },
-          {
-            "in": "path",
-            "name": "composition_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "x-cartulary-not-found-code": "not_found",
-            "x-cartulary-not-found-details": {
-              "validation_code": "composition_not_found"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReportCompositionValidateRequestV2"
-              }
-            }
-          },
-          "required": true,
-          "x-cartulary-json-body": {
-            "class_reason_codes": {
-              "duplicate_member": "duplicate_object_member"
-            },
-            "details": {
-              "validation_code": "composition_schema_invalid"
-            },
-            "malformed_error_code": "invalid_request",
-            "malformed_reason_code": "request_not_object",
-            "max_bytes": 8388608,
-            "strict_unicode": true
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReportCompositionValidationEnvelopeV3"
-                }
-              }
-            },
-            "description": "Composition validation summary"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Invalid request",
-            "x-cartulary-error-codes": [
-              "invalid_request"
-            ]
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Authentication required",
-            "x-cartulary-error-codes": [
-              "session_required"
-            ]
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Resource not found",
-            "x-cartulary-error-codes": [
-              "extension_profile_not_claimed",
-              "incident_not_found",
-              "not_found"
-            ]
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Request conflicts with current state",
-            "x-cartulary-error-codes": [
-              "credential_bootstrap_rejected"
-            ]
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
-            "x-cartulary-error-codes": [
-              "request_body_too_large"
-            ]
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalServerErrorResponse"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
-          }
-        },
-        "security": [
-          {
-            "sessionCookie": []
-          },
-          {
-            "bearerSession": []
-          }
-        ],
-        "summary": "Validate a draft, immutable version, or inline composition document.",
-        "tags": [
-          "report-composition"
-        ],
-        "x-cartulary-availability": "snapshot_reporting",
-        "x-cartulary-state-changing": false
-      }
-    },
-    "/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/versions": {
-      "post": {
-        "operationId": "freezeReportCompositionVersion",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "incident_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "x-cartulary-not-found-code": "incident_not_found"
-          },
-          {
-            "in": "path",
-            "name": "composition_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "x-cartulary-not-found-code": "not_found",
-            "x-cartulary-not-found-details": {
-              "validation_code": "composition_not_found"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReportCompositionDraftVersionRequest"
-              }
-            }
-          },
-          "required": true,
-          "x-cartulary-json-body": {
-            "class_reason_codes": {
-              "duplicate_member": "duplicate_object_member"
-            },
-            "details": {
-              "validation_code": "composition_schema_invalid"
-            },
-            "malformed_error_code": "invalid_request",
-            "malformed_reason_code": "request_not_object",
-            "max_bytes": 65536,
-            "strict_unicode": true
-          }
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReportCompositionVersionEnvelope"
-                }
-              }
-            },
-            "description": "Frozen immutable composition version"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Invalid request",
-            "x-cartulary-error-codes": [
-              "invalid_request"
-            ]
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Authentication required",
-            "x-cartulary-error-codes": [
-              "session_required"
-            ]
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Authenticated caller lacks the required authorization or CSRF verification failed",
-            "x-cartulary-error-codes": [
-              "authorization_denied",
-              "csrf_verification_failed"
-            ]
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Resource not found",
-            "x-cartulary-error-codes": [
-              "extension_profile_not_claimed",
-              "incident_not_found",
-              "not_found"
-            ]
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Request conflicts with current state",
-            "x-cartulary-error-codes": [
-              "client_txn_conflict",
-              "conflict",
-              "credential_bootstrap_rejected"
-            ]
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
-            "x-cartulary-error-codes": [
-              "request_body_too_large"
-            ]
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalServerErrorResponse"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
-          }
-        },
-        "security": [
-          {
-            "csrfCookie": [],
-            "csrfHeader": [],
-            "sessionCookie": []
-          },
-          {
-            "bearerSession": []
-          }
-        ],
-        "summary": "Freeze the current draft as an immutable report-composition version.",
-        "tags": [
-          "report-composition"
-        ],
-        "x-cartulary-availability": "snapshot_reporting",
-        "x-cartulary-state-changing": true
-      }
-    },
-    "/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/versions/{composition_version}": {
+    "/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/exports": {
       "get": {
-        "operationId": "getReportCompositionVersion",
+        "operationId": "listReportCompositionExports",
         "parameters": [
           {
             "in": "path",
@@ -7087,19 +6725,24 @@
             },
             "x-cartulary-not-found-code": "not_found",
             "x-cartulary-not-found-details": {
-              "validation_code": "composition_not_found"
+              "code": "composition_not_found"
             }
           },
           {
-            "in": "path",
-            "name": "composition_version",
-            "required": true,
+            "in": "query",
+            "name": "limit",
             "schema": {
-              "$ref": "#/components/schemas/CompositionVersion"
-            },
-            "x-cartulary-not-found-code": "not_found",
-            "x-cartulary-not-found-details": {
-              "validation_code": "composition_version_not_found"
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor_token",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -7108,11 +6751,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReportCompositionVersionEnvelope"
+                  "$ref": "#/components/schemas/ReportCompositionExportListEnvelope"
                 }
               }
             },
-            "description": "Immutable composition version"
+            "description": "One page of exports"
           },
           "400": {
             "content": {
@@ -7122,8 +6765,9 @@
                 }
               }
             },
-            "description": "Pagination members are not supported on this singleton read",
+            "description": "Invalid list query or pagination request",
             "x-cartulary-error-codes": [
+              "invalid_list_query",
               "invalid_pagination_request"
             ]
           },
@@ -7183,7 +6827,605 @@
             "bearerSession": []
           }
         ],
-        "summary": "Read one immutable report-composition version.",
+        "summary": "List a deck's exports, newest first.",
+        "tags": [
+          "report-composition"
+        ],
+        "x-cartulary-availability": "snapshot_reporting",
+        "x-cartulary-state-changing": false
+      },
+      "post": {
+        "operationId": "startReportCompositionExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "incident_not_found"
+          },
+          {
+            "in": "path",
+            "name": "composition_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "not_found",
+            "x-cartulary-not-found-details": {
+              "code": "composition_not_found"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCompositionExportRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-cartulary-json-body": {
+            "details": {
+              "code": "composition_schema_invalid"
+            },
+            "malformed_error_code": "invalid_request",
+            "max_bytes": 65536,
+            "strict_unicode": true
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobEnvelope"
+                }
+              }
+            },
+            "description": "Export Job accepted or replayed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "x-cartulary-error-codes": [
+              "invalid_request"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required",
+            "x-cartulary-error-codes": [
+              "session_required"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authenticated caller lacks the required authorization or CSRF verification failed",
+            "x-cartulary-error-codes": [
+              "authorization_denied",
+              "csrf_verification_failed"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found",
+            "x-cartulary-error-codes": [
+              "extension_profile_not_claimed",
+              "incident_not_found",
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request conflicts with current state",
+            "x-cartulary-error-codes": [
+              "client_txn_conflict",
+              "conflict",
+              "credential_bootstrap_rejected"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ]
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "csrfHeader": [],
+            "sessionCookie": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "summary": "Start a PDF export of one active deck, or replay it.",
+        "tags": [
+          "report-composition"
+        ],
+        "x-cartulary-availability": "snapshot_reporting",
+        "x-cartulary-state-changing": true
+      }
+    },
+    "/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/exports/{export_id}": {
+      "delete": {
+        "operationId": "deleteReportCompositionExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "incident_not_found"
+          },
+          {
+            "in": "path",
+            "name": "composition_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "not_found",
+            "x-cartulary-not-found-details": {
+              "code": "composition_not_found"
+            }
+          },
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "not_found",
+            "x-cartulary-not-found-details": {
+              "code": "composition_export_not_found"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCompositionExportDeleteRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-cartulary-json-body": {
+            "details": {
+              "code": "composition_schema_invalid"
+            },
+            "malformed_error_code": "invalid_request",
+            "max_bytes": 65536,
+            "strict_unicode": true
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCompositionExportEnvelope"
+                }
+              }
+            },
+            "description": "The deleted export"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "x-cartulary-error-codes": [
+              "invalid_request"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required",
+            "x-cartulary-error-codes": [
+              "session_required"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authenticated caller lacks the required authorization or CSRF verification failed",
+            "x-cartulary-error-codes": [
+              "authorization_denied",
+              "csrf_verification_failed"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found",
+            "x-cartulary-error-codes": [
+              "extension_profile_not_claimed",
+              "incident_not_found",
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request conflicts with current state",
+            "x-cartulary-error-codes": [
+              "client_txn_conflict",
+              "conflict",
+              "credential_bootstrap_rejected"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ]
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "csrfHeader": [],
+            "sessionCookie": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "summary": "Delete one export of a deck, or replay the deletion.",
+        "tags": [
+          "report-composition"
+        ],
+        "x-cartulary-availability": "snapshot_reporting",
+        "x-cartulary-state-changing": true
+      },
+      "get": {
+        "operationId": "getReportCompositionExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "incident_not_found"
+          },
+          {
+            "in": "path",
+            "name": "composition_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "not_found",
+            "x-cartulary-not-found-details": {
+              "code": "composition_not_found"
+            }
+          },
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "not_found",
+            "x-cartulary-not-found-details": {
+              "code": "composition_export_not_found"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCompositionExportEnvelope"
+                }
+              }
+            },
+            "description": "The export"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Pagination members are not supported on this singleton read",
+            "x-cartulary-error-codes": [
+              "invalid_pagination_request"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required",
+            "x-cartulary-error-codes": [
+              "session_required"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Deck is not visible",
+            "x-cartulary-error-codes": [
+              "extension_profile_not_claimed",
+              "incident_not_found",
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request conflicts with current state",
+            "x-cartulary-error-codes": [
+              "credential_bootstrap_rejected"
+            ]
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "summary": "Read one export of a deck.",
+        "tags": [
+          "report-composition"
+        ],
+        "x-cartulary-availability": "snapshot_reporting",
+        "x-cartulary-state-changing": false
+      }
+    },
+    "/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/exports/{export_id}/content": {
+      "get": {
+        "operationId": "getReportCompositionExportContent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "incident_not_found"
+          },
+          {
+            "in": "path",
+            "name": "composition_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "not_found",
+            "x-cartulary-not-found-details": {
+              "code": "composition_not_found"
+            }
+          },
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "not_found",
+            "x-cartulary-not-found-details": {
+              "code": "composition_export_not_found"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The export's PDF, streamed as an attachment"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Pagination members are not supported on this singleton read",
+            "x-cartulary-error-codes": [
+              "invalid_pagination_request"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required",
+            "x-cartulary-error-codes": [
+              "session_required"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Deck is not visible",
+            "x-cartulary-error-codes": [
+              "extension_profile_not_claimed",
+              "incident_not_found",
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request conflicts with current state",
+            "x-cartulary-error-codes": [
+              "credential_bootstrap_rejected"
+            ]
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "summary": "Download an export's PDF.",
         "tags": [
           "report-composition"
         ],
@@ -14581,6 +14823,116 @@
         "x-cartulary-state-changing": true
       }
     },
+    "/api/v1/releases/{release_id}/content": {
+      "get": {
+        "operationId": "getReleaseContent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "x-cartulary-not-found-code": "release_not_found"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The release's primary file, streamed as an attachment"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid pagination request",
+            "x-cartulary-error-codes": [
+              "invalid_pagination_request"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required",
+            "x-cartulary-error-codes": [
+              "session_required"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Release is not visible to the caller",
+            "x-cartulary-error-codes": [
+              "extension_profile_not_claimed",
+              "release_not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The release has no file to serve, or the request conflicts with current state",
+            "x-cartulary-error-codes": [
+              "credential_bootstrap_rejected",
+              "release_state_conflict"
+            ]
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "summary": "Download a release's rendered file: its PDF, or its diagram SVG.",
+        "tags": [
+          "snapshot-reporting"
+        ],
+        "x-cartulary-availability": "snapshot_reporting",
+        "x-cartulary-state-changing": false
+      }
+    },
     "/api/v1/releases/{release_id}/invalidate": {
       "post": {
         "operationId": "invalidateRelease",
@@ -17820,97 +18172,6 @@
           }
         ]
       },
-      "AuthoredText": {
-        "additionalProperties": false,
-        "properties": {
-          "authored_text_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "body": {
-            "type": "string"
-          },
-          "disclosure_partition_ref": {
-            "$ref": "#/components/schemas/CompositionDisclosurePartitionRef"
-          },
-          "text_role": {
-            "enum": [
-              "title_override",
-              "speaker_notes",
-              "authored_text"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "authored_text_id",
-          "text_role",
-          "body",
-          "disclosure_partition_ref"
-        ],
-        "type": "object"
-      },
-      "CanonicalComposition": {
-        "additionalProperties": false,
-        "properties": {
-          "authored_against_snapshot_id": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "authored_texts": {
-            "$ref": "#/components/schemas/CompositionAuthoredTexts"
-          },
-          "composition_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "composition_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          },
-          "composition_version": {
-            "$ref": "#/components/schemas/CompositionVersion"
-          },
-          "deck_ops": {
-            "$ref": "#/components/schemas/CompositionDeckOps"
-          },
-          "diagram_decls": {
-            "$ref": "#/components/schemas/CompositionDiagramDecls"
-          },
-          "incident_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "schema_id": {
-            "const": "cartulary.report_composition.v1"
-          },
-          "template_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "template_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          }
-        },
-        "required": [
-          "schema_id",
-          "composition_id",
-          "composition_version",
-          "incident_id",
-          "template_id",
-          "template_version",
-          "authored_against_snapshot_id",
-          "deck_ops",
-          "diagram_decls",
-          "authored_texts",
-          "composition_sha256"
-        ],
-        "type": "object"
-      },
       "CollectionActionsV1": {
         "additionalProperties": false,
         "properties": {
@@ -18523,128 +18784,92 @@
         ],
         "type": "object"
       },
-      "CompositionAuthoredTexts": {
-        "items": {
-          "$ref": "#/components/schemas/AuthoredText"
-        },
-        "maxItems": 1000,
-        "type": "array"
-      },
-      "CompositionBlockAnchor": {
+      "CompositionArea": {
         "additionalProperties": false,
         "properties": {
-          "anchor_kind": {
-            "const": "block_anchor"
+          "h": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           },
-          "block_kind": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
+          "w": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           },
-          "record_anchor": {
+          "x": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "type": "object"
+      },
+      "CompositionBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "block_id": {
+            "$ref": "#/components/schemas/CompositionLocalID"
+          },
+          "diagram": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/CompositionRecordAnchor"
+                "$ref": "#/components/schemas/CompositionDiagramBody"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "section_anchor": {
-            "$ref": "#/components/schemas/CompositionSectionAnchor"
-          }
-        },
-        "required": [
-          "anchor_kind",
-          "section_anchor",
-          "block_kind",
-          "record_anchor"
-        ],
-        "type": "object"
-      },
-      "CompositionDeckOps": {
-        "items": {
-          "$ref": "#/components/schemas/CompositionOp"
-        },
-        "maxItems": 1000,
-        "type": "array"
-      },
-      "CompositionDiagramAnchor": {
-        "additionalProperties": false,
-        "properties": {
-          "anchor_kind": {
-            "const": "diagram_anchor"
+          "dimmed": {
+            "type": "boolean"
           },
-          "decl_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          }
-        },
-        "required": [
-          "anchor_kind",
-          "decl_id"
-        ],
-        "type": "object"
-      },
-      "CompositionDiagramDecl": {
-        "additionalProperties": false,
-        "properties": {
-          "decl_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
+          "height": {
+            "$ref": "#/components/schemas/CompositionShare"
           },
-          "diagram_kind": {
+          "image": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionImageBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
             "enum": [
-              "flowchart",
-              "sequence"
+              "text",
+              "diagram",
+              "image"
             ],
             "type": "string"
           },
-          "diagram_source_kind": {
-            "enum": [
-              "graph",
-              "timeline"
-            ],
-            "type": "string"
-          },
-          "label_overrides": {
+          "sources": {
             "items": {
-              "$ref": "#/components/schemas/CompositionLabelOverride"
+              "$ref": "#/components/schemas/CompositionSource"
             },
-            "maxItems": 1000,
+            "maxItems": 200,
             "type": "array"
           },
-          "layout": {
+          "step": {
+            "$ref": "#/components/schemas/CompositionStep"
+          },
+          "text": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/CompositionDiagramLayout"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "layout_mode": {
-            "enum": [
-              "auto",
-              "manual"
-            ],
-            "type": "string"
-          },
-          "replaces_decl_id": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "selection_rule": {
-            "$ref": "#/components/schemas/DiagramSelectionRule"
-          },
-          "source_graph_view_id": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionIdentifier"
+                "$ref": "#/components/schemas/CompositionTextBody"
               },
               {
                 "type": "null"
@@ -18653,162 +18878,166 @@
           }
         },
         "required": [
-          "decl_id",
-          "replaces_decl_id",
-          "diagram_kind",
-          "diagram_source_kind",
-          "source_graph_view_id",
-          "selection_rule",
-          "label_overrides",
-          "layout_mode",
-          "layout"
+          "block_id",
+          "kind",
+          "height",
+          "step",
+          "dimmed",
+          "sources",
+          "text",
+          "diagram",
+          "image"
         ],
         "type": "object"
       },
-      "CompositionDiagramDecls": {
-        "items": {
-          "$ref": "#/components/schemas/CompositionDiagramDecl"
-        },
-        "maxItems": 100,
-        "type": "array"
+      "CompositionColor": {
+        "enum": [
+          "red",
+          "blue",
+          "navy",
+          "grey",
+          "dashed"
+        ],
+        "type": "string"
       },
-      "CompositionDiagramLayout": {
+      "CompositionColumn": {
         "additionalProperties": false,
         "properties": {
-          "coordinate_space": {
-            "additionalProperties": false,
-            "properties": {
-              "height": {
-                "maximum": 10000,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "origin": {
-                "const": "top_left"
-              },
-              "unit": {
-                "const": "css_px"
-              },
-              "width": {
-                "maximum": 10000,
-                "minimum": 1,
-                "type": "integer"
-              }
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionBlock"
             },
-            "required": [
-              "unit",
-              "origin",
-              "width",
-              "height"
-            ],
-            "type": "object"
+            "maxItems": 30,
+            "type": "array"
           },
-          "edge_routes": {
+          "width": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "blocks"
+        ],
+        "type": "object"
+      },
+      "CompositionDiagramBody": {
+        "additionalProperties": false,
+        "properties": {
+          "dimmed_boxes": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionDiagramRef"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionMark"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "mermaid": {
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$",
+            "type": "string"
+          },
+          "positions": {
             "items": {
               "additionalProperties": false,
               "properties": {
-                "route_kind": {
-                  "const": "polyline"
-                },
-                "target_ref": {
-                  "type": "string"
-                },
-                "waypoints": {
-                  "items": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "x": {
-                        "minimum": 0,
-                        "type": "integer"
-                      },
-                      "y": {
-                        "minimum": 0,
-                        "type": "integer"
-                      }
-                    },
-                    "required": [
-                      "x",
-                      "y"
-                    ],
-                    "type": "object"
-                  },
-                  "maxItems": 32,
-                  "type": "array"
-                }
-              },
-              "required": [
-                "target_ref",
-                "route_kind",
-                "waypoints"
-              ],
-              "type": "object"
-            },
-            "maxItems": 1000,
-            "type": "array"
-          },
-          "node_positions": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "height": {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                "target_ref": {
-                  "type": "string"
-                },
-                "width": {
-                  "minimum": 1,
-                  "type": "integer"
+                "box": {
+                  "$ref": "#/components/schemas/CompositionDiagramRef"
                 },
                 "x": {
-                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
                   "type": "integer"
                 },
                 "y": {
-                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
                   "type": "integer"
                 }
               },
               "required": [
-                "target_ref",
+                "box",
                 "x",
-                "y",
-                "width",
-                "height"
+                "y"
               ],
               "type": "object"
             },
-            "maxItems": 1000,
+            "maxItems": 500,
             "type": "array"
           },
+          "reveals": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "arrows": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompositionDiagramRef"
+                  },
+                  "type": "array"
+                },
+                "boxes": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompositionDiagramRef"
+                  },
+                  "type": "array"
+                },
+                "step": {
+                  "maximum": 20,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "step",
+                "boxes",
+                "arrows"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mermaid",
+          "positions",
+          "reveals",
+          "dimmed_boxes",
+          "marks"
+        ],
+        "type": "object"
+      },
+      "CompositionDiagramRef": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x20\\x7f-\\xa0  - \u2028\u2029  　]+$",
+        "type": "string"
+      },
+      "CompositionDocument": {
+        "additionalProperties": false,
+        "description": "cartulary.report_composition.v2: the deck document. Every member is required.",
+        "properties": {
           "schema_id": {
-            "const": "composition_diagram_layout.v1"
+            "const": "cartulary.report_composition.v2"
+          },
+          "slides": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionSlide"
+            },
+            "maxItems": 120,
+            "type": "array"
           }
         },
         "required": [
           "schema_id",
-          "coordinate_space",
-          "node_positions",
-          "edge_routes"
+          "slides"
         ],
         "type": "object"
-      },
-      "CompositionDisclosurePartitionRef": {
-        "oneOf": [
-          {
-            "enum": [
-              "public",
-              "internal_only"
-            ],
-            "type": "string"
-          },
-          {
-            "maxLength": 134,
-            "pattern": "^party:[^\\x00-\\x20\\x7f-\\xa0:/\\\\#  - \u2028\u2029  　]+$",
-            "type": "string"
-          }
-        ]
       },
       "CompositionIdentifier": {
         "maxLength": 128,
@@ -18816,712 +19045,276 @@
         "pattern": "^[^\\x00-\\x20\\x7f-\\xa0/\\\\#  - \u2028\u2029  　](?:[^\\x00-\\x1f\\x7f-\\x9f/\\\\#]*[^\\x00-\\x20\\x7f-\\xa0/\\\\#  - \u2028\u2029  　])?$",
         "type": "string"
       },
-      "CompositionIssue": {
+      "CompositionImageBody": {
         "additionalProperties": false,
         "properties": {
-          "code": {
-            "$ref": "#/components/schemas/CompositionValidationCode"
-          },
-          "message_key": {
+          "alt": {
+            "maxLength": 500,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
             "type": "string"
           },
-          "safe_details": {
-            "$ref": "#/components/schemas/CompositionSafeDetails"
+          "badge": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "$ref": "#/components/schemas/CompositionColor"
+                  },
+                  "label": {
+                    "maxLength": 16,
+                    "minLength": 1,
+                    "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "color"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
-          "severity": {
+          "caption": {
+            "maxLength": 300,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "type": "string"
+          },
+          "covers": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionArea"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "crop": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionArea"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence_record_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "file_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionMark"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "evidence_record_id",
+          "file_sha256",
+          "crop",
+          "covers",
+          "badge",
+          "alt",
+          "caption",
+          "marks"
+        ],
+        "type": "object"
+      },
+      "CompositionLocalID": {
+        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+        "type": "string"
+      },
+      "CompositionMark": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/CompositionColor"
+          },
+          "h": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "kind": {
             "enum": [
-              "error",
-              "warning"
+              "box",
+              "arrow",
+              "label"
             ],
             "type": "string"
+          },
+          "step": {
+            "$ref": "#/components/schemas/CompositionStep"
+          },
+          "text": {
+            "maxLength": 300,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "type": "string"
+          },
+          "w": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "x": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           }
         },
         "required": [
-          "severity",
-          "code",
-          "message_key",
-          "safe_details"
+          "kind",
+          "step",
+          "color",
+          "x",
+          "y",
+          "w",
+          "h",
+          "text"
         ],
         "type": "object"
       },
-      "CompositionLabelOverride": {
+      "CompositionRow": {
         "additionalProperties": false,
         "properties": {
-          "label": {
-            "type": "string"
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionColumn"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "type": "array"
           },
-          "target": {
-            "$ref": "#/components/schemas/CompositionLabelOverrideTarget"
+          "height": {
+            "$ref": "#/components/schemas/CompositionShare"
           }
         },
         "required": [
-          "target",
-          "label"
+          "height",
+          "columns"
         ],
         "type": "object"
       },
-      "CompositionLabelOverrideTarget": {
-        "additionalProperties": false,
-        "properties": {
-          "ref": {
-            "type": "string"
-          },
-          "target_kind": {
-            "enum": [
-              "vertex",
-              "edge"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "target_kind",
-          "ref"
-        ],
-        "type": "object"
-      },
-      "CompositionOp": {
-        "discriminator": {
-          "mapping": {
-            "exclude_block": "#/components/schemas/CompositionOpExcludeBlock",
-            "exclude_diagram": "#/components/schemas/CompositionOpExcludeDiagram",
-            "exclude_section": "#/components/schemas/CompositionOpExcludeSection",
-            "insert_authored_block": "#/components/schemas/CompositionOpInsertAuthoredBlock",
-            "insert_diagram_slide": "#/components/schemas/CompositionOpInsertDiagramSlide",
-            "override_click_profile": "#/components/schemas/CompositionOpOverrideClickProfile",
-            "override_diagram_labels": "#/components/schemas/CompositionOpOverrideDiagramLabels",
-            "override_slide_layout": "#/components/schemas/CompositionOpOverrideSlideLayout",
-            "override_title": "#/components/schemas/CompositionOpOverrideTitle",
-            "reorder_sections": "#/components/schemas/CompositionOpReorderSections",
-            "set_speaker_notes": "#/components/schemas/CompositionOpSetSpeakerNotes"
-          },
-          "propertyName": "op_kind"
-        },
+      "CompositionShare": {
         "oneOf": [
           {
-            "$ref": "#/components/schemas/CompositionOpExcludeSection"
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
           },
           {
-            "$ref": "#/components/schemas/CompositionOpReorderSections"
-          },
-          {
-            "$ref": "#/components/schemas/CompositionOpOverrideSlideLayout"
-          },
-          {
-            "$ref": "#/components/schemas/CompositionOpOverrideTitle"
-          },
-          {
-            "$ref": "#/components/schemas/CompositionOpSetSpeakerNotes"
-          },
-          {
-            "$ref": "#/components/schemas/CompositionOpInsertAuthoredBlock"
-          },
-          {
-            "$ref": "#/components/schemas/CompositionOpExcludeBlock"
-          },
-          {
-            "$ref": "#/components/schemas/CompositionOpOverrideClickProfile"
-          },
-          {
-            "$ref": "#/components/schemas/CompositionOpInsertDiagramSlide"
-          },
-          {
-            "$ref": "#/components/schemas/CompositionOpExcludeDiagram"
-          },
-          {
-            "$ref": "#/components/schemas/CompositionOpOverrideDiagramLabels"
+            "type": "null"
           }
         ]
       },
-      "CompositionOpExcludeBlock": {
+      "CompositionSlide": {
         "additionalProperties": false,
         "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
+          "notes": {
+            "maxLength": 10000,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$",
             "type": "string"
           },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "exclude_block"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "block_anchor": {
-                "$ref": "#/components/schemas/CompositionBlockAnchor"
-              }
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionRow"
             },
-            "required": [
-              "block_anchor"
-            ],
-            "type": "object"
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "slide_id": {
+            "$ref": "#/components/schemas/CompositionLocalID"
+          },
+          "title": {
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "type": "string"
           }
         },
         "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
+          "slide_id",
+          "title",
+          "notes",
+          "rows"
         ],
         "type": "object"
       },
-      "CompositionOpExcludeDiagram": {
+      "CompositionSource": {
         "additionalProperties": false,
         "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
+          "field": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
             "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "exclude_diagram"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "diagram_anchor": {
-                "$ref": "#/components/schemas/CompositionDiagramAnchor"
-              }
-            },
-            "required": [
-              "diagram_anchor"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionOpExcludeSection": {
-        "additionalProperties": false,
-        "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "exclude_section"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "section_anchor": {
-                "$ref": "#/components/schemas/CompositionSectionAnchor"
-              }
-            },
-            "required": [
-              "section_anchor"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionOpInsertAuthoredBlock": {
-        "additionalProperties": false,
-        "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "insert_authored_block"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "authored_text_ref": {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              "block_anchor": {
-                "$ref": "#/components/schemas/CompositionBlockAnchor"
-              },
-              "position": {
-                "enum": [
-                  "before",
-                  "after"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "block_anchor",
-              "position",
-              "authored_text_ref"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionOpInsertDiagramSlide": {
-        "additionalProperties": false,
-        "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "insert_diagram_slide"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "diagram_anchor": {
-                "$ref": "#/components/schemas/CompositionDiagramAnchor"
-              },
-              "position": {
-                "enum": [
-                  "before",
-                  "after"
-                ],
-                "type": "string"
-              },
-              "section_anchor": {
-                "$ref": "#/components/schemas/CompositionSectionAnchor"
-              }
-            },
-            "required": [
-              "diagram_anchor",
-              "section_anchor",
-              "position"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionOpOverrideClickProfile": {
-        "additionalProperties": false,
-        "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "override_click_profile"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "click_profile": {
-                "enum": [
-                  "none",
-                  "reveal_blocks",
-                  "reveal_list_items"
-                ],
-                "type": "string"
-              },
-              "section_anchor": {
-                "$ref": "#/components/schemas/CompositionSectionAnchor"
-              }
-            },
-            "required": [
-              "section_anchor",
-              "click_profile"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionOpOverrideDiagramLabels": {
-        "additionalProperties": false,
-        "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "override_diagram_labels"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "diagram_anchor": {
-                "$ref": "#/components/schemas/CompositionDiagramAnchor"
-              },
-              "label_overrides": {
-                "items": {
-                  "$ref": "#/components/schemas/CompositionLabelOverride"
-                },
-                "maxItems": 1000,
-                "minItems": 1,
-                "type": "array"
-              }
-            },
-            "required": [
-              "diagram_anchor",
-              "label_overrides"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionOpOverrideSlideLayout": {
-        "additionalProperties": false,
-        "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "override_slide_layout"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "layout_id": {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              "section_anchor": {
-                "$ref": "#/components/schemas/CompositionSectionAnchor"
-              }
-            },
-            "required": [
-              "section_anchor",
-              "layout_id"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionOpOverrideTitle": {
-        "additionalProperties": false,
-        "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "override_title"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "authored_text_ref": {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              "section_anchor": {
-                "$ref": "#/components/schemas/CompositionSectionAnchor"
-              }
-            },
-            "required": [
-              "section_anchor",
-              "authored_text_ref"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionOpReorderSections": {
-        "additionalProperties": false,
-        "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "reorder_sections"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "section_anchors": {
-                "items": {
-                  "$ref": "#/components/schemas/CompositionSectionAnchor"
-                },
-                "maxItems": 500,
-                "minItems": 1,
-                "type": "array",
-                "uniqueItems": true
-              }
-            },
-            "required": [
-              "section_anchors"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionOpSetSpeakerNotes": {
-        "additionalProperties": false,
-        "properties": {
-          "on_unresolved": {
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "type": "string"
-          },
-          "op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "op_kind": {
-            "const": "set_speaker_notes"
-          },
-          "payload": {
-            "additionalProperties": false,
-            "properties": {
-              "authored_text_ref": {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              "section_anchor": {
-                "$ref": "#/components/schemas/CompositionSectionAnchor"
-              }
-            },
-            "required": [
-              "section_anchor",
-              "authored_text_ref"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload",
-          "on_unresolved"
-        ],
-        "type": "object"
-      },
-      "CompositionRecordAnchor": {
-        "additionalProperties": false,
-        "properties": {
-          "anchor_kind": {
-            "const": "record_anchor"
           },
           "record_id": {
             "$ref": "#/components/schemas/CompositionIdentifier"
-          }
-        },
-        "required": [
-          "anchor_kind",
-          "record_id"
-        ],
-        "type": "object"
-      },
-      "CompositionSafeDetails": {
-        "additionalProperties": false,
-        "properties": {
-          "authored_text_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
           },
-          "composition_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "composition_op_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "diagram_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "field": {
-            "type": "string"
-          },
-          "layout_mode": {
-            "enum": [
-              "auto",
-              "manual"
-            ],
-            "type": "string"
-          },
-          "limit": {
-            "type": "integer"
-          },
-          "target_ref": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "CompositionSectionAnchor": {
-        "additionalProperties": false,
-        "properties": {
-          "anchor_kind": {
-            "const": "section_anchor"
-          },
-          "expansion_key": {
-            "minLength": 1,
-            "type": [
-              "string",
-              "null"
+          "target": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionDiagramRef"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
-          "template_section_decl_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
+          "text_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
           }
         },
         "required": [
-          "anchor_kind",
-          "template_section_decl_id",
-          "expansion_key"
+          "record_id",
+          "field",
+          "text_sha256",
+          "target"
         ],
         "type": "object"
       },
-      "CompositionValidationCode": {
-        "oneOf": [
-          {
-            "enum": [
-              "composition_schema_invalid",
-              "composition_duplicate_id",
-              "composition_limit_exceeded",
-              "composition_incident_mismatch",
-              "composition_preview_input_invalid",
-              "composition_preview_limit_exceeded",
-              "composition_template_mismatch",
-              "composition_id_mismatch",
-              "composition_not_found",
-              "composition_version_not_found",
-              "composition_draft_version_conflict",
-              "composition_digest_mismatch",
-              "composition_source_invalid",
-              "composition_validation_context_invalid",
-              "composition_resource_retired",
-              "composition_anchor_unresolved",
-              "composition_anchor_ambiguous",
-              "composition_drop_invalid_for_external_release",
-              "composition_duplicate_diagram_insert",
-              "authored_text_not_permitted",
-              "authored_title_limit_exceeded",
-              "authored_text_limit_exceeded",
-              "authored_subject_ref_unresolved",
-              "raw_generated_source_invalid",
-              "diagram_label_override_invalid",
-              "diagram_selection_missing_ref",
-              "composition_replacement_target_missing",
-              "diagram_layout_invalid",
-              "diagram_layout_missing_node_position",
-              "diagram_layout_duplicate_target",
-              "diagram_layout_unknown_target",
-              "manual_layout_not_supported_for_output_kind"
-            ],
+      "CompositionStep": {
+        "maximum": 20,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "CompositionTextBody": {
+        "additionalProperties": false,
+        "properties": {
+          "markdown": {
+            "maxLength": 5000,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$",
             "type": "string"
           },
-          {
-            "pattern": "^x_",
+          "size": {
+            "enum": [
+              "small",
+              "normal",
+              "large"
+            ],
             "type": "string"
           }
-        ]
-      },
-      "CompositionVersion": {
-        "pattern": "^v[1-9][0-9]*$",
-        "type": "string"
+        },
+        "required": [
+          "markdown",
+          "size"
+        ],
+        "type": "object"
       },
       "CoordinationLinkedMutationData": {
         "allOf": [
@@ -19986,90 +19779,6 @@
         "required": [
           "base_user_version",
           "client_txn_id"
-        ],
-        "type": "object"
-      },
-      "DiagramSelectionRule": {
-        "additionalProperties": false,
-        "properties": {
-          "depth": {
-            "maximum": 2,
-            "minimum": 1,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "edge_kind_filter": {
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "edge_refs": {
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "overflow_policy": {
-            "enum": [
-              "fail",
-              "summarize"
-            ],
-            "type": "string"
-          },
-          "rule_id": {
-            "enum": [
-              "explicit_refs",
-              "neighborhood",
-              "timeline_sequence",
-              "all_with_bounds"
-            ],
-            "type": "string"
-          },
-          "schema_id": {
-            "const": "diagram_selection_rule.v1"
-          },
-          "seed_vertex_refs": {
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "timeline_record_ids": {
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "vertex_refs": {
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          }
-        },
-        "required": [
-          "schema_id",
-          "rule_id",
-          "vertex_refs",
-          "edge_refs",
-          "seed_vertex_refs",
-          "depth",
-          "edge_kind_filter",
-          "timeline_record_ids",
-          "overflow_policy"
         ],
         "type": "object"
       },
@@ -20898,6 +20607,18 @@
           "preview_eligibility": {
             "$ref": "#/components/schemas/EvidencePreviewEligibility"
           },
+          "preview_kind": {
+            "enum": [
+              null,
+              "image_inline",
+              "pdf_inline",
+              "text_inline"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "record_id": {
             "format": "uuid",
             "type": "string"
@@ -20933,6 +20654,7 @@
           "lifecycle_state",
           "has_blob",
           "upload_state",
+          "preview_kind",
           "preview_eligibility"
         ],
         "type": "object"
@@ -26815,30 +26537,6 @@
           "client_txn_id": {
             "type": "string"
           },
-          "composition_id": {
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "composition_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "composition_version": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionVersion"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "graph_projection_refs": {
             "default": [],
             "items": {
@@ -26942,6 +26640,34 @@
         },
         "type": "object"
       },
+      "ReleasePageEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "releases": {
+                "items": {
+                  "$ref": "#/components/schemas/ReleaseResource"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "releases"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/EnvelopeMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "ReleaseResource": {
         "additionalProperties": false,
         "properties": {
@@ -26950,30 +26676,6 @@
             "type": [
               "string",
               "null"
-            ]
-          },
-          "composition_id": {
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "composition_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "composition_version": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionVersion"
-              },
-              {
-                "type": "null"
-              }
             ]
           },
           "created_at": {
@@ -27127,9 +26829,6 @@
           "recipient_partition_refs",
           "output_options",
           "graph_projection_refs",
-          "composition_id",
-          "composition_version",
-          "composition_sha256",
           "render_admitted_at",
           "output_sha256",
           "redaction_manifest_sha256",
@@ -27155,46 +26854,152 @@
       "ReportCompositionCreateRequest": {
         "additionalProperties": false,
         "properties": {
-          "authored_against_snapshot_id": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "authored_texts": {
-            "$ref": "#/components/schemas/CompositionAuthoredTexts"
-          },
           "client_txn_id": {
             "description": "Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.",
             "minLength": 1,
             "type": "string"
           },
-          "deck_ops": {
-            "$ref": "#/components/schemas/CompositionDeckOps"
+          "document": {
+            "$ref": "#/components/schemas/CompositionDocument"
           },
-          "diagram_decls": {
-            "$ref": "#/components/schemas/CompositionDiagramDecls"
-          },
-          "template_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "template_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
+          "title": {
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "type": "string"
           }
         },
         "required": [
-          "client_txn_id",
-          "template_id",
-          "template_version"
+          "client_txn_id"
         ],
         "type": "object"
       },
-      "ReportCompositionDraftVersionRequest": {
+      "ReportCompositionExport": {
         "additionalProperties": false,
+        "description": "cartulary.report_composition_export_view.v1",
+        "properties": {
+          "byte_size": {
+            "maximum": 262144000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "composition_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "document_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "draft_version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "export_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "page_count": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pages": {
+            "enum": [
+              "slides",
+              "steps"
+            ],
+            "type": "string"
+          },
+          "pdf_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "byte_size",
+          "composition_id",
+          "created_at",
+          "created_by_user_id",
+          "document_sha256",
+          "draft_version",
+          "export_id",
+          "page_count",
+          "pages",
+          "pdf_sha256"
+        ],
+        "type": "object"
+      },
+      "ReportCompositionExportDeleteRequest": {
+        "additionalProperties": false,
+        "description": "Report Composition Table 11-C.",
+        "properties": {
+          "client_txn_id": {
+            "description": "Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_txn_id"
+        ],
+        "type": "object"
+      },
+      "ReportCompositionExportEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReportCompositionExport"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/EnvelopeMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "ReportCompositionExportListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "exports": {
+                "items": {
+                  "$ref": "#/components/schemas/ReportCompositionExport"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "exports"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/EnvelopeMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "ReportCompositionExportRequest": {
+        "additionalProperties": false,
+        "description": "Report Composition Table 11-A.",
         "properties": {
           "base_draft_version": {
             "maximum": 9007199254740991,
@@ -27204,6 +27009,14 @@
           "client_txn_id": {
             "description": "Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.",
             "minLength": 1,
+            "type": "string"
+          },
+          "pages": {
+            "default": "slides",
+            "enum": [
+              "slides",
+              "steps"
+            ],
             "type": "string"
           }
         },
@@ -27243,44 +27056,28 @@
       },
       "ReportCompositionListItem": {
         "additionalProperties": false,
+        "description": "cartulary.report_composition_list_item.v2",
         "properties": {
-          "authored_against_snapshot_id": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "composition_id": {
             "format": "uuid",
             "type": "string"
           },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "document_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
           "draft_version": {
+            "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
           },
           "incident_id": {
             "format": "uuid",
             "type": "string"
-          },
-          "latest_composition_version": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionVersion"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "release_bound_versions": {
-            "items": {
-              "$ref": "#/components/schemas/CompositionVersion"
-            },
-            "type": "array"
           },
           "retired_at": {
             "format": "date-time",
@@ -27289,297 +27086,60 @@
               "null"
             ]
           },
-          "template_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
+          "title": {
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "type": "string"
           },
-          "template_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_by_user_id": {
+            "format": "uuid",
+            "type": "string"
           }
         },
         "required": [
           "composition_id",
           "incident_id",
-          "template_id",
-          "template_version",
+          "title",
           "draft_version",
-          "authored_against_snapshot_id",
-          "latest_composition_version",
-          "release_bound_versions",
+          "document_sha256",
+          "created_at",
+          "updated_at",
+          "updated_by_user_id",
           "retired_at"
-        ],
-        "type": "object"
-      },
-      "ReportCompositionPreview": {
-        "additionalProperties": false,
-        "properties": {
-          "composition_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "composition_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "composition_version": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionVersion"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "derivation_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "draft_version": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "graph_projection_refs": {
-            "items": {
-              "$ref": "#/components/schemas/SourceProjectionRef"
-            },
-            "type": "array"
-          },
-          "incident_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "output_kind": {
-            "$ref": "#/components/schemas/ReleaseOutputKind"
-          },
-          "output_options": {
-            "$ref": "#/components/schemas/ReleaseOutputOptions"
-          },
-          "preview_attempt_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "preview_source_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          },
-          "recipient_partition_refs": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "redaction_profile_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "redaction_profile_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          },
-          "redaction_profile_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "release_scope": {
-            "const": "internal_draft"
-          },
-          "render_attempt_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "render_environment_profile_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "snapshot_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "source_kind": {
-            "enum": [
-              "draft",
-              "version"
-            ],
-            "type": "string"
-          },
-          "template_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "template_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          }
-        },
-        "required": [
-          "preview_attempt_id",
-          "render_attempt_id",
-          "incident_id",
-          "composition_id",
-          "source_kind",
-          "draft_version",
-          "composition_version",
-          "preview_source_sha256",
-          "composition_sha256",
-          "snapshot_id",
-          "derivation_version",
-          "template_id",
-          "template_version",
-          "redaction_profile_id",
-          "redaction_profile_version",
-          "redaction_profile_sha256",
-          "render_environment_profile_id",
-          "output_kind",
-          "output_options",
-          "recipient_partition_refs",
-          "graph_projection_refs",
-          "release_scope"
-        ],
-        "type": "object"
-      },
-      "ReportCompositionPreviewEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/ReportCompositionPreview"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/EnvelopeMeta"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ],
-        "type": "object"
-      },
-      "ReportCompositionPreviewRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "client_txn_id": {
-            "description": "Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.",
-            "minLength": 1,
-            "type": "string"
-          },
-          "composition_version": {
-            "$ref": "#/components/schemas/CompositionVersion"
-          },
-          "derivation_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "graph_projection_refs": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/SourceProjectionRef"
-            },
-            "type": "array"
-          },
-          "output_kind": {
-            "$ref": "#/components/schemas/ReleaseOutputKind"
-          },
-          "output_options": {
-            "$ref": "#/components/schemas/ReleaseOutputOptions"
-          },
-          "recipient_partition_refs": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 0,
-            "type": "array"
-          },
-          "redaction_profile_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "redaction_profile_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          },
-          "redaction_profile_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "render_environment_profile_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "snapshot_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "source_kind": {
-            "default": "draft",
-            "enum": [
-              "draft",
-              "version"
-            ],
-            "type": "string"
-          },
-          "template_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "template_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          }
-        },
-        "required": [
-          "client_txn_id",
-          "snapshot_id",
-          "derivation_version",
-          "template_id",
-          "template_version",
-          "redaction_profile_id",
-          "redaction_profile_version",
-          "redaction_profile_sha256",
-          "render_environment_profile_id",
-          "output_kind"
         ],
         "type": "object"
       },
       "ReportCompositionResource": {
         "additionalProperties": false,
+        "description": "cartulary.report_composition_resource_view.v2",
         "properties": {
-          "authored_against_snapshot_id": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "authored_texts": {
-            "$ref": "#/components/schemas/CompositionAuthoredTexts"
-          },
           "composition_id": {
             "format": "uuid",
             "type": "string"
           },
-          "deck_ops": {
-            "$ref": "#/components/schemas/CompositionDeckOps"
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
           },
-          "diagram_decls": {
-            "$ref": "#/components/schemas/CompositionDiagramDecls"
+          "document": {
+            "$ref": "#/components/schemas/CompositionDocument"
+          },
+          "document_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
           },
           "draft_version": {
+            "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
           },
           "incident_id": {
             "format": "uuid",
             "type": "string"
-          },
-          "latest_composition_version": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionVersion"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "release_bound_versions": {
-            "items": {
-              "$ref": "#/components/schemas/CompositionVersion"
-            },
-            "type": "array"
           },
           "retired_at": {
             "format": "date-time",
@@ -27588,25 +27148,30 @@
               "null"
             ]
           },
-          "template_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
+          "title": {
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "type": "string"
           },
-          "template_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_by_user_id": {
+            "format": "uuid",
+            "type": "string"
           }
         },
         "required": [
           "composition_id",
           "incident_id",
-          "template_id",
-          "template_version",
+          "title",
           "draft_version",
-          "authored_against_snapshot_id",
-          "deck_ops",
-          "diagram_decls",
-          "authored_texts",
-          "latest_composition_version",
-          "release_bound_versions",
+          "document",
+          "document_sha256",
+          "created_at",
+          "updated_at",
+          "updated_by_user_id",
           "retired_at"
         ],
         "type": "object"
@@ -27627,22 +27192,41 @@
         ],
         "type": "object"
       },
-      "ReportCompositionUpdateRequest": {
+      "ReportCompositionRetireRequest": {
         "additionalProperties": false,
         "properties": {
-          "authored_against_snapshot_id": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionIdentifier"
-              },
-              {
-                "type": "null"
-              }
+          "base_draft_version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "client_txn_id": {
+            "description": "Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_txn_id",
+          "base_draft_version"
+        ],
+        "type": "object"
+      },
+      "ReportCompositionSaveRequest": {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "title"
             ]
           },
-          "authored_texts": {
-            "$ref": "#/components/schemas/CompositionAuthoredTexts"
-          },
+          {
+            "required": [
+              "document"
+            ]
+          }
+        ],
+        "properties": {
           "base_draft_version": {
             "maximum": 9007199254740991,
             "minimum": 1,
@@ -27653,167 +27237,18 @@
             "minLength": 1,
             "type": "string"
           },
-          "deck_ops": {
-            "$ref": "#/components/schemas/CompositionDeckOps"
+          "document": {
+            "$ref": "#/components/schemas/CompositionDocument"
           },
-          "diagram_decls": {
-            "$ref": "#/components/schemas/CompositionDiagramDecls"
+          "title": {
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "type": "string"
           }
         },
         "required": [
           "client_txn_id",
           "base_draft_version"
-        ],
-        "type": "object"
-      },
-      "ReportCompositionValidateRequestV2": {
-        "additionalProperties": false,
-        "properties": {
-          "composition_version": {
-            "$ref": "#/components/schemas/CompositionVersion"
-          },
-          "inline_composition": {
-            "$ref": "#/components/schemas/CanonicalComposition"
-          },
-          "source_kind": {
-            "default": "draft",
-            "enum": [
-              "draft",
-              "version",
-              "inline"
-            ],
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "ReportCompositionValidationEnvelopeV3": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/ReportCompositionValidationSummaryV3"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/EnvelopeMeta"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ],
-        "type": "object"
-      },
-      "ReportCompositionValidationSummaryV3": {
-        "additionalProperties": false,
-        "properties": {
-          "composition_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "composition_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "composition_version": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CompositionVersion"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "issue_count": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "issues": {
-            "items": {
-              "$ref": "#/components/schemas/CompositionIssue"
-            },
-            "maxItems": 500,
-            "type": "array"
-          },
-          "stage": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "valid": {
-            "type": "boolean"
-          },
-          "validation_scope": {
-            "const": "local_authoring",
-            "type": "string"
-          }
-        },
-        "required": [
-          "validation_scope",
-          "valid",
-          "stage",
-          "issues",
-          "issue_count",
-          "composition_id",
-          "composition_version",
-          "composition_sha256"
-        ],
-        "type": "object"
-      },
-      "ReportCompositionVersion": {
-        "additionalProperties": false,
-        "properties": {
-          "canonical_composition": {
-            "$ref": "#/components/schemas/CanonicalComposition"
-          },
-          "composition_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "composition_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          },
-          "composition_version": {
-            "$ref": "#/components/schemas/CompositionVersion"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "release_bound": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "composition_id",
-          "composition_version",
-          "composition_sha256",
-          "canonical_composition",
-          "created_at",
-          "release_bound"
-        ],
-        "type": "object"
-      },
-      "ReportCompositionVersionEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/ReportCompositionVersion"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/EnvelopeMeta"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
         ],
         "type": "object"
       },

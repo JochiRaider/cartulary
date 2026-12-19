@@ -244,10 +244,12 @@
           "TestDecode_AcceptsBodyPaginationMembers",
           "TestDecode_DefaultsToSchemaMeta",
           "TestDecode_NormalizesFiltersSortAndGrouping",
+          "TestDecode_RecordIDPredicate",
           "TestDecode_RejectsDuplicateFilterField",
           "TestDecode_RejectsInvalidPaginationMembers",
           "TestDecode_RejectsOversizeSortAndInvalidGroupBy",
-          "TestDecode_RelatedRecordPredicate"
+          "TestDecode_RelatedRecordPredicate",
+          "TestDecode_TextPredicates"
         ]
       },
       "evidence_class": "unit",
@@ -405,6 +407,7 @@
       "selector": {
         "package": "./internal/platform/fieldnorm",
         "tests": [
+          "TestFoldCaseIsUnicodeCaseFolding",
           "TestTextSortKeyFoldsNFCAndMatchesTagNormalization"
         ]
       },

@@ -88,9 +88,14 @@ func (s *service) handleMetadataQuery(w http.ResponseWriter, r *http.Request) {
 	items := make([]map[string]any, len(records))
 	for i, access := range records {
 		reason := s.previewMetadataBlocker(access)
-		var uploadState, reasonCode any
+		var uploadState, reasonCode, previewKind any
 		if access.ObjectBlobID != nil && access.BlobMetadataVisible {
 			uploadState = access.UploadState
+			// REQ-01-328a: the media kind only; quarantine, upload state and
+			// size stay in preview_eligibility.
+			if access.PreviewKind != nil {
+				previewKind = *access.PreviewKind
+			}
 		}
 		if reason != "" {
 			reasonCode = reason
@@ -98,7 +103,7 @@ func (s *service) handleMetadataQuery(w http.ResponseWriter, r *http.Request) {
 		items[i] = map[string]any{
 			"record_id": access.RecordID.String(), "row_version": access.RecordRowVersion,
 			"title": access.Title, "lifecycle_state": access.EvidenceLifecycleState,
-			"has_blob": access.ObjectBlobID != nil, "upload_state": uploadState,
+			"has_blob": access.ObjectBlobID != nil, "upload_state": uploadState, "preview_kind": previewKind,
 			"preview_eligibility": map[string]any{"eligible": reason == "", "reason_code": reasonCode},
 		}
 	}

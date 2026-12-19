@@ -259,11 +259,6 @@ export type ReleaseCreateRequest = {
 };
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
- * via the `definition` "CompositionVersion".
- */
-export type CompositionVersion = string;
-/**
- * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "CompositionIdentifier".
  */
 export type CompositionIdentifier = string;
@@ -277,6 +272,38 @@ export type ReleaseOutputKind = "slidev" | "mermaid";
  * via the `definition` "ReleaseScope".
  */
 export type ReleaseScope = "internal_draft" | "internal_review" | "external_release";
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionLocalID".
+ */
+export type CompositionLocalID = string;
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionDiagramRef".
+ */
+export type CompositionDiagramRef = string;
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionColor".
+ */
+export type CompositionColor = "red" | "blue" | "navy" | "grey" | "dashed";
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionStep".
+ */
+export type CompositionStep = number;
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionShare".
+ */
+export type CompositionShare = number | null;
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionSaveRequest".
+ */
+export type ReportCompositionSaveRequest = {
+  [k: string]: unknown;
+};
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "ResolveRecordSameFieldConflictResponseBody".
@@ -1407,6 +1434,7 @@ export interface EvidenceMetadataItem {
   has_blob: boolean;
   lifecycle_state: "requested" | "pending_receipt" | "received" | "available" | "quarantined" | "released";
   preview_eligibility: EvidencePreviewEligibility;
+  preview_kind: null | "image_inline" | "pdf_inline" | "text_inline";
   record_id: string;
   row_version: number;
   title: string | null;
@@ -2920,9 +2948,6 @@ export interface ReleaseEnvelope {
  */
 export interface ReleaseResource {
   approved_at: string | null;
-  composition_id: string | null;
-  composition_sha256: string | null;
-  composition_version: CompositionVersion | null;
   created_at: string;
   created_by_user_id: string;
   derivation_version: string;
@@ -2979,6 +3004,319 @@ export interface ReleaseOutputOptions {
   schema_id?: "cartulary.reporting_render_request_options.v1";
   source_only?: boolean;
   svg?: boolean;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReleasePageEnvelope".
+ */
+export interface ReleasePageEnvelope {
+  data: {
+    releases: ReleaseResource[];
+  };
+  meta: EnvelopeMeta;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionCreateRequest".
+ */
+export interface ReportCompositionCreateRequest {
+  /**
+   * Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.
+   */
+  client_txn_id: string;
+  document?: CompositionDocument;
+  title?: string;
+}
+/**
+ * cartulary.report_composition.v2: the deck document. Every member is required.
+ *
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionDocument".
+ */
+export interface CompositionDocument {
+  schema_id: "cartulary.report_composition.v2";
+  /**
+   * @maxItems 120
+   */
+  slides: CompositionSlide[];
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionSlide".
+ */
+export interface CompositionSlide {
+  notes: string;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  rows: [CompositionRow] | [CompositionRow, CompositionRow] | [CompositionRow, CompositionRow, CompositionRow];
+  slide_id: CompositionLocalID;
+  title: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionRow".
+ */
+export interface CompositionRow {
+  /**
+   * @minItems 1
+   * @maxItems 4
+   */
+  columns:
+    | [CompositionColumn]
+    | [CompositionColumn, CompositionColumn]
+    | [CompositionColumn, CompositionColumn, CompositionColumn]
+    | [CompositionColumn, CompositionColumn, CompositionColumn, CompositionColumn];
+  height: CompositionShare;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionColumn".
+ */
+export interface CompositionColumn {
+  /**
+   * @maxItems 30
+   */
+  blocks: CompositionBlock[];
+  width: number;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionBlock".
+ */
+export interface CompositionBlock {
+  block_id: CompositionLocalID;
+  diagram: CompositionDiagramBody | null;
+  dimmed: boolean;
+  height: CompositionShare;
+  image: CompositionImageBody | null;
+  kind: "text" | "diagram" | "image";
+  /**
+   * @maxItems 200
+   */
+  sources: CompositionSource[];
+  step: CompositionStep;
+  text: CompositionTextBody | null;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionDiagramBody".
+ */
+export interface CompositionDiagramBody {
+  /**
+   * @maxItems 500
+   */
+  dimmed_boxes: CompositionDiagramRef[];
+  /**
+   * @maxItems 50
+   */
+  marks: CompositionMark[];
+  mermaid: string;
+  /**
+   * @maxItems 500
+   */
+  positions: {
+    box: CompositionDiagramRef;
+    x: number;
+    y: number;
+  }[];
+  reveals: {
+    arrows: CompositionDiagramRef[];
+    boxes: CompositionDiagramRef[];
+    step: number;
+  }[];
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionMark".
+ */
+export interface CompositionMark {
+  color: CompositionColor;
+  h: number;
+  kind: "box" | "arrow" | "label";
+  step: CompositionStep;
+  text: string;
+  w: number;
+  x: number;
+  y: number;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionImageBody".
+ */
+export interface CompositionImageBody {
+  alt: string;
+  badge: {
+    color: CompositionColor;
+    label: string;
+  } | null;
+  caption: string;
+  /**
+   * @maxItems 50
+   */
+  covers: CompositionArea[];
+  crop: CompositionArea | null;
+  evidence_record_id: CompositionIdentifier;
+  file_sha256: string;
+  /**
+   * @maxItems 50
+   */
+  marks: CompositionMark[];
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionArea".
+ */
+export interface CompositionArea {
+  h: number;
+  w: number;
+  x: number;
+  y: number;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionSource".
+ */
+export interface CompositionSource {
+  field: string;
+  record_id: CompositionIdentifier;
+  target: CompositionDiagramRef | null;
+  text_sha256: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionTextBody".
+ */
+export interface CompositionTextBody {
+  markdown: string;
+  size: "small" | "normal" | "large";
+}
+/**
+ * Report Composition Table 11-C.
+ *
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionExportDeleteRequest".
+ */
+export interface ReportCompositionExportDeleteRequest {
+  /**
+   * Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.
+   */
+  client_txn_id: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionExportEnvelope".
+ */
+export interface ReportCompositionExportEnvelope {
+  data: ReportCompositionExport;
+  meta: EnvelopeMeta;
+}
+/**
+ * cartulary.report_composition_export_view.v1
+ *
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionExport".
+ */
+export interface ReportCompositionExport {
+  byte_size: number;
+  composition_id: string;
+  created_at: string;
+  created_by_user_id: string;
+  document_sha256: string;
+  draft_version: number;
+  export_id: string;
+  page_count: number;
+  pages: "slides" | "steps";
+  pdf_sha256: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionExportListEnvelope".
+ */
+export interface ReportCompositionExportListEnvelope {
+  data: {
+    exports: ReportCompositionExport[];
+  };
+  meta: EnvelopeMeta;
+}
+/**
+ * Report Composition Table 11-A.
+ *
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionExportRequest".
+ */
+export interface ReportCompositionExportRequest {
+  base_draft_version: number;
+  /**
+   * Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.
+   */
+  client_txn_id: string;
+  pages?: "slides" | "steps";
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionListEnvelope".
+ */
+export interface ReportCompositionListEnvelope {
+  data: {
+    composition_resources: ReportCompositionListItem[];
+  };
+  meta: EnvelopeMeta;
+}
+/**
+ * cartulary.report_composition_list_item.v2
+ *
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionListItem".
+ */
+export interface ReportCompositionListItem {
+  composition_id: string;
+  created_at: string;
+  document_sha256: string;
+  draft_version: number;
+  incident_id: string;
+  retired_at: string | null;
+  title: string;
+  updated_at: string;
+  updated_by_user_id: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionResourceEnvelope".
+ */
+export interface ReportCompositionResourceEnvelope {
+  data: ReportCompositionResource;
+  meta: EnvelopeMeta;
+}
+/**
+ * cartulary.report_composition_resource_view.v2
+ *
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionResource".
+ */
+export interface ReportCompositionResource {
+  composition_id: string;
+  created_at: string;
+  document: CompositionDocument;
+  document_sha256: string;
+  draft_version: number;
+  incident_id: string;
+  retired_at: string | null;
+  title: string;
+  updated_at: string;
+  updated_by_user_id: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ReportCompositionRetireRequest".
+ */
+export interface ReportCompositionRetireRequest {
+  base_draft_version: number;
+  /**
+   * Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.
+   */
+  client_txn_id: string;
 }
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema

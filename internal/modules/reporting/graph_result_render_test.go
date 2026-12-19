@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/graphprojection"
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/graphsourcecontract"
 )
 
@@ -84,7 +83,7 @@ func TestGraphResultSelectionBoundsAndActualTopologyRendering_Unit(t *testing.T)
 	result := reportingGraphSelectionFixture()
 	result.Binding = ref.binding()
 	resolved := resolvedGraphResult{Ref: ref, Result: result, LabelCandidates: graphLabelCandidatesForResult(result)}
-	diagram, err := fixtureGraphDiagramFromResult(reportcomposition.DiagramDecl{
+	diagram, err := fixtureGraphDiagramFromResult(TemplateDiagramDeclaration{
 		DeclID: "diagram-graph", DiagramSourceKind: "graph", DiagramKind: "flowchart",
 		SelectionRule: diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "explicit_refs", VertexRefs: []string{"v1", "v2"}, EdgeRefs: []string{"e12"}, OverflowPolicy: "fail"},
 	}, ref, resolved, ReleaseScopeInternalReview)
@@ -107,7 +106,7 @@ func TestGraphResultSelectionBoundsAndActualTopologyRendering_Unit(t *testing.T)
 	redacted.LabelCandidates.EdgeLabelCandidates[0].Protocol.IntegerValue = 0
 	redacted.LabelCandidates.EdgeLabelCandidates[0].ToPort.State = graphsourcecontract.ComponentStateRemoved
 	redacted.LabelCandidates.EdgeLabelCandidates[0].ToPort.IntegerValue = 0
-	redactedDiagram, err := fixtureGraphDiagramFromResult(reportcomposition.DiagramDecl{
+	redactedDiagram, err := fixtureGraphDiagramFromResult(TemplateDiagramDeclaration{
 		DeclID: "diagram-redacted", DiagramSourceKind: "graph", DiagramKind: "flowchart",
 		SelectionRule: diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "explicit_refs", VertexRefs: []string{"v1", "v2"}, EdgeRefs: []string{"e12"}, OverflowPolicy: "fail"},
 	}, ref, redacted, ReleaseScopeInternalReview)
@@ -122,14 +121,14 @@ func TestGraphResultSelectionBoundsAndActualTopologyRendering_Unit(t *testing.T)
 	end := testGraphLabelComponent("bucket_end_utc", "/graph/edges/0001/bucket_end_utc", graphsourcecontract.ValueKindString, "2026-08-16T12:05:00Z", 0)
 	temporalEdge.BucketStartUTC = &start
 	temporalEdge.BucketEndUTC = &end
-	temporalDiagram, err := fixtureGraphDiagramFromResult(reportcomposition.DiagramDecl{
+	temporalDiagram, err := fixtureGraphDiagramFromResult(TemplateDiagramDeclaration{
 		DeclID: "diagram-temporal", DiagramSourceKind: "graph", DiagramKind: "flowchart",
 		SelectionRule: diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "explicit_refs", VertexRefs: []string{"v1", "v2"}, EdgeRefs: []string{"e12"}, OverflowPolicy: "fail"},
 	}, ref, temporal, ReleaseScopeInternalReview)
 	if err != nil || temporalDiagram.Edges[0].Label != "[2026-08-16T12:00:00Z,2026-08-16T12:05:00Z) protocol=6 to_port=443" {
 		t.Fatalf("temporal graph label = %#v err=%v", temporalDiagram.Edges, err)
 	}
-	_, err = fixtureGraphDiagramFromResult(reportcomposition.DiagramDecl{
+	_, err = fixtureGraphDiagramFromResult(TemplateDiagramDeclaration{
 		DeclID: "diagram-external", DiagramSourceKind: "graph", DiagramKind: "flowchart",
 		SelectionRule: diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "all_with_bounds", OverflowPolicy: "fail"},
 	}, ref, resolved, ReleaseScopeExternal)
@@ -140,7 +139,7 @@ func TestGraphResultSelectionBoundsAndActualTopologyRendering_Unit(t *testing.T)
 
 // Low-level topology cases still pass typed source components through the
 // production selector. They do not mark raw Graph labels as safe fixtures.
-func fixtureGraphDiagramFromResult(decl reportcomposition.DiagramDecl, ref sourceProjectionRef, resolved resolvedGraphResult, scope string) (reportingDiagramModel, error) {
+func fixtureGraphDiagramFromResult(decl TemplateDiagramDeclaration, ref sourceProjectionRef, resolved resolvedGraphResult, scope string) (reportingDiagramModel, error) {
 	selection := graphRedactionSelection{diagrams: map[string]selectedGraphDiagram{}, sources: map[string]reportingFieldSource{}}
 	if err := selection.include(decl, ref, resolved, scope); err != nil {
 		return reportingDiagramModel{}, err
@@ -242,7 +241,7 @@ func testUnknownGraphDirection(t *testing.T) {
 	result.Edges[0].Direction = "directed"
 	a.IntegerValue = 1
 	retained := frozen.Results[0]
-	decl := reportcomposition.DiagramDecl{DeclID: "unknown", DiagramSourceKind: "graph", DiagramKind: "flowchart",
+	decl := TemplateDiagramDeclaration{DeclID: "unknown", DiagramSourceKind: "graph", DiagramKind: "flowchart",
 		SelectionRule: diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "explicit_refs", VertexRefs: []string{"v1", "v2"}, EdgeRefs: []string{"e12"}, OverflowPolicy: "fail"}}
 	diagram, err := fixtureGraphDiagramFromResult(decl, ref, retained, ReleaseScopeInternalReview)
 	if err != nil {

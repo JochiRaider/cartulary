@@ -13,7 +13,6 @@ func retainedExportIdentity(source ExportModel) (ExportModel, error) {
 		SchemaID: ExportModelSchemaID, ExportModelID: source.ExportModelID, SnapshotModelID: source.SnapshotModelID,
 		RenderIdentity: source.RenderIdentity, ExportModelCreatedAt: source.ExportModelCreatedAt,
 		ReleaseScope: source.ReleaseScope, RecipientPartitionRefs: cloneStrings(source.RecipientPartitionRefs),
-		PresentationTexts: []ReportingPresentationText{},
 		SnapshotContent: SnapshotContent{
 			ReferencePacks: source.ReferencePacks, IncidentID: source.IncidentID, SnapshotID: source.SnapshotID,
 			SnapshotAt: source.SnapshotAt, SourceChangeSetHighWatermark: source.SourceChangeSetHighWatermark,
@@ -31,7 +30,7 @@ func projectRetainedMetadata(ctx context.Context, source ExportModel, retained *
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// These collections are derived later from admitted template/composition
+	// These collections are derived later from admitted template
 	// declarations. Source admission must not smuggle renderer-owned objects.
 	if len(source.Diagrams) != 0 || len(source.Assets) != 0 {
 		return newRenderValidationError("export_model_invalid", "unsupported_derivation_algorithm")
@@ -61,17 +60,6 @@ func projectRetainedMetadata(ctx context.Context, source ExportModel, retained *
 		retained.Subjects = append(retained.Subjects, subject)
 	}
 	retained.Relationships = projectRetainedRelationships(source, retained.Records, retained.Subjects, fields)
-	for i := range retained.PresentationTexts {
-		body := &retained.PresentationTexts[i].Body
-		refs := emptyContainerRefs()
-		for _, id := range body.SourceRefs {
-			if field, exists := fields[id]; exists {
-				refs.include(field.SourceRefs, field.SupportRefs, nil)
-			}
-		}
-		refs = refs.normalized()
-		body.SourceRefs, body.SupportRefs = refs.source, refs.support
-	}
 	if err := projectRetainedIndexes(source.SnapshotContent, retained, fields, effective, profile); err != nil {
 		return err
 	}
@@ -181,11 +169,6 @@ func projectRetainedIndexes(source SnapshotContent, retained *RedactedExportMode
 	}
 	for _, field := range fields {
 		if err := include(field.SourceRefs, field.SupportRefs, field.DisclosurePartitionRefs); err != nil {
-			return err
-		}
-	}
-	for _, text := range retained.PresentationTexts {
-		if err := include(text.Body.SourceRefs, text.Body.SupportRefs, text.Body.DisclosurePartitionRefs); err != nil {
 			return err
 		}
 	}

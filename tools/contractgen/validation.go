@@ -589,17 +589,20 @@ func validateViewSchemaMembers(value any, relativePath, wantSchemaID string, all
 		if err != nil {
 			return err
 		}
-		if strings.HasSuffix(fieldKey, relatedRecordPredicateSuffix) {
-			// Core 01 REQ-01-709: one predicate per schema, named for the
-			// schema's field-key prefix, filter-only, and eq-only.
-			prefix := strings.TrimSuffix(fieldKey, relatedRecordPredicateSuffix)
+		for _, rule := range syntheticPredicateRules {
+			if !strings.HasSuffix(fieldKey, rule.suffix) {
+				continue
+			}
+			// One predicate per schema, named for the schema's field-key
+			// prefix, filter-only, and declaring its one operator.
+			prefix := strings.TrimSuffix(fieldKey, rule.suffix)
 			for declared := range fieldKeys {
 				if strings.SplitN(declared, ".", 2)[0] != prefix {
 					return fmt.Errorf("%s.field_key %s must use the schema field-key prefix", label, fieldKey)
 				}
 			}
-			if len(filterOps) != 1 || filterOps[0] != "eq" {
-				return fmt.Errorf("%s.filter_ops must be exactly [eq] for a related-record predicate", label)
+			if len(filterOps) != 1 || filterOps[0] != rule.op {
+				return fmt.Errorf("%s.filter_ops must be exactly [%s] for a %s predicate", label, rule.op, rule.name)
 			}
 			if _, isField := fieldKeys[fieldKey]; isField {
 				return fmt.Errorf("%s.field_key %s must be filter-only and not a declared field", label, fieldKey)
@@ -607,6 +610,20 @@ func validateViewSchemaMembers(value any, relativePath, wantSchemaID string, all
 		}
 	}
 	return nil
+}
+
+// syntheticPredicateRules are the filter-only predicates Core 01 names by key
+// suffix, each with the one operator it declares: the related-record
+// predicate of REQ-01-709, the text predicate of REQ-01-719 and the record-ID
+// predicate of REQ-01-720.
+var syntheticPredicateRules = []struct {
+	suffix string
+	name   string
+	op     string
+}{
+	{suffix: ".related_record", name: "related-record", op: "eq"},
+	{suffix: ".full_text", name: "text", op: "full_text"},
+	{suffix: ".record_id", name: "record-ID", op: "eq"},
 }
 
 func validateInspectorConfig(value any, viewSchemaID string, label string) error {

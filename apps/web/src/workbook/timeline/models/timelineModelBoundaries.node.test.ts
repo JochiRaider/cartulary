@@ -264,6 +264,15 @@ describe("workbookTimelineModel", () => {
       },
     };
 
+    expect(
+      buildCollectionPatchIntent("timeline.tags", "\uFEFF", "txn-tag"),
+    ).toMatchObject({
+      changes: [
+        {
+          action_payload: { actions: [{ op: "add_tag", tag_name: "\uFEFF" }] },
+        },
+      ],
+    });
     expect(buildScalarPatchIntent(row, "txn-1")).toEqual({
       view_schema_id: timelineViewSchemaId,
       client_txn_id: "txn-1",

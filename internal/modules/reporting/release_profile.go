@@ -1,14 +1,10 @@
 package reporting
 
-import (
-	"errors"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
-)
+import "errors"
 
 // validateFrozenRenderProfile checks the frozen profile against the model and
-// the composition the caller read from the same payload.
-func validateFrozenRenderProfile(payload renderInput, composition *reportcomposition.RenderSource) error {
+// the template assets of the same payload.
+func validateFrozenRenderProfile(payload renderInput) error {
 	digest, err := ValidateRedactionProfile(payload.RedactionProfile)
 	if err != nil || !profileSupportsScope(RedactionProfileView{ProfileStatus: payload.RedactionProfile.ProfileStatus, AllowedReleaseScopes: payload.RedactionProfile.AllowedReleaseScopes}, payload.ReleaseScope) || digest != payload.RedactionProfileSHA256 || payload.RedactionProfile.ProfileID != payload.RedactionProfileID || payload.RedactionProfile.Version != payload.RedactionProfileVersion {
 		return errors.New("reporting: invalid frozen render profile")
@@ -19,9 +15,6 @@ func validateFrozenRenderProfile(payload renderInput, composition *reportcomposi
 	}
 	paths, err := redactionFieldModelPaths(payload.ExportModel.SnapshotContent)
 	if err != nil {
-		return err
-	}
-	if err := addCompositionTextDecisionPaths(composition, paths); err != nil {
 		return err
 	}
 	if err := addTemplateAssetDecisionPaths(payload.TemplateContract, paths); err != nil {

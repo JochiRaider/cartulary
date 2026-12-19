@@ -132,7 +132,7 @@ func TestQueryNormalizationMeta_Unit(t *testing.T) {
   "sort": [{"field_key": "timeline.activity_synopsis_text", "direction": "asc"}],
   "filters": [
     {"field_key": "timeline.tags", "op": "contains_any", "arg": {"values": ["beta", "alpha", "alpha"]}},
-    {"field_key": "timeline.capture_state", "op": "prefix", "arg": {"value": "  Alpha  "}}
+    {"field_key": "timeline.capture_state", "op": "eq", "arg": {"value": "rough"}}
   ]
 }`), timelineViewSchemaID)
 	if err != nil {
@@ -150,8 +150,8 @@ func TestQueryNormalizationMeta_Unit(t *testing.T) {
 	if query.Meta.GroupBy != nil {
 		t.Fatalf("inactive grouping must be omitted, got %#v", query.Meta.GroupBy)
 	}
-	if got := query.Meta.Filters[0].Arg["value"]; got != "alpha" {
-		t.Fatalf("prefix value must be comparison-normalized, got %#v", got)
+	if got := query.Meta.Filters[0].Arg["value"]; got != "rough" {
+		t.Fatalf("enum value must stay exact, got %#v", got)
 	}
 	values, ok := query.Meta.Filters[1].Arg["values"].([]any)
 	if !ok || !reflect.DeepEqual(values, []any{"alpha", "beta"}) {
@@ -201,7 +201,7 @@ func TestQueryNormalizationMeta_Unit(t *testing.T) {
   "sort": [{"field_key": "timeline.activity_synopsis_text", "direction": "desc"}],
   "filters": [
     {"field_key": "timeline.tags", "op": "contains_any", "arg": {"values": ["beta", "alpha", "alpha"]}},
-    {"field_key": "timeline.capture_state", "op": "prefix", "arg": {"value": "  Alpha  "}}
+    {"field_key": "timeline.capture_state", "op": "eq", "arg": {"value": "rough"}}
   ]
 }`), timelineViewSchemaID)
 	if validationErr != nil {

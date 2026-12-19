@@ -4,9 +4,14 @@ import type { ExtensionAvailabilityController } from "../../extensions/extension
 import {
   networkAnalysisWorkspaceKey,
   networkFlowActivityProfileId,
+  reportBuilderWorkspaceKey,
+  reportingProfileId,
 } from "../../extensions/extensionWorkspaceIdentities";
 import type { SheetRef } from "../../shared/sheetRef";
-import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
+import type {
+  AuthorizationDenialReport,
+  WorkbookIncidentRole,
+} from "../../shared/workbookShellContracts";
 import type {
   NetworkAnalysisSeedOfferPort,
   NetworkFlowImportController,
@@ -20,11 +25,8 @@ import {
   type WorkbookSurfacesFacadeProps,
 } from "../surfaces/WorkbookSurfacesFacade";
 
-type ExtensionWorkspaceRendererProps = {
-  readonly tableController: NetworkFlowTableController;
-  readonly indicatorLinkController: NetworkFlowIndicatorLinkController;
-  readonly savedGraphController: SavedGraphController;
-  readonly importController: NetworkFlowImportController;
+/** What every extension workspace receives from the workbook. */
+type SharedWorkspaceProps = {
   readonly workbookStatus: ReactNode;
   readonly workAreaFrame: ComponentType<{ readonly children: ReactNode }>;
   readonly workbookNavigation?: ReactNode;
@@ -32,9 +34,28 @@ type ExtensionWorkspaceRendererProps = {
   readonly currentUserId: string | null;
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly incidentId: string;
-  readonly entrySeed: NetworkAnalysisSeedOfferPort;
   /** Reports a denied workspace read to the incident's authority. */
-  readonly onAuthorizationDenied: () => void;
+  readonly onAuthorizationDenied: AuthorizationDenialReport;
+  /**
+   * The incident's authorization is uncertain; the shell conceals the
+   * workspace until an authorized observation confirms it (Core 03
+   * REQ-03-100).
+   */
+  readonly authoritySuspended: boolean;
+};
+
+/** Network Analysis's operations, owned outside its presentation. */
+type NetworkFlowWorkspaceProps = {
+  readonly tableController: NetworkFlowTableController;
+  readonly indicatorLinkController: NetworkFlowIndicatorLinkController;
+  readonly savedGraphController: SavedGraphController;
+  readonly importController: NetworkFlowImportController;
+  readonly entrySeed: NetworkAnalysisSeedOfferPort;
+};
+
+type ExtensionWorkspaceRendererProps = {
+  readonly shared: SharedWorkspaceProps;
+  readonly networkFlow: NetworkFlowWorkspaceProps;
 };
 
 function extensionWorkspaceRegistryKey(
@@ -49,6 +70,11 @@ const LazyNetworkFlowFeature = lazy(async () => {
   return { default: feature.NetworkFlowFeature };
 });
 
+const LazyReportBuilderFeature = lazy(async () => {
+  const feature = await import("../features/ReportBuilderFeature");
+  return { default: feature.ReportBuilderFeature };
+});
+
 const extensionWorkspaceRenderers: Readonly<
   Record<string, (props: ExtensionWorkspaceRendererProps) => ReactNode>
 > = {
@@ -57,7 +83,15 @@ const extensionWorkspaceRenderers: Readonly<
     networkAnalysisWorkspaceKey,
   )]: (props) => (
     <Suspense fallback={null}>
-      <LazyNetworkFlowFeature {...props} />
+      <LazyNetworkFlowFeature {...props.shared} {...props.networkFlow} />
+    </Suspense>
+  ),
+  [extensionWorkspaceRegistryKey(
+    reportingProfileId,
+    reportBuilderWorkspaceKey,
+  )]: (props) => (
+    <Suspense fallback={null}>
+      <LazyReportBuilderFeature {...props.shared} />
     </Suspense>
   ),
 };

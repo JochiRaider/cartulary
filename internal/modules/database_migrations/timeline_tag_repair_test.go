@@ -196,3 +196,65 @@ FROM public.record_tags t JOIN public.records r USING (incident_id, record_id) W
 		t.Fatalf("read-only audit active=%d tombstoned=%d invalid=%d; want %d/%d/%d", active, deleted, invalid, wantActive, wantDeleted, wantInvalid)
 	}
 }
+
+func TestLinksTagKeyRepair_Integration(t *testing.T) {
+	ctx := t.Context()
+	database := pgtest.Start(t).MigrationDatabaseThroughT(t, 57)
+	db := database.SQL()
+	actor, incident, record := uuid.New(), uuid.New(), uuid.New()
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO users(id,email,display_name,password_hash) VALUES ($1,'repair@example.test','Repair','unused')`, actor)
+	exec(`INSERT INTO incidents(id,incident_key,incident_key_canonical,title,status,created_by_user_id,updated_by_user_id)
+VALUES ($1,'NFC','nfc','Label repair','active',$2,$2)`, incident, actor)
+	exec(`INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id)
+VALUES ($1,$2,'timeline_event',$3,$3)`, record, incident, actor)
+	exec(`INSERT INTO timeline_events(record_id,incident_id,capture_state,created_by_user_id,updated_by_user_id)
+VALUES ($1,$2,'rough',$3,$3)`, record, incident, actor)
+	exec(`INSERT INTO timeline_grid_projection(record_id,incident_id,row_version,recorded_at,edited_at,capture_state)
+VALUES ($1,$2,1,now(),now(),'rough')`, record, incident)
+
+	const add = `INSERT INTO record_tags(record_id,incident_id,created_by_user_id,tag_name,normalized_tag_name) VALUES($1,$2,$3,$4,$5)`
+	exec(add, record, incident, actor, "ꭰ", "ꭰ")
+	exec(add, record, incident, actor, "Ꭰ", "Ꭰ")
+	reject := func(reason string) {
+		t.Helper()
+		if err := database.ApplyThrough(ctx, 58); err == nil || !strings.Contains(err.Error(), reason) {
+			t.Fatalf("expected %q, got %v", reason, err)
+		}
+		assertMigrationHead(t, db, 57)
+		assertCount(t, db, `SELECT count(*) FROM record_tags WHERE normalized_tag_name='ꭰ'`, 1)
+	}
+	reject("1 active collisions")
+	exec(`UPDATE record_tags SET deleted_at=now(),deleted_by_user_id=$1,normalized_tag_name='old' WHERE tag_name='Ꭰ'`, actor)
+	change := uuid.New()
+	exec(`INSERT INTO change_sets(change_set_id,incident_id,actor_user_id,source) VALUES ($1,$2,$3,'clipboard_paste')`, change, incident, actor)
+	exec(`INSERT INTO change_set_mutations(change_set_id,sequence_no,target_kind,target_id,operation_kind,before_value,after_value,history_record_ids,history_entry_record_ids)
+SELECT $1,1,'record_tag','record_tag:'||record_id::text||':'||record_tag_id::text,'update',to_jsonb(t),to_jsonb(t),ARRAY[record_id],ARRAY[record_id]
+FROM record_tags t WHERE tag_name='ꭰ'`, change)
+	reject("2 immutable history mismatches")
+	// Remove the deliberately invalid fixture before exercising the success path.
+	exec(`DELETE FROM change_set_mutations WHERE change_set_id=$1`, change)
+	exec(add, record, incident, actor, "Alpha", "beta")
+	exec(add, record, incident, actor, "Beta", "alpha")
+	if err := database.ApplyThrough(ctx, 58); err != nil {
+		t.Fatal(err)
+	}
+	assertCount(t, db, `SELECT count(*) FROM record_tags WHERE normalized_tag_name='Ꭰ'`, 2)
+	assertCount(t, db, `SELECT count(*) FROM timeline_grid_projection WHERE tags->0->>'display_text'='Alpha' AND tags->1->>'display_text'='Beta' AND tags->2->>'display_text'='ꭰ'`, 1)
+	if _, err := db.ExecContext(ctx, add, record, incident, actor, "Straße", "straße"); err == nil || !strings.Contains(err.Error(), "record_tags_label_key_v1_ck") {
+		t.Fatalf("bad insert: %v", err)
+	}
+	exec(add, record, incident, actor, "Straße", "strasse")
+	if err := database.RollbackThrough(ctx, 57); err != nil {
+		t.Fatal(err)
+	}
+	assertCount(t, db, `SELECT count(*) FROM record_tags WHERE normalized_tag_name='Ꭰ'`, 2)
+	if err := database.ApplyThrough(ctx, 58); err != nil {
+		t.Fatal(err)
+	}
+}

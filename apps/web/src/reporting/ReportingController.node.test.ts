@@ -3,8 +3,13 @@ import type {
   ReportingClient,
   ReportingJob,
   ReportingReceipt,
+  ReportingRelease,
 } from "../services/reportingClient";
-import { operationRejection } from "../testing/fetchMockTestSupport";
+import { createReportingClient } from "../services/reportingClient";
+import {
+  operationErrorResponse,
+  operationRejection,
+} from "../testing/fetchMockTestSupport";
 import {
   type ReportingBinding,
   ReportingController,
@@ -60,9 +65,84 @@ function succeeded(): ReportingJob {
     },
   });
 }
+function release(
+  id: number,
+  overrides: Partial<ReportingRelease> = {},
+): ReportingRelease {
+  const releaseId = `20000000-0000-4000-8000-${String(id).padStart(12, "0")}`;
+  return {
+    release_id: releaseId,
+    incident_id: incidentId,
+    snapshot_id: snapshotId,
+    snapshot_at: "2026-04-05T00:00:00Z",
+    source_change_set_high_watermark: "1",
+    derivation_version: "test",
+    export_model_sha256: "0".repeat(64),
+    template_id: "cartulary.report.default",
+    template_version: "4",
+    redaction_profile_id: "cartulary.internal",
+    redaction_profile_version: "6",
+    redaction_profile_sha256: "1".repeat(64),
+    output_kind: "slidev",
+    output_media_type: "text/markdown; charset=utf-8",
+    release_scope: "internal_draft",
+    recipient_partition_refs: [],
+    output_options: {
+      schema_id: "cartulary.reporting_render_request_options.v1",
+      source_only: false,
+      pdf: true,
+      svg: false,
+      png: false,
+      pptx: false,
+      rendered_diagrams: true,
+    },
+    graph_projection_refs: [],
+    render_admitted_at: "2026-04-05T00:00:00Z",
+    output_sha256: "2".repeat(64),
+    redaction_manifest_sha256: "3".repeat(64),
+    release_state: "approved",
+    render_failed_reason_code: null,
+    created_by_user_id: actorId,
+    created_at: "2026-04-05T00:00:00Z",
+    approved_at: "2026-04-05T00:00:00Z",
+    invalidated_at: null,
+    published_at: null,
+    invalidation_reason: null,
+    ...overrides,
+  } as ReportingRelease;
+}
+const mermaidOptions = {
+  schema_id: "cartulary.reporting_render_request_options.v1",
+  source_only: false,
+  pdf: false,
+  svg: true,
+  png: false,
+  pptx: false,
+  rendered_diagrams: true,
+} as const;
+function releasePage(
+  releases: ReportingRelease[],
+  next: string | null = null,
+): Awaited<ReturnType<ReportingClient["releases"]>> {
+  return {
+    ok: true,
+    status: 200,
+    payload: {
+      meta: {
+        request_id: "releases",
+        paging:
+          next === null
+            ? { limit: 50, has_more: false, next_cursor: null }
+            : { limit: 50, has_more: true, next_cursor: next },
+      },
+      data: { releases },
+    },
+  };
+}
 const controllers: ReportingController[] = [];
 afterEach(() => {
   for (const controller of controllers.splice(0)) controller.dispose();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 function setup() {
@@ -82,6 +162,12 @@ function setup() {
     })),
     retainedArtifactHref: (incident, artifact) =>
       `/api/v1/incidents/${incident}/retained-report-artifacts/${artifact}/content`,
+    releases: vi.fn(async () => releasePage([])),
+    releaseContentHref: (releaseId) => `/api/v1/releases/${releaseId}/content`,
+    releaseContent: vi.fn(async (_id, type) => ({
+      kind: "file" as const,
+      file: new Blob(["%PDF-"], { type }),
+    })),
     submit: vi.fn(async () => receipt(job())),
     read: vi.fn(async () => receipt(job(), 200)),
     cancel: vi.fn(async () =>
@@ -117,7 +203,6 @@ function setup() {
     role: "editor",
     client,
     current: () => true,
-    accessFailure: vi.fn(),
   };
   controller.bind(binding);
   controller.setPresented(true);
@@ -309,4 +394,354 @@ it("bounds reporting observation without retrying the product action or blocking
   await vi.advanceTimersByTimeAsync(31_000);
   expect(controller.getSnapshot().paused).toBe(true);
   expect(client.submit).toHaveBeenCalledTimes(1);
+});
+
+it("lists releases newest first with file actions and labels internal drafts in every state", async () => {
+  const { controller, client, binding } = setup();
+  await vi.waitFor(() => expect(controller.getSnapshot().releases).toEqual([]));
+  const failed = release(2, {
+    release_state: "render_failed",
+    render_failed_reason_code: "renderer_failed",
+    output_sha256: null,
+  });
+  const svg = release(3, {
+    output_kind: "mermaid",
+    output_media_type: "text/vnd.cartulary.mermaid; charset=utf-8",
+    output_options: mermaidOptions,
+    release_state: "pending_approval",
+    release_scope: "internal_review",
+  });
+  vi.mocked(client.releases)
+    .mockResolvedValueOnce(releasePage([release(1), failed], "next"))
+    .mockResolvedValueOnce(
+      releasePage([
+        svg,
+        release(4, { release_state: "invalidated" }),
+        // Rendered as source only: no PDF to open, whatever its state.
+        release(6, {
+          output_options: {
+            ...release(6).output_options,
+            source_only: true,
+            pdf: false,
+          },
+        }),
+      ]),
+    );
+  await controller.loadReleases();
+  let releases = controller.getSnapshot().releases ?? [];
+  expect(releases.map((item) => item.file?.filename ?? null)).toEqual([
+    `release-${release(1).release_id}.pdf`,
+    null,
+  ]);
+  // The file route is built from the admitted identity, never a returned URL.
+  expect(releases[0]?.file?.downloadHref).toBe(
+    `/api/v1/releases/${release(1).release_id}/content`,
+  );
+  expect(controller.getSnapshot().releasesNext).toBe("next");
+  await controller.loadReleases(true);
+  expect(vi.mocked(client.releases).mock.calls.at(-1)?.[1]).toBe("next");
+  releases = controller.getSnapshot().releases ?? [];
+  expect(releases.map((item) => item.file?.type ?? null)).toEqual([
+    "application/pdf",
+    null,
+    "image/svg+xml",
+    null,
+    null,
+  ]);
+  expect(controller.getSnapshot().releasesNext).toBeNull();
+  // A page naming another incident, or repeating a release, is refused whole.
+  vi.mocked(client.releases).mockResolvedValueOnce(
+    releasePage([release(5, { incident_id: snapshotId })]),
+  );
+  await controller.loadReleases();
+  expect(controller.getSnapshot().releasesProblem).not.toBeNull();
+  // Viewers read the list too; losing the binding clears it.
+  vi.mocked(client.releases).mockResolvedValueOnce(releasePage([release(1)]));
+  controller.bind({ ...binding, role: "viewer" });
+  await vi.waitFor(() =>
+    expect(controller.getSnapshot().releases).toHaveLength(1),
+  );
+  controller.retire();
+  expect(controller.getSnapshot().releases).toBeNull();
+});
+
+it("opens release files from memory with the recorded type and revokes them when authority is retired", async () => {
+  const created: string[] = [];
+  const revoked: string[] = [];
+  vi.spyOn(URL, "createObjectURL").mockImplementation(() => {
+    created.push(`blob:file-${created.length}`);
+    return created.at(-1) as string;
+  });
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation((url) => {
+    revoked.push(url);
+  });
+  try {
+    const { controller, client } = setup();
+    await vi.waitFor(() =>
+      expect(controller.getSnapshot().releases).toEqual([]),
+    );
+    const svg = release(3, {
+      output_kind: "mermaid",
+      output_media_type: "text/vnd.cartulary.mermaid; charset=utf-8",
+      output_options: mermaidOptions,
+    });
+    vi.mocked(client.releases).mockResolvedValue(
+      releasePage([
+        release(1),
+        svg,
+        release(4, { release_state: "invalidated" }),
+      ]),
+    );
+    await controller.loadReleases();
+    expect(await controller.openRelease(release(1).release_id)).toBe(
+      "blob:file-0",
+    );
+    expect(client.releaseContent).toHaveBeenLastCalledWith(
+      release(1).release_id,
+      "application/pdf",
+      expect.any(AbortSignal),
+    );
+    // An SVG is shown as an image in the drawer, never returned for
+    // navigation, from a data: URL: opened in its own tab it has an opaque
+    // origin, never this application's (a blob: URL's).
+    expect(await controller.openRelease(svg.release_id)).toBeNull();
+    expect(controller.getSnapshot().imageView).toEqual({
+      releaseId: svg.release_id,
+      url: `data:image/svg+xml;base64,${btoa("%PDF-")}`,
+    });
+    expect(created).toEqual(["blob:file-0"]);
+    expect(await controller.openRelease(release(4).release_id)).toBeNull();
+    expect(client.releaseContent).toHaveBeenCalledTimes(2);
+    vi.mocked(client.releaseContent).mockResolvedValueOnce({
+      kind: "failed",
+      status: 403,
+    });
+    expect(await controller.openRelease(release(1).release_id)).toBeNull();
+    expect(controller.getSnapshot().openProblem).not.toBeNull();
+    controller.retire();
+    expect(revoked).toEqual(["blob:file-0"]);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it("observes every Reporting dispatch once before decoding and isolates obsolete denials", async () => {
+  const report = vi.fn(() => "reported" as "reported" | "obsolete");
+  const begin = vi.fn(() => report);
+  const client = createReportingClient(undefined, begin);
+  const signal = new AbortController().signal;
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const first = () => client.releases(incidentId, null, signal);
+  const content = () => client.releaseContent(jobId, "application/pdf", signal);
+  const submit = () =>
+    client.submit(
+      {
+        kind: "snapshot",
+        request: { incident_id: incidentId, client_txn_id: "test" },
+      },
+      signal,
+    );
+  for (const request of [
+    first,
+    () => client.releases(incidentId, "next", signal),
+    content,
+    () => client.releaseContent(jobId, "image/svg+xml", signal),
+    () => client.retainedArtifacts(incidentId, signal),
+    () => client.snapshot(snapshotId, signal),
+    submit,
+    () => client.read(jobId, signal),
+    () => client.cancel(jobId, { client_txn_id: "cancel" }, signal),
+  ]) {
+    for (const response of [
+      new Response("bad", { status: 401 }),
+      new Response("bad", { status: 403 }),
+      operationErrorResponse("getJob", {
+        code: "session_required",
+        status: 401,
+      }),
+      operationErrorResponse("getJob", {
+        code: "credential_bootstrap_rejected",
+        status: 409,
+      }),
+    ]) {
+      report.mockClear();
+      fetch.mockResolvedValueOnce(response);
+      await request().catch(() => null);
+      expect(report).toHaveBeenCalledOnce();
+    }
+  }
+  report.mockClear();
+  fetch.mockResolvedValueOnce(
+    operationErrorResponse("listIncidentReleases", {
+      code: "incident_not_found",
+      status: 404,
+    }),
+  );
+  await first();
+  expect(report).toHaveBeenCalledOnce();
+  report.mockClear();
+  for (const response of [
+    operationErrorResponse("getReleaseContent", {
+      code: "release_not_found",
+      status: 404,
+    }),
+    operationErrorResponse("getReleaseContent", {
+      code: "release_state_conflict",
+      status: 409,
+    }),
+    new Response("bad", { status: 404 }),
+  ]) {
+    fetch.mockResolvedValueOnce(response);
+    await content();
+  }
+  expect(report).not.toHaveBeenCalled();
+  report.mockReturnValueOnce("obsolete");
+  fetch
+    .mockResolvedValueOnce(new Response("bad", { status: 401 }))
+    .mockResolvedValueOnce(
+      operationErrorResponse("listIncidentReleases", {
+        code: "service_unavailable",
+        status: 503,
+      }),
+    );
+  expect(await first()).toMatchObject({ status: 503 });
+  expect(report).toHaveBeenCalledOnce();
+  report.mockReturnValueOnce("obsolete");
+  fetch.mockClear().mockResolvedValueOnce(new Response("bad", { status: 401 }));
+  await expect(submit()).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledOnce();
+  const blocked = createReportingClient(undefined, () => null);
+  await expect(blocked.releases(incidentId, null, signal)).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("settles release opens independently of pagination refresh and render completion", async () => {
+  for (const svg of [false, true])
+    for (const action of ["more", "refresh", "render"]) {
+      const { client, controller } = setup();
+      await vi.waitFor(() =>
+        expect(controller.getSnapshot().releases).toEqual([]),
+      );
+      const item = svg
+        ? release(3, { output_kind: "mermaid", output_options: mermaidOptions })
+        : release(1);
+      vi.mocked(client.releases).mockResolvedValue(releasePage([item], "next"));
+      await controller.loadReleases();
+      let finish!: () => void;
+      vi.mocked(client.releaseContent).mockImplementationOnce(
+        (_id, type) =>
+          new Promise((resolve) => {
+            finish = () =>
+              resolve({ kind: "file", file: new Blob(["file"], { type }) });
+          }),
+      );
+      const opened = controller.openRelease(item.release_id);
+      if (action === "render") {
+        const rendered = succeeded();
+        const id = release(9).release_id;
+        rendered.result_summary = {
+          code: "release_created",
+          message: "Done",
+          resource_refs: [
+            { kind: "release", id, route: "/api/v1/releases/" + id },
+          ],
+        };
+        vi.mocked(client.submit)
+          .mockResolvedValueOnce(receipt(succeeded()))
+          .mockResolvedValueOnce(receipt(rendered));
+        await controller.createSnapshot();
+        await controller.createReport();
+        expect(client.releases).toHaveBeenCalledTimes(3);
+      } else {
+        if (action === "more")
+          vi.mocked(client.releases).mockResolvedValueOnce(
+            releasePage([release(2)]),
+          );
+        await controller.loadReleases(action === "more");
+      }
+      finish();
+      const url = await opened;
+      expect(controller.getSnapshot().opening).toBeNull();
+      if (svg)
+        expect(controller.getSnapshot().imageView?.releaseId).toBe(
+          item.release_id,
+        );
+      else expect(url).toMatch(/^blob:/);
+      vi.mocked(client.releaseContent).mockRejectedValueOnce(new Error("read"));
+      expect(await controller.openRelease(item.release_id)).toBeNull();
+      expect(controller.getSnapshot().opening).toBeNull();
+      controller.dispose();
+    }
+});
+
+it("distinguishes an outage while listing or recovering reporting commands", async () => {
+  const { controller, client } = setup();
+  await vi.waitFor(() => expect(controller.getSnapshot().releases).toEqual([]));
+  const unavailable = operationRejection({
+    code: "service_unavailable",
+    status: 503,
+  });
+  vi.mocked(client.releases)
+    .mockResolvedValueOnce(releasePage([release(1)], "next"))
+    .mockResolvedValueOnce(unavailable)
+    .mockResolvedValueOnce(releasePage([release(2)]));
+  await controller.loadReleases();
+  await controller.loadReleases(true);
+  expect(controller.getSnapshot().releasesProblem).toContain(
+    "temporarily unavailable",
+  );
+  await controller.loadReleases(true);
+  expect(controller.getSnapshot().releases).toHaveLength(2);
+  vi.mocked(client.retainedArtifacts).mockResolvedValueOnce(unavailable);
+  await controller.loadRetainedArtifacts();
+  expect(controller.getSnapshot().retainedProblem).toContain(
+    "temporarily unavailable",
+  );
+  vi.mocked(client.submit)
+    .mockRejectedValueOnce(new Error("lost"))
+    .mockResolvedValueOnce(unavailable);
+  await controller.createSnapshot();
+  const attempt = controller.getSnapshot().attempt;
+  await controller.replay();
+  expect(controller.getSnapshot().problem).toContain("temporarily unavailable");
+  expect(controller.getSnapshot().attempt).toBe(attempt);
+  await controller.replay();
+  expect(client.submit).toHaveBeenLastCalledWith(
+    attempt,
+    expect.any(AbortSignal),
+  );
+  expect(controller.getSnapshot().job?.job_id).toBe(jobId);
+  vi.mocked(client.read).mockResolvedValueOnce(unavailable);
+  await controller.refresh();
+  expect(controller.getSnapshot().problem).toContain("temporarily unavailable");
+  await controller.refresh();
+  expect(controller.getSnapshot().problem).toBeNull();
+  vi.mocked(client.cancel)
+    .mockRejectedValueOnce(new Error("lost"))
+    .mockResolvedValueOnce(unavailable);
+  await controller.cancel();
+  const cancellation = controller.getSnapshot().cancellation;
+  await controller.cancel();
+  expect(controller.getSnapshot().cancellation).toBe(cancellation);
+  expect(controller.getSnapshot().problem).toContain("still unconfirmed");
+  await controller.cancel();
+  expect(controller.getSnapshot().job?.status).toBe("cancel_requested");
+
+  const first = setup();
+  vi.mocked(first.client.submit)
+    .mockResolvedValueOnce(unavailable)
+    .mockResolvedValueOnce(receipt(succeeded()));
+  await first.controller.createSnapshot();
+  expect(first.controller.getSnapshot().attempt).toBeNull();
+  expect(first.controller.getSnapshot().problem).toContain("not applied");
+  await first.controller.createSnapshot();
+  vi.mocked(first.client.snapshot).mockResolvedValueOnce(unavailable);
+  await first.controller.createReport();
+  expect(first.controller.getSnapshot().problem).toContain(
+    "temporarily unavailable",
+  );
+  expect(first.client.submit).toHaveBeenCalledTimes(2);
+  await first.controller.createReport();
+  expect(first.client.submit).toHaveBeenCalledTimes(3);
 });

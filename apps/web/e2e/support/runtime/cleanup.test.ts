@@ -444,7 +444,11 @@ describe("owned feature jobs", () => {
     scope.settleBeforeClosing(() => jobs.settle(), context);
     const admission = jobs.admit(
       () => admitted.promise,
-      async (jobId) => ({ jobId, headers: { cookie: "private-session" } }),
+      async (jobId) => ({
+        jobId,
+        headers: { cookie: "private-session" },
+        origin: "https://target.invalid",
+      }),
     );
     const closing = scope.dispose();
     admitted.resolve("owned-job");
@@ -455,8 +459,10 @@ describe("owned feature jobs", () => {
     expect(resource.close).not.toHaveBeenCalled();
     terminal.resolve();
     await closing;
-    expect(observe).toHaveBeenCalledWith("owned-job", {
-      cookie: "private-session",
+    expect(observe).toHaveBeenCalledWith({
+      jobId: "owned-job",
+      headers: { cookie: "private-session" },
+      origin: "https://target.invalid",
     });
     expect(resource.close).toHaveBeenCalledOnce();
     expect(() =>
@@ -469,17 +475,17 @@ describe("owned feature jobs", () => {
 
   it("retains uncertain admission and settlement failure without private diagnostics", async () => {
     const observed: string[] = [];
-    const jobs = new OwnedJobs(async (id) => {
-      observed.push(id);
+    const jobs = new OwnedJobs(async ({ jobId }) => {
+      observed.push(jobId);
       throw new Error("private-terminal");
     });
     await jobs.admit(
       async () => "first",
-      async (jobId) => ({ jobId, headers: {} }),
+      async (jobId) => ({ jobId, headers: {}, origin: "https://a.invalid" }),
     );
     await jobs.admit(
       async () => "second",
-      async (jobId) => ({ jobId, headers: {} }),
+      async (jobId) => ({ jobId, headers: {}, origin: "https://a.invalid" }),
     );
     await expect(
       jobs.admit(

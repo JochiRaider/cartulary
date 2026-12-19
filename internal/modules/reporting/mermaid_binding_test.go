@@ -19,15 +19,7 @@ func assertFrozenMermaidSourceBinding(t *testing.T, payload renderInput) {
 	payload.GraphProjectionRefs, _ = json.Marshal([]sourceProjectionRef{ref})
 	payload.OutputKind = OutputKindMermaid
 	payload.OutputOptions = fixtureOutputOptions(OutputKindMermaid, payload.ReleaseScope)
-	raw, _ := json.Marshal(map[string]any{
-		"schema_id": "cartulary.report_composition.v1", "deck_ops": []any{}, "authored_texts": []any{},
-		"diagram_decls": []any{map[string]any{
-			"decl_id": "retained-graph", "replaces_decl_id": nil, "diagram_kind": "flowchart", "diagram_source_kind": "graph",
-			"source_graph_view_id": ref.GraphViewID, "layout_mode": "auto", "layout": nil, "label_overrides": []any{},
-			"selection_rule": diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "all_with_bounds", VertexRefs: []string{}, EdgeRefs: []string{}, SeedVertexRefs: []string{}, EdgeKindFilter: []string{}, TimelineRecordIDs: []string{}, OverflowPolicy: "fail"},
-		}},
-	})
-	payload.CompositionJSON = sealedReportingCompositionFixture(t, raw, payload.IncidentID, payload.TemplateContract)
+	payload.TemplateContract = fixtureGraphTemplate(payload.TemplateContract, ref.GraphViewID)
 	rendered, _, err := fixtureRenderer().Render(context.Background(), payload)
 	if err != nil || validateRenderCandidateBinding(payload, rendered) != nil {
 		t.Fatal("graph presentation did not bind to frozen input", err)

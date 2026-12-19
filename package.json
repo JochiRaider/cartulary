@@ -18,6 +18,7 @@
     "@vitest/utils": "5.1.2",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
+    "entities": "8.1.0",
     "fallow": "2.93.0",
     "json-schema-to-typescript": "15.0.4",
     "playwright": "1.63.0",

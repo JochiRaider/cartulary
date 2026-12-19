@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import type { TimelineCommittedRecordIdleResult } from "../models/timelineControllerPorts";
+import { hasCollectionDraft } from "../models/timelineFieldRegistry";
 import type { WorkbookRow } from "../models/timelineRowModel";
 
 /** Earlier local edits participate in coordination; explicit writes never enter autosave capacity. */
@@ -41,8 +42,8 @@ export function useTimelineSourceWriteCoordination(options: {
                   value !==
                   row.committedValues[key as keyof typeof row.committedValues],
               ) &&
-              !Object.values(materialized.collectionDrafts).some(
-                (value) => value.trim() !== "",
+              !Object.entries(materialized.collectionDrafts).some(
+                ([key, value]) => hasCollectionDraft(key, value),
               )
             );
           });

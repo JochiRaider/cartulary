@@ -471,7 +471,8 @@
         "package": "./internal/app/jobassembly",
         "tests": [
           "TestBaseJobContractRejectsUnknownAndInconsistentInputs",
-          "TestBaseJobsRemainSelectedWithoutOptionalClaims"
+          "TestBaseJobsRemainSelectedWithoutOptionalClaims",
+          "TestRetainedJobDefinitionsAreRecognizedButNeverSelected"
         ]
       },
       "evidence_class": "unit",

@@ -21,6 +21,11 @@ import type {
   WorkbookAccountApplicationMenuProps,
   WorkbookAccountModel,
 } from "../shared/workbookShellContracts";
+import {
+  clearReportBuilderRecovery,
+  ExportRecovery,
+  ExportRecoveryContext,
+} from "../workbook/features/reportBuilderSession";
 import { WorkbookPreferencesPanel } from "../workbook/preferences/WorkbookPreferencesPanel";
 import { WorkbookMutationRuntimeRegistry } from "../workbook/runtime/WorkbookMutationRuntimeRegistry";
 import { AccountApplicationMenu } from "./AccountApplicationMenu";
@@ -219,6 +224,7 @@ export function App({
       sessionControllerRef.current?.navigationChanged();
     },
   });
+  const [exportRecovery] = useState(() => new ExportRecovery());
   const workbookMutationRuntimeRegistry = useMemo(
     () => new WorkbookMutationRuntimeRegistry(),
     [],
@@ -242,7 +248,11 @@ export function App({
           creationControllerRef.current?.setSession(lifetime);
           directoryControllerRef.current?.setSession(lifetime);
         },
-        replaceAccount: () => workbookMutationRuntimeRegistry.replaceAccount(),
+        replaceAccount: () => {
+          clearReportBuilderRecovery();
+          exportRecovery.clear();
+          workbookMutationRuntimeRegistry.replaceAccount();
+        },
         capabilitiesReduced: () => {
           auditControllerRef.current?.retire();
           deploymentUsersRef.current?.retire();
@@ -318,9 +328,11 @@ export function App({
             }
             setAuthPrompt(event.message);
             setLandingNotice(null);
-            if (event.kind === "logout_confirmed")
+            if (event.kind === "logout_confirmed") {
+              clearReportBuilderRecovery();
+              exportRecovery.clear();
               sessionController.logoutConfirmed();
-            else if (event.kind === "session_lost")
+            } else if (event.kind === "session_lost")
               sessionController.sessionLost();
             else sessionController.credentialsRevoked();
           },
@@ -414,6 +426,7 @@ export function App({
     workflowsRef.current?.dispose();
     incidentResourceRef.current?.retire();
     workbookMutationRuntimeRegistry.dispose();
+    exportRecovery.clear();
     accountEditing.dispose();
     authentication.dispose();
     security.dispose();
@@ -477,6 +490,10 @@ export function App({
     setAccountSettingsPanel(null);
   }, [accountNavigationIdentity]);
 
+  useLayoutEffect(() => {
+    if (session && sessionSnapshot.state === "authenticated")
+      exportRecovery.reconcile(session.user_id, session.memberships);
+  }, [exportRecovery, session, sessionSnapshot.state]);
   const closeAccountSettings = useCallback(() => {
     setAccountSettingsPanel(null);
   }, []);
@@ -1111,107 +1128,109 @@ export function App({
               </p>
             }
           >
-            <LazyWorkbookShell
-              sessionIdentity={sessionSnapshot.lifetime}
-              importController={workbookImport.controller}
-              attachWorkbookImport={workbookImport.attachWorkbook}
-              networkFlowImportController={networkFlowImport.controller}
-              attachNetworkFlowImport={networkFlowImport.attachWorkbook}
-              savedViewController={savedViews.controller}
-              attachWorkbookSavedViews={savedViews.attachWorkbook}
-              preferenceController={preferences.controller}
-              attachWorkbookPreferences={preferences.attachWorkbook}
-              key={sessionSnapshot.lifetime}
-              acceptedIncidentResource={acceptedIncident}
-              onIncidentResourceObserved={(resource) => {
-                if (sessionSnapshot.lifetime && session?.user_id)
-                  incidentResources.accept(resource, {
-                    incidentId: route.incidentId,
-                    actorId: session.user_id,
-                    lifetime: sessionSnapshot.lifetime,
-                  });
-              }}
-              onSessionLost={handleSessionLost}
-              authorizationRecovery={workbookAuthorizationRecovery}
-              account={currentWorkbookAccount}
-              accountDensityMode={accountPreferences?.density_mode ?? null}
-              accountApplicationMenu={({
-                currentIncidentRole,
-                incidentControls,
-              }) =>
-                renderAccountMenu("workbook", {
+            <ExportRecoveryContext.Provider value={exportRecovery}>
+              <LazyWorkbookShell
+                sessionIdentity={sessionSnapshot.lifetime}
+                importController={workbookImport.controller}
+                attachWorkbookImport={workbookImport.attachWorkbook}
+                networkFlowImportController={networkFlowImport.controller}
+                attachNetworkFlowImport={networkFlowImport.attachWorkbook}
+                savedViewController={savedViews.controller}
+                attachWorkbookSavedViews={savedViews.attachWorkbook}
+                preferenceController={preferences.controller}
+                attachWorkbookPreferences={preferences.attachWorkbook}
+                key={sessionSnapshot.lifetime}
+                acceptedIncidentResource={acceptedIncident}
+                onIncidentResourceObserved={(resource) => {
+                  if (sessionSnapshot.lifetime && session?.user_id)
+                    incidentResources.accept(resource, {
+                      incidentId: route.incidentId,
+                      actorId: session.user_id,
+                      lifetime: sessionSnapshot.lifetime,
+                    });
+                }}
+                onSessionLost={handleSessionLost}
+                authorizationRecovery={workbookAuthorizationRecovery}
+                account={currentWorkbookAccount}
+                accountDensityMode={accountPreferences?.density_mode ?? null}
+                accountApplicationMenu={({
                   currentIncidentRole,
                   incidentControls,
-                  onOpenIncidentDirectory: navigateToIncidentDirectory,
-                  triggerTestId: appRouteTestId("workbook-current-user"),
-                })
-              }
-              currentUserLabel={currentUserLabel}
-              incidentId={route.incidentId}
-              extensionProfiles={extensionProfiles}
-              onIncidentAccessLost={handleIncidentAccessLost}
-              onIncidentControlsSectionChange={(section) => {
-                if (section !== "snapshot-reports")
-                  reporting.controller.setPresented(false);
-                if (section !== "summary")
-                  lifecycle.controller.setActive(false);
-                if (section !== "incident-fields")
-                  metadata.controller.setActive(false);
-                if (section !== "memberships")
-                  membershipManagement.controller.setActive(false);
-                if (section !== "membership-audit")
-                  membershipAudit.controller.setActive(false);
-              }}
-              renderIncidentControls={(props) =>
-                props.activeSection === "snapshot-reports" ? (
-                  <ReportingFeature
-                    {...props}
-                    controller={reporting.controller}
-                    attachSurface={reporting.attachSurface}
-                  />
-                ) : props.activeSection === "membership-audit" ? (
-                  <IncidentMembershipAuditFeature
-                    {...props}
-                    controller={membershipAudit.controller}
-                    attachSurface={membershipAudit.attachSurface}
-                  />
-                ) : props.activeSection === "memberships" ? (
-                  <IncidentMembershipManagementFeature
-                    {...props}
-                    controller={membershipManagement.controller}
-                    attachSurface={membershipManagement.attachSurface}
-                  />
-                ) : props.activeSection === "incident-fields" ? (
-                  <IncidentMetadataFeature
-                    {...props}
-                    controller={metadata.controller}
-                    attachSurface={metadata.attachSurface}
-                  />
-                ) : (
-                  <IncidentLifecycleFeature
-                    {...props}
-                    controller={lifecycle.controller}
-                    preferenceControls={
-                      <WorkbookPreferencesPanel
-                        controller={preferences.controller}
-                        density={props.density}
-                      />
-                    }
-                    attachSurface={lifecycle.attachSurface}
-                    acceptedIncident={acceptedIncident}
-                    onIncidentObserved={(resource) => {
-                      if (sessionSnapshot.lifetime && session?.user_id)
-                        incidentResources.accept(resource, {
-                          incidentId: props.incidentId,
-                          actorId: session.user_id,
-                          lifetime: sessionSnapshot.lifetime,
-                        });
-                    }}
-                  />
-                )
-              }
-              mutationRuntimeRegistry={workbookMutationRuntimeRegistry}
-            />
+                }) =>
+                  renderAccountMenu("workbook", {
+                    currentIncidentRole,
+                    incidentControls,
+                    onOpenIncidentDirectory: navigateToIncidentDirectory,
+                    triggerTestId: appRouteTestId("workbook-current-user"),
+                  })
+                }
+                currentUserLabel={currentUserLabel}
+                incidentId={route.incidentId}
+                extensionProfiles={extensionProfiles}
+                onIncidentAccessLost={handleIncidentAccessLost}
+                onIncidentControlsSectionChange={(section) => {
+                  if (section !== "snapshot-reports")
+                    reporting.controller.setPresented(false);
+                  if (section !== "summary")
+                    lifecycle.controller.setActive(false);
+                  if (section !== "incident-fields")
+                    metadata.controller.setActive(false);
+                  if (section !== "memberships")
+                    membershipManagement.controller.setActive(false);
+                  if (section !== "membership-audit")
+                    membershipAudit.controller.setActive(false);
+                }}
+                renderIncidentControls={(props) =>
+                  props.activeSection === "snapshot-reports" ? (
+                    <ReportingFeature
+                      {...props}
+                      controller={reporting.controller}
+                      attachSurface={reporting.attachSurface}
+                    />
+                  ) : props.activeSection === "membership-audit" ? (
+                    <IncidentMembershipAuditFeature
+                      {...props}
+                      controller={membershipAudit.controller}
+                      attachSurface={membershipAudit.attachSurface}
+                    />
+                  ) : props.activeSection === "memberships" ? (
+                    <IncidentMembershipManagementFeature
+                      {...props}
+                      controller={membershipManagement.controller}
+                      attachSurface={membershipManagement.attachSurface}
+                    />
+                  ) : props.activeSection === "incident-fields" ? (
+                    <IncidentMetadataFeature
+                      {...props}
+                      controller={metadata.controller}
+                      attachSurface={metadata.attachSurface}
+                    />
+                  ) : (
+                    <IncidentLifecycleFeature
+                      {...props}
+                      controller={lifecycle.controller}
+                      preferenceControls={
+                        <WorkbookPreferencesPanel
+                          controller={preferences.controller}
+                          density={props.density}
+                        />
+                      }
+                      attachSurface={lifecycle.attachSurface}
+                      acceptedIncident={acceptedIncident}
+                      onIncidentObserved={(resource) => {
+                        if (sessionSnapshot.lifetime && session?.user_id)
+                          incidentResources.accept(resource, {
+                            incidentId: props.incidentId,
+                            actorId: session.user_id,
+                            lifetime: sessionSnapshot.lifetime,
+                          });
+                      }}
+                    />
+                  )
+                }
+                mutationRuntimeRegistry={workbookMutationRuntimeRegistry}
+              />
+            </ExportRecoveryContext.Provider>
           </Suspense>
         </section>
         {renderAccountSettings()}

@@ -807,6 +807,30 @@
       "sha256": "1b227c37c1f6ee6a89e51e124528ae2ea8ef2c9caca92a53a542c3d9b5bf6519"
     },
     {
+      "path": "apps/web/e2e/visual-goldens/report-builder-deck-list-linux.png",
+      "sha256": "b2944549d4f024c7f0c159d05982812b42ba1c5252600da54878b9bf96cb5a30"
+    },
+    {
+      "path": "apps/web/e2e/visual-goldens/report-builder-diagram-drawer-linux.png",
+      "sha256": "05612e051802145a1e1ada0fbb30adb462f8dbfcba876b6bcaefaf08fdb44520"
+    },
+    {
+      "path": "apps/web/e2e/visual-goldens/report-builder-drawing-linux.png",
+      "sha256": "6d084926fb2134d6e2977dc1d2f2058bba7c71f1b82c3598859be9579deb6356"
+    },
+    {
+      "path": "apps/web/e2e/visual-goldens/report-builder-image-marks-linux.png",
+      "sha256": "0d80c8faa09e57ebe500659f572f99df55c64ab576decb97f8788aeafb02e796"
+    },
+    {
+      "path": "apps/web/e2e/visual-goldens/report-builder-incident-panel-linux.png",
+      "sha256": "c7ed7ebe9c549a14652efc1fc0e573df31ef88298da9311bb1f85a53fdf309bd"
+    },
+    {
+      "path": "apps/web/e2e/visual-goldens/report-builder-open-deck-linux.png",
+      "sha256": "1a1d166bc183442625e3c86e85415a008a69a5843933cbf3b69ea581ff37bccc"
+    },
+    {
       "path": "apps/web/e2e/visual-goldens/timeline-grid-active-edit-cell-linux.png",
       "sha256": "603ce11173e612fdc884353fadbdd225f9d3f486242c74d323a0cbb1cb7ef128"
     },

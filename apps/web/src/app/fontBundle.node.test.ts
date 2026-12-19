@@ -51,8 +51,10 @@ describe("vendored font bundle", () => {
       ),
     ) as {
       families: Array<{
+        activation_owner?: string;
         activation_selectors?: string[];
         activation_status?: string;
+        active_by_default?: boolean;
         family: string;
         role_ids?: string[];
         staging_reason?: string;
@@ -79,6 +81,12 @@ describe("vendored font bundle", () => {
       activation_selectors: ['[data-density-role="narrow-metadata"]'],
       activation_status: "active_selector",
       role_ids: ["compact-metadata"],
+    });
+    expect(familyByName.get("Liberation")).toMatchObject({
+      activation_owner: "packages/slide-kit/src/fonts.ts",
+      activation_status: "active_runtime",
+      active_by_default: false,
+      role_ids: ["report-deck"],
     });
     for (const familyName of ["Geist", "Geist Mono", "Source Serif 4"]) {
       expect(familyByName.get(familyName)).toMatchObject({
@@ -112,6 +120,18 @@ describe("vendored font bundle", () => {
       ["manifest font file inter/InterVariable.woff2 must be referenced"],
     ],
     ["deadFontVariable", ["unused --font-unused"]],
+    [
+      "undeclaredRuntimeFont",
+      [
+        "Liberation: activation_owner packages/slide-kit/src/fonts.ts must declare LiberationSans-Regular.ttf",
+      ],
+    ],
+    [
+      "runtimeFontInCss",
+      [
+        "active_runtime font file liberation/LiberationSans-Regular.ttf must not be referenced",
+      ],
+    ],
     [
       // Staging the required default family also fails its default checks.
       "undocumentedStagedFamily",

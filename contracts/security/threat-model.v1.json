@@ -295,7 +295,7 @@
       ],
       "threat": "CSRF on cookie-authenticated mutations.",
       "controls": [
-        "Fail-closed HMAC double submit (`httpauth.go:148-160,265-274`). Non-constant-time comparison; five cookie-only POST operations (workbook query and locate, report-composition validate, imports mapping preview and source inspection). REQ-04-003, CWE-352."
+        "Fail-closed HMAC double submit (`httpauth.go:148-160,265-274`). Non-constant-time comparison; four cookie-only POST operations (workbook query and locate, imports mapping preview and source inspection). REQ-04-003, CWE-352."
       ],
       "verification_hooks": [
         {

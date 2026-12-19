@@ -405,6 +405,9 @@ describe("Timeline bulk tag interaction", () => {
     );
     const delivery = {};
     act(() => {
+      expect(result.current.controls.assignTag("\tpriority", {}).kind).toBe(
+        "rejected",
+      );
       result.current.controls.assignTag("  triaged  ", delivery);
       result.current.controls.assignTag("  triaged  ", delivery);
     });
@@ -417,7 +420,7 @@ describe("Timeline bulk tag interaction", () => {
       ],
     });
     expect(f.send).not.toHaveBeenCalled();
-    act(() => result.current.controls.assignTag("  triaged  ", {}));
+    act(() => result.current.controls.assignTag("  \uFEFF  ", {}));
     expect(f.owner.getSnapshot().entries).toHaveLength(2);
     act(() =>
       result.current.snapshot.gridSelection.onSelectedRecordIdsChange(
@@ -429,9 +432,9 @@ describe("Timeline bulk tag interaction", () => {
     });
     await waitFor(() => expect(f.send).toHaveBeenCalledTimes(2));
     // Narrowing the selection after capture must not retarget either send.
-    for (const call of f.send.mock.calls) {
+    for (const [index, call] of f.send.mock.calls.entries()) {
       expect(requirePresent(call)[0].plan.request).toMatchObject({
-        tag_name: "triaged",
+        tag_name: index === 0 ? "triaged" : "\uFEFF",
         targets: [
           { record_id: "first", base_row_version: 3 },
           { record_id: "second", base_row_version: 4 },

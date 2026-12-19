@@ -8,11 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5/pgconn"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/platform/extensionstore"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/google/uuid"
@@ -61,8 +65,8 @@ func assertNativeReleaseReadiness(t *testing.T, harness *appsupport.ServerHarnes
 	}
 	rendered.Profile = requirePreparedRenderProfile(t, harness, jobID)
 	for _, descriptor := range rendered.RenderBundle.Manifest.Files {
-		f := reporting.RenderBundleFile{RenderBundleManifestFile: descriptor, StorageKind: "database_inline"}
-		if err := harness.DB.QueryRow(`SELECT inline_bytes FROM reporting_render_bundle_files WHERE release_id=$1 AND bundle_path=$2`, id, f.Path).Scan(&f.Bytes); err != nil {
+		f := reporting.RenderBundleFile{RenderBundleManifestFile: descriptor}
+		if err := harness.DB.QueryRow(storedReleaseFileSQL, id, f.Path).Scan(&f.Bytes); err != nil {
 			t.Fatal(err)
 		}
 		rendered.RenderBundle.Files = append(rendered.RenderBundle.Files, f)
@@ -120,12 +124,12 @@ func assertNativeReleaseReadiness(t *testing.T, harness *appsupport.ServerHarnes
 		{"output digest", `UPDATE reporting_releases SET output_sha256=$2 WHERE release_id=$1`, `UPDATE reporting_releases SET output_sha256=$2 WHERE release_id=$1`, string(bytes.Repeat([]byte("0"), 64)), rendered.OutputSHA256},
 		{"payload unknown", `UPDATE reporting_job_payloads SET request_json=request_json || $2::jsonb WHERE job_id=(SELECT create_job_id FROM reporting_releases WHERE release_id=$1)`, `UPDATE reporting_job_payloads SET request_json=$2 WHERE job_id=(SELECT create_job_id FROM reporting_releases WHERE release_id=$1)`, `{"unadmitted":true}`, input},
 		{"independent graph digest", `UPDATE reporting_job_payloads SET admitted_graph_sources_sha256=$2 WHERE job_id=(SELECT create_job_id FROM reporting_releases WHERE release_id=$1)`, `UPDATE reporting_job_payloads SET admitted_graph_sources_sha256=$2 WHERE job_id=(SELECT create_job_id FROM reporting_releases WHERE release_id=$1)`, string(bytes.Repeat([]byte("0"), 64)), graphDigest},
-		{"member bytes", `UPDATE reporting_render_bundle_files SET inline_bytes=$2 WHERE release_id=$1 AND bundle_path='validation/summary.json'`, `UPDATE reporting_render_bundle_files SET inline_bytes=$2 WHERE release_id=$1 AND bundle_path='validation/summary.json'`, []byte(`{}`), nil},
+		{"member bytes", `UPDATE reporting_render_bundle_file_chunks SET content=$2 WHERE release_id=$1 AND bundle_path='validation/summary.json' AND chunk_ordinal=0`, `UPDATE reporting_render_bundle_file_chunks SET content=$2 WHERE release_id=$1 AND bundle_path='validation/summary.json' AND chunk_ordinal=0`, []byte(`{}`), nil},
 	} {
 		t.Run("retained release "+mutation.name, func(t *testing.T) {
 			if mutation.original == nil {
 				var original []byte
-				if err := harness.DB.QueryRow(`SELECT inline_bytes FROM reporting_render_bundle_files WHERE release_id=$1 AND bundle_path='validation/summary.json'`, id).Scan(&original); err != nil {
+				if err := harness.DB.QueryRow(`SELECT content FROM reporting_render_bundle_file_chunks WHERE release_id=$1 AND bundle_path='validation/summary.json' AND chunk_ordinal=0`, id).Scan(&original); err != nil {
 					t.Fatal(err)
 				}
 				mutation.original = original
@@ -200,24 +204,27 @@ func assertRehashedPresentationReadiness(t *testing.T, harness *appsupport.Serve
 				t.Fatal(err)
 			}
 			manifestHash := fmt.Sprintf("%x", sha256.Sum256(append([]byte(manifest.SchemaID+"\n"), manifestJSON...)))
+			// Substitution in storage needs the administrative connection:
+			// the runtime role can only read and append release file chunks.
 			write := func(content []byte, contentHash string, root []byte, rootHash string) {
 				t.Helper()
 				ctx := context.Background()
-				tx, err := harness.Pool.Begin(ctx)
+				tx, err := harness.DB.BeginTx(ctx, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
-				defer tx.Rollback(ctx)
-				if _, err := tx.Exec(ctx, `UPDATE reporting_render_bundle_files SET inline_bytes=$3,file_sha256=$4,size_bytes=$5 WHERE release_id=$1 AND bundle_path=$2`, id, file.Path, content, contentHash, len(content)); err != nil {
+				defer tx.Rollback()
+				if _, err := tx.ExecContext(ctx, `UPDATE reporting_render_bundle_files SET file_sha256=$3,size_bytes=$4 WHERE release_id=$1 AND bundle_path=$2`, id, file.Path, contentHash, len(content)); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := tx.Exec(ctx, `UPDATE reporting_render_bundles SET bundle_manifest_json=$2,bundle_manifest_sha256=$3 WHERE release_id=$1`, id, root, rootHash); err != nil {
+				rewriteStoredReleaseFile(ctx, t, tx, id, file.Path, content)
+				if _, err := tx.ExecContext(ctx, `UPDATE reporting_render_bundles SET bundle_manifest_json=$2,bundle_manifest_sha256=$3 WHERE release_id=$1`, id, root, rootHash); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := tx.Exec(ctx, `UPDATE reporting_releases SET output_sha256=$2 WHERE release_id=$1`, id, rootHash); err != nil {
+				if _, err := tx.ExecContext(ctx, `UPDATE reporting_releases SET output_sha256=$2 WHERE release_id=$1`, id, rootHash); err != nil {
 					t.Fatal(err)
 				}
-				if err := tx.Commit(ctx); err != nil {
+				if err := tx.Commit(); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -482,4 +489,113 @@ func assertPreparedCandidateIsolation(t *testing.T, harness *appsupport.ServerHa
 	if err := complete(proof); err != nil {
 		t.Fatal("restored preparation rejected", err)
 	}
+}
+
+// assertRetainedReadinessPaging walks every key readiness reads in pages of
+// several sizes (G-33, G-60): each key is visited once and in key order, also
+// when a page ends exactly at the last key. Each walk named in spanning must
+// hold at least two keys, so pages of one span several pages. For a spanning
+// walk whose readiness check takes a page size, its greatest key is corrupted
+// and the check runs in pages of one, where that key is never on the first
+// page: the check must refuse the row, so it read the last page, and accept
+// it restored.
+func assertRetainedReadinessPaging(t *testing.T, harness *appsupport.ServerHarness, spanning ...string) {
+	t.Helper()
+	ctx := context.Background()
+	type walk struct {
+		name, keys string
+		args       []any
+		read       func(pgx.Tx, int) ([]uuid.UUID, error)
+	}
+	var walks []walk
+	for _, kind := range []string{"release_create", "snapshot_create"} {
+		walks = append(walks, walk{kind, `SELECT job_id FROM reporting_job_payloads WHERE job_kind=$1 ORDER BY job_id`, []any{kind}, func(tx pgx.Tx, size int) ([]uuid.UUID, error) {
+			return reporting.RetainedKeysForTest(ctx, tx, kind, size)
+		}})
+	}
+	for _, table := range []struct{ name, key string }{{"reporting_snapshots", "snapshot_id"}, {"reporting_render_bundles", "release_id"}} {
+		walks = append(walks, walk{table.name, `SELECT ` + table.key + ` FROM ` + table.name + ` ORDER BY ` + table.key, nil, func(tx pgx.Tx, size int) ([]uuid.UUID, error) {
+			return reporting.RetainedKeysForTest(ctx, tx, table.name, size)
+		}})
+	}
+	for _, w := range walks {
+		rows, err := harness.Pool.Query(ctx, w.keys, w.args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(spanning, w.name) && len(want) < 2 {
+			t.Fatalf("%s: %d retained keys cannot span pages", w.name, len(want))
+		}
+		for _, size := range []int{1, 2, 3, len(want), len(want) + 1} {
+			if size < 1 {
+				continue
+			}
+			tx, err := harness.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := w.read(tx, size)
+			_ = tx.Rollback(ctx)
+			if err != nil || !slices.Equal(got, want) {
+				t.Fatalf("%s in pages of %d visited %v, want %v (%v)", w.name, size, got, want, err)
+			}
+		}
+	}
+	references := reportingReadinessReferences(t, harness)
+	snapshots := func() error {
+		return reporting.ValidateRetainedSnapshotModelsInPagesForTest(ctx, harness.Jobs, harness.Pool, references, 1)
+	}
+	sensitive := func() error { return reporting.ValidateRetainedSensitiveArtifactsInPagesForTest(ctx, harness.Pool, 1) }
+	corruptions := map[string]struct {
+		last, set string
+		check     func() error
+	}{
+		"snapshot_create":          {`SELECT job_id,snapshot_admission_sha256 FROM reporting_job_payloads WHERE job_kind='snapshot_create' ORDER BY job_id DESC LIMIT 1`, `UPDATE reporting_job_payloads SET snapshot_admission_sha256=$2 WHERE job_id=$1`, snapshots},
+		"reporting_snapshots":      {`SELECT snapshot_id,source_capture_sha256 FROM reporting_snapshots ORDER BY snapshot_id DESC LIMIT 1`, `UPDATE reporting_snapshots SET source_capture_sha256=$2 WHERE snapshot_id=$1`, snapshots},
+		"reporting_render_bundles": {`SELECT release_id,bundle_manifest_sha256 FROM reporting_render_bundles ORDER BY release_id DESC LIMIT 1`, `UPDATE reporting_render_bundles SET bundle_manifest_sha256=$2 WHERE release_id=$1`, sensitive},
+	}
+	for _, name := range spanning {
+		corruption, ok := corruptions[name]
+		if !ok {
+			continue
+		}
+		if err := corruption.check(); err != nil {
+			t.Fatalf("%s: valid retained state rejected in pages of one: %v", name, err)
+		}
+		var id uuid.UUID
+		var digest string
+		if err := harness.DB.QueryRow(corruption.last).Scan(&id, &digest); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := harness.DB.Exec(corruption.set, id, strings.Repeat("0", 64)); err != nil {
+			t.Fatal(err)
+		}
+		err := corruption.check()
+		if _, restoreErr := harness.DB.Exec(corruption.set, id, digest); restoreErr != nil {
+			t.Fatal(restoreErr)
+		}
+		if err == nil {
+			t.Fatalf("%s: readiness in pages of one accepted a corrupted last key", name)
+		}
+		if err := corruption.check(); err != nil {
+			t.Fatalf("%s: restored last key rejected: %v", name, err)
+		}
+	}
+}
+
+func reportingFixtureFinalizer(t *testing.T, harness *appsupport.ServerHarness, transactions *jobs.TransactionService) reporting.JobSuccessFinalizer {
+	t.Helper()
+	state, err := extensionstore.New(harness.Pool, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := extensionstore.NewOwnerFinalizer(state, transactions, extensionassembly.ReportingReceiptReconciler{}, time.Now, func(err error) { t.Errorf("indeterminate fixture finalization: %v", err) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return extensionassembly.NewReportingJobSuccessFinalizer(owner)
 }

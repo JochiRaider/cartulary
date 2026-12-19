@@ -7,115 +7,86 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-// rejectionClass is the class of a refusal this NLSpec owns. The class alone
-// chooses the HTTP status and error.code (REQ-RC-033a).
-type rejectionClass uint8
-
-const (
-	classInvalid  rejectionClass = iota // 400 invalid_request
-	classNotFound                       // 404 not_found
-	classConflict                       // 409 conflict
-)
-
-var rejectionAnswers = [...]struct {
-	status int
-	code   string
-}{
-	classInvalid:  {http.StatusBadRequest, "invalid_request"},
-	classNotFound: {http.StatusNotFound, "not_found"},
-	classConflict: {http.StatusConflict, "conflict"},
+// rejectionCodes are the three error.code values a rejection this NLSpec owns
+// may use, chosen by status (REQ-RC-033a).
+var rejectionCodes = map[int]string{
+	http.StatusBadRequest: "invalid_request",
+	http.StatusNotFound:   "not_found",
+	http.StatusConflict:   "conflict",
 }
 
-// rejection is a refusal this NLSpec owns: its class and the validation code
-// that identifies the condition. A schema rejection names the member and
-// reason it can attribute, and a draft refused with findings carries its
-// validation summary. Decoders and the store return it; only failure turns
-// it into a response.
+// rejection is a refusal this NLSpec owns: the validation code that
+// identifies the condition, which alone chooses the status and error.code,
+// and the Table 15-B details it carries. Decoders and the store return it;
+// only failure turns it into a response.
 type rejection struct {
-	class   rejectionClass
-	code    ValidationCode
-	field   string
-	reason  string
-	limit   int // the bound a composition_limit_exceeded rejection names
-	summary *validationSummary
+	code ValidationCode
+	// field is the member path the rejection names, without values; empty
+	// when the condition is not attributable to one member.
+	field string
+	// limit is the bound a composition_limit_exceeded rejection names.
+	limit int
+	// currentDraftVersion is the deck's draft_version a
+	// composition_draft_version_conflict rejection names.
+	currentDraftVersion int64
 }
 
 func (r *rejection) Error() string { return "reportcomposition: " + r.code.String() }
 
-func reject(class rejectionClass, code ValidationCode) *rejection {
-	return &rejection{class: class, code: code}
-}
-
 // The refusals that carry nothing but their code.
 var (
-	// ErrNotFound is composition_not_found: the incident holds no such
-	// composition, or no such retained preview source.
-	ErrNotFound error = reject(classNotFound, CodeNotFound)
-	// ErrPreviewInputRejected is composition_preview_input_invalid: a
-	// requested input is unsupported or unavailable. It discloses neither
-	// another incident's snapshot nor private renderer details.
-	ErrPreviewInputRejected error = reject(classInvalid, CodePreviewInputInvalid)
-	// ErrPreviewLimitExceeded is composition_preview_limit_exceeded: the
-	// incident already holds four non-terminal preview Jobs (REQ-RC-034b).
-	// The preview port returns it.
-	ErrPreviewLimitExceeded error = reject(classConflict, CodePreviewLimitExceeded)
+	// ErrNotFound is composition_not_found: the incident holds no such deck.
+	ErrNotFound error = &rejection{code: CodeNotFound}
 
-	errVersionNotFound      error = reject(classNotFound, CodeVersionNotFound)
-	errDraftVersionConflict error = reject(classConflict, CodeDraftVersionConflict)
-	errResourceRetired      error = reject(classConflict, CodeResourceRetired)
+	errResourceRetired error = &rejection{code: CodeResourceRetired}
+	errDigestMismatch  error = &rejection{code: CodeDigestMismatch}
+
+	errExportNotFound        error = &rejection{code: CodeExportNotFound}
+	errExportEmpty           error = &rejection{code: CodeExportEmpty}
+	errExportLimitExceeded   error = &rejection{code: CodeExportLimitExceeded}
+	errExportStorageExceeded error = &rejection{code: CodeExportStorageExceeded}
 )
 
-// schemaRejection is composition_schema_invalid for a member a decoder can
-// name (Table 6-A2's first row).
-func schemaRejection(field string, reason string) *rejection {
-	return &rejection{class: classInvalid, code: CodeSchemaInvalid, field: field, reason: reason}
+// schemaRejection is composition_schema_invalid for the member at field, or
+// for the body as a whole when field is empty (Table 6-A2's first row).
+func schemaRejection(field string) *rejection {
+	return &rejection{code: CodeSchemaInvalid, field: field}
+}
+
+// duplicateRejection is composition_duplicate_id for the repeated slide_id
+// or block_id at field (REQ-RC-038).
+func duplicateRejection(field string) *rejection {
+	return &rejection{code: CodeDuplicateID, field: field}
 }
 
 // limitRejection is composition_limit_exceeded: the member at field holds
-// more than its bound, or, with no field, the canonical draft exceeds its
-// own (REQ-RC-034b).
+// more than limit, or, with no field, the canonical document exceeds its
+// bound (REQ-RC-150).
 func limitRejection(field string, limit int) *rejection {
-	return &rejection{class: classInvalid, code: CodeLimitExceeded, field: field, limit: limit}
+	return &rejection{code: CodeLimitExceeded, field: field, limit: limit}
 }
 
-// refusedDraft refuses a draft with its sorted findings: the first one's code
-// identifies the condition, and the summary lists them all.
-func refusedDraft(findings []compositionFinding) *rejection {
-	summary := findingsSummary(nil, findings)
-	return &rejection{class: classInvalid, code: findings[0].code, summary: &summary}
+// draftVersionConflict is composition_draft_version_conflict with the deck's
+// current draft_version, which the builder merges against (REQ-RC-022).
+func draftVersionConflict(current int64) *rejection {
+	return &rejection{code: CodeDraftVersionConflict, currentDraftVersion: current}
 }
 
-// unreadableSource answers a freeze or preview whose stored draft or version
-// its readers reject. The request is well formed; the state it selects is
-// not, so the route answers 409 with the source's first validation code, as
-// REQ-RC-042 does for a version storage altered, and commits nothing
-// (Table 6-A2). The readers report every content defect as a
-// *RenderSourceError; any other error, such as an encoding failure, is a
-// server fault and stays one.
-func unreadableSource(err error) error {
-	var invalid *RenderSourceError
-	if errors.As(err, &invalid) {
-		return reject(classConflict, invalid.Code)
-	}
-	return err
-}
-
+// apiError is the rejection's response: its code in error.details.code and
+// the Table 15-B keys it carries, and no others (REQ-RC-171).
 func (r *rejection) apiError() *httpapi.APIError {
-	answer := rejectionAnswers[r.class]
-	details := map[string]any{"validation_code": r.code.String()}
+	status := r.code.status()
+	details := map[string]any{"code": r.code.String()}
 	if r.field != "" {
 		details["field"] = r.field
 	}
-	if r.reason != "" {
-		details["reason_code"] = r.reason
-	}
-	if r.code == CodeLimitExceeded {
+	switch r.code {
+	case CodeLimitExceeded:
 		details["limit"] = r.limit
+	case CodeDraftVersionConflict:
+		details["current_draft_version"] = r.currentDraftVersion
 	}
-	if r.summary != nil {
-		details["validation_summary"] = *r.summary
-	}
-	return &httpapi.APIError{Status: answer.status, Code: answer.code, Details: details}
+	return &httpapi.APIError{Status: status, Code: rejectionCodes[status], Details: details}
 }
 
 // coreError carries a Core-owned answer, such as an admission denial, a body
@@ -132,7 +103,7 @@ func core(answer *httpapi.APIError) error {
 }
 
 // failure is the one mapping of an operation's error to its response: a
-// rejection by its class, a Core answer as it is, and anything else as an
+// rejection by its code, a Core answer as it is, and anything else as an
 // internal error.
 func failure(err error) *httpapi.APIError {
 	var rejected *rejection

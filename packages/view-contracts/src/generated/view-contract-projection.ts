@@ -516,18 +516,22 @@ const value = [
         "directReferenceContractId": null,
         "directScalarContractId": null,
         "entityBindingMode": null,
-        "enumValues": null,
+        "enumValues": [
+          "rough",
+          "enriched",
+          "reviewed",
+          "superseded"
+        ],
         "fieldKey": "timeline.capture_state",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": true,
         "headerSortFieldKey": null,
         "label": "Capture State",
         "patchWritable": false,
-        "readKind": "text",
+        "readKind": "enum",
         "sortable": true,
         "stringContractId": null,
         "writeAction": null,
@@ -611,7 +615,9 @@ const value = [
       "timeline.has_evidence",
       "timeline.has_unresolved_mentions",
       "timeline.tags",
-      "timeline.related_record"
+      "timeline.related_record",
+      "timeline.full_text",
+      "timeline.record_id"
     ],
     "groupingFields": [
       "timeline.date_entered_sort_day",
@@ -1437,6 +1443,54 @@ const value = [
         "stringContractId": null,
         "writeAction": null,
         "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "timeline.full_text",
+        "filterOps": [
+          "full_text"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Text",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "timeline.record_id",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
       }
     ],
     "technicalFields": [
@@ -1624,18 +1678,20 @@ const value = [
         "directReferenceContractId": null,
         "directScalarContractId": null,
         "entityBindingMode": null,
-        "enumValues": null,
+        "enumValues": [
+          "stub",
+          "canonical"
+        ],
         "fieldKey": "host.host_state",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": true,
         "headerSortFieldKey": null,
         "label": "State",
         "patchWritable": false,
-        "readKind": "text",
+        "readKind": "enum",
         "sortable": true,
         "stringContractId": null,
         "writeAction": null,
@@ -1906,7 +1962,9 @@ const value = [
       "host.location",
       "host.os_platform",
       "host.containment_status",
-      "host.related_record"
+      "host.related_record",
+      "host.full_text",
+      "host.record_id"
     ],
     "groupingFields": [
       "host.host_state",
@@ -2471,6 +2529,54 @@ const value = [
         "stringContractId": null,
         "writeAction": null,
         "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "host.full_text",
+        "filterOps": [
+          "full_text"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Text",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "host.record_id",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
       }
     ],
     "technicalFields": [
@@ -2702,18 +2808,20 @@ const value = [
         "directReferenceContractId": null,
         "directScalarContractId": null,
         "entityBindingMode": null,
-        "enumValues": null,
+        "enumValues": [
+          "stub",
+          "canonical"
+        ],
         "fieldKey": "identity.identity_state",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": true,
         "headerSortFieldKey": null,
         "label": "State",
         "patchWritable": false,
-        "readKind": "text",
+        "readKind": "enum",
         "sortable": true,
         "stringContractId": null,
         "writeAction": null,
@@ -2932,7 +3040,9 @@ const value = [
       "identity.privilege_level",
       "identity.mfa_state",
       "identity.reset_status",
-      "identity.related_record"
+      "identity.related_record",
+      "identity.full_text",
+      "identity.record_id"
     ],
     "groupingFields": [
       "identity.identity_state",
@@ -3504,6 +3614,54 @@ const value = [
         "stringContractId": null,
         "writeAction": null,
         "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "identity.full_text",
+        "filterOps": [
+          "full_text"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Text",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "identity.record_id",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
       }
     ],
     "technicalFields": [
@@ -3600,8 +3758,7 @@ const value = [
         ],
         "fieldKey": "evidence.lifecycle_state",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": false,
@@ -3824,8 +3981,7 @@ const value = [
         ],
         "fieldKey": "evidence.upload_state",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": false,
@@ -3914,7 +4070,9 @@ const value = [
       "evidence.source_party_text",
       "evidence.storage_ref",
       "evidence.blob_hash",
-      "evidence.related_record"
+      "evidence.related_record",
+      "evidence.full_text",
+      "evidence.record_id"
     ],
     "groupingFields": [],
     "inspectorConfig": {
@@ -4473,6 +4631,54 @@ const value = [
         "stringContractId": null,
         "writeAction": null,
         "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "evidence.full_text",
+        "filterOps": [
+          "full_text"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Text",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "evidence.record_id",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
       }
     ],
     "technicalFields": [
@@ -4654,7 +4860,8 @@ const value = [
       "note.tags",
       "note.created_by_user_id",
       "note.updated_at",
-      "note.full_text"
+      "note.full_text",
+      "note.record_id"
     ],
     "groupingFields": [],
     "inspectorConfig": {
@@ -5094,6 +5301,30 @@ const value = [
         "stringContractId": null,
         "writeAction": null,
         "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "note.record_id",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
       }
     ],
     "technicalFields": [
@@ -5148,18 +5379,27 @@ const value = [
         "directReferenceContractId": null,
         "directScalarContractId": null,
         "entityBindingMode": null,
-        "enumValues": null,
+        "enumValues": [
+          "ipv4_addr",
+          "ipv6_addr",
+          "domain_name",
+          "url",
+          "sha256",
+          "email_addr",
+          "registry_key",
+          "process_name",
+          "text"
+        ],
         "fieldKey": "indicator.indicator_type",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": true,
         "headerSortFieldKey": null,
         "label": "Indicator Type",
         "patchWritable": false,
-        "readKind": "text",
+        "readKind": "enum",
         "sortable": true,
         "stringContractId": null,
         "writeAction": null,
@@ -5173,18 +5413,21 @@ const value = [
         "directReferenceContractId": null,
         "directScalarContractId": null,
         "entityBindingMode": null,
-        "enumValues": null,
+        "enumValues": [
+          "atomic",
+          "pattern",
+          "reference"
+        ],
         "fieldKey": "indicator.value_kind",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": true,
         "headerSortFieldKey": null,
         "label": "Value Kind",
         "patchWritable": false,
-        "readKind": "text",
+        "readKind": "enum",
         "sortable": true,
         "stringContractId": null,
         "writeAction": null,
@@ -5405,18 +5648,22 @@ const value = [
         "directReferenceContractId": null,
         "directScalarContractId": null,
         "entityBindingMode": null,
-        "enumValues": null,
+        "enumValues": [
+          "active",
+          "benign",
+          "false_positive",
+          "retired"
+        ],
         "fieldKey": "indicator.lifecycle_summary",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": true,
         "headerSortFieldKey": null,
         "label": "Lifecycle",
         "patchWritable": false,
-        "readKind": "text",
+        "readKind": "enum",
         "sortable": true,
         "stringContractId": null,
         "writeAction": null,
@@ -5905,8 +6152,7 @@ const value = [
         ],
         "fieldKey": "assessment.subject_type",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": false,
@@ -5936,8 +6182,7 @@ const value = [
         ],
         "fieldKey": "assessment.assessment_state",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": false,
@@ -5966,8 +6211,7 @@ const value = [
         ],
         "fieldKey": "assessment.confidence_band",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": false,
@@ -6611,8 +6855,7 @@ const value = [
         ],
         "fieldKey": "task.status",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": false,
@@ -6666,8 +6909,7 @@ const value = [
         ],
         "fieldKey": "task.priority",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": false,
@@ -6697,8 +6939,7 @@ const value = [
         ],
         "fieldKey": "task.task_kind",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": false,
@@ -7634,8 +7875,7 @@ const value = [
         ],
         "fieldKey": "decision.status",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": false,
@@ -7690,8 +7930,7 @@ const value = [
         ],
         "fieldKey": "decision.decision_type",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": false,
@@ -8383,8 +8622,7 @@ const value = [
         ],
         "fieldKey": "party.party_kind",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": false,
@@ -9050,8 +9288,7 @@ const value = [
         ],
         "fieldKey": "comm_log.comm_type",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": true,
@@ -10078,8 +10315,7 @@ const value = [
         ],
         "fieldKey": "handoff.ack_state",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": true,
@@ -11275,8 +11511,7 @@ const value = [
         ],
         "fieldKey": "lesson.closure_state",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": true,
@@ -11778,8 +12013,7 @@ const value = [
         ],
         "fieldKey": "finding.kind",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": true,
@@ -11806,8 +12040,7 @@ const value = [
         ],
         "fieldKey": "finding.state",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": true,
@@ -11974,8 +12207,7 @@ const value = [
         ],
         "fieldKey": "finding.confidence_band",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": false,
         "groupable": true,
@@ -11994,7 +12226,9 @@ const value = [
       "finding.state",
       "finding.owner_user_id",
       "finding.confidence_band",
-      "finding.closed_at"
+      "finding.closed_at",
+      "finding.full_text",
+      "finding.record_id"
     ],
     "groupingFields": [
       "finding.kind",
@@ -12324,7 +12558,56 @@ const value = [
     ],
     "surfaceKind": "system_view",
     "surfaceStatus": "standardized_optional_workbook_surface",
-    "syntheticFilterFields": [],
+    "syntheticFilterFields": [
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "finding.full_text",
+        "filterOps": [
+          "full_text"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Text",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      },
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "finding.record_id",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      }
+    ],
     "technicalFields": [
       "record_id",
       "row_version"
@@ -12952,8 +13235,7 @@ const value = [
         ],
         "fieldKey": "forensic_keyword.match_mode",
         "filterOps": [
-          "eq",
-          "prefix"
+          "eq"
         ],
         "gridEditable": true,
         "groupable": true,

@@ -1114,7 +1114,7 @@ func seedRecordTag(t testing.TB, db *sql.DB, incidentID uuid.UUID, recordID uuid
 	tagID := uuid.New()
 	if _, err := db.ExecContext(context.Background(), `
 INSERT INTO record_tags (record_tag_id, incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id)
-VALUES ($1, $2, $3, 'History tag', 'history_revision tag', $4)
+VALUES ($1, $2, $3, 'History tag', 'history tag', $4)
 `, tagID, incidentID, recordID, actorUserID); err != nil {
 		t.Fatalf("seed record tag: %v", err)
 	}

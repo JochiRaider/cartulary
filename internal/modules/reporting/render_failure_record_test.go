@@ -3,40 +3,17 @@ package reporting
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	contractreporting "github.com/JochiRaider/cartulary/internal/gen/contractreporting"
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 func testIndependentRenderFailureRecord(t *testing.T) {
-	t.Run("typed companion failures preserve transport errors", func(t *testing.T) {
-		for _, sample := range []struct {
-			err    error
-			reason string
-		}{
-			{reportcomposition.ErrNotFound, "retained_input_missing"},
-			{&reportcomposition.ReleaseTupleError{Code: reportcomposition.CodeVersionNotFound}, "retained_input_missing"},
-			{&reportcomposition.ReleaseTupleError{Code: reportcomposition.CodeDigestMismatch}, "retained_input_mismatch"},
-			{&reportcomposition.RenderSourceError{Code: reportcomposition.CodeSchemaInvalid}, "retained_input_mismatch"},
-		} {
-			got := renderFailureDetails(retainedCompositionInputError(sample.err))
-			if got.FailureCode != "retained_input_invalid" || got.ReasonCode != sample.reason || len(got.SafeDetails) != 0 {
-				t.Fatal("companion classification drift", got)
-			}
-		}
-		transport := errors.New("transport fixture")
-		if retainedCompositionInputError(transport) != transport {
-			t.Fatal("transport error became input corruption")
-		}
-	})
-
 	incident := uuid.MustParse("00000000-0000-0000-0000-000000000002")
 	actor := "00000000-0000-0000-0000-000000000003"
 	at := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
@@ -107,7 +84,7 @@ func testIndependentRenderFailureRecord(t *testing.T) {
 	}
 	for name, mutate := range map[string]func(map[string]any){
 		"job":                      func(v map[string]any) { v["job_id"] = actor },
-		"kind":                     func(v map[string]any) { v["job_kind"] = CompositionPreviewJobKind },
+		"kind":                     func(v map[string]any) { v["job_kind"] = supersededReleaseJobKind },
 		"incident":                 func(v map[string]any) { v["incident_id"] = actor },
 		"actor":                    func(v map[string]any) { v["actor_user_id"] = incident.String() },
 		"request":                  func(v map[string]any) { v["request_sha256"] = strings.Repeat("b", 64) },

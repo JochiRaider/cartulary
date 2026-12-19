@@ -24,6 +24,7 @@ import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDr
 import { projectTimelineCollectionPresentation } from "../models/timelineCollectionPresentation";
 import {
   type CollectionFieldKey,
+  hasCollectionDraft,
   inputFocusKey,
   type TimelineCollectionBinding,
   type TimelineScalarEditorSurface,
@@ -669,7 +670,9 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
               event.currentTarget.value,
               surface,
             );
-            if (event.currentTarget.value.trim() === "")
+            if (
+              !hasCollectionDraft(binding.fieldKey, event.currentTarget.value)
+            )
               registry.deactivateCollectionInput(focusKey);
           }}
           onFocus={() => {

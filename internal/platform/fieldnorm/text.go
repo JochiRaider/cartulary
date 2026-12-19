@@ -5,19 +5,21 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/text/cases"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm/casefold"
 	"golang.org/x/text/unicode/norm"
 )
 
-var autoResolutionCaseFolder = cases.Fold()
+// TextComparison identifies the ordering in workbook and candidate cursors.
+const TextComparison = "fold.v1"
+
+// FoldCase applies the same Unicode default fold as the generated browser table.
+func FoldCase(value string) string { return casefold.FoldCase(value) }
 
 // TextSortKey is the REQ-01-488 comparison substrate for labels: Unicode NFC
 // normalization followed by locale-independent Unicode case folding. Callers
 // compare keys bytewise (Unicode scalar order); no locale collation applies.
-// It allocates its own folder because a cases.Caser is not safe for
-// concurrent use.
 func TextSortKey(value string) string {
-	return cases.Fold().String(norm.NFC.String(value))
+	return FoldCase(norm.NFC.String(value))
 }
 
 // NormalizeAliasText implements alias_text_v1. Alias text intentionally rejects
@@ -59,14 +61,19 @@ func NormalizeLine(raw string) (string, bool) {
 	return normalized, true
 }
 
-func NormalizeTagLabel(raw string) (string, string, bool) {
-	for _, r := range raw {
-		if r <= '\u001f' || (r >= '\u007f' && r <= '\u009f') {
-			return "", "", false
-		}
+// NormalizeTagOperand rejects controls before trimming (REQ-01-494).
+// Replayed comparison keys can be longer than the source label.
+func NormalizeTagOperand(raw string) (string, bool) {
+	if strings.IndexFunc(raw, unicode.IsControl) >= 0 {
+		return "", false
 	}
 	label := norm.NFC.String(strings.TrimFunc(raw, unicode.IsSpace))
-	if label == "" || countRunes(label) > 64 {
+	return label, label != ""
+}
+
+func NormalizeTagLabel(raw string) (string, string, bool) {
+	label, ok := NormalizeTagOperand(raw)
+	if !ok || countRunes(label) > 64 {
 		return "", "", false
 	}
 	return label, TextSortKey(label), true
@@ -179,7 +186,7 @@ func AutoResolutionCandidateText(raw string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	return autoResolutionCaseFolder.String(normalized), true
+	return FoldCase(normalized), true
 }
 
 func NormalizeIdentifier(identifierClass string, raw string) (string, bool) {

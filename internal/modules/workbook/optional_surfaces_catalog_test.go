@@ -135,7 +135,7 @@ func TestOptionalStandardizedSurfacesProjectionQueryBehavior_Unit(t *testing.T) 
 		"investigative_query.purpose":    "Network triage",
 		"investigative_query.query_text": "index=proxy | head 20"}, nil, Time(0))
 	requireProjectedRow(t, store, incident.ID, artifacts.InvestigativeQueriesViewSchemaID, viewschema.QueryMeta{
-		Filters: []viewschema.Filter{{FieldKey: "investigative_query.platform", Op: "eq", Arg: map[string]any{"value": "KUSTO"}}},
+		Filters: []viewschema.Filter{{FieldKey: "investigative_query.platform", Op: "eq", Arg: map[string]any{"value": "kusto"}}},
 		Sort:    []viewschema.SortEntry{{FieldKey: "investigative_query.created_day", Direction: "asc"}},
 		GroupBy: StringPtr("investigative_query.platform"),
 	}, query.RecordID, "investigative_query.platform", "Kusto")

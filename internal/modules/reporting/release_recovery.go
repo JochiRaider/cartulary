@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -45,8 +44,17 @@ func ValidateRetainedReleases(ctx context.Context, jobReader jobs.RetainedJobRea
 }
 
 // validateRetainedReleaseTx validates one retained release Job and reports
-// whether it materialized a release.
+// whether it materialized a release. A Job admitted before the REQ-RPT-039b
+// step is checked only against the digests it recorded; its recipe is never
+// decoded.
 func validateRetainedReleaseTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, references reference_data.RetainedBindingValidator, id uuid.UUID) (bool, error) {
+	job, err := jobReader.ReadRetainedExtensionJob(ctx, tx, id)
+	if err != nil {
+		return false, err
+	}
+	if job.JobKind == supersededReleaseJobKind {
+		return validateSupersededReleaseJobTx(ctx, tx, id, job)
+	}
 	a, digest, retained, err := readRetainedRenderTx(ctx, jobReader, tx, id)
 	if err != nil {
 		return false, err
@@ -77,7 +85,7 @@ func validateRetainedReleaseTx(ctx context.Context, jobReader jobs.RetainedJobRe
 		if retained.Resource.Status == jobs.StatusSucceeded {
 			return false, errors.New("reporting: successful render lacks preparation")
 		}
-		if err := validateRetainedPreviewFailureTx(ctx, jobReader, tx, id, metadata, retained); err != nil {
+		if err := validateRetainedAttemptFailureTx(ctx, jobReader, tx, id, metadata, retained); err != nil {
 			return false, err
 		}
 		return false, nil
@@ -115,13 +123,6 @@ func validateRetainedReleaseTx(ctx context.Context, jobReader jobs.RetainedJobRe
 
 func validateStoredReleaseOutputTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, payload releaseCreateJobPayload, record ReleaseRecord) (RenderedRelease, error) {
 	if err := validateRetainedRenderFailureTx(ctx, jobReader, tx, record.CreateJobID, payload.renderInput, record.RenderFailedReasonCode); err != nil {
-		return RenderedRelease{}, err
-	}
-	var composition *reportcomposition.ReleaseTuple
-	if record.CompositionID != nil {
-		composition = &reportcomposition.ReleaseTuple{CompositionID: *record.CompositionID, CompositionVersion: derefString(record.CompositionVersion), CompositionSHA256: derefString(record.CompositionSHA256)}
-	}
-	if err := reportcomposition.ValidateRetainedReleaseBindingTx(ctx, tx, record.ReleaseID, record.ReleaseScope, composition); err != nil {
 		return RenderedRelease{}, err
 	}
 	if record.ReleaseState == ReleaseStateRenderFailed {
@@ -162,13 +163,11 @@ func loadRetainedReleaseArtifactsTx(ctx context.Context, tx pgx.Tx, payload rele
 	if err != nil {
 		return result, err
 	}
-	rows, err := tx.Query(ctx, `SELECT bundle_path,role,media_type,file_sha256,size_bytes,storage_kind,inline_bytes FROM reporting_render_bundle_files WHERE release_id=$1 ORDER BY bundle_path`, record.ReleaseID)
+	files, err := loadReleaseFilesTx(ctx, tx, record.ReleaseID)
 	if err != nil {
 		return result, err
 	}
-	if err := loadRetainedRenderFiles(rows, &result); err != nil {
-		return result, err
-	}
+	retainRenderFiles(files, &result)
 	err = tx.QueryRow(ctx, `SELECT reveal_map_sha256,canonical_bytes FROM reporting_release_reveal_maps WHERE release_id=$1`, record.ReleaseID).Scan(&result.Redaction.RevealMapSHA256, &result.Redaction.RevealMapJSON)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return result, err

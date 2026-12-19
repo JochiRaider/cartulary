@@ -8,6 +8,7 @@ import type {
   WorkbookProtocolCreateViewRowRequest,
   WorkbookProtocolPatchRecordRequest,
 } from "../adapters/workbookProtocolTypes";
+import { normalizeTagLabel } from "./workbookAuthoringValues";
 
 type CollectionAction = WorkbookProtocolCollectionActions["actions"][number];
 type RecordPatchChange = WorkbookProtocolPatchRecordRequest["changes"][number];
@@ -21,6 +22,11 @@ function hasOnlyKeys(
   keys: ReadonlySet<string>,
 ): boolean {
   return Object.keys(value).every((key) => keys.has(key));
+}
+
+function validTag(value: string) {
+  const tag = normalizeTagLabel(value);
+  return !tag.error && tag.value !== "";
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -56,7 +62,8 @@ const collectionActionValidators = {
     isNonEmptyString(value.risk_ref_text),
   add_tag: (value: Readonly<Record<string, unknown>>) =>
     hasOnlyKeys(value, new Set(["op", "tag_name"])) &&
-    isNonEmptyString(value.tag_name),
+    typeof value.tag_name === "string" &&
+    validTag(value.tag_name),
   add_token: (value: Readonly<Record<string, unknown>>) =>
     hasOnlyKeys(value, new Set(["op", "raw_text"])) &&
     isNonEmptyString(value.raw_text),

@@ -491,7 +491,7 @@ func (p *PreparedCommittedSources) apply(ctx context.Context, tx pgx.Tx, input s
 			if size != blob.ByteSize {
 				return committedSourceDescriptor().DeclaredFailure("committed_sources.blob_exact")
 			}
-			reader := newCommittedBlobReader(ctx, tx, blob.Digest, size)
+			reader := openCommittedBlob(ctx, tx, blob.Digest, size)
 			_, err = io.Copy(io.Discard, reader)
 			if err := errors.Join(err, reader.Close()); err != nil {
 				return err

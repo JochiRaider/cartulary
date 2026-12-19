@@ -25,6 +25,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
+	"github.com/JochiRaider/cartulary/internal/platform/viewquery"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -736,7 +737,7 @@ func TestSavedViewLifecyclePersistence_Integration(t *testing.T) {
 		"view_schema_id": timeline.TimelineViewSchemaID,
 		"display_name":   "  Owner private  ",
 		"query_json": map[string]any{
-			"filters": []any{map[string]any{"field_key": "timeline.tags", "op": "contains_any", "arg": map[string]any{"values": []any{"beta", "alpha", "alpha"}}}},
+			"filters": []any{map[string]any{"field_key": "timeline.tags", "op": "contains_any", "arg": map[string]any{"values": []any{"Beta", "alpha", "ALPHA"}}}},
 		},
 		"layout_json": map[string]any{},
 	})
@@ -750,7 +751,7 @@ func TestSavedViewLifecyclePersistence_Integration(t *testing.T) {
 		"scope":                   "shared",
 		"query_json": map[string]any{
 			"sort":    []any{},
-			"filters": []any{map[string]any{"field_key": "timeline.tags", "op": "contains_any", "arg": map[string]any{"values": []any{"beta", "alpha", "alpha"}}}},
+			"filters": []any{map[string]any{"field_key": "timeline.tags", "op": "contains_any", "arg": map[string]any{"values": []any{"Beta", "alpha", "ALPHA", "ß\u0301"}}}, map[string]any{"field_key": "timeline.full_text", "op": "full_text", "arg": map[string]any{"query": "İSTANBUL ΐ"}}},
 		},
 		"layout_json": savedViewLayoutWith(t, func(layout map[string]any) {
 			layout["column_widths"] = []any{map[string]any{"field_key": "timeline.activity_synopsis_text", "width_px": 240}}
@@ -772,7 +773,7 @@ func TestSavedViewLifecyclePersistence_Integration(t *testing.T) {
 		"display_name":            "Shared triage",
 		"scope":                   "shared",
 		"query_json": map[string]any{
-			"filters": []any{map[string]any{"field_key": "timeline.tags", "op": "contains_any", "arg": map[string]any{"values": []any{"alpha", "beta"}}}},
+			"filters": []any{map[string]any{"field_key": "timeline.tags", "op": "contains_any", "arg": map[string]any{"values": []any{"alpha", "beta", "ß\u0301"}}}, map[string]any{"field_key": "timeline.full_text", "op": "full_text", "arg": map[string]any{"query": "İSTANBUL ΐ"}}},
 			"sort":    []any{},
 		},
 		"layout_json": patched["layout_json"],
@@ -821,6 +822,30 @@ func TestSavedViewLifecyclePersistence_Integration(t *testing.T) {
 
 	systemID := "00000000-0000-0000-0000-000000008153"
 	seedSavedView(t, harness.DB, systemID, incidentID, timeline.TimelineViewSchemaID, "system", "System visible source", "", "2026-05-14T15:10:00Z")
+	// All three persisted queries, including a peer's duplicate and the
+	// system fixture, must already be canonical on reload from jsonb.
+	rows, readErr := harness.DB.QueryContext(t.Context(), `SELECT view_schema_id,query_json FROM saved_views WHERE incident_id=$1`, incidentID)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	defer rows.Close()
+	seen := 0
+	for rows.Next() {
+		var schema string
+		var raw json.RawMessage
+		if err := rows.Scan(&schema, &raw); err != nil {
+			t.Fatal(err)
+		}
+		canonical, invalid := viewquery.NormalizePersisted(raw, schema)
+		var stored, reloaded any
+		if invalid != nil || json.Unmarshal(raw, &stored) != nil || json.Unmarshal(canonical, &reloaded) != nil || !reflect.DeepEqual(stored, reloaded) {
+			t.Fatalf("noncanonical saved view %s: %s -> %s (%+v)", schema, raw, canonical, invalid)
+		}
+		seen++
+	}
+	if rows.Err() != nil || seen != 3 {
+		t.Fatalf("reloaded %d saved views: %v", seen, rows.Err())
+	}
 	systemPatch := httptestx.DoJSON(
 		t, http.DefaultClient,
 		http.MethodPatch,

@@ -18,6 +18,7 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/internal/queryengine"
 	projections "github.com/JochiRaider/cartulary/internal/modules/projections/internal/runtime"
 	projectiontestsupport "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
@@ -25,6 +26,8 @@ import (
 	timelineprovider "github.com/JochiRaider/cartulary/internal/modules/timeline/projectionprovider"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/platform/querypage"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
@@ -452,18 +455,71 @@ SELECT activity_synopsis_text
 	}
 }
 
+type explainHostRead struct {
+	dbport.DB
+	plan string
+}
+
+func (db *explainHostRead) Query(ctx context.Context, statement string, args ...any) (pgx.Rows, error) {
+	if err := db.QueryRow(ctx, "EXPLAIN (FORMAT JSON) "+statement, args...).Scan(&db.plan); err != nil {
+		return nil, err
+	}
+	return db.DB.Query(ctx, statement, args...)
+}
+
 func TestMaintenanceRebuildReplacesStaleRowsAcrossCompleteCatalog(t *testing.T) {
 	ctx := context.Background()
 	harness := storesupport.StartStore(t, "projection-maintenance-rebuild-result")
-	maintenance := projectiontestsupport.MustBuild(t, harness.DB).MaintenanceRebuilder()
+	runtime := projectiontestsupport.MustBuild(t, harness.DB)
+	maintenance := runtime.MaintenanceRebuilder()
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "projection-maintenance@example.test", DisplayName: "Projection Maintenance"})
 	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-projection-maintenance-incident", "IR-PROJECTION-MAINTENANCE", "Projection maintenance")
 	timelineRecordID := uuid.New()
 	timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, timelineRecordID)
 	insertStaleTimelineProjectionRow(t, harness.DB, incident.ID, timelineRecordID)
 
+	hostID := uuid.New()
+	entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, hostID, "Machine", "machine", "machine.needle.test", "")
 	if err := maintenance.RebuildIncident(ctx, incident.ID); err != nil {
 		t.Fatalf("maintenance rebuild: %v", err)
+	}
+	db := &explainHostRead{DB: harness.DB}
+	rows, err := queryengine.NewHostReader(db).SelectHostQueryProjections(ctx, incident.ID, viewschema.QueryMeta{
+		Filters: []viewschema.Filter{{FieldKey: "host.full_text", Op: "full_text", Arg: map[string]any{"query": "needle"}}},
+		Sort:    []viewschema.SortEntry{{FieldKey: "record_id", Direction: "asc"}},
+	}, querypage.Window{Limit: 10})
+	if err != nil || len(rows) != 1 || rows[0].RecordID != hostID {
+		t.Fatalf("rebuilt FQDN search returned %v: %v", rows, err)
+	}
+	if !strings.Contains(db.plan, `"host_grid_projection"`) || strings.Contains(db.plan, `"hosts"`) {
+		t.Fatalf("host search left its projection: %s", db.plan)
+	}
+
+	// FQDN is a create-only seed on the workbook. Simulate a changed source
+	// in the fixture and exercise the actual row refresh and rebuild paths.
+	if err := pgx.BeginTxFunc(ctx, harness.DB, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "UPDATE hosts SET fqdn = 'machine.replaced.test' WHERE record_id = $1", hostID); err != nil {
+			return err
+		}
+		return runtime.RevisionRows().RefreshRowsTx(ctx, tx, "cartulary.view.hosts.v1", []uuid.UUID{hostID})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range []string{"refresh", "rebuild"} {
+		if stage == "rebuild" {
+			if err := maintenance.RebuildIncident(ctx, incident.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for token, want := range map[string]int{"needle": 0, "replaced": 1} {
+			got, err := queryengine.NewHostReader(harness.DB).SelectHostQueryProjections(ctx, incident.ID, viewschema.QueryMeta{
+				Filters: []viewschema.Filter{{FieldKey: "host.full_text", Op: "full_text", Arg: map[string]any{"query": token}}},
+				Sort:    []viewschema.SortEntry{{FieldKey: "record_id", Direction: "asc"}},
+			}, querypage.Window{Limit: 10})
+			if err != nil || len(got) != want {
+				t.Fatalf("%s search %q returned %d rows: %v", stage, token, len(got), err)
+			}
+		}
 	}
 	var synopsis string
 	if err := harness.DB.QueryRow(ctx, `

@@ -25,7 +25,7 @@ var renderFailureStages = map[string]string{
 	"retained_input_invalid": "release_state",
 	"export_model_invalid":   "export_model_materialization", "export_model_resource_limit_exceeded": "export_model_materialization",
 	"content_class_missing": "export_model_materialization", "support_ref_limit_exceeded": "export_model_materialization",
-	"composition_invalid": "composition_validation", "redaction_manifest_invalid": "redaction", "token_manifest_invalid": "token_manifest",
+	"redaction_manifest_invalid": "redaction", "token_manifest_invalid": "token_manifest",
 	"graph_projection_unavailable": "diagram_model", "mermaid_invalid": "mermaid_source", "mermaid_render_failed": "mermaid_render",
 	"deck_model_invalid": "deck_model", "slidev_source_invalid": "slidev_source", "slidev_export_failed": "slidev_export",
 	"undeclared_asset": "bundle_manifest", "remote_asset_reference": "security_sandbox", "bundle_manifest_invalid": "bundle_manifest",
@@ -41,7 +41,6 @@ var renderFailureReasons = map[string]string{
 	"export_model_invalid":                 "required_reference_pack_unavailable unsupported_derivation_algorithm unsupported_source_family live_query_after_export_model duplicate_object_member duplicate_stable_id duplicate_export_model_path dangling_source_ref dangling_support_ref invalid_support_ref snapshot_ref_mismatch invalid_asset_declaration invalid_generated_identifier blocked_core_dependency duplicate_active_party_assignment timeline_sort_key_missing invalid_timestamp_value deleted_record_not_releasable timeline_overflow_unresolved required_section_empty empty_export_model_sections narrative_slot_unbound invalid_multiline_value",
 	"export_model_resource_limit_exceeded": "export_model_canonical_bytes_exceeded sections_count_exceeded blocks_count_exceeded fields_count_exceeded records_count_exceeded relationships_count_exceeded diagrams_count_exceeded",
 	"content_class_missing":                "content_class_missing",
-	"composition_invalid":                  "composition_digest_mismatch composition_template_mismatch composition_anchor_unresolved composition_anchor_ambiguous composition_drop_invalid_for_external_release composition_duplicate_diagram_insert composition_replacement_target_missing authored_text_not_permitted authored_subject_ref_unresolved authored_title_limit_exceeded authored_text_limit_exceeded diagram_label_override_invalid diagram_selection_missing_ref diagram_layout_invalid diagram_layout_missing_node_position diagram_layout_duplicate_target diagram_layout_unknown_target manual_layout_not_supported_for_output_kind template_static_future_only invalid_mermaid_construct",
 	"redaction_manifest_invalid":           "redaction_profile_invalid disclosure_partition_unresolved redaction_action_unresolved invalid_recipient_partition_ref unknown_recipient_partition recipient_partition_profile_mismatch",
 	"token_manifest_invalid":               "token_subject_not_stable token_subject_not_unique subject_limit_exceeded",
 	"graph_projection_unavailable":         "graph_projection_stale graph_projection_not_completed graph_projection_not_bound graph_projection_ambiguous graph_projection_selection_unresolved graph_projection_digest_mismatch diagram_selection_missing_ref diagram_selection_duplicate_ref",
@@ -63,9 +62,9 @@ var renderFailureReasons = map[string]string{
 	"render_timeout":                       "render_timeout",
 }
 
-const renderStages = "route_admission composition_validation export_model_materialization redaction token_manifest diagram_model mermaid_source mermaid_render deck_model slidev_source slidev_export bundle_manifest determinism security_sandbox release_state"
+const renderStages = "route_admission export_model_materialization redaction token_manifest diagram_model mermaid_source mermaid_render deck_model slidev_source slidev_export bundle_manifest determinism security_sandbox release_state"
 const genericRenderReasons = "invalid_schema_id required_member_missing unknown_object_member invalid_null invalid_type invalid_scalar_value array_order_invalid duplicate_array_item"
-const schemaRenderFailureCodes = "export_model_invalid composition_invalid redaction_manifest_invalid token_manifest_invalid mermaid_invalid deck_model_invalid slidev_source_invalid bundle_manifest_invalid"
+const schemaRenderFailureCodes = "export_model_invalid redaction_manifest_invalid token_manifest_invalid mermaid_invalid deck_model_invalid slidev_source_invalid bundle_manifest_invalid"
 
 func renderFailureDetails(cause error) RenderFailure {
 	var classified *renderValidationError
@@ -150,7 +149,8 @@ func failedRenderSummary(input renderInput, failure RenderFailure) ([]byte, erro
 	if err := identity.validate(); err != nil {
 		return nil, err
 	}
-	return encodeFailedRenderSummary(identity.ReleaseID, &input.SnapshotID, identity.RenderAdmittedAt, failure)
+	releaseID := identity.ReleaseID
+	return encodeFailedRenderSummary(&releaseID, &input.SnapshotID, identity.RenderAdmittedAt, failure)
 }
 
 func encodeFailedRenderSummary(releaseID, snapshotID *string, admittedAt string, failure RenderFailure) ([]byte, error) {

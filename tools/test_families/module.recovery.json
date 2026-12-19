@@ -8,6 +8,8 @@
       "family_id": "module.recovery.browser",
       "collaborator_ids": [
         "harness.browser",
+        "module.evidence",
+        "module.reportcomposition",
         "web.application"
       ],
       "verification_ids": [
@@ -22,7 +24,7 @@
           "scenario_90b26af20a25"
         ],
         "titles": [
-          "restore recovers workbook surface and executes a built-in workbook query"
+          "restore recovers workbook surface, executes a built-in workbook query, and reopens a deck with its covered screenshot, its export and the same PDF from a new export"
         ]
       },
       "evidence_class": "browser",

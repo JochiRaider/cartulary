@@ -129,6 +129,7 @@
       "selector": {
         "package": "./internal/platform/viewschema",
         "tests": [
+          "TestFullTextPredicateSources",
           "TestOpenAPIViewSchemaPublicProjectionContract_Unit"
         ]
       },

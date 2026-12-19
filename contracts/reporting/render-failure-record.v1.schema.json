@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cartulary.reporting_render_failure_record.v1",
-  "description": "Independent retained Reporting render failure. Closed failed-summary branch; canonical bytes, 2 MiB record limit, ordering, reason-specific safety, equality and independent admission bindings are additionally enforced by the typed owner.",
+  "description": "Independent retained Reporting render failure. Closed failed-summary branch; canonical bytes, 2 MiB record limit, ordering, reason-specific safety, equality and independent admission bindings are additionally enforced by the typed owner. A record retained from a release v4 Job keeps its v4 kind and is checked only against its recorded digest.",
   "type": "object",
   "properties": {
     "schema_id": {
@@ -12,8 +12,8 @@
     },
     "job_kind": {
       "enum": [
-        "snapshot_reporting.release_create_v4",
-        "snapshot_reporting.composition_preview_v4"
+        "snapshot_reporting.release_create_v5",
+        "snapshot_reporting.release_create_v4"
       ]
     },
     "incident_id": {
@@ -96,7 +96,6 @@
     "stage": {
       "enum": [
         "route_admission",
-        "composition_validation",
         "export_model_materialization",
         "redaction",
         "token_manifest",
@@ -118,7 +117,6 @@
         "authorization_denied",
         "bundle_manifest_invalid",
         "bundle_resource_limit_exceeded",
-        "composition_invalid",
         "content_class_missing",
         "deck_model_invalid",
         "export_model_invalid",
@@ -146,10 +144,6 @@
         "array_order_invalid",
         "asset_limit_exceeded",
         "atomic_publish_failed",
-        "authored_subject_ref_unresolved",
-        "authored_text_limit_exceeded",
-        "authored_text_not_permitted",
-        "authored_title_limit_exceeded",
         "block_kind_not_allowed",
         "blocked_core_dependency",
         "blocks_count_exceeded",
@@ -158,16 +152,6 @@
         "bundle_manifest_self_reference",
         "click_export_page_count_mismatch",
         "click_step_limit_exceeded",
-        "composition_anchor_ambiguous",
-        "composition_anchor_unresolved",
-        "composition_digest_mismatch",
-        "composition_drop_invalid_for_external_release",
-        "composition_duplicate_diagram_insert",
-        "composition_not_found",
-        "composition_replacement_target_missing",
-        "composition_template_mismatch",
-        "composition_tuple_incomplete",
-        "composition_version_not_found",
         "content_class_missing",
         "dangling_source_ref",
         "dangling_support_ref",
@@ -175,11 +159,6 @@
         "deleted_record_not_releasable",
         "diagram_direction_unsupported",
         "diagram_hard_limit_exceeded",
-        "diagram_label_override_invalid",
-        "diagram_layout_duplicate_target",
-        "diagram_layout_invalid",
-        "diagram_layout_missing_node_position",
-        "diagram_layout_unknown_target",
         "diagram_selection_duplicate_ref",
         "diagram_selection_missing_ref",
         "diagrams_count_exceeded",
@@ -225,7 +204,6 @@
         "local_asset_count_exceeded",
         "local_assets_total_bytes_exceeded",
         "loopback_not_declared",
-        "manual_layout_not_supported_for_output_kind",
         "narrative_slot_unbound",
         "no_diagrams_selected",
         "outbound_request_observed",
@@ -332,21 +310,6 @@
           "minLength": 1,
           "pattern": "^[^\\x00]+$"
         },
-        "composition_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^[^\\x00]+$"
-        },
-        "composition_version": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^[^\\x00]+$"
-        },
-        "composition_op_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^[^\\x00]+$"
-        },
         "diagram_id": {
           "type": "string",
           "minLength": 1,
@@ -408,14 +371,6 @@
         },
         "pre_release": {
           "type": "boolean"
-        },
-        "composition_anchor_kind": {
-          "enum": [
-            "section_anchor",
-            "record_anchor",
-            "block_anchor",
-            "diagram_anchor"
-          ]
         },
         "ordering_mode": {
           "enum": [

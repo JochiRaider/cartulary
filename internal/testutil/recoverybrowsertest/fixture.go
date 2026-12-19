@@ -40,6 +40,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescleanup"
+	"github.com/JochiRaider/cartulary/internal/testutil/reportingfixture"
 )
 
 const readySchemaID = "cartulary.restore.browser_restore_target.v1"
@@ -57,6 +58,8 @@ type readyPayload struct {
 	UserPassword        string    `json:"user_password"`
 	TimelineSummary     string    `json:"timeline_summary"`
 	TargetDatabase      string    `json:"target_database"`
+	// The deck made before the backup, for a restore of a new incident.
+	Deck *readyDeck `json:"deck,omitempty"`
 }
 
 type seededSource struct {
@@ -64,6 +67,7 @@ type seededSource struct {
 	UserEmail       string
 	UserPassword    string
 	TimelineSummary string
+	Deck            *readyDeck
 }
 
 // Run serves a freshly restored deployment until cancellation or input closure.
@@ -185,9 +189,10 @@ func Run(ctx context.Context, runtimeRoot, incidentBundle string, input io.Reade
 		return fmt.Errorf("load source configuration: %w", err)
 	}
 	sourceRuntime, err := server.NewRuntime(ctx, sourceConfig, server.Options{
-		Postgres:    sourceAdmission,
-		ObjectStore: sourceObjectStore,
-		Env:         sourceTokenEnv,
+		Postgres:         sourceAdmission,
+		ObjectStore:      sourceObjectStore,
+		Env:              sourceTokenEnv,
+		ReportingRuntime: fixtureRenderRuntime,
 	})
 	if err != nil {
 		return fmt.Errorf("start source runtime: %w", err)
@@ -316,9 +321,10 @@ func Run(ctx context.Context, runtimeRoot, incidentBundle string, input io.Reade
 	lifecycle.event("target.runtime_pool", "acquisition", "succeeded", 0, nil)
 	cleanup.target.runtimePool = closeWithoutError(targetAdmission.Close)
 	runtime, err := server.NewRuntime(ctx, cfg, server.Options{
-		Postgres:    targetAdmission,
-		ObjectStore: targetObjectStore,
-		Env:         targetTokenEnv,
+		Postgres:         targetAdmission,
+		ObjectStore:      targetObjectStore,
+		Env:              targetTokenEnv,
+		ReportingRuntime: fixtureRenderRuntime,
 	})
 	if err != nil {
 		return fmt.Errorf("start target runtime: %w", err)
@@ -349,6 +355,7 @@ func Run(ctx context.Context, runtimeRoot, incidentBundle string, input io.Reade
 		UserPassword:        seed.UserPassword,
 		TimelineSummary:     seed.TimelineSummary,
 		TargetDatabase:      targetName,
+		Deck:                seed.Deck,
 	}); err != nil {
 		return fmt.Errorf("write ready payload: %w", err)
 	}
@@ -563,12 +570,21 @@ func seedSourceDeployment(ctx context.Context, origin string, trust *tls.Config,
 	}); err != nil {
 		return seededSource{}, fmt.Errorf("create source timeline row: %w", err)
 	}
+	var deck *readyDeck
+	if incidentBundle == "" {
+		seeded, err := seedSourceDeck(ctx, client, origin, csrf, incidentID, suffix)
+		if err != nil {
+			return seededSource{}, err
+		}
+		deck = &seeded
+	}
 
 	return seededSource{
 		IncidentID:      incidentID,
 		UserEmail:       userEmail,
 		UserPassword:    userPassword,
 		TimelineSummary: summary,
+		Deck:            deck,
 	}, nil
 }
 
@@ -642,6 +658,16 @@ func stringAt(value map[string]any, path ...string) (string, error) {
 	}
 	return text, nil
 }
+
+// fixtureRenderRuntime renders for both deployments. This fixture runs inside
+// its browser unit's Landlock domain, where the kernel refuses the render
+// sandbox, so the installed renderer cannot run here. The synthetic runtime
+// still goes through the export Job's Evidence reads and digest checks, and
+// its PDF is a function of the document's digest and page count: two exports
+// match only when restore kept the deck document exactly. That the installed
+// renderer gives one PDF for one document and its images is proved by the
+// Report Composition sandbox rows, which run outside the read boundary.
+var fixtureRenderRuntime = reportingfixture.Runtime{}
 
 func targetConfig(root string, origin string, runtimeEnv map[string]string) (configassembly.Loaded, error) {
 	repository, err := checkout.Find()

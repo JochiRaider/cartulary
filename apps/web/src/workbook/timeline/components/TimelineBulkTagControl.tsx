@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useWorkbookCommand } from "../../commands/WorkbookCommands";
+import { blankTagLabel } from "../../models/workbookAuthoringValues";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import { visuallyHiddenStyle } from "../../utils/workbookStyles";
 import type { useTimelineBulkTagController } from "../bulk/useTimelineBulkTagController";
@@ -173,7 +174,7 @@ export function TimelineBulkTagControl({
           !binding.canAssign ||
           !draft.canEdit ||
           selectedCount === 0 ||
-          !draft.raw.trim() ||
+          blankTagLabel(draft.raw) ||
           blocked !== null
         }
         style={buttonStyle}

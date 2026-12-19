@@ -5,7 +5,7 @@ import "encoding/json"
 const templateManifestSchema = "cartulary.reporting_template_pack_manifest.v3"
 
 // localRenderEnvironmentProfileID is the one render environment profile the
-// built-in template declares and every preview and render admission requires.
+// built-in template declares and every render admission requires.
 const localRenderEnvironmentProfileID = "cartulary.reporting.local.v1"
 
 // The admitted template is the manifest itself. No private binding inventory or

@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/app/server"
-	"github.com/JochiRaider/cartulary/internal/modules/reporting"
-	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -39,43 +37,6 @@ func notifyReleasedJobs(runner *jobs.Runner, ids ...uuid.UUID) {
 	for _, id := range ids {
 		runner.Notify(id)
 	}
-}
-
-// Extends the real saved-graph lifecycle scenario. The renderer remains an
-// explicit protocol fixture; this establishes admission, recovery and execution
-// independence, not rendering or process-confinement conformance.
-func admitFrozenGraphPreview(t testing.TB, h *appsupport.ServerHarness, incident uuid.UUID, actor authcookietest.AuthCookies, snapshot string, refs []map[string]any) uuid.UUID {
-	t.Helper()
-	post := func(path string, body map[string]any, status int) map[string]any {
-		return httptestx.RequireSuccessEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, h.Server.HTTP.URL+path, body,
-			httptestx.WithCookies(actor.Session, actor.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, actor.CSRF.Value)), status)["data"].(map[string]any)
-	}
-	base := "/api/v1/incidents/" + incident.String() + "/report-compositions"
-	composition := post(base, map[string]any{
-		"client_txn_id": "txn-frozen-graph-composition", "template_id": reporting.DefaultTemplateID,
-		"template_version": reporting.DefaultTemplateVersion, "deck_ops": []any{}, "diagram_decls": []any{}, "authored_texts": []any{},
-	}, http.StatusCreated)
-	var capture []byte
-	var digest string
-	if err := h.Pool.QueryRow(t.Context(), `SELECT p.request_json->'source_capture',s.source_capture_sha256 FROM reporting_snapshots s JOIN reporting_job_payloads p ON p.job_id=s.create_job_id WHERE s.snapshot_id=$1`, snapshot).Scan(&capture, &digest); err != nil {
-		t.Fatal(err)
-	}
-	model, err := reporting.MaterializeSnapshotCapture(t.Context(), capture, digest)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, profileSHA, err := reporting.ResolveRedactionProfile(reporting.InternalRedactionProfileID, reporting.DefaultRedactionProfileVersion, nil, model.SnapshotContent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	preview := post(base+"/"+composition["composition_id"].(string)+"/preview", map[string]any{
-		"client_txn_id": "txn-frozen-graph-preview", "source_kind": "draft", "snapshot_id": snapshot,
-		"derivation_version": reporting.DerivationVersion, "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
-		"redaction_profile_id": reporting.InternalRedactionProfileID, "redaction_profile_version": reporting.DefaultRedactionProfileVersion,
-		"redaction_profile_sha256": profileSHA, "render_environment_profile_id": "cartulary.reporting.local.v1",
-		"output_kind": reporting.OutputKindSlidev, "output_options": map[string]any{}, "recipient_partition_refs": []any{}, "graph_projection_refs": refs,
-	}, http.StatusAccepted)
-	return uuid.MustParse(preview["render_attempt_id"].(string))
 }
 
 func retainedReportingInputSnapshot(t testing.TB, h *appsupport.ServerHarness, ids ...uuid.UUID) string {
@@ -174,7 +135,7 @@ func assertFrozenReportingResumption(t *testing.T, capture *appsupport.CurrentCa
 		t.Fatal("ordinary Jobs recovery or retry changed frozen Reporting input")
 	}
 	if retainedReportingReceiptSnapshot(t, restarted, ids...) != receipts {
-		t.Fatal("current restore or execution changed admitted receipt identity or immutable preview acknowledgement")
+		t.Fatal("current restore or execution changed admitted receipt identity")
 	}
 	var derived int
 	if err := restarted.Pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM graph_projection_results)+(SELECT count(*) FROM graph_projection_result_vertices)+(SELECT count(*) FROM graph_projection_result_edges)`).Scan(&derived); err != nil || derived != 0 {
@@ -183,13 +144,13 @@ func assertFrozenReportingResumption(t *testing.T, capture *appsupport.CurrentCa
 }
 
 // Common Job receipts may acquire the terminal resource under their owner
-// contract; preview acknowledgements remain immutable. Both retain the exact
-// initiating identity, normalized request hash and HTTP status across restore.
+// contract. They retain the exact initiating identity, normalized request hash
+// and HTTP status across restore.
 func retainedReportingReceiptSnapshot(t testing.TB, h *appsupport.ServerHarness, ids ...uuid.UUID) string {
 	t.Helper()
 	var count int
 	var result string
-	err := h.Pool.QueryRow(t.Context(), `SELECT count(*), COALESCE(jsonb_agg(jsonb_build_array(j.job_id,r.route_key,r.actor_user_id,r.scope_key,r.client_txn_id,r.request_hash,r.status_code,CASE WHEN r.route_key='report_compositions.preview' THEN r.response_json ELSE NULL END) ORDER BY j.job_id)::text,'[]') FROM jobs j JOIN route_idempotency r ON r.route_key=j.extension_idempotency_route_key AND r.actor_user_id=j.submitted_by_user_id AND r.scope_key=j.extension_idempotency_scope_key AND r.client_txn_id=j.extension_idempotency_identity->>'client_txn_id' WHERE j.job_id=ANY($1::uuid[])`, ids).Scan(&count, &result)
+	err := h.Pool.QueryRow(t.Context(), `SELECT count(*), COALESCE(jsonb_agg(jsonb_build_array(j.job_id,r.route_key,r.actor_user_id,r.scope_key,r.client_txn_id,r.request_hash,r.status_code) ORDER BY j.job_id)::text,'[]') FROM jobs j JOIN route_idempotency r ON r.route_key=j.extension_idempotency_route_key AND r.actor_user_id=j.submitted_by_user_id AND r.scope_key=j.extension_idempotency_scope_key AND r.client_txn_id=j.extension_idempotency_identity->>'client_txn_id' WHERE j.job_id=ANY($1::uuid[])`, ids).Scan(&count, &result)
 	if err != nil || count != len(ids) {
 		t.Fatalf("retained route receipt coverage: want=%d got=%d err=%v", len(ids), count, err)
 	}
@@ -198,14 +159,14 @@ func retainedReportingReceiptSnapshot(t testing.TB, h *appsupport.ServerHarness,
 
 func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runtime, deferred *appsupport.CurrentCapture, ids ...uuid.UUID) {
 	t.Helper()
-	if len(ids) != 2 {
-		t.Fatal("fixture requires release and preview identities")
+	if len(ids) != 1 {
+		t.Fatal("fixture requires one release identity")
 	}
-	for _, fault := range []string{"authorization lost", "actor inactive", "release role lost", "incident closed", "revoked during release", "revoked during preview", "preparation changed during release", "inconsistent digest rejected"} {
+	for _, fault := range []string{"authorization lost", "actor inactive", "release role lost", "incident closed", "revoked during release", "preparation changed during release", "inconsistent digest rejected"} {
 		t.Run(fault, func(t *testing.T) {
 			resume := make(chan struct{})
 			gate := &restoredReportingRuntime{started: make(chan struct{}, 1), resume: resume}
-			late := fault == "revoked during release" || fault == "revoked during preview" || fault == "preparation changed during release"
+			late := fault == "revoked during release" || fault == "preparation changed during release"
 			var runner *jobs.Runner
 			target := deferred.RestoreServer(t, appsupport.ServerOptions{
 				Prefix: "frozen-reporting-rejection", Env: map[string]string{"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED": "false"}, TestRouteMode: appserver.TestRouteModeDisabled,
@@ -224,9 +185,6 @@ func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runt
 			}
 			if late {
 				id := ids[0]
-				if fault == "revoked during preview" {
-					id = ids[1]
-				}
 				if _, err := target.Pool.Exec(t.Context(), `UPDATE jobs SET handler_next_attempt_at=NULL WHERE job_id=$1`, id); err != nil {
 					t.Fatal(err)
 				}
@@ -248,7 +206,7 @@ func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runt
 			}
 			defer tx.Rollback(t.Context())
 			switch fault {
-			case "authorization lost", "revoked during release", "revoked during preview":
+			case "authorization lost", "revoked during release":
 				_, err = tx.Exec(ctx, `DELETE FROM incident_memberships WHERE (incident_id,user_id) IN (SELECT incident_id,submitted_by_user_id FROM jobs WHERE job_id=ANY($1::uuid[]))`, ids)
 			case "preparation changed during release":
 				var changed pgconn.CommandTag
@@ -265,7 +223,7 @@ func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runt
 			case "inconsistent digest rejected":
 				_, err = tx.Exec(ctx, `UPDATE reporting_job_payloads SET request_json=jsonb_set(request_json,'{graph_sources_sha256}',to_jsonb(repeat('0',64))) WHERE job_id=ANY($1::uuid[])`, ids)
 				var violation *pgconn.PgError
-				if !errors.As(err, &violation) || violation.Code != "23514" || violation.ConstraintName != "reporting_render_recipe_v1_ck" {
+				if !errors.As(err, &violation) || violation.Code != "23514" || violation.ConstraintName != "reporting_render_recipe_v2_ck" {
 					t.Fatal("inconsistent retained digest was not rejected by its storage contract")
 				}
 				if err := tx.Rollback(ctx); err != nil {
@@ -289,9 +247,9 @@ func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runt
 			if late {
 				close(resume)
 			}
-			for index, id := range ids {
+			for _, id := range ids {
 				want := "failed"
-				if fault == "incident closed" || (fault == "release role lost" || fault == "preparation changed during release") && index == 1 {
+				if fault == "incident closed" {
 					want = "succeeded"
 				}
 				wantReason := "initiating_actor_unavailable"
@@ -322,7 +280,7 @@ func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runt
 				}
 				if want == "failed" {
 					var outputs int
-					if err := target.Pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM reporting_releases WHERE create_job_id=$1 AND release_state!='render_failed')+(SELECT count(*) FROM reporting_composition_preview_outputs WHERE render_attempt_id=$1)+(SELECT count(*) FROM extension_job_commit_proofs WHERE job_id=$1)`, id).Scan(&outputs); err != nil || outputs != 0 {
+					if err := target.Pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM reporting_releases WHERE create_job_id=$1 AND release_state!='render_failed')+(SELECT count(*) FROM extension_job_commit_proofs WHERE job_id=$1)`, id).Scan(&outputs); err != nil || outputs != 0 {
 						t.Fatalf("authority-denied render published output or proof: count=%d err=%v", outputs, err)
 					}
 				}
@@ -475,7 +433,7 @@ func assertFrozenReportingInputCorruption(t *testing.T, deferred *appsupport.Cur
 			default:
 			}
 			var outputs int
-			if err := target.Pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM reporting_releases WHERE create_job_id=ANY($1::uuid[]))+(SELECT count(*) FROM reporting_composition_preview_outputs WHERE render_attempt_id=ANY($1::uuid[]))+(SELECT count(*) FROM extension_job_commit_proofs WHERE job_id=ANY($1::uuid[]))`, ids).Scan(&outputs); err != nil || outputs != 0 {
+			if err := target.Pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM reporting_releases WHERE create_job_id=ANY($1::uuid[]))+(SELECT count(*) FROM extension_job_commit_proofs WHERE job_id=ANY($1::uuid[]))`, ids).Scan(&outputs); err != nil || outputs != 0 {
 				t.Fatalf("corrupt retained input published owner output or proof: count=%d err=%v", outputs, err)
 			}
 			if retainedReportingInputSnapshot(t, target, observed...) != corrupted {

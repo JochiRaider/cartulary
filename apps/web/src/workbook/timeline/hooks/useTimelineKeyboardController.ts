@@ -26,6 +26,7 @@ import type { TimelineScalarSaveOptions } from "../models/timelineControllerPort
 import {
   type CollectionDraftKey,
   type CollectionFieldKey,
+  hasCollectionDraft,
   inputFocusKey,
   type RowValues,
   type TimelineScalarEditorSurface,
@@ -440,7 +441,7 @@ export function useTimelineKeyboardController({
       const inspectorEnterAnchor =
         surface === "inspector" &&
         event.key === "Enter" &&
-        original.value.trim() !== ""
+        hasCollectionDraft(fieldKey, original.value)
           ? currentTimelineAnchorFor(rowKey, "timeline.activity_synopsis_text")
           : null;
       const navigate =

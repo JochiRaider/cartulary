@@ -5,6 +5,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/candidates"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/listquery"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
@@ -31,6 +32,7 @@ func (s *service) handleCandidates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parsed.Scope["incident_id"] = incidentID.String()
+	parsed.Scope["text_comparison"] = fieldnorm.TextComparison
 	parsed.Scope["ordering"] = "display_name:asc,record_id:asc"
 	binding, cursor, reason := s.cursorCodec.ResolveListRequest(parsed.Values, "entities.candidates", principal.User.ID.String(), parsed.Scope)
 	if reason != "" {

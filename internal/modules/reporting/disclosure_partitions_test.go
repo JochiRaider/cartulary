@@ -142,11 +142,10 @@ func testInternalProfileRequestDefault(t *testing.T) {
 		wantNormalized, err := json.Marshal(map[string]any{
 			"snapshot_id": fixtureSnapshotID, "client_txn_id": "default-profile",
 			"template_id": "cartulary.report.default", "template_version": "4",
-			"redaction_profile_id": "cartulary.redaction.internal", "redaction_profile_version": "5",
+			"redaction_profile_id": "cartulary.redaction.internal", "redaction_profile_version": "6",
 			"output_kind": "slidev", "release_scope": wantScope,
 			"recipient_partition_refs": []string{}, "graph_projection_refs": []any{},
 			"output_options": options,
-			"composition_id": nil, "composition_version": nil, "composition_sha256": nil,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -154,7 +153,7 @@ func testInternalProfileRequestDefault(t *testing.T) {
 		want := CreateReleaseRequest{
 			SnapshotID: mustTestUUID(fixtureSnapshotID), ClientTxnID: "default-profile",
 			TemplateID: "cartulary.report.default", TemplateVersion: "4",
-			RedactionProfileID: "cartulary.redaction.internal", RedactionProfileVersion: "5",
+			RedactionProfileID: "cartulary.redaction.internal", RedactionProfileVersion: "6",
 			OutputKind: "slidev", ReleaseScope: wantScope,
 			RecipientPartitionRefs: []string{}, GraphProjectionRefs: json.RawMessage(`[]`),
 			OutputOptions: wantOptions, Normalized: wantNormalized,

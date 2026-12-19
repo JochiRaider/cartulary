@@ -212,8 +212,11 @@ func (PortableReferenceSource) PrepareArtifactImport(ctx context.Context, reques
 		if err != nil {
 			return nil, artifactport.ErrInvalid
 		}
+		// Only the current representation imports. A release recorded before
+		// the REQ-RPT-039b step carries a superseded manifest, which this
+		// reader refuses here, before any change (REQ-RPT-046pa).
 		manifest, encoded, err := decodePortableObject[RenderBundleManifest](raw, r.ManifestSHA256)
-		if err != nil || !bytes.Equal(encoded, raw) || validateBundleIdentity(manifest) != nil || manifest.ReleaseID == nil || *manifest.ReleaseID != r.ReleaseID || manifest.SnapshotID != r.SnapshotID || manifest.BundleCreatedAt != manifest.RenderAdmittedAt || manifest.SchemaID != RenderBundleManifestSchemaID || manifest.ManifestVersion != RenderBundleManifestVersion || manifest.Files == nil || len(manifest.Files) == 0 || len(manifest.Files) > 10000 {
+		if err != nil || !bytes.Equal(encoded, raw) || validateBundleIdentity(manifest) != nil || manifest.ReleaseID != r.ReleaseID || manifest.SnapshotID != r.SnapshotID || manifest.BundleCreatedAt != manifest.RenderAdmittedAt || manifest.SchemaID != RenderBundleManifestSchemaID || manifest.ManifestVersion != RenderBundleManifestVersion || manifest.Files == nil || len(manifest.Files) == 0 || len(manifest.Files) > 10000 {
 			return nil, artifactport.ErrInvalid
 		}
 		expected, _ := canonicaljson.Marshal(bindings[r.SnapshotID])

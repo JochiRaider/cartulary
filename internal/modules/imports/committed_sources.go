@@ -3,10 +3,12 @@ package imports
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/platform/chunkio"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -55,9 +57,11 @@ ON CONFLICT (content_sha256) DO NOTHING`, unit.SourceStreamRef, unit.SourceConte
 		if err := tx.QueryRow(ctx, `SELECT byte_size FROM import_committed_source_blobs WHERE content_sha256=$1`, unit.SourceContentSHA256).Scan(&size); err != nil || size != stream.SourceByteSize {
 			return importApplyBlockedError("source_changed")
 		}
-		retained := newCommittedBlobReader(ctx, tx, unit.SourceContentSHA256, size)
+		retained := openCommittedBlob(ctx, tx, unit.SourceContentSHA256, size)
 		defer retained.Close()
-		if _, err := io.Copy(io.Discard, retained); err != nil {
+		if _, err := io.Copy(io.Discard, retained); errors.Is(err, chunkio.ErrIntegrity) {
+			return importApplyBlockedError("source_changed")
+		} else if err != nil {
 			return err
 		}
 	} else {
@@ -69,7 +73,7 @@ WHERE streams.source_stream_ref=$1`, unit.SourceStreamRef)
 		if err != nil {
 			return fmt.Errorf("retain committed source chunks: %w", err)
 		}
-		if chunks.RowsAffected() != (stream.SourceByteSize+sourceReadChunkBytes-1)/sourceReadChunkBytes {
+		if chunks.RowsAffected() != chunkio.ChunkCount(stream.SourceByteSize) {
 			return importApplyBlockedError("source_changed")
 		}
 	}

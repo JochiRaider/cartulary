@@ -1,0 +1,22 @@
+# reportBuilder/
+
+[Source overview / parent](../README.md)
+
+The report builder: the incident workspace where analysts lay out a deck of
+slides from evidence, diagrams and text, and export it as a PDF (Report
+Composition REQ-RC-141; design §13.2). Deck transport is owned by
+[reportCompositionClient](../services/reportCompositionClient.ts); the slide
+kit (`@cartulary/slide-kit`) owns the deck document rules and slide drawing.
+
+| Path | Responsibility |
+| --- | --- |
+| [ReportBuilderWorkspace.tsx](ReportBuilderWorkspace.tsx) | The workspace's entry surface inside the incident's collaboration session. |
+| [deck/](deck/README.md) | An open deck: its controller, header band and ribbon, slide rail, canvas, drawer, conflict view and presenting. |
+| [drawer/](drawer/README.md) | The drawer's screenshot picker and export panel, and the workspace's export runs. |
+| [editor/](editor/README.md) | The slide canvas and the drawer's block controls. |
+| [MenuButton.tsx](MenuButton.tsx) | The builder's menus: a ribbon menu button and a context menu, on the shell's overlay navigation, with unavailable items reached by the arrows and announced as unavailable. |
+| [list/](list/README.md) | The deck list: active decks with Create, Open, Rename, Copy and Retire, and its loading, empty, unavailable and no-permission states. |
+| [model/](model/README.md) | Framework-free deck state: document edits, starters, undo and redo, the save scheduler and merge, tab recovery and announced changes. |
+| [exportRecovery.ts](exportRecovery.ts) | Tab memory for unresolved export starts, scoped to an account, incident and deck. A remount can recover the original request without retaining the old client or slide titles. |
+| [recoveryStorage.ts](recoveryStorage.ts) | Where unsaved deck work lives in the tab's `sessionStorage`, and its removal on sign-out or a change of account without loading the builder. |
+| [view/](view/README.md) | Live slide drawing in the browser: the slide view on the slide kit, the sandboxed diagram frame with deck SVG admission, and evidence images through Evidence's preview. |

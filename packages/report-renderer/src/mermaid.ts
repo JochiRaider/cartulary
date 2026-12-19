@@ -4,15 +4,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Browser } from "playwright-chromium";
-
+import { releaseMermaidProfile } from "../../slide-kit/src/mermaid-profile.ts";
+import {
+  materializePassiveSVG,
+  releaseSVGList,
+} from "../../slide-kit/src/passive-svg.ts";
 import {
   type BrowserEndpoint,
   installBrowserPolicy,
 } from "./browser-policy.ts";
 import { RenderFailure } from "./failure.ts";
-import { mermaidProfile } from "./mermaid-profile.ts";
 import { readRendererModule, rendererModulePath } from "./module-assets.ts";
-import { materializePassiveSVG } from "./passive-svg.ts";
 
 // Defense at the language boundary: only owner-generated canonical source is
 // admitted. Mermaid's general language includes executable presentation features
@@ -190,10 +192,13 @@ export async function renderMermaidSVG(
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           );
         },
-        { text: source, profile: mermaidProfile() },
+        { text: source, profile: releaseMermaidProfile() },
       );
       policy.assertAllowed();
-      const svg = await page.evaluate(materializePassiveSVG, "#output > svg");
+      const svg = await page.evaluate(materializePassiveSVG, {
+        selector: "#output > svg",
+        list: releaseSVGList,
+      });
       policy.assertAllowed();
       return {
         bytes: Buffer.from(svg, "utf8"),

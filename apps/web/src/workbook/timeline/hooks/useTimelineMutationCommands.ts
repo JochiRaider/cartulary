@@ -14,6 +14,7 @@ import {
   type CollectionDraftKey,
   type CollectionFieldKey,
   type FocusFieldKey,
+  hasCollectionDraft,
   inputFocusKey,
   type RowValues,
   type TimelineScalarEditorSurface,
@@ -442,7 +443,7 @@ export function useTimelineMutationCommands({
         }
         return;
       }
-      if (draftValue.trim() === "") {
+      if (!hasCollectionDraft(fieldKey, draftValue)) {
         onSettled?.({ kind: "accepted" });
         return;
       }

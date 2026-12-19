@@ -15,6 +15,7 @@
       "behavior_class": "product",
       "profile": "extension.snapshot_reporting",
       "evidence_kinds": [
+        "playwright",
         "vitest"
       ]
     },

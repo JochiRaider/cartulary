@@ -77,11 +77,12 @@ async function copySystemFile(source, destination) {
 
 // Build-artifact cache (Testing Harness build cache profiles). An installation
 // is a pure function of its inputs: this script and its store, the
-// confinement launcher's store root, the renderer package's runtime sources,
-// the lockfile, the pins it reads, the pinned system packages, and the Node
-// executable and Chromium directory it copies. When those inputs match a
-// recorded key whose installation still has its seal, the installation is
-// reused instead of rebuilt (installation-store.mjs). The producer passes the store's controls:
+// confinement launcher's store root, the renderer package's and the slide
+// kit's runtime sources, the lockfile, the pins it reads, the pinned system
+// packages, and the Node executable and Chromium directory it copies. When
+// those inputs match a recorded key whose installation still has its seal,
+// the installation is reused instead of rebuilt (installation-store.mjs). The
+// producer passes the store's controls:
 // --no-cache neither reads nor records keys; --force rebuilds and records.
 const cacheDisabled = process.argv.includes("--no-cache");
 const forceRebuild = process.argv.includes("--force");
@@ -112,6 +113,7 @@ async function inputKey() {
   material.push(`pins\t${JSON.stringify({ node_version: pins.node_version, pnpm_version: pins.pnpm_version, bubblewrap_version: pins.bubblewrap_version, report_renderer: pins.report_renderer })}`);
   material.push(`render_sandbox_root\t${sandboxRoot}`);
   material.push(...await treeDigests("packages/report-renderer", "renderer_package", omitPackage));
+  material.push(...await treeDigests("packages/slide-kit", "slide_kit_package", omitPackage));
   material.push(`node\t${await fileDigest(await realpath(process.execPath))}`);
   material.push(...await treeDigests(path.dirname(chromiumBinary), "chromium"));
   // Every system package with its digest: the tool, the fonts and the whole
@@ -166,6 +168,11 @@ try {
   // is not a runtime input. Retain the authored package identity and full source
   // lock separately; runtime resolution uses only the copied installed tree.
   await copyRegular("packages/report-renderer/package.json", path.join(root, "runtime/renderer/package.json"));
+  // The slide kit has no run-time dependencies: the renderer imports its
+  // sources by relative path, so they keep the repository's layout beside
+  // the renderer. Node strips their types itself, which it refuses to do
+  // under node_modules.
+  await copyTree("packages/slide-kit/src", path.join(root, "runtime/slide-kit/src"), true);
   const installedPackages = {};
   for (const [name, pin] of Object.entries(pins.report_renderer)) {
     const identity = JSON.parse(await readFile(path.join(root, "runtime/renderer/node_modules", name, "package.json"), "utf8"));
@@ -174,7 +181,8 @@ try {
   }
   // Check packaged module loading on trusted build inputs before publication.
   // This does not execute a stage or establish native sandbox qualification.
-  run(process.execPath, ["--input-type=module", "--eval", "await import(process.argv[1])", pathToFileURL(path.join(root, "runtime/renderer/src/stage.ts")).href]);
+  for (const entry of ["stage.ts", "deck-stage.ts"])
+    run(process.execPath, ["--input-type=module", "--eval", "await import(process.argv[1])", pathToFileURL(path.join(root, "runtime/renderer/src", entry)).href]);
   await copyHostFile(process.execPath, "runtime/node/bin/node");
   await copyRegular("pnpm-lock.yaml", path.join(root, "runtime/workspace-lock.yaml"));
 

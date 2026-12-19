@@ -90,10 +90,9 @@ func assertExplicitSubjectTokenRules(t *testing.T) {
 	if got := run(reordered, profile); !bytes.Equal(got.TokenManifestJSON, first.TokenManifestJSON) {
 		t.Fatal("subject traversal order changed token artifacts")
 	}
-	previewID := *model.ReleaseID
-	reordered.RenderIdentity = RenderIdentity{PreviewAttemptID: &previewID, RenderAdmittedAt: model.RenderAdmittedAt}
-	preview := run(reordered, profile)
-	if !reflect.DeepEqual(values(preview), want) || preview.TokenManifest.Entries[0].TokenID == first.TokenManifest.Entries[0].TokenID {
+	reordered.RenderIdentity = RenderIdentity{ReleaseID: "00000000-0000-0000-0000-000000000499", RenderAdmittedAt: model.RenderAdmittedAt}
+	other := run(reordered, profile)
+	if !reflect.DeepEqual(values(other), want) || other.TokenManifest.Entries[0].TokenID == first.TokenManifest.Entries[0].TokenID {
 		t.Fatal("token display labels and admission identities were conflated")
 	}
 	// Only subjects receiving a selected substitution consume an ordinal.

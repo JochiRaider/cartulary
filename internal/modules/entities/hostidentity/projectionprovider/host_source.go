@@ -92,6 +92,7 @@ func scanHostProjectionInput(scanner interface{ Scan(...any) error }) (projectio
 	var (
 		input             projectioncontract.HostProjectionInput
 		hostname          pgtype.Text
+		fqdn              pgtype.Text
 		location          pgtype.Text
 		osPlatform        pgtype.Text
 		businessOwner     pgtype.Text
@@ -106,6 +107,7 @@ func scanHostProjectionInput(scanner interface{ Scan(...any) error }) (projectio
 		&input.RowVersion,
 		&input.DisplayName,
 		&hostname,
+		&fqdn,
 		&input.HostState,
 		&linkedEventCount,
 		&evidenceCount,
@@ -119,6 +121,7 @@ func scanHostProjectionInput(scanner interface{ Scan(...any) error }) (projectio
 		return projectioncontract.HostProjectionInput{}, err
 	}
 	input.Hostname = textPointer(hostname)
+	input.FQDN = textPointer(fqdn)
 	input.LinkedEventCount = int(linkedEventCount)
 	input.EvidenceCount = int(evidenceCount)
 	input.Location = textPointer(location)
@@ -144,6 +147,7 @@ SELECT
     r.row_version,
     h.display_name,
     h.hostname,
+    h.fqdn,
     h.host_state,
     (
         SELECT COUNT(*)::integer

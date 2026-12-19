@@ -5,6 +5,7 @@ import {
 } from "@cartulary/view-contracts";
 import { describe, expect, it } from "vitest";
 import { buildGenericCreateRequest } from "../features/generic/genericCreateRequestBuilder";
+import { prepareWorkbookInspectorChange } from "../inspector/prepareWorkbookInspectorChange";
 import {
   buildGenericPatchChange,
   extractEmailFromPartyText,
@@ -189,6 +190,30 @@ describe("genericWorkbookModel", () => {
         "",
       ),
     ).toEqual({ field_key: "evidence.source_party_id", value: null });
+    const tags = (raw: string) =>
+      prepareWorkbookInspectorChange(
+        requireField(notes, "note.tags"),
+        raw,
+        "add",
+        notesViewSchemaId,
+      );
+    for (const raw of [
+      "\tpriority",
+      "ok\ninvalid\u0085",
+      "\u0000",
+      "a".repeat(65),
+    ])
+      expect(tags(raw)).toHaveProperty("error");
+    expect(tags("  \uFEFFe\u0301 \n\uFEFF")).toMatchObject({
+      change: {
+        action_payload: {
+          actions: [
+            { op: "add_tag", tag_name: "\uFEFFé" },
+            { op: "add_tag", tag_name: "\uFEFF" },
+          ],
+        },
+      },
+    });
     expect(
       buildGenericPatchChange(requireField(notes, "note.tags"), " urgent "),
     ).toEqual({

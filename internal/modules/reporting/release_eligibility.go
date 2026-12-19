@@ -1,10 +1,6 @@
 package reporting
 
-import (
-	"github.com/JochiRaider/cartulary/internal/modules/reporting/exportprovider"
-
-	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
-)
+import "github.com/JochiRaider/cartulary/internal/modules/reporting/exportprovider"
 
 type lifecycleRestriction uint8
 
@@ -45,48 +41,19 @@ func validateDeletedRecordBindings(facts exportprovider.SourceFacts, input rende
 			}
 		}
 	}
-	if input.composition != nil {
-		for _, diagram := range input.composition.DiagramDecls {
-			for _, id := range diagram.SelectionRule.TimelineRecordIDs {
-				if deleted[id] {
-					return newRenderValidationError("export_model_invalid", "deleted_record_not_releasable")
-				}
-			}
-		}
-		for _, op := range input.composition.DeckOps {
-			anchor := op.Payload.BlockAnchor
-			if op.OpKind != "exclude_block" && anchor != nil && anchor.RecordAnchor != nil && deleted[anchor.RecordAnchor.RecordID] {
-				return newRenderValidationError("export_model_invalid", "deleted_record_not_releasable")
-			}
-		}
-	}
 	return nil
 }
 
-// A standalone composition diagram has no template opt-in. Template-owned
-// diagrams inherit their declaration; inserted diagrams must also satisfy every
-// explicit placement. An opt-in elsewhere in the deck cannot grant permission.
-func diagramAllowsSuperseded(contract TemplateContract, composition *reportcomposition.RenderSource, id string) bool {
-	allowed, bound := true, false
-	sections := map[string]bool{}
+// A diagram inherits its section's opt-in for superseded content.
+func diagramAllowsSuperseded(contract TemplateContract, id string) bool {
 	for _, section := range contract.Sections {
-		sections[section.DeclID] = section.IncludeSuperseded
 		for _, diagram := range section.DiagramDecls {
 			if diagram.DeclID == id {
-				bound, allowed = true, allowed && section.IncludeSuperseded
+				return section.IncludeSuperseded
 			}
 		}
 	}
-	if composition != nil {
-		for _, op := range composition.DeckOps {
-			if op.OpKind != "insert_diagram_slide" || op.Payload.DiagramAnchor == nil || op.Payload.DiagramAnchor.DeclarationID != id {
-				continue
-			}
-			bound = true
-			allowed = allowed && op.Payload.SectionAnchor != nil && sections[op.Payload.SectionAnchor.DeclarationID]
-		}
-	}
-	return bound && allowed
+	return false
 }
 
 func eligibleDiagramEvents(model RedactedExportModel, includeSuperseded bool) []ReportingTimelineEvent {
@@ -115,9 +82,6 @@ func validateSlideLifecycle(slide reportingDeckSlide, model RedactedExportModel)
 		return nil
 	}
 	if err := check(slide.titleSourceRefs); err != nil {
-		return err
-	}
-	if err := check(slide.noteSourceRefs); err != nil {
 		return err
 	}
 	var blocks func([]ReportingBlock) error

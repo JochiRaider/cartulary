@@ -8,6 +8,7 @@ import {
   gridRowTestId,
   workbookInlineDraftRowTestId,
 } from "@cartulary/ui-contracts";
+import { requireViewContract } from "@cartulary/view-contracts";
 import type { ReactNode } from "react";
 import { compareWorkbookGroupValues } from "../../models/workbookQuery";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
@@ -52,22 +53,22 @@ export function compareTimelineGroupValues(
 ): number {
   if (left === null || right === null)
     return compareWorkbookGroupValues(left, right);
-  const order =
-    field === "timeline.capture_state"
-      ? ["rough", "enriched", "reviewed", "superseded"]
-      : field === "timeline.activity_time_pair_state"
-        ? [
-            "paired_generated",
-            "paired_user_preserved",
-            "paired_mismatch",
-            "conversion_unavailable",
-            "disabled",
-            "empty",
-          ]
-        : null;
-  return order
-    ? order.indexOf(String(left)) - order.indexOf(String(right))
-    : -compareWorkbookGroupValues(left, right);
+  // Timeline has an explicit bucket order for activity time, distinct
+  // from the order of the tokens in the vocabulary.
+  if (field === "timeline.activity_time_pair_state") {
+    const order = [
+      "paired_generated",
+      "paired_user_preserved",
+      "paired_mismatch",
+      "conversion_unavailable",
+      "disabled",
+      "empty",
+    ];
+    return order.indexOf(String(left)) - order.indexOf(String(right));
+  }
+  const contract = requireViewContract(timelineViewSchemaId).fieldMap[field];
+  const order = compareWorkbookGroupValues(left, right, contract);
+  return contract?.readKind === "enum" ? order : -order;
 }
 
 type EnsureTimelineDraftRowResult = {

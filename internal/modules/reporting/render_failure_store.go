@@ -41,7 +41,7 @@ func (s *Store) completeRenderFailureTx(ctx context.Context, tx pgx.Tx, id uuid.
 		return nil, invalid
 	}
 	var outputs int
-	if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM reporting_releases WHERE create_job_id=$1)+(SELECT count(*) FROM reporting_composition_preview_outputs WHERE render_attempt_id=$1)`, id).Scan(&outputs); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM reporting_releases WHERE create_job_id=$1`, id).Scan(&outputs); err != nil {
 		return nil, err
 	}
 	if outputs != 0 {
@@ -116,27 +116,29 @@ func validateRetainedRenderFailureTx(ctx context.Context, jobReader jobs.Retaine
 	return validateFailedRenderSummary(record.Summary, input, *reason)
 }
 
-func validateRetainedPreviewFailureTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, jobID uuid.UUID, input renderInput, retained jobs.RetainedExtensionJob) error {
+// validateRetainedAttemptFailureTx checks the failure evidence of a render
+// attempt that recorded no release.
+func validateRetainedAttemptFailureTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, jobID uuid.UUID, input renderInput, retained jobs.RetainedExtensionJob) error {
 	resource := retained.Resource
 	if resource.Status != jobs.StatusFailed && resource.Status != jobs.StatusCanceled {
 		return validateRetainedRenderFailureTx(ctx, jobReader, tx, jobID, input, nil)
 	}
 	_, summary, err := readRenderFailureRecordTx(ctx, jobReader, tx, jobID)
 	if err != nil || summary.ReasonCode == nil {
-		return errors.New("reporting: aborted preview has no failure diagnostic")
+		return errors.New("reporting: aborted render has no failure diagnostic")
 	}
 	if err := validateRetainedRenderFailureTx(ctx, jobReader, tx, jobID, input, summary.ReasonCode); err != nil {
 		return err
 	}
 	if resource.Status == jobs.StatusCanceled {
 		if *summary.ReasonCode != "render_canceled" && *summary.ReasonCode != "partial_output_cleanup_failed" {
-			return errors.New("reporting: canceled preview has another failure outcome")
+			return errors.New("reporting: canceled render has another failure outcome")
 		}
 		if retained.ExpiredAt == nil && (resource.ResultSummary == nil || resource.ResultSummary.Code != "job_canceled") {
-			return errors.New("reporting: preview cancellation differs from Jobs outcome")
+			return errors.New("reporting: render cancellation differs from Jobs outcome")
 		}
 	} else if retained.ExpiredAt == nil && (resource.ErrorSummary == nil || resource.ErrorSummary.Code != renderFailureJobCode(*summary.ReasonCode) || resource.ErrorSummary.Details["reason_code"] != *summary.ReasonCode) {
-		return errors.New("reporting: preview failure differs from Jobs outcome")
+		return errors.New("reporting: render failure differs from Jobs outcome")
 	}
 	return nil
 }

@@ -531,7 +531,7 @@ describe("Assessment discovery", () => {
       target: { value: "host.host_state" },
     });
     const filter = screen.getByLabelText("Subject filter value");
-    fireEvent.change(filter, { target: { value: "selected-state" } });
+    fireEvent.change(filter, { target: { value: "canonical" } });
     expect(subjects).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
     fireEvent.click(

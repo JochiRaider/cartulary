@@ -1,5 +1,10 @@
 package reporting
 
+import (
+	"fmt"
+	"slices"
+)
+
 // A deck carries the retained block schema. Copying the tree separates mutable
 // chunk/overlay state from the immutable source, including array field values.
 func copyDeckBlocks(source []ReportingBlock) ([]ReportingBlock, error) {
@@ -33,4 +38,52 @@ func copyDeckBlocks(source []ReportingBlock) ([]ReportingBlock, error) {
 		blocks = append(blocks, block)
 	}
 	return blocks, nil
+}
+
+// rebuildSectionBlocks assigns structural block identities, ordinals and
+// container reference unions after a section's blocks are assembled.
+func rebuildSectionBlocks(blocks []ReportingBlock, parent string, nested bool) {
+	for i := range blocks {
+		b := &blocks[i]
+		b.BlockOrdinal = i + 1
+		b.BlockID = fmt.Sprintf("%s.b%04d", parent, i+1)
+		b.ParentBlockID = nil
+		if nested {
+			b.ParentBlockID = cloneStringPtr(&parent)
+		}
+		rebuildSectionBlocks(b.Children, b.BlockID, true)
+		refs := emptyContainerRefs()
+		for j := range b.Fields {
+			b.Fields[j].FieldOrdinal = j + 1
+			f := b.Fields[j]
+			refs.include(f.SourceRefs, f.SupportRefs, f.DisclosurePartitionRefs)
+		}
+		for _, child := range b.Children {
+			refs.include(child.SourceRefs, child.SupportRefs, child.DisclosurePartitionRefs)
+		}
+		refs = refs.normalized()
+		b.SourceRefs, b.SupportRefs, b.DisclosurePartitionRefs = refs.source, refs.support, refs.partitions
+	}
+}
+
+func resolveDeckLayout(contract TemplateContract, slide reportingDeckSlide) (TemplateLayout, error) {
+	for _, layout := range contract.Layouts {
+		if layout.LayoutID != slide.Layout {
+			continue
+		}
+		var allowed func([]ReportingBlock) bool
+		allowed = func(blocks []ReportingBlock) bool {
+			for _, b := range blocks {
+				if !slices.Contains(layout.AllowedBlockKinds, b.BlockKind) || !allowed(b.Children) {
+					return false
+				}
+			}
+			return true
+		}
+		if !allowed(slide.Blocks) {
+			return TemplateLayout{}, newRenderValidationError("deck_model_invalid", "block_kind_not_allowed")
+		}
+		return layout, nil
+	}
+	return TemplateLayout{}, newRenderValidationError("deck_model_invalid", "invalid_scalar_value")
 }

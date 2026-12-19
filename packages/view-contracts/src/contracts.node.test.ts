@@ -6,6 +6,7 @@ import {
   indicatorsViewSchemaId,
   listRecordContextEntries,
   listViewContracts,
+  loadTextFold,
   requireViewContract,
   resolveHeaderSortFieldKey,
   timelineViewSchemaId,
@@ -318,4 +319,16 @@ describe("view contracts", () => {
       }
     }
   });
+});
+
+it("matches the Go fold over every Unicode scalar", async () => {
+  const fold = await loadTextFold();
+  const { scalarFold } = await import("./generated/text-fold-fixture.js");
+  for (let cp = 0; cp <= 0x10ffff; cp++) {
+    if (cp >= 0xd800 && cp <= 0xdfff) continue;
+    const scalar = String.fromCodePoint(cp);
+    const expected = scalarFold[scalar] ?? scalar;
+    if (fold(scalar) !== expected)
+      throw new Error("Unicode fold mismatch at U+" + cp.toString(16));
+  }
 });

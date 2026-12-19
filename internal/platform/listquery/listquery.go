@@ -1,15 +1,16 @@
 package listquery
 
 import (
+	"iter"
 	"net/url"
 	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 )
 
@@ -47,35 +48,44 @@ type Result struct {
 	Values url.Values
 }
 
-var searchCaseFolder = cases.Fold()
-
 func Parse(rawQuery string, config Config) (Result, *Error) {
-	values, err := url.ParseQuery(rawQuery)
-	if err != nil {
-		return Result{}, listError(ReasonInvalidSearch)
-	}
-	scope := make(map[string]string)
-	if config.Search {
-		scope["search"] = ""
-	}
-	for key := range config.ExactFilters {
-		scope[key] = ""
-	}
-	for key := range config.RangeFilters {
-		scope[key] = ""
-	}
-
-	for _, rawValues := range values {
-		if len(rawValues) > 1 {
+	// ParseQuery drops pairs with bad value escapes. Retain the encoded
+	// values until all names (including percent-encoded aliases) are known.
+	members := make(map[string]string)
+	malformed := make(map[string]struct{})
+	for pair := range strings.SplitSeq(rawQuery, "&") {
+		if pair == "" {
+			continue
+		}
+		name, value, _ := strings.Cut(pair, "=")
+		key, err := url.QueryUnescape(name)
+		if err != nil {
+			// Raw malformed names cannot alias a decoded literal percent.
+			if _, duplicate := malformed[name]; duplicate {
+				return Result{}, listError(ReasonDuplicateQueryMember)
+			}
+			malformed[name] = struct{}{}
+			continue
+		}
+		if _, duplicate := members[key]; duplicate {
 			return Result{}, listError(ReasonDuplicateQueryMember)
 		}
+		members[key] = value
 	}
-	for key := range values {
+	// Classify the entire name set before checking values. An alias is a
+	// pagination error even when an unknown name also appears.
+	for key := range members {
+		if isPaginationAlias(key) {
+			return Result{}, paginationError(pagination.ReasonInvalidLimit)
+		}
+	}
+	if len(malformed) != 0 {
+		return Result{}, listError(ReasonUnknownQueryMember)
+	}
+	for key := range members {
 		switch {
 		case key == "limit" || key == "cursor_token":
 			continue
-		case isPaginationAlias(key):
-			return Result{}, paginationError(pagination.ReasonInvalidLimit)
 		case key == "search" && config.Search:
 			continue
 		case hasExactFilter(config, key):
@@ -87,9 +97,24 @@ func Parse(rawQuery string, config Config) (Result, *Error) {
 		}
 	}
 
+	values := make(url.Values, len(members))
+	scope := make(map[string]string)
+	decode := func(key string) (string, bool) {
+		encoded := members[key]
+		value, err := url.QueryUnescape(encoded)
+		if err != nil || strings.Contains(encoded, ";") || !utf8.ValidString(value) {
+			return "", false
+		}
+		values.Set(key, value)
+		return value, true
+	}
 	if config.Search {
-		raw, present := singleValue(values, "search")
-		if present {
+		scope["search"] = ""
+		if _, present := members["search"]; present {
+			raw, ok := decode("search")
+			if !ok {
+				return Result{}, listError(ReasonInvalidSearch)
+			}
 			tokens, apiErr := NormalizeSearch(raw)
 			if apiErr != nil {
 				return Result{}, apiErr
@@ -97,31 +122,39 @@ func Parse(rawQuery string, config Config) (Result, *Error) {
 			scope["search"] = strings.Join(tokens, " ")
 		}
 	}
-
 	for key, filter := range config.ExactFilters {
-		raw, present := singleValue(values, key)
-		if !present {
+		scope[key] = ""
+		if _, present := members[key]; !present {
 			continue
 		}
-		value := strings.TrimSpace(raw)
-		if !validFilterValue(value) || !allowedExactValue(value, filter.Allowed) {
+		raw, ok := decode(key)
+		if !ok || !validFilterValue(raw) || !allowedExactValue(raw, filter.Allowed) {
 			return Result{}, listError(ReasonInvalidFilterValue)
 		}
-		scope[key] = value
+		scope[key] = raw
 	}
-
 	for key := range config.RangeFilters {
-		raw, present := singleValue(values, key)
-		if !present {
+		scope[key] = ""
+		if _, present := members[key]; !present {
 			continue
 		}
+		raw, ok := decode(key)
 		value := strings.TrimSpace(raw)
-		if !validFilterValue(value) {
+		if !ok || !validFilterValue(value) {
 			return Result{}, listError(ReasonInvalidFilterRange)
 		}
 		scope[key] = value
 	}
-
+	if _, present := members["limit"]; present {
+		if _, ok := decode("limit"); !ok {
+			return Result{}, paginationError(pagination.ReasonInvalidLimit)
+		}
+	}
+	if _, present := members["cursor_token"]; present {
+		if _, ok := decode("cursor_token"); !ok {
+			return Result{}, paginationError(pagination.ReasonInvalidCursorToken)
+		}
+	}
 	return Result{Scope: scope, Values: values}, nil
 }
 
@@ -142,7 +175,10 @@ func NormalizeSearch(raw string) ([]string, *Error) {
 		}
 	}
 
-	tokenSet := uniqueTokenSet(tokenizeSearchString(normalized))
+	tokenSet := make(map[string]struct{})
+	for token := range searchTokens(normalized) {
+		tokenSet[token] = struct{}{}
+	}
 
 	if len(tokenSet) == 0 {
 		return nil, listError(ReasonInvalidSearch)
@@ -159,56 +195,52 @@ func NormalizeSearch(raw string) ([]string, *Error) {
 }
 
 func MatchSearchTokens(tokens []string, values ...string) bool {
-	if len(tokens) == 0 {
+	var match SearchMatcher
+	match.Reset(tokens)
+	return match.Include(values...)
+}
+
+// SearchMatcher accumulates prefix matches over one resource's source
+// fields. Only the unmatched query tokens survive a call to Include.
+type SearchMatcher struct {
+	remaining []string
+}
+
+func (m *SearchMatcher) Reset(tokens []string) {
+	m.remaining = append(m.remaining[:0], tokens...)
+}
+
+func (m *SearchMatcher) Include(values ...string) bool {
+	if len(m.remaining) == 0 {
 		return true
 	}
-	sourceTokens := make([]string, 0, len(values))
 	for _, value := range values {
-		sourceTokens = append(sourceTokens, tokenizeSearchString(value)...)
-	}
-	for _, token := range tokens {
-		matched := false
-		for _, sourceToken := range sourceTokens {
-			if strings.HasPrefix(sourceToken, token) {
-				matched = true
-				break
+		for source := range searchTokens(value) {
+			pending := m.remaining[:0]
+			for _, token := range m.remaining {
+				if !strings.HasPrefix(source, token) {
+					pending = append(pending, token)
+				}
+			}
+			m.remaining = pending
+			if len(pending) == 0 {
+				return true
 			}
 		}
-		if !matched {
-			return false
-		}
 	}
-	return true
+	return false
 }
 
-func tokenizeSearchString(value string) []string {
-	normalized := norm.NFC.String(value)
-	tokens := []string{}
-	var token strings.Builder
-	flush := func() {
-		if token.Len() == 0 {
-			return
+func searchTokens(value string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for word := range strings.FieldsFuncSeq(norm.NFC.String(value), func(r rune) bool {
+			return !fieldnorm.IsTokenRune(r)
+		}) {
+			if !yield(fieldnorm.FoldCase(word)) {
+				return
+			}
 		}
-		tokens = append(tokens, searchCaseFolder.String(token.String()))
-		token.Reset()
 	}
-	for _, r := range normalized {
-		if unicode.IsLetter(r) || unicode.IsNumber(r) {
-			token.WriteRune(r)
-			continue
-		}
-		flush()
-	}
-	flush()
-	return tokens
-}
-
-func uniqueTokenSet(tokens []string) map[string]struct{} {
-	tokenSet := map[string]struct{}{}
-	for _, token := range tokens {
-		tokenSet[token] = struct{}{}
-	}
-	return tokenSet
 }
 
 func listError(reasonCode string) *Error {
@@ -217,14 +249,6 @@ func listError(reasonCode string) *Error {
 
 func paginationError(reasonCode string) *Error {
 	return &Error{Kind: ErrorKindPagination, ReasonCode: reasonCode}
-}
-
-func singleValue(values url.Values, key string) (string, bool) {
-	rawValues, ok := values[key]
-	if !ok || len(rawValues) == 0 {
-		return "", false
-	}
-	return rawValues[0], true
 }
 
 func hasExactFilter(config Config, key string) bool {

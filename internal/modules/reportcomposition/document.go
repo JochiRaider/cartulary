@@ -1,180 +1,156 @@
 package reportcomposition
 
-import (
-	"github.com/JochiRaider/cartulary/internal/modules/reporting/diagramcontract"
-)
+// DocumentSchemaID identifies the deck document (REQ-RC-036).
+const DocumentSchemaID = "cartulary.report_composition.v2"
 
-// Document is the body every composition source carries: a draft, an
-// immutable version (§7) and a preview source (Table 6-J) hold the same three
-// arrays. decodeDocument builds it once, strictly, and reports every finding;
-// the rules of §§9 to 11 read these values, canonical bytes are encoded from
-// them, and Reporting reads the same types. Composition owns these schemas
-// (Table 1-A), so it owns the types.
-//
-// Each item carries every member (REQ-RC-019b). A Document that decodeDocument
-// returned without findings encodes to its canonical form: every slice is
-// non-nil, and every nullable member is a pointer that encodes as null.
-type Document struct {
-	DeckOps       []Operation    `json:"deck_ops"`
-	DiagramDecls  []DiagramDecl  `json:"diagram_decls"`
-	AuthoredTexts []AuthoredText `json:"authored_texts"`
+// The deck document of §7: Tables 7-A to 7-H. Every member is required, and a
+// nullable member is a pointer. Members are declared in byte order of their
+// JSON names, so encoding/json writes them in canonical order; the canonical
+// bytes come from the canonical encoder all the same (canonicalDocument).
+
+// Deck is Table 7-A.
+type Deck struct {
+	SchemaID string  `json:"schema_id"`
+	Slides   []Slide `json:"slides"`
 }
 
-// Operation is composition_op.v1 (Table 11-A).
-type Operation struct {
-	OpID         string           `json:"op_id"`
-	OpKind       string           `json:"op_kind"`
-	OnUnresolved string           `json:"on_unresolved"`
-	Payload      OperationPayload `json:"payload"`
+// Slide is Table 7-B.
+type Slide struct {
+	Notes   string `json:"notes"`
+	Rows    []Row  `json:"rows"`
+	SlideID string `json:"slide_id"`
+	Title   string `json:"title"`
 }
 
-// OperationPayload holds the payload members of Table 11-B. An operation
-// holds exactly the members its op_kind lists in operationPayloadMembers, and
-// each of them is non-empty, so omitempty encodes exactly that set.
-type OperationPayload struct {
-	SectionAnchor   *SectionAnchor  `json:"section_anchor,omitempty"`
-	SectionAnchors  []SectionAnchor `json:"section_anchors,omitempty"`
-	BlockAnchor     *BlockAnchor    `json:"block_anchor,omitempty"`
-	DiagramAnchor   *DiagramAnchor  `json:"diagram_anchor,omitempty"`
-	LayoutID        string          `json:"layout_id,omitempty"`
-	AuthoredTextRef string          `json:"authored_text_ref,omitempty"`
-	Position        string          `json:"position,omitempty"`
-	ClickProfile    string          `json:"click_profile,omitempty"`
-	LabelOverrides  []LabelOverride `json:"label_overrides,omitempty"`
+// Row is Table 7-C.
+type Row struct {
+	Columns []Column `json:"columns"`
+	Height  *int64   `json:"height"`
 }
 
-// operationPayloadMembers is Table 11-B: each op_kind and its payload
-// members, all required and the only ones its payload admits.
-var operationPayloadMembers = map[string][]string{
-	"exclude_section":         {"section_anchor"},
-	"reorder_sections":        {"section_anchors"},
-	"override_slide_layout":   {"section_anchor", "layout_id"},
-	"override_title":          {"section_anchor", "authored_text_ref"},
-	"set_speaker_notes":       {"section_anchor", "authored_text_ref"},
-	"insert_authored_block":   {"block_anchor", "position", "authored_text_ref"},
-	"exclude_block":           {"block_anchor"},
-	"override_click_profile":  {"section_anchor", "click_profile"},
-	"insert_diagram_slide":    {"diagram_anchor", "section_anchor", "position"},
-	"exclude_diagram":         {"diagram_anchor"},
-	"override_diagram_labels": {"diagram_anchor", "label_overrides"},
+// Column is Table 7-D.
+type Column struct {
+	Blocks []Block `json:"blocks"`
+	Width  int64   `json:"width"`
 }
 
-// operationTextRoles is the text role each text-bearing op_kind references
-// (Table 11-B).
-var operationTextRoles = map[string]string{
-	"override_title":        textRoleTitle,
-	"set_speaker_notes":     textRoleSpeakerNotes,
-	"insert_authored_block": textRoleAuthored,
-}
-
-// SectionAnchor, RecordAnchor, BlockAnchor and DiagramAnchor are the anchors
-// of Table 8-A.
-type SectionAnchor struct {
-	AnchorKind    string  `json:"anchor_kind"`
-	DeclarationID string  `json:"template_section_decl_id"`
-	ExpansionKey  *string `json:"expansion_key"`
-}
-
-type RecordAnchor struct {
-	AnchorKind string `json:"anchor_kind"`
-	RecordID   string `json:"record_id"`
-}
-
-type BlockAnchor struct {
-	AnchorKind    string        `json:"anchor_kind"`
-	SectionAnchor SectionAnchor `json:"section_anchor"`
-	BlockKind     string        `json:"block_kind"`
-	RecordAnchor  *RecordAnchor `json:"record_anchor"`
-}
-
-type DiagramAnchor struct {
-	AnchorKind    string `json:"anchor_kind"`
-	DeclarationID string `json:"decl_id"`
-}
-
-// DiagramDecl is composition_diagram_decl.v1 (Table 10-A).
-type DiagramDecl struct {
-	DeclID            string                        `json:"decl_id"`
-	ReplacesDeclID    *string                       `json:"replaces_decl_id"`
-	DiagramKind       string                        `json:"diagram_kind"`
-	DiagramSourceKind string                        `json:"diagram_source_kind"`
-	SourceGraphViewID *string                       `json:"source_graph_view_id"`
-	SelectionRule     diagramcontract.SelectionRule `json:"selection_rule"`
-	LabelOverrides    []LabelOverride               `json:"label_overrides"`
-	LayoutMode        string                        `json:"layout_mode"`
-	Layout            *Layout                       `json:"layout"`
-}
-
-// LabelOverride is Table 10-B; its target is Table 10-C.
-type LabelOverride struct {
-	Target LabelTarget `json:"target"`
-	Label  string      `json:"label"`
-}
-
-type LabelTarget struct {
-	Kind string `json:"target_kind"`
-	Ref  string `json:"ref"`
-}
-
-// Layout is composition_diagram_layout.v1 (Tables 10-D to 10-G).
-type Layout struct {
-	SchemaID        string          `json:"schema_id"`
-	CoordinateSpace CoordinateSpace `json:"coordinate_space"`
-	NodePositions   []NodePosition  `json:"node_positions"`
-	EdgeRoutes      []EdgeRoute     `json:"edge_routes"`
-}
-
-type CoordinateSpace struct {
-	Unit   string `json:"unit"`
-	Origin string `json:"origin"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
-}
-
-type NodePosition struct {
-	TargetRef string `json:"target_ref"`
-	X         int    `json:"x"`
-	Y         int    `json:"y"`
-	Width     int    `json:"width"`
-	Height    int    `json:"height"`
-}
-
-type EdgeRoute struct {
-	TargetRef string  `json:"target_ref"`
-	RouteKind string  `json:"route_kind"`
-	Waypoints []Point `json:"waypoints"`
-}
-
-type Point struct {
-	X int `json:"x"`
-	Y int `json:"y"`
-}
-
-// AuthoredText is authored_text.v1 (Table 9-A).
-type AuthoredText struct {
-	AuthoredTextID         string `json:"authored_text_id"`
-	TextRole               string `json:"text_role"`
-	Body                   string `json:"body"`
-	DisclosurePartitionRef string `json:"disclosure_partition_ref"`
-}
-
-// Closed tokens of Tables 9-A, 10-A, 10-D to 10-G and 11-A.
+// Block kinds (Table 7-E).
 const (
-	textRoleTitle        = "title_override"
-	textRoleSpeakerNotes = "speaker_notes"
-	textRoleAuthored     = "authored_text"
-
-	diagramKindFlowchart  = "flowchart"
-	diagramKindSequence   = "sequence"
-	diagramSourceGraph    = "graph"
-	diagramSourceTimeline = "timeline"
-	layoutModeAuto        = "auto"
-	layoutModeManual      = "manual"
-
-	layoutSchemaID      = "composition_diagram_layout.v1"
-	layoutUnit          = "css_px"
-	layoutOrigin        = "top_left"
-	layoutRouteKind     = "polyline"
-	layoutMaxCoordinate = 10000
-	layoutMaxWaypoints  = 32
+	BlockKindText    = "text"
+	BlockKindDiagram = "diagram"
+	BlockKindImage   = "image"
 )
+
+// Block is Table 7-E. Exactly the body its kind names is non-null.
+type Block struct {
+	BlockID string       `json:"block_id"`
+	Diagram *DiagramBody `json:"diagram"`
+	Dimmed  bool         `json:"dimmed"`
+	Height  *int64       `json:"height"`
+	Image   *ImageBody   `json:"image"`
+	Kind    string       `json:"kind"`
+	Sources []Source     `json:"sources"`
+	Step    int64        `json:"step"`
+	Text    *TextBody    `json:"text"`
+}
+
+// TextBody is Table 7-F1.
+type TextBody struct {
+	Markdown string `json:"markdown"`
+	Size     string `json:"size"`
+}
+
+// DiagramBody is Table 7-F2.
+type DiagramBody struct {
+	// DimmedBoxes are the boxes drawn faded (REQ-RC-107), in byte order.
+	DimmedBoxes []string   `json:"dimmed_boxes"`
+	Marks       []Mark     `json:"marks"`
+	Mermaid     string     `json:"mermaid"`
+	Positions   []Position `json:"positions"`
+	Reveals     []Reveal   `json:"reveals"`
+}
+
+// Position is a Table 7-F2 positions entry: the centre of one box moved by
+// hand, in drawing units.
+type Position struct {
+	Box string `json:"box"`
+	X   int64  `json:"x"`
+	Y   int64  `json:"y"`
+}
+
+// Reveal is a Table 7-F2 reveals entry: the boxes and arrows that appear on
+// one step.
+type Reveal struct {
+	Arrows []string `json:"arrows"`
+	Boxes  []string `json:"boxes"`
+	Step   int64    `json:"step"`
+}
+
+// ImageBody is Table 7-F3.
+type ImageBody struct {
+	Alt              string `json:"alt"`
+	Badge            *Badge `json:"badge"`
+	Caption          string `json:"caption"`
+	Covers           []Area `json:"covers"`
+	Crop             *Area  `json:"crop"`
+	EvidenceRecordID string `json:"evidence_record_id"`
+	// FileSHA256 is the file the crop, covers and marks were set on
+	// (REQ-RC-120, REQ-RC-123).
+	FileSHA256 string `json:"file_sha256"`
+	Marks      []Mark `json:"marks"`
+}
+
+// Area is a Table 7-F3 crop or cover: an area of the original image, in its
+// pixels.
+type Area struct {
+	H int64 `json:"h"`
+	W int64 `json:"w"`
+	X int64 `json:"x"`
+	Y int64 `json:"y"`
+}
+
+// Badge is a Table 7-F3 badge.
+type Badge struct {
+	Color string `json:"color"`
+	Label string `json:"label"`
+}
+
+// Mark kinds (Table 7-G).
+const (
+	MarkKindBox   = "box"
+	MarkKindArrow = "arrow"
+	MarkKindLabel = "label"
+)
+
+// Mark is Table 7-G.
+type Mark struct {
+	Color string `json:"color"`
+	H     int64  `json:"h"`
+	Kind  string `json:"kind"`
+	Step  int64  `json:"step"`
+	Text  string `json:"text"`
+	W     int64  `json:"w"`
+	X     int64  `json:"x"`
+	Y     int64  `json:"y"`
+}
+
+// Source is Table 7-H: where copied content came from (REQ-RC-106).
+type Source struct {
+	Field      string  `json:"field"`
+	RecordID   string  `json:"record_id"`
+	Target     *string `json:"target"`
+	TextSHA256 string  `json:"text_sha256"`
+}
+
+// The closed token sets of §7 and Table 4-C.
+var (
+	blockKinds = []string{BlockKindText, BlockKindDiagram, BlockKindImage}
+	textSizes  = []string{"small", "normal", "large"}
+	markKinds  = []string{MarkKindBox, MarkKindArrow, MarkKindLabel}
+	colors     = []string{"red", "blue", "navy", "grey", "dashed"}
+)
+
+// emptyDeck is the create default (Table 6-B): a deck without slides.
+func emptyDeck() Deck {
+	return Deck{SchemaID: DocumentSchemaID, Slides: []Slide{}}
+}

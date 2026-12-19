@@ -1,0 +1,151 @@
+{
+  "schema_id": "cartulary.report_composition.v2",
+  "slides": [
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_saw",
+                  "diagram": {
+                    "dimmed_boxes": [],
+                    "marks": [],
+                    "mermaid": "sequenceDiagram\n  participant A as Attacker\n  participant V as VPN gateway\n  participant S as SOC\n  participant I as IT\n  A->>V: Stolen session\n  V-->>S: Alert: new country\n  Note over S: Closed as travel\n  V-->>S: Alert: 38 GB out\n  S->>I: Remove VPN access\n  I-xV: Session ended\n  Note over A,I: Incident believed over\n",
+                    "positions": [],
+                    "reveals": []
+                  },
+                  "dimmed": false,
+                  "height": 1,
+                  "image": null,
+                  "kind": "diagram",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 7
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "b_saw_tag",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":badge[One door, closed]{.blue}",
+                    "size": "normal"
+                  }
+                },
+                {
+                  "block_id": "b_vpn",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": 1,
+                  "image": {
+                    "alt": "VPN sign-in log",
+                    "badge": null,
+                    "caption": "VPN sign-in log. Source: Network team",
+                    "covers": [],
+                    "crop": null,
+                    "evidence_record_id": "5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a53",
+                    "file_sha256": "63e07fd9bd0d4e73d5492f41c81cd367e395581c508ad1be735ba34b82cabaed",
+                    "marks": []
+                  },
+                  "kind": "image",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 5
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s_saw",
+      "title": "What responders saw on 4 November"
+    },
+    {
+      "notes": "Same two days as the slide before, with what the logs showed later.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_real",
+                  "diagram": {
+                    "dimmed_boxes": [],
+                    "marks": [],
+                    "mermaid": "sequenceDiagram\n  box Never seen\n    participant C as Command server\n    participant W as WS-114\n  end\n  participant V as VPN gateway\n  participant D as DC01\n  participant S as SOC\n  par\n    C->>V: Stolen session\n    V-->>S: Alert: new country\n  and\n    loop Every 60 seconds\n      W->>C: Beacon\n    end\n    W->>D: Admin hash\n  end\n  S-xV: Access removed\n  rect rgb(255,225,220)\n    C->>W: Returns\n    W->>D: Ransomware\n  end\n",
+                    "positions": [],
+                    "reveals": []
+                  },
+                  "dimmed": false,
+                  "height": 1,
+                  "image": null,
+                  "kind": "diagram",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 7
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "b_real_tag",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":badge[A second door, still open]{.red}",
+                    "size": "normal"
+                  }
+                },
+                {
+                  "block_id": "b_beacon",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": 1,
+                  "image": {
+                    "alt": "Proxy log with beacon traffic",
+                    "badge": null,
+                    "caption": "Proxy log found on 7 November. Source: Network team",
+                    "covers": [],
+                    "crop": null,
+                    "evidence_record_id": "5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a54",
+                    "file_sha256": "81257d78e3a2699a930f1af7bfd2aecc902e4f5ed528d2d89310fc46c4d98255",
+                    "marks": []
+                  },
+                  "kind": "image",
+                  "sources": [],
+                  "step": 1,
+                  "text": null
+                }
+              ],
+              "width": 5
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s_real",
+      "title": "What was really happening"
+    }
+  ]
+}

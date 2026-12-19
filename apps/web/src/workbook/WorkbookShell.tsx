@@ -15,11 +15,12 @@ import {
 } from "../collaboration/IncidentCollaborationSession";
 import type { ExtensionDiscoveryProfile } from "../extensions/extensionAvailability";
 import {
+  extensionWorkspaceEntries,
+  extensionWorkspaceEntry,
   importProfileId,
   importRouteFamily,
   networkAnalysisSheetRef,
-  networkAnalysisWorkspaceKey,
-  networkFlowActivityProfileId,
+  reportingIncidentReleasesRoute,
   reportingProfileId,
   reportingReleasesRoute,
   reportingSnapshotsRoute,
@@ -137,12 +138,12 @@ import {
 import { workbookGridInteractionMode } from "./models/workbookGridState";
 import type { WorkbookIncidentIdentity } from "./models/workbookIncidentIdentity";
 import {
-  isNetworkAnalysisSheetRef,
+  extensionWorkspaceTabTestId,
   workbookAccountPresentation,
   workbookActiveSystemSurfaceTitle,
 } from "./models/workbookShellPresentation";
 import { timelineViewSchemaId } from "./models/workbookSurfaceRegistry";
-import { authorityDenialReport } from "./mutations/workbookMutationAuthority";
+import { workspaceDenialReport } from "./mutations/workbookMutationAuthority";
 import { useWorkbookWorkbench } from "./navigation/useWorkbookWorkbench";
 import { WorkbookWorkbenchContext } from "./navigation/WorkbookWorkbenchContext";
 import {
@@ -310,7 +311,7 @@ function WorkbookShellContent({
   // Workflows handed this render's role dispatch where the shell cannot see,
   // so their denials report under the revision that role was attached in
   // (REQ-03-100).
-  const reportAttachedDenial = authorityDenialReport(
+  const reportAttachedDenial = workspaceDenialReport(
     mutationRuntime.ownerAuthority,
   );
   // Extension workspaces and workflows conceal through the incident's
@@ -487,15 +488,22 @@ function WorkbookShellContent({
   });
 
   const networkAnalysisRef = useMemo(networkAnalysisSheetRef, []);
-  const networkAnalysisActive = isNetworkAnalysisSheetRef(
+  const extensionWorkspaceActive =
+    snapshot.startupSheetRef.kind === "extension_workspace";
+  const activeExtensionWorkspace = extensionWorkspaceEntry(
     snapshot.startupSheetRef,
   );
-  const networkAnalysisAvailable =
-    incidentIdentity?.status !== "closed" &&
-    extensionLifecycle.controller.isRenderable({
-      extensionProfileId: networkFlowActivityProfileId,
-      workspaceKey: networkAnalysisWorkspaceKey,
-    });
+  const availableExtensionWorkspaces = extensionWorkspaceEntries.filter(
+    (entry) =>
+      (incidentIdentity?.status !== "closed" || entry.openOnClosedIncident) &&
+      extensionLifecycle.controller.isRenderable({
+        extensionProfileId: entry.sheetRef.extension_profile_id,
+        workspaceKey: entry.sheetRef.workspace_key,
+      }),
+  );
+  const activeExtensionWorkspaceAvailable =
+    activeExtensionWorkspace !== null &&
+    availableExtensionWorkspaces.includes(activeExtensionWorkspace);
   const preferenceState = useWorkbookPreferencesSnapshot(preferenceController);
   const inspectedHome = preferenceState?.inspectionActive
     ? preferenceState.home.resource?.home_sheet_ref
@@ -535,16 +543,14 @@ function WorkbookShellContent({
           : [],
       ),
       sheetRef: selected,
-      label: networkAnalysisActive
-        ? "Network Analysis"
-        : (saved?.display_name ?? null),
+      label: activeExtensionWorkspace?.label ?? saved?.display_name ?? null,
       available:
         !snapshot.startupPending &&
         authorization.currentUserId !== null &&
         authorization.currentIncidentRole !== null &&
         authorization.currentIncidentRole !== "" &&
         (selected.kind === "extension_workspace"
-          ? networkAnalysisActive && networkAnalysisAvailable
+          ? activeExtensionWorkspaceAvailable
           : selected.kind !== "saved_view" ||
             (saved !== null && saved !== undefined)),
     },
@@ -553,8 +559,8 @@ function WorkbookShellContent({
     commands.selectWorkbookSurface(timelineViewSchemaId);
   }, [commands.selectWorkbookSurface]);
   useWorkbookExtensionFallback({
-    active: networkAnalysisActive && !snapshot.startupPending,
-    available: networkAnalysisAvailable,
+    active: extensionWorkspaceActive && !snapshot.startupPending,
+    available: activeExtensionWorkspaceAvailable,
     onFallback: selectTimelineFallback,
   });
 
@@ -696,7 +702,11 @@ function WorkbookShellContent({
       }
       onIncidentControlsSectionChange?.(section);
     },
-    [reportingSnapshotsRoute, reportingReleasesRoute].every((route) =>
+    [
+      reportingSnapshotsRoute,
+      reportingReleasesRoute,
+      reportingIncidentReleasesRoute,
+    ].every((route) =>
       extensionLifecycle.controller.isRouteAvailable(reportingProfileId, route),
     ),
     sourcesAvailable,
@@ -726,7 +736,7 @@ function WorkbookShellContent({
   const activeSystemSurfaceTitle = workbookActiveSystemSurfaceTitle(
     snapshot.surface,
     snapshot.activeContract.title,
-    networkAnalysisActive,
+    extensionWorkspaceActive,
   );
   const viewBarWorkingSet = workbookShellViewBarWorkingSet({
     navigation: workbench,
@@ -734,7 +744,7 @@ function WorkbookShellContent({
     currentIncidentRole: authorization.currentIncidentRole,
     currentUserId: authorization.currentUserId,
     incidentId,
-    networkAnalysisActive,
+    extensionWorkspaceActive,
     runtime: infrastructure.workbookRuntime,
     preferenceController,
     onInspectPreferences: (target) =>
@@ -786,28 +796,33 @@ function WorkbookShellContent({
         suspended: authoritySuspended,
       }}
       extensionRenderer={{
-        workAreaFrame: WorkbookExtensionWorkArea,
-        workbookNavigation: <WorkbookReturnControl />,
-        tableController: networkFlowTableController,
-        savedGraphController: networkFlowSavedGraphController,
-        indicatorLinkController: networkFlowIndicatorLinkController,
-        importController: networkFlowImportController,
-        currentUserId: authorization.currentUserId,
-        workbookStatus: (
-          <WorkbookObservedStatusStrip
-            source={infrastructure.mutationRuntime.statusSource}
-            sheetRef={snapshot.startupSheetRef}
-            chromeMode={workbookLayout.shell.chromeMode}
-            showPresence={false}
-            onActivateConflict={recoveryFocus.activate}
-            workbookFocusAnchor={null}
-          />
-        ),
-        apiBase,
-        currentIncidentRole: authorization.currentIncidentRole,
-        incidentId,
-        entrySeed: workbench.workspaceSeeds(networkAnalysisRef),
-        onAuthorizationDenied: reportAttachedDenial,
+        shared: {
+          workAreaFrame: WorkbookExtensionWorkArea,
+          workbookNavigation: <WorkbookReturnControl />,
+          currentUserId: authorization.currentUserId,
+          workbookStatus: (
+            <WorkbookObservedStatusStrip
+              source={infrastructure.mutationRuntime.statusSource}
+              sheetRef={snapshot.startupSheetRef}
+              chromeMode={workbookLayout.shell.chromeMode}
+              showPresence={false}
+              onActivateConflict={recoveryFocus.activate}
+              workbookFocusAnchor={null}
+            />
+          ),
+          apiBase,
+          currentIncidentRole: authorization.currentIncidentRole,
+          incidentId,
+          onAuthorizationDenied: reportAttachedDenial,
+          authoritySuspended,
+        },
+        networkFlow: {
+          tableController: networkFlowTableController,
+          savedGraphController: networkFlowSavedGraphController,
+          indicatorLinkController: networkFlowIndicatorLinkController,
+          importController: networkFlowImportController,
+          entrySeed: workbench.workspaceSeeds(networkAnalysisRef),
+        },
       }}
       sheetRef={snapshot.startupSheetRef}
       surface={facadeProps}
@@ -1229,23 +1244,26 @@ function WorkbookShellContent({
                                                 incidentIdentityError
                                               }
                                               layout={workbookLayout.shell}
-                                              networkAnalysisActive={
-                                                networkAnalysisActive
+                                              extensionWorkspaceActive={
+                                                extensionWorkspaceActive
                                               }
-                                              networkAnalysisAvailable={
-                                                networkAnalysisAvailable
-                                              }
-                                              onSelectNetworkAnalysis={() => {
-                                                if (
-                                                  networkAnalysisRef.kind ===
-                                                  "extension_workspace"
-                                                ) {
-                                                  workbench.open({
-                                                    sheetRef:
-                                                      networkAnalysisRef,
-                                                  });
-                                                }
-                                              }}
+                                              extensionWorkspaces={availableExtensionWorkspaces.map(
+                                                (entry) => ({
+                                                  id: `${entry.sheetRef.extension_profile_id}:${entry.sheetRef.workspace_key}`,
+                                                  label: entry.label,
+                                                  testId:
+                                                    extensionWorkspaceTabTestId(
+                                                      entry,
+                                                    ),
+                                                  selected:
+                                                    entry ===
+                                                    activeExtensionWorkspace,
+                                                  open: () =>
+                                                    workbench.open({
+                                                      sheetRef: entry.sheetRef,
+                                                    }),
+                                                }),
+                                              )}
                                               onSelectSurface={
                                                 selectBaseWorkbookSurface
                                               }
@@ -1260,7 +1278,7 @@ function WorkbookShellContent({
                                                     .chromeMode === "base"
                                                 }
                                                 builtInTablistSurfaceId={
-                                                  networkAnalysisActive
+                                                  extensionWorkspaceActive
                                                     ? null
                                                     : snapshot.surface
                                                 }
@@ -1312,6 +1330,9 @@ function WorkbookShellContent({
                                                 />
                                               ) : null}
                                               <WorkbookIncidentControlsPresentation
+                                                isSuspended={() =>
+                                                  mutationRuntime.isAuthoritySuspended()
+                                                }
                                                 onIncidentResourceAccepted={
                                                   acceptIncidentResource
                                                 }
