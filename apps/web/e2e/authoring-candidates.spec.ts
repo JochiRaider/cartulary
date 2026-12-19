@@ -15,7 +15,7 @@ import {
   taskRequestsViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { readCurrentSession } from "./support/auth/sessions";
 import { createIncident } from "./support/incidents/fixtures";
@@ -1624,6 +1624,15 @@ test("Assessment subjects and Timeline support retain deliberate identities thro
     .getByTestId(workbookAddRowButtonTestId(assessmentsViewSchemaId))
     .click();
   const subject = page.getByTestId(assessmentCreateControlTestId("subject"));
+  const selectedSubject = page.getByRole("group", {
+    name: "Subject selected references",
+    exact: true,
+  });
+  const selectedHost = (id: string) =>
+    selectedSubject.getByRole("listitem").getByText(id, { exact: true });
+  const removeSubject = selectedSubject.getByRole("button", {
+    name: /^Remove selected Subject /,
+  });
   await expect(subject.getByRole("radio")).toHaveCount(100);
   const subjectId = await chooseFirst(subject);
   expect(hosts).toContain(subjectId);
@@ -1633,22 +1642,23 @@ test("Assessment subjects and Timeline support retain deliberate identities thro
   await rationale.fill("Retained assessment rationale");
   await button(page, "Next candidates").click();
   await expect(subject.getByRole("radio")).toHaveCount(5);
-  await expect(
-    page.getByRole("button", { name: /^Remove selected Subject / }),
-  ).toHaveCount(1);
+  await expect(selectedHost(subjectId)).toBeVisible();
+  await expect(removeSubject).toHaveCount(1);
   await subject.getByRole("radio").last().focus();
   await page.keyboard.press("Tab");
-  await expect(
-    page.getByRole("button", { name: /^Remove selected Subject / }),
-  ).toBeFocused();
+  await expect(removeSubject).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(subject.getByRole("radio").first()).toBeFocused();
-  await chooseFirst(subject);
+  const retainedSubjectId = await chooseFirst(subject);
+  expect(retainedSubjectId).not.toBe(subjectId);
+  await expect(selectedHost(retainedSubjectId)).toBeVisible();
   await expect(rationale).toHaveValue("Retained assessment rationale");
   const subjectFilters: unknown[] = [];
   const subjectQuery = `/incidents/${incident}/views/${hostsViewSchemaId}/query`;
+  const isSubjectQuery = (request: Request) =>
+    request.method() === "POST" && request.url().endsWith(subjectQuery);
   page.on("request", (request) => {
-    if (request.method() === "POST" && request.url().endsWith(subjectQuery))
+    if (isSubjectQuery(request))
       subjectFilters.push(request.postDataJSON().filters);
   });
   await page.getByText("Subject ordering and filters", { exact: true }).click();
@@ -1665,14 +1675,24 @@ test("Assessment subjects and Timeline support retain deliberate identities thro
   await button(page, "Add filter").click();
   await expect(subject.getByRole("radio")).toHaveCount(5);
   expect(subjectFilters).toEqual([]);
+  const subjectResult = page.waitForResponse((response) =>
+    isSubjectQuery(response.request()),
+  );
   await button(page, "Apply candidate query").click();
+  const response = await subjectResult;
+  expect(response.ok()).toBe(true);
+  expect((await response.json()).data.rows).toEqual([]);
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: /^No candidates match this query\.$/ }),
+  ).toBeVisible();
   await expect(subject.getByRole("radio")).toHaveCount(0);
   expect(subjectFilters).toEqual([
     [{ field_key: "host.host_state", op: "eq", arg: { value: "canonical" } }],
   ]);
-  await expect(
-    page.getByRole("button", { name: /^Remove selected Subject / }),
-  ).toHaveCount(1);
+  await expect(selectedHost(retainedSubjectId)).toBeVisible();
+  await expect(removeSubject).toHaveCount(1);
   await button(page, "Choose support").click();
   const support = page.getByRole("group", {
     name: "Choose assessment support",
