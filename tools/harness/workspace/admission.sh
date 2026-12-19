@@ -87,6 +87,13 @@ case "${1:-}" in
     shift
     [[ "${1:-}" == -- ]] && shift
     (($# > 0)) || admission_fail 'usage_error: missing managed command'
+    # The offline host operator borrows this directory inode exclusively. No
+    # marker is written into Go's cache. Existing worktrees also keep their
+    # workspace lock; it covers the first build that creates an absent cache.
+    if [[ -n "${GO_CACHE_DIR:-}" && -d "$GO_CACHE_DIR" ]]; then
+      exec {admission_go_fd}<"$GO_CACHE_DIR"
+      flock --nonblock --shared "$admission_go_fd" || admission_fail 'resource_conflict: shared Go cache maintenance is active' 4
+    fi
     if [[ "${HARNESS_ACCOUNTING:-off}" != off && -n "${HARNESS_ACCOUNTING:-}" ]]; then
       [[ "$HARNESS_ACCOUNTING" == required && "${HARNESS_DIAGNOSTICS:-off}" == basic && "${CARTULARY_HARNESS_CACHE_MODE:-}" == off ]] || admission_fail 'usage_error: required accounting needs basic diagnostics and disabled execution-result reuse'
       admission_account_binary="$admission_root/.cache/cartulary/toolbin/cartulary-harness"

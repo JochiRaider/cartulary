@@ -1,0 +1,9 @@
+[Unit]
+Description=Check Cartulary cache watermarks hourly for %f
+
+[Timer]
+OnStartupSec=15min
+OnUnitInactiveSec=1h
+
+[Install]
+WantedBy=timers.target

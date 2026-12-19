@@ -1,0 +1,9 @@
+[Unit]
+Description=Apply Cartulary cache watermarks for %f
+ConditionPathExists=%f/tools/cache-maintenance/Makefile
+
+[Service]
+Type=oneshot
+WorkingDirectory=%f
+Environment="PATH=%h/.local/go/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=/usr/bin/make --no-print-directory -f tools/cache-maintenance/Makefile apply

@@ -176,6 +176,7 @@ func TestCacheControls(t *testing.T) {
 // Collection removes records unused for the age, then roots no record names,
 // within its limit. A collected root's views are copies and stay readable.
 func TestCollect(t *testing.T) {
+	t.Run("offline pressure", testPressureCollection)
 	s, views := fixture(t)
 	p := &fakeProducer{content: "one"}
 	kept := produce(t, s, p, views, Controls{})

@@ -12033,6 +12033,13 @@ and Make processes have stopped. Normal checksum-verified Go download into an
 absent cache is readiness/bootstrap population, not repair authority.
 Verified by: TH-HARNESS-AC-092
 
+The separate Linux host maintenance operator owns size-pressure maintenance of
+the default shared Go build cache. At 128 GiB of allocated space it collects
+least-recently-used outputs with their referring action records down to 96 GiB.
+Managed work shares admission on the existing cache directory. Maintenance
+requires exclusive admission across worktrees and quiescent unmanaged clients.
+Its default invocation previews the same plan without changing either cache.
+
 `make clean` and `make distclean` are repo-local directory cleanup commands.
 Their command identities are `cartulary.harness.command.clean.v2` and
 `cartulary.harness.command.distclean.v2`. Cleanup MUST NOT tear down services,
@@ -13640,6 +13647,12 @@ whole.
   once a day and removes at most 256 entries at a time.
 - Seed images (the newest three), the artifact store and the reporting-runtime
   installations already collect under their own clauses.
+
+Under exclusive offline admission, the artifact-store owner also collects at
+32 GiB of allocated space down to 24 GiB. Each sealed root and all keys naming
+it form a single eviction candidate, ordered by their most recent use. Recent
+roots retain the one-hour grace. The offline pass can finish a pressure sweep
+in one invocation while the existing build-time age sweep stays bounded.
 
 Retained results stay under `test-results-prune`
 (TH-HARNESS-REQ-508), which a person runs.
