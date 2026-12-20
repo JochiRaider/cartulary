@@ -1392,30 +1392,89 @@ test("Timeline Manage Tags makes Relationships current without scrolling the gri
   await expect(
     inspector.locator('[data-inspector-navigation-panel="details"]'),
   ).toHaveAttribute("aria-current", "location");
-  const gridShell = page.getByTestId(gridShellTestId(timelineViewSchemaId));
-  const gridScrollBefore = await gridShell.evaluate((element) => ({
-    left: element.scrollLeft,
-    top: element.scrollTop,
-  }));
+  const gridScroll = () =>
+    page.locator(gridScrollportSelector()).evaluate((element) => ({
+      left: element.scrollLeft,
+      top: element.scrollTop,
+    }));
+  const gridScrollBefore = await gridScroll();
   const documentScrollBefore = await page.evaluate(() => window.scrollY);
-  await inspector.getByRole("button", { name: "Manage Tags" }).click();
-  const relationships = page.getByTestId(
-    workbookInspectorPanelTestId(timelineViewSchemaId, "relationships"),
-  );
-  await expect(relationships).toBeFocused();
-  await expect(
-    inspector.locator('[data-inspector-navigation-panel="relationships"]'),
-  ).toHaveAttribute("aria-current", "location");
-  await expect(relationships).toBeInViewport();
-  await expectRevealedInInspectorBody(relationships);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "PATCH" &&
+      new URL(request.url()).pathname.endsWith(`/records/${source.record_id}`)
+    )
+      writes.push(request.url());
+  });
+  const entry = (field: string) =>
+    inspector.getByTestId(
+      timelineCollectionInputTestId(source.record_id, field, "inspector"),
+    );
+  const manage = (name: string) =>
+    inspector.getByRole("button", { name: `Manage ${name}`, exact: true });
+  const host = entry("timeline.host_refs");
+  const identity = entry("timeline.identity_refs");
+  const tag = entry("timeline.tags");
+  for (const [name, control, previous] of [
+    ["Tags", tag, identity],
+    ["Identities", identity, host],
+    ["Hosts", host, manage("indicator observations")],
+    [
+      "Attached Evidence",
+      inspector.getByRole("button", {
+        name: "Attach file to this Timeline record",
+        exact: true,
+      }),
+      inspector.getByRole("button", { name: "Referenced by", exact: true }),
+    ],
+  ] as const) {
+    const evidence = name === "Attached Evidence";
+    const panel = evidence ? "evidence" : "relationships";
+    const heading = inspector
+      .getByTestId(workbookInspectorPanelTestId(timelineViewSchemaId, panel))
+      .getByRole("heading", {
+        name: evidence ? "Evidence" : name,
+        exact: true,
+        level: evidence ? 3 : 4,
+      });
+    if (name === "Tags") await manage(name).click();
+    else await manage(name).press(name === "Identities" ? "Space" : "Enter");
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    await expectRevealedInInspectorBody(heading);
+    await expect(control).toBeEnabled();
+    await expect(control).toBeInViewport({ ratio: 1 });
+    await expect(
+      inspector.locator(`[data-inspector-navigation-panel="${panel}"]`),
+    ).toHaveAttribute("aria-current", "location");
+    await page.keyboard.press("Shift+Tab");
+    await expect(previous).toBeFocused();
+    await expect(previous).toBeInViewport({ ratio: 1 });
+    expect(await gridScroll()).toEqual(gridScrollBefore);
+  }
+  // Borrowing focus to inspect another collection must not commit token text.
+  await tag.fill("  unfinished tag Ω  ");
+  await manage("Hosts").click();
+  await expect(inspector.getByRole("heading", { name: "Hosts" })).toBeFocused();
+  await manage("Tags").press("Enter");
+  await expect(tag).toHaveValue("  unfinished tag Ω  ");
+  await expect(tag).toBeInViewport({ ratio: 1 });
+  expect(writes).toEqual([]);
   await expect(
     inspector.getByRole("button", { name: "Close inspector" }),
   ).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(documentScrollBefore);
-  expect(
-    await gridShell.evaluate((element) => ({
-      left: element.scrollLeft,
-      top: element.scrollTop,
-    })),
-  ).toEqual(gridScrollBefore);
+  expect(await gridScroll()).toEqual(gridScrollBefore);
+  await manage("Identities").press("Space");
+  const identities = inspector.getByRole("heading", { name: "Identities" });
+  for (const width of [768, 320, 1280]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 720 : 640 });
+    await settle(page);
+    await expect(identities).toBeFocused();
+    await expect(identities).toBeInViewport({ ratio: 1 });
+    await expect(identity).toBeInViewport({ ratio: 1 });
+    await expect(tag).toHaveValue("  unfinished tag Ω  ");
+  }
+  expect(writes).toEqual([]);
 });

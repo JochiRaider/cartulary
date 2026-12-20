@@ -157,7 +157,6 @@ export function useTimelineWorkbookPresentation({
   } = interaction.commands.grid;
   const timelineBulkSelection = interaction.snapshot.bulk.gridSelection;
   const {
-    canManageMentions,
     inspectorMessage,
     inspectorMentions,
     selectedMention,
@@ -228,6 +227,7 @@ export function useTimelineWorkbookPresentation({
   } = workflow.commands.mentions;
   const handleTimelineEvidenceFiles = workflow.commands.evidence;
 
+  const readOnly = interactionMode.kind === "read_only";
   const { renderTimelineCollectionInput, timelineColumns } =
     useTimelineWorkbookRenderers({
       activateConflictCell,
@@ -245,7 +245,7 @@ export function useTimelineWorkbookPresentation({
       handleKeyDown,
       handleSelectRow,
       queueCollectionSave,
-      readOnly: interactionMode.kind === "read_only",
+      readOnly,
       tagRemovalOwner: composition.inspectorDetails,
       readCurrentRow,
       rowGutterWidth: timelineRowGutterWidth,
@@ -290,19 +290,26 @@ export function useTimelineWorkbookPresentation({
           />
         ),
         renderSavedGutterContent: ({ ordinal, presences, recordId }) => (
-          <WorkbookRowGutterContent
-            ordinal={ordinal}
-            presences={presences}
-            recordId={recordId}
-          />
+          <>
+            <WorkbookRowGutterContent
+              ordinal={ordinal}
+              presences={presences}
+              recordId={recordId}
+            />
+            {isInspectorOpen && !selectedRowConcealed ? (
+              <span aria-hidden="true" data-timeline-inspector-marker />
+            ) : null}
+          </>
         ),
         rows,
       }),
     [
       handleCreateBlankDraftRow,
       handleTimelineEvidenceFiles,
+      isInspectorOpen,
       presenceForRow,
       rows,
+      selectedRowConcealed,
     ],
   );
   const timelineGridRows = timelineGrid.recordRows;
@@ -322,7 +329,11 @@ export function useTimelineWorkbookPresentation({
     currentHistoryRecordId,
     isOpen: isInspectorOpen,
     model: {
-      canManageMentions,
+      collectionReadOnlyReason: !readOnly
+        ? null
+        : incidentClosed
+          ? "This incident is closed. Mentions and tags are read-only."
+          : "Mentions and tags are read-only with your current role.",
       concealed: selectedRowConcealed,
       currentHistoryDeleted,
       currentIncidentRole,

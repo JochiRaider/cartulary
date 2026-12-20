@@ -9,6 +9,7 @@ import {
   conflictMarkerTestId,
   draftCellTestId,
   gridGroupRowTestId,
+  gridRowGutterTestId,
   gridRowTestId,
   gridScrollportSelector,
   rowCellTestId,
@@ -44,7 +45,10 @@ import {
   installOwnedRoute,
 } from "./support/transport/requestInterception";
 import { patchRecord, queryViewRows } from "./support/workbook/query";
-import { clickTimelineRowAction } from "./support/workbook/rowMutations";
+import {
+  clickTimelineRowAction,
+  openTimelineInspector,
+} from "./support/workbook/rowMutations";
 
 const synopsis = "timeline.activity_synopsis_text";
 const source = "timeline.data_source_text";
@@ -747,6 +751,21 @@ test("Timeline ranges respect columns groups inspector context and bulk checkbox
   const inspector = page.getByTestId(timelineInspectorTestId());
   await expect(inspector).toBeVisible();
   const subject = await inspector.innerText();
+  const inspected = page.getByTestId(
+    gridRowTestId(timelineViewSchemaId, first),
+  );
+  const marker = (recordId: string) =>
+    page
+      .getByTestId(gridRowGutterTestId(timelineViewSchemaId, recordId))
+      .locator("[data-timeline-inspector-marker]");
+  await expect(inspected).toHaveAttribute("aria-current", "true");
+  await expect(marker(first)).toBeVisible();
+  await expect(marker(third)).toBeHidden();
+  await page
+    .getByTestId(gridRowGutterTestId(timelineViewSchemaId, third))
+    .click();
+  expect(await inspector.innerText()).toBe(subject);
+  await expect(marker(first)).toBeVisible();
   await reveal(page, first, source);
   await drag(page, cell(page, first), cell(page, third, source));
   await dimensions(page, 3, 2);
@@ -755,6 +774,8 @@ test("Timeline ranges respect columns groups inspector context and bulk checkbox
   await page.keyboard.press("F2");
   await expect(editor(page, required(f.ids[1]))).toBeFocused();
   expect(await inspector.innerText()).toBe(subject);
+  await expect(marker(first)).toBeVisible();
+  await expect(marker(required(f.ids[1]))).toBeHidden();
   await page.keyboard.press("Escape");
   await dimensions(page, 3, 2);
   await page.keyboard.press("Escape");
@@ -762,10 +783,14 @@ test("Timeline ranges respect columns groups inspector context and bulk checkbox
   await expect(inspector).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(inspector).toHaveCount(0);
+  await expect(marker(first)).toBeHidden();
   await page
     .getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId))
     .click();
-  await expect(inspector).toBeVisible();
+  await expect(inspector).toHaveAttribute(
+    "data-inspector-state",
+    "no_row_selected",
+  );
   await reveal(page, first, source);
   await drag(page, cell(page, first), cell(page, third, source));
   await dimensions(page, 3, 2);
@@ -774,6 +799,16 @@ test("Timeline ranges respect columns groups inspector context and bulk checkbox
     .getByRole("checkbox")
     .check();
   await dimensions(page, 3, 2);
+  await expect(inspected).toHaveAttribute("aria-selected", "true");
+  await expect(inspector).toHaveAttribute(
+    "data-inspector-state",
+    "no_row_selected",
+  );
+  await expect(marker(first)).toBeHidden();
+  await openTimelineInspector(page, first);
+  await expect(inspected).toHaveAttribute("aria-selected", "true");
+  await expect(inspected).toHaveAttribute("aria-current", "true");
+  await expect(marker(first)).toBeVisible();
   await page
     .getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId))
     .click();

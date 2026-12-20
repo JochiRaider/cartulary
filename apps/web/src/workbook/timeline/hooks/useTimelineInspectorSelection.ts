@@ -109,17 +109,12 @@ export function useTimelineInspectorSelection({
       : inspectorMentions.find(
           (item) => item.itemRef === selectedMentionRef,
         )) ?? null;
-  const canManageMentions =
-    currentIncidentRole === "editor" ||
-    currentIncidentRole === "reviewer" ||
-    currentIncidentRole === "admin";
   return {
     commands: {
       setInspectorMessage,
       setSelectedRowId,
     },
     snapshot: {
-      canManageMentions,
       draftRow,
       dismissedForSelectedRow,
       inspectorMentions,

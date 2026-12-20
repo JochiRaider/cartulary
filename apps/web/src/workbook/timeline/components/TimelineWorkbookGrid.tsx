@@ -284,6 +284,21 @@ export const TimelineWorkbookGrid = forwardRef<
         admitFiles(event.target, Array.from(event.dataTransfer.files));
       }}
     >
+      {/* The adapter matches the current row by record identity. Keep the
+          marker in the frozen gutter without consuming space or clicks. */}
+      <style>{`
+        [data-timeline-inspector-marker] { display: none; }
+        [data-inspector-active="true"] [data-timeline-inspector-marker] {
+          display: block;
+          position: absolute;
+          pointer-events: none;
+          inset-inline-end: 0;
+          inset-block-start: 50%;
+          transform: translateY(-50%);
+          border-block: var(--ct-spacing-xs) solid transparent;
+          border-inline-start: var(--ct-spacing-sm) solid var(--ct-colors-accent);
+        }
+      `}</style>
       {parkedDrafts}
       {fileOwner ? (
         <TimelineAttachmentFeedback owner={fileOwner} fallbackRef={workArea} />

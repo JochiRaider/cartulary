@@ -392,7 +392,7 @@ describe("Timeline collection inspection", () => {
         screen.queryByRole("button", { name: "Remove tag: solo" }),
       ).toBeNull(),
     );
-    expect(screen.getByText("No items")).toBeTruthy();
+    expect(screen.getByText("No tags.")).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("textbox"));
   });
 
@@ -442,6 +442,9 @@ describe("Timeline collection inspection", () => {
       button,
     );
     expect(document.activeElement).toBe(button);
+    const draft = "  pending Ω  ";
+    const input = screen.getByRole("textbox");
+    fireEvent.input(input, { target: { value: draft } });
     act(() => f.patches.setAuthority({ ...taskAuthority, role: "viewer" }));
     expect(
       screen.queryByRole("button", { name: "Remove tag: beta" }),
@@ -450,12 +453,20 @@ describe("Timeline collection inspection", () => {
       screen.getAllByRole("note").map((note) => note.textContent),
     ).toContain("beta");
     view.rerender(<f.Surface readOnly />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByLabelText("Tags token draft retained")).toBeTruthy();
+    expect(screen.queryByDisplayValue(draft)).toBeNull();
+    expect(f.base.queueCollectionSave).not.toHaveBeenCalled();
     expect(
       screen.queryByRole("button", { name: "Remove tag: beta" }),
     ).toBeNull();
     expect(
       screen.getAllByRole("note").map((note) => note.textContent),
     ).toContain("beta");
+    act(() => f.patches.setAuthority(taskAuthority));
+    view.rerender(<f.Surface />);
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe(draft);
+    expect(screen.queryByLabelText("Tags token draft retained")).toBeNull();
     expect(f.send).toHaveBeenCalledTimes(1);
   });
 
@@ -773,10 +784,11 @@ describe("Timeline collection inspection", () => {
       "tag-2",
       tags[1],
     );
-    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
-    expect((screen.getByRole("textbox") as HTMLInputElement).readOnly).toBe(
-      true,
-    );
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(
+      screen.getByRole("group", { name: "Tags (read-only)" }),
+    ).toBeTruthy();
+    expect(tags[1]?.getAttribute("aria-description")).toBe("Read-only");
   });
 
   it("mounts only explicit grid authoring, preserves native selection on refresh, and retains independent detached drafts", () => {
@@ -974,7 +986,10 @@ describe("Timeline collection inspection", () => {
     collection.editorDraftRegistry.activateCollectionInput(
       "record-1:tags:grid",
     );
-    let props: Omit<ComponentProps<typeof TimelineMentionsPanel>, "actions"> = {
+    let props: Omit<
+      ComponentProps<typeof TimelineMentionsPanel>,
+      "actions" | "readOnlyReason"
+    > = {
       sourceRecordId: "record-1",
       registerCollectionItem: registry.registerCollectionItem,
       entityIndex: {},
@@ -1069,6 +1084,7 @@ describe("Timeline collection inspection", () => {
                 content: (
                   <TimelineMentionsPanel
                     {...props}
+                    readOnlyReason={viewer || closed ? "Read-only" : null}
                     actions={actions}
                     relationshipEditors={{
                       "timeline.host_refs": null,
@@ -1077,6 +1093,7 @@ describe("Timeline collection inspection", () => {
                         <fieldset aria-label="Inspector authoring">
                           <TimelineCollectionCell
                             {...collection}
+                            readOnly={viewer || closed}
                             surface="inspector"
                           />
                         </fieldset>
@@ -1130,16 +1147,14 @@ describe("Timeline collection inspection", () => {
       expect(send).not.toHaveBeenCalled();
       expect(collection.queueCollectionSave).not.toHaveBeenCalled();
       expect(gridInput.value).toBe("  grid Ω 東京  ");
-      expect(inspectorInput.value).toBe("  Inspector Ω raw  ");
+      expect(collection.editorDraftRegistry.draftValue(inspectorIdentity)).toBe(
+        "  Inspector Ω raw  ",
+      );
       expect([
         gridInput.selectionStart,
         gridInput.selectionEnd,
         gridInput.selectionDirection,
       ]).toEqual([2, 6, "backward"]);
-      expect([
-        inspectorInput.selectionStart,
-        inspectorInput.selectionEnd,
-      ]).toEqual([3, 8]);
       expect(
         screen
           .getByTestId(mentionItemTestId(item.itemRef))
@@ -1177,13 +1192,25 @@ describe("Timeline collection inspection", () => {
       "auto_match",
     );
     assertFocusOnlyGroups();
+    expect(inspectorInput.value).toBe("  Inspector Ω raw  ");
+    expect([
+      inspectorInput.selectionStart,
+      inspectorInput.selectionEnd,
+    ]).toEqual([3, 8]);
     rerender(<Panel closed />);
+    expect(inspectorInput.isConnected).toBe(false);
+    expect(screen.getByLabelText("Tags token draft retained")).toBeTruthy();
     assertFocusOnlyGroups();
     expect(
       (screen.getByRole("button", { name: "Dismiss" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     rerender(<Panel viewer />);
+    expect(
+      within(
+        screen.getByRole("group", { name: "Inspector authoring" }),
+      ).queryByRole("textbox"),
+    ).toBeNull();
     assertFocusOnlyGroups();
     expect((details.parentElement as HTMLDetailsElement).open).toBe(true);
     expect((screen.getByRole("combobox") as HTMLInputElement).disabled).toBe(

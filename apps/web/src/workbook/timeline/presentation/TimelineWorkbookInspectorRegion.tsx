@@ -15,6 +15,7 @@ export function TimelineWorkbookInspectorRegion({
   return (
     <TimelineWorkbookInspector
       additionalDisabledReasons={model.additionalDisabledReasons}
+      collectionReadOnlyReason={model.collectionReadOnlyReason}
       concealed={model.concealed}
       currentHistoryDeleted={model.currentHistoryDeleted}
       currentIncidentRole={model.currentIncidentRole}

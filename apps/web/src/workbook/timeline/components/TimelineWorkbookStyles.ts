@@ -49,3 +49,14 @@ export const inspectorSectionStyle = {
   ...workbookFormFieldsStyle,
   marginBottom: "var(--ct-spacing-sm)",
 };
+
+export const relationshipHeadingStyle = {
+  ...workbookTypography("section-heading"),
+  margin: 0,
+  color: "var(--ct-colors-ink-subtle)",
+};
+
+export const emptyInspectorRelationshipStyle = {
+  ...workbookTypography("ui"),
+  color: "var(--ct-colors-ink-muted)",
+};

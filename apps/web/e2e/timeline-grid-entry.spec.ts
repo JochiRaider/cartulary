@@ -222,6 +222,11 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
   await page.getByTestId(rowInspectButtonTestId(id)).click();
   const inspector = page.getByTestId(timelineInspectorTestId());
   await expect(inspector).toBeVisible();
+  await expect(
+    page.getByTestId(gridRowTestId(timelineViewSchemaId, id)),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(editor(page, id)).toHaveCount(0);
+  expect(writes).toEqual([]);
   await expect
     .poll(() =>
       inspector.evaluate((node) => node.contains(document.activeElement)),

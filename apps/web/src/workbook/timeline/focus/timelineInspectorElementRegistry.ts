@@ -4,6 +4,7 @@ import { workbookInspectorSubjectsEqual } from "../../inspector/workbookInspecto
 import type { WorkbookInspectorExplicitNavigation } from "../../layout/workbookInspectorNavigation";
 import type { WorkbookInspectorState } from "../../models/workbookInspectorModel";
 import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
+import type { CollectionFieldKey } from "../models/timelineFieldRegistry";
 
 type TimelineInspectorElement = HTMLElement;
 
@@ -140,7 +141,8 @@ export function createTimelineInspectorElementRegistry(
     registerCollectionItem(
       recordId: string,
       fieldKey: string,
-      itemRef: string,
+      // A null item identifies the collection heading, even for an empty group.
+      itemRef: string | null,
       element: HTMLElement | null,
     ) {
       const key = collectionKey(recordId, fieldKey, itemRef);
@@ -150,6 +152,22 @@ export function createTimelineInspectorElementRegistry(
       }
       if (scope.subject?.kind === "live" && scope.subject.recordId === recordId)
         collections.set(key, element);
+    },
+    focusManagedCollection(
+      identity: TimelineInspectorFocusIdentity,
+      fieldKey: CollectionFieldKey | "timeline.attached_evidence_ids",
+    ) {
+      if (!scopeMatchesIdentity(scope, identity)) return false;
+      // Manage originates in the mounted inspector. Never queue a late jump
+      // or replace a missing collection with the entire Relationships panel.
+      pendingFocus = null;
+      if (fieldKey === "timeline.attached_evidence_ids")
+        return destinationNavigator?.("evidence") === "applied";
+      const heading = collections.get(
+        collectionKey(identity.recordId, fieldKey, null),
+      );
+      if (!isUsableInspectorElement(heading)) return false;
+      return destinationNavigator?.("relationships", heading) === "applied";
     },
     focusCollectionItem(
       identity: TimelineInspectorFocusIdentity,

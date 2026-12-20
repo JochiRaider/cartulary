@@ -42,7 +42,10 @@ import type {
   TimelineCollectionSave,
   TimelineEntityIndex,
 } from "./TimelineWorkbookRendererTypes";
-import { inputStyle } from "./TimelineWorkbookStyles";
+import {
+  emptyInspectorRelationshipStyle,
+  inputStyle,
+} from "./TimelineWorkbookStyles";
 
 type TimelineCollectionCellProps = {
   readonly editorDraftRegistry: TimelineEditorDraftRegistry;
@@ -162,10 +165,10 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
   const draft =
     retainedDraft ??
     (surface === "grid" ? row.collectionDrafts[binding.draftKey] : "");
-  const isInputActive =
-    isInspector ||
-    row.recordId === null ||
-    (!props.readOnly && registry.isCollectionInputActive(focusKey));
+  const isInputActive = isInspector
+    ? !props.readOnly
+    : row.recordId === null ||
+      (!props.readOnly && registry.isCollectionInputActive(focusKey));
   useLayoutEffect(() => {
     if (isInspector || !isInputActive || !inputRef.current) return;
     const reveal = bindGridEditorControlReveal(inputRef.current);
@@ -186,8 +189,11 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
   );
   useLayoutEffect(() => {
     const input = inputRef.current;
-    if (props.readOnly && !isInspector)
+    if (props.readOnly) {
+      composing.current = false;
+      suppressInspectionBlur.current = false;
       registry.deactivateCollectionInput(focusKey);
+    }
     if (!isInputActive || !input || composing.current) return;
     if (input.value !== draft) input.value = draft;
     if (focusOnActivation.current && !props.readOnly) {
@@ -197,7 +203,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
     }
     if (draft === "" && document.activeElement !== input)
       registry.deactivateCollectionInput(focusKey);
-  }, [draft, isInputActive, props.readOnly, registry, focusKey, isInspector]);
+  }, [draft, isInputActive, props.readOnly, registry, focusKey]);
   const activateInput = () => {
     if (props.readOnly) return;
     focusOnActivation.current = true;
@@ -422,6 +428,14 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
           cancelRemovalFocus();
       });
   };
+  // TimelineMentionsPanel owns the readable mention lists. Only tags and
+  // retained draft cues need this contribution when authoring is unavailable.
+  const reading = isInspector && props.readOnly;
+  if (reading && !showSummary && draft === "") return null;
+  const addLabel =
+    binding.collectionKind === "tag"
+      ? "Add tag"
+      : `Add ${binding.entityType} mention`;
   return (
     <fieldset
       ref={cellRef}
@@ -430,12 +444,13 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
       data-grid-sizing-draft={
         isInputActive || draft !== "" ? "true" : undefined
       }
-      aria-label={`${label} collection ${isInspector ? "editor" : "cell"}`}
+      aria-label={
+        reading
+          ? `${label} (read-only)`
+          : `${label} collection ${isInspector ? "editor" : "cell"}`
+      }
       style={isInspector ? inspectorCollectionStyle : collectionCellStyle}
     >
-      {isInspector && binding.collectionKind === "tag" ? (
-        <legend>{label}</legend>
-      ) : null}
       {showSummary ? (
         <div
           data-testid={
@@ -454,7 +469,11 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
           }}
         >
           {presentation.items.length === 0 && row.recordId !== null ? (
-            <span style={emptyRelationshipStyle}>No items</span>
+            isInspector ? (
+              <span style={emptyInspectorRelationshipStyle}>No tags.</span>
+            ) : (
+              <span style={emptyRelationshipStyle}>No items</span>
+            )
           ) : null}
           {presentation.kind === "relationship"
             ? presentation.visibleItems.map((item) => (
@@ -478,6 +497,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
                     key={item.itemRef}
                     role="note"
                     aria-label={`Tag: ${item.displayText}`}
+                    aria-description={reading ? "Read-only" : undefined}
                     tabIndex={canRemoveTags ? undefined : -1}
                     ref={(element) => {
                       if (!canRemoveTags && row.recordId !== null)
@@ -613,12 +633,16 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
           role="note"
           aria-label={`${label} token draft retained`}
         >
-          Draft
+          {reading ? "Unsaved draft retained" : "Draft"}
         </span>
       ) : null}
       {isInputActive ? (
         <input
-          aria-label={`${label} ${row.recordId ?? "draft row"}`}
+          aria-label={
+            isInspector
+              ? `${addLabel} for ${row.values.activitySynopsisText.trim() || "the selected Timeline record"}`
+              : `${label} ${row.recordId ?? "draft row"}`
+          }
           data-testid={
             row.recordId === null
               ? draftTimelineCollectionInputTestId(binding.fieldKey)
@@ -720,7 +744,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
               event.stopPropagation();
           }}
           placeholder={
-            isInputActive ? `Add ${label.toLowerCase()} token` : undefined
+            isInspector ? addLabel : `Add ${label.toLowerCase()} token`
           }
         />
       ) : null}
@@ -847,7 +871,7 @@ const collectionOverflowButtonStyle = {
 
 const inspectorCollectionStyle = {
   display: "grid",
-  gap: "0.4rem",
+  gap: "var(--ct-spacing-xs)",
   minWidth: 0,
   margin: 0,
   padding: 0,
@@ -855,6 +879,6 @@ const inspectorCollectionStyle = {
 };
 const inspectorCollectionItemsStyle = {
   display: "grid",
-  gap: "0.4rem",
+  gap: "var(--ct-spacing-xs)",
   minWidth: 0,
 };

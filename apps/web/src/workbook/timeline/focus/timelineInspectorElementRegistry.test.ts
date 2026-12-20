@@ -166,8 +166,42 @@ describe("timeline inspector element registry", () => {
     target.tabIndex = -1;
     const trigger = document.createElement("button");
     document.body.append(target, trigger);
-    attachNavigator(registry);
+    const heading = document.createElement("h4");
+    const evidence = document.createElement("h3");
+    heading.tabIndex = -1;
+    evidence.tabIndex = -1;
+    document.body.append(heading, evidence);
+    attachNavigator(registry, { evidence });
     const identity = { recordId: "record-1", rowVersion: 3, viewSchemaId };
+    const manage = () =>
+      registry.focusManagedCollection(identity, "timeline.tags");
+    expect(manage()).toBe(false);
+    registry.registerCollectionItem("record-1", "timeline.tags", null, heading);
+    expect(document.activeElement).not.toBe(heading);
+    expect(manage()).toBe(true);
+    expect(document.activeElement).toBe(heading);
+    expect(
+      registry.focusManagedCollection(identity, "timeline.host_refs"),
+    ).toBe(false);
+    expect(
+      registry.focusManagedCollection(
+        { ...identity, rowVersion: 4 },
+        "timeline.tags",
+      ),
+    ).toBe(false);
+    expect(
+      registry.focusManagedCollection(
+        identity,
+        "timeline.attached_evidence_ids",
+      ),
+    ).toBe(true);
+    expect(document.activeElement).toBe(evidence);
+    heading.hidden = true;
+    expect(manage()).toBe(false);
+    registry.registerCollectionItem("record-1", "timeline.tags", null, null);
+    heading.hidden = false;
+    expect(manage()).toBe(false);
+    expect(document.activeElement).toBe(evidence);
     registry.registerCollectionItem(
       "record-1",
       "timeline.tags",

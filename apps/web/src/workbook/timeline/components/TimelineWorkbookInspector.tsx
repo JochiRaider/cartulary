@@ -44,8 +44,14 @@ import type { TimelineMentionActions } from "./TimelineMentionActionControls";
 import { TimelineMentionsPanel } from "./TimelineMentionsPanel";
 import { bodyStyle } from "./TimelineWorkbookStyles";
 
+const managedCollectionFields = [
+  ...timelineCollectionBindings.map((binding) => binding.fieldKey),
+  "timeline.attached_evidence_ids",
+] as const;
+
 export function TimelineWorkbookInspector({
   additionalDisabledReasons,
+  collectionReadOnlyReason,
   concealed,
   currentHistoryDeleted,
   currentIncidentRole,
@@ -75,6 +81,7 @@ export function TimelineWorkbookInspector({
   readonly additionalDisabledReasons?:
     | ReadonlyMap<string, WorkbookInspectorDisabledReason>
     | undefined;
+  readonly collectionReadOnlyReason: string | null;
   /** The selected row is held through an authority suspension. */
   readonly concealed: boolean;
   readonly currentHistoryDeleted: boolean;
@@ -264,6 +271,7 @@ export function TimelineWorkbookInspector({
   const relationships =
     liveRow === null ? null : (
       <TimelineMentionsPanel
+        readOnlyReason={collectionReadOnlyReason}
         feedback={
           visibleFeedback?.destination?.kind === "relationship_item"
             ? visibleFeedback
@@ -320,28 +328,18 @@ export function TimelineWorkbookInspector({
                     kind: "populated",
                     content: renderInspectorFieldEditors(
                       liveRow,
-                      Object.fromEntries([
-                        ...timelineCollectionBindings.map(
-                          (binding) =>
-                            [
-                              binding.fieldKey,
-                              () => {
-                                if (subject)
-                                  elementRegistry.focusPanel(
-                                    subject,
-                                    "relationships",
-                                  );
-                              },
-                            ] as const,
-                        ),
-                        [
-                          "timeline.attached_evidence_ids",
+                      Object.fromEntries(
+                        managedCollectionFields.map((fieldKey) => [
+                          fieldKey,
                           () => {
                             if (subject)
-                              elementRegistry.focusPanel(subject, "evidence");
+                              elementRegistry.focusManagedCollection(
+                                subject,
+                                fieldKey,
+                              );
                           },
-                        ],
-                      ]),
+                        ]),
+                      ),
                     ),
                   }),
                 ),
@@ -425,7 +423,12 @@ export function TimelineWorkbookInspector({
                   />
                 ),
               }
-            : { mode: "empty", heading: "Timeline inspector" })}
+            : {
+                mode: "empty",
+                heading: "Timeline inspector",
+                inspectionHint:
+                  "To inspect without editing, right-click a saved data cell or press Shift+F10 with the cell focused. Choose Inspect.",
+              })}
         />
       )}
     </WorkbookInspectorDeclaredPanelList>

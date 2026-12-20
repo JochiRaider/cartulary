@@ -7,7 +7,13 @@ import {
   requireViewContract,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
-import { type CSSProperties, Fragment, type ReactNode } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactNode,
+  useId,
+  useState,
+} from "react";
 import {
   WorkbookRelationshipChip,
   WorkbookRelationshipChipDetails,
@@ -27,13 +33,18 @@ import {
   TimelineMentionActionControls,
   type TimelineMentionActions,
 } from "./TimelineMentionActionControls";
-import { inspectorSectionStyle } from "./TimelineWorkbookStyles";
+import {
+  emptyInspectorRelationshipStyle,
+  inspectorSectionStyle,
+  relationshipHeadingStyle,
+} from "./TimelineWorkbookStyles";
 
-const inspectorConfig =
-  requireViewContract(timelineViewSchemaId).inspectorConfig;
+const timeline = requireViewContract(timelineViewSchemaId);
+const inspectorConfig = timeline.inspectorConfig;
 
 type TimelineMentionsPanelProps = {
   readonly sourceRecordId: string | null;
+  readonly readOnlyReason: string | null;
   readonly registerCollectionItem: TimelineInspectorElementRegistry["registerCollectionItem"];
   readonly entityIndex: Record<string, { label: string }>;
   readonly getRelationshipLabel: (
@@ -56,6 +67,7 @@ type TimelineMentionsPanelProps = {
 };
 export function TimelineMentionsPanel({
   sourceRecordId,
+  readOnlyReason,
   entityIndex,
   inspectorMentions,
   relationshipEditors,
@@ -68,6 +80,37 @@ export function TimelineMentionsPanel({
   getRelationshipLabel,
   feedback,
 }: TimelineMentionsPanelProps) {
+  const reasonId = useId();
+  // Keep one explanation. Place it immediately before the focused group,
+  // even when an earlier collection has an expanded correction form.
+  const [focusedGroup, setFocusedGroup] = useState<CollectionFieldKey | null>(
+    null,
+  );
+  const reasonBefore = (fieldKey: CollectionFieldKey) =>
+    readOnlyReason !== null &&
+    (focusedGroup ?? "timeline.host_refs") === fieldKey ? (
+      <p id={reasonId} style={{ ...workbookTypography("ui"), margin: 0 }}>
+        {readOnlyReason}
+      </p>
+    ) : null;
+  const collectionHeading = (fieldKey: CollectionFieldKey) => (
+    <h4
+      data-inspector-collection-heading
+      tabIndex={-1}
+      ref={(element) => {
+        if (sourceRecordId !== null)
+          registerCollectionItem(sourceRecordId, fieldKey, null, element);
+      }}
+      aria-describedby={readOnlyReason !== null ? reasonId : undefined}
+      onFocus={() => {
+        if (readOnlyReason !== null) setFocusedGroup(fieldKey);
+      }}
+      onBlur={() => setFocusedGroup(null)}
+      style={relationshipHeadingStyle}
+    >
+      {timeline.fieldMap[fieldKey]?.label ?? fieldKey}
+    </h4>
+  );
   const selectedDetails = selectedMention ? (
     <section
       style={inspectorSectionStyle}
@@ -115,7 +158,7 @@ export function TimelineMentionsPanel({
       <Fragment key={`${item.rowRecordId}:${item.fieldKey}:${item.itemRef}`}>
         {item.status === "dismissed" && items[0]?.itemRef === item.itemRef ? (
           <div>
-            <p style={groupLabelStyle}>Dismissed in this session</p>
+            <p style={relationshipHeadingStyle}>Dismissed in this session</p>
             <p>Observed here; use History for durable changes.</p>
           </div>
         ) : null}
@@ -195,40 +238,55 @@ export function TimelineMentionsPanel({
           const dismissed = items.filter((item) => item.status === "dismissed");
           const recordId = sourceRecordId;
           return (
-            <section
-              key={fieldKey}
-              aria-label={
-                fieldKey === "timeline.host_refs"
-                  ? "Host mentions"
-                  : "Identity mentions"
-              }
-              style={mentionGroupColumnStyle}
-            >
-              <p style={groupLabelStyle}>
-                {fieldKey === "timeline.host_refs" ? "Hosts" : "Identities"}
-              </p>
-              <div
-                data-testid={
-                  recordId === null
-                    ? undefined
-                    : relationshipItemsTestId(recordId, fieldKey)
+            <Fragment key={fieldKey}>
+              {reasonBefore(fieldKey)}
+              <section
+                aria-describedby={
+                  readOnlyReason !== null ? reasonId : undefined
+                }
+                aria-label={
+                  fieldKey === "timeline.host_refs"
+                    ? "Host mentions"
+                    : "Identity mentions"
                 }
                 style={mentionGroupColumnStyle}
               >
-                {active.length === 0 ? <span>No items</span> : null}
-                {[...active, ...dismissed].map((item) =>
-                  renderMention(
-                    item,
-                    item.status === "dismissed" ? dismissed : active,
-                  ),
-                )}
-              </div>
-              {relationshipEditors?.[fieldKey]}
-            </section>
+                {collectionHeading(fieldKey)}
+                <div
+                  data-testid={
+                    recordId === null
+                      ? undefined
+                      : relationshipItemsTestId(recordId, fieldKey)
+                  }
+                  style={mentionGroupColumnStyle}
+                >
+                  {active.length === 0 ? (
+                    <span style={emptyInspectorRelationshipStyle}>
+                      {fieldKey === "timeline.host_refs"
+                        ? "No active host mentions."
+                        : "No active identity mentions."}
+                    </span>
+                  ) : null}
+                  {[...active, ...dismissed].map((item) =>
+                    renderMention(
+                      item,
+                      item.status === "dismissed" ? dismissed : active,
+                    ),
+                  )}
+                </div>
+                {relationshipEditors?.[fieldKey]}
+              </section>
+            </Fragment>
           );
         },
       )}
-      {relationshipEditors?.["timeline.tags"]}
+      {reasonBefore("timeline.tags")}
+      {relationshipEditors?.["timeline.tags"] ? (
+        <div style={mentionGroupColumnStyle}>
+          {collectionHeading("timeline.tags")}
+          {relationshipEditors["timeline.tags"]}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -236,12 +294,6 @@ export function TimelineMentionsPanel({
 const mentionGroupColumnStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
-} satisfies CSSProperties;
-
-const groupLabelStyle = {
-  ...workbookTypography("section-heading"),
-  margin: 0,
-  color: "var(--ct-colors-ink-subtle)",
 } satisfies CSSProperties;
 
 const mentionListButtonStyle = {

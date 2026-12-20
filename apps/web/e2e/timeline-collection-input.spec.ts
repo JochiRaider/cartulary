@@ -348,6 +348,25 @@ test("Timeline saved tag removal preserves capture and exact collection identity
   }
 });
 
+async function expectReadOnlyCollections(
+  relationships: Locator,
+  recordId: string,
+  reason: string,
+) {
+  await expect(relationships.getByText(reason)).toBeVisible();
+  for (const [field] of fields) {
+    await expect(
+      relationships.getByTestId(
+        timelineCollectionInputTestId(recordId, field, "inspector"),
+      ),
+    ).toHaveCount(0);
+  }
+  await expect(relationships.getByPlaceholder(/^Add /u)).toHaveCount(0);
+  await expect(
+    relationships.getByRole("button", { name: /Remove tag:/u }),
+  ).toHaveCount(0);
+}
+
 test("Timeline viewer inspects saved tags without a removal action", async ({
   page,
   sessionTracker,
@@ -362,11 +381,12 @@ test("Timeline viewer inspects saved tags without a removal action", async ({
   const row = await createViewRow(page, incident, timelineViewSchemaId, {
     client_txn_id: uniqueTxn("tsrv-row"),
     "timeline.activity_synopsis_text": "Viewer tag inspection",
+    "timeline.host_refs": collectionActionsPayload(["viewer-host?"]),
     "timeline.tags": {
       kind: "collection_actions_v1",
       actions: [
-        { op: "add_tag", tag_name: "visible" },
-        { op: "add_tag", tag_name: "hidden" },
+        { op: "add_tag", tag_name: "alpha" },
+        { op: "add_tag", tag_name: "beta" },
       ],
     },
   });
@@ -421,27 +441,73 @@ test("Timeline viewer inspects saved tags without a removal action", async ({
       relationshipOverflowButtonTestId(row.record_id, "timeline.tags"),
     )
     .click();
-  const collection = page.getByRole("group", {
-    name: "Tags collection editor",
+  const relationships = page.getByTestId(
+    timelineInspectorSectionTestId("relationships"),
+  );
+  const reason = "Mentions and tags are read-only with your current role.";
+  await expectReadOnlyCollections(relationships, row.record_id, reason);
+  const hosts = relationships.getByRole("region", { name: "Host mentions" });
+  await expect(hosts).toHaveAccessibleDescription(reason);
+  await expect(hosts).toContainText("viewer-host?");
+  await expect(
+    relationships.getByText("No active identity mentions."),
+  ).toBeVisible();
+  const collection = relationships.getByRole("group", {
+    name: "Tags (read-only)",
   });
   await expect(
-    collection.getByRole("note", { name: "Tag: visible" }),
+    collection.getByRole("note", { name: "Tag: alpha" }),
   ).toBeVisible();
+  // The grid shows alpha first. Overflow should focus the next saved tag.
+  const inspectedTag = collection.getByRole("note", { name: "Tag: beta" });
+  await expect(inspectedTag).toBeVisible();
+  await expect(inspectedTag).toBeFocused();
+  await expect(inspectedTag).toHaveAccessibleDescription("Read-only");
+  await page.keyboard.press("Tab");
+  const references = page.getByRole("button", {
+    name: "Referenced by",
+    exact: true,
+  });
+  await expect(references).toBeFocused();
+  await references.press("Enter");
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const [name, value] of [
+    ["Hosts", hosts.getByRole("button", { name: /viewer-host/u })],
+    ["Identities", relationships.getByText("No active identity mentions.")],
+    ["Tags", inspectedTag],
+  ] as const) {
+    await page
+      .getByRole("button", { name: `Manage ${name}`, exact: true })
+      .press("Enter");
+    const heading = relationships.getByRole("heading", { name, level: 4 });
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveAccessibleDescription(reason);
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    await expect(value).toBeInViewport({ ratio: 1 });
+    await expect(relationships.getByText(reason)).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByRole("button", { name: "Sections: Relationships" }),
+    ).toBeVisible();
+  }
+  // The selected host has an expanded correction form. Its final enabled
+  // control precedes the empty Identities group and the read-only tags.
+  await page.keyboard.press("Shift+Tab");
+  const restart = hosts.getByRole("button", {
+    name: "Restart target discovery",
+  });
+  await expect(restart).toBeFocused();
+  await expect(restart).toBeInViewport({ ratio: 1 });
+  await expectReadOnlyCollections(relationships, row.record_id, reason);
+  await page
+    .getByRole("button", { name: "Manage Attached Evidence" })
+    .press("Space");
+  const evidence = page.getByRole("heading", { name: "Evidence", level: 3 });
+  await expect(evidence).toBeFocused();
+  await expect(evidence).toBeInViewport({ ratio: 1 });
   await expect(
-    collection.getByRole("note", { name: "Tag: hidden" }),
-  ).toBeVisible();
-  await expect(
-    collection.getByRole("button", { name: /Remove tag:/u }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByTestId(
-      timelineCollectionInputTestId(
-        row.record_id,
-        "timeline.tags",
-        "inspector",
-      ),
-    ),
-  ).toHaveAttribute("readonly");
+    page.getByText("An editor role is required to attach files."),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(references).toHaveAttribute("aria-expanded", "true");
 });
 
 test("Timeline saved tag removal replays uncertainty and refreshes an acknowledged write without resending", async ({
@@ -1692,6 +1758,15 @@ test("Timeline collection authoring isolates surfaces and settles native departu
       cell.getByRole("button", { name: `Add ${label} token` }),
     ).toHaveCount(0);
   }
+  await openTimelineInspector(page, row.record_id);
+  const relationships = page.getByTestId(
+    timelineInspectorSectionTestId("relationships"),
+  );
+  await expectReadOnlyCollections(
+    relationships,
+    row.record_id,
+    "This incident is closed. Mentions and tags are read-only.",
+  );
   expect(closedPatches).toBe(0);
 });
 
@@ -1876,10 +1951,22 @@ test("Timeline collection drafts survive detachment and retire with authority", 
     });
   }
   await openTimelineInspector(page, row.record_id);
-  const emptyInspectorTags = page
-    .getByTestId(timelineInspectorSectionTestId("relationships"))
+  const relationships = page.getByTestId(
+    timelineInspectorSectionTestId("relationships"),
+  );
+  await expect(relationships.getByRole("heading", { level: 4 })).toHaveText([
+    "Hosts",
+    "Identities",
+    "Tags",
+  ]);
+  for (const cue of [
+    "No active host mentions.",
+    "No active identity mentions.",
+  ])
+    await expect(relationships.getByText(cue, { exact: true })).toBeVisible();
+  const emptyInspectorTags = relationships
     .getByRole("group", { name: "Tags collection editor" })
-    .getByText("No items", { exact: true });
+    .getByText("No tags.", { exact: true });
   await expect(emptyInspectorTags).toBeVisible();
   contrastObservations.push({
     cue: "editor empty inspector tags",
@@ -2136,6 +2223,17 @@ test("Timeline collection drafts survive detachment and retire with authority", 
       body: JSON.stringify(contrastObservations, null, 2),
       contentType: "application/json",
     });
+    await openTimelineInspector(page, row.record_id);
+    const relationships = page.getByTestId(
+      timelineInspectorSectionTestId("relationships"),
+    );
+    await expectReadOnlyCollections(
+      relationships,
+      row.record_id,
+      "Mentions and tags are read-only with your current role.",
+    );
+    await expect(relationships).toContainText("accepted before suspension?");
+    await expect(relationships).toContainText("No tags.");
     expect(
       (
         await testActorRequest.delete(membership, {
@@ -2147,6 +2245,7 @@ test("Timeline collection drafts survive detachment and retire with authority", 
       page.getByTestId(incidentLandingTestId("shell")),
     ).toBeVisible();
     await expect(page.getByLabel("Tags token draft retained")).toHaveCount(0);
+    await expect(relationships).toHaveCount(0);
     await expect(page.getByLabel("Retained Tags", { exact: true })).toHaveCount(
       0,
     );
