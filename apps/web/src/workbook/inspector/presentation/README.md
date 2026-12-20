@@ -29,7 +29,9 @@ The shell keeps its compact title, Close control, measured direct navigation or 
 owner-contributed unfinished-work entry outside the single
 `data-inspector-scroll-body`. Full record context and technical metadata belong
 in that body. Semantic focus targets scroll within it; outer slot geometry,
-separator behavior and focus restoration retain their layout owners.
+separator behavior and focus restoration retain their layout owners. Escape
+collapses an expanded disclosure holding focus, such as Record context, before a
+later Escape closes the inspector.
 
 `WorkbookInspectorDeclaredPanelList` admits sections once. Its descriptor sequence
 supplies both the shell navigation and mounted body contributions. The layout's
@@ -102,8 +104,9 @@ Each event shows attribution and absolute UTC time with a numeric offset.
 `Event details` retains every typed before/after value and event-local reversal
 choice. Absent, null, empty text, scalars and collections stay distinct; exact
 field keys and references live in subordinate technical disclosure. Native disclosure preserves mounted
-content. Nested Escape closes the nearest disclosure; confirmation handles its
-own Escape first. Closing event detail cancels its unsubmitted review, including a pending read,
+content. Escape collapses the innermost expanded disclosure and returns focus to
+its summary; from a collapsed summary the next Escape reaches the expanded parent.
+Confirmation handles its own Escape first. Closing event detail cancels its unsubmitted review, including a pending read,
 and clears disposable checking state. Captured submitted work stays with its owner.
 Record deletion/restoration appears after events under `Record actions`.
 Confirmation retains the safe initial focus and source-owned command/receipt
@@ -144,6 +147,12 @@ identities. The shell admits, orders, deduplicates and navigates; it neither
 classifies operations nor dispatches recovery. Navigation uses one admitted
 section sequence for direct and chooser presentations and never opens lazy
 History. Measurement is clipped independently from the visible scrollport.
+Required and available widths both come from rendered boxes, so CSS zoom
+scales them alike and does not fold navigation that fits. A section the
+navigation positions itself (reopening a subject, explicit activation) stays
+in place while content above it settles, until a reading scroll, focus in the
+body or an owner reveal releases it. Details shown from the top of the body is
+not held, so unfinished work arriving above it stays in view.
 
 The remediation iteration adds quiet shared commands, a navigation-only direct
 attention shortcut for one admitted item, and a single `Sections: current`

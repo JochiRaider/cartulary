@@ -271,6 +271,98 @@ async function expectWorkbookIndependentScroll(
   }
 }
 
+async function expectInspectorResizeGeometry(page: Page) {
+  const slot = activeWorkbookSlot(page, "inspector", timelineViewSchemaId);
+  const grid = activeWorkbookSlot(page, "primary-grid", timelineViewSchemaId);
+  const separator = slot.getByRole("separator", { name: "Resize inspector" });
+  const close = slot.getByRole("button", { name: "Close inspector" });
+  const closeTop = () => close.evaluate((el) => el.getBoundingClientRect().top);
+  const expectAdjacentWidth = async (width: number) => {
+    await expect(separator).toHaveAttribute("aria-valuenow", String(width));
+    await expect(separator).toHaveAttribute(
+      "aria-valuetext",
+      `${width} pixels`,
+    );
+    await expect(separator).toHaveAttribute("aria-valuemin", "360");
+    await expect(separator).toHaveAttribute("aria-valuemax", "560");
+    await expect(grid).not.toHaveAttribute("inert");
+    const { inspectorSlot, primaryGridSlot } =
+      await readWorkbookInspectorGeometry(page, timelineViewSchemaId);
+    expect(inspectorSlot.width).toBe(width);
+    expect(primaryGridSlot.width).toBeGreaterThanOrEqual(720);
+    expect(primaryGridSlot.right).toBe(inspectorSlot.left);
+    const edge = await separator.boundingBox();
+    if (!edge) throw new Error("Missing inspector resize edge");
+    expectWithinOneCssPixel(edge.x + edge.width / 2, inspectorSlot.left);
+    expect(edge.y).toBe(inspectorSlot.top);
+    expect(edge.height).toBe(inspectorSlot.height);
+  };
+  const expectOverlay = async (width: number, slotWidth: number) => {
+    await page.setViewportSize({ width, height: 640 });
+    await expect(grid).toHaveAttribute("inert", "");
+    await expect(separator).toHaveCount(0);
+    await expect(slot).toHaveCSS("width", `${slotWidth}px`);
+    await expect(close).toBeVisible();
+  };
+  const storageUnchanged = await page.evaluateHandle(() => {
+    const snapshot = () => JSON.stringify([localStorage, sessionStorage]);
+    const initial = snapshot();
+    return () => snapshot() === initial;
+  });
+  await expectAdjacentWidth(420);
+  await expectOverlay(768, 768);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expectAdjacentWidth(420);
+  const top = await closeTop();
+  await separator.focus();
+  await expect(separator).toBeFocused();
+  expect(await closeTop()).toBe(top);
+
+  for (const [key, width] of [
+    ["ArrowLeft", 436],
+    ["ArrowRight", 420],
+    ["Home", 360],
+    ["End", 560],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expectAdjacentWidth(width);
+    const bounds = await slot.evaluate((el) => ({
+      overflow: el.scrollHeight - el.clientHeight,
+      scroll: el.scrollTop,
+    }));
+    expect(bounds).toEqual({ overflow: 0, scroll: 0 });
+    expect(await closeTop()).toBe(top);
+    await expectWorkbookInspectorWorkAreaGeometry(page, timelineViewSchemaId);
+  }
+  await expectOverlay(1024, 560);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expectAdjacentWidth(560);
+
+  // An overlay can remove the captured separator before pointerup.
+  const edge = await separator.boundingBox();
+  if (!edge) throw new Error("Missing inspector resize edge");
+  const x = edge.x + edge.width - 2;
+  const y = edge.y + edge.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 96, y);
+  await expectAdjacentWidth(464);
+  await expectOverlay(320, 320);
+  await page.mouse.up();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expectAdjacentWidth(464);
+  await separator.hover();
+  await expectAdjacentWidth(464);
+  expect(await storageUnchanged.evaluate((unchanged) => unchanged())).toBe(
+    true,
+  );
+  await storageUnchanged.dispose();
+
+  await page.reload();
+  await openWorkbookInspectorSlot(page, timelineViewSchemaId);
+  await expectAdjacentWidth(420);
+}
+
 test("Workbook inspector fills the shell work area across row counts", async ({
   page,
 }) => {
@@ -308,6 +400,7 @@ test("Workbook inspector fills the shell work area across row counts", async ({
   expect(timelineRows.length).toBeGreaterThan(0);
   await openWorkbookInspectorSlot(page, timelineViewSchemaId);
   await expectWorkbookInspectorWorkAreaGeometry(page, timelineViewSchemaId);
+  await expectInspectorResizeGeometry(page);
   await expectWorkbookIndependentScroll(page, timelineViewSchemaId);
 
   await page.getByTestId(surfaceTabTestId(hostsViewSchemaId)).click();

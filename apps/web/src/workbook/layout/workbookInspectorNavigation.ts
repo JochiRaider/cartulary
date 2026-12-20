@@ -41,7 +41,9 @@ export function workbookInspectorSectionFocusDestination(
   return (
     section.querySelector<HTMLElement>(
       "[data-inspector-section-entry]:not(:disabled)",
-    ) ?? section
+    ) ??
+    section.querySelector<HTMLElement>("[data-inspector-section-heading]") ??
+    section
   );
 }
 
@@ -64,6 +66,13 @@ export function useWorkbookInspectorNavigation(
   const reconciledBoundary = useRef<string | null>(null);
   const reconciledScope = useRef(scope);
   const positionedScroll = useRef<number | null>(null);
+  const bodySize = useRef<DOMRect | null>(null);
+  const readingAway = useRef(false);
+  // The section this hook positioned and its place below the body top, held
+  // while content above it settles (a reopened subject's references, a
+  // preview, owner attention). Reading scrolls, focus in the body and owner
+  // reveals release it.
+  const anchor = useRef<{ element: HTMLElement; offset: number } | null>(null);
   const [fits, setFits] = useState(false);
   const navigationFocus = useRef<string | null>(null);
   const previousDirect = useRef(false);
@@ -77,13 +86,56 @@ export function useWorkbookInspectorNavigation(
   const menuOpen = menuScope === scope && sections.length > 0;
   const direct = fits && !menuOpen;
   const labels = JSON.stringify(sections.map(({ panel }) => panel.label));
+  const remember = (panelId: InspectorPanelId) => {
+    const next = { scope, panelId };
+    if (retainedNavigation) retainedNavigation.current = next;
+    setSelection((previous) =>
+      previous?.scope === scope && previous.panelId === panelId
+        ? previous
+        : next,
+    );
+  };
+  const revealFocus = (body: HTMLElement, destination: HTMLElement) => {
+    const { scrollTop, scrollLeft } = body;
+    revealWorkbookInspectorTarget(body, destination);
+    if (scrollTop !== body.scrollTop || scrollLeft !== body.scrollLeft)
+      positionedScroll.current = body.scrollTop;
+  };
+  const holdPosition = (element: HTMLElement | null) => {
+    const body = bodyRef.current;
+    anchor.current =
+      element && body?.contains(element)
+        ? { element, offset: bodyOffset(body, element) }
+        : null;
+  };
+  const indicatePosition = (body: HTMLElement) => {
+    const panels = currentNavigation.current.sections;
+    if (body.scrollHeight <= body.clientHeight) {
+      if (panels[0]) remember(panels[0].panel.panelId);
+      return;
+    }
+    const top = body.getBoundingClientRect().top;
+    const preceding = panels.filter(
+      ({ panel }) =>
+        (elements.current.get(panel.panelId)?.getBoundingClientRect().top ??
+          Infinity) <=
+        top + 1,
+    );
+    const current =
+      body.scrollTop + body.clientHeight >= body.scrollHeight - 1
+        ? panels.at(-1)
+        : (preceding.at(-1) ?? panels[0]);
+    if (current) remember(current.panel.panelId);
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: The DOM labels and subject boundary invalidate geometry even though measurement reads the DOM rather than their values.
   useLayoutEffect(() => {
     const container = navigationRef.current;
     const measurement = measurementRef.current;
     if (!container || !measurement) return;
     const measure = () => {
-      const available = container.clientWidth;
+      // Both widths are rendered boxes, so CSS zoom scales them alike.
+      // clientWidth would stay unzoomed and fold navigation that fits.
+      const available = container.getBoundingClientRect().width;
       const required = measurement.getBoundingClientRect().width;
       setFits(
         document.fonts?.status !== "loading" &&
@@ -93,12 +145,63 @@ export function useWorkbookInspectorNavigation(
       );
     };
     measure();
+    const body = bodyRef.current;
     const resize =
       typeof ResizeObserver === "undefined"
         ? null
-        : new ResizeObserver(measure);
+        : new ResizeObserver((entries) => {
+            measure();
+            if (!body?.isConnected || currentNavigation.current.scope !== scope)
+              return;
+            const held = anchor.current;
+            if (held && body.contains(held.element)) {
+              const drift = bodyOffset(body, held.element) - held.offset;
+              if (Math.abs(drift) >= 0.5) {
+                body.scrollTop += drift;
+                positionedScroll.current = body.scrollTop;
+              }
+            } else anchor.current = null;
+            if (!entries.some((entry) => entry.target === body)) return;
+            bodySize.current = body.getBoundingClientRect();
+            // A browser scroll clamp can arrive on either side of this callback.
+            positionedScroll.current = body.scrollTop;
+            if (readingAway.current) return indicatePosition(body);
+            const target = focusedDestination(body);
+            if (!target) return;
+            // A heading alone at the lower edge hides the value or Add input.
+            // Keep the group together when possible, without realigning a
+            // group that already fits or overriding a deliberate scroll.
+            if (target.hasAttribute("data-inspector-collection-heading")) {
+              const group = target.parentElement?.getBoundingClientRect();
+              const bounds = bodySize.current;
+              const reason = collectionReason(body, target);
+              const reasonTop = reason?.getBoundingClientRect().top;
+              if (
+                group &&
+                ((reasonTop ?? group.top) < bounds.top ||
+                  group.bottom > bounds.bottom)
+              )
+                scrollToSection(target);
+            }
+            revealFocus(body, target);
+            if (anchor.current) holdPosition(anchor.current.element);
+          });
     resize?.observe(container);
     resize?.observe(measurement);
+    if (body) resize?.observe(body);
+    // Content growth moves sections without resizing the body itself.
+    const content =
+      body && resize
+        ? new MutationObserver((records) => {
+            for (const { addedNodes } of records)
+              for (const node of addedNodes)
+                if (node instanceof Element) resize.observe(node);
+          })
+        : null;
+    if (body && content) {
+      for (const child of body.children) resize?.observe(child);
+      content.observe(body, { childList: true });
+    }
     const spacing = new MutationObserver(measure);
     for (const element of [document.documentElement, document.body, container])
       spacing.observe(element, {
@@ -109,34 +212,41 @@ export function useWorkbookInspectorNavigation(
     window.addEventListener("resize", measure);
     return () => {
       resize?.disconnect();
+      content?.disconnect();
+      bodySize.current = null;
       spacing.disconnect();
       document.fonts?.removeEventListener("loadingdone", measure);
       window.removeEventListener("resize", measure);
     };
   }, [labels, scope]);
-  const remember = (panelId: InspectorPanelId) => {
-    const next = { scope, panelId };
-    if (retainedNavigation) retainedNavigation.current = next;
-    setSelection((previous) =>
-      previous?.scope === scope && previous.panelId === panelId
-        ? previous
-        : next,
-    );
-  };
-  const scrollToSection = (element: HTMLElement) => {
+  // Returns the element whose place the body now shows, or null for the top
+  // of the body, which later content above cannot displace.
+  const scrollToSection = (element: HTMLElement): HTMLElement | null => {
     const body = bodyRef.current;
-    if (!body) return;
-    const bounds = body.getBoundingClientRect();
-    const scale = body.offsetHeight > 0 ? bounds.height / body.offsetHeight : 1;
+    if (!body) return null;
+    // Keep the collapsed record context with Details on both initial selection
+    // and row inspection. Expanded context and unfinished work can be long.
+    const context = body.firstElementChild;
+    if (
+      element === elements.current.get("details") &&
+      context instanceof HTMLDetailsElement &&
+      !context.open &&
+      context.nextElementSibling === element
+    ) {
+      body.scrollTop = 0;
+      positionedScroll.current = body.scrollTop;
+      return null;
+    }
+    const offset = bodyOffset(body, element);
     body.scrollTop = Math.max(
       0,
       Math.min(
         body.scrollHeight - body.clientHeight,
-        body.scrollTop +
-          (element.getBoundingClientRect().top - bounds.top) / (scale || 1),
+        body.scrollTop + offset - collectionReasonInset(body, element),
       ),
     );
     positionedScroll.current = body.scrollTop;
+    return element;
   };
   const activate = (
     section: NavigationSection,
@@ -169,20 +279,21 @@ export function useWorkbookInspectorNavigation(
     }
     setMenuScope(null);
     remember(section.panel.panelId);
-    if (placement === "start") scrollToSection(scrollTarget);
+    const positioned =
+      placement === "start" ? scrollToSection(scrollTarget) : null;
     destination.focus({ preventScroll: true });
     if (document.activeElement !== destination) return "pending";
+    readingAway.current = false;
+    // Even with start alignment the entry control can be below the visible
+    // body (for example Open history with enlarged text).
     if (
-      placement === "nearest" &&
       body &&
       currentNavigation.current.scope === scope &&
       destination.isConnected
-    ) {
-      const { scrollTop, scrollLeft } = body;
-      revealWorkbookInspectorTarget(body, destination);
-      if (scrollTop !== body.scrollTop || scrollLeft !== body.scrollLeft)
-        positionedScroll.current = body.scrollTop;
-    }
+    )
+      revealFocus(body, destination);
+    // After focus, which reports body focus and releases any earlier hold.
+    holdPosition(positioned);
     return document.activeElement === destination ? "applied" : "pending";
   };
   const navigateExplicit: WorkbookInspectorExplicitNavigation = (
@@ -197,9 +308,20 @@ export function useWorkbookInspectorNavigation(
     if (!section) return "unavailable";
     const element = elements.current.get(panelId);
     if (!element || target === null) return "pending";
-    const destination = target ?? section.focusDestination(element);
+    // Inspect can supply the entire Details section. Reveal its heading,
+    // since aligning the full section would scroll the context out of view.
+    const destination =
+      target === undefined || (panelId === "details" && target === element)
+        ? section.focusDestination(element)
+        : target;
     if (!element.contains(destination)) return "pending";
-    return activate(section, element, destination, destination, placement);
+    return activate(
+      section,
+      element,
+      destination,
+      target ?? element,
+      placement,
+    );
   };
   const choose = (
     section: NavigationSection,
@@ -224,22 +346,17 @@ export function useWorkbookInspectorNavigation(
       return false;
     }
     positionedScroll.current = null;
-    if (body.scrollHeight <= body.clientHeight) {
-      if (sections[0]) remember(sections[0].panel.panelId);
-      return true;
-    }
-    const top = body.getBoundingClientRect().top;
-    const preceding = sections.filter(
-      ({ panel }) =>
-        (elements.current.get(panel.panelId)?.getBoundingClientRect().top ??
-          Infinity) <=
-        top + 1,
-    );
-    const current =
-      body.scrollTop + body.clientHeight >= body.scrollHeight - 1
-        ? sections.at(-1)
-        : (preceding.at(-1) ?? sections[0]);
-    if (current) remember(current.panel.panelId);
+    const bounds = body.getBoundingClientRect();
+    const size = bodySize.current;
+    if (size && (size.width !== bounds.width || size.height !== bounds.height))
+      return false;
+    // PageDown, wheel and touch scrolling leave focus behind. Only a scroll
+    // at settled geometry can release the focused destination from reflow.
+    anchor.current = null;
+    const target = focusedDestination(body)?.getBoundingClientRect();
+    readingAway.current =
+      !target || target.bottom <= bounds.top || target.top >= bounds.bottom;
+    indicatePosition(body);
     return true;
   };
   const admittedIds = sections.map(({ panel }) => panel.panelId).join(",");
@@ -273,6 +390,8 @@ export function useWorkbookInspectorNavigation(
     const boundary = JSON.stringify([scope, admittedIds]);
     if (reconciledBoundary.current === boundary) return;
     reconciledBoundary.current = boundary;
+    readingAway.current = false;
+    anchor.current = null;
     setMenuScope(null);
     const focused = sections.find(({ panel }) =>
       elements.current.get(panel.panelId)?.contains(document.activeElement),
@@ -281,7 +400,7 @@ export function useWorkbookInspectorNavigation(
     else if (active) {
       remember(active.panel.panelId);
       const element = elements.current.get(active.panel.panelId);
-      if (element) scrollToSection(element);
+      if (element) holdPosition(scrollToSection(element));
     }
     // Scope/admission changes reset presentation; ordinary content refresh does not.
   });
@@ -318,7 +437,14 @@ export function useWorkbookInspectorNavigation(
     closeRef,
     choose,
     navigateExplicit,
-    reveal: scrollToSection,
+    reveal: (element: HTMLElement) => {
+      anchor.current = null;
+      scrollToSection(element);
+    },
+    onBodyFocus: () => {
+      readingAway.current = false;
+      anchor.current = null;
+    },
     observeScroll,
     toggleMenu: () => setMenuScope(menuOpen ? null : scope),
     dismissMenu: () => {
@@ -337,6 +463,45 @@ export function useWorkbookInspectorNavigation(
       else elements.current.delete(panelId);
     },
   };
+}
+
+// An element's place below the body top in CSS pixels, at any zoom.
+function bodyOffset(body: HTMLElement, element: HTMLElement) {
+  const bounds = body.getBoundingClientRect();
+  const scale = body.offsetHeight > 0 ? bounds.height / body.offsetHeight : 1;
+  return (element.getBoundingClientRect().top - bounds.top) / (scale || 1);
+}
+
+function collectionReason(body: HTMLElement, target: HTMLElement) {
+  const id = target.getAttribute("aria-describedby");
+  const reason = id && target.ownerDocument.getElementById(id);
+  return reason && body.contains(reason) ? reason : null;
+}
+
+// The one access explanation moves just above the focused collection.
+// Reserve its row in CSS pixels before focus, independent of preceding groups.
+function collectionReasonInset(body: HTMLElement, target: HTMLElement) {
+  if (!target.hasAttribute("data-inspector-collection-heading")) return 0;
+  const reason = collectionReason(body, target);
+  if (!reason?.parentElement) return 0;
+  const gap = Number.parseFloat(getComputedStyle(reason.parentElement).rowGap);
+  const padding = Number.parseFloat(
+    getComputedStyle(body).scrollPaddingBlockStart,
+  );
+  return reason.offsetHeight + (gap || 0) + (padding || 0);
+}
+
+// Field editors own caret, context and recovery disclosure positioning.
+function focusedDestination(body: HTMLElement) {
+  const target = body.ownerDocument.activeElement;
+  return target instanceof HTMLElement &&
+    body.contains(target) &&
+    target.matches(
+      "button, summary, a[href], [data-inspector-section-heading], [data-inspector-collection-heading]",
+    ) &&
+    !target.closest("[data-inspector-editor-field]")
+    ? target
+    : null;
 }
 
 function availableNavigationTarget(destination: HTMLElement) {

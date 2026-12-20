@@ -129,14 +129,17 @@ export function WorkbookSurfaceLayout({
     };
   }, []);
   const layoutMetrics = workbookLayoutMetrics(viewportWidth);
-  const [inspectorWidth, setInspectorWidth] = useState(
-    layoutMetrics.inspectorDefaultWidthCssPx,
-  );
+  // Only separator input chooses a width. The default and the effective
+  // maximum both depend on the viewport, including when we start in overlay.
+  const [preferredInspectorWidth, setPreferredInspectorWidth] = useState<
+    number | null
+  >(null);
   const pointerResizeRef = useRef<{
     readonly startClientX: number;
     readonly startWidth: number;
   } | null>(null);
   const inspectorWasOpenRef = useRef(false);
+  const inspectorSlot = useRef<HTMLElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const restoreInspectorFocusRef = useRef(restoreInspectorFocus);
   restoreInspectorFocusRef.current = restoreInspectorFocus;
@@ -170,17 +173,35 @@ export function WorkbookSurfaceLayout({
     };
   }, [inspectorOpen, coordinatedClose]);
 
+  // Capture the invoker above before moving focus. Entering overlay mode can
+  // also remove the focused separator or make the focused grid cell inert.
+  const inspectorOverlay = backgroundIsInert && !dock?.attachment;
+  useLayoutEffect(() => {
+    const slot = inspectorSlot.current;
+    if (!inspectorOverlay || !slot) return;
+    const active = slot.ownerDocument.activeElement;
+    if (slot.contains(active)) return;
+    // A higher-priority popup keeps its own dismissal and focus return.
+    if (
+      active?.closest(
+        "dialog, [role='dialog'], [role='alertdialog'], [popover]",
+      ) &&
+      !active.closest("[inert]")
+    )
+      return;
+    slot
+      .querySelector<HTMLElement>("[data-inspector-overlay-entry]")
+      ?.focus({ preventScroll: true });
+  }, [inspectorOverlay]);
+
   const clampInspectorWidth = (width: number) =>
     Math.min(
       layoutMetrics.inspectorEffectiveMaxWidthCssPx,
       Math.max(layoutMetrics.inspectorMinWidthCssPx, width),
     );
-  const effectiveInspectorWidth = clampInspectorWidth(inspectorWidth);
-  useLayoutEffect(() => {
-    if (inspectorWidth !== effectiveInspectorWidth) {
-      setInspectorWidth(effectiveInspectorWidth);
-    }
-  }, [effectiveInspectorWidth, inspectorWidth]);
+  const effectiveInspectorWidth = clampInspectorWidth(
+    preferredInspectorWidth ?? layoutMetrics.inspectorDefaultWidthCssPx,
+  );
   const resizeInspectorFromKeyboard = (event: KeyboardEvent<HTMLElement>) => {
     let nextWidth: number | null = null;
     if (event.key === "ArrowLeft") {
@@ -194,7 +215,7 @@ export function WorkbookSurfaceLayout({
     }
     if (nextWidth === null) return;
     event.preventDefault();
-    setInspectorWidth(clampInspectorWidth(nextWidth));
+    setPreferredInspectorWidth(clampInspectorWidth(nextWidth));
   };
   const beginPointerResize: PointerEventHandler<HTMLElement> = (event) => {
     pointerResizeRef.current = {
@@ -206,8 +227,12 @@ export function WorkbookSurfaceLayout({
   };
   const continuePointerResize: PointerEventHandler<HTMLElement> = (event) => {
     const resize = pointerResizeRef.current;
-    if (resize === null) return;
-    setInspectorWidth(
+    if (
+      resize === null ||
+      !event.currentTarget.hasPointerCapture(event.pointerId)
+    )
+      return;
+    setPreferredInspectorWidth(
       clampInspectorWidth(
         resize.startWidth + resize.startClientX - event.clientX,
       ),
@@ -370,6 +395,7 @@ export function WorkbookSurfaceLayout({
             </div>
             {!inspectorOpen ? null : (
               <WorkbookShellSlotRegion
+                ref={inspectorSlot}
                 onKeyDown={(event) => {
                   if (
                     inspectorIsAdjacent ||
@@ -390,11 +416,9 @@ export function WorkbookSurfaceLayout({
                   );
                   const first = controls[0],
                     last = controls.at(-1);
-                  if (
-                    event.shiftKey &&
-                    (document.activeElement === first ||
-                      !controls.includes(document.activeElement as HTMLElement))
-                  ) {
+                  // A section heading can own focus between tab stops. Let the
+                  // browser traverse from it and wrap only at the two ends.
+                  if (event.shiftKey && document.activeElement === first) {
                     event.preventDefault();
                     last?.focus();
                   } else if (
@@ -605,6 +629,7 @@ const workbookSurfaceInspectorSeparatorStyle = {
   insetInlineStart: "-4px",
   inlineSize: "8px",
   blockSize: "100%",
+  margin: 0,
   border: 0,
   borderInlineStart: "var(--ct-border-hairline)",
   background: "transparent",

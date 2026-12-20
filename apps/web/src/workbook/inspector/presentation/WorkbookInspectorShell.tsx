@@ -29,6 +29,7 @@ import {
   WorkbookInspectorSectionReveal,
 } from "./WorkbookInspectorCommandSubject";
 import {
+  dismissWorkbookDisclosure,
   WorkbookInspectorCompactMetadata,
   WorkbookInspectorTechnicalDetails,
 } from "./WorkbookInspectorFeedback";
@@ -78,6 +79,7 @@ type WorkbookInspectorShellProps = ShellCommon &
     | {
         readonly mode: "empty";
         readonly heading: string;
+        readonly inspectionHint?: string;
         readonly subject?: never;
         readonly sections?: never;
         readonly context?: never;
@@ -166,6 +168,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
     choose,
     navigateExplicit,
     reveal,
+    onBodyFocus,
     observeScroll,
     toggleMenu,
     dismissMenu,
@@ -221,6 +224,9 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
         ref={elementRef}
         style={shellStyle}
         onKeyDown={(event) => {
+          // An expanded disclosure holding focus, such as Record context, is
+          // the layer below the inspector; a later Escape closes the inspector.
+          if (dismissWorkbookDisclosure(event)) return;
           if (
             event.key === "Escape" &&
             !event.defaultPrevented &&
@@ -233,6 +239,9 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
         }}
       >
         <style>{`
+        [data-inspector-layout="adjacent"] [data-inspector-overlay-hint] {
+          display: none;
+        }
         [data-inspector-state] :is(button,input,select,textarea,summary,[tabindex]):focus-visible {
           outline: var(--ct-component-focus-ring-border);
           outline-offset: var(--ct-component-focus-ring-offset);
@@ -275,6 +284,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
             ) : null}
             <button
               aria-label="Close inspector"
+              data-inspector-overlay-entry=""
               ref={closeRef}
               data-testid={workbookInspectorCloseButtonTestId(
                 config.viewSchemaId,
@@ -433,12 +443,21 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
           data-inspector-scroll-body
           style={bodyStyle}
           ref={bodyRef}
+          onFocusCapture={onBodyFocus}
           onScroll={() => {
             if (observeScroll()) props.onDeliberateNavigation?.();
           }}
         >
+          {props.mode === "empty" && props.inspectionHint ? (
+            <p style={messageStyle}>
+              <span data-inspector-overlay-hint>
+                Close the inspector to return to the grid.{" "}
+              </span>
+              {props.inspectionHint}
+            </p>
+          ) : null}
           {presented ? (
-            <details>
+            <details key={scope}>
               <summary>Record context</summary>
               <RecordContext subject={presented} />
               <p style={fullLabelStyle}>{presented.label}</p>
@@ -504,6 +523,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
               style={metadataStyle}
             >
               <WorkbookInspectorTechnicalDetails
+                key={scope}
                 fields={subjectTechnicalFields(presented)}
               />
             </section>
@@ -535,7 +555,9 @@ function WorkbookInspectorPanelSection({
       tabIndex={-1}
       onFocusCapture={onFocus}
     >
-      <h3 style={panelTitleStyle}>{panel.label}</h3>
+      <h3 data-inspector-section-heading tabIndex={-1} style={panelTitleStyle}>
+        {panel.label}
+      </h3>
       {children}
     </section>
   );

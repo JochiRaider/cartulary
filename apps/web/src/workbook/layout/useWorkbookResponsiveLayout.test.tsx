@@ -1,5 +1,5 @@
 import { workbookLayoutMetrics } from "@cartulary/ui-contracts";
-import { act, render, renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   currentWorkbookViewportSize,
@@ -83,19 +83,43 @@ describe("workbook responsive viewport", () => {
     const initialReads = widthReads;
     surface.rerender(frame("Saved"));
     expect(widthReads).toBe(initialReads);
-    width = 768;
-    act(() => window.dispatchEvent(new Event("resize")));
-    expect(
-      surface
-        .getByRole("separator", { name: "Resize inspector" })
-        .getAttribute("aria-valuemax"),
-    ).toBe(
+    const separator = surface.getByRole("separator", {
+      name: "Resize inspector",
+    });
+    const resize = (next: number) => {
+      width = next;
+      act(() => window.dispatchEvent(new Event("resize")));
+    };
+    fireEvent.keyDown(separator, { key: "End" });
+    expect(separator.getAttribute("aria-valuenow")).toBe("560");
+    // Keep the separator mounted to inspect the clamp while the viewport
+    // subscription updates independently of the shell's mode transition.
+    resize(768);
+    expect(separator.getAttribute("aria-valuemax")).toBe(
       String(workbookLayoutMetrics(width).inspectorEffectiveMaxWidthCssPx),
     );
+    expect(separator.getAttribute("aria-valuenow")).toBe("360");
     const resizedReads = widthReads;
     surface.rerender(frame("Updated"));
     expect(widthReads).toBe(resizedReads);
+    resize(1280);
+    expect(separator.getAttribute("aria-valuenow")).toBe("560");
+    resize(1152);
+    expect(separator.getAttribute("aria-valuenow")).toBe("432");
+    fireEvent.keyDown(separator, { key: "ArrowRight" });
+    resize(1280);
+    expect(separator.getAttribute("aria-valuenow")).toBe("416");
     surface.unmount();
+
+    resize(768);
+    const fresh = render(frame("Ready"));
+    resize(1280);
+    expect(
+      fresh
+        .getByRole("separator", { name: "Resize inspector" })
+        .getAttribute("aria-valuenow"),
+    ).toBe("420");
+    fresh.unmount();
   });
 
   it("uses the effective root inline size for zoomed workbook chrome", () => {

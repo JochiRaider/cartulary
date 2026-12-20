@@ -326,6 +326,14 @@ describe("Declared inspector panels", () => {
       ).toEqual(expected);
       for (const group of groups) {
         expect(group.querySelectorAll("button").length).toBeGreaterThan(0);
+        for (const button of group.querySelectorAll("button")) {
+          const outcomeId = button
+            .getAttribute("aria-describedby")
+            ?.split(" ")[0];
+          const outcome = document.getElementById(outcomeId ?? "");
+          expect(outcome?.textContent).toMatch(/^Opens /u);
+          expect(group.contains(outcome)).toBe(true);
+        }
         // The group's own heading; a Coordination sub-group adds its own.
         expect(
           within(group)

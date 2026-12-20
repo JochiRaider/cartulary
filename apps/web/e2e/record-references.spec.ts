@@ -1,6 +1,7 @@
 import {
   gridShellTestId,
   rowCellTestId,
+  rowHistoryOpenButtonTestId,
   timelineInspectorTestId,
   timelineMutationSubstrateReadyTestId,
   timelineScalarEditorTestId,
@@ -18,7 +19,9 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import { createViewRow } from "./support/workbook/query";
+import { showInspectorSection } from "./support/workbook/responsiveControls";
 import {
+  clickTimelineRowAction,
   ensureTimelineGridTargetVisible,
   openTimelineInspector,
 } from "./support/workbook/rowMutations";
@@ -211,4 +214,87 @@ test("Referenced by is reached by keyboard and by its Inspect command, shows no 
   await expect(
     incoming.getByRole("button", { name: /^Open Keyboard task in / }),
   ).toBeVisible();
+
+  // Reopening keeps History in place while the expanded region above it
+  // reads again, so the current section stays the one in view.
+  await showInspectorSection(inspector, "History");
+  const history = inspector.getByRole("heading", {
+    name: "History",
+    level: 3,
+  });
+  const historyOffset = () =>
+    history.evaluate((heading) => {
+      const body = heading.closest("[data-inspector-scroll-body]");
+      if (!body) throw new Error("History is outside the inspector body");
+      return (
+        heading.getBoundingClientRect().top - body.getBoundingClientRect().top
+      );
+    });
+  const positioned = await historyOffset();
+  await inspector
+    .getByRole("button", { name: "Close inspector", exact: true })
+    .click();
+  await expect(inspector).toHaveCount(0);
+  let release = () => {};
+  let gate = Promise.resolve();
+  const hold = () => {
+    gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+  };
+  await installOwnedRoute(
+    page,
+    (url) => url.pathname === `/api/v1/records/${subject.record_id}/references`,
+    async (route) => {
+      await gate;
+      await route.continue().catch(() => undefined);
+    },
+  );
+  hold();
+  await page
+    .getByRole("button", { name: "Open inspector", exact: true })
+    .click();
+  await expect(inspector.getByText("Loading references.")).toBeVisible();
+  release();
+  await expect(
+    incoming.getByRole("button", { name: /^Open Keyboard task in / }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => Math.abs((await historyOffset()) - positioned))
+    .toBeLessThanOrEqual(1);
+  const historyButton = inspector
+    .getByRole("navigation", { name: "Inspector sections" })
+    .getByRole("button", { name: "History", exact: true });
+  await expect(historyButton).toHaveAttribute("aria-current", "location");
+
+  // An open that goes straight to History, as the row History action does on
+  // a first open, positions Details and then History, and holds History too.
+  await showInspectorSection(inspector, "Details");
+  await inspector
+    .getByRole("button", { name: "Close inspector", exact: true })
+    .click();
+  await expect(inspector).toHaveCount(0);
+  hold();
+  await clickTimelineRowAction(
+    page,
+    subject.record_id,
+    rowHistoryOpenButtonTestId(subject.record_id),
+  );
+  await expect(inspector.getByText("Loading references.")).toBeVisible();
+  const focusInHistory = () =>
+    history.evaluate(
+      (heading) =>
+        heading.closest("section")?.contains(document.activeElement) ?? false,
+    );
+  await expect.poll(focusInHistory).toBe(true);
+  const opened = await historyOffset();
+  release();
+  await expect(
+    incoming.getByRole("button", { name: /^Open Keyboard task in / }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => Math.abs((await historyOffset()) - opened))
+    .toBeLessThanOrEqual(1);
+  await expect(historyButton).toHaveAttribute("aria-current", "location");
+  expect(await focusInHistory()).toBe(true);
 });

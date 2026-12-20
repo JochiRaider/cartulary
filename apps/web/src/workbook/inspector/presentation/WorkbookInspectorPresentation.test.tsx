@@ -68,6 +68,7 @@ import {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -272,7 +273,7 @@ describe("Workbook Inspector presentation", () => {
   it("suppresses only the semantic summary unit heading and stacks unknown historical values", () => {
     const item: RecordHistoryItem = {
       actor_user_id: "actor",
-      committed_at: "2026-09-26T12:00:00Z",
+      committed_at: "2026-09-26T14:00:00.123456789+02:00",
       history_item_ref: "event",
       operation: "patch",
       change_set_id: "change",
@@ -307,6 +308,16 @@ describe("Workbook Inspector presentation", () => {
       </WorkbookHistoryList>,
     );
     expect(view.container.querySelectorAll("h4")).toHaveLength(0);
+    expect(view.container.querySelector("li > strong")?.textContent).toBe(
+      "Display name updated",
+    );
+    expect(view.container.querySelector("li > p")?.textContent).toBe(
+      "Changed by Identifier actor",
+    );
+    const time = view.container.querySelector("time");
+    expect(time?.textContent).toBe("2026-09-26 12:00:00.123456789 UTC +00:00");
+    expect(time?.dateTime).toBe(item.committed_at);
+    expect(view.container.textContent).not.toContain("Untrusted");
     expect(view.container.textContent).toContain("Before: Old");
     expect(view.container.textContent).toContain("After: New");
     const unit = event.units[0];
@@ -326,6 +337,70 @@ describe("Workbook Inspector presentation", () => {
     expect(
       view.container.querySelector('[data-history-comparison="stacked"]'),
     ).not.toBeNull();
+    const source = item.diff_summary.units[0];
+    const link = {
+      ...source,
+      kind: "link" as const,
+      operation: "add" as const,
+      changes: [
+        {
+          field_key: "link.dst_record_id",
+          before: { state: "absent" as const },
+          after: { state: "present" as const, value: "historical-target" },
+        },
+        {
+          field_key: "link.owner_user_id",
+          before: { state: "null" as const },
+          after: { state: "present" as const, value: "historical-owner" },
+        },
+      ],
+    };
+    const mixed = workbookHistoryEventPresentation({
+      ...item,
+      diff_summary: {
+        ...item.diff_summary,
+        units: [
+          { ...source, kind: "record", unit_ref: "empty", changes: [] },
+          link,
+          {
+            ...link,
+            unit_ref: "mixed",
+            changes: [
+              ...link.changes,
+              {
+                field_key: "link.provenance",
+                before: { state: "absent" },
+                after: { state: "present", value: "manual" },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    view.rerender(<WorkbookHistoryEvent event={mixed} />);
+    const sections = view.container.querySelectorAll("section");
+    expect(sections[0]?.textContent).toContain(
+      "No field comparison was supplied for this change.",
+    );
+    expect(sections[1]?.textContent).toContain(
+      "Identifier changes are in Event metadata.",
+    );
+    expect(sections[2]?.textContent).toContain("After: manual");
+    for (const section of sections)
+      expect(section.textContent).not.toContain("historical-");
+    const metadata = view.container.querySelector("details details");
+    expect(
+      metadata?.querySelectorAll("[data-history-comparison]"),
+    ).toHaveLength(4);
+    for (const value of [
+      "link.dst_record_id",
+      "Before: Not present",
+      "After: historical-target",
+      "link.owner_user_id",
+      "Before: No value (null)",
+      "After: historical-owner",
+    ])
+      expect(metadata?.textContent).toContain(value);
   });
   it("renders every semantic History family with complete values and nested disclosure focus", () => {
     const kinds: RecordHistoryItem["diff_summary"]["units"][number]["kind"][] =
@@ -407,7 +482,10 @@ describe("Workbook Inspector presentation", () => {
     expect(container.textContent).toContain(
       "Changed by Identifier imported-actor",
     );
-    expect(container.textContent).toContain("2026-09-21 00:12:34 UTC +00:00");
+    expect(container.textContent).toContain(
+      "2026-09-21 00:12:34.123456 UTC +00:00",
+    );
+    expect(container.textContent).toContain("Updated · Changed by");
     const disclosure = container.querySelector("li > details");
     if (!(disclosure instanceof HTMLDetailsElement))
       throw new Error("Missing event disclosure");
@@ -432,12 +510,46 @@ describe("Workbook Inspector presentation", () => {
     expect(container.querySelectorAll("section")).toHaveLength(kinds.length);
     const technical = disclosure.querySelector("details");
     expect(technical?.open).toBe(false);
+    expect(technical?.querySelector("summary")?.textContent).toBe(
+      "Event metadata",
+    );
     expect(technical?.textContent).toContain("record references");
+    expect(technical?.querySelector("dt")?.textContent).toBe("Actor ID");
     for (const kind of kinds)
       expect(technical?.textContent).toContain(`${kind}.detail`);
     expect(
       container.querySelectorAll('[data-history-value="collection"]'),
     ).toHaveLength(3);
+    const eventSummary = disclosure.querySelector(":scope > summary");
+    const metadataSummary = technical?.querySelector(":scope > summary");
+    if (
+      !(technical instanceof HTMLDetailsElement) ||
+      !(eventSummary instanceof HTMLElement) ||
+      !(metadataSummary instanceof HTMLElement)
+    )
+      throw new Error("Missing nested History disclosures");
+    technical.open = true;
+    metadataSummary.focus();
+    // Each Escape goes to whatever the previous one left focused.
+    const pressEscape = () =>
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: "Escape",
+      });
+    expect(
+      fireEvent.keyDown(metadataSummary, { key: "Escape", isComposing: true }),
+    ).toBe(true);
+    expect(technical.open).toBe(true);
+    expect(pressEscape()).toBe(false);
+    expect(technical.open).toBe(false);
+    expect(disclosure.open).toBe(true);
+    expect(document.activeElement).toBe(metadataSummary);
+    expect(pressEscape()).toBe(false);
+    expect(disclosure.open).toBe(false);
+    expect(document.activeElement).toBe(eventSummary);
+    // A collapsed event is no longer a layer; its host receives this Escape.
+    expect(pressEscape()).toBe(true);
+    expect(document.activeElement).toBe(eventSummary);
+    disclosure.open = true;
     const review = screen.getByRole("button", { name: "Review reversal" });
     review.focus();
     fireEvent.keyDown(review, { key: "Escape" });
@@ -446,7 +558,7 @@ describe("Workbook Inspector presentation", () => {
       disclosure.querySelector(":scope > summary"),
     );
   });
-  it("preserves declared saved field order and value distinctions across all configurations", () => {
+  it("preserves declared saved field order and value distinctions across all configurations", async () => {
     const contracts = listViewContracts();
     expect(contracts).toHaveLength(17);
     for (const contract of contracts) {
@@ -488,6 +600,33 @@ describe("Workbook Inspector presentation", () => {
       });
       view.unmount();
     }
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    const source = "  saved\ttext\r\nnext\n\r\n";
+    const reading = (recordId: string) => (
+      <WorkbookInspectorSavedDetails
+        contract={hosts}
+        row={{
+          record_id: recordId,
+          row_version: 1,
+          cells: { "host.location": { value: source } },
+        }}
+      />
+    );
+    const { rerender } = render(reading("host-a"));
+    const copy = screen.getByRole("button", { name: "Copy Location" });
+    expect(copy.textContent).toBe("Copy");
+    await user.tab();
+    expect(document.activeElement).toBe(copy);
+    await user.keyboard("{Enter}");
+    expect(write).toHaveBeenCalledWith(source);
+    expect(screen.getByRole("status").textContent).toBe("Copied saved value");
+    write.mockRejectedValueOnce(new Error("Clipboard unavailable"));
+    await user.keyboard(" ");
+    expect(screen.getByRole("status").textContent).toContain("Copy failed");
+    expect(document.activeElement).toBe(copy);
+    rerender(reading("host-b"));
+    expect(screen.queryByRole("status")).toBeNull();
   });
   it("shares one permission explanation across affected actions", () => {
     const capabilities = inspectorContextualCapabilities({
@@ -522,9 +661,12 @@ describe("Workbook Inspector presentation", () => {
     );
     expect(descriptions.size).toBe(1);
     expect(descriptions.has(undefined)).toBe(false);
+    const sharedReason = screen.getByText("Requires the editor incident role.");
+    expect(descriptions.has(sharedReason.id)).toBe(true);
     expect(
-      screen.getAllByText("Requires the editor incident role."),
-    ).toHaveLength(1);
+      sharedReason.compareDocumentPosition(disabled[0] as HTMLButtonElement) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
   it("keeps different causes distinct without changing action order or enabled actions", () => {
     const capabilities = inspectorContextualCapabilities({
@@ -569,6 +711,8 @@ describe("Workbook Inspector presentation", () => {
       actions[1]?.getAttribute("aria-describedby"),
     );
     expect(screen.getAllByText("Wait for recovery.")).toHaveLength(2);
+    for (const action of actions.slice(0, 2))
+      expect(action.closest("li")?.textContent).toContain("Wait for recovery.");
     reasons.delete(second.featureGroup.featureGroupKey);
     rerender(
       <WorkbookInspectorContextualActions
@@ -587,7 +731,15 @@ describe("Workbook Inspector presentation", () => {
     ).toHaveLength(1);
   });
   it("keeps record context and Close outside the scrolling section body", async () => {
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(0);
+    // Unmeasured section navigation uses the Sections chooser.
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        return this.matches("fieldset[aria-label='Section navigation']")
+          ? ({ ...rect.call(this).toJSON(), width: 0 } as DOMRect)
+          : rect.call(this);
+      },
+    );
     const user = userEvent.setup();
     const label = "A long record label that remains available in full";
     const close = vi.fn();
@@ -613,7 +765,7 @@ describe("Workbook Inspector presentation", () => {
               buildWorkbookInspectorSubject({
                 config: hosts.inspectorConfig,
                 kind: "live",
-                label,
+                label: recordId === "host-a" ? label : "Second host",
                 recordId,
                 rowVersion: 3,
                 surfaceLabel: "Hosts",
@@ -695,6 +847,13 @@ describe("Workbook Inspector presentation", () => {
     expect(document.activeElement).toBe(field);
     expect(openHistory).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: /^Sections:/ }));
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Details" }),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(field);
+    await user.click(screen.getByRole("button", { name: /^Sections:/ }));
     await user.click(screen.getByRole("button", { name: "History" }));
     expect(screen.getByRole("button", { name: "Open history" })).toBe(
       document.activeElement,
@@ -726,11 +885,44 @@ describe("Workbook Inspector presentation", () => {
     const reopenedField = screen.getByRole("textbox", {
       name: "Unfinished field",
     });
+    const context = () => screen.getByText("Record context").closest("details");
+    const metadata = () =>
+      screen.getByText("Technical details").closest("details");
+    await user.click(screen.getByText("Record context"));
+    await user.click(screen.getByText("Technical details"));
+    expect(context()?.open).toBe(true);
+    expect(metadata()?.open).toBe(true);
+    rerender(view());
+    expect(context()?.open).toBe(true);
+    expect(metadata()?.open).toBe(true);
     rerender(view("host-b"));
+    expect(context()?.open).toBe(false);
+    expect(metadata()?.open).toBe(false);
+    expect(context()?.textContent).toContain("Second host");
+    expect(screen.queryAllByText(label)).toHaveLength(0);
+    expect(screen.queryByText("host-a")).toBeNull();
     expect(screen.getByRole("textbox", { name: "Unfinished field" })).toBe(
       reopenedField,
     );
     expect(screen.getByText("Sections: Details")).not.toBeNull();
+    // An expanded disclosure holding focus is one Escape layer below Close.
+    const fieldValue = (reopenedField as HTMLInputElement).value;
+    for (const [summary, disclosure] of [
+      [screen.getByText("Record context"), context],
+      [screen.getByText("Technical details"), metadata],
+    ] as const) {
+      const closed = close.mock.calls.length;
+      await user.click(summary);
+      expect(disclosure()?.open).toBe(true);
+      summary.focus();
+      await user.keyboard("{Escape}");
+      expect(disclosure()?.open).toBe(false);
+      expect(document.activeElement).toBe(summary);
+      expect(close).toHaveBeenCalledTimes(closed);
+      await user.keyboard("{Escape}");
+      expect(close).toHaveBeenCalledTimes(closed + 1);
+    }
+    expect((reopenedField as HTMLInputElement).value).toBe(fieldValue);
     // An explicit destination wins without going through the navigation control.
     fireEvent.focus(screen.getByRole("button", { name: "Open history" }));
     expect(screen.getByText("Sections: History")).not.toBeNull();
@@ -936,6 +1128,17 @@ describe("Workbook Inspector presentation", () => {
   });
 
   it("keeps an explicit destination current through its body scroll, then resumes passive selection", () => {
+    let resize: (element: HTMLElement) => void;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(notify: (entries: { target: HTMLElement }[]) => void) {
+          resize = (target) => notify([{ target }]);
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
     const details = hosts.inspectorConfig.panels.find(
       (panel) => panel.panelId === "details",
     );
@@ -1020,17 +1223,28 @@ describe("Workbook Inspector presentation", () => {
         height: 20,
         toJSON: () => ({}),
       }) as DOMRect;
-    vi.spyOn(body, "getBoundingClientRect").mockReturnValue(rect(0));
+    const bounds = vi.spyOn(body, "getBoundingClientRect");
+    bounds.mockReturnValue(rect(0));
+    act(() => resize(body));
+    let detailsTop = 0;
     vi.spyOn(detailsSection, "getBoundingClientRect").mockImplementation(() =>
-      rect(-body.scrollTop),
+      rect(detailsTop - body.scrollTop),
     );
+    // Content above History can settle after it is positioned.
+    let historyTop = 220;
     vi.spyOn(historySection, "getBoundingClientRect").mockImplementation(() =>
-      rect(220 - body.scrollTop),
+      rect(historyTop - body.scrollTop),
     );
     vi.spyOn(openHistory, "getBoundingClientRect").mockImplementation(() =>
-      rect(220 - body.scrollTop),
+      rect(historyTop - body.scrollTop),
     );
-    body.scrollTop = 0;
+    // A first open shows Details from the top of the body, so unfinished work
+    // arriving above it stays in view.
+    expect(body.scrollTop).toBe(0);
+    detailsTop = 60;
+    act(() => resize(detailsSection));
+    expect(body.scrollTop).toBe(0);
+    detailsTop = 0;
     const documentTop = window.scrollY;
     act(() => {
       expect(navigation.current?.("history", openHistory)).toBe("applied");
@@ -1043,6 +1257,30 @@ describe("Workbook Inspector presentation", () => {
         .getByRole("button", { name: "History" })
         .getAttribute("aria-current"),
     ).toBe("location");
+    // Growth above the destination, then a shrink, keep it in place.
+    historyTop = 320;
+    act(() => resize(detailsSection));
+    expect(body.scrollTop).toBe(320);
+    historyTop = 220;
+    act(() => resize(detailsSection));
+    expect(body.scrollTop).toBe(220);
+    expect(openHistory).toBe(document.activeElement);
+    fireEvent.scroll(body);
+    expect(cancelPending).not.toHaveBeenCalled();
+    expect(
+      screen
+        .getByRole("button", { name: "History" })
+        .getAttribute("aria-current"),
+    ).toBe("location");
+    // A clamp can dispatch scroll before or after the body resize observer.
+    // Neither ordering represents a deliberate cancellation of owner work.
+    bounds.mockReturnValue({ ...rect(0), width: 120 });
+    body.scrollTop = 210;
+    fireEvent.scroll(body);
+    act(() => resize(body));
+    bounds.mockReturnValue({ ...rect(0), width: 130 });
+    body.scrollTop = 200;
+    act(() => resize(body));
     fireEvent.scroll(body);
     expect(cancelPending).not.toHaveBeenCalled();
     expect(
@@ -1052,6 +1290,8 @@ describe("Workbook Inspector presentation", () => {
     ).toBe("location");
     body.scrollTop = 0;
     fireEvent.scroll(body);
+    bounds.mockReturnValue(rect(0));
+    act(() => resize(body));
     expect(cancelPending).toHaveBeenCalledTimes(1);
     expect(
       screen
@@ -1059,6 +1299,10 @@ describe("Workbook Inspector presentation", () => {
         .getAttribute("aria-current"),
     ).toBe("location");
     expect(openHistory).toBe(document.activeElement);
+    // A reading scroll released the destination; later growth leaves it.
+    historyTop = 320;
+    act(() => resize(detailsSection));
+    expect(body.scrollTop).toBe(0);
     rerender(view(false));
     expect(navigation.current?.("history", null)).toBe("unavailable");
     expect(
@@ -1072,25 +1316,30 @@ describe("Workbook Inspector presentation", () => {
   it("measures navigation and fences owner attention without invoking commands", async () => {
     const user = userEvent.setup();
     let width = 300;
+    // CSS zoom scales rendered boxes but leaves clientWidth in layout pixels.
+    let zoom = 1;
     const size = vi
       .spyOn(HTMLElement.prototype, "clientWidth", "get")
       .mockImplementation(() => width);
     const original = HTMLElement.prototype.getBoundingClientRect;
+    const box = (inline: number) => ({
+      width: inline * zoom,
+      height: 28 * zoom,
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: inline * zoom,
+      bottom: 28 * zoom,
+      toJSON: () => ({}),
+    });
     const rect = vi
       .spyOn(HTMLElement.prototype, "getBoundingClientRect")
       .mockImplementation(function (this: Element) {
-        return this.hasAttribute("data-inspector-navigation-measure")
-          ? {
-              width: 300,
-              height: 28,
-              x: 0,
-              y: 0,
-              top: 0,
-              left: 0,
-              right: 300,
-              bottom: 28,
-              toJSON: () => ({}),
-            }
+        if (this.hasAttribute("data-inspector-navigation-measure"))
+          return box(300);
+        return this.matches("fieldset[aria-label='Section navigation']")
+          ? box(width)
           : original.call(this);
       });
     let authorized = true;
@@ -1142,6 +1391,10 @@ describe("Workbook Inspector presentation", () => {
     );
     try {
       const { rerender } = render(view());
+      expect(screen.queryByRole("button", { name: /^Sections:/ })).toBeNull();
+      // Zoom scales the labels and their container alike; equality still fits.
+      zoom = 1.25;
+      fireEvent(window, new Event("resize"));
       expect(screen.queryByRole("button", { name: /^Sections:/ })).toBeNull();
       expect(
         screen.getByRole("button", { name: "View: Unsaved location" }),
