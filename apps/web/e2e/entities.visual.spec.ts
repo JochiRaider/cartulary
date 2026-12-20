@@ -38,7 +38,6 @@ import {
 import {
   assertViewportVisualRegression,
   assertVisualRegression,
-  settleVisualGeometry,
 } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import {
@@ -228,18 +227,12 @@ test("Capture unresolved token, resolved chip, auto-resolved chip, dismissed men
     "entity-mention-chip-states",
     chipFixture,
     {
-      prepareState: async () => {
-        const scrollportSelector = `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`;
-        await settleVisualGeometry(page, {
-          locator: dismissedMentionItem,
-          align: "start",
-          scrollportSelector,
-        });
-        // Preserve the fixture's existing eight-pixel inset within the
-        // declared body, after resetting all outer scroll containers.
-        await page.locator(scrollportSelector).evaluate((element) => {
-          element.scrollTop = Math.max(0, element.scrollTop - 8);
-        });
+      // Declared anchors settle after metadata normalization, which can
+      // rewrap normalized values above the mention.
+      anchor: {
+        locator: dismissedMentionItem,
+        align: "start",
+        scrollportSelector: `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`,
       },
       verifyFraming: async () => {
         const inspector = page.getByTestId(timelineInspectorTestId());
@@ -258,13 +251,15 @@ test("Capture unresolved token, resolved chip, auto-resolved chip, dismissed men
               const body = element.closest("[data-inspector-scroll-body]");
               if (!body)
                 throw new Error("Mention fixture requires its Inspector body");
-              return Math.round(
-                element.getBoundingClientRect().top -
-                  body.getBoundingClientRect().top,
+              return Math.abs(
+                Math.round(
+                  element.getBoundingClientRect().top -
+                    body.getBoundingClientRect().top,
+                ),
               );
             }),
           )
-          .toBe(8);
+          .toBe(0);
       },
     },
   );
