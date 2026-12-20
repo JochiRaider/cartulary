@@ -374,5 +374,14 @@ test("captures Timeline unresolved and resolved mention chips in the workbook gr
   await assertViewportVisualRegression(
     page,
     "record-relationships-mention-chips",
+    {
+      anchor: {
+        locator: page
+          .getByTestId(timelineInspectorTestId())
+          .getByRole("heading", { name: "Tags", exact: true }),
+        align: "start",
+        scrollportSelector: `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`,
+      },
+    },
   );
 });

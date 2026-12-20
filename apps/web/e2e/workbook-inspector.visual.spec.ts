@@ -191,12 +191,18 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
   );
 
   await blurActiveElement(page);
-  await page
-    .getByTestId(timelineInspectorSectionTestId("relationships"))
-    .scrollIntoViewIfNeeded();
   await assertViewportVisualRegression(
     page,
     "workbook-inspector-relationships",
+    {
+      anchor: {
+        locator: page.getByTestId(
+          timelineInspectorSectionTestId("relationships"),
+        ),
+        align: "start",
+        scrollportSelector: `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`,
+      },
+    },
   );
 
   const narrowSession = await openIncidentAsTrackedUserReady(
@@ -295,7 +301,7 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
     await queryViewRows(page, incidentId, timelineViewSchemaId)
   ).find((row) => row.record_id === target.record_id);
   if (!current) throw new Error("Missing sparse History fixture row");
-  await patchRecord(page, target.record_id, {
+  const edited = await patchRecord(page, target.record_id, {
     client_txn_id: uniqueTxn("VISUALINSPECTORHISTORY-SOURCE-EDIT"),
     view_schema_id: timelineViewSchemaId,
     base_row_version: current.row_version,
@@ -307,6 +313,16 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
       },
     ],
   });
+  // The page applies the edit through collaboration and then rereads the
+  // row's evidence metadata. Wait for both before acting on the grid, so
+  // neither render lands between the cell focus and Shift+F10.
+  await expect(inspector).toHaveAttribute(
+    "data-row-version",
+    String(edited.row_version),
+  );
+  await expect(
+    inspector.locator("li[data-evidence-record-id]"),
+  ).toHaveAttribute("data-evidence-metadata-state", "ready");
   const history = await fetchRecordHistory(page, target.record_id);
   const rollbackItem = requireVisualSourceHistoryEntryAction(history);
   const rollbackAnchor = visualRollbackPreviewAnchor(
@@ -481,11 +497,17 @@ test("Capture the Referenced by region collapsed and expanded, and the Coordinat
     exact: true,
   });
   await expect(disclosure).toHaveAttribute("aria-expanded", "false");
-  await disclosure.scrollIntoViewIfNeeded();
   await blurActiveElement(page);
   await assertViewportVisualRegression(
     page,
     "workbook-inspector-referenced-by-collapsed",
+    {
+      anchor: {
+        locator: disclosure,
+        align: "center",
+        scrollportSelector: `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`,
+      },
+    },
   );
 
   await disclosure.click();
@@ -498,11 +520,17 @@ test("Capture the Referenced by region collapsed and expanded, and the Coordinat
         name: /^Open browser\.referenced-by visual citing task in /u,
       }),
   ).toBeVisible();
-  await listing.scrollIntoViewIfNeeded();
   await blurActiveElement(page);
   await assertViewportVisualRegression(
     page,
     "workbook-inspector-referenced-by-expanded",
+    {
+      anchor: {
+        locator: listing,
+        align: "center",
+        scrollportSelector: `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`,
+      },
+    },
   );
   await disclosure.click();
   await expect(disclosure).toHaveAttribute("aria-expanded", "false");

@@ -748,7 +748,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/record-relationships-mention-chips-linux.png",
-      "sha256": "3356f295552b054aeefee81bf8c393b8c6b278decff4a5c10d735db8f0a208b4"
+      "sha256": "81cf53c1d85b1520b8ffa6ff708fd80fd39064985d60877d2a1aeecb0abf3a8b"
     },
     {
       "path": "apps/web/e2e/visual-goldens/record-relationships-task-requests-linux.png",
@@ -956,15 +956,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-collapsed-linux.png",
-      "sha256": "15d9b90e4ffee1c63de0db20db2cabe55f362f8dd58b3f1ab24c380f6f5d75bb"
+      "sha256": "26403d21b9b59e56a7487b86c0a3c9d7b4331f8ad12687ab75449c7085892cad"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-expanded-linux.png",
-      "sha256": "355a1344249864f1d48b74dc365b8f31e81ee4d3c30c039ac46e849882acde07"
+      "sha256": "a9bcd0df0c98c1bf9e585078d003e98fc23d1b03c8f61415c615ad126ad6bad1"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-relationships-linux.png",
-      "sha256": "26b9ef4e3dc675e4f5551dc703973aef6b0f481a7552f9deda7c4edec602cd27"
+      "sha256": "7693db52482842382fe240d8cdadff944d70a07aba1f88bb1679d409f303182f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-retained-draft-linux.png",
