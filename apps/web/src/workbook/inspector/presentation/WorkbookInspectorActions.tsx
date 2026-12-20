@@ -34,6 +34,26 @@ import {
   workbookInspectorDisabledReasonText,
 } from "./workbookInspectorPresentationModel";
 
+export const inspectorCommandRowStyle = {
+  inlineSize: "100%",
+  justifyContent: "flex-start",
+  textAlign: "start",
+} satisfies CSSProperties;
+
+export function WorkbookInspectorActionOutcome({
+  id,
+  outcome,
+}: {
+  readonly id: string;
+  readonly outcome: WorkbookInspectorActionBinding["outcome"];
+}) {
+  return (
+    <p id={id} style={outcomeStyle}>
+      {cartularyDesignPresentation.inspector.actionOutcomes[outcome]}
+    </p>
+  );
+}
+
 export function WorkbookInspectorActionGroup({
   children,
   label = "Actions",
@@ -103,23 +123,16 @@ export function WorkbookInspectorContextualAction({
         )}
         disabled={reason !== null}
         tone="quiet"
-        style={{
-          inlineSize: "100%",
-          justifyContent: "flex-start",
-          textAlign: "start",
-        }}
+        style={inspectorCommandRowStyle}
         onClick={onInvoke}
       >
         {binding.featureGroup.label}
       </WorkbookInspectorActionButton>
       {outcomeDescriptionId ? null : (
-        <p id={outcomeId} style={outcomeStyle}>
-          {
-            cartularyDesignPresentation.inspector.actionOutcomes[
-              binding.outcome
-            ]
-          }
-        </p>
+        <WorkbookInspectorActionOutcome
+          id={outcomeId}
+          outcome={binding.outcome}
+        />
       )}
       {reason === null || descriptionId ? null : (
         <WorkbookInspectorDisabledReasonMessage id={reasonId}>
@@ -169,11 +182,7 @@ export function WorkbookInspectorRecordContextEntryAction({
         aria-describedby={outcomeId}
         data-record-context-entry={identity}
         tone="quiet"
-        style={{
-          inlineSize: "100%",
-          justifyContent: "flex-start",
-          textAlign: "start",
-        }}
+        style={inspectorCommandRowStyle}
         onClick={(event) => onInvoke(event.currentTarget)}
       >
         {label}
@@ -324,6 +333,7 @@ export function WorkbookInspectorDisabledReasonMessage({
 const actionGroupStyle = {
   display: "grid",
   gap: "var(--ct-spacing-sm)",
+  minInlineSize: 0,
   margin: 0,
   padding: 0,
   border: 0,
@@ -332,12 +342,12 @@ const contextualActionStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
   justifyItems: "stretch",
-  paddingBlock: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 const outcomeStyle = {
-  ...workbookTypography("compact-metadata"),
+  ...workbookTypography("metadata"),
   color: "var(--ct-colors-ink-muted)",
   margin: 0,
+  paddingInlineStart: "var(--ct-spacing-sm)",
 } satisfies CSSProperties;
 const baseButtonStyle = {
   ...workbookFormButtonStyle,
@@ -370,5 +380,6 @@ const disabledReasonStyle = {
   ...workbookTypography("metadata"),
   flexBasis: "100%",
   margin: 0,
+  paddingInlineStart: "var(--ct-spacing-sm)",
   color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;

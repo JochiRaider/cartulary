@@ -34,15 +34,50 @@ const technicalMetadataSurface: Readonly<Record<string, string>> = {
   "Change set ID": "technical-change-set-id",
 };
 
+/**
+ * One Escape collapses the innermost expanded native disclosure holding the
+ * keyboard target inside the handler's element and returns focus to its
+ * summary (Design §§8.5, 12.7). A collapsed disclosure is no longer a layer:
+ * focus left on its summary resolves the next expanded ancestor, then the
+ * caller's own dismissal. Consumes the event only when it collapsed one.
+ */
+export function dismissWorkbookDisclosure(
+  event: KeyboardEvent<HTMLElement>,
+): boolean {
+  if (
+    event.key !== "Escape" ||
+    event.defaultPrevented ||
+    event.nativeEvent.isComposing ||
+    !(event.target instanceof Element)
+  )
+    return false;
+  const disclosure = event.target.closest("details[open]");
+  if (
+    !(disclosure instanceof HTMLDetailsElement) ||
+    !event.currentTarget.contains(disclosure)
+  )
+    return false;
+  event.preventDefault();
+  event.stopPropagation();
+  disclosure.open = false;
+  disclosure.querySelector<HTMLElement>(":scope > summary")?.focus();
+  return true;
+}
+
 export function WorkbookInspectorTechnicalDetails({
+  children,
   fields,
+  label = "Technical details",
 }: {
+  readonly children?: ReactNode;
   readonly fields: readonly WorkbookInspectorTechnicalField[];
+  readonly label?: string;
 }) {
   if (fields.length === 0) return null;
   return (
     <details style={technicalDetailsStyle}>
-      <summary>Technical details</summary>
+      <summary>{label}</summary>
+      {children}
       <dl style={technicalListStyle}>
         {fields.map((field) => (
           <div key={field.label}>
