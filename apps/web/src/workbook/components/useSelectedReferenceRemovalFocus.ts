@@ -6,6 +6,10 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import {
+  useWorkbookInspectorReadingPositionOwner,
+  type WorkbookInspectorReadingPosition,
+} from "../layout/workbookInspectorReadingPosition";
 
 type PendingRemoval = {
   readonly removedId: string;
@@ -23,14 +27,25 @@ function sameIds(left: readonly string[], right: readonly string[]) {
   );
 }
 
-/** Reveal inside nested owned scrollports; never scroll the page or grid. */
-export function revealLocalFocus(target: HTMLElement) {
+/**
+ * Reveal inside nested owned scrollports; never scroll the page or grid. The
+ * inspector body belongs to its reading-position owner, which reveals the
+ * control there below sticky chrome.
+ */
+export function revealLocalFocus(
+  target: HTMLElement,
+  readingPosition?: WorkbookInspectorReadingPosition | null,
+) {
   for (
     let parent = target.parentElement;
     parent && parent !== document.body && parent !== document.documentElement;
     parent = parent.parentElement
   ) {
     if (parent.getAttribute("role") === "grid") return;
+    if (readingPosition && parent === readingPosition.bodyRef.current) {
+      readingPosition.revealFocus(target);
+      continue;
+    }
     const style = getComputedStyle(parent);
     if (!/(auto|scroll)/.test(`${style.overflowY} ${style.overflowX}`))
       continue;
@@ -66,6 +81,7 @@ export function useSelectedReferenceRemovalFocus({
   readonly fallback: () => HTMLElement | null;
   readonly groupRef: RefObject<HTMLElement | null>;
 }) {
+  const readingPosition = useWorkbookInspectorReadingPositionOwner();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const pending = useRef<PendingRemoval | null>(null);
   const priorScope = useRef(scopeKey);
@@ -117,7 +133,8 @@ export function useSelectedReferenceRemovalFocus({
     cancel();
     if (target?.isConnected) {
       target.focus({ preventScroll: true });
-      if (document.activeElement === target) revealLocalFocus(target);
+      if (document.activeElement === target)
+        revealLocalFocus(target, readingPosition);
     }
   });
 

@@ -6,6 +6,7 @@ import type {
   WorkbookCandidateDiscovery,
   WorkbookCandidateDiscoverySnapshot,
 } from "../services/WorkbookCandidateDiscovery";
+import { listenForWorkbookUserIntent } from "./workbookUserIntent";
 
 type ReadAction = "first" | "previous" | "next" | "refresh" | "retry";
 type ReadIntent<T extends WorkbookCandidate> = {
@@ -74,20 +75,7 @@ export function WorkbookCandidateBrowsing<T extends WorkbookCandidate>({
         return;
       current.owned = false;
     };
-    const events = [
-      "focusin",
-      "keydown",
-      "pointerdown",
-      "input",
-      "wheel",
-      "scroll",
-      "touchstart",
-    ] as const;
-    for (const type of events) document.addEventListener(type, retire, true);
-    return () => {
-      for (const type of events)
-        document.removeEventListener(type, retire, true);
-    };
+    return listenForWorkbookUserIntent(retire);
   }, [shownIntent]);
   useEffect(
     () => () => {

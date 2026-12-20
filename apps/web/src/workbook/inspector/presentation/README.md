@@ -148,11 +148,19 @@ classifies operations nor dispatches recovery. Navigation uses one admitted
 section sequence for direct and chooser presentations and never opens lazy
 History. Measurement is clipped independently from the visible scrollport.
 Required and available widths both come from rendered boxes, so CSS zoom
-scales them alike and does not fold navigation that fits. A section the
-navigation positions itself (reopening a subject, explicit activation) stays
-in place while content above it settles, until a reading scroll, focus in the
-body or an owner reveal releases it. Details shown from the top of the body is
-not held, so unfinished work arriving above it stays in view.
+scales them alike and does not fold navigation that fits. Capacity, section
+navigation and the body's reading position are separate units in
+[layout](../../layout/README.md); the shell composes them. The reading
+position (Design §12.7) is the body top, a target navigation or an owner
+placed, the control focus last moved to, or the element a reader scroll left
+at the usable top, and the latest of these decides. Content that loads,
+expands or collapses elsewhere in the body does not move it. Details shown
+from the top of the body keeps the top, so unfinished work arriving above it
+stays in view. Only the reading position, and the field-reveal helper it
+calls, move the body. Reference, Party and collection controls reveal focus
+in the body through it, so their scrolls are not taken for a reader's. An
+attached field editor keeps its own caret and context reveal, and while one
+holds focus the body has no reading position.
 
 The remediation iteration adds quiet shared commands, a navigation-only direct
 attention shortcut for one admitted item, and a single `Sections: current`

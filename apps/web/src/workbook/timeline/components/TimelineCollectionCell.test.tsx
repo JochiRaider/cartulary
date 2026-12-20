@@ -570,12 +570,13 @@ describe("Timeline collection inspection", () => {
     const scrolled = tagRemovalFixture();
     const pending = deferred<RecordPatchOutcome>();
     scrolled.send.mockReturnValueOnce(pending.promise);
-    render(<scrolled.Surface />);
+    const scrolledView = render(<scrolled.Surface />);
     const second = screen.getByRole("button", { name: "Remove tag: beta" });
     second.focus();
     fireEvent.click(second);
     await waitFor(() => expect(scrolled.send).toHaveBeenCalledTimes(1));
-    fireEvent.scroll(document);
+    // The user's scrolling arrives as wheel, touch, key or pointer input.
+    fireEvent.wheel(document);
     await act(async () =>
       pending.resolve({
         kind: "acknowledged",
@@ -593,6 +594,36 @@ describe("Timeline collection inspection", () => {
     );
     // The obsolete restoration moves focus nowhere, not just away from gamma.
     expect(document.activeElement).toBe(document.body);
+    scrolledView.unmount();
+    // A scroll without user input, such as the inspector keeping its reading
+    // position, is not newer intent and keeps the restoration.
+    const kept = tagRemovalFixture();
+    const settling = deferred<RecordPatchOutcome>();
+    kept.send.mockReturnValueOnce(settling.promise);
+    render(<kept.Surface />);
+    const third = screen.getByRole("button", { name: "Remove tag: beta" });
+    third.focus();
+    fireEvent.click(third);
+    await waitFor(() => expect(kept.send).toHaveBeenCalledTimes(1));
+    fireEvent.scroll(document);
+    await act(async () =>
+      settling.resolve({
+        kind: "acknowledged",
+        receipt: {
+          changeSetId: "after-owned-scroll",
+          viewSchemaId: timelineViewSchemaId,
+          row: savedTagRow(2, ["alpha", "gamma"]),
+        },
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Remove tag: beta" }),
+      ).toBeNull(),
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Remove tag: gamma" }),
+    );
   });
   it("keeps an admitted removal on its original record after inspector navigation", async () => {
     const f = tagRemovalFixture();

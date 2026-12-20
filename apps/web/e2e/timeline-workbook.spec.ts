@@ -63,6 +63,7 @@ import {
   fetchRecordHistoryCount,
   openHistoryEventDetails,
 } from "./support/workbook/history";
+import { readingPlace } from "./support/workbook/inspectorReadingPosition";
 import { switchOrdinarySheet } from "./support/workbook/ordinaryCreate";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
@@ -846,18 +847,18 @@ test("Timeline supersession Review stays reachable and late preparation respects
     await expect
       .poll(() => scrollBody.evaluate((element) => element.scrollTop))
       .toBeGreaterThan(beforeScroll);
-    const afterScroll = await scrollBody.evaluate(
-      (element) => element.scrollTop,
-    );
+    // The reader's scroll is their place; late preparation keeps it, even
+    // when content above it settles and the body's offset changes with it.
+    const place = await readingPlace(scrollBody);
     gate = null;
     release();
     await expect(review).toHaveAttribute("aria-busy", "false");
     await expect(confirm).toHaveCount(0);
     await expect(reason).toBeAttached();
     await expect(reason).toBeFocused();
-    expect(await scrollBody.evaluate((element) => element.scrollTop)).toBe(
-      afterScroll,
-    );
+    expect(
+      Math.abs((await place.measure()) - place.offset),
+    ).toBeLessThanOrEqual(1);
     expect(mutations).toEqual([]);
   } finally {
     gate = null;

@@ -352,7 +352,7 @@ it("Mention retry remains connected and focused while its response is held", asy
   expect(document.activeElement).toBe(retry);
   const filter = screen.getByRole("combobox", { name: "Search targets" });
   filter.focus();
-  fireEvent.scroll(document);
+  fireEvent.wheel(document);
   await act(async () => {
     finish?.({
       kind: "accepted",

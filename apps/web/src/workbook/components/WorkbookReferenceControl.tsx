@@ -30,6 +30,7 @@ import { useSelectedReferenceRemovalFocus } from "./useSelectedReferenceRemovalF
 import { WorkbookCandidateQueryControl } from "./WorkbookCandidateQueryControl";
 import { WorkbookMultiCandidatePicker } from "./WorkbookMultiCandidatePicker";
 import { menuStyle } from "./workbookGridControlStyles";
+import { listenForWorkbookUserIntent } from "./workbookUserIntent";
 
 export const WorkbookReferenceContext = createContext<{
   readonly reader: WorkbookReferenceReadPort;
@@ -411,27 +412,12 @@ function useReferenceReadControls(
       if (!current) return;
       if (
         document.activeElement === current.trigger &&
-        (event.target === current.trigger ||
-          event.type === "wheel" ||
-          event.type === "scroll")
+        (event.target === current.trigger || event.type === "wheel")
       )
         return;
       current.owned = false;
     };
-    const events = [
-      "focusin",
-      "keydown",
-      "pointerdown",
-      "input",
-      "wheel",
-      "scroll",
-      "touchstart",
-    ] as const;
-    for (const type of events) document.addEventListener(type, leave, true);
-    return () => {
-      for (const type of events)
-        document.removeEventListener(type, leave, true);
-    };
+    return listenForWorkbookUserIntent(leave);
   }, [shownIntent]);
   useEffect(
     () => () => {

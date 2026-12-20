@@ -82,6 +82,38 @@ if (relationshipsPanel === undefined) {
 
 const noReference = { directReferenceContractId: null };
 
+/** Stubs ResizeObserver; resize(target) notifies each observer of target. */
+function stubResizeObservers() {
+  type Observation = {
+    readonly targets: Set<Element>;
+    readonly notify: (entries: { target: Element }[]) => void;
+  };
+  const observations = new Set<Observation>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly observation: Observation;
+      constructor(notify: Observation["notify"]) {
+        this.observation = { targets: new Set(), notify };
+        observations.add(this.observation);
+      }
+      observe(target: Element) {
+        this.observation.targets.add(target);
+      }
+      unobserve(target: Element) {
+        this.observation.targets.delete(target);
+      }
+      disconnect() {
+        observations.delete(this.observation);
+      }
+    },
+  );
+  return (target: Element) => {
+    for (const { targets, notify } of [...observations])
+      if (targets.has(target)) notify([{ target }]);
+  };
+}
+
 describe("Workbook Inspector presentation", () => {
   it("guards requested edit focus against newer navigation, subject replacement and authority loss", () => {
     const field = hosts.fieldMap["host.location"];
@@ -863,8 +895,9 @@ describe("Workbook Inspector presentation", () => {
       screen.getByRole("textbox", { name: "Unfinished field" }),
     );
     expect((field as HTMLInputElement).value).toBe("Retained value plus draft");
+    // This body cannot scroll, so placing History dispatches no scroll event:
+    // a scroll here would be the reader's and would resume passive selection.
     expect(screen.getByText("Sections: History")).not.toBeNull();
-    fireEvent.scroll(body);
     expect(openHistory).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Open history" })).toBe(
       document.activeElement,
@@ -1128,17 +1161,7 @@ describe("Workbook Inspector presentation", () => {
   });
 
   it("keeps an explicit destination current through its body scroll, then resumes passive selection", () => {
-    let resize: (element: HTMLElement) => void;
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(notify: (entries: { target: HTMLElement }[]) => void) {
-          resize = (target) => notify([{ target }]);
-        }
-        observe = vi.fn();
-        disconnect = vi.fn();
-      },
-    );
+    const resize = stubResizeObservers();
     const details = hosts.inspectorConfig.panels.find(
       (panel) => panel.panelId === "details",
     );
@@ -1226,25 +1249,16 @@ describe("Workbook Inspector presentation", () => {
     const bounds = vi.spyOn(body, "getBoundingClientRect");
     bounds.mockReturnValue(rect(0));
     act(() => resize(body));
-    let detailsTop = 0;
     vi.spyOn(detailsSection, "getBoundingClientRect").mockImplementation(() =>
-      rect(detailsTop - body.scrollTop),
+      rect(-body.scrollTop),
     );
-    // Content above History can settle after it is positioned.
-    let historyTop = 220;
+    const historyTop = 220;
     vi.spyOn(historySection, "getBoundingClientRect").mockImplementation(() =>
       rect(historyTop - body.scrollTop),
     );
     vi.spyOn(openHistory, "getBoundingClientRect").mockImplementation(() =>
       rect(historyTop - body.scrollTop),
     );
-    // A first open shows Details from the top of the body, so unfinished work
-    // arriving above it stays in view.
-    expect(body.scrollTop).toBe(0);
-    detailsTop = 60;
-    act(() => resize(detailsSection));
-    expect(body.scrollTop).toBe(0);
-    detailsTop = 0;
     const documentTop = window.scrollY;
     act(() => {
       expect(navigation.current?.("history", openHistory)).toBe("applied");
@@ -1257,14 +1271,6 @@ describe("Workbook Inspector presentation", () => {
         .getByRole("button", { name: "History" })
         .getAttribute("aria-current"),
     ).toBe("location");
-    // Growth above the destination, then a shrink, keep it in place.
-    historyTop = 320;
-    act(() => resize(detailsSection));
-    expect(body.scrollTop).toBe(320);
-    historyTop = 220;
-    act(() => resize(detailsSection));
-    expect(body.scrollTop).toBe(220);
-    expect(openHistory).toBe(document.activeElement);
     fireEvent.scroll(body);
     expect(cancelPending).not.toHaveBeenCalled();
     expect(
@@ -1299,10 +1305,6 @@ describe("Workbook Inspector presentation", () => {
         .getAttribute("aria-current"),
     ).toBe("location");
     expect(openHistory).toBe(document.activeElement);
-    // A reading scroll released the destination; later growth leaves it.
-    historyTop = 320;
-    act(() => resize(detailsSection));
-    expect(body.scrollTop).toBe(0);
     rerender(view(false));
     expect(navigation.current?.("history", null)).toBe("unavailable");
     expect(
@@ -1312,6 +1314,333 @@ describe("Workbook Inspector presentation", () => {
         }) as HTMLInputElement
       ).value,
     ).toBe("raw");
+  });
+  /** Hosts Details and History in a 100px body with stubbed geometry. */
+  function mountReadingPosition({ attention = false } = {}) {
+    const resize = stubResizeObservers();
+    const details = hosts.inspectorConfig.panels.find(
+      (panel) => panel.panelId === "details",
+    );
+    const history = hosts.inspectorConfig.panels.find(
+      (panel) => panel.panelId === "history",
+    );
+    if (!details || !history) throw new Error("Missing declared sections");
+    const navigation = {
+      current: null as WorkbookInspectorExplicitNavigation | null,
+    };
+    const cancelPending = vi.fn();
+    const work = (workId: string) => ({
+      workId,
+      viewSchemaId: hosts.viewSchemaId,
+      recordId: "host-a",
+      category: "draft" as const,
+      label: `Unsaved ${workId}`,
+      order: 0,
+      isCurrent: () => true,
+      destination: (element: HTMLElement) =>
+        element.querySelector<HTMLElement>("input"),
+      actions: [],
+    });
+    const view = ({ recordId = "host-a", showHistory = true } = {}) => (
+      <WorkbookInspectorShell
+        accessibleLabel="Hosts inspector"
+        config={hosts.inspectorConfig}
+        mode="saved"
+        subject={required(
+          buildWorkbookInspectorSubject({
+            config: hosts.inspectorConfig,
+            kind: "live",
+            label: "Host",
+            recordId,
+            rowVersion: 3,
+            surfaceLabel: "Hosts",
+          }),
+        )}
+        onClose={vi.fn()}
+        onDeliberateNavigation={cancelPending}
+        explicitNavigationRef={(current) => {
+          navigation.current = current;
+        }}
+        sections={[
+          {
+            panel: details,
+            content: (
+              <>
+                <input aria-label="Retained Details draft" defaultValue="raw" />
+                <details>
+                  <summary>Owner disclosure</summary>
+                  <button type="button">Disclosed control</button>
+                </details>
+              </>
+            ),
+            focusDestination: workbookInspectorSectionFocusDestination,
+            ...(attention
+              ? { attention: [work("first"), work("second")] }
+              : {}),
+          },
+          ...(showHistory
+            ? [
+                {
+                  panel: history,
+                  content: (
+                    <>
+                      <button data-inspector-section-entry type="button">
+                        Open history
+                      </button>
+                      <button type="button">Show older history</button>
+                      <fieldset data-inspector-editor-field="history.note">
+                        <legend>History note</legend>
+                        <textarea aria-label="History note" />
+                      </fieldset>
+                    </>
+                  ),
+                  focusDestination: workbookInspectorSectionFocusDestination,
+                },
+              ]
+            : []),
+        ]}
+      />
+    );
+    const { rerender } = render(view());
+    const body = document.querySelector<HTMLElement>(
+      "[data-inspector-scroll-body]",
+    );
+    if (!body) throw new Error("Missing inspector body");
+    const detailsSection = screen.getByTestId(
+      workbookInspectorPanelTestId(hosts.viewSchemaId, "details"),
+    );
+    const historySection = screen.getByTestId(
+      workbookInspectorPanelTestId(hosts.viewSchemaId, "history"),
+    );
+    const openHistory = screen.getByRole("button", { name: "Open history" });
+    Object.defineProperties(body, {
+      clientHeight: { configurable: true, value: 100 },
+      offsetHeight: { configurable: true, value: 20 },
+      scrollHeight: { configurable: true, value: 500 },
+    });
+    const rect = (top: number) =>
+      ({
+        top,
+        bottom: top + 20,
+        left: 0,
+        right: 100,
+        x: 0,
+        y: top,
+        width: 100,
+        height: 20,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    vi.spyOn(body, "getBoundingClientRect").mockReturnValue(rect(0));
+    act(() => resize(body));
+    // Positions within the body's content, before scrolling.
+    const content = { details: 0, history: 220 };
+    vi.spyOn(detailsSection, "getBoundingClientRect").mockImplementation(() =>
+      rect(content.details - body.scrollTop),
+    );
+    vi.spyOn(historySection, "getBoundingClientRect").mockImplementation(() =>
+      rect(content.history - body.scrollTop),
+    );
+    vi.spyOn(openHistory, "getBoundingClientRect").mockImplementation(() =>
+      rect(content.history - body.scrollTop),
+    );
+    const olderHistory = screen.getByRole("button", {
+      name: "Show older history",
+    });
+    vi.spyOn(olderHistory, "getBoundingClientRect").mockImplementation(() =>
+      rect(content.history + 40 - body.scrollTop),
+    );
+    const editor = screen.getByRole("textbox", { name: "History note" });
+    vi.spyOn(editor, "getBoundingClientRect").mockImplementation(() =>
+      rect(content.history + 80 - body.scrollTop),
+    );
+    const draft = screen.getByRole("textbox", {
+      name: "Retained Details draft",
+    });
+    vi.spyOn(draft, "getBoundingClientRect").mockImplementation(() =>
+      rect(content.details + 30 - body.scrollTop),
+    );
+    // Only the elements positioned here have boxes in the body; the test
+    // setup's fixed fallback box would otherwise stay put under scrolling.
+    const fallback = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        return body.contains(this) && this !== body
+          ? ({
+              ...rect(0),
+              bottom: 0,
+              height: 0,
+              right: 0,
+              width: 0,
+            } as DOMRect)
+          : fallback.call(this);
+      },
+    );
+    const current = () =>
+      screen
+        .getAllByRole("button", { name: /^(Details|History)$/ })
+        .find((button) => button.getAttribute("aria-current") === "location")
+        ?.textContent;
+    return {
+      body,
+      cancelPending,
+      content,
+      current,
+      detailsSection,
+      draft,
+      editor,
+      olderHistory,
+      openHistory,
+      rerender: (next: Parameters<typeof view>[0]) => rerender(view(next)),
+      // Content above History loads, expands or collapses.
+      settleAbove: (history: number) => {
+        content.history = history;
+        act(() => resize(detailsSection));
+      },
+      placeHistory: () => {
+        act(() => {
+          expect(navigation.current?.("history", openHistory)).toBe("applied");
+        });
+        expect(body.scrollTop).toBe(content.history);
+      },
+      navigation,
+    };
+  }
+  it("holds the reading position while content above settles", () => {
+    const reading = mountReadingPosition();
+    const { body, openHistory } = reading;
+    const disclosure = screen
+      .getByText("Owner disclosure")
+      .closest("details") as HTMLDetailsElement;
+    // A first open shows Details from the top of the body, so unfinished work
+    // arriving above it stays in view.
+    expect(body.scrollTop).toBe(0);
+    reading.content.details = 60;
+    reading.settleAbove(280);
+    expect(body.scrollTop).toBe(0);
+    reading.content.details = 0;
+    reading.settleAbove(220);
+    reading.placeHistory();
+    expect(reading.current()).toBe("History");
+    // Growth above the destination, then a shrink, keep it in place without
+    // moving focus, cancelling owner work or opening a disclosure.
+    reading.settleAbove(320);
+    expect(body.scrollTop).toBe(320);
+    reading.settleAbove(180);
+    expect(body.scrollTop).toBe(180);
+    expect(openHistory).toBe(document.activeElement);
+    expect(reading.current()).toBe("History");
+    expect(reading.cancelPending).not.toHaveBeenCalled();
+    expect(disclosure.open).toBe(false);
+    // Focus moving on within the body makes that control the reading position.
+    act(() => reading.olderHistory.focus());
+    reading.settleAbove(260);
+    expect(body.scrollTop).toBe(260);
+    expect(reading.olderHistory).toBe(document.activeElement);
+    // A reader scroll makes the element then at the usable top the reading
+    // position: here Open history, which then keeps its place.
+    body.scrollTop = 270;
+    fireEvent.scroll(body);
+    expect(reading.cancelPending).toHaveBeenCalledTimes(1);
+    reading.settleAbove(300);
+    expect(body.scrollTop).toBe(310);
+    reading.settleAbove(240);
+    expect(body.scrollTop).toBe(250);
+    expect(reading.current()).toBe("History");
+    expect(disclosure.open).toBe(false);
+  });
+  it("ends a reading-position placement when the reader, focus, a reveal, navigation, retargeting or concealment takes over", async () => {
+    const user = userEvent.setup();
+    const endings: [
+      string,
+      (
+        reading: ReturnType<typeof mountReadingPosition>,
+      ) => void | Promise<void>,
+      { attention?: boolean }?,
+    ][] = [
+      [
+        "reader scroll",
+        ({ body }) => {
+          body.scrollTop = 10;
+          fireEvent.scroll(body);
+        },
+      ],
+      [
+        "focus within the body",
+        ({ draft }) => {
+          act(() => draft.focus());
+        },
+      ],
+      // A field editor keeps its own control in view, so focus in one, and a
+      // scroll while it has focus, leave the body to the editor.
+      [
+        "field editor focus",
+        ({ editor }) => {
+          act(() => editor.focus());
+        },
+      ],
+      [
+        "reader scroll while a field editor has focus",
+        ({ body, editor }) => {
+          act(() => editor.focus());
+          body.scrollTop = 230;
+          fireEvent.scroll(body);
+        },
+      ],
+      [
+        "owner reveal",
+        async () => {
+          await user.click(
+            screen.getByRole("button", { name: "Unfinished work (2)" }),
+          );
+        },
+        { attention: true },
+      ],
+      [
+        "newer deliberate navigation",
+        ({ navigation }) => {
+          act(() => {
+            expect(
+              navigation.current?.(
+                "details",
+                screen.getByRole("textbox", { name: "Retained Details draft" }),
+              ),
+            ).toBe("applied");
+          });
+        },
+      ],
+      [
+        "retargeting",
+        ({ rerender }) => {
+          rerender({ recordId: "host-b" });
+        },
+      ],
+      [
+        "concealment",
+        ({ rerender, current }) => {
+          rerender({ showHistory: false });
+          expect(current()).toBe("Details");
+        },
+      ],
+    ];
+    for (const [ending, end, options] of endings) {
+      const reading = mountReadingPosition(options);
+      reading.placeHistory();
+      await end(reading);
+      const position = reading.body.scrollTop;
+      reading.settleAbove(reading.content.history + 100);
+      expect(reading.body.scrollTop, ending).toBe(position);
+      cleanup();
+      vi.restoreAllMocks();
+    }
+    // A placement that could not move the body leaves nothing to mistake a
+    // later scroll for: a reader scroll to the same position is the reader's.
+    const reading = mountReadingPosition();
+    reading.placeHistory();
+    fireEvent.scroll(reading.body);
+    expect(reading.cancelPending).not.toHaveBeenCalled();
+    reading.placeHistory();
+    fireEvent.scroll(reading.body);
+    expect(reading.cancelPending).toHaveBeenCalledTimes(1);
   });
   it("measures navigation and fences owner attention without invoking commands", async () => {
     const user = userEvent.setup();
@@ -1389,6 +1718,12 @@ describe("Workbook Inspector presentation", () => {
         ]}
       />
     );
+    // Web fonts finish loading after the first measurement.
+    const fonts = Object.assign(new EventTarget(), { status: "loaded" });
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: fonts,
+    });
     try {
       const { rerender } = render(view());
       expect(screen.queryByRole("button", { name: /^Sections:/ })).toBeNull();
@@ -1425,6 +1760,21 @@ describe("Workbook Inspector presentation", () => {
       expect(screen.getByRole("button", { name: details.label })).toBe(
         document.activeElement,
       );
+      // A loading web font leaves the labels unmeasured, so Sections stands
+      // in until the font's loadingdone measures them again.
+      fonts.status = "loading";
+      fireEvent(window, new Event("resize"));
+      expect(screen.getByRole("button", { name: /^Sections:/ })).toBe(
+        document.activeElement,
+      );
+      fonts.status = "loaded";
+      act(() => {
+        fonts.dispatchEvent(new Event("loadingdone"));
+      });
+      expect(screen.queryByRole("button", { name: /^Sections:/ })).toBeNull();
+      expect(screen.getByRole("button", { name: details.label })).toBe(
+        document.activeElement,
+      );
       await user.click(
         screen.getByRole("button", { name: "Unsaved location" }),
       );
@@ -1455,6 +1805,7 @@ describe("Workbook Inspector presentation", () => {
     } finally {
       size.mockRestore();
       rect.mockRestore();
+      Reflect.deleteProperty(document, "fonts");
     }
   });
   it("validates one live or deleted subject boundary and rejects invalid identity", () => {

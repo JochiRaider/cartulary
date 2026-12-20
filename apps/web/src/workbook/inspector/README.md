@@ -180,8 +180,10 @@ joining the typed binding and authored-feature coverage check.
 [useWorkbookHistoryReadContinuity.ts](useWorkbookHistoryReadContinuity.ts) owns
 presentation scroll/focus continuity for History reads. Its semantic control
 anchor is scoped to the mounted panel, record/view, authorization lifetime and
-request/cursor generation. Matching renders preserve its measured position;
-user interaction, replacement, detachment or obsolete completion cancels it.
+request/cursor generation. It asks the inspector body's reading position to
+hold the older-page control during a continuation and to place the panel after
+a refresh; it writes no scroll position or ancestor style itself. User
+interaction, replacement, detachment or obsolete completion cancels it.
 The initiating recovery control remains mounted and focusable while its admitted
 read is pending, independently of the cleared failure flag. It is busy and
 unavailable for repeat activation; a repeated failure restores the current

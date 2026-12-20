@@ -7,6 +7,7 @@ import {
   useRef,
 } from "react";
 import { revealLocalFocus } from "../../components/useSelectedReferenceRemovalFocus";
+import { useWorkbookInspectorReadingPositionOwner } from "../../layout/workbookInspectorReadingPosition";
 import { type PartyMode, partyModes } from "./partyLinkModel";
 
 /**
@@ -123,6 +124,7 @@ export function usePartyControlFocus({
   readonly groupRef: RefObject<HTMLElement | null>;
   readonly handoff?: PartyControlFocusHandoff | undefined;
 }) {
+  const readingPosition = useWorkbookInspectorReadingPositionOwner();
   const controls = useRef(new Map<PartyControl, HTMLElement>());
   const refs = useRef(new Map<PartyControl, RefCallback<HTMLElement>>());
   const owned = useRef<PartyFocusClaim | null>(null);
@@ -189,7 +191,8 @@ export function usePartyControlFocus({
     const target = elements.find(usable);
     if (!target) return;
     target.focus({ preventScroll: true });
-    if (document.activeElement === target) revealLocalFocus(target);
+    if (document.activeElement === target)
+      revealLocalFocus(target, readingPosition);
   };
   const identify = (active: HTMLElement): PartyFocusTarget | null => {
     if (!groupRef.current?.contains(active)) return null;

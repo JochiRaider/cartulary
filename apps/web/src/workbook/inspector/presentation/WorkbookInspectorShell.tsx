@@ -17,10 +17,15 @@ import {
 } from "react";
 import { workbookTypography } from "../../components/workbookFormStyles";
 import { workbookSurfaceInspectorPanelStyle } from "../../layout/WorkbookSurfaceLayout";
+import { useWorkbookInspectorCapacity } from "../../layout/workbookInspectorCapacity";
 import {
   useWorkbookInspectorNavigation,
   type WorkbookInspectorExplicitNavigation,
 } from "../../layout/workbookInspectorNavigation";
+import {
+  useWorkbookInspectorReadingPosition,
+  WorkbookInspectorReadingPositionContext,
+} from "../../layout/workbookInspectorReadingPosition";
 import { useWorkbookWorkbench } from "../../navigation/WorkbookWorkbenchContext";
 import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
 import { WorkbookInspectorActionButton } from "./WorkbookInspectorActions";
@@ -154,27 +159,27 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
     subject?.kind ?? mode,
     mode === "creation" ? props.context.id : null,
   ]);
+  const capacity = useWorkbookInspectorCapacity(
+    JSON.stringify(sections.map(({ panel }) => panel.label)),
+    scope,
+  );
+  const reading = useWorkbookInspectorReadingPosition(scope);
   const {
     active,
     menuOpen,
     direct,
-    measurementRef,
     onNavigationFocus,
     onNavigationBlur,
-    bodyRef,
-    navigationRef,
     triggerRef,
     closeRef,
     choose,
     navigateExplicit,
-    reveal,
-    onBodyFocus,
     observeScroll,
     toggleMenu,
     dismissMenu,
     remember,
     registerSection,
-  } = useWorkbookInspectorNavigation(scope, sections);
+  } = useWorkbookInspectorNavigation(scope, sections, capacity, reading);
   const registerInspectorFocus = workbench?.registerInspectorFocus;
   const view = subject?.viewSchemaId;
   const record = subject?.recordId;
@@ -304,7 +309,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
           ) : null}
           {active ? (
             <fieldset
-              ref={navigationRef}
+              ref={capacity.navigationRef}
               aria-label="Section navigation"
               style={navigationStyle}
               onFocusCapture={(event) => onNavigationFocus(event.target)}
@@ -336,7 +341,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
               >
                 <div
                   data-inspector-navigation-measure
-                  ref={measurementRef}
+                  ref={capacity.measurementRef}
                   aria-hidden="true"
                   inert
                   style={measurementStyle}
@@ -429,7 +434,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                     );
                   return;
                 }
-                if (attentionRef.current) reveal(attentionRef.current);
+                if (attentionRef.current) reading.reveal(attentionRef.current);
                 attentionRef.current?.focus({ preventScroll: true });
               }}
             >
@@ -439,96 +444,98 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
             </button>
           ) : null}
         </header>
-        <div
-          data-inspector-scroll-body
-          style={bodyStyle}
-          ref={bodyRef}
-          onFocusCapture={onBodyFocus}
-          onScroll={() => {
-            if (observeScroll()) props.onDeliberateNavigation?.();
-          }}
-        >
-          {props.mode === "empty" && props.inspectionHint ? (
-            <p style={messageStyle}>
-              <span data-inspector-overlay-hint>
-                Close the inspector to return to the grid.{" "}
-              </span>
-              {props.inspectionHint}
-            </p>
-          ) : null}
-          {presented ? (
-            <details key={scope}>
-              <summary>Record context</summary>
-              <RecordContext subject={presented} />
-              <p style={fullLabelStyle}>{presented.label}</p>
-            </details>
-          ) : null}
-          {attention.length ? (
-            <section
-              ref={attentionRef}
-              tabIndex={-1}
-              aria-label="Unfinished work"
-              style={panelSectionStyle}
-            >
-              <h3 style={panelTitleStyle}>Unfinished work</h3>
-              {attention.map(({ section, entry }) => (
-                <div
-                  key={entry.workId}
-                  data-inspector-attention={entry.category}
-                >
-                  <button
-                    type="button"
-                    style={attentionButtonStyle}
-                    onClick={() => {
-                      if (admitsAttention(entry))
-                        chooseDeliberately(section, entry.destination);
-                    }}
+        <WorkbookInspectorReadingPositionContext value={reading}>
+          <div
+            data-inspector-scroll-body
+            style={bodyStyle}
+            ref={reading.bodyRef}
+            onFocusCapture={(event) => reading.observeFocus(event.target)}
+            onScroll={() => {
+              if (observeScroll()) props.onDeliberateNavigation?.();
+            }}
+          >
+            {props.mode === "empty" && props.inspectionHint ? (
+              <p style={messageStyle}>
+                <span data-inspector-overlay-hint>
+                  Close the inspector to return to the grid.{" "}
+                </span>
+                {props.inspectionHint}
+              </p>
+            ) : null}
+            {presented ? (
+              <details key={scope}>
+                <summary>Record context</summary>
+                <RecordContext subject={presented} />
+                <p style={fullLabelStyle}>{presented.label}</p>
+              </details>
+            ) : null}
+            {attention.length ? (
+              <section
+                ref={attentionRef}
+                tabIndex={-1}
+                aria-label="Unfinished work"
+                style={panelSectionStyle}
+              >
+                <h3 style={panelTitleStyle}>Unfinished work</h3>
+                {attention.map(({ section, entry }) => (
+                  <div
+                    key={entry.workId}
+                    data-inspector-attention={entry.category}
                   >
-                    {entry.label}
-                  </button>
-                  {entry.actions?.map((action) => (
-                    <WorkbookInspectorActionButton
-                      key={action.label}
+                    <button
+                      type="button"
+                      style={attentionButtonStyle}
                       onClick={() => {
-                        if (admitsAttention(entry)) action.invoke();
+                        if (admitsAttention(entry))
+                          chooseDeliberately(section, entry.destination);
                       }}
                     >
-                      {action.label}
-                    </WorkbookInspectorActionButton>
-                  ))}
-                </div>
+                      {entry.label}
+                    </button>
+                    {entry.actions?.map((action) => (
+                      <WorkbookInspectorActionButton
+                        key={action.label}
+                        onClick={() => {
+                          if (admitsAttention(entry)) action.invoke();
+                        }}
+                      >
+                        {action.label}
+                      </WorkbookInspectorActionButton>
+                    ))}
+                  </div>
+                ))}
+              </section>
+            ) : null}
+            <WorkbookInspectorSectionReveal value={revealSection}>
+              {sections.map((section) => (
+                <WorkbookInspectorPanelSection
+                  key={section.panel.panelId}
+                  panel={section.panel}
+                  viewSchemaId={config.viewSchemaId}
+                  onFocus={() => remember(section.panel.panelId)}
+                  elementRef={(element) => {
+                    registerSection(section.panel.panelId, element);
+                    section.elementRef?.(element);
+                  }}
+                >
+                  {section.content}
+                </WorkbookInspectorPanelSection>
               ))}
-            </section>
-          ) : null}
-          <WorkbookInspectorSectionReveal value={revealSection}>
-            {sections.map((section) => (
-              <WorkbookInspectorPanelSection
-                key={section.panel.panelId}
-                panel={section.panel}
-                viewSchemaId={config.viewSchemaId}
-                onFocus={() => remember(section.panel.panelId)}
-                elementRef={(element) => {
-                  registerSection(section.panel.panelId, element);
-                  section.elementRef?.(element);
-                }}
+            </WorkbookInspectorSectionReveal>
+            {mode === "saved" && !concealed ? props.feedback : null}
+            {presented === null ? null : (
+              <section
+                aria-label="Record technical metadata"
+                style={metadataStyle}
               >
-                {section.content}
-              </WorkbookInspectorPanelSection>
-            ))}
-          </WorkbookInspectorSectionReveal>
-          {mode === "saved" && !concealed ? props.feedback : null}
-          {presented === null ? null : (
-            <section
-              aria-label="Record technical metadata"
-              style={metadataStyle}
-            >
-              <WorkbookInspectorTechnicalDetails
-                key={scope}
-                fields={subjectTechnicalFields(presented)}
-              />
-            </section>
-          )}
-        </div>
+                <WorkbookInspectorTechnicalDetails
+                  key={scope}
+                  fields={subjectTechnicalFields(presented)}
+                />
+              </section>
+            )}
+          </div>
+        </WorkbookInspectorReadingPositionContext>
       </aside>
     </WorkbookInspectorCommandSubject>
   );

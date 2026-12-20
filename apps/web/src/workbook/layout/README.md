@@ -24,6 +24,9 @@ repeated viewport subtraction in surface components.
 | [workbookShellStyles.ts](workbookShellStyles.ts) | Shared shell chrome, work-area, viewport-overlay, and responsive style slots. |
 | [WorkbookAuxiliaryDock.tsx](WorkbookAuxiliaryDock.tsx) | One presentation attachment for Record, Work and Recovery, hosted by the shared frame. |
 | [WorkbookSurfaceLayout.tsx](WorkbookSurfaceLayout.tsx) | Shared work-area, bounded contextual feedback, independently scrolling grid/inspector slots, overlay geometry, resize behavior, and focus restoration. |
+| [workbookInspectorCapacity.ts](workbookInspectorCapacity.ts) | Decides from rendered boxes whether inspector section labels fit as direct buttons or fold into the Sections chooser; writes no scroll position. |
+| [workbookInspectorNavigation.ts](workbookInspectorNavigation.ts) | Inspector section navigation state: current and retained section, explicit navigation, the Sections chooser, passive selection and focus transfer between presentations; observes no geometry. |
+| [workbookInspectorReadingPosition.ts](workbookInspectorReadingPosition.ts) | Sole owner of an inspector body's scroll position: the body top, a placed or held target, the focused control, or the element a reader scrolled to, kept in place through later layout change; it stands back while an attached field editor holds focus, and reveals other focused controls for their owners. |
 | [WorkbookQuerySummarySlot.tsx](WorkbookQuerySummarySlot.tsx) | Presentation destination for the conditional query strip. The existing query control retains its reducer and command ownership across responsive changes. |
 
 Optional work-area event callbacks retain surface-owned menu admission; the

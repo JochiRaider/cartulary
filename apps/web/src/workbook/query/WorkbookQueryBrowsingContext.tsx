@@ -288,6 +288,18 @@ class WorkbookQueryBrowsingRegistry {
     select(recordId, () => {});
     return true;
   }
+  /**
+   * Makes the row of the surface's active cell its selected row, for an opener
+   * that names no row of its own. False when the active cell is not on a
+   * loaded saved row, which leaves the selected row as it was.
+   */
+  selectActiveRecord(view: string) {
+    const anchor = this.grid(view)?.getActiveCell?.();
+    return (
+      anchor?.rowIdentity.kind === "core_record" &&
+      this.selectLoadedRecord(view, anchor.rowIdentity.recordId)
+    );
+  }
   grid(view: string) {
     return this.grids.get(view)?.ref.current ?? null;
   }

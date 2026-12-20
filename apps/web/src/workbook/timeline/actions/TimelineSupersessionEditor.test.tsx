@@ -269,8 +269,10 @@ it("Timeline supersession retires late review after keyboard pointer or scroll n
     } else if (interaction === "pointer") {
       fireEvent.pointerDown(reason);
       reason.focus();
-    } else
-      fireEvent.scroll(
+    }
+    // The user's scrolling arrives as wheel, touch, key or pointer input.
+    else
+      fireEvent.wheel(
         screen.getByRole("region", { name: "Timeline supersession" }),
       );
     const destination = document.activeElement;
@@ -284,6 +286,25 @@ it("Timeline supersession retires late review after keyboard pointer or scroll n
     expect((reason as HTMLTextAreaElement).value).toBe("Keep authored reason");
     view.unmount();
   }
+  // A scroll without user input, such as the inspector keeping its reading
+  // position, is not navigation and leaves the review to complete.
+  const input = props();
+  const pending = deferred<boolean>();
+  input.onPrepare.mockReturnValue(pending.promise);
+  render(<TimelineSupersessionEditor {...input} />);
+  fireEvent.change(screen.getByLabelText("Reason for supersession"), {
+    target: { value: "Keep authored reason" },
+  });
+  const review = screen.getByRole("button", { name: "Review supersession" });
+  review.focus();
+  fireEvent.click(review);
+  fireEvent.scroll(
+    screen.getByRole("region", { name: "Timeline supersession" }),
+  );
+  pending.resolve(true);
+  expect(
+    await screen.findByRole("button", { name: "Confirm supersede" }),
+  ).toBeTruthy();
 });
 
 it("Timeline supersession preparation failure retains replacement and supports explicit retry", async () => {

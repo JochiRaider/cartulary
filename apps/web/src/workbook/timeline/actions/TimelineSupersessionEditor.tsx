@@ -1,5 +1,6 @@
 import { timelineCaptureActionTestId } from "@cartulary/ui-contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
 import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { TimelineCandidatePort } from "./TimelineCandidatePort";
 import {
@@ -90,19 +91,7 @@ export function TimelineSupersessionEditor({
         return;
       current.interacted = true;
     };
-    const events = [
-      "focusin",
-      "keydown",
-      "pointerdown",
-      "wheel",
-      "touchstart",
-      "scroll",
-    ] as const;
-    for (const event of events) document.addEventListener(event, retire, true);
-    return () => {
-      for (const event of events)
-        document.removeEventListener(event, retire, true);
-    };
+    return listenForWorkbookUserIntent(retire);
   }, []);
   const selected =
     replacement === null

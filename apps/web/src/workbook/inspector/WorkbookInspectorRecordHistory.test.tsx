@@ -36,6 +36,10 @@ type RecordLifecycleAccepted = {
 
 import type { RecordHistoryRollbackTarget } from "../history/workbookHistoryItem";
 
+import {
+  WorkbookInspectorReadingPosition,
+  WorkbookInspectorReadingPositionContext,
+} from "../layout/workbookInspectorReadingPosition";
 import type { WorkbookOperationOutcome } from "../mutations/workbookOperationOutcome";
 
 interface RecordRouteCommandPort {
@@ -243,7 +247,14 @@ describe("WorkbookInspectorRecordHistory", () => {
       const scroller = document.createElement("div");
       scroller.style.overflowY = "auto";
       scroller.style.overflowAnchor = "auto";
+      Object.defineProperties(scroller, {
+        clientHeight: { configurable: true, value: 100 },
+        scrollHeight: { configurable: true, value: 1000 },
+      });
       scroller.scrollTop = 40;
+      // The inspector body's reading position owns the scroller.
+      const reading = new WorkbookInspectorReadingPosition();
+      reading.bodyRef.current = scroller;
       const panel = document.createElement("section");
       const older = document.createElement("button");
       const retry = document.createElement("button");
@@ -307,6 +318,11 @@ describe("WorkbookInspectorRecordHistory", () => {
           ),
         {
           initialProps,
+          wrapper: ({ children }) => (
+            <WorkbookInspectorReadingPositionContext value={reading}>
+              {children}
+            </WorkbookInspectorReadingPositionContext>
+          ),
         },
       );
       try {

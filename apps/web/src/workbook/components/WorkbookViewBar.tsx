@@ -269,7 +269,10 @@ export function WorkbookViewBar({
             style={toolbarButtonStyle}
             title={compactActions ? "Open inspector" : undefined}
             type="button"
-            onClick={onInspectorOpen}
+            onClick={() => {
+              browsing.selectActiveRecord(surface);
+              onInspectorOpen();
+            }}
           >
             <SlidersHorizontal aria-hidden="true" size={16} />
             {compactActions ? null : "Inspect"}

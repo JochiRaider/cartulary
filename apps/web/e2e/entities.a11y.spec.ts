@@ -455,7 +455,7 @@ test("a11y.dismissed host and identity source text remains readable in active an
     page.getByTestId(
       relationshipItemsTestId(dismissedRow.record_id, identityRefsFieldKey),
     ),
-  ).toContainText("No items");
+  ).toContainText("No active identity mentions.");
   const dismissedCases = [
     {
       entityType: "host",

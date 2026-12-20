@@ -4317,6 +4317,35 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.inspector_reading_position",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [
+        "web.design"
+      ],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/inspector/presentation/WorkbookInspectorPresentation.test.tsx",
+        "titles": [
+          "Workbook Inspector presentation ends a reading-position placement when the reader, focus, a reveal, navigation, retargeting or concealment takes over",
+          "Workbook Inspector presentation holds the reading position while content above settles"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.inspector_related_record_model_20a3b73f6d",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",

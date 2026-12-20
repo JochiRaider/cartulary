@@ -18,7 +18,9 @@ import {
   WorkbookRelationshipChip,
   workbookRelationshipChipBaseStyle,
 } from "../../components/WorkbookRelationshipChip";
+import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
 import { WorkbookExplicitPatchRecovery } from "../../inspector/WorkbookExplicitPatchRecovery";
+import { useWorkbookInspectorReadingPositionOwner } from "../../layout/workbookInspectorReadingPosition";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import { projectTimelineCollectionPresentation } from "../models/timelineCollectionPresentation";
@@ -94,6 +96,7 @@ type TimelineCollectionCellProps = {
 
 export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
   const { binding, label, row, surface } = props;
+  const readingPosition = useWorkbookInspectorReadingPositionOwner();
   const cellRef = useRef<HTMLFieldSetElement>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const controls = useRef(new Map<string, HTMLButtonElement>());
@@ -290,20 +293,10 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
       cellRef.current;
     cancelRemovalFocus();
     target?.focus({ preventScroll: true });
-    if (target && cellRef.current?.contains(target)) {
-      const scrollBody = target.closest<HTMLElement>(
-        "[data-inspector-scroll-body]",
-      );
-      if (scrollBody) {
-        const targetBounds = target.getBoundingClientRect();
-        const bodyBounds = scrollBody.getBoundingClientRect();
-        if (targetBounds.top < bodyBounds.top)
-          scrollBody.scrollTop += targetBounds.top - bodyBounds.top;
-        else if (targetBounds.bottom > bodyBounds.bottom)
-          scrollBody.scrollTop += targetBounds.bottom - bodyBounds.bottom;
-      }
-    }
+    if (target && cellRef.current?.contains(target))
+      readingPosition?.revealFocus(target);
   }, [
+    readingPosition,
     isInspector,
     canRemoveTags,
     row.recordId,
@@ -315,7 +308,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
     const cancelOnNewIntent = (event: Event) => {
       const intent = removalFocus.current;
       if (!intent) return;
-      if (event.type === "scroll") {
+      if (event.type === "wheel" || event.type === "touchstart") {
         cancelRemovalFocus();
         return;
       }
@@ -330,16 +323,10 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
       )
         cancelRemovalFocus();
     };
-    document.addEventListener("pointerdown", cancelOnNewIntent, true);
-    document.addEventListener("keydown", cancelOnNewIntent, true);
-    document.addEventListener("focusin", cancelOnNewIntent, true);
-    document.addEventListener("scroll", cancelOnNewIntent, true);
+    const stop = listenForWorkbookUserIntent(cancelOnNewIntent);
     return () => {
       cancelRemovalFocus();
-      document.removeEventListener("pointerdown", cancelOnNewIntent, true);
-      document.removeEventListener("keydown", cancelOnNewIntent, true);
-      document.removeEventListener("focusin", cancelOnNewIntent, true);
-      document.removeEventListener("scroll", cancelOnNewIntent, true);
+      stop();
     };
   }, [cancelRemovalFocus]);
   const removeTag = (

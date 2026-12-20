@@ -14,6 +14,7 @@ import {
   type HistoryPageProvenance,
   sameHistoryReadScope,
 } from "../history/workbookHistoryPage";
+import { useWorkbookInspectorReadingPositionOwner } from "../layout/workbookInspectorReadingPosition";
 import type { WorkbookRecordHistoryState } from "./workbookRecordHistoryModel";
 
 type ReadAnchor = {
@@ -22,11 +23,6 @@ type ReadAnchor = {
   readonly panel: HTMLElement;
   readonly trigger: HTMLButtonElement;
   readonly recovery: boolean;
-  readonly top: number;
-  readonly scrollers: readonly {
-    element: HTMLElement;
-    overflowAnchor: string;
-  }[];
 };
 type RecoveryFailure = NonNullable<HistoryBrowsingState["failure"]>;
 type RetainedRecovery = {
@@ -35,7 +31,10 @@ type RetainedRecovery = {
   readonly trigger: HTMLButtonElement;
 };
 
-/** Presentation-only continuity; accepted pages and request authority stay in the read owner. */
+/**
+ * Presentation-only continuity; accepted pages and request authority stay in
+ * the read owner, and the inspector body's reading position moves the body.
+ */
 export function useWorkbookHistoryReadContinuity(
   state: WorkbookRecordHistoryState,
   panelRef: RefObject<HTMLElement | null>,
@@ -44,11 +43,10 @@ export function useWorkbookHistoryReadContinuity(
   readable = true,
 ) {
   const anchor = useRef<ReadAnchor | null>(null);
+  const reading = useWorkbookInspectorReadingPositionOwner();
   const [retainedRecovery, setRetainedRecovery] =
     useState<RetainedRecovery | null>(null);
   const clear = useCallback(() => {
-    for (const scroller of anchor.current?.scrollers ?? [])
-      scroller.element.style.overflowAnchor = scroller.overflowAnchor;
     anchor.current = null;
   }, []);
   const retire = useCallback(() => {
@@ -143,24 +141,18 @@ export function useWorkbookHistoryReadContinuity(
       return;
     }
     if (saved.kind === "continuation") {
-      const target = olderButton.current;
-      if (!target) {
+      if (!olderButton.current) {
         retire();
         return;
       }
-      for (const { element } of saved.scrollers)
-        element.scrollTop += target.getBoundingClientRect().top - saved.top;
+      // The reading position holds the older-page control in place.
+      reading?.settle();
     } else if (
       saved.kind === "refresh" &&
       !browsing.pending &&
       !browsing.failure
-    ) {
-      const scroller = saved.scrollers[0]?.element;
-      if (scroller)
-        scroller.scrollTop +=
-          saved.panel.getBoundingClientRect().top -
-          scroller.getBoundingClientRect().top;
-    }
+    )
+      reading?.place(saved.panel);
     if (!browsing.pending) {
       if (!browsing.failure || !saved.recovery)
         (saved.kind === "continuation"
@@ -176,6 +168,7 @@ export function useWorkbookHistoryReadContinuity(
     olderButton,
     refreshButton,
     readable,
+    reading,
     retainedRecovery,
     retire,
   ]);
@@ -199,23 +192,7 @@ export function useWorkbookHistoryReadContinuity(
         (kind !== "refresh" || browsing.pending.kind === "refresh"))
     )
       return;
-    const scrollers: { element: HTMLElement; overflowAnchor: string }[] = [];
-    for (
-      let parent = panel.parentElement;
-      parent;
-      parent = parent.parentElement
-    ) {
-      if (
-        /(auto|scroll)/.test(getComputedStyle(parent).overflowY) ||
-        parent === document.scrollingElement
-      ) {
-        scrollers.push({
-          element: parent,
-          overflowAnchor: parent.style.overflowAnchor,
-        });
-        parent.style.overflowAnchor = "none";
-      }
-    }
+    if (kind === "continuation") reading?.hold(target);
     const request: HistoryPageProvenance = {
       scope: browsing.scope,
       recordId: browsing.recordId,
@@ -238,8 +215,6 @@ export function useWorkbookHistoryReadContinuity(
       trigger,
       kind,
       recovery,
-      top: target.getBoundingClientRect().top,
-      scrollers,
       request,
     };
     if (recovery && browsing.failure)

@@ -9,6 +9,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import { WorkbookSearchableCandidateChooser } from "../../components/WorkbookSearchableCandidateChooser";
+import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
 import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   type MentionCreationOperation,
@@ -60,25 +61,9 @@ export function TimelineMentionActionControls({
         return;
       intent.interacted = true;
     };
-    for (const type of [
-      "focusin",
-      "keydown",
-      "pointerdown",
-      "wheel",
-      "scroll",
-      "touchstart",
-    ])
-      document.addEventListener(type, interrupt, true);
+    const stop = listenForWorkbookUserIntent(interrupt);
     return () => {
-      for (const type of [
-        "focusin",
-        "keydown",
-        "pointerdown",
-        "wheel",
-        "scroll",
-        "touchstart",
-      ])
-        document.removeEventListener(type, interrupt, true);
+      stop();
       focusIntent.current = null;
     };
   }, []);

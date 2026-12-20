@@ -651,14 +651,30 @@ test("Timeline retains initial History retry focus in a narrow Inspector", async
           parent = parent.parentElement;
         return parent?.scrollTop ?? 0;
       });
+    // The summary's place below the scroll body's top, which the reader sees.
+    const readingPlace = () =>
+      summary.evaluate((element) => {
+        let parent = element.parentElement;
+        while (
+          parent &&
+          !/(auto|scroll)/.test(getComputedStyle(parent).overflowY)
+        )
+          parent = parent.parentElement;
+        return (
+          element.getBoundingClientRect().top -
+          (parent?.getBoundingClientRect().top ?? 0)
+        );
+      });
     const beforeWheel = await scrollPosition();
     await page.mouse.wheel(0, 120);
     await expect.poll(scrollPosition).toBeGreaterThan(beforeWheel);
-    const position = await scrollPosition();
+    const place = await readingPlace();
     releaseRefresh();
     await expect(panel).not.toContainText("Refreshing…");
     await expect(summary).toBeFocused();
-    expect(await scrollPosition()).toBe(position);
+    // The reader's scroll ended History's refresh placement; content that
+    // settles above the reader's place does not move it.
+    expect(Math.abs((await readingPlace()) - place)).toBeLessThanOrEqual(1);
 
     releaseRefresh();
 
