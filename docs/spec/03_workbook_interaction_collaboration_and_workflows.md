@@ -148,9 +148,11 @@ Verified by: AC-453, AC-456..AC-457, AC-462
 **REQ-03-292**
 The workbook client MUST execute inspector feature groups using the deterministic algorithms in this subsection. These algorithms govern client-visible interaction only. Server-side authorization, route validation, mutation legality, and source-state changes remain owned by the route and domain owners.
 Profiles: base
-Verified by: AC-453, AC-456..AC-458, AC-462, AC-571
+Verified by: AC-453, AC-456..AC-458, AC-462, AC-571, AC-701
 
 Algorithm: `open_inspector(origin, selected_record_id)`.
+
+An origin that names no row of its own, such as the view-bar Inspect control, takes the row of the surface's active cell as its selected row; with no active cell it keeps the selected row.
 
 1. If the inspector is already open for the same selected `record_id`, preserve the active panel unless the invoking origin names another declared panel.
 2. If no saved row is selected, open the inspector in `no_row_selected` state.

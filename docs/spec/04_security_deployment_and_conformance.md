@@ -5190,6 +5190,8 @@ capture, conflict, queue, saved-view and authorization criteria apply.
   - Claim: `base`
 - **AC-462**: Switching saved views over the same `view_schema_id` does not change inspector config; switching to a different immutable `view_schema_id` selects that schema's config; saved views persist no open inspector state, active panel, form state, preview state, confirmation, rollback preview, merge plan, or stale inspector state.
   - Claim: `base`
+- **AC-701**: With the inspector closed, after keyboard movement from one saved row to another, the Inspect control opens the inspector on the active cell's row in the adjacent dock and in each overlay layout; on Timeline, Space and Alt+H on that cell open the same row.
+  - Claim: `base`
 
 ### 9.17 Additional Base Profile criteria for inspector workflow connections
 

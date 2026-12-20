@@ -5854,7 +5854,7 @@ captures. Its keys and `golden_artifacts` MUST match exactly. The owning shell's
 resolved density is the declared property, including inherited Timeline compact
 density when no account override exists. No theme is inapplicable in the current
 application profile.
-Capture intent v3, reconciliation v4, golden manifest v2, UI-review bundle v3,
+Capture intent v3, reconciliation v4, golden manifest v2, UI-review bundle v4,
 and browser target result v10 replace their current predecessors atomically.
 The target result identifies the visual reconciliation artifact by the stable
 role `frontend_visual_reconciliation`; the referenced artifact's validated
@@ -6603,12 +6603,12 @@ rules; schema files are projections.
 | Schema ID | Role and lifetime |
 | --- | --- |
 | `cartulary.ui_review_session.v1` | Retained mutable locator from Section 6. |
-| `cartulary.ui_review_action.v3` | Private caller request from Section 11.11. |
+| `cartulary.ui_review_action.v4` | Private caller request from Section 11.11. |
 | `cartulary.ui_review_capture_request.v1` | Private caller request from Section 8.4. |
 | `cartulary.ui_review_analysis_request.v1` | Private caller request from Section 8.6. |
 | `cartulary.ui_review_command_result.v2` | Transient finite-command stdout/result; contains local private references. |
 | `cartulary.ui_review_receipt.v2` | Immutable retained structural operation or terminal receipt. |
-| `cartulary.ui_review_bundle.v3` | Private immutable observations, analyses, and artifact references. |
+| `cartulary.ui_review_bundle.v4` | Private immutable observations, analyses, and artifact references. |
 | `cartulary.ui_review_observations.v1` | Private DOM, accessibility, axe, console, and network component. |
 
 The schema path for each is `tools/schemas/<schema_id>.schema.json` and the schema
@@ -6618,6 +6618,9 @@ Classify action/capture/analysis requests as `owner_input`, observation componen
 as `shared_component`, and session/result/receipt/bundle schemas as
 `public_contract`. Classification describes the interface, not permission to
 retain or publish its data; private bundles remain private.
+A schema that refers to another review schema keeps its own version when only
+the referenced version changes and its own fields do not (amended 2026-12-20,
+RT-3).
 
 `Digest` is exactly 64 lowercase SHA-256 hexadecimal characters. `ArtifactRef`
 contains exactly `path`, `sha256`, `bytes`, and `media_type`: a nonempty normalized
@@ -6655,8 +6658,10 @@ an unclassified cause uses `preparation_failed`, preserving its known phase.
 Result and receipt v1 have no compatibility reader. Drain active sessions with
 the old implementation before a coordinated v2 upgrade or rollback. Existing
 receipts remain immutable; locator, capture/analysis request and bundle versions are unchanged. The action
-request uses v3 for bounded diagnostics and retains the fixed CSS zoom action;
-there is no action-v1 or action-v2 compatibility reader.
+request uses v4, which keeps bounded diagnostics and adds text spacing, zoom 200
+and the documented workbook keys; there is no action-v1, v2 or v3 compatibility
+reader. Bundle v3 has no compatibility reader; drain active sessions before an
+upgrade or rollback, as for result and receipt v2.
 `PrivateRef` is `{kind, absolute_path}` with kind `bundle`, `image`, `observations`,
 or `report`; the path is validated beneath this session's private root.
 
@@ -6760,10 +6765,15 @@ mutable source root. Import refs never enter structural receipts.
 
 The observation context has exactly `epoch`, `started_at`, `finished_at`,
 `duration_ms`, `viewport`, `image_dimensions`, `device_scale_factor`,
-`visual_viewport_scale`, `css_zoom`, `theme`, `density`, `document_generation`, `scope`,
+`visual_viewport_scale`, `css_zoom`, `text_spacing`, `theme`, `density`,
+`document_generation`, `scope`,
 and `coordinate_transform`. Viewport and image dimensions are `{width,height}`;
 all dimensions are positive integers. Browser scale and CSS zoom are finite
 positive numbers; unavailable CSS zoom is null, never inferred from image size.
+Text spacing (amended 2026-12-20, RT-2) is `wcag` when the adapter's
+text-spacing stylesheet is present in the observed document and `default`
+otherwise. It is null for an imported capture and is never inferred from
+rendered text.
 Theme and density are observed owner values or null when unavailable; null makes
 an unbound review incomplete for that property but fails a binding that requires
 it. Document generation is a session-local nonnegative integer advanced on each
@@ -11180,7 +11190,7 @@ Verified by: TH-HARNESS-AC-108, TH-HARNESS-AC-110, TH-HARNESS-AC-111, TH-HARNESS
 
 **TH-HARNESS-REQ-417**
 The request is a closed object with exactly
-`schema_id="cartulary.ui_review_action.v3"`, `expected_epoch`, `action`, and
+`schema_id="cartulary.ui_review_action.v4"`, `expected_epoch`, `action`, and
 `parameters`. `expected_epoch` is a nonnegative integer. A mismatch fails with
 `configuration_error` before admission; callers MUST take a new snapshot after
 another actor changes the session. `parameters` is the closed variant selected
@@ -11198,21 +11208,30 @@ MUST NOT expose arbitrary-code or arbitrary-endpoint entry points.
 | `press` | `target: Target` or null, `key: Key` | Send one supported key/chord to the target, or current focused element when null. |
 | `select` | `target: Target`, `values: string[]` | Select 1–32 exact option values, each at most 1024 UTF-8 bytes, no duplicates. |
 | `scroll` | `target: Target` or null, `x: integer`, `y: integer` | Set absolute CSS-pixel offsets in the target or document, clamped by the browser to legal offsets; return observed offsets. Range 0–1000000. |
-| `zoom` | `percent: 100 or 125` | Set only the document root CSS zoom; retain focus ownership and normal epoch invalidation. |
+| `zoom` | `percent: 100, 125 or 200` | Set only the document root CSS zoom; retain focus ownership and normal epoch invalidation. |
+| `text_spacing` | `spacing: "default" or "wcag"` | Add or remove the adapter's one text-spacing stylesheet on the current document; retain focus ownership and normal epoch invalidation. |
 | `resize` | `width: integer`, `height: integer` | Set viewport; each dimension 320–3840 inclusive; maximum area 8294400 CSS pixels. |
 | `focus` | `target: Target` | Focus the uniquely resolved focusable target and return the observed active-element identity. |
 | `authenticate` | `actor: enum` | Seeded mode only; actors `admin`, `editor`, `viewer`, `empty` resolve through the private seed owner. Use ordinary application authentication; no credential output or authorization bypass. |
 
-The v3 action request retains `zoom` with exactly `{percent: 100}` or
-`{percent: 125}`. It sets only the document root's CSS zoom, advances the action
-epoch and invalidates element references as other page mutations do. It does not
-change device scale, browser zoom, page content or focus directly. Observations
-continue to report CSS zoom and viewport/device scales separately. Other values,
-unknown fields and arbitrary script input are rejected before page mutation.
-This supports the workbook's required responsive focus qualification.
+The v4 action request (amended 2026-12-20, RT-1) sets CSS zoom with exactly
+`{percent: 100}`, `{percent: 125}` or `{percent: 200}`, and text spacing with
+exactly `{spacing: "default"}` or `{spacing: "wcag"}`. Zoom sets only the
+document root's CSS zoom. `wcag` adds one adapter-owned stylesheet that sets
+line height 1.5, paragraph spacing 2, letter spacing 0.12 and word spacing 0.16
+font-size multiples on every element; `default` removes it. Each advances the
+action epoch and invalidates element references as other page mutations do.
+Neither changes device scale, browser zoom, focus, or page content other than
+that stylesheet. Both apply to the current document, so a main-frame navigation
+returns to 100% zoom and default spacing. Observations report CSS zoom, text
+spacing and viewport and device scales separately. Other values, unknown fields
+and arbitrary script input are rejected before page mutation. This supports the
+workbook's required responsive focus qualification and its text-enlargement and
+text-spacing checks.
 
-The v3 request adds only `diagnostic_snapshot`. Superseded action requests have
-no compatibility reader. This operation uses the existing session lock, expected
+The v3 request added `diagnostic_snapshot`; v4 adds `text_spacing`, zoom 200 and
+the keys below. Superseded action requests have no compatibility reader. This
+operation uses the existing session lock, expected
 epoch, origin restrictions and operation deadline. Artifact mode rejects it. The
 API adapter remains the sole owner of actions, authentication, actionable element
 references, captures and canonical evidence. Upstream CLI references are diagnostic
@@ -11256,10 +11275,17 @@ Zero or multiple matches fail without selecting the first match. Element referen
 are private, session-local, and valid only for their exact epoch and current document;
 navigation or a new browser action invalidates them.
 
-`Key` is one of `Tab`, `Shift+Tab`, `Enter`, `Escape`, `Space`, `ArrowUp`,
-`ArrowDown`, `ArrowLeft`, `ArrowRight`, `Home`, `End`, `PageUp`, `PageDown`,
-`Backspace`, `Delete`, `Control+A`, `Control+C`, or `Control+V`. Clipboard content
-remains private. Other keys require a later interface revision. Uploads, downloads,
+`Key` is one of `Tab`, `Shift+Tab`, `Enter`, `Shift+Enter`, `Escape`, `Space`,
+`F2`, `Shift+F10`, `ContextMenu`, `ArrowUp`, `ArrowDown`, `ArrowLeft`,
+`ArrowRight`, `Shift+ArrowUp`, `Shift+ArrowDown`, `Shift+ArrowLeft`,
+`Shift+ArrowRight`, `Alt+ArrowDown`, `Alt+H`, `Home`, `End`, `PageUp`,
+`PageDown`, `Backspace`, `Delete`, `Control+A`, `Control+C`, `Control+D`,
+`Control+F`, `Control+K`, `Control+V`, `Control+Enter`, `Control+Home`,
+`Control+End`, `Control+ArrowLeft`, or `Control+ArrowRight`. A chord holds
+exactly its named modifiers, and its letter is sent as the unshifted lowercase
+key of the US layout. Clipboard content remains private. The set covers the keys
+Core and Design assign to workbook interaction; a key newly assigned there takes
+a later interface revision. Uploads, downloads,
 new tabs, popup control, network mocking, browser storage mutation, and direct API
 seeding are not supported actions. An unexpected dialog or new tab fails the action;
 the adapter does not accept a dialog, switch tab, or retry implicitly.
@@ -11270,7 +11296,7 @@ ambient cookies. Seeded authentication is fixture preparation only. It advances
 the epoch and clears the prior private context before establishing the requested
 actor, so roles never share storage accidentally.
 
-Verified by: TH-HARNESS-AC-109, TH-HARNESS-AC-113, TH-HARNESS-AC-129, TH-HARNESS-AC-133
+Verified by: TH-HARNESS-AC-109, TH-HARNESS-AC-113, TH-HARNESS-AC-129, TH-HARNESS-AC-133, TH-HARNESS-AC-229
 
 ## 12. Test-Only Harness Routes
 
@@ -14004,6 +14030,7 @@ expected behavior. Failure codes below are normalized wrapper codes.
 | TH-HARNESS-AC-226 | REQ-884 | The real producers against a synthetic engine under the native runtime: the image producer succeeding, losing its build, failing its cleanup, and dying before and after the build; the same inputs again, and a changed binary; the package producer with the built image, with none, with one of other inputs, and through each failure of creation and cleanup | The build names no attestation, one epoch and timestamp rewriting; the build tag alone is reserved, and settled by the producer or by native recovery; the same inputs with the image present build nothing, and a changed binary builds again; the package producer builds and pulls nothing, packages the image the receipt names, and refuses a stale one before reserving anything | A package producer that builds, an image producer that rebuilds unchanged inputs, a build with an attestation, or a resource left unsettled fails. |
 | TH-HARNESS-AC-227 | REQ-885 | A list of recorded images with a fourth built and with one built again; an archive store of six archives, files of other names, a retained run that names the oldest, a run whose receipt cannot be read and a run with none; each container removal of the package producer and qualifications; a unit cache with a used and an unused record a month old, an old staging directory and a recent quarantine, collected twice within a day and once after it | The fourth image drops the oldest and the repeated one moves to the front; the store keeps the published archive, the newest three and the named one, and leaves other files; every container removal names its volumes; the cache removes the unused record and the old staging directory, keeps the used record and the recent quarantine, and does not look again within the day | A collector that removes a borrowed tag, an archive a retained run names or a file of another name, a container removed without its volumes, or a cache that removes a record a lookup just used fails. |
 | TH-HARNESS-AC-228 | REQ-886 | A pin of two packages built in a scratch directory, one holding a library behind a link and a link that leaves the tree; the same pin with an archive missing, an archive of another digest and a package nothing is copied from; a library name no package holds; the producer with an archive present, absent, altered and of a wrong digest at its source | The library resolves inside the extracted tree and the leaving link is refused; a missing or altered archive stops the build before anything is extracted; the unprovided library and the unused package are named; the producer requests nothing for the present archive, downloads the absent one, replaces the altered one and keeps nothing of the wrong digest | A file taken from the build host, an archive extracted without its digest, or an installation holding a library the pin does not provide fails. |
+| TH-HARNESS-AC-229 | TH-HARNESS-REQ-417 | Each v4 key on a focused control; zoom 200; text spacing `wcag`, then `default`; `wcag` followed by a main-frame navigation; a v3 request | Each key reaches the focused control with exactly its named modifiers and a lowercase letter; zoom 200 is observed as CSS zoom 2; observed text spacing follows each action and returns to `default` after navigation; focus is unchanged by zoom and spacing. | The v3 request fails `invalid_request` before admission; no page mutation. |
 
 The numerical image cases MUST include transparent pixels, alpha-only differences,
 one-pixel boundaries, and zero/full changed area. Interface fixtures MUST include

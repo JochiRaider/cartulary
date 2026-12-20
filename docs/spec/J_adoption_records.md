@@ -3334,6 +3334,58 @@ The maintainer adopted report builder follow-on FU-2 on 2026-12-18 under Q-5 wit
 
 The maintainer adopted report builder follow-on FU-3 on 2026-12-18 under Q-5 within the [specified scope](../handoffs/report-builder-follow-on-spec-drafts.md). Report Composition 2.6.0 §9 through §12, Reporting 2.0.1 §16 and Design 0.10.3 preserve ELK and hand placement, distinguish layout failures and allow authorized image reuse. No new refusal was adopted.
 
+The maintainer's 2026-12-20 answer "Adopt RP-1a, RP-2, RA-1" adopts three
+units of the [inspector reading position
+drafts](../handoffs/inspector-reading-position-tracker.md), RA-1 in its
+recommended form A. On rechecking RP-1a against the client before applying it,
+the drafted body-top exception named only a new subject, while the client
+shows the body from its top whenever Details is placed with nothing above it
+but collapsed record context; the maintainer's answer "Corrected wording
+(Recommended)" adopted the corrected sentence. Design 0.10.5 §12.7 states the
+inspector body's reading position: opening, reopening and choosing a section
+place it at the usable body top, and later layout change elsewhere in the body
+does not move it until the placement ends (RP-1a); the reverse navigation
+transfer keeps it (RP-2). Design §8.3, Core 03 REQ-03-292 and the new Core 04
+AC-701 make an opener that names no row of its own, such as the view-bar
+Inspect control, open the row of the surface's active cell (RA-1). Units RP-1b
+and RP-3 remain proposed. No route, schema, stored data, token or fixture
+changes. At adoption the view-bar Inspect control still opens the last
+selected row, so the client does not yet meet RA-1.
+
+The maintainer's 2026-12-20 answer "Adopt all three" adopts units RP-1b, RP-3
+and RP-4 of the [inspector reading position
+drafts](../handoffs/inspector-reading-position-tracker.md), after Phase 3 of
+the inspector remediation built them in the client. While RP-1b was built, an
+attached field editor's own reveal and the reading position both moved the
+body for one control, so RP-1b gained its last sentence: while such an editor
+holds focus, the body has no reading position. RP-4 arose from the same work:
+components that took any scroll event as the user moving on dropped the focus
+they were holding whenever the reading position was kept. Design 0.10.6 §12.7
+makes the focused control, or after a reader scroll the element at the usable
+body top, the reading position (RP-1b); §8.3A points to it (RP-3) and states
+that a scroll the client makes, such as keeping the reading position, clamping
+or revealing a control, is not newer user intent (RP-4). No route, schema,
+stored data, token or fixture changes. The client meets all three units at
+adoption.
+
+The maintainer's 2026-12-20 answer "Adopt all three" adopts units RT-1, RT-2
+and RT-3 of the [UI review interface
+drafts](../handoffs/ui-review-interface-tracker.md), Phase 4 of the workbook
+inspector remediation. Testing Harness TH-HARNESS-REQ-417 moves the UI review
+action request to `cartulary.ui_review_action.v4`: every key Core and Design
+assign to workbook interaction, with chord letters sent lowercase, CSS zoom
+200, and a `text_spacing` action with the line height, paragraph, letter and
+word spacing that Design §14.1 requires inspector checks to cover (RT-1),
+verified by the new TH-HARNESS-AC-229. The §8.5 observation context records
+text spacing in `cartulary.ui_review_bundle.v4`, so a spaced capture is never
+mistaken for an ordinary one (RT-2). Schemas that only refer to the action or
+bundle keep their own versions (RT-3). Action v3 and bundle v3 have no
+compatibility reader; no retained record uses them, because a closed session
+keeps only its locator and receipts. The plan's seeded reviewer account was
+dropped: the seeded admin account, an incident admin, already reaches the
+reversal confirmation. No product route, schema, stored data, token or fixture
+changes. At adoption the harness still implements v3.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3511,6 +3563,9 @@ records are in §J.1 or in the document the row names.
 | Report builder follow-on FU-3 | 2026-12-18 | Maintainer authorization under Q-5 | Report Composition 2.6.0 §9 through §12, Reporting 2.0.1 §16 and Design 0.10.3 preserve ELK and hand placement, distinguish layout failures and allow authorized image reuse. No new refusal was adopted. |
 | Report builder FX-S1 | 2026-12-19 | Owner decision Q-6 and instruction to implement the reviewed fixtures plan | Report Composition 2.6.1 REQ-RC-106, 121, 123, 143 and Table 16-A, Core 04 AC-687. Preserve source confidentiality through PDF re-encoding. |
 | Report builder FX-S2 | 2026-12-19 | Owner decision Q-7 and instruction to implement the reviewed fixtures plan | Design 0.10.4 §13.2 admits retired decks after active decks with Past exports and deletion for editor and higher incident roles. |
+| Inspector reading position RP-1a, RP-2 and RA-1 | 2026-12-20 | Maintainer answers "Adopt RP-1a, RP-2, RA-1" and "Corrected wording (Recommended)" | Design 0.10.5 §12.7 and §8.3, Core 03 REQ-03-292, Core 04 AC-701. The inspector body keeps its reading position through late layout change; an opener that names no row opens the active cell's row. RP-1b and RP-3 remain proposed. | None |
+| Inspector reading position RP-1b, RP-3 and RP-4 | 2026-12-20 | Maintainer answer "Adopt all three" | Design 0.10.6 §12.7 and §8.3A. The focused control and a reader's scroll position are kept through late layout change, except while an attached field editor holds focus; a scroll the client makes is not newer user intent. | None |
+| UI review interface RT-1 to RT-3 | 2026-12-20 | Maintainer answer "Adopt all three" | Testing Harness TH-HARNESS-REQ-417, §8.5 and TH-HARNESS-AC-229: UI review action request v4 (documented workbook keys, zoom 200, text spacing) and bundle v4 recording text spacing; referring schemas keep their versions. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

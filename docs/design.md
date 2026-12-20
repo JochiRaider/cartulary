@@ -1,5 +1,5 @@
 ---
-version: 0.10.4
+version: 0.10.6
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -335,6 +335,13 @@ Token names retained for existing consumers do not authorize old geometry after
 the complete revised implementation is activated.
 
 Version 0.10.4 clarifies retired deck access in §13.2 under Appendix J FX-S2.
+Version 0.10.5 states the inspector body's reading position in §12.7 and the
+row the Inspect control opens in §8.3, under the Appendix J inspector reading
+position record.
+Version 0.10.6 extends the reading position in §12.7 to the focused control
+and a reader's scroll, points to it from §8.3A, and states in §8.3A that a
+scroll the client makes is not newer user intent, under the Appendix J
+inspector reading position record.
 
 ## 2. Normative language and statement classes
 
@@ -1292,7 +1299,7 @@ elsewhere name this same control.
 | Active chips (separate query strip) | Absent when query context is default and no replacement is pending. | Ordered as declared below and limited by §7.5. | Invalid chip remains marked and excluded from query submission. | Removes the selected chip. | Below main row |
 | Workbook Find (Timeline, Hosts, Identities) | Closed; accessible name `Find in loaded rows`. | Local search active; panel may be collapsed. | Loaded-scope unavailable reason. | Explicit Close retires the search. | 6 |
 | Timeline Clear contents | Explicit selected-cell action. | Existing owner-admitted selection. | Existing authoring validation and recovery. | Clears selected contents under Core 03; distinct from query reset. | 7 |
-| Inspector opener (Inspect) | Closed state. | Open state reflects the active row context. | Disabled with an explanation when no inspectable context exists. | Closes the inspector. | 10 |
+| Inspector opener (Inspect) | Closed state. | Opens on the active cell's row, which becomes the selected row; with no active cell, on the selected row. | Disabled with an explanation when no inspectable context exists. | Closes the inspector. | 10 |
 | Return | No trail: unavailable with reason. | Current origin restorable. | Local recovery preserves context. | Return and inspect is a one-level alternative. | 8 |
 | Create action | Visible only when owner behavior permits creation. | Draft-row creation active. | Owner validation remains local to the draft. | Cancels only the active uncommitted draft. | 9 |
 
@@ -1525,11 +1532,17 @@ pixels subject to adopted WCAG exceptions; default dock controls are 32 pixels
 high. Glyph size alone MUST NOT define the hit area. Drag operations retain
 non-drag equivalents.
 
-Design contract. An overlay MUST contain focus and make the obscured grid
-inert; an adjacent dock MUST NOT trap focus. Focus MUST remain visible below
-sticky chrome. Announce explicit location failure, query completion, scope
-change and save recovery politely, without announcing every key or remote row
-update. Persistent failed/uncertain work MUST NOT depend on a disappearing toast.
+Design contract. An overlay MUST contain focus and make the obscured grid inert;
+an adjacent dock MUST NOT trap focus. Focus MUST remain visible below sticky
+chrome. Inspector bodies also keep the reading position of §12.7. Announce
+explicit location failure, query completion, scope change and save recovery
+politely, without announcing every key or remote row update. Persistent
+failed/uncertain work MUST NOT depend on a disappearing toast.
+
+Design contract. Newer user intent, to which a pending focus continuation yields
+(Core 03), is user input: focus movement, keys, pointer presses, text input,
+wheel and touch. A scroll the client makes, such as keeping the reading
+position, clamping or revealing a control, is not newer intent.
 
 ### 8.4 Keyboard interaction matrix
 
@@ -2280,6 +2293,31 @@ passive indication selects the first section while explicit activation still
 focuses its destination. Passive observation MUST
 NOT move focus or initiate a read.
 
+Design contract. Opening, reopening and choosing a section place that section,
+or the explicit target within it, at the usable body top, as far as the body's
+scroll range allows. When the placed section is Details and the body holds
+nothing above it except collapsed record context, the body is shown from its top
+instead. The body's reading position is its placed target, or its top when it is
+shown from its top. Later layout change elsewhere in the body, including content
+above the target that loads, expands or collapses, MUST NOT move the reading
+position. A placement ends when, after it is made, the reader scrolls the body,
+focus moves within the body, an owner reveals other body content, newer
+deliberate navigation places another target, the subject is retargeted, or the
+placed target is concealed or leaves the body. A scroll that only clamps the
+body to a changed size is not the reader's. A request that only brings an
+owner's target into view is not a placement. Layout change while a placement
+holds MUST NOT change the current section; once it ends, passive selection
+applies. Keeping the reading position MUST NOT move focus, initiate a read or
+open a disclosure.
+
+Design contract. Focus moving to a control within the body makes that control
+the reading position; a reader scroll makes the element then at the usable body
+top the reading position. The more recent of the two decides, and either lasts
+until the other occurs or a new placement replaces it. A focused reading
+position MUST stay fully visible below sticky chrome. While an attached field
+editor holds focus, the editor's own reveal keeps its control, caret and context
+in view and the body has no reading position.
+
 Design contract. Both navigation modes contain ordinary buttons, not tabs.
 Enter/Space chooses a destination, closes the disclosure, scrolls only the body,
 and focuses its heading or existing owner entry control. An unrequested History
@@ -2292,7 +2330,7 @@ contents, counts, labels and focus destinations together. When concealment
 removes the focused destination, focus returns to the first surviving navigation control, then Close, then the
 existing shell access-loss path. Removal outside focus MUST NOT move focus. A
 focused direct control replaced by a chooser transfers focus to Sections; the
-reverse transfer uses the current direct control without scrolling the body.
+reverse transfer uses the current direct control without moving the reading position.
 Activation revalidates subject and authority. Newer deliberate navigation,
 subject replacement and authority replacement invalidate pending focus work;
 late mounting MUST NOT steal focus.
