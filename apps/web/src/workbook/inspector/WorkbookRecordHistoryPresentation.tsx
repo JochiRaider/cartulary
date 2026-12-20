@@ -14,6 +14,7 @@ import {
   type CSSProperties,
   memo,
   type ReactNode,
+  useId,
   useMemo,
   useRef,
 } from "react";
@@ -35,14 +36,21 @@ import {
   WorkbookHistoryEvent,
   WorkbookHistoryList,
 } from "./presentation/WorkbookHistoryPresentation";
-import { WorkbookInspectorActionButton } from "./presentation/WorkbookInspectorActions";
-import { WorkbookInspectorConfirmation } from "./presentation/WorkbookInspectorFeedback";
+import {
+  WorkbookInspectorActionButton,
+  WorkbookInspectorDisabledReasonMessage,
+} from "./presentation/WorkbookInspectorActions";
+import {
+  WorkbookInspectorConfirmation,
+  WorkbookInspectorTechnicalDetails,
+} from "./presentation/WorkbookInspectorFeedback";
 import {
   historyActionIdentity,
   historyRollbackActionIdentity,
 } from "./useWorkbookRecordHistoryFocus";
 import {
   workbookHistoryEventPresentation,
+  workbookHistoryLinkLabels,
   workbookHistoryPendingTechnicalFields,
   workbookHistoryRollbackLabel,
 } from "./workbookHistoryPresentationModel";
@@ -95,6 +103,13 @@ export function WorkbookRecordHistoryLoadedPresentation({
 }) {
   return (
     <>
+      <WorkbookInspectorTechnicalDetails
+        label="Record version and deletion status"
+        fields={[
+          { label: "Current row version", value: String(data.row_version) },
+          { label: "Deleted", value: data.deleted ? "yes" : "no" },
+        ]}
+      />
       <WorkbookRecordHistoryEvents
         requestedChangeSetId={requestedChangeSetId}
         actions={actions}
@@ -152,8 +167,11 @@ function WorkbookRecordHistoryDestructiveActions({
 }) {
   const mayDelete = useHistoryActionPermission("delete");
   const mayRestore = useHistoryActionPermission("restore");
+  const reasonId = useId();
   const operation = availableDestructiveOperation(actions, subject, data);
   if (operation === null) return null;
+  const permitted = operation === "delete" ? mayDelete : mayRestore;
+  const reason = historyActionReason(permitted, busy, canMutate);
   const identity = historyActionIdentity(subject, operation);
   return (
     <section aria-label="Record actions" style={recordActionsStyle}>
@@ -165,11 +183,8 @@ function WorkbookRecordHistoryDestructiveActions({
               ? rowHistoryDeleteButtonTestId()
               : rowHistoryRestoreButtonTestId()
           }
-          disabled={
-            !canMutate ||
-            busy ||
-            !(operation === "delete" ? mayDelete : mayRestore)
-          }
+          disabled={!canMutate || busy || !permitted}
+          aria-describedby={reason ? reasonId : undefined}
           ref={(element) => focus.register(identity, element)}
           tone={operation === "delete" ? "destructive" : "ordinary"}
           onClick={(event) => {
@@ -180,6 +195,11 @@ function WorkbookRecordHistoryDestructiveActions({
           {operation === "delete" ? "Soft-delete row" : "Restore deleted row"}
         </WorkbookInspectorActionButton>
       </div>
+      {reason ? (
+        <WorkbookInspectorDisabledReasonMessage id={reasonId}>
+          {reason}
+        </WorkbookInspectorDisabledReasonMessage>
+      ) : null}
       {children}
     </section>
   );
@@ -292,11 +312,26 @@ function WorkbookRecordHistoryEvents({
     onPreviewRollback,
   });
   const rollback = actions.has("rollback");
+  const linkLabels = useMemo(
+    () =>
+      workbookHistoryLinkLabels({
+        items: data.items,
+        record_id: data.record_id,
+      }),
+    [data.items, data.record_id],
+  );
   return (
     <WorkbookHistoryList>
-      {data.items.map((item) => (
+      {data.items.map((item, index) => (
         <WorkbookRecordHistoryItem
           key={item.history_item_ref}
+          linkLabel={linkLabels.get(item.history_item_ref)}
+          tiedPosition={
+            data.items[index - 1]?.committed_at === item.committed_at ||
+            data.items[index + 1]?.committed_at === item.committed_at
+              ? index + 1
+              : undefined
+          }
           busy={busy}
           canMutate={canMutate}
           destructiveSubject={destructiveSubject}
@@ -365,10 +400,14 @@ const WorkbookRecordHistoryItem = memo(function WorkbookRecordHistoryItem({
   handlers,
   highlighted,
   item,
+  linkLabel,
   pending,
   rollback,
   subject,
+  tiedPosition,
 }: {
+  readonly tiedPosition: number | undefined;
+  readonly linkLabel: string | undefined;
   readonly busy: boolean;
   readonly canMutate: boolean;
   readonly destructiveSubject: string;
@@ -379,10 +418,14 @@ const WorkbookRecordHistoryItem = memo(function WorkbookRecordHistoryItem({
   readonly rollback: boolean;
   readonly subject: WorkbookRecordSubject;
 }) {
-  const event = useMemo(() => workbookHistoryEventPresentation(item), [item]);
+  const event = useMemo(
+    () => workbookHistoryEventPresentation(item, undefined, linkLabel),
+    [item, linkLabel],
+  );
   return (
     <WorkbookHistoryEvent
       highlighted={highlighted}
+      tiedPosition={tiedPosition}
       onClose={() => {
         handlers.cancelEventReview(item.history_item_ref);
       }}
@@ -414,6 +457,18 @@ const WorkbookRecordHistoryItem = memo(function WorkbookRecordHistoryItem({
   );
 });
 
+function historyActionReason(
+  permitted: boolean,
+  busy: boolean,
+  canMutate: boolean,
+): string | null {
+  if (!permitted)
+    return "Your current incident access does not allow this action.";
+  if (busy) return "Another history operation is pending.";
+  if (!canMutate) return "History changes are disabled in this view.";
+  return null;
+}
+
 function WorkbookRecordHistoryRollbackActions({
   busy,
   canMutate,
@@ -433,14 +488,22 @@ function WorkbookRecordHistoryRollbackActions({
   ) => void;
 }) {
   const permitted = useHistoryActionPermission("rollback");
+  const reasonId = useId();
   if (item.available_rollback_actions.length === 0) {
     return (
       <p style={emptyStateStyle}>No reversal is available for this event.</p>
     );
   }
+  const reason = historyActionReason(permitted, busy, canMutate);
   return (
     <div style={rollbackActionsStyle}>
+      {reason ? (
+        <WorkbookInspectorDisabledReasonMessage id={reasonId}>
+          {reason}
+        </WorkbookInspectorDisabledReasonMessage>
+      ) : null}
       {item.available_rollback_actions.map((action) => {
+        const scopeId = `${reasonId}-${action}`;
         const identity = historyRollbackActionIdentity(
           subject,
           item.history_item_ref,
@@ -454,6 +517,7 @@ function WorkbookRecordHistoryRollbackActions({
                 historyItemRef: item.history_item_ref,
               })}
               disabled={!canMutate || busy || !permitted}
+              aria-describedby={reason ? `${scopeId} ${reasonId}` : scopeId}
               ref={(element) => focus.register(identity, element)}
               tone={action === "row_restore" ? "ordinary" : "secondary"}
               onClick={(event) => {
@@ -468,7 +532,9 @@ function WorkbookRecordHistoryRollbackActions({
             >
               {workbookHistoryRollbackLabel(action)}
             </WorkbookInspectorActionButton>
-            <p style={scopeStyle}>{rollbackScope[action]}</p>
+            <p id={scopeId} style={scopeStyle}>
+              {rollbackScope[action]}
+            </p>
           </div>
         );
       })}

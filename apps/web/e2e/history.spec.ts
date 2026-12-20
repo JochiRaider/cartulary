@@ -24,6 +24,7 @@ import {
 } from "@cartulary/view-contracts";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { withPresentation } from "./support/accessibility/presentation";
 import { csrfHeaders } from "./support/auth/browserSession";
 import {
   aliasCollectionActionsPayload,
@@ -120,14 +121,30 @@ test("opens row history from the workbook surface with legal rollback actions", 
   await expect(page.getByTestId(rowHistoryPanelTestId())).toContainText(
     "UTC +00:00",
   );
-  await openHistoryEventDetails(page, visibleItem.history_item_ref);
-  await expect(page.getByTestId(rowHistoryPanelTestId())).toContainText(
-    visibleItem.committed_at,
-  );
-
+  const panel = page.getByTestId(rowHistoryPanelTestId());
+  for (const name of [
+    "History request details",
+    "Record version and deletion status",
+  ]) {
+    const summary = panel.getByText(name, { exact: true });
+    await expect(summary).toHaveAccessibleName(name);
+    await summary.press("Enter");
+    await expect(summary.locator("..")).toHaveAttribute("open");
+    await summary.press("Enter");
+  }
   const event = page.getByTestId(
     rowHistoryItemTestId({ historyItemRef: visibleItem.history_item_ref }),
   );
+  const time = event.locator('[data-generated-metadata="history-time"]');
+  await expect(time).toHaveAttribute("datetime", visibleItem.committed_at);
+  await expect(
+    event.getByText("Event details", { exact: true }),
+  ).toHaveAccessibleName(/Event details for .+ UTC \+00:00/);
+  await openHistoryEventDetails(page, visibleItem.history_item_ref);
+  await expect(event).toContainText(visibleItem.committed_at);
+  await expect(
+    event.getByText("Event metadata", { exact: true }),
+  ).toHaveAccessibleName("Event metadata");
   for (const unit of visibleItem.diff_summary.units) {
     for (const change of unit.changes)
       await expect(event).toContainText(change.field_key);
@@ -154,17 +171,75 @@ test("opens row history from the workbook surface with legal rollback actions", 
     body: await page.screenshot(),
     contentType: "image/png",
   });
-  await page.setViewportSize({ width: 1280, height: 720 });
+  const metadata = event.getByText("Event metadata", { exact: true });
+  const details = metadata.locator("..");
+  await metadata.press("Enter");
+  await expect(details).toHaveAttribute("open");
+  for (const profile of [
+    { viewport: { width: 320, height: 720 } },
+    { viewport: { width: 400, height: 800 }, zoom: "125%" },
+    { viewport: { width: 1280, height: 720 }, zoom: "200%" },
+    {
+      viewport: { width: 768, height: 640 },
+      textSpacing: `
+        #root * {
+          letter-spacing: 0.12em !important;
+          line-height: 1.5 !important;
+          word-spacing: 0.16em !important;
+        }
+        #root p { margin-bottom: 2em !important; }
+      `,
+    },
+  ]) {
+    await withPresentation(page, profile, async () => {
+      await expect(metadata).toBeFocused();
+      await expect(details).toBeVisible();
+      for (const region of [inspector, event, details])
+        await expect
+          .poll(() => region.evaluate((el) => el.scrollWidth - el.clientWidth))
+          .toBe(0);
+    });
+  }
+  // Consecutive Escapes act on whatever the previous one focused; nothing
+  // moves focus between them, including the overlay-to-adjacent reflow.
   const disclosure = event.locator(":scope > details");
-  await disclosure.locator(":scope > summary").press("Escape");
+  const eventSummary = disclosure.locator(":scope > summary");
+  await page.keyboard.press("Escape");
+  await expect(details).not.toHaveAttribute("open");
+  await expect(metadata).toBeFocused();
+  await expect(disclosure).toHaveAttribute("open");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(metadata).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(disclosure).not.toHaveAttribute("open");
-  await expect(disclosure.locator(":scope > summary")).toBeFocused();
+  await expect(eventSummary).toBeFocused();
+  await expect(eventSummary).toBeInViewport({ ratio: 1 });
+  await expect(inspector).toBeVisible();
   await openHistoryEventDetails(page, visibleItem.history_item_ref);
   for (const action of visibleItem.available_rollback_actions) {
-    await expect(
-      page.getByTestId(historyActionTestId(visibleItem, action)),
-    ).toBeVisible();
+    const button = page.getByTestId(historyActionTestId(visibleItem, action));
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAccessibleDescription(
+      action === "history_entry"
+        ? /only this entry/
+        : action === "change_set"
+          ? /Other records may be affected/
+          : /independent relationships and Evidence remain unchanged/,
+    );
   }
+  // At the adjacent width the third Escape reaches the ordinary dismissal.
+  await metadata.focus();
+  await page.keyboard.press("Enter");
+  await expect(details).toHaveAttribute("open");
+  await page.keyboard.press("Escape");
+  await expect(details).not.toHaveAttribute("open");
+  await expect(metadata).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(disclosure).not.toHaveAttribute("open");
+  await expect(eventSummary).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(inspector).toHaveCount(0);
+  await expect(page.getByTestId(rowHistoryPanelTestId())).toHaveCount(0);
 });
 
 test("retargets open inspector history when row focus changes", async ({
@@ -324,6 +399,15 @@ test("rolls back one attached-evidence mutation without reverting later unrelate
       rowHistoryOpenButtonTestId(row.record_id),
     );
     await page.getByTestId(rowHistoryReadControlTestId("load-older")).click();
+    const evidenceEvent = page.getByTestId(
+      rowHistoryItemTestId({ historyItemRef: rollbackItem.history_item_ref }),
+    );
+    await expect(evidenceEvent.locator(":scope > strong")).toHaveText(
+      "Evidence association added",
+    );
+    await expect(evidenceEvent.locator(":scope > p").first()).toHaveText(
+      `Changed by Identifier ${rollbackItem.actor_user_id}`,
+    );
     await openHistoryEventDetails(page, rollbackItem.history_item_ref);
     await expect(
       page.getByTestId(historyActionTestId(rollbackItem, "history_entry")),

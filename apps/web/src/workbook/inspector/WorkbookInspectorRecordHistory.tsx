@@ -185,43 +185,30 @@ export function WorkbookRecordHistoryPanel({
     readBlocked ||
     state.phase === "loading" ||
     browsing?.pending?.kind === "refresh";
+  const loadedHistory =
+    data === null || state.subject === null ? null : (
+      <WorkbookRecordHistoryLoadedPresentation
+        requestedChangeSetId={requestedChangeSetId}
+        actions={actions}
+        busy={busy}
+        canMutate={canMutate}
+        data={data}
+        destructiveSubject={destructiveSubject}
+        focus={{
+          cancelEventReview: focus.cancelEventReview,
+          capture: focus.captureFocusRequest,
+          register: focus.registerActionElement,
+        }}
+        pendingAction={pendingAction}
+        subject={state.subject}
+        onCancelPendingAction={focus.cancelPendingAction}
+        onConfirmPendingAction={focus.confirmPendingAction}
+        onPreviewDeleteRestore={onPreviewDeleteRestore}
+        onPreviewRollback={onPreviewRollback}
+      />
+    );
   const acceptedContent: WorkbookInspectorPanelContentModel = data?.items.length
-    ? {
-        kind: "populated",
-        content:
-          data === null || state.subject === null ? null : (
-            <>
-              <WorkbookInspectorTechnicalDetails
-                fields={[
-                  {
-                    label: "Current row version",
-                    value: String(data.row_version),
-                  },
-                  { label: "Deleted", value: data.deleted ? "yes" : "no" },
-                ]}
-              />
-              <WorkbookRecordHistoryLoadedPresentation
-                requestedChangeSetId={requestedChangeSetId}
-                actions={actions}
-                busy={busy}
-                canMutate={canMutate}
-                data={data}
-                destructiveSubject={destructiveSubject}
-                focus={{
-                  cancelEventReview: focus.cancelEventReview,
-                  capture: focus.captureFocusRequest,
-                  register: focus.registerActionElement,
-                }}
-                pendingAction={pendingAction}
-                subject={state.subject}
-                onCancelPendingAction={focus.cancelPendingAction}
-                onConfirmPendingAction={focus.confirmPendingAction}
-                onPreviewDeleteRestore={onPreviewDeleteRestore}
-                onPreviewRollback={onPreviewRollback}
-              />
-            </>
-          ),
-      }
+    ? { kind: "populated", content: loadedHistory }
     : {
         kind: "empty",
         message: browsing?.accepted?.data.paging.has_more
@@ -305,6 +292,7 @@ export function WorkbookRecordHistoryPanel({
               </WorkbookInspectorActionButton>
             )}
             <WorkbookInspectorTechnicalDetails
+              label="History request details"
               fields={[
                 { label: "Record ID", value: presentedRecordId },
                 ...(requestedChangeSetId
@@ -332,6 +320,7 @@ export function WorkbookRecordHistoryPanel({
                   display: "flex",
                   flexWrap: "wrap",
                   gap: "var(--ct-spacing-sm)",
+                  marginBlock: "var(--ct-spacing-xs)",
                 }}
               >
                 <WorkbookInspectorActionButton
@@ -439,6 +428,7 @@ export function WorkbookRecordHistoryPanel({
             />
             {error ? (
               <WorkbookInspectorTechnicalDetails
+                label="History error details"
                 fields={error.technicalFields}
               />
             ) : null}
@@ -449,40 +439,7 @@ export function WorkbookRecordHistoryPanel({
             />
             <WorkbookHistoryLocalStatus recordId={presentedRecordId} />
 
-            {data?.items.length === 0 ? (
-              data === null || state.subject === null ? null : (
-                <>
-                  <WorkbookInspectorTechnicalDetails
-                    fields={[
-                      {
-                        label: "Current row version",
-                        value: String(data.row_version),
-                      },
-                      { label: "Deleted", value: data.deleted ? "yes" : "no" },
-                    ]}
-                  />
-                  <WorkbookRecordHistoryLoadedPresentation
-                    requestedChangeSetId={requestedChangeSetId}
-                    actions={actions}
-                    busy={busy}
-                    canMutate={canMutate}
-                    data={data}
-                    destructiveSubject={destructiveSubject}
-                    focus={{
-                      cancelEventReview: focus.cancelEventReview,
-                      capture: focus.captureFocusRequest,
-                      register: focus.registerActionElement,
-                    }}
-                    pendingAction={pendingAction}
-                    subject={state.subject}
-                    onCancelPendingAction={focus.cancelPendingAction}
-                    onConfirmPendingAction={focus.confirmPendingAction}
-                    onPreviewDeleteRestore={onPreviewDeleteRestore}
-                    onPreviewRollback={onPreviewRollback}
-                  />
-                </>
-              )
-            ) : null}
+            {data?.items.length === 0 ? loadedHistory : null}
           </>
         ),
       })}

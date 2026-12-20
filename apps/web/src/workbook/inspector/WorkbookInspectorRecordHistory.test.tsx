@@ -466,6 +466,16 @@ describe("WorkbookInspectorRecordHistory", () => {
               operation: "patch",
               reversible: true,
             },
+            {
+              actor_user_id: "40000000-0000-4000-8000-000000000001",
+              available_rollback_actions: [],
+              change_set_id: "30000000-0000-4000-8000-000000000002",
+              committed_at: "2026-08-30T20:00:00Z",
+              diff_summary: historyDiffFixture("Earlier title"),
+              history_item_ref: "same-instant",
+              operation: "patch",
+              reversible: false,
+            },
           ],
           record_id: recordId,
           row_version: 5,
@@ -501,6 +511,23 @@ describe("WorkbookInspectorRecordHistory", () => {
     );
     expect(historyItem.textContent).toContain("Actor ID");
     expect(historyItem.textContent).toContain("2026-08-30 20:00:00 UTC +00:00");
+    const other = screen.getByTestId(
+      rowHistoryItemTestId({ historyItemRef: "same-instant" }),
+    );
+    expect(historyItem.textContent).toContain("UTC +00:00 · Event 1");
+    expect(other.textContent).toContain("UTC +00:00 · Event 2");
+    expect(
+      historyItem.querySelector("summary")?.getAttribute("aria-label"),
+    ).not.toBe(other.querySelector("summary")?.getAttribute("aria-label"));
+    expect(other.querySelector("button")).toBeNull();
+    expect(other.textContent).toContain(
+      "No reversal is available for this event.",
+    );
+    expect(historyItem.textContent).not.toContain("current incident access");
+    expect(screen.getByText("History request details").tagName).toBe("SUMMARY");
+    expect(screen.getByText("Record version and deletion status").tagName).toBe(
+      "SUMMARY",
+    );
     const disclosure = historyItem.querySelector("details");
     expect(disclosure?.open).toBe(false);
     if (disclosure) disclosure.open = true;
@@ -556,6 +583,45 @@ describe("WorkbookInspectorRecordHistory", () => {
     );
     expect(screen.getByText("Reverse history entry completed.")).not.toBeNull();
     expect(commands.loadHistory).toHaveBeenCalledTimes(4);
+
+    cleanup();
+    render(
+      <HistoryTestSubject
+        incidentRole="viewer"
+        actions={new Set(["delete", "rollback"])}
+        canMutate
+        commands={commands}
+        ownerEffects={{
+          refresh: vi.fn(),
+          deleteAccepted: vi.fn(),
+          restoreAccepted: vi.fn(),
+          rollbackAccepted,
+        }}
+        subject={historySubject(recordId, 5)}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open history" }));
+    const reversal = await screen.findByTestId(
+      rowHistoryActionTestId({ action: "history_entry", historyItemRef }),
+    );
+    const description = (button: HTMLElement) =>
+      button
+        .getAttribute("aria-describedby")
+        ?.split(" ")
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" ");
+    for (const button of [
+      reversal,
+      screen.getByTestId(rowHistoryDeleteButtonTestId()),
+    ]) {
+      expect(button.hasAttribute("disabled")).toBe(true);
+      expect(description(button)).toContain(
+        "Your current incident access does not allow this action.",
+      );
+    }
+    expect(description(reversal)).toContain(
+      "Reverses only this entry's supported change.",
+    );
   });
 
   it("retains a tombstone version for delete and restores from that exact version", async () => {
@@ -992,12 +1058,13 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function HistoryTestSubject(
-  props: Omit<
-    ComponentProps<typeof WorkbookInspectorRecordHistory>,
-    "commands"
-  > & { commands: RecordRouteCommandPort },
-) {
+function HistoryTestSubject({
+  incidentRole = "reviewer",
+  ...props
+}: Omit<ComponentProps<typeof WorkbookInspectorRecordHistory>, "commands"> & {
+  commands: RecordRouteCommandPort;
+  incidentRole?: "viewer" | "reviewer";
+}) {
   const runtime = useMemo(() => {
     const history = new WorkbookRecordHistoryOwner(
       "10000000-0000-4000-8000-000000000001",
@@ -1007,7 +1074,7 @@ function HistoryTestSubject(
     history.setAuthority({
       actorId: "reviewer",
       incidentId: history.incidentId,
-      role: "reviewer",
+      role: incidentRole,
       closed: false,
     });
     let accepted: HistoryReceipt | null = null;
@@ -1104,7 +1171,7 @@ function HistoryTestSubject(
       coordinateHistory: async (recordId: string) =>
         history.latestVersion(recordId),
     };
-  }, [props.commands]);
+  }, [props.commands, incidentRole]);
   return (
     <WorkbookHistoryContext.Provider value={runtime}>
       <WorkbookInspectorRecordHistory {...props} />

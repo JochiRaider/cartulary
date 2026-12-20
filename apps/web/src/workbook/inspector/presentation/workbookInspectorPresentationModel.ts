@@ -66,7 +66,8 @@ export type WorkbookHistoryEventPresentation = {
   readonly actorLabel: string;
   readonly committedAt: string;
   readonly key: string;
-  readonly operation: string;
+  readonly linkLabel: string | undefined;
+  readonly operationContext: string | null;
   readonly summary: string;
   readonly summaryUnitKey: string | null;
   readonly units: readonly {
@@ -75,6 +76,7 @@ export type WorkbookHistoryEventPresentation = {
     readonly recordIds: readonly string[];
     readonly changes: readonly {
       readonly fieldKey: string;
+      readonly identifier: boolean;
       readonly label: string;
       readonly layout: "scalar" | "stacked";
       readonly before: WorkbookHistoryValue;

@@ -1,5 +1,8 @@
 import { listViewContracts } from "@cartulary/view-contracts";
-import type { RecordHistoryItem } from "../adapters/workbookHistoryResponse";
+import type {
+  RecordHistoryData,
+  RecordHistoryItem,
+} from "../adapters/workbookHistoryResponse";
 import type { RecordHistoryRollbackAction } from "../history/workbookHistoryItem";
 
 import type {
@@ -10,18 +13,26 @@ import type {
 export function workbookHistoryEventPresentation(
   item: RecordHistoryItem,
   actorLabel?: string,
+  linkLabel?: string,
 ): WorkbookHistoryEventPresentation {
   const units = item.diff_summary.units.map((unit) => ({
     key: unit.unit_ref,
     title: historyUnitTitle(unit),
     recordIds: unit.record_ids,
-    changes: unit.changes.map((change) => ({
-      fieldKey: change.field_key,
-      label: historyFieldLabel(change.field_key),
-      layout: historyValueLayout(change.field_key),
-      before: change.before,
-      after: change.after,
-    })),
+    changes: unit.changes.map((change) => {
+      const identifier =
+        unit.kind === "link"
+          ? linkIdentifiers.get(change.field_key)
+          : undefined;
+      return {
+        fieldKey: change.field_key,
+        label: identifier ?? historyFieldLabel(change.field_key),
+        identifier: identifier !== undefined,
+        layout: historyValueLayout(change.field_key),
+        before: change.before,
+        after: change.after,
+      };
+    }),
   }));
   return {
     binding: {
@@ -35,17 +46,12 @@ export function workbookHistoryEventPresentation(
       `Identifier ${item.source_actor_id ?? item.actor_user_id}`,
     committedAt: item.committed_at,
     key: item.history_item_ref,
-    operation:
-      item.operation === "row_restore"
-        ? "Row fields restored"
-        : item.operation.startsWith("rollback")
-          ? "Reversed"
-          : item.diff_summary.units.some((unit) => unit.operation === "merge")
-            ? "Merged"
-            : historyOperationText(item.diff_summary.units[0].operation),
+    linkLabel,
+    operationContext: historyOperationContext(item),
     summary:
       units.length === 1
-        ? (units[0]?.title ?? "Record changed")
+        ? (units[0]?.title ?? "Record changed") +
+          (linkLabel ? ` · ${linkLabel}` : "")
         : `${units.length} changes: ${[...new Set(item.diff_summary.units.map((unit) => historyKindLabel[unit.kind]))].join(", ")}`,
     summaryUnitKey: units.length === 1 ? (units[0]?.key ?? null) : null,
     units,
@@ -54,6 +60,61 @@ export function workbookHistoryEventPresentation(
 }
 
 type HistoryUnit = RecordHistoryItem["diff_summary"]["units"][number];
+
+const linkIdentifiers = new Map([
+  ["link.field_key", "Field key"],
+  ["link.src_record_id", "Source record ID"],
+  ["link.dst_record_id", "Destination record ID"],
+  ["link.record_link_id", "Link ID"],
+  ["link.owner_user_id", "Owner user ID"],
+]);
+
+// Local reading aids only. Number each distinct opposite endpoint on first
+// encounter so an appended page cannot renumber the already loaded links.
+export function workbookHistoryLinkLabels({
+  items,
+  record_id,
+}: Pick<RecordHistoryData, "items" | "record_id">): ReadonlyMap<
+  string,
+  string
+> {
+  const sources = new Map<string, number>();
+  const destinations = new Map<string, number>();
+  const labels = new Map<string, string>();
+  for (const item of items) {
+    const { units } = item.diff_summary;
+    const unit = units[0];
+    if (units.length !== 1 || unit.kind !== "link") continue;
+    const side = historySide(unit);
+    const source = historyText(unit, "link.src_record_id", side);
+    const destination = historyText(unit, "link.dst_record_id", side);
+    if (source !== record_id && destination !== record_id) continue;
+    const outgoing = source === record_id;
+    const other = outgoing ? destination : source;
+    if (!other?.trim() || other === record_id) continue;
+    const positions = outgoing ? destinations : sources;
+    const position = positions.get(other) ?? positions.size + 1;
+    positions.set(other, position);
+    labels.set(
+      item.history_item_ref,
+      `${outgoing ? "Destination" : "Source"} ${position}`,
+    );
+  }
+  return labels;
+}
+
+// A single unit already names its operation. A corrective command describes
+// why the transition occurred, independently of the transition itself.
+function historyOperationContext(item: RecordHistoryItem): string | null {
+  if (item.operation === "row_restore") return "Row fields restored";
+  if (item.operation.startsWith("rollback")) return "Reversed";
+  const { units } = item.diff_summary;
+  if (units.length === 1) return null;
+  return units.some((unit) => unit.operation === "merge")
+    ? "Merged"
+    : historyOperationText(units[0].operation);
+}
+
 const historyKindLabel = {
   field: "Field",
   link: "Link",
@@ -79,13 +140,71 @@ function historyOperationText(operation: HistoryUnit["operation"]): string {
   }[operation];
 }
 
+const linkLabels = new Map([
+  ["references_artifact", "Artifact reference"],
+  ["references_record", "Record reference"],
+  ["references_indicator", "Indicator reference"],
+  ["observed_on_host", "Host observation"],
+  ["observed_as_identity", "Identity observation"],
+  ["attached_evidence", "Evidence association"],
+  ["derived_from", "Derivation link"],
+  ["merged_into", "Merge link"],
+  ["supported_by", "Supporting link"],
+  ["supersedes", "Supersession link"],
+]);
+
+function historyText(
+  unit: HistoryUnit,
+  key: string,
+  side: "before" | "after",
+): string | undefined {
+  const value = unit.changes.find((change) => change.field_key === key)?.[side];
+  return value?.state === "present" && typeof value.value === "string"
+    ? value.value
+    : undefined;
+}
+
+function historySide(unit: HistoryUnit) {
+  return unit.operation === "remove" || unit.operation === "delete"
+    ? "before"
+    : "after";
+}
+
 function historyUnitTitle(unit: HistoryUnit): string {
-  const field = unit.changes[0];
-  const label =
-    unit.kind === "field" && field
-      ? historyFieldLabel(field.field_key)
-      : historyKindLabel[unit.kind];
-  return `${label} ${historyOperationText(unit.operation).toLowerCase()}`;
+  const { kind, operation } = unit;
+  const side = historySide(unit);
+  let label = historyKindLabel[kind];
+  if (kind === "field" && unit.changes[0]) {
+    label = historyFieldLabel(unit.changes[0].field_key);
+  } else if (kind === "link") {
+    const type = historyText(unit, "link.link_type", side);
+    if (type) label = linkLabels.get(type) ?? label;
+    const field = historyText(unit, "link.field_key", side);
+    if (field && historyFields.has(field))
+      return `${label} ${historyOperationText(operation).toLowerCase()} in ${historyFieldLabel(field)}`;
+  } else if (kind === "tag") {
+    const tag = historyText(unit, "tag.tag_name", side);
+    if (tag?.trim()) label = `Tag “${tag}”`;
+  } else if (kind === "mention") {
+    const entity = historyText(unit, "mention.entity_type", side);
+    if (entity === "identity") label = "Identity mention";
+    if (entity === "host") label = "Host mention";
+    const before = historyText(unit, "mention.resolution_status", "before");
+    const after = historyText(unit, "mention.resolution_status", "after");
+    if (operation === "update" && before && before !== after) {
+      if (after === "resolved" || after === "dismissed")
+        return `${label} ${after}`;
+      if (after === "unresolved") return `${label} marked unresolved`;
+    }
+  } else if (kind === "capture_state" && operation === "update") {
+    const state = historyText(unit, "timeline.capture_state", "after");
+    if (
+      state &&
+      ["rough", "enriched", "reviewed", "superseded"].includes(state)
+    )
+      return `Capture state changed to ${state}`;
+  }
+  return `${label} ${historyOperationText(operation).toLowerCase()}`;
 }
 
 function historyFieldLabel(fieldKey: string): string {

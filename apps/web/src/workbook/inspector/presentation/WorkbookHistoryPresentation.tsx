@@ -8,7 +8,10 @@ import {
   useState,
 } from "react";
 import { workbookTypography } from "../../components/workbookFormStyles";
-import { WorkbookInspectorTechnicalDetails } from "./WorkbookInspectorFeedback";
+import {
+  dismissWorkbookDisclosure,
+  WorkbookInspectorTechnicalDetails,
+} from "./WorkbookInspectorFeedback";
 import type {
   WorkbookHistoryEventPresentation,
   WorkbookHistoryValue,
@@ -26,6 +29,7 @@ export function WorkbookHistoryEvent({
   actions,
   event,
   testId,
+  tiedPosition,
   highlighted = false,
   onClose,
 }: {
@@ -33,9 +37,12 @@ export function WorkbookHistoryEvent({
   readonly actions?: ReactNode | undefined;
   readonly event: WorkbookHistoryEventPresentation;
   readonly testId?: string | undefined;
+  readonly tiedPosition?: number | undefined;
   readonly onClose?: () => void;
 }) {
   const summary = useRef<HTMLElement>(null);
+  const timestamp = formatHistoryTimestamp(event.committedAt);
+  const position = tiedPosition === undefined ? "" : ` · Event ${tiedPosition}`;
   return (
     <li
       data-testid={testId}
@@ -53,16 +60,19 @@ export function WorkbookHistoryEvent({
       ) : null}
       <strong>{event.summary}</strong>
       <p style={metadataStyle}>
-        {event.operation} · Changed by{" "}
+        {event.operationContext ? `${event.operationContext} · ` : null}
+        Changed by{" "}
         <span data-generated-metadata="history-actor">{event.actorLabel}</span>
       </p>
-      <time
-        data-generated-metadata="history-time"
-        dateTime={event.committedAt}
-        style={metadataStyle}
-      >
-        {formatHistoryTimestamp(event.committedAt)}
-      </time>
+      <p style={metadataStyle}>
+        <time
+          data-generated-metadata="history-time"
+          dateTime={event.committedAt}
+        >
+          {timestamp}
+        </time>
+        {position}
+      </p>
       <details
         onToggle={(event) => {
           if (event.target !== event.currentTarget || event.currentTarget.open)
@@ -73,26 +83,15 @@ export function WorkbookHistoryEvent({
           onClose?.();
           if (containedFocus) queueMicrotask(() => summary.current?.focus());
         }}
-        onKeyDown={(event) => {
-          if (
-            event.key !== "Escape" ||
-            event.defaultPrevented ||
-            !event.currentTarget.open
-          )
-            return;
-          event.preventDefault();
-          event.stopPropagation();
-          const nearest =
-            event.target instanceof Element
-              ? event.target.closest("details")
-              : event.currentTarget;
-          if (nearest) {
-            nearest.open = false;
-            nearest.querySelector<HTMLElement>(":scope > summary")?.focus();
-          }
-        }}
+        // History also renders outside the inspector, so the event owns its
+        // nested disclosure dismissal wherever it is hosted.
+        onKeyDown={dismissWorkbookDisclosure}
       >
-        <summary ref={summary} style={disclosureStyle}>
+        <summary
+          ref={summary}
+          style={disclosureStyle}
+          aria-label={`Event details for ${event.summary}, ${timestamp}${position}`}
+        >
           Event details
         </summary>
         <div style={detailStyle}>
@@ -105,39 +104,26 @@ export function WorkbookHistoryEvent({
               {event.committedAt}
             </time>
           </p>
-          {event.units.map((unit) => (
-            <section key={unit.key} style={unitStyle} aria-label={unit.title}>
-              {event.summaryUnitKey === unit.key ? null : (
-                <h4 style={unitTitleStyle}>{unit.title}</h4>
-              )}
-              <dl style={changesStyle}>
-                {unit.changes.map((change) => (
-                  <HistoryChange key={change.fieldKey} change={change} />
-                ))}
-              </dl>
-            </section>
-          ))}
-          <WorkbookInspectorTechnicalDetails
-            fields={[
-              ...event.technicalFields,
-              ...event.units.flatMap((unit) => [
-                {
-                  label: `${unit.title}: unit reference`,
-                  value: unit.key,
-                  generatedMetadata: "history-unit-reference" as const,
-                },
-                {
-                  label: `${unit.title}: record references`,
-                  generatedMetadata: "history-record-references" as const,
-                  value: unit.recordIds.join(", "),
-                },
-                ...unit.changes.map((change) => ({
-                  label: `Field: ${change.label}`,
-                  value: change.fieldKey,
-                })),
-              ]),
-            ]}
-          />
+          {event.units.map((unit) => {
+            const changes = unit.changes.filter((change) => !change.identifier);
+            return (
+              <section key={unit.key} style={unitStyle} aria-label={unit.title}>
+                {event.summaryUnitKey === unit.key ? null : (
+                  <h4 style={unitTitleStyle}>{unit.title}</h4>
+                )}
+                {changes.length ? (
+                  <HistoryChanges changes={changes} />
+                ) : (
+                  <p style={metadataStyle}>
+                    {unit.changes.length
+                      ? "Identifier changes are in Event metadata."
+                      : "No field comparison was supplied for this change."}
+                  </p>
+                )}
+              </section>
+            );
+          })}
+          <HistoryMetadata event={event} />
           {actions}
         </div>
       </details>
@@ -145,8 +131,74 @@ export function WorkbookHistoryEvent({
   );
 }
 
+function HistoryMetadata({
+  event,
+}: {
+  readonly event: WorkbookHistoryEventPresentation;
+}) {
+  return (
+    <WorkbookInspectorTechnicalDetails
+      label="Event metadata"
+      fields={[
+        ...event.technicalFields,
+        ...event.units.flatMap((unit, index) => {
+          const number = event.units.length > 1 ? `${index + 1}. ` : "";
+          return [
+            {
+              label: `${number}${unit.title}: unit reference`,
+              value: unit.key,
+              generatedMetadata: "history-unit-reference" as const,
+            },
+            {
+              label: `${number}${unit.title}: record references`,
+              generatedMetadata: "history-record-references" as const,
+              value: unit.recordIds.join(", "),
+            },
+            ...unit.changes.map((change) => ({
+              label: `${number}Field: ${change.label}`,
+              value: change.fieldKey,
+            })),
+          ];
+        }),
+      ]}
+    >
+      {event.units.map((unit, index) => {
+        const identifiers = unit.changes.filter((change) => change.identifier);
+        if (!identifiers.length) return null;
+        return (
+          <div key={unit.key} style={detailStyle}>
+            {event.linkLabel ? (
+              <p style={metadataStyle}>
+                {event.linkLabel} refers to the same record throughout this
+                list. Numbers follow first appearance and may change on refresh.
+              </p>
+            ) : null}
+            {event.units.length > 1 ? (
+              <strong>
+                {index + 1}. {unit.title}
+              </strong>
+            ) : null}
+            <HistoryChanges changes={identifiers} />
+          </div>
+        );
+      })}
+    </WorkbookInspectorTechnicalDetails>
+  );
+}
+
 type Change =
   WorkbookHistoryEventPresentation["units"][number]["changes"][number];
+
+function HistoryChanges({ changes }: { readonly changes: readonly Change[] }) {
+  return (
+    <dl style={changesStyle}>
+      {changes.map((change) => (
+        <HistoryChange key={change.fieldKey} change={change} />
+      ))}
+    </dl>
+  );
+}
+
 // A change row measures the rendered DOM and observes its ancestors; it renders
 // and remeasures only when its change does.
 const HistoryChange = memo(function HistoryChange({
@@ -305,9 +357,11 @@ function HistoryText({ value }: { readonly value: string }) {
 
 function formatHistoryTimestamp(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : `${date.toISOString().slice(0, 19).replace("T", " ")} UTC +00:00`;
+  if (Number.isNaN(date.getTime())) return value;
+  // Date converts the offset to UTC but drops precision beyond milliseconds.
+  const seconds = date.toISOString().slice(0, 19).replace("T", " ");
+  const fraction = value.match(/\.\d+/)?.[0] ?? "";
+  return `${seconds}${fraction} UTC +00:00`;
 }
 
 const listStyle = {
