@@ -1,4 +1,4 @@
-import { closeReviewBrowser, closeReviewBrowserFixture } from "./ui-review-browser-fixture.mjs";
+import { closeReviewBrowser, closeReviewBrowserFixture, reviewKeys } from "./ui-review-browser-fixture.mjs";
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, linkSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
@@ -188,10 +188,42 @@ test("browser actions use exact handles, epochs and isolated contexts without mo
   await browser.action(action("zoom", { percent: 125 }));
   assert.equal(browser.epoch, beforeZoom + 1);
   assert.equal(await browser.page.evaluate(() => getComputedStyle(document.documentElement).zoom), "1.25");
+  const focusedNode = () => browser.page.evaluate(() => document.activeElement?.outerHTML ?? null);
+  const focusedBefore = await focusedNode();
+  await browser.action(action("zoom", { percent: 200 }));
+  assert.equal(await browser.page.evaluate(() => getComputedStyle(document.documentElement).zoom), "2");
+  const spacing = () => browser.page.evaluate(() => ({ sheets: document.querySelectorAll("style[data-cartulary-review-text-spacing]").length, word: getComputedStyle(document.querySelector("h1")).wordSpacing }));
+  const beforeSpacing = browser.epoch;
+  for (const value of ["wcag", "wcag"]) await browser.action(action("text_spacing", { spacing: value }));
+  assert.equal(browser.epoch, beforeSpacing + 2);
+  const spaced = await spacing(); assert.equal(spaced.sheets, 1); assert.notEqual(spaced.word, "0px");
+  assert.equal(await focusedNode(), focusedBefore);
+  await browser.action(action("text_spacing", { spacing: "default" }));
+  assert.deepEqual(await spacing(), { sheets: 0, word: "0px" });
   await browser.action(action("zoom", { percent: 100 }));
+  assert.equal(await focusedNode(), focusedBefore);
   await browser.action(action("scroll", { x: 0, y: 100 }));
   await browser.page.getByTestId("virtual-row").waitFor({ state: "visible" });
   const row = await browser.resolve({ kind: "test_id", value: "virtual-row" }); await row.dispose();
+  await browser.action(action("zoom", { percent: 125 })); await browser.action(action("text_spacing", { spacing: "wcag" }));
+  await browser.action(action("navigate", { path: "/" }));
+  assert.equal(await browser.page.evaluate(() => getComputedStyle(document.documentElement).zoom), "1");
+  assert.deepEqual(await spacing(), { sheets: 0, word: "0px" });
+  await browser.action(action("focus", { target: { kind: "test_id", value: "entry" } }));
+  await browser.page.evaluate(() => {
+    window.reviewKeys = [];
+    document.addEventListener("keydown", (event) => {
+      if (["Alt", "Control", "Meta", "Shift"].includes(event.key)) return;
+      event.preventDefault();
+      window.reviewKeys.push({ key: event.key, altKey: event.altKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, focused: document.activeElement?.dataset.testid ?? null });
+    }, true);
+  });
+  for (const key of reviewKeys) await browser.action(action("press", { target: null, key }));
+  const expectedKey = (key) => {
+    const parts = key.split("+"), base = parts.at(-1);
+    return { key: base === "Space" ? " " : base.length === 1 ? base.toLowerCase() : base, altKey: parts.includes("Alt"), ctrlKey: parts.includes("Control"), metaKey: false, shiftKey: parts.includes("Shift"), focused: "entry" };
+  };
+  assert.deepEqual(await browser.page.evaluate(() => window.reviewKeys), reviewKeys.map(expectedKey));
   await closeReviewBrowser(browser); assert.equal((await fetch(origin)).status, 200); assert.ok(requests > 0);
 });
 

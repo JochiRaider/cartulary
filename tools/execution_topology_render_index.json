@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:d41fd97499c9dbfb6bbdad11e67aa0cf0b5369ba178b9ae761ef432761cf4e8e",
+  "input_digest": "sha256:73fcf7cc7397d1340050a67da37e1c80672c069e393cb00c89c21021520ea325",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -662,12 +662,12 @@
     {
       "path": "tools/harness/browser/ui-review/browser-observation.mjs",
       "role": "renderer_source",
-      "hash": "sha256:7392a6c5c173ae7c43d6b208bc3f20aa66ee76f9809938e216b3339c1a9b4f75"
+      "hash": "sha256:acf47e265b8f463c5e3a052c2d2449042364abbd1aa5f27589d2a26948f2afaf"
     },
     {
       "path": "tools/harness/browser/ui-review/browser.mjs",
       "role": "renderer_source",
-      "hash": "sha256:cbf806b1a44dd024f85bd6a4528f5d1abe6dd95dbbdae131d640186adb7eab08"
+      "hash": "sha256:e3d4dd66d2e3b26421a2d2695a03adbf9689bc9bb4cd443f6fbabd11a227df8a"
     },
     {
       "path": "tools/harness/browser/ui-review/bundle-model.mjs",
@@ -702,7 +702,7 @@
     {
       "path": "tools/harness/browser/ui-review/contract.mjs",
       "role": "renderer_source",
-      "hash": "sha256:7178ee759b21f487beba6a67b862af4989bba065447a63b8b06290a64e41bbbb"
+      "hash": "sha256:d32fcfda7b803eb5be3dc4e967cfa6d6ff8e56f81e45cd0583b276c991bf0a47"
     },
     {
       "path": "tools/harness/browser/ui-review/diagnostic-processes.mjs",

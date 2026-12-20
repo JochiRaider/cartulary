@@ -238,7 +238,7 @@
               "type": "null"
             },
             {
-              "$ref": "cartulary.ui_review_action.v3"
+              "$ref": "cartulary.ui_review_action.v4"
             },
             {
               "$ref": "cartulary.ui_review_capture_request.v1"

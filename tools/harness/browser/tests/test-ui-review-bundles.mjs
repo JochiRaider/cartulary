@@ -278,6 +278,7 @@ test("page capture preserves focus and scroll, crops exactly, and rejects post-s
   assert.ok(performance.now() - start >= 100);
   assert.equal(bundle.source.kind, "live_unattested"); assert.deepEqual(bundle.observation.image_dimensions, { width: 32, height: 23 });
   assert.deepEqual(bundle.observation.coordinate_transform, { origin_x: 10, origin_y: 20, scale_x: 1, scale_y: 1 });
+  assert.equal(bundle.observation.text_spacing, "default");
   assert.equal(await browser.page.getByTestId("box").evaluate((node) => document.activeElement === node), true);
   assert.deepEqual(await scrollOffsets(), expectedScroll);
   const screenshot = browser.page.screenshot.bind(browser.page);

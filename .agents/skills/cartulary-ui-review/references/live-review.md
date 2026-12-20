@@ -50,11 +50,11 @@ that startup or another caller left it at zero.
 ## Observe, target, act
 
 Read the selected action variant in the
-[action schema](../../../../tools/schemas/cartulary.ui_review_action.v3.schema.json).
+[action schema](../../../../tools/schemas/cartulary.ui_review_action.v4.schema.json).
 A snapshot request for a session whose current epoch is zero is:
 
 ```json
-{"schema_id":"cartulary.ui_review_action.v3","expected_epoch":0,"action":"snapshot","parameters":{}}
+{"schema_id":"cartulary.ui_review_action.v4","expected_epoch":0,"action":"snapshot","parameters":{}}
 ```
 
 Replace `expected_epoch` with the actual current value, then submit:
@@ -65,7 +65,7 @@ CARTULARY_OUTPUT_MODE=machine make ui-browser UI_SESSION="$review_session" UI_RE
 
 Read the observations through returned `private_refs`. Prefer an observed exact
 test ID or role/name pair; use session element references when necessary. Consult
-the [target definition](../../../../tools/schemas/cartulary.ui_review_bundle.v3.schema.json#/$defs/target)
+the [target definition](../../../../tools/schemas/cartulary.ui_review_bundle.v4.schema.json#/$defs/target)
 for its closed variants. Zero or multiple matches require refining the target;
 there is no first-match, force-click, or arbitrary JavaScript escape hatch.
 Ordinary snapshots replace references, and admitted mutations invalidate them
@@ -75,7 +75,7 @@ guesses. Recovery after uncertain effects requires a fresh snapshot.
 For private CLI diagnostic text of the same page, use the current epoch with:
 
 ```json
-{"schema_id":"cartulary.ui_review_action.v3","expected_epoch":0,"action":"diagnostic_snapshot","parameters":{}}
+{"schema_id":"cartulary.ui_review_action.v4","expected_epoch":0,"action":"diagnostic_snapshot","parameters":{}}
 ```
 
 Submit through the same `make ui-browser` command. The returned observations
@@ -86,7 +86,18 @@ Diagnostics cannot run in artifact mode and do not produce canonical visual evid
 
 For seeded role review, use the `authenticate` action's actor variant. It is
 unavailable in dev mode. Do not extract credentials or manufacture authentication
-state. Navigate and interact only as needed to reach the requested state.
+state. Navigate and interact only as needed to reach the requested state. The
+seeded `admin` actor is an incident admin, so it can open History reversal and
+restore confirmations that the editor and viewer cannot; dismiss them without
+confirming unless the task asks for the change.
+
+The `press` action sends the keys Core and Design assign to workbook interaction,
+including `F2`, `Shift+F10`, `ContextMenu`, `Alt+H` and the `Control` chords; the
+action schema lists them. For presentation checks, `zoom` takes 100, 125 or 200
+percent and `text_spacing` takes `wcag` (line height 1.5, paragraph spacing 2,
+letter spacing 0.12 and word spacing 0.16 font-size multiples) or `default`. Both
+last until the next full navigation, and each capture records its CSS zoom and
+text spacing in the bundle's observation context.
 
 ## Capture and assess
 

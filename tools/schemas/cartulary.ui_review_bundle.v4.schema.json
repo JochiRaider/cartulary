@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.ui_review_bundle.v3",
+  "$id": "cartulary.ui_review_bundle.v4",
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "schema_id": {
-      "const": "cartulary.ui_review_bundle.v3"
+      "const": "cartulary.ui_review_bundle.v4"
     },
     "bundle_id": {
       "type": "string",
@@ -441,6 +441,13 @@
                 }
               ]
             },
+            "text_spacing": {
+              "enum": [
+                "default",
+                "wcag",
+                null
+              ]
+            },
             "theme": {
               "anyOf": [
                 {
@@ -723,6 +730,7 @@
             "device_scale_factor",
             "visual_viewport_scale",
             "css_zoom",
+            "text_spacing",
             "theme",
             "density",
             "document_generation",

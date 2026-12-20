@@ -1,5 +1,5 @@
 import { freeze } from "./immutable.mjs";
-import { captureObservation } from "./browser-observation.mjs";
+import { captureObservation, textSpacingAttribute, textSpacingStylesheet } from "./browser-observation.mjs";
 import { chromium } from "playwright";
 import { randomBytes } from "node:crypto";
 import { browserReadiness } from "../../readiness/installed-readiness.mjs";
@@ -20,6 +20,8 @@ function boundedText(value, maximum = 4096) {
   while (end > 0 && (bytes[end] & 0xc0) === 0x80) end--;
   return { value: bytes.subarray(0, end).toString("utf8"), truncated: true };
 }
+// A chord letter is sent as the unshifted lowercase key, as a US keyboard sends it.
+const playwrightKey = (key) => key.replace(/\+([A-Z])$/u, (_match, letter) => `+${letter.toLowerCase()}`);
 const unavailableAxe = (status = "unavailable") => ({ status, engine_version: null, scope: "main_document", violations: [], incomplete: [], unassessed_frames: null });
 export class ReviewBrowser {
   constructor({ origin, mode, environment, actors = {}, onLost = () => {}, onOwnedResource = () => {} }) {
@@ -132,9 +134,16 @@ export class ReviewBrowser {
         case "fill": await target.fill(parameters.text, { timeout: limits.action }); break;
         case "select": await target.selectOption(parameters.values.map((value) => ({ value })), { timeout: limits.action }); break;
         case "focus": await target.focus(); if (!await target.evaluate((node) => document.activeElement === node)) throw new ReviewFailure("target_unavailable"); break;
-        case "press": if (target) await target.press(parameters.key, { timeout: limits.action }); else await this.page.keyboard.press(parameters.key); break;
+        case "press": if (target) await target.press(playwrightKey(parameters.key), { timeout: limits.action }); else await this.page.keyboard.press(playwrightKey(parameters.key)); break;
         case "scroll": if (target) await target.evaluate((node, position) => { node.scrollLeft = position.x; node.scrollTop = position.y; }, parameters); else await this.page.evaluate(({ x, y }) => window.scrollTo({ left: x, top: y, behavior: "instant" }), parameters); break;
         case "zoom": await this.page.evaluate((percent) => { document.documentElement.style.zoom = `${percent}%`; }, parameters.percent); break;
+        case "text_spacing": await this.page.evaluate(({ spacing, attribute, stylesheet }) => {
+          const current = document.querySelector(`style[${attribute}]`);
+          if (spacing === "default") { current?.remove(); return; }
+          if (current) return;
+          const style = document.createElement("style"); style.setAttribute(attribute, ""); style.textContent = stylesheet;
+          (document.head ?? document.documentElement).append(style);
+        }, { spacing: parameters.spacing, attribute: textSpacingAttribute, stylesheet: textSpacingStylesheet }); break;
         case "resize": await this.page.setViewportSize({ width: parameters.width, height: parameters.height }); break;
         case "authenticate": await this.authenticate(parameters.actor); break;
         default: throw new ReviewFailure("invalid_request");

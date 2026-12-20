@@ -651,7 +651,7 @@
                   "type": "null"
                 },
                 {
-                  "$ref": "cartulary.ui_review_action.v3"
+                  "$ref": "cartulary.ui_review_action.v4"
                 },
                 {
                   "$ref": "cartulary.ui_review_capture_request.v1"
@@ -780,7 +780,7 @@
                   "type": "null"
                 },
                 {
-                  "$ref": "cartulary.ui_review_action.v3"
+                  "$ref": "cartulary.ui_review_action.v4"
                 },
                 {
                   "$ref": "cartulary.ui_review_capture_request.v1"
@@ -1190,7 +1190,7 @@
           "const": "lost"
         },
         "failure": {
-          "$ref": "cartulary.ui_review_bundle.v3#/$defs/failure"
+          "$ref": "cartulary.ui_review_bundle.v4#/$defs/failure"
         }
       }
     }

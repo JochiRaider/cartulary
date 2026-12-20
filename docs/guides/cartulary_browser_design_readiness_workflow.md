@@ -68,7 +68,7 @@ Create request files outside documentation paths, with directories 0700 and file
 request is:
 
 ```json
-{"schema_id":"cartulary.ui_review_action.v3","expected_epoch":0,"action":"snapshot","parameters":{}}
+{"schema_id":"cartulary.ui_review_action.v4","expected_epoch":0,"action":"snapshot","parameters":{}}
 ```
 
 Submit it using `make ui-browser UI_SESSION=<exact-session.json>

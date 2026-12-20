@@ -4,4 +4,4 @@
 package uireviewaction
 
 // ID is the schema's current ID.
-const ID = "cartulary.ui_review_action.v3"
+const ID = "cartulary.ui_review_action.v4"

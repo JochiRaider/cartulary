@@ -47,52 +47,52 @@ case "cartulary.harness_resource_live.v1": return schema658(value)
 case "cartulary.harness_resource_sample.v2": return schema927(value)
 case "cartulary.harness_retained_secret_scan.v1": return schema965(value)
 case "cartulary.harness_review_adapter.v2": return schema970(value)
-case "cartulary.harness_review_channel.v1": return schema1286(value)
-case "cartulary.harness_review_command.v1": return schema1298(value)
+case "cartulary.harness_review_channel.v1": return schema1290(value)
+case "cartulary.harness_review_command.v1": return schema1302(value)
 case "cartulary.harness_review_design_ready.v1": return schema1008(value)
-case "cartulary.harness_review_output.v1": return schema1325(value)
-case "cartulary.harness_review_registry.v2": return schema1486(value)
-case "cartulary.harness_row_result.v6": return schema1665(value)
-case "cartulary.harness_run_environment.v1": return schema1717(value)
-case "cartulary.harness_run_manifest.v4": return schema1729(value)
-case "cartulary.harness_run_observation.v3": return schema1748(value)
-case "cartulary.harness_run_summary.v1": return schema1803(value)
-case "cartulary.harness_runtime_plan.v14": return schema1867(value)
-case "cartulary.harness_runtime_resource.v2": return schema2002(value)
-case "cartulary.harness_runtime_session.v3": return schema2052(value)
-case "cartulary.harness_service_failure_diagnostic.v1": return schema1704(value)
-case "cartulary.harness_stress_summary.v1": return schema2143(value)
-case "cartulary.harness_suite_runtime_owner.v2": return schema2159(value)
-case "cartulary.harness_target_summary.v1": return schema2167(value)
+case "cartulary.harness_review_output.v1": return schema1329(value)
+case "cartulary.harness_review_registry.v2": return schema1490(value)
+case "cartulary.harness_row_result.v6": return schema1669(value)
+case "cartulary.harness_run_environment.v1": return schema1721(value)
+case "cartulary.harness_run_manifest.v4": return schema1733(value)
+case "cartulary.harness_run_observation.v3": return schema1752(value)
+case "cartulary.harness_run_summary.v1": return schema1807(value)
+case "cartulary.harness_runtime_plan.v14": return schema1871(value)
+case "cartulary.harness_runtime_resource.v2": return schema2006(value)
+case "cartulary.harness_runtime_session.v3": return schema2056(value)
+case "cartulary.harness_service_failure_diagnostic.v1": return schema1708(value)
+case "cartulary.harness_stress_summary.v1": return schema2147(value)
+case "cartulary.harness_suite_runtime_owner.v2": return schema2163(value)
+case "cartulary.harness_target_summary.v1": return schema2171(value)
 case "cartulary.harness_terminal_receipt.v1": return schema762(value)
-case "cartulary.harness_unit_event.v5": return schema2181(value)
-case "cartulary.harness_unit_event_prefix.v1": return schema2234(value)
-case "cartulary.harness_unit_execution.v1": return schema2240(value)
-case "cartulary.harness_unit_result.v2": return schema2253(value)
-case "cartulary.ir_fixture_manifest.v1": return schema2265(value)
-case "cartulary.network_flow_fixture_execution.v1": return schema2286(value)
-case "cartulary.network_flow_fixture_manifest.v2": return schema2303(value)
-case "cartulary.network_flow_fixture_scenario.v2": return schema2337(value)
-case "cartulary.performance_fixture_runtime.v2": return schema2341(value)
-case "cartulary.performance_fixture_snapshot.v3": return schema2354(value)
-case "cartulary.performance_fixture_snapshot_lease.v3": return schema2415(value)
-case "cartulary.postgres_readiness_diagnostic.v6": return schema2453(value)
-case "cartulary.report_builder_fixture_manifest.v1": return schema2527(value)
-case "cartulary.test.runtime_stall_diagnostics.v1": return schema2547(value)
-case "cartulary.test_services.lease.v3": return schema2572(value)
-case "cartulary.test_services.local_session_borrower.v2": return schema2594(value)
-case "cartulary.test_services.postgres_footprint.v1": return schema2603(value)
-case "cartulary.test_services.postgres_provisioning.v2": return schema2588(value)
-case "cartulary.test_services.scope.v2": return schema2607(value)
-case "cartulary.test_services.start_result.v2": return schema2689(value)
-case "cartulary.test_services.startup_journal.v1": return schema2708(value)
-case "cartulary.tool_run_summary.v5": return schema2723(value)
-case "cartulary.ui_review_action.v3": return schema1162(value)
-case "cartulary.ui_review_analysis_request.v1": return schema1250(value)
-case "cartulary.ui_review_capture_request.v1": return schema1223(value)
-case "cartulary.ui_review_command_result.v2": return schema1335(value)
-case "cartulary.ui_review_receipt.v2": return schema1508(value)
-case "cartulary.ui_review_session.v1": return schema1646(value)
+case "cartulary.harness_unit_event.v5": return schema2185(value)
+case "cartulary.harness_unit_event_prefix.v1": return schema2238(value)
+case "cartulary.harness_unit_execution.v1": return schema2244(value)
+case "cartulary.harness_unit_result.v2": return schema2257(value)
+case "cartulary.ir_fixture_manifest.v1": return schema2269(value)
+case "cartulary.network_flow_fixture_execution.v1": return schema2290(value)
+case "cartulary.network_flow_fixture_manifest.v2": return schema2307(value)
+case "cartulary.network_flow_fixture_scenario.v2": return schema2341(value)
+case "cartulary.performance_fixture_runtime.v2": return schema2345(value)
+case "cartulary.performance_fixture_snapshot.v3": return schema2358(value)
+case "cartulary.performance_fixture_snapshot_lease.v3": return schema2419(value)
+case "cartulary.postgres_readiness_diagnostic.v6": return schema2457(value)
+case "cartulary.report_builder_fixture_manifest.v1": return schema2531(value)
+case "cartulary.test.runtime_stall_diagnostics.v1": return schema2551(value)
+case "cartulary.test_services.lease.v3": return schema2576(value)
+case "cartulary.test_services.local_session_borrower.v2": return schema2598(value)
+case "cartulary.test_services.postgres_footprint.v1": return schema2607(value)
+case "cartulary.test_services.postgres_provisioning.v2": return schema2592(value)
+case "cartulary.test_services.scope.v2": return schema2611(value)
+case "cartulary.test_services.start_result.v2": return schema2693(value)
+case "cartulary.test_services.startup_journal.v1": return schema2712(value)
+case "cartulary.tool_run_summary.v5": return schema2727(value)
+case "cartulary.ui_review_action.v4": return schema1162(value)
+case "cartulary.ui_review_analysis_request.v1": return schema1254(value)
+case "cartulary.ui_review_capture_request.v1": return schema1227(value)
+case "cartulary.ui_review_command_result.v2": return schema1339(value)
+case "cartulary.ui_review_receipt.v2": return schema1512(value)
+case "cartulary.ui_review_session.v1": return schema1650(value)
 default: return false
 }
 }
@@ -10005,7 +10005,7 @@ return true
 }
 
 func schema970(v any) bool {
-if !(schema971(v) || schema993(v) || schema1141(v) || schema1145(v) || schema1146(v) || schema1149(v) || schema1150(v) || schema1155(v) || schema1156(v) || schema1263(v) || schema1264(v) || schema1268(v) || schema1269(v) || schema1271(v) || schema1272(v) || schema1274(v) || schema1275(v) || schema1277(v) || schema1278(v)) { return false }
+if !(schema971(v) || schema993(v) || schema1141(v) || schema1145(v) || schema1146(v) || schema1149(v) || schema1150(v) || schema1155(v) || schema1156(v) || schema1267(v) || schema1268(v) || schema1272(v) || schema1273(v) || schema1275(v) || schema1276(v) || schema1278(v) || schema1279(v) || schema1281(v) || schema1282(v)) { return false }
 return true
 }
 
@@ -11791,7 +11791,7 @@ return true
 }
 
 func schema1160(v any) bool {
-if !(schema983(v) || schema1161(v) || schema1222(v) || schema1249(v)) { return false }
+if !(schema983(v) || schema1161(v) || schema1226(v) || schema1253(v)) { return false }
 return true
 }
 
@@ -11831,12 +11831,13 @@ if schema1208(v) { matches++ }
 if schema1212(v) { matches++ }
 if schema1214(v) { matches++ }
 if schema1218(v) { matches++ }
+if schema1222(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
 func schema1163(v any) bool {
-if !schemaEqual(v, "cartulary.ui_review_action.v3") { return false }
+if !schemaEqual(v, "cartulary.ui_review_action.v4") { return false }
 return true
 }
 
@@ -12259,7 +12260,7 @@ return true
 }
 
 func schema1198(v any) bool {
-if !(schemaEqual(v, "Tab") || schemaEqual(v, "Shift+Tab") || schemaEqual(v, "Enter") || schemaEqual(v, "Escape") || schemaEqual(v, "Space") || schemaEqual(v, "ArrowUp") || schemaEqual(v, "ArrowDown") || schemaEqual(v, "ArrowLeft") || schemaEqual(v, "ArrowRight") || schemaEqual(v, "Home") || schemaEqual(v, "End") || schemaEqual(v, "PageUp") || schemaEqual(v, "PageDown") || schemaEqual(v, "Backspace") || schemaEqual(v, "Delete") || schemaEqual(v, "Control+A") || schemaEqual(v, "Control+C") || schemaEqual(v, "Control+V")) { return false }
+if !(schemaEqual(v, "Tab") || schemaEqual(v, "Shift+Tab") || schemaEqual(v, "Enter") || schemaEqual(v, "Shift+Enter") || schemaEqual(v, "Escape") || schemaEqual(v, "Space") || schemaEqual(v, "F2") || schemaEqual(v, "Shift+F10") || schemaEqual(v, "ContextMenu") || schemaEqual(v, "ArrowUp") || schemaEqual(v, "ArrowDown") || schemaEqual(v, "ArrowLeft") || schemaEqual(v, "ArrowRight") || schemaEqual(v, "Shift+ArrowUp") || schemaEqual(v, "Shift+ArrowDown") || schemaEqual(v, "Shift+ArrowLeft") || schemaEqual(v, "Shift+ArrowRight") || schemaEqual(v, "Alt+ArrowDown") || schemaEqual(v, "Alt+H") || schemaEqual(v, "Home") || schemaEqual(v, "End") || schemaEqual(v, "PageUp") || schemaEqual(v, "PageDown") || schemaEqual(v, "Backspace") || schemaEqual(v, "Delete") || schemaEqual(v, "Control+A") || schemaEqual(v, "Control+C") || schemaEqual(v, "Control+D") || schemaEqual(v, "Control+F") || schemaEqual(v, "Control+K") || schemaEqual(v, "Control+V") || schemaEqual(v, "Control+Enter") || schemaEqual(v, "Control+Home") || schemaEqual(v, "Control+End") || schemaEqual(v, "Control+ArrowLeft") || schemaEqual(v, "Control+ArrowRight")) { return false }
 return true
 }
 
@@ -12576,30 +12577,82 @@ return true
 }
 
 func schema1221(v any) bool {
-if !(schemaEqual(v, float64(100)) || schemaEqual(v, float64(125))) { return false }
+if !(schemaEqual(v, float64(100)) || schemaEqual(v, float64(125)) || schemaEqual(v, float64(200))) { return false }
 return true
 }
 
 func schema1222(v any) bool {
-if !schema1223(v) { return false }
-return true
-}
-
-func schema1223(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["schema_id"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1224(x) { return false }
-if x, present := o["source"]; present && !schema1225(x) { return false }
-if x, present := o["expected_epoch"]; present && !schema1225(x) { return false }
-if x, present := o["binding"]; present && !schema1225(x) { return false }
-if x, present := o["scope"]; present && !schema1225(x) { return false }
-if x, present := o["targets"]; present && !schema1225(x) { return false }
-if x, present := o["include_axe"]; present && !schema1225(x) { return false }
-if x, present := o["run_root"]; present && !schema1225(x) { return false }
-if x, present := o["capture_id"]; present && !schema1225(x) { return false }
-if x, present := o["path"]; present && !schema1225(x) { return false }
+if _, present := o["expected_epoch"]; !present { return false }
+if _, present := o["action"]; !present { return false }
+if _, present := o["parameters"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema1163(x) { return false }
+if x, present := o["expected_epoch"]; present && !schema1166(x) { return false }
+if x, present := o["action"]; present && !schema1223(x) { return false }
+if x, present := o["parameters"]; present && !schema1224(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","expected_epoch","action","parameters":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1223(v any) bool {
+if !schemaEqual(v, "text_spacing") { return false }
+return true
+}
+
+func schema1224(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["spacing"]; !present { return false }
+if x, present := o["spacing"]; present && !schema1225(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "spacing":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1225(v any) bool {
+if !(schemaEqual(v, "default") || schemaEqual(v, "wcag")) { return false }
+return true
+}
+
+func schema1226(v any) bool {
+if !schema1227(v) { return false }
+return true
+}
+
+func schema1227(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema1228(x) { return false }
+if x, present := o["source"]; present && !schema1229(x) { return false }
+if x, present := o["expected_epoch"]; present && !schema1229(x) { return false }
+if x, present := o["binding"]; present && !schema1229(x) { return false }
+if x, present := o["scope"]; present && !schema1229(x) { return false }
+if x, present := o["targets"]; present && !schema1229(x) { return false }
+if x, present := o["include_axe"]; present && !schema1229(x) { return false }
+if x, present := o["run_root"]; present && !schema1229(x) { return false }
+if x, present := o["capture_id"]; present && !schema1229(x) { return false }
+if x, present := o["path"]; present && !schema1229(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12610,36 +12663,36 @@ return false
 }
 }
 matches := 0
-if schema1226(v) { matches++ }
-if schema1244(v) { matches++ }
-if schema1247(v) { matches++ }
+if schema1230(v) { matches++ }
+if schema1248(v) { matches++ }
+if schema1251(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema1224(v any) bool {
+func schema1228(v any) bool {
 if !schemaEqual(v, "cartulary.ui_review_capture_request.v1") { return false }
 return true
 }
 
-func schema1225(v any) bool {
+func schema1229(v any) bool {
 return true
 }
 
-func schema1226(v any) bool {
+func schema1230(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["source"]; !present { return false }
 if _, present := o["expected_epoch"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1224(x) { return false }
-if x, present := o["source"]; present && !schema1227(x) { return false }
-if x, present := o["expected_epoch"]; present && !schema1228(x) { return false }
-if x, present := o["binding"]; present && !schema1229(x) { return false }
-if x, present := o["scope"]; present && !schema1233(x) { return false }
-if x, present := o["targets"]; present && !schema1242(x) { return false }
-if x, present := o["include_axe"]; present && !schema1243(x) { return false }
+if x, present := o["schema_id"]; present && !schema1228(x) { return false }
+if x, present := o["source"]; present && !schema1231(x) { return false }
+if x, present := o["expected_epoch"]; present && !schema1232(x) { return false }
+if x, present := o["binding"]; present && !schema1233(x) { return false }
+if x, present := o["scope"]; present && !schema1237(x) { return false }
+if x, present := o["targets"]; present && !schema1246(x) { return false }
+if x, present := o["include_axe"]; present && !schema1247(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12652,24 +12705,24 @@ return false
 return true
 }
 
-func schema1227(v any) bool {
+func schema1231(v any) bool {
 if !schemaEqual(v, "page") { return false }
 return true
 }
 
-func schema1228(v any) bool {
+func schema1232(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1229(v any) bool {
-if !(schema1230(v) || schema1232(v)) { return false }
+func schema1233(v any) bool {
+if !(schema1234(v) || schema1236(v)) { return false }
 return true
 }
 
-func schema1230(v any) bool {
+func schema1234(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -12677,10 +12730,10 @@ if _, present := o["owner_id"]; !present { return false }
 if _, present := o["row_id"]; !present { return false }
 if _, present := o["scenario_id"]; !present { return false }
 if _, present := o["capture_id"]; !present { return false }
-if x, present := o["owner_id"]; present && !schema1231(x) { return false }
-if x, present := o["row_id"]; present && !schema1231(x) { return false }
-if x, present := o["scenario_id"]; present && !schema1231(x) { return false }
-if x, present := o["capture_id"]; present && !schema1231(x) { return false }
+if x, present := o["owner_id"]; present && !schema1235(x) { return false }
+if x, present := o["row_id"]; present && !schema1235(x) { return false }
+if x, present := o["scenario_id"]; present && !schema1235(x) { return false }
+if x, present := o["capture_id"]; present && !schema1235(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12693,7 +12746,7 @@ return false
 return true
 }
 
-func schema1231(v any) bool {
+func schema1235(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -12702,26 +12755,26 @@ if schemaLength(s) > 1024 { return false }
 return true
 }
 
-func schema1232(v any) bool {
+func schema1236(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1233(v any) bool {
+func schema1237(v any) bool {
 matches := 0
-if schema1234(v) { matches++ }
-if schema1236(v) { matches++ }
-if schema1239(v) { matches++ }
+if schema1238(v) { matches++ }
+if schema1240(v) { matches++ }
+if schema1243(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema1234(v any) bool {
+func schema1238(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["kind"]; !present { return false }
-if x, present := o["kind"]; present && !schema1235(x) { return false }
+if x, present := o["kind"]; present && !schema1239(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12734,19 +12787,19 @@ return false
 return true
 }
 
-func schema1235(v any) bool {
+func schema1239(v any) bool {
 if !schemaEqual(v, "viewport") { return false }
 return true
 }
 
-func schema1236(v any) bool {
+func schema1240(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["kind"]; !present { return false }
 if _, present := o["target"]; !present { return false }
-if x, present := o["kind"]; present && !schema1237(x) { return false }
-if x, present := o["target"]; present && !schema1238(x) { return false }
+if x, present := o["kind"]; present && !schema1241(x) { return false }
+if x, present := o["target"]; present && !schema1242(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12759,17 +12812,17 @@ return false
 return true
 }
 
-func schema1237(v any) bool {
+func schema1241(v any) bool {
 if !schemaEqual(v, "element") { return false }
 return true
 }
 
-func schema1238(v any) bool {
+func schema1242(v any) bool {
 if !schema1179(v) { return false }
 return true
 }
 
-func schema1239(v any) bool {
+func schema1243(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -12778,11 +12831,11 @@ if _, present := o["x"]; !present { return false }
 if _, present := o["y"]; !present { return false }
 if _, present := o["width"]; !present { return false }
 if _, present := o["height"]; !present { return false }
-if x, present := o["kind"]; present && !schema1240(x) { return false }
-if x, present := o["x"]; present && !schema1228(x) { return false }
-if x, present := o["y"]; present && !schema1228(x) { return false }
-if x, present := o["width"]; present && !schema1241(x) { return false }
-if x, present := o["height"]; present && !schema1241(x) { return false }
+if x, present := o["kind"]; present && !schema1244(x) { return false }
+if x, present := o["x"]; present && !schema1232(x) { return false }
+if x, present := o["y"]; present && !schema1232(x) { return false }
+if x, present := o["width"]; present && !schema1245(x) { return false }
+if x, present := o["height"]; present && !schema1245(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12795,35 +12848,35 @@ return false
 return true
 }
 
-func schema1240(v any) bool {
+func schema1244(v any) bool {
 if !schemaEqual(v, "region") { return false }
 return true
 }
 
-func schema1241(v any) bool {
+func schema1245(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1242(v any) bool {
+func schema1246(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 64 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1238(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1242(a[i]) { return false } }
 }
 return true
 }
 
-func schema1243(v any) bool {
+func schema1247(v any) bool {
 if !(schemaType(v, "boolean")) { return false }
 return true
 }
 
-func schema1244(v any) bool {
+func schema1248(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -12831,10 +12884,10 @@ if _, present := o["schema_id"]; !present { return false }
 if _, present := o["source"]; !present { return false }
 if _, present := o["run_root"]; !present { return false }
 if _, present := o["capture_id"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1224(x) { return false }
-if x, present := o["source"]; present && !schema1245(x) { return false }
-if x, present := o["run_root"]; present && !schema1246(x) { return false }
-if x, present := o["capture_id"]; present && !schema1231(x) { return false }
+if x, present := o["schema_id"]; present && !schema1228(x) { return false }
+if x, present := o["source"]; present && !schema1249(x) { return false }
+if x, present := o["run_root"]; present && !schema1250(x) { return false }
+if x, present := o["capture_id"]; present && !schema1235(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12847,12 +12900,12 @@ return false
 return true
 }
 
-func schema1245(v any) bool {
+func schema1249(v any) bool {
 if !schemaEqual(v, "canonical_visual") { return false }
 return true
 }
 
-func schema1246(v any) bool {
+func schema1250(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -12861,16 +12914,16 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema1247(v any) bool {
+func schema1251(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["source"]; !present { return false }
 if _, present := o["path"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1224(x) { return false }
-if x, present := o["source"]; present && !schema1248(x) { return false }
-if x, present := o["path"]; present && !schema1246(x) { return false }
+if x, present := o["schema_id"]; present && !schema1228(x) { return false }
+if x, present := o["source"]; present && !schema1252(x) { return false }
+if x, present := o["path"]; present && !schema1250(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12883,27 +12936,27 @@ return false
 return true
 }
 
-func schema1248(v any) bool {
+func schema1252(v any) bool {
 if !schemaEqual(v, "image") { return false }
 return true
 }
 
-func schema1249(v any) bool {
-if !schema1250(v) { return false }
+func schema1253(v any) bool {
+if !schema1254(v) { return false }
 return true
 }
 
-func schema1250(v any) bool {
+func schema1254(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["bundle_id"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1251(x) { return false }
-if x, present := o["bundle_id"]; present && !schema1252(x) { return false }
-if x, present := o["operations"]; present && !schema1253(x) { return false }
-if x, present := o["comparison"]; present && !schema1255(x) { return false }
-if x, present := o["crops"]; present && !schema1259(x) { return false }
+if x, present := o["schema_id"]; present && !schema1255(x) { return false }
+if x, present := o["bundle_id"]; present && !schema1256(x) { return false }
+if x, present := o["operations"]; present && !schema1257(x) { return false }
+if x, present := o["comparison"]; present && !schema1259(x) { return false }
+if x, present := o["crops"]; present && !schema1263(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12916,12 +12969,12 @@ return false
 return true
 }
 
-func schema1251(v any) bool {
+func schema1255(v any) bool {
 if !schemaEqual(v, "cartulary.ui_review_analysis_request.v1") { return false }
 return true
 }
 
-func schema1252(v any) bool {
+func schema1256(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { return false }
@@ -12929,36 +12982,36 @@ if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { 
 return true
 }
 
-func schema1253(v any) bool {
+func schema1257(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 4 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1254(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1258(a[i]) { return false } }
 }
 return true
 }
 
-func schema1254(v any) bool {
+func schema1258(v any) bool {
 if !(schemaEqual(v, "contact_sheet") || schemaEqual(v, "crop") || schemaEqual(v, "overlay") || schemaEqual(v, "exact_diff")) { return false }
 return true
 }
 
-func schema1255(v any) bool {
-if !(schema1256(v) || schema1258(v)) { return false }
+func schema1259(v any) bool {
+if !(schema1260(v) || schema1262(v)) { return false }
 return true
 }
 
-func schema1256(v any) bool {
+func schema1260(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["bundle_id"]; !present { return false }
 if _, present := o["kind"]; !present { return false }
-if x, present := o["bundle_id"]; present && !schema1252(x) { return false }
-if x, present := o["kind"]; present && !schema1257(x) { return false }
+if x, present := o["bundle_id"]; present && !schema1256(x) { return false }
+if x, present := o["kind"]; present && !schema1261(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -12971,28 +13024,28 @@ return false
 return true
 }
 
-func schema1257(v any) bool {
+func schema1261(v any) bool {
 if !(schemaEqual(v, "matched_capture") || schemaEqual(v, "reference")) { return false }
 return true
 }
 
-func schema1258(v any) bool {
+func schema1262(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1259(v any) bool {
+func schema1263(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1260(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1264(a[i]) { return false } }
 }
 return true
 }
 
-func schema1260(v any) bool {
+func schema1264(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -13000,10 +13053,10 @@ if _, present := o["x"]; !present { return false }
 if _, present := o["y"]; !present { return false }
 if _, present := o["width"]; !present { return false }
 if _, present := o["height"]; !present { return false }
-if x, present := o["x"]; present && !schema1261(x) { return false }
-if x, present := o["y"]; present && !schema1261(x) { return false }
-if x, present := o["width"]; present && !schema1262(x) { return false }
-if x, present := o["height"]; present && !schema1262(x) { return false }
+if x, present := o["x"]; present && !schema1265(x) { return false }
+if x, present := o["y"]; present && !schema1265(x) { return false }
+if x, present := o["width"]; present && !schema1266(x) { return false }
+if x, present := o["height"]; present && !schema1266(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -13016,21 +13069,21 @@ return false
 return true
 }
 
-func schema1261(v any) bool {
+func schema1265(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1262(v any) bool {
+func schema1266(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1263(v any) bool {
+func schema1267(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -13064,7 +13117,7 @@ return false
 return true
 }
 
-func schema1264(v any) bool {
+func schema1268(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -13082,8 +13135,8 @@ if x, present := o["run_id"]; present && !schema974(x) { return false }
 if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
 if x, present := o["request_id"]; present && !schema976(x) { return false }
 if x, present := o["kind"]; present && !schema977(x) { return false }
-if x, present := o["operation"]; present && !schema1265(x) { return false }
-if x, present := o["payload"]; present && !schema1266(x) { return false }
+if x, present := o["operation"]; present && !schema1269(x) { return false }
+if x, present := o["payload"]; present && !schema1270(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -13096,12 +13149,12 @@ return false
 return true
 }
 
-func schema1265(v any) bool {
+func schema1269(v any) bool {
 if !schemaEqual(v, "execute") { return false }
 return true
 }
 
-func schema1266(v any) bool {
+func schema1270(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -13112,7 +13165,7 @@ if _, present := o["operation_id"]; !present { return false }
 if x, present := o["command"]; present && !schema1159(x) { return false }
 if x, present := o["request"]; present && !schema1160(x) { return false }
 if x, present := o["bundle_id"]; present && !schema1016(x) { return false }
-if x, present := o["operation_id"]; present && !schema1267(x) { return false }
+if x, present := o["operation_id"]; present && !schema1271(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -13125,115 +13178,10 @@ return false
 return true
 }
 
-func schema1267(v any) bool {
+func schema1271(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
-return true
-}
-
-func schema1268(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["session_id"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["runtime_lease_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["kind"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["facts"]; !present { return false }
-if _, present := o["outcome"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema972(x) { return false }
-if x, present := o["session_id"]; present && !schema973(x) { return false }
-if x, present := o["run_id"]; present && !schema974(x) { return false }
-if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
-if x, present := o["request_id"]; present && !schema976(x) { return false }
-if x, present := o["kind"]; present && !schema994(x) { return false }
-if x, present := o["operation"]; present && !schema1265(x) { return false }
-if x, present := o["facts"]; present && !schema983(x) { return false }
-if x, present := o["outcome"]; present && !schema1013(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","session_id","run_id","runtime_lease_id","request_id","kind","operation","facts","outcome":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema1269(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["session_id"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["runtime_lease_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["kind"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["payload"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema972(x) { return false }
-if x, present := o["session_id"]; present && !schema973(x) { return false }
-if x, present := o["run_id"]; present && !schema974(x) { return false }
-if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
-if x, present := o["request_id"]; present && !schema976(x) { return false }
-if x, present := o["kind"]; present && !schema977(x) { return false }
-if x, present := o["operation"]; present && !schema1270(x) { return false }
-if x, present := o["payload"]; present && !schema983(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","session_id","run_id","runtime_lease_id","request_id","kind","operation","payload":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema1270(v any) bool {
-if !schemaEqual(v, "abort") { return false }
-return true
-}
-
-func schema1271(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["session_id"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["runtime_lease_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["kind"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["facts"]; !present { return false }
-if _, present := o["outcome"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema972(x) { return false }
-if x, present := o["session_id"]; present && !schema973(x) { return false }
-if x, present := o["run_id"]; present && !schema974(x) { return false }
-if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
-if x, present := o["request_id"]; present && !schema976(x) { return false }
-if x, present := o["kind"]; present && !schema994(x) { return false }
-if x, present := o["operation"]; present && !schema1270(x) { return false }
-if x, present := o["facts"]; present && !schema983(x) { return false }
-if x, present := o["outcome"]; present && !schema1013(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","session_id","run_id","runtime_lease_id","request_id","kind","operation","facts","outcome":
-default:
-return false
-}
-}
-}
 return true
 }
 
@@ -13248,6 +13196,40 @@ if _, present := o["runtime_lease_id"]; !present { return false }
 if _, present := o["request_id"]; !present { return false }
 if _, present := o["kind"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
+if _, present := o["facts"]; !present { return false }
+if _, present := o["outcome"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema972(x) { return false }
+if x, present := o["session_id"]; present && !schema973(x) { return false }
+if x, present := o["run_id"]; present && !schema974(x) { return false }
+if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
+if x, present := o["request_id"]; present && !schema976(x) { return false }
+if x, present := o["kind"]; present && !schema994(x) { return false }
+if x, present := o["operation"]; present && !schema1269(x) { return false }
+if x, present := o["facts"]; present && !schema983(x) { return false }
+if x, present := o["outcome"]; present && !schema1013(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","session_id","run_id","runtime_lease_id","request_id","kind","operation","facts","outcome":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1273(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["session_id"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["runtime_lease_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["kind"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
 if _, present := o["payload"]; !present { return false }
 if x, present := o["schema_id"]; present && !schema972(x) { return false }
 if x, present := o["session_id"]; present && !schema973(x) { return false }
@@ -13255,7 +13237,7 @@ if x, present := o["run_id"]; present && !schema974(x) { return false }
 if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
 if x, present := o["request_id"]; present && !schema976(x) { return false }
 if x, present := o["kind"]; present && !schema977(x) { return false }
-if x, present := o["operation"]; present && !schema1273(x) { return false }
+if x, present := o["operation"]; present && !schema1274(x) { return false }
 if x, present := o["payload"]; present && !schema983(x) { return false }
 for key, x := range o {
 _ = x
@@ -13269,42 +13251,8 @@ return false
 return true
 }
 
-func schema1273(v any) bool {
-if !schemaEqual(v, "check") { return false }
-return true
-}
-
 func schema1274(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["session_id"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["runtime_lease_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["kind"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["facts"]; !present { return false }
-if _, present := o["outcome"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema972(x) { return false }
-if x, present := o["session_id"]; present && !schema973(x) { return false }
-if x, present := o["run_id"]; present && !schema974(x) { return false }
-if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
-if x, present := o["request_id"]; present && !schema976(x) { return false }
-if x, present := o["kind"]; present && !schema994(x) { return false }
-if x, present := o["operation"]; present && !schema1273(x) { return false }
-if x, present := o["facts"]; present && !schema983(x) { return false }
-if x, present := o["outcome"]; present && !schema1013(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","session_id","run_id","runtime_lease_id","request_id","kind","operation","facts","outcome":
-default:
-return false
-}
-}
-}
+if !schemaEqual(v, "abort") { return false }
 return true
 }
 
@@ -13319,6 +13267,40 @@ if _, present := o["runtime_lease_id"]; !present { return false }
 if _, present := o["request_id"]; !present { return false }
 if _, present := o["kind"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
+if _, present := o["facts"]; !present { return false }
+if _, present := o["outcome"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema972(x) { return false }
+if x, present := o["session_id"]; present && !schema973(x) { return false }
+if x, present := o["run_id"]; present && !schema974(x) { return false }
+if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
+if x, present := o["request_id"]; present && !schema976(x) { return false }
+if x, present := o["kind"]; present && !schema994(x) { return false }
+if x, present := o["operation"]; present && !schema1274(x) { return false }
+if x, present := o["facts"]; present && !schema983(x) { return false }
+if x, present := o["outcome"]; present && !schema1013(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","session_id","run_id","runtime_lease_id","request_id","kind","operation","facts","outcome":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1276(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["session_id"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["runtime_lease_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["kind"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
 if _, present := o["payload"]; !present { return false }
 if x, present := o["schema_id"]; present && !schema972(x) { return false }
 if x, present := o["session_id"]; present && !schema973(x) { return false }
@@ -13326,7 +13308,7 @@ if x, present := o["run_id"]; present && !schema974(x) { return false }
 if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
 if x, present := o["request_id"]; present && !schema976(x) { return false }
 if x, present := o["kind"]; present && !schema977(x) { return false }
-if x, present := o["operation"]; present && !schema1276(x) { return false }
+if x, present := o["operation"]; present && !schema1277(x) { return false }
 if x, present := o["payload"]; present && !schema983(x) { return false }
 for key, x := range o {
 _ = x
@@ -13340,12 +13322,12 @@ return false
 return true
 }
 
-func schema1276(v any) bool {
-if !schemaEqual(v, "close") { return false }
+func schema1277(v any) bool {
+if !schemaEqual(v, "check") { return false }
 return true
 }
 
-func schema1277(v any) bool {
+func schema1278(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -13364,7 +13346,7 @@ if x, present := o["run_id"]; present && !schema974(x) { return false }
 if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
 if x, present := o["request_id"]; present && !schema976(x) { return false }
 if x, present := o["kind"]; present && !schema994(x) { return false }
-if x, present := o["operation"]; present && !schema1276(x) { return false }
+if x, present := o["operation"]; present && !schema1277(x) { return false }
 if x, present := o["facts"]; present && !schema983(x) { return false }
 if x, present := o["outcome"]; present && !schema1013(x) { return false }
 for key, x := range o {
@@ -13379,7 +13361,78 @@ return false
 return true
 }
 
-func schema1278(v any) bool {
+func schema1279(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["session_id"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["runtime_lease_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["kind"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["payload"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema972(x) { return false }
+if x, present := o["session_id"]; present && !schema973(x) { return false }
+if x, present := o["run_id"]; present && !schema974(x) { return false }
+if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
+if x, present := o["request_id"]; present && !schema976(x) { return false }
+if x, present := o["kind"]; present && !schema977(x) { return false }
+if x, present := o["operation"]; present && !schema1280(x) { return false }
+if x, present := o["payload"]; present && !schema983(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","session_id","run_id","runtime_lease_id","request_id","kind","operation","payload":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1280(v any) bool {
+if !schemaEqual(v, "close") { return false }
+return true
+}
+
+func schema1281(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["session_id"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["runtime_lease_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["kind"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["facts"]; !present { return false }
+if _, present := o["outcome"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema972(x) { return false }
+if x, present := o["session_id"]; present && !schema973(x) { return false }
+if x, present := o["run_id"]; present && !schema974(x) { return false }
+if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
+if x, present := o["request_id"]; present && !schema976(x) { return false }
+if x, present := o["kind"]; present && !schema994(x) { return false }
+if x, present := o["operation"]; present && !schema1280(x) { return false }
+if x, present := o["facts"]; present && !schema983(x) { return false }
+if x, present := o["outcome"]; present && !schema1013(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","session_id","run_id","runtime_lease_id","request_id","kind","operation","facts","outcome":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1282(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -13396,9 +13449,9 @@ if x, present := o["session_id"]; present && !schema973(x) { return false }
 if x, present := o["run_id"]; present && !schema974(x) { return false }
 if x, present := o["runtime_lease_id"]; present && !schema975(x) { return false }
 if x, present := o["request_id"]; present && !schema976(x) { return false }
-if x, present := o["kind"]; present && !schema1279(x) { return false }
-if x, present := o["operation"]; present && !schema1280(x) { return false }
-if x, present := o["failure"]; present && !schema1281(x) { return false }
+if x, present := o["kind"]; present && !schema1283(x) { return false }
+if x, present := o["operation"]; present && !schema1284(x) { return false }
+if x, present := o["failure"]; present && !schema1285(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -13411,31 +13464,31 @@ return false
 return true
 }
 
-func schema1279(v any) bool {
+func schema1283(v any) bool {
 if !schemaEqual(v, "event") { return false }
 return true
 }
 
-func schema1280(v any) bool {
+func schema1284(v any) bool {
 if !schemaEqual(v, "lost") { return false }
 return true
 }
 
-func schema1281(v any) bool {
-if !schema1282(v) { return false }
+func schema1285(v any) bool {
+if !schema1286(v) { return false }
 return true
 }
 
-func schema1282(v any) bool {
+func schema1286(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["failure_class"]; !present { return false }
 if _, present := o["failure_reason"]; !present { return false }
 if _, present := o["diagnostic_code"]; !present { return false }
-if x, present := o["failure_class"]; present && !schema1283(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1284(x) { return false }
-if x, present := o["diagnostic_code"]; present && !schema1285(x) { return false }
+if x, present := o["failure_class"]; present && !schema1287(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1288(x) { return false }
+if x, present := o["diagnostic_code"]; present && !schema1289(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -13448,22 +13501,22 @@ return false
 return true
 }
 
-func schema1283(v any) bool {
+func schema1287(v any) bool {
 if !(schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted")) { return false }
 return true
 }
 
-func schema1284(v any) bool {
+func schema1288(v any) bool {
 if !(schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "artifact_error") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "cancelled_or_interrupted")) { return false }
 return true
 }
 
-func schema1285(v any) bool {
+func schema1289(v any) bool {
 if !(schemaEqual(v, "invalid_request") || schemaEqual(v, "tool_configuration") || schemaEqual(v, "session_mismatch") || schemaEqual(v, "target_unavailable") || schemaEqual(v, "navigation_boundary") || schemaEqual(v, "environment_unavailable") || schemaEqual(v, "startup_failed") || schemaEqual(v, "readiness_expired") || schemaEqual(v, "capacity_exceeded") || schemaEqual(v, "invalid_artifact") || schemaEqual(v, "unstable_capture") || schemaEqual(v, "observation_limit") || schemaEqual(v, "analysis_failed") || schemaEqual(v, "operation_expired") || schemaEqual(v, "session_lost") || schemaEqual(v, "unsafe_artifact") || schemaEqual(v, "input_boundary") || schemaEqual(v, "cleanup_failed") || schemaEqual(v, "interrupted")) { return false }
 return true
 }
 
-func schema1286(v any) bool {
+func schema1290(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -13473,12 +13526,12 @@ if _, present := o["token"]; !present { return false }
 if _, present := o["command"]; !present { return false }
 if _, present := o["request"]; !present { return false }
 if _, present := o["bundle_id"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1287(x) { return false }
-if x, present := o["session_id"]; present && !schema1288(x) { return false }
-if x, present := o["token"]; present && !schema1289(x) { return false }
-if x, present := o["command"]; present && !schema1290(x) { return false }
-if x, present := o["request"]; present && !schema1291(x) { return false }
-if x, present := o["bundle_id"]; present && !schema1296(x) { return false }
+if x, present := o["schema_id"]; present && !schema1291(x) { return false }
+if x, present := o["session_id"]; present && !schema1292(x) { return false }
+if x, present := o["token"]; present && !schema1293(x) { return false }
+if x, present := o["command"]; present && !schema1294(x) { return false }
+if x, present := o["request"]; present && !schema1295(x) { return false }
+if x, present := o["bundle_id"]; present && !schema1300(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -13491,12 +13544,12 @@ return false
 return true
 }
 
-func schema1287(v any) bool {
+func schema1291(v any) bool {
 if !schemaEqual(v, "cartulary.harness_review_channel.v1") { return false }
 return true
 }
 
-func schema1288(v any) bool {
+func schema1292(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -13504,7 +13557,7 @@ if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff00000000
 return true
 }
 
-func schema1289(v any) bool {
+func schema1293(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -13512,42 +13565,42 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema1290(v any) bool {
+func schema1294(v any) bool {
 if !(schemaEqual(v, "ui-review-status") || schemaEqual(v, "ui-browser") || schemaEqual(v, "ui-capture") || schemaEqual(v, "ui-analyze") || schemaEqual(v, "ui-review-report") || schemaEqual(v, "ui-review-stop")) { return false }
 return true
 }
 
-func schema1291(v any) bool {
-if !(schema1292(v) || schema1293(v) || schema1294(v) || schema1295(v)) { return false }
-return true
-}
-
-func schema1292(v any) bool {
-if !(schemaType(v, "null")) { return false }
-return true
-}
-
-func schema1293(v any) bool {
-if !schema1162(v) { return false }
-return true
-}
-
-func schema1294(v any) bool {
-if !schema1223(v) { return false }
-return true
-}
-
 func schema1295(v any) bool {
-if !schema1250(v) { return false }
+if !(schema1296(v) || schema1297(v) || schema1298(v) || schema1299(v)) { return false }
 return true
 }
 
 func schema1296(v any) bool {
-if !(schema1292(v) || schema1297(v)) { return false }
+if !(schemaType(v, "null")) { return false }
 return true
 }
 
 func schema1297(v any) bool {
+if !schema1162(v) { return false }
+return true
+}
+
+func schema1298(v any) bool {
+if !schema1227(v) { return false }
+return true
+}
+
+func schema1299(v any) bool {
+if !schema1254(v) { return false }
+return true
+}
+
+func schema1300(v any) bool {
+if !(schema1296(v) || schema1301(v)) { return false }
+return true
+}
+
+func schema1301(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { return false }
@@ -13555,149 +13608,12 @@ if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { 
 return true
 }
 
-func schema1298(v any) bool {
-if !(schema1299(v) || schema1313(v) || schema1317(v)) { return false }
-return true
-}
-
-func schema1299(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["command"]; !present { return false }
-if _, present := o["mode"]; !present { return false }
-if _, present := o["origin"]; !present { return false }
-if _, present := o["profile"]; !present { return false }
-if _, present := o["tool_profile"]; !present { return false }
-if _, present := o["results_root"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["preparation_policy"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1300(x) { return false }
-if x, present := o["command"]; present && !schema1301(x) { return false }
-if x, present := o["mode"]; present && !schema1302(x) { return false }
-if x, present := o["origin"]; present && !schema1303(x) { return false }
-if x, present := o["profile"]; present && !schema1306(x) { return false }
-if x, present := o["tool_profile"]; present && !schema1308(x) { return false }
-if x, present := o["results_root"]; present && !schema1305(x) { return false }
-if x, present := o["run_id"]; present && !schema1311(x) { return false }
-if x, present := o["preparation_policy"]; present && !schema1312(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","command","mode","origin","profile","tool_profile","results_root","run_id","preparation_policy":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema1300(v any) bool {
-if !schemaEqual(v, "cartulary.harness_review_command.v1") { return false }
-return true
-}
-
-func schema1301(v any) bool {
-if !schemaEqual(v, "ui-review") { return false }
-return true
-}
-
 func schema1302(v any) bool {
-if !(schemaEqual(v, "seeded") || schemaEqual(v, "dev") || schemaEqual(v, "artifacts")) { return false }
+if !(schema1303(v) || schema1317(v) || schema1321(v)) { return false }
 return true
 }
 
 func schema1303(v any) bool {
-if !(schema1304(v) || schema1305(v)) { return false }
-return true
-}
-
-func schema1304(v any) bool {
-if !(schemaType(v, "null")) { return false }
-return true
-}
-
-func schema1305(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if schemaLength(s) < 1 { return false }
-if schemaLength(s) > 4096 { return false }
-}
-return true
-}
-
-func schema1306(v any) bool {
-if !(schema1304(v) || schema1307(v)) { return false }
-return true
-}
-
-func schema1307(v any) bool {
-if !(schemaEqual(v, "default") || schemaEqual(v, "network_flow_claimed")) { return false }
-return true
-}
-
-func schema1308(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["pins_sha256"]; !present { return false }
-if _, present := o["lock_sha256"]; !present { return false }
-if _, present := o["node_version"]; !present { return false }
-if _, present := o["playwright_version"]; !present { return false }
-if _, present := o["sharp_version"]; !present { return false }
-if _, present := o["axe_version"]; !present { return false }
-if x, present := o["pins_sha256"]; present && !schema1309(x) { return false }
-if x, present := o["lock_sha256"]; present && !schema1309(x) { return false }
-if x, present := o["node_version"]; present && !schema1310(x) { return false }
-if x, present := o["playwright_version"]; present && !schema1310(x) { return false }
-if x, present := o["sharp_version"]; present && !schema1310(x) { return false }
-if x, present := o["axe_version"]; present && !schema1310(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "pins_sha256","lock_sha256","node_version","playwright_version","sharp_version","axe_version":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema1309(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
-}
-return true
-}
-
-func schema1310(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if schemaLength(s) < 1 { return false }
-if schemaLength(s) > 1024 { return false }
-}
-return true
-}
-
-func schema1311(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if schemaLength(s) > 96 { return false }
-if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
-}
-return true
-}
-
-func schema1312(v any) bool {
-if !(schemaEqual(v, "installed_only") || schemaEqual(v, "ensure")) { return false }
-return true
-}
-
-func schema1313(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -13710,14 +13626,14 @@ if _, present := o["tool_profile"]; !present { return false }
 if _, present := o["results_root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["preparation_policy"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1300(x) { return false }
-if x, present := o["command"]; present && !schema1314(x) { return false }
-if x, present := o["mode"]; present && !schema1315(x) { return false }
-if x, present := o["origin"]; present && !schema1304(x) { return false }
-if x, present := o["profile"]; present && !schema1307(x) { return false }
-if x, present := o["tool_profile"]; present && !schema1308(x) { return false }
-if x, present := o["results_root"]; present && !schema1305(x) { return false }
-if x, present := o["run_id"]; present && !schema1311(x) { return false }
+if x, present := o["schema_id"]; present && !schema1304(x) { return false }
+if x, present := o["command"]; present && !schema1305(x) { return false }
+if x, present := o["mode"]; present && !schema1306(x) { return false }
+if x, present := o["origin"]; present && !schema1307(x) { return false }
+if x, present := o["profile"]; present && !schema1310(x) { return false }
+if x, present := o["tool_profile"]; present && !schema1312(x) { return false }
+if x, present := o["results_root"]; present && !schema1309(x) { return false }
+if x, present := o["run_id"]; present && !schema1315(x) { return false }
 if x, present := o["preparation_policy"]; present && !schema1316(x) { return false }
 for key, x := range o {
 _ = x
@@ -13731,18 +13647,106 @@ return false
 return true
 }
 
+func schema1304(v any) bool {
+if !schemaEqual(v, "cartulary.harness_review_command.v1") { return false }
+return true
+}
+
+func schema1305(v any) bool {
+if !schemaEqual(v, "ui-review") { return false }
+return true
+}
+
+func schema1306(v any) bool {
+if !(schemaEqual(v, "seeded") || schemaEqual(v, "dev") || schemaEqual(v, "artifacts")) { return false }
+return true
+}
+
+func schema1307(v any) bool {
+if !(schema1308(v) || schema1309(v)) { return false }
+return true
+}
+
+func schema1308(v any) bool {
+if !(schemaType(v, "null")) { return false }
+return true
+}
+
+func schema1309(v any) bool {
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if schemaLength(s) < 1 { return false }
+if schemaLength(s) > 4096 { return false }
+}
+return true
+}
+
+func schema1310(v any) bool {
+if !(schema1308(v) || schema1311(v)) { return false }
+return true
+}
+
+func schema1311(v any) bool {
+if !(schemaEqual(v, "default") || schemaEqual(v, "network_flow_claimed")) { return false }
+return true
+}
+
+func schema1312(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["pins_sha256"]; !present { return false }
+if _, present := o["lock_sha256"]; !present { return false }
+if _, present := o["node_version"]; !present { return false }
+if _, present := o["playwright_version"]; !present { return false }
+if _, present := o["sharp_version"]; !present { return false }
+if _, present := o["axe_version"]; !present { return false }
+if x, present := o["pins_sha256"]; present && !schema1313(x) { return false }
+if x, present := o["lock_sha256"]; present && !schema1313(x) { return false }
+if x, present := o["node_version"]; present && !schema1314(x) { return false }
+if x, present := o["playwright_version"]; present && !schema1314(x) { return false }
+if x, present := o["sharp_version"]; present && !schema1314(x) { return false }
+if x, present := o["axe_version"]; present && !schema1314(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "pins_sha256","lock_sha256","node_version","playwright_version","sharp_version","axe_version":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1313(v any) bool {
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
+}
+return true
+}
+
 func schema1314(v any) bool {
-if !(schemaEqual(v, "browser-design-review") || schemaEqual(v, "browser-design-review-smoke")) { return false }
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if schemaLength(s) < 1 { return false }
+if schemaLength(s) > 1024 { return false }
+}
 return true
 }
 
 func schema1315(v any) bool {
-if !schemaEqual(v, "seeded") { return false }
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if schemaLength(s) > 96 { return false }
+if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
+}
 return true
 }
 
 func schema1316(v any) bool {
-if !schemaEqual(v, "ensure") { return false }
+if !(schemaEqual(v, "installed_only") || schemaEqual(v, "ensure")) { return false }
 return true
 }
 
@@ -13752,14 +13756,63 @@ if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["command"]; !present { return false }
+if _, present := o["mode"]; !present { return false }
+if _, present := o["origin"]; !present { return false }
+if _, present := o["profile"]; !present { return false }
+if _, present := o["tool_profile"]; !present { return false }
+if _, present := o["results_root"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["preparation_policy"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema1304(x) { return false }
+if x, present := o["command"]; present && !schema1318(x) { return false }
+if x, present := o["mode"]; present && !schema1319(x) { return false }
+if x, present := o["origin"]; present && !schema1308(x) { return false }
+if x, present := o["profile"]; present && !schema1311(x) { return false }
+if x, present := o["tool_profile"]; present && !schema1312(x) { return false }
+if x, present := o["results_root"]; present && !schema1309(x) { return false }
+if x, present := o["run_id"]; present && !schema1315(x) { return false }
+if x, present := o["preparation_policy"]; present && !schema1320(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","command","mode","origin","profile","tool_profile","results_root","run_id","preparation_policy":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1318(v any) bool {
+if !(schemaEqual(v, "browser-design-review") || schemaEqual(v, "browser-design-review-smoke")) { return false }
+return true
+}
+
+func schema1319(v any) bool {
+if !schemaEqual(v, "seeded") { return false }
+return true
+}
+
+func schema1320(v any) bool {
+if !schemaEqual(v, "ensure") { return false }
+return true
+}
+
+func schema1321(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["command"]; !present { return false }
 if _, present := o["request"]; !present { return false }
 if _, present := o["bundle_id"]; !present { return false }
 if _, present := o["locator"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1300(x) { return false }
-if x, present := o["command"]; present && !schema1318(x) { return false }
-if x, present := o["request"]; present && !schema1319(x) { return false }
-if x, present := o["bundle_id"]; present && !schema1323(x) { return false }
-if x, present := o["locator"]; present && !schema1305(x) { return false }
+if x, present := o["schema_id"]; present && !schema1304(x) { return false }
+if x, present := o["command"]; present && !schema1322(x) { return false }
+if x, present := o["request"]; present && !schema1323(x) { return false }
+if x, present := o["bundle_id"]; present && !schema1327(x) { return false }
+if x, present := o["locator"]; present && !schema1309(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -13772,37 +13825,37 @@ return false
 return true
 }
 
-func schema1318(v any) bool {
+func schema1322(v any) bool {
 if !(schemaEqual(v, "ui-review-status") || schemaEqual(v, "ui-browser") || schemaEqual(v, "ui-capture") || schemaEqual(v, "ui-analyze") || schemaEqual(v, "ui-review-report") || schemaEqual(v, "ui-review-stop")) { return false }
 return true
 }
 
-func schema1319(v any) bool {
-if !(schema1304(v) || schema1320(v) || schema1321(v) || schema1322(v)) { return false }
-return true
-}
-
-func schema1320(v any) bool {
-if !schema1162(v) { return false }
-return true
-}
-
-func schema1321(v any) bool {
-if !schema1223(v) { return false }
-return true
-}
-
-func schema1322(v any) bool {
-if !schema1250(v) { return false }
-return true
-}
-
 func schema1323(v any) bool {
-if !(schema1304(v) || schema1324(v)) { return false }
+if !(schema1308(v) || schema1324(v) || schema1325(v) || schema1326(v)) { return false }
 return true
 }
 
 func schema1324(v any) bool {
+if !schema1162(v) { return false }
+return true
+}
+
+func schema1325(v any) bool {
+if !schema1227(v) { return false }
+return true
+}
+
+func schema1326(v any) bool {
+if !schema1254(v) { return false }
+return true
+}
+
+func schema1327(v any) bool {
+if !(schema1308(v) || schema1328(v)) { return false }
+return true
+}
+
+func schema1328(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { return false }
@@ -13810,19 +13863,19 @@ if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { 
 return true
 }
 
-func schema1325(v any) bool {
-if !(schema1326(v) || schema1329(v) || schema1332(v)) { return false }
+func schema1329(v any) bool {
+if !(schema1330(v) || schema1333(v) || schema1336(v)) { return false }
 return true
 }
 
-func schema1326(v any) bool {
+func schema1330(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["kind"]; !present { return false }
 if _, present := o["value"]; !present { return false }
-if x, present := o["kind"]; present && !schema1327(x) { return false }
-if x, present := o["value"]; present && !schema1328(x) { return false }
+if x, present := o["kind"]; present && !schema1331(x) { return false }
+if x, present := o["value"]; present && !schema1332(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -13835,12 +13888,12 @@ return false
 return true
 }
 
-func schema1327(v any) bool {
+func schema1331(v any) bool {
 if !(schemaEqual(v, "preparing") || schemaEqual(v, "ready")) { return false }
 return true
 }
 
-func schema1328(v any) bool {
+func schema1332(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -13850,67 +13903,67 @@ if !schemaPattern("^[^\u0000-\u001f]+$", s) { return false }
 return true
 }
 
-func schema1329(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["kind"]; !present { return false }
-if _, present := o["value"]; !present { return false }
-if x, present := o["kind"]; present && !schema1330(x) { return false }
-if x, present := o["value"]; present && !schema1331(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "kind","value":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema1330(v any) bool {
-if !(schemaEqual(v, "design_ready")) { return false }
-return true
-}
-
-func schema1331(v any) bool {
-if !schema1008(v) { return false }
-return true
-}
-
-func schema1332(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["kind"]; !present { return false }
-if _, present := o["value"]; !present { return false }
-if x, present := o["kind"]; present && !schema1333(x) { return false }
-if x, present := o["value"]; present && !schema1334(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "kind","value":
-default:
-return false
-}
-}
-}
-return true
-}
-
 func schema1333(v any) bool {
-if !(schemaEqual(v, "terminal")) { return false }
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["kind"]; !present { return false }
+if _, present := o["value"]; !present { return false }
+if x, present := o["kind"]; present && !schema1334(x) { return false }
+if x, present := o["value"]; present && !schema1335(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "kind","value":
+default:
+return false
+}
+}
+}
 return true
 }
 
 func schema1334(v any) bool {
-if !schema1335(v) { return false }
+if !(schemaEqual(v, "design_ready")) { return false }
 return true
 }
 
 func schema1335(v any) bool {
+if !schema1008(v) { return false }
+return true
+}
+
+func schema1336(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["kind"]; !present { return false }
+if _, present := o["value"]; !present { return false }
+if x, present := o["kind"]; present && !schema1337(x) { return false }
+if x, present := o["value"]; present && !schema1338(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "kind","value":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1337(v any) bool {
+if !(schemaEqual(v, "terminal")) { return false }
+return true
+}
+
+func schema1338(v any) bool {
+if !schema1339(v) { return false }
+return true
+}
+
+func schema1339(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -13926,18 +13979,18 @@ if _, present := o["receipt"]; !present { return false }
 if _, present := o["bundle_id"]; !present { return false }
 if _, present := o["private_refs"]; !present { return false }
 if _, present := o["exit_code"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1336(x) { return false }
-if x, present := o["command_id"]; present && !schema1337(x) { return false }
-if x, present := o["session_id"]; present && !schema1338(x) { return false }
-if x, present := o["operation_id"]; present && !schema1341(x) { return false }
-if x, present := o["state"]; present && !schema1343(x) { return false }
-if x, present := o["epoch"]; present && !schema1345(x) { return false }
-if x, present := o["status"]; present && !schema1347(x) { return false }
-if x, present := o["failures"]; present && !schema1348(x) { return false }
-if x, present := o["receipt"]; present && !schema1466(x) { return false }
-if x, present := o["bundle_id"]; present && !schema1472(x) { return false }
-if x, present := o["private_refs"]; present && !schema1474(x) { return false }
-if x, present := o["exit_code"]; present && !schema1478(x) { return false }
+if x, present := o["schema_id"]; present && !schema1340(x) { return false }
+if x, present := o["command_id"]; present && !schema1341(x) { return false }
+if x, present := o["session_id"]; present && !schema1342(x) { return false }
+if x, present := o["operation_id"]; present && !schema1345(x) { return false }
+if x, present := o["state"]; present && !schema1347(x) { return false }
+if x, present := o["epoch"]; present && !schema1349(x) { return false }
+if x, present := o["status"]; present && !schema1351(x) { return false }
+if x, present := o["failures"]; present && !schema1352(x) { return false }
+if x, present := o["receipt"]; present && !schema1470(x) { return false }
+if x, present := o["bundle_id"]; present && !schema1476(x) { return false }
+if x, present := o["private_refs"]; present && !schema1478(x) { return false }
+if x, present := o["exit_code"]; present && !schema1482(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -13947,26 +14000,26 @@ return false
 }
 }
 }
-if !(schema1479(v)) { return false }
+if !(schema1483(v)) { return false }
 return true
 }
 
-func schema1336(v any) bool {
+func schema1340(v any) bool {
 if !schemaEqual(v, "cartulary.ui_review_command_result.v2") { return false }
 return true
 }
 
-func schema1337(v any) bool {
+func schema1341(v any) bool {
 if !(schemaEqual(v, "cartulary.harness.command.ui_review.v1") || schemaEqual(v, "cartulary.harness.command.ui_review_status.v1") || schemaEqual(v, "cartulary.harness.command.ui_browser.v1") || schemaEqual(v, "cartulary.harness.command.ui_capture.v1") || schemaEqual(v, "cartulary.harness.command.ui_analyze.v1") || schemaEqual(v, "cartulary.harness.command.ui_review_report.v1") || schemaEqual(v, "cartulary.harness.command.ui_review_stop.v1")) { return false }
 return true
 }
 
-func schema1338(v any) bool {
-if !(schema1339(v) || schema1340(v)) { return false }
+func schema1342(v any) bool {
+if !(schema1343(v) || schema1344(v)) { return false }
 return true
 }
 
-func schema1339(v any) bool {
+func schema1343(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -13974,62 +14027,62 @@ if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff00000000
 return true
 }
 
-func schema1340(v any) bool {
+func schema1344(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1341(v any) bool {
-if !(schema1342(v) || schema1340(v)) { return false }
+func schema1345(v any) bool {
+if !(schema1346(v) || schema1344(v)) { return false }
 return true
 }
 
-func schema1342(v any) bool {
+func schema1346(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1343(v any) bool {
-if !(schema1344(v) || schema1340(v)) { return false }
+func schema1347(v any) bool {
+if !(schema1348(v) || schema1344(v)) { return false }
 return true
 }
 
-func schema1344(v any) bool {
+func schema1348(v any) bool {
 if !(schemaEqual(v, "preparing") || schemaEqual(v, "ready") || schemaEqual(v, "busy") || schemaEqual(v, "stopping") || schemaEqual(v, "closed") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema1345(v any) bool {
-if !(schema1346(v) || schema1340(v)) { return false }
+func schema1349(v any) bool {
+if !(schema1350(v) || schema1344(v)) { return false }
 return true
 }
 
-func schema1346(v any) bool {
+func schema1350(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1347(v any) bool {
+func schema1351(v any) bool {
 if !(schemaEqual(v, "ok") || schemaEqual(v, "error")) { return false }
 return true
 }
 
-func schema1348(v any) bool {
+func schema1352(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 32 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1349(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1353(a[i]) { return false } }
 }
 return true
 }
 
-func schema1349(v any) bool {
+func schema1353(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -14040,13 +14093,13 @@ if _, present := o["phase"]; !present { return false }
 if _, present := o["subject_id"]; !present { return false }
 if _, present := o["condition"]; !present { return false }
 if _, present := o["recovery_id"]; !present { return false }
-if x, present := o["failure_class"]; present && !schema1350(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1351(x) { return false }
-if x, present := o["diagnostic_code"]; present && !schema1352(x) { return false }
-if x, present := o["phase"]; present && !schema1353(x) { return false }
-if x, present := o["subject_id"]; present && !schema1354(x) { return false }
-if x, present := o["condition"]; present && !schema1355(x) { return false }
-if x, present := o["recovery_id"]; present && !schema1356(x) { return false }
+if x, present := o["failure_class"]; present && !schema1354(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1355(x) { return false }
+if x, present := o["diagnostic_code"]; present && !schema1356(x) { return false }
+if x, present := o["phase"]; present && !schema1357(x) { return false }
+if x, present := o["subject_id"]; present && !schema1358(x) { return false }
+if x, present := o["condition"]; present && !schema1359(x) { return false }
+if x, present := o["recovery_id"]; present && !schema1360(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -14056,93 +14109,58 @@ return false
 }
 }
 }
-if !(schema1357(v) && schema1362(v) && schema1368(v) && schema1373(v) && schema1376(v) && schema1382(v) && schema1385(v) && schema1391(v) && schema1396(v) && schema1401(v) && schema1406(v) && schema1412(v) && schema1415(v) && schema1418(v) && schema1421(v) && schema1427(v) && schema1430(v) && schema1433(v) && schema1436(v) && schema1441(v) && schema1446(v) && schema1450(v) && schema1455(v) && schema1460(v)) { return false }
-return true
-}
-
-func schema1350(v any) bool {
-if !(schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
-return true
-}
-
-func schema1351(v any) bool {
-if !(schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "artifact_error") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "cancelled_or_interrupted") || schemaEqual(v, "fixture_error") || schemaEqual(v, "scheduler_accounting_error") || schemaEqual(v, "unknown_failure")) { return false }
-return true
-}
-
-func schema1352(v any) bool {
-if !(schemaEqual(v, "invalid_request") || schemaEqual(v, "tool_configuration") || schemaEqual(v, "session_mismatch") || schemaEqual(v, "target_unavailable") || schemaEqual(v, "navigation_boundary") || schemaEqual(v, "environment_unavailable") || schemaEqual(v, "startup_failed") || schemaEqual(v, "readiness_expired") || schemaEqual(v, "capacity_exceeded") || schemaEqual(v, "invalid_artifact") || schemaEqual(v, "unstable_capture") || schemaEqual(v, "observation_limit") || schemaEqual(v, "analysis_failed") || schemaEqual(v, "operation_expired") || schemaEqual(v, "session_lost") || schemaEqual(v, "unsafe_artifact") || schemaEqual(v, "input_boundary") || schemaEqual(v, "cleanup_failed") || schemaEqual(v, "interrupted") || schemaEqual(v, "build_failed") || schemaEqual(v, "fixture_failed") || schemaEqual(v, "diagnostic_invalid") || schemaEqual(v, "preparation_failed")) { return false }
-return true
-}
-
-func schema1353(v any) bool {
-if !(schemaEqual(v, nil) || schemaEqual(v, "prerequisites") || schemaEqual(v, "build") || schemaEqual(v, "service_acquisition") || schemaEqual(v, "service_readiness") || schemaEqual(v, "seeding") || schemaEqual(v, "browser_start") || schemaEqual(v, "cleanup")) { return false }
+if !(schema1361(v) && schema1366(v) && schema1372(v) && schema1377(v) && schema1380(v) && schema1386(v) && schema1389(v) && schema1395(v) && schema1400(v) && schema1405(v) && schema1410(v) && schema1416(v) && schema1419(v) && schema1422(v) && schema1425(v) && schema1431(v) && schema1434(v) && schema1437(v) && schema1440(v) && schema1445(v) && schema1450(v) && schema1454(v) && schema1459(v) && schema1464(v)) { return false }
 return true
 }
 
 func schema1354(v any) bool {
-if !(schemaEqual(v, nil) || schemaEqual(v, "node") || schemaEqual(v, "pnpm") || schemaEqual(v, "frontend_dependencies") || schemaEqual(v, "chromium") || schemaEqual(v, "host_lock") || schemaEqual(v, "go") || schemaEqual(v, "docker") || schemaEqual(v, "test_service_images") || schemaEqual(v, "frontend") || schemaEqual(v, "embedded_assets") || schemaEqual(v, "server_harness") || schemaEqual(v, "migrate") || schemaEqual(v, "test_services") || schemaEqual(v, "browser_stack") || schemaEqual(v, "fixture_seed") || schemaEqual(v, "preparation_child") || schemaEqual(v, "source_snapshot") || schemaEqual(v, "browser")) { return false }
+if !(schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
 func schema1355(v any) bool {
-if !(schemaEqual(v, nil) || schemaEqual(v, "missing") || schemaEqual(v, "incompatible") || schemaEqual(v, "stale_installation") || schemaEqual(v, "invalid_artifact") || schemaEqual(v, "preflight_failed") || schemaEqual(v, "child_failed") || schemaEqual(v, "timeout") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "invalid_diagnostic") || schemaEqual(v, "cancelled") || schemaEqual(v, "unknown")) { return false }
+if !(schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "artifact_error") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "cancelled_or_interrupted") || schemaEqual(v, "fixture_error") || schemaEqual(v, "scheduler_accounting_error") || schemaEqual(v, "unknown_failure")) { return false }
 return true
 }
 
 func schema1356(v any) bool {
-if !(schemaEqual(v, nil) || schemaEqual(v, "bootstrap_node") || schemaEqual(v, "frontend_toolchain") || schemaEqual(v, "frontend_install") || schemaEqual(v, "playwright_install") || schemaEqual(v, "bootstrap") || schemaEqual(v, "test_service_images") || schemaEqual(v, "doctor") || schemaEqual(v, "build_web") || schemaEqual(v, "build_server_harness") || schemaEqual(v, "build_migrate") || schemaEqual(v, "testservices_build") || schemaEqual(v, "inspect_source") || schemaEqual(v, "inspect_failure") || schemaEqual(v, "exact_stop")) { return false }
+if !(schemaEqual(v, "invalid_request") || schemaEqual(v, "tool_configuration") || schemaEqual(v, "session_mismatch") || schemaEqual(v, "target_unavailable") || schemaEqual(v, "navigation_boundary") || schemaEqual(v, "environment_unavailable") || schemaEqual(v, "startup_failed") || schemaEqual(v, "readiness_expired") || schemaEqual(v, "capacity_exceeded") || schemaEqual(v, "invalid_artifact") || schemaEqual(v, "unstable_capture") || schemaEqual(v, "observation_limit") || schemaEqual(v, "analysis_failed") || schemaEqual(v, "operation_expired") || schemaEqual(v, "session_lost") || schemaEqual(v, "unsafe_artifact") || schemaEqual(v, "input_boundary") || schemaEqual(v, "cleanup_failed") || schemaEqual(v, "interrupted") || schemaEqual(v, "build_failed") || schemaEqual(v, "fixture_failed") || schemaEqual(v, "diagnostic_invalid") || schemaEqual(v, "preparation_failed")) { return false }
 return true
 }
 
 func schema1357(v any) bool {
-if schema1358(v) {
-if !schema1359(v) { return false }
-} else {
-if !schema1360(v) { return false }
-}
+if !(schemaEqual(v, nil) || schemaEqual(v, "prerequisites") || schemaEqual(v, "build") || schemaEqual(v, "service_acquisition") || schemaEqual(v, "service_readiness") || schemaEqual(v, "seeding") || schemaEqual(v, "browser_start") || schemaEqual(v, "cleanup")) { return false }
 return true
 }
 
 func schema1358(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["phase"]; present && !schema1340(x) { return false }
-}
+if !(schemaEqual(v, nil) || schemaEqual(v, "node") || schemaEqual(v, "pnpm") || schemaEqual(v, "frontend_dependencies") || schemaEqual(v, "chromium") || schemaEqual(v, "host_lock") || schemaEqual(v, "go") || schemaEqual(v, "docker") || schemaEqual(v, "test_service_images") || schemaEqual(v, "frontend") || schemaEqual(v, "embedded_assets") || schemaEqual(v, "server_harness") || schemaEqual(v, "migrate") || schemaEqual(v, "test_services") || schemaEqual(v, "browser_stack") || schemaEqual(v, "fixture_seed") || schemaEqual(v, "preparation_child") || schemaEqual(v, "source_snapshot") || schemaEqual(v, "browser")) { return false }
 return true
 }
 
 func schema1359(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["phase"]; present && !schema1340(x) { return false }
-if x, present := o["subject_id"]; present && !schema1340(x) { return false }
-if x, present := o["condition"]; present && !schema1340(x) { return false }
-if x, present := o["recovery_id"]; present && !schema1340(x) { return false }
-}
+if !(schemaEqual(v, nil) || schemaEqual(v, "missing") || schemaEqual(v, "incompatible") || schemaEqual(v, "stale_installation") || schemaEqual(v, "invalid_artifact") || schemaEqual(v, "preflight_failed") || schemaEqual(v, "child_failed") || schemaEqual(v, "timeout") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "invalid_diagnostic") || schemaEqual(v, "cancelled") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
 func schema1360(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["phase"]; present && !schema1361(x) { return false }
-if x, present := o["subject_id"]; present && !schema1361(x) { return false }
-if x, present := o["condition"]; present && !schema1361(x) { return false }
-if x, present := o["recovery_id"]; present && !schema1361(x) { return false }
-}
+if !(schemaEqual(v, nil) || schemaEqual(v, "bootstrap_node") || schemaEqual(v, "frontend_toolchain") || schemaEqual(v, "frontend_install") || schemaEqual(v, "playwright_install") || schemaEqual(v, "bootstrap") || schemaEqual(v, "test_service_images") || schemaEqual(v, "doctor") || schemaEqual(v, "build_web") || schemaEqual(v, "build_server_harness") || schemaEqual(v, "build_migrate") || schemaEqual(v, "testservices_build") || schemaEqual(v, "inspect_source") || schemaEqual(v, "inspect_failure") || schemaEqual(v, "exact_stop")) { return false }
 return true
 }
 
 func schema1361(v any) bool {
-if !(schemaType(v, "string")) { return false }
+if schema1362(v) {
+if !schema1363(v) { return false }
+} else {
+if !schema1364(v) { return false }
+}
 return true
 }
 
 func schema1362(v any) bool {
-if schema1363(v) {
-if !schema1365(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["phase"]; present && !schema1344(x) { return false }
 }
 return true
 }
@@ -14150,601 +14168,605 @@ return true
 func schema1363(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1364(x) { return false }
+if x, present := o["phase"]; present && !schema1344(x) { return false }
+if x, present := o["subject_id"]; present && !schema1344(x) { return false }
+if x, present := o["condition"]; present && !schema1344(x) { return false }
+if x, present := o["recovery_id"]; present && !schema1344(x) { return false }
 }
 return true
 }
 
 func schema1364(v any) bool {
-if !schemaEqual(v, "invalid_request") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["phase"]; present && !schema1365(x) { return false }
+if x, present := o["subject_id"]; present && !schema1365(x) { return false }
+if x, present := o["condition"]; present && !schema1365(x) { return false }
+if x, present := o["recovery_id"]; present && !schema1365(x) { return false }
+}
 return true
 }
 
 func schema1365(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1366(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1367(x) { return false }
-}
+if !(schemaType(v, "string")) { return false }
 return true
 }
 
 func schema1366(v any) bool {
-if !schemaEqual(v, "config") { return false }
+if schema1367(v) {
+if !schema1369(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1367(v any) bool {
-if !schemaEqual(v, "usage_error") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1368(x) { return false }
+}
 return true
 }
 
 func schema1368(v any) bool {
-if schema1369(v) {
-if !schema1371(v) { return false }
-} else {
-}
+if !schemaEqual(v, "invalid_request") { return false }
 return true
 }
 
 func schema1369(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1370(x) { return false }
+if x, present := o["failure_class"]; present && !schema1370(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1371(x) { return false }
 }
 return true
 }
 
 func schema1370(v any) bool {
-if !schemaEqual(v, "tool_configuration") { return false }
+if !schemaEqual(v, "config") { return false }
 return true
 }
 
 func schema1371(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1366(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1372(x) { return false }
-}
+if !schemaEqual(v, "usage_error") { return false }
 return true
 }
 
 func schema1372(v any) bool {
-if !schemaEqual(v, "configuration_error") { return false }
+if schema1373(v) {
+if !schema1375(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1373(v any) bool {
-if schema1374(v) {
-if !schema1371(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1374(x) { return false }
 }
 return true
 }
 
 func schema1374(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1375(x) { return false }
-}
+if !schemaEqual(v, "tool_configuration") { return false }
 return true
 }
 
 func schema1375(v any) bool {
-if !schemaEqual(v, "session_mismatch") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1370(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1376(x) { return false }
+}
 return true
 }
 
 func schema1376(v any) bool {
-if schema1377(v) {
-if !schema1379(v) { return false }
-} else {
-}
+if !schemaEqual(v, "configuration_error") { return false }
 return true
 }
 
 func schema1377(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1378(x) { return false }
+if schema1378(v) {
+if !schema1375(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1378(v any) bool {
-if !schemaEqual(v, "target_unavailable") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1379(x) { return false }
+}
 return true
 }
 
 func schema1379(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1380(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1381(x) { return false }
-}
+if !schemaEqual(v, "session_mismatch") { return false }
 return true
 }
 
 func schema1380(v any) bool {
-if !schemaEqual(v, "harness") { return false }
+if schema1381(v) {
+if !schema1383(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1381(v any) bool {
-if !schemaEqual(v, "tool_diagnostic_failure") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1382(x) { return false }
+}
 return true
 }
 
 func schema1382(v any) bool {
-if schema1383(v) {
-if !schema1379(v) { return false }
-} else {
-}
+if !schemaEqual(v, "target_unavailable") { return false }
 return true
 }
 
 func schema1383(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1384(x) { return false }
+if x, present := o["failure_class"]; present && !schema1384(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1385(x) { return false }
 }
 return true
 }
 
 func schema1384(v any) bool {
-if !schemaEqual(v, "navigation_boundary") { return false }
+if !schemaEqual(v, "harness") { return false }
 return true
 }
 
 func schema1385(v any) bool {
-if schema1386(v) {
-if !schema1388(v) { return false }
-} else {
-}
+if !schemaEqual(v, "tool_diagnostic_failure") { return false }
 return true
 }
 
 func schema1386(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1387(x) { return false }
+if schema1387(v) {
+if !schema1383(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1387(v any) bool {
-if !schemaEqual(v, "environment_unavailable") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1388(x) { return false }
+}
 return true
 }
 
 func schema1388(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1389(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1390(x) { return false }
-}
+if !schemaEqual(v, "navigation_boundary") { return false }
 return true
 }
 
 func schema1389(v any) bool {
-if !schemaEqual(v, "infra") { return false }
+if schema1390(v) {
+if !schema1392(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1390(v any) bool {
-if !schemaEqual(v, "preflight_error") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1391(x) { return false }
+}
 return true
 }
 
 func schema1391(v any) bool {
-if schema1392(v) {
-if !schema1394(v) { return false }
-} else {
-}
+if !schemaEqual(v, "environment_unavailable") { return false }
 return true
 }
 
 func schema1392(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1393(x) { return false }
+if x, present := o["failure_class"]; present && !schema1393(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1394(x) { return false }
 }
 return true
 }
 
 func schema1393(v any) bool {
-if !schemaEqual(v, "startup_failed") { return false }
+if !schemaEqual(v, "infra") { return false }
 return true
 }
 
 func schema1394(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1389(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1395(x) { return false }
-}
+if !schemaEqual(v, "preflight_error") { return false }
 return true
 }
 
 func schema1395(v any) bool {
-if !schemaEqual(v, "service_start_error") { return false }
+if schema1396(v) {
+if !schema1398(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1396(v any) bool {
-if schema1397(v) {
-if !schema1399(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1397(x) { return false }
 }
 return true
 }
 
 func schema1397(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1398(x) { return false }
-}
+if !schemaEqual(v, "startup_failed") { return false }
 return true
 }
 
 func schema1398(v any) bool {
-if !schemaEqual(v, "readiness_expired") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1393(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1399(x) { return false }
+}
 return true
 }
 
 func schema1399(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1389(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1400(x) { return false }
-}
+if !schemaEqual(v, "service_start_error") { return false }
 return true
 }
 
 func schema1400(v any) bool {
-if !schemaEqual(v, "service_readiness_timeout") { return false }
+if schema1401(v) {
+if !schema1403(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1401(v any) bool {
-if schema1402(v) {
-if !schema1404(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1402(x) { return false }
 }
 return true
 }
 
 func schema1402(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1403(x) { return false }
-}
+if !schemaEqual(v, "readiness_expired") { return false }
 return true
 }
 
 func schema1403(v any) bool {
-if !schemaEqual(v, "capacity_exceeded") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1393(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1404(x) { return false }
+}
 return true
 }
 
 func schema1404(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1389(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1405(x) { return false }
-}
+if !schemaEqual(v, "service_readiness_timeout") { return false }
 return true
 }
 
 func schema1405(v any) bool {
-if !schemaEqual(v, "resource_conflict") { return false }
+if schema1406(v) {
+if !schema1408(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1406(v any) bool {
-if schema1407(v) {
-if !schema1409(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1407(x) { return false }
 }
 return true
 }
 
 func schema1407(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1408(x) { return false }
-}
+if !schemaEqual(v, "capacity_exceeded") { return false }
 return true
 }
 
 func schema1408(v any) bool {
-if !schemaEqual(v, "invalid_artifact") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1393(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1409(x) { return false }
+}
 return true
 }
 
 func schema1409(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1410(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1411(x) { return false }
-}
+if !schemaEqual(v, "resource_conflict") { return false }
 return true
 }
 
 func schema1410(v any) bool {
-if !schemaEqual(v, "artifact") { return false }
+if schema1411(v) {
+if !schema1413(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1411(v any) bool {
-if !schemaEqual(v, "artifact_error") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1412(x) { return false }
+}
 return true
 }
 
 func schema1412(v any) bool {
-if schema1413(v) {
-if !schema1409(v) { return false }
-} else {
-}
+if !schemaEqual(v, "invalid_artifact") { return false }
 return true
 }
 
 func schema1413(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1414(x) { return false }
+if x, present := o["failure_class"]; present && !schema1414(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1415(x) { return false }
 }
 return true
 }
 
 func schema1414(v any) bool {
-if !schemaEqual(v, "unstable_capture") { return false }
+if !schemaEqual(v, "artifact") { return false }
 return true
 }
 
 func schema1415(v any) bool {
-if schema1416(v) {
-if !schema1409(v) { return false }
-} else {
-}
+if !schemaEqual(v, "artifact_error") { return false }
 return true
 }
 
 func schema1416(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1417(x) { return false }
+if schema1417(v) {
+if !schema1413(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1417(v any) bool {
-if !schemaEqual(v, "observation_limit") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1418(x) { return false }
+}
 return true
 }
 
 func schema1418(v any) bool {
-if schema1419(v) {
-if !schema1379(v) { return false }
-} else {
-}
+if !schemaEqual(v, "unstable_capture") { return false }
 return true
 }
 
 func schema1419(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1420(x) { return false }
+if schema1420(v) {
+if !schema1413(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1420(v any) bool {
-if !schemaEqual(v, "analysis_failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1421(x) { return false }
+}
 return true
 }
 
 func schema1421(v any) bool {
-if schema1422(v) {
-if !schema1424(v) { return false }
-} else {
-}
+if !schemaEqual(v, "observation_limit") { return false }
 return true
 }
 
 func schema1422(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1423(x) { return false }
+if schema1423(v) {
+if !schema1383(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1423(v any) bool {
-if !schemaEqual(v, "operation_expired") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1424(x) { return false }
+}
 return true
 }
 
 func schema1424(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1425(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1426(x) { return false }
-}
+if !schemaEqual(v, "analysis_failed") { return false }
 return true
 }
 
 func schema1425(v any) bool {
-if !schemaEqual(v, "timing") { return false }
+if schema1426(v) {
+if !schema1428(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1426(v any) bool {
-if !schemaEqual(v, "timeout_failure") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1427(x) { return false }
+}
 return true
 }
 
 func schema1427(v any) bool {
-if schema1428(v) {
-if !schema1394(v) { return false }
-} else {
-}
+if !schemaEqual(v, "operation_expired") { return false }
 return true
 }
 
 func schema1428(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1429(x) { return false }
+if x, present := o["failure_class"]; present && !schema1429(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1430(x) { return false }
 }
 return true
 }
 
 func schema1429(v any) bool {
-if !schemaEqual(v, "session_lost") { return false }
+if !schemaEqual(v, "timing") { return false }
 return true
 }
 
 func schema1430(v any) bool {
-if schema1431(v) {
-if !schema1409(v) { return false }
-} else {
-}
+if !schemaEqual(v, "timeout_failure") { return false }
 return true
 }
 
 func schema1431(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1432(x) { return false }
+if schema1432(v) {
+if !schema1398(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1432(v any) bool {
-if !schemaEqual(v, "unsafe_artifact") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1433(x) { return false }
+}
 return true
 }
 
 func schema1433(v any) bool {
-if schema1434(v) {
-if !schema1409(v) { return false }
-} else {
-}
+if !schemaEqual(v, "session_lost") { return false }
 return true
 }
 
 func schema1434(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1435(x) { return false }
+if schema1435(v) {
+if !schema1413(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1435(v any) bool {
-if !schemaEqual(v, "input_boundary") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1436(x) { return false }
+}
 return true
 }
 
 func schema1436(v any) bool {
-if schema1437(v) {
-if !schema1439(v) { return false }
-} else {
-}
+if !schemaEqual(v, "unsafe_artifact") { return false }
 return true
 }
 
 func schema1437(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1438(x) { return false }
+if schema1438(v) {
+if !schema1413(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1438(v any) bool {
-if !schemaEqual(v, "cleanup_failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1439(x) { return false }
+}
 return true
 }
 
 func schema1439(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1380(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1440(x) { return false }
-}
+if !schemaEqual(v, "input_boundary") { return false }
 return true
 }
 
 func schema1440(v any) bool {
-if !schemaEqual(v, "cleanup_error") { return false }
+if schema1441(v) {
+if !schema1443(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1441(v any) bool {
-if schema1442(v) {
-if !schema1444(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1442(x) { return false }
 }
 return true
 }
 
 func schema1442(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1443(x) { return false }
-}
+if !schemaEqual(v, "cleanup_failed") { return false }
 return true
 }
 
 func schema1443(v any) bool {
-if !schemaEqual(v, "interrupted") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1384(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1444(x) { return false }
+}
 return true
 }
 
 func schema1444(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1443(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1445(x) { return false }
-}
+if !schemaEqual(v, "cleanup_error") { return false }
 return true
 }
 
 func schema1445(v any) bool {
-if !schemaEqual(v, "cancelled_or_interrupted") { return false }
-return true
-}
-
-func schema1446(v any) bool {
-if schema1447(v) {
-if !schema1449(v) { return false }
+if schema1446(v) {
+if !schema1448(v) { return false }
 } else {
 }
 return true
 }
 
-func schema1447(v any) bool {
+func schema1446(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1448(x) { return false }
+if x, present := o["diagnostic_code"]; present && !schema1447(x) { return false }
 }
+return true
+}
+
+func schema1447(v any) bool {
+if !schemaEqual(v, "interrupted") { return false }
 return true
 }
 
 func schema1448(v any) bool {
-if !schemaEqual(v, "build_failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1447(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1449(x) { return false }
+}
 return true
 }
 
 func schema1449(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1380(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1381(x) { return false }
-if x, present := o["phase"]; present && !schema1361(x) { return false }
-}
+if !schemaEqual(v, "cancelled_or_interrupted") { return false }
 return true
 }
 
@@ -14765,108 +14787,139 @@ return true
 }
 
 func schema1452(v any) bool {
-if !schemaEqual(v, "fixture_failed") { return false }
+if !schemaEqual(v, "build_failed") { return false }
 return true
 }
 
 func schema1453(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["failure_class"]; present && !schema1380(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1454(x) { return false }
-if x, present := o["phase"]; present && !schema1361(x) { return false }
+if x, present := o["failure_class"]; present && !schema1384(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1385(x) { return false }
+if x, present := o["phase"]; present && !schema1365(x) { return false }
 }
 return true
 }
 
 func schema1454(v any) bool {
-if !schemaEqual(v, "fixture_error") { return false }
+if schema1455(v) {
+if !schema1457(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1455(v any) bool {
-if schema1456(v) {
-if !schema1458(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1456(x) { return false }
 }
 return true
 }
 
 func schema1456(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1457(x) { return false }
-}
+if !schemaEqual(v, "fixture_failed") { return false }
 return true
 }
 
 func schema1457(v any) bool {
-if !schemaEqual(v, "diagnostic_invalid") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1384(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1458(x) { return false }
+if x, present := o["phase"]; present && !schema1365(x) { return false }
+}
 return true
 }
 
 func schema1458(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1380(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1459(x) { return false }
-if x, present := o["phase"]; present && !schema1361(x) { return false }
-}
+if !schemaEqual(v, "fixture_error") { return false }
 return true
 }
 
 func schema1459(v any) bool {
-if !schemaEqual(v, "scheduler_accounting_error") { return false }
-return true
-}
-
-func schema1460(v any) bool {
-if schema1461(v) {
-if !schema1463(v) { return false }
+if schema1460(v) {
+if !schema1462(v) { return false }
 } else {
 }
 return true
 }
 
-func schema1461(v any) bool {
+func schema1460(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1462(x) { return false }
+if x, present := o["diagnostic_code"]; present && !schema1461(x) { return false }
 }
+return true
+}
+
+func schema1461(v any) bool {
+if !schemaEqual(v, "diagnostic_invalid") { return false }
 return true
 }
 
 func schema1462(v any) bool {
-if !schemaEqual(v, "preparation_failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1384(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1463(x) { return false }
+if x, present := o["phase"]; present && !schema1365(x) { return false }
+}
 return true
 }
 
 func schema1463(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1464(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1465(x) { return false }
-if x, present := o["phase"]; present && !schema1361(x) { return false }
-}
+if !schemaEqual(v, "scheduler_accounting_error") { return false }
 return true
 }
 
 func schema1464(v any) bool {
-if !schemaEqual(v, "unknown") { return false }
+if schema1465(v) {
+if !schema1467(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1465(v any) bool {
-if !schemaEqual(v, "unknown_failure") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1466(x) { return false }
+}
 return true
 }
 
 func schema1466(v any) bool {
-if !(schema1467(v) || schema1340(v)) { return false }
+if !schemaEqual(v, "preparation_failed") { return false }
 return true
 }
 
 func schema1467(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1468(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1469(x) { return false }
+if x, present := o["phase"]; present && !schema1365(x) { return false }
+}
+return true
+}
+
+func schema1468(v any) bool {
+if !schemaEqual(v, "unknown") { return false }
+return true
+}
+
+func schema1469(v any) bool {
+if !schemaEqual(v, "unknown_failure") { return false }
+return true
+}
+
+func schema1470(v any) bool {
+if !(schema1471(v) || schema1344(v)) { return false }
+return true
+}
+
+func schema1471(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -14874,10 +14927,10 @@ if _, present := o["path"]; !present { return false }
 if _, present := o["sha256"]; !present { return false }
 if _, present := o["bytes"]; !present { return false }
 if _, present := o["media_type"]; !present { return false }
-if x, present := o["path"]; present && !schema1468(x) { return false }
-if x, present := o["sha256"]; present && !schema1470(x) { return false }
-if x, present := o["bytes"]; present && !schema1346(x) { return false }
-if x, present := o["media_type"]; present && !schema1471(x) { return false }
+if x, present := o["path"]; present && !schema1472(x) { return false }
+if x, present := o["sha256"]; present && !schema1474(x) { return false }
+if x, present := o["bytes"]; present && !schema1350(x) { return false }
+if x, present := o["media_type"]; present && !schema1475(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -14890,25 +14943,25 @@ return false
 return true
 }
 
-func schema1468(v any) bool {
+func schema1472(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
 if schemaLength(s) > 4096 { return false }
 if !schemaPattern("^[^/\\\\\u0000\n\r\u2028\u2029][^\\\\\u0000\n\r\u2028\u2029]*$", s) { return false }
 }
-if schema1469(v) { return false }
+if schema1473(v) { return false }
 return true
 }
 
-func schema1469(v any) bool {
+func schema1473(v any) bool {
 if s, ok := v.(string); ok {
 if !schemaPattern("(?:^|/)\\.\\.(?:/|$)", s) { return false }
 }
 return true
 }
 
-func schema1470(v any) bool {
+func schema1474(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -14916,17 +14969,17 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema1471(v any) bool {
+func schema1475(v any) bool {
 if !(schemaEqual(v, "image/png") || schemaEqual(v, "application/json") || schemaEqual(v, "text/html") || schemaEqual(v, "text/plain") || schemaEqual(v, "application/zip")) { return false }
 return true
 }
 
-func schema1472(v any) bool {
-if !(schema1473(v) || schema1340(v)) { return false }
+func schema1476(v any) bool {
+if !(schema1477(v) || schema1344(v)) { return false }
 return true
 }
 
-func schema1473(v any) bool {
+func schema1477(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { return false }
@@ -14934,24 +14987,24 @@ if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { 
 return true
 }
 
-func schema1474(v any) bool {
+func schema1478(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 8 { return false }
-for i := 0; i < len(a); i++ { if !schema1475(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1479(a[i]) { return false } }
 }
 return true
 }
 
-func schema1475(v any) bool {
+func schema1479(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["kind"]; !present { return false }
 if _, present := o["absolute_path"]; !present { return false }
-if x, present := o["kind"]; present && !schema1476(x) { return false }
-if x, present := o["absolute_path"]; present && !schema1477(x) { return false }
+if x, present := o["kind"]; present && !schema1480(x) { return false }
+if x, present := o["absolute_path"]; present && !schema1481(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -14964,12 +15017,12 @@ return false
 return true
 }
 
-func schema1476(v any) bool {
+func schema1480(v any) bool {
 if !(schemaEqual(v, "bundle") || schemaEqual(v, "image") || schemaEqual(v, "observations") || schemaEqual(v, "report")) { return false }
 return true
 }
 
-func schema1477(v any) bool {
+func schema1481(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 4096 { return false }
@@ -14978,45 +15031,16 @@ if !schemaPattern("^/", s) { return false }
 return true
 }
 
-func schema1478(v any) bool {
+func schema1482(v any) bool {
 if !(schemaEqual(v, float64(0)) || schemaEqual(v, float64(1)) || schemaEqual(v, float64(2)) || schemaEqual(v, float64(3)) || schemaEqual(v, float64(4)) || schemaEqual(v, float64(11)) || schemaEqual(v, float64(12)) || schemaEqual(v, float64(13)) || schemaEqual(v, float64(15)) || schemaEqual(v, float64(130)) || schemaEqual(v, float64(143))) { return false }
 return true
 }
 
-func schema1479(v any) bool {
-if schema1480(v) {
-if !schema1482(v) { return false }
-} else {
-if !schema1484(v) { return false }
-}
-return true
-}
-
-func schema1480(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["status"]; present && !schema1481(x) { return false }
-}
-return true
-}
-
-func schema1481(v any) bool {
-if !schemaEqual(v, "ok") { return false }
-return true
-}
-
-func schema1482(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failures"]; present && !schema1483(x) { return false }
-}
-return true
-}
-
 func schema1483(v any) bool {
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 0 { return false }
+if schema1484(v) {
+if !schema1486(v) { return false }
+} else {
+if !schema1488(v) { return false }
 }
 return true
 }
@@ -15024,13 +15048,42 @@ return true
 func schema1484(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["failures"]; present && !schema1485(x) { return false }
-if x, present := o["private_refs"]; present && !schema1483(x) { return false }
+if x, present := o["status"]; present && !schema1485(x) { return false }
 }
 return true
 }
 
 func schema1485(v any) bool {
+if !schemaEqual(v, "ok") { return false }
+return true
+}
+
+func schema1486(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failures"]; present && !schema1487(x) { return false }
+}
+return true
+}
+
+func schema1487(v any) bool {
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 0 { return false }
+}
+return true
+}
+
+func schema1488(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failures"]; present && !schema1489(x) { return false }
+if x, present := o["private_refs"]; present && !schema1487(x) { return false }
+}
+return true
+}
+
+func schema1489(v any) bool {
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
@@ -15038,7 +15091,7 @@ if len(a) < 1 { return false }
 return true
 }
 
-func schema1486(v any) bool {
+func schema1490(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -15059,23 +15112,23 @@ if _, present := o["profile"]; !present { return false }
 if _, present := o["review"]; !present { return false }
 if _, present := o["outcome"]; !present { return false }
 if _, present := o["publication"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1487(x) { return false }
-if x, present := o["session_id"]; present && !schema1488(x) { return false }
-if x, present := o["locator"]; present && !schema1489(x) { return false }
-if x, present := o["repository"]; present && !schema1489(x) { return false }
-if x, present := o["process"]; present && !schema1490(x) { return false }
-if x, present := o["started_tick_ns"]; present && !schema1493(x) { return false }
-if x, present := o["token"]; present && !schema1494(x) { return false }
-if x, present := o["socket"]; present && !schema1489(x) { return false }
-if x, present := o["socket_device"]; present && !schema1495(x) { return false }
-if x, present := o["socket_inode"]; present && !schema1496(x) { return false }
-if x, present := o["runtime"]; present && !schema1497(x) { return false }
-if x, present := o["resources_released"]; present && !schema1500(x) { return false }
-if x, present := o["presentation"]; present && !schema1501(x) { return false }
-if x, present := o["profile"]; present && !schema1502(x) { return false }
-if x, present := o["review"]; present && !schema1503(x) { return false }
-if x, present := o["outcome"]; present && !schema1506(x) { return false }
-if x, present := o["publication"]; present && !schema1643(x) { return false }
+if x, present := o["schema_id"]; present && !schema1491(x) { return false }
+if x, present := o["session_id"]; present && !schema1492(x) { return false }
+if x, present := o["locator"]; present && !schema1493(x) { return false }
+if x, present := o["repository"]; present && !schema1493(x) { return false }
+if x, present := o["process"]; present && !schema1494(x) { return false }
+if x, present := o["started_tick_ns"]; present && !schema1497(x) { return false }
+if x, present := o["token"]; present && !schema1498(x) { return false }
+if x, present := o["socket"]; present && !schema1493(x) { return false }
+if x, present := o["socket_device"]; present && !schema1499(x) { return false }
+if x, present := o["socket_inode"]; present && !schema1500(x) { return false }
+if x, present := o["runtime"]; present && !schema1501(x) { return false }
+if x, present := o["resources_released"]; present && !schema1504(x) { return false }
+if x, present := o["presentation"]; present && !schema1505(x) { return false }
+if x, present := o["profile"]; present && !schema1506(x) { return false }
+if x, present := o["review"]; present && !schema1507(x) { return false }
+if x, present := o["outcome"]; present && !schema1510(x) { return false }
+if x, present := o["publication"]; present && !schema1647(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -15088,12 +15141,12 @@ return false
 return true
 }
 
-func schema1487(v any) bool {
+func schema1491(v any) bool {
 if !schemaEqual(v, "cartulary.harness_review_registry.v2") { return false }
 return true
 }
 
-func schema1488(v any) bool {
+func schema1492(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -15101,7 +15154,7 @@ if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff00000000
 return true
 }
 
-func schema1489(v any) bool {
+func schema1493(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -15110,16 +15163,16 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema1490(v any) bool {
+func schema1494(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["boot"]; !present { return false }
 if _, present := o["pid"]; !present { return false }
 if _, present := o["start"]; !present { return false }
-if x, present := o["boot"]; present && !schema1491(x) { return false }
-if x, present := o["pid"]; present && !schema1492(x) { return false }
-if x, present := o["start"]; present && !schema1493(x) { return false }
+if x, present := o["boot"]; present && !schema1495(x) { return false }
+if x, present := o["pid"]; present && !schema1496(x) { return false }
+if x, present := o["start"]; present && !schema1497(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -15132,7 +15185,7 @@ return false
 return true
 }
 
-func schema1491(v any) bool {
+func schema1495(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -15141,14 +15194,14 @@ if schemaLength(s) > 128 { return false }
 return true
 }
 
-func schema1492(v any) bool {
+func schema1496(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 2 { return false }
 if n, ok := v.(float64); ok && n > 2147483647 { return false }
 return true
 }
 
-func schema1493(v any) bool {
+func schema1497(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 32 { return false }
@@ -15157,7 +15210,7 @@ if !schemaToken(s,"",1,-1,0x3ff000000000000,0x0,0x3ff000000000000,0x0) { return 
 return true
 }
 
-func schema1494(v any) bool {
+func schema1498(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -15165,30 +15218,30 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema1495(v any) bool {
+func schema1499(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1496(v any) bool {
+func schema1500(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1497(v any) bool {
+func schema1501(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
-if x, present := o["root"]; present && !schema1489(x) { return false }
-if x, present := o["lease_id"]; present && !schema1498(x) { return false }
-if x, present := o["run_id"]; present && !schema1499(x) { return false }
+if x, present := o["root"]; present && !schema1493(x) { return false }
+if x, present := o["lease_id"]; present && !schema1502(x) { return false }
+if x, present := o["run_id"]; present && !schema1503(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -15201,7 +15254,7 @@ return false
 return true
 }
 
-func schema1498(v any) bool {
+func schema1502(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",36,36,0x3ff200000000000,0x7e00000000,0x3ff200000000000,0x7e00000000) { return false }
@@ -15209,7 +15262,7 @@ if !schemaToken(s,"",36,36,0x3ff200000000000,0x7e00000000,0x3ff200000000000,0x7e
 return true
 }
 
-func schema1499(v any) bool {
+func schema1503(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 96 { return false }
@@ -15218,47 +15271,47 @@ if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,
 return true
 }
 
-func schema1500(v any) bool {
+func schema1504(v any) bool {
 if !(schemaType(v, "boolean")) { return false }
 return true
 }
 
-func schema1501(v any) bool {
+func schema1505(v any) bool {
 if !(schemaEqual(v, "ui") || schemaEqual(v, "design")) { return false }
 return true
 }
 
-func schema1502(v any) bool {
+func schema1506(v any) bool {
 if !(schemaEqual(v, "") || schemaEqual(v, "default") || schemaEqual(v, "network_flow_claimed")) { return false }
 return true
 }
 
-func schema1503(v any) bool {
-if !(schema1504(v) || schema1505(v)) { return false }
-return true
-}
-
-func schema1504(v any) bool {
-if !(schemaType(v, "null")) { return false }
-return true
-}
-
-func schema1505(v any) bool {
-if !schema1008(v) { return false }
-return true
-}
-
-func schema1506(v any) bool {
-if !(schema1504(v) || schema1507(v)) { return false }
-return true
-}
-
 func schema1507(v any) bool {
-if !schema1508(v) { return false }
+if !(schema1508(v) || schema1509(v)) { return false }
 return true
 }
 
 func schema1508(v any) bool {
+if !(schemaType(v, "null")) { return false }
+return true
+}
+
+func schema1509(v any) bool {
+if !schema1008(v) { return false }
+return true
+}
+
+func schema1510(v any) bool {
+if !(schema1508(v) || schema1511(v)) { return false }
+return true
+}
+
+func schema1511(v any) bool {
+if !schema1512(v) { return false }
+return true
+}
+
+func schema1512(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -15277,21 +15330,21 @@ if _, present := o["counts"]; !present { return false }
 if _, present := o["bundle_id"]; !present { return false }
 if _, present := o["cleanup"]; !present { return false }
 if _, present := o["exit_code"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1509(x) { return false }
-if x, present := o["command_id"]; present && !schema1510(x) { return false }
-if x, present := o["session_id"]; present && !schema1511(x) { return false }
-if x, present := o["operation_id"]; present && !schema1512(x) { return false }
-if x, present := o["mode"]; present && !schema1515(x) { return false }
-if x, present := o["state"]; present && !schema1516(x) { return false }
-if x, present := o["status"]; present && !schema1517(x) { return false }
-if x, present := o["started_at"]; present && !schema1518(x) { return false }
-if x, present := o["finished_at"]; present && !schema1518(x) { return false }
-if x, present := o["duration_ms"]; present && !schema1519(x) { return false }
-if x, present := o["failures"]; present && !schema1520(x) { return false }
-if x, present := o["counts"]; present && !schema1638(x) { return false }
-if x, present := o["bundle_id"]; present && !schema1639(x) { return false }
-if x, present := o["cleanup"]; present && !schema1641(x) { return false }
-if x, present := o["exit_code"]; present && !schema1642(x) { return false }
+if x, present := o["schema_id"]; present && !schema1513(x) { return false }
+if x, present := o["command_id"]; present && !schema1514(x) { return false }
+if x, present := o["session_id"]; present && !schema1515(x) { return false }
+if x, present := o["operation_id"]; present && !schema1516(x) { return false }
+if x, present := o["mode"]; present && !schema1519(x) { return false }
+if x, present := o["state"]; present && !schema1520(x) { return false }
+if x, present := o["status"]; present && !schema1521(x) { return false }
+if x, present := o["started_at"]; present && !schema1522(x) { return false }
+if x, present := o["finished_at"]; present && !schema1522(x) { return false }
+if x, present := o["duration_ms"]; present && !schema1523(x) { return false }
+if x, present := o["failures"]; present && !schema1524(x) { return false }
+if x, present := o["counts"]; present && !schema1642(x) { return false }
+if x, present := o["bundle_id"]; present && !schema1643(x) { return false }
+if x, present := o["cleanup"]; present && !schema1645(x) { return false }
+if x, present := o["exit_code"]; present && !schema1646(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -15304,17 +15357,17 @@ return false
 return true
 }
 
-func schema1509(v any) bool {
+func schema1513(v any) bool {
 if !schemaEqual(v, "cartulary.ui_review_receipt.v2") { return false }
 return true
 }
 
-func schema1510(v any) bool {
+func schema1514(v any) bool {
 if !(schemaEqual(v, "cartulary.harness.command.ui_review.v1") || schemaEqual(v, "cartulary.harness.command.ui_review_status.v1") || schemaEqual(v, "cartulary.harness.command.ui_browser.v1") || schemaEqual(v, "cartulary.harness.command.ui_capture.v1") || schemaEqual(v, "cartulary.harness.command.ui_analyze.v1") || schemaEqual(v, "cartulary.harness.command.ui_review_report.v1") || schemaEqual(v, "cartulary.harness.command.ui_review_stop.v1")) { return false }
 return true
 }
 
-func schema1511(v any) bool {
+func schema1515(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -15322,39 +15375,39 @@ if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff00000000
 return true
 }
 
-func schema1512(v any) bool {
-if !(schema1513(v) || schema1514(v)) { return false }
+func schema1516(v any) bool {
+if !(schema1517(v) || schema1518(v)) { return false }
 return true
 }
 
-func schema1513(v any) bool {
+func schema1517(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1514(v any) bool {
+func schema1518(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1515(v any) bool {
+func schema1519(v any) bool {
 if !(schemaEqual(v, "seeded") || schemaEqual(v, "dev") || schemaEqual(v, "artifacts")) { return false }
 return true
 }
 
-func schema1516(v any) bool {
+func schema1520(v any) bool {
 if !(schemaEqual(v, "preparing") || schemaEqual(v, "ready") || schemaEqual(v, "busy") || schemaEqual(v, "stopping") || schemaEqual(v, "closed") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema1517(v any) bool {
+func schema1521(v any) bool {
 if !(schemaEqual(v, "ok") || schemaEqual(v, "error")) { return false }
 return true
 }
 
-func schema1518(v any) bool {
+func schema1522(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", s) { return false }
@@ -15362,25 +15415,25 @@ if !schemaPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", s) { 
 return true
 }
 
-func schema1519(v any) bool {
+func schema1523(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1520(v any) bool {
+func schema1524(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 32 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1521(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1525(a[i]) { return false } }
 }
 return true
 }
 
-func schema1521(v any) bool {
+func schema1525(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -15391,13 +15444,13 @@ if _, present := o["phase"]; !present { return false }
 if _, present := o["subject_id"]; !present { return false }
 if _, present := o["condition"]; !present { return false }
 if _, present := o["recovery_id"]; !present { return false }
-if x, present := o["failure_class"]; present && !schema1522(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1523(x) { return false }
-if x, present := o["diagnostic_code"]; present && !schema1524(x) { return false }
-if x, present := o["phase"]; present && !schema1525(x) { return false }
-if x, present := o["subject_id"]; present && !schema1526(x) { return false }
-if x, present := o["condition"]; present && !schema1527(x) { return false }
-if x, present := o["recovery_id"]; present && !schema1528(x) { return false }
+if x, present := o["failure_class"]; present && !schema1526(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1527(x) { return false }
+if x, present := o["diagnostic_code"]; present && !schema1528(x) { return false }
+if x, present := o["phase"]; present && !schema1529(x) { return false }
+if x, present := o["subject_id"]; present && !schema1530(x) { return false }
+if x, present := o["condition"]; present && !schema1531(x) { return false }
+if x, present := o["recovery_id"]; present && !schema1532(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -15407,93 +15460,58 @@ return false
 }
 }
 }
-if !(schema1529(v) && schema1534(v) && schema1540(v) && schema1545(v) && schema1548(v) && schema1554(v) && schema1557(v) && schema1563(v) && schema1568(v) && schema1573(v) && schema1578(v) && schema1584(v) && schema1587(v) && schema1590(v) && schema1593(v) && schema1599(v) && schema1602(v) && schema1605(v) && schema1608(v) && schema1613(v) && schema1618(v) && schema1622(v) && schema1627(v) && schema1632(v)) { return false }
-return true
-}
-
-func schema1522(v any) bool {
-if !(schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
-return true
-}
-
-func schema1523(v any) bool {
-if !(schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "artifact_error") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "cancelled_or_interrupted") || schemaEqual(v, "fixture_error") || schemaEqual(v, "scheduler_accounting_error") || schemaEqual(v, "unknown_failure")) { return false }
-return true
-}
-
-func schema1524(v any) bool {
-if !(schemaEqual(v, "invalid_request") || schemaEqual(v, "tool_configuration") || schemaEqual(v, "session_mismatch") || schemaEqual(v, "target_unavailable") || schemaEqual(v, "navigation_boundary") || schemaEqual(v, "environment_unavailable") || schemaEqual(v, "startup_failed") || schemaEqual(v, "readiness_expired") || schemaEqual(v, "capacity_exceeded") || schemaEqual(v, "invalid_artifact") || schemaEqual(v, "unstable_capture") || schemaEqual(v, "observation_limit") || schemaEqual(v, "analysis_failed") || schemaEqual(v, "operation_expired") || schemaEqual(v, "session_lost") || schemaEqual(v, "unsafe_artifact") || schemaEqual(v, "input_boundary") || schemaEqual(v, "cleanup_failed") || schemaEqual(v, "interrupted") || schemaEqual(v, "build_failed") || schemaEqual(v, "fixture_failed") || schemaEqual(v, "diagnostic_invalid") || schemaEqual(v, "preparation_failed")) { return false }
-return true
-}
-
-func schema1525(v any) bool {
-if !(schemaEqual(v, nil) || schemaEqual(v, "prerequisites") || schemaEqual(v, "build") || schemaEqual(v, "service_acquisition") || schemaEqual(v, "service_readiness") || schemaEqual(v, "seeding") || schemaEqual(v, "browser_start") || schemaEqual(v, "cleanup")) { return false }
+if !(schema1533(v) && schema1538(v) && schema1544(v) && schema1549(v) && schema1552(v) && schema1558(v) && schema1561(v) && schema1567(v) && schema1572(v) && schema1577(v) && schema1582(v) && schema1588(v) && schema1591(v) && schema1594(v) && schema1597(v) && schema1603(v) && schema1606(v) && schema1609(v) && schema1612(v) && schema1617(v) && schema1622(v) && schema1626(v) && schema1631(v) && schema1636(v)) { return false }
 return true
 }
 
 func schema1526(v any) bool {
-if !(schemaEqual(v, nil) || schemaEqual(v, "node") || schemaEqual(v, "pnpm") || schemaEqual(v, "frontend_dependencies") || schemaEqual(v, "chromium") || schemaEqual(v, "host_lock") || schemaEqual(v, "go") || schemaEqual(v, "docker") || schemaEqual(v, "test_service_images") || schemaEqual(v, "frontend") || schemaEqual(v, "embedded_assets") || schemaEqual(v, "server_harness") || schemaEqual(v, "migrate") || schemaEqual(v, "test_services") || schemaEqual(v, "browser_stack") || schemaEqual(v, "fixture_seed") || schemaEqual(v, "preparation_child") || schemaEqual(v, "source_snapshot") || schemaEqual(v, "browser")) { return false }
+if !(schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
 func schema1527(v any) bool {
-if !(schemaEqual(v, nil) || schemaEqual(v, "missing") || schemaEqual(v, "incompatible") || schemaEqual(v, "stale_installation") || schemaEqual(v, "invalid_artifact") || schemaEqual(v, "preflight_failed") || schemaEqual(v, "child_failed") || schemaEqual(v, "timeout") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "invalid_diagnostic") || schemaEqual(v, "cancelled") || schemaEqual(v, "unknown")) { return false }
+if !(schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "artifact_error") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "cancelled_or_interrupted") || schemaEqual(v, "fixture_error") || schemaEqual(v, "scheduler_accounting_error") || schemaEqual(v, "unknown_failure")) { return false }
 return true
 }
 
 func schema1528(v any) bool {
-if !(schemaEqual(v, nil) || schemaEqual(v, "bootstrap_node") || schemaEqual(v, "frontend_toolchain") || schemaEqual(v, "frontend_install") || schemaEqual(v, "playwright_install") || schemaEqual(v, "bootstrap") || schemaEqual(v, "test_service_images") || schemaEqual(v, "doctor") || schemaEqual(v, "build_web") || schemaEqual(v, "build_server_harness") || schemaEqual(v, "build_migrate") || schemaEqual(v, "testservices_build") || schemaEqual(v, "inspect_source") || schemaEqual(v, "inspect_failure") || schemaEqual(v, "exact_stop")) { return false }
+if !(schemaEqual(v, "invalid_request") || schemaEqual(v, "tool_configuration") || schemaEqual(v, "session_mismatch") || schemaEqual(v, "target_unavailable") || schemaEqual(v, "navigation_boundary") || schemaEqual(v, "environment_unavailable") || schemaEqual(v, "startup_failed") || schemaEqual(v, "readiness_expired") || schemaEqual(v, "capacity_exceeded") || schemaEqual(v, "invalid_artifact") || schemaEqual(v, "unstable_capture") || schemaEqual(v, "observation_limit") || schemaEqual(v, "analysis_failed") || schemaEqual(v, "operation_expired") || schemaEqual(v, "session_lost") || schemaEqual(v, "unsafe_artifact") || schemaEqual(v, "input_boundary") || schemaEqual(v, "cleanup_failed") || schemaEqual(v, "interrupted") || schemaEqual(v, "build_failed") || schemaEqual(v, "fixture_failed") || schemaEqual(v, "diagnostic_invalid") || schemaEqual(v, "preparation_failed")) { return false }
 return true
 }
 
 func schema1529(v any) bool {
-if schema1530(v) {
-if !schema1531(v) { return false }
-} else {
-if !schema1532(v) { return false }
-}
+if !(schemaEqual(v, nil) || schemaEqual(v, "prerequisites") || schemaEqual(v, "build") || schemaEqual(v, "service_acquisition") || schemaEqual(v, "service_readiness") || schemaEqual(v, "seeding") || schemaEqual(v, "browser_start") || schemaEqual(v, "cleanup")) { return false }
 return true
 }
 
 func schema1530(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["phase"]; present && !schema1514(x) { return false }
-}
+if !(schemaEqual(v, nil) || schemaEqual(v, "node") || schemaEqual(v, "pnpm") || schemaEqual(v, "frontend_dependencies") || schemaEqual(v, "chromium") || schemaEqual(v, "host_lock") || schemaEqual(v, "go") || schemaEqual(v, "docker") || schemaEqual(v, "test_service_images") || schemaEqual(v, "frontend") || schemaEqual(v, "embedded_assets") || schemaEqual(v, "server_harness") || schemaEqual(v, "migrate") || schemaEqual(v, "test_services") || schemaEqual(v, "browser_stack") || schemaEqual(v, "fixture_seed") || schemaEqual(v, "preparation_child") || schemaEqual(v, "source_snapshot") || schemaEqual(v, "browser")) { return false }
 return true
 }
 
 func schema1531(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["phase"]; present && !schema1514(x) { return false }
-if x, present := o["subject_id"]; present && !schema1514(x) { return false }
-if x, present := o["condition"]; present && !schema1514(x) { return false }
-if x, present := o["recovery_id"]; present && !schema1514(x) { return false }
-}
+if !(schemaEqual(v, nil) || schemaEqual(v, "missing") || schemaEqual(v, "incompatible") || schemaEqual(v, "stale_installation") || schemaEqual(v, "invalid_artifact") || schemaEqual(v, "preflight_failed") || schemaEqual(v, "child_failed") || schemaEqual(v, "timeout") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "invalid_diagnostic") || schemaEqual(v, "cancelled") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
 func schema1532(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["phase"]; present && !schema1533(x) { return false }
-if x, present := o["subject_id"]; present && !schema1533(x) { return false }
-if x, present := o["condition"]; present && !schema1533(x) { return false }
-if x, present := o["recovery_id"]; present && !schema1533(x) { return false }
-}
+if !(schemaEqual(v, nil) || schemaEqual(v, "bootstrap_node") || schemaEqual(v, "frontend_toolchain") || schemaEqual(v, "frontend_install") || schemaEqual(v, "playwright_install") || schemaEqual(v, "bootstrap") || schemaEqual(v, "test_service_images") || schemaEqual(v, "doctor") || schemaEqual(v, "build_web") || schemaEqual(v, "build_server_harness") || schemaEqual(v, "build_migrate") || schemaEqual(v, "testservices_build") || schemaEqual(v, "inspect_source") || schemaEqual(v, "inspect_failure") || schemaEqual(v, "exact_stop")) { return false }
 return true
 }
 
 func schema1533(v any) bool {
-if !(schemaType(v, "string")) { return false }
+if schema1534(v) {
+if !schema1535(v) { return false }
+} else {
+if !schema1536(v) { return false }
+}
 return true
 }
 
 func schema1534(v any) bool {
-if schema1535(v) {
-if !schema1537(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["phase"]; present && !schema1518(x) { return false }
 }
 return true
 }
@@ -15501,601 +15519,605 @@ return true
 func schema1535(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1536(x) { return false }
+if x, present := o["phase"]; present && !schema1518(x) { return false }
+if x, present := o["subject_id"]; present && !schema1518(x) { return false }
+if x, present := o["condition"]; present && !schema1518(x) { return false }
+if x, present := o["recovery_id"]; present && !schema1518(x) { return false }
 }
 return true
 }
 
 func schema1536(v any) bool {
-if !schemaEqual(v, "invalid_request") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["phase"]; present && !schema1537(x) { return false }
+if x, present := o["subject_id"]; present && !schema1537(x) { return false }
+if x, present := o["condition"]; present && !schema1537(x) { return false }
+if x, present := o["recovery_id"]; present && !schema1537(x) { return false }
+}
 return true
 }
 
 func schema1537(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1538(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1539(x) { return false }
-}
+if !(schemaType(v, "string")) { return false }
 return true
 }
 
 func schema1538(v any) bool {
-if !schemaEqual(v, "config") { return false }
+if schema1539(v) {
+if !schema1541(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1539(v any) bool {
-if !schemaEqual(v, "usage_error") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1540(x) { return false }
+}
 return true
 }
 
 func schema1540(v any) bool {
-if schema1541(v) {
-if !schema1543(v) { return false }
-} else {
-}
+if !schemaEqual(v, "invalid_request") { return false }
 return true
 }
 
 func schema1541(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1542(x) { return false }
+if x, present := o["failure_class"]; present && !schema1542(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1543(x) { return false }
 }
 return true
 }
 
 func schema1542(v any) bool {
-if !schemaEqual(v, "tool_configuration") { return false }
+if !schemaEqual(v, "config") { return false }
 return true
 }
 
 func schema1543(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1538(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1544(x) { return false }
-}
+if !schemaEqual(v, "usage_error") { return false }
 return true
 }
 
 func schema1544(v any) bool {
-if !schemaEqual(v, "configuration_error") { return false }
+if schema1545(v) {
+if !schema1547(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1545(v any) bool {
-if schema1546(v) {
-if !schema1543(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1546(x) { return false }
 }
 return true
 }
 
 func schema1546(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1547(x) { return false }
-}
+if !schemaEqual(v, "tool_configuration") { return false }
 return true
 }
 
 func schema1547(v any) bool {
-if !schemaEqual(v, "session_mismatch") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1542(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1548(x) { return false }
+}
 return true
 }
 
 func schema1548(v any) bool {
-if schema1549(v) {
-if !schema1551(v) { return false }
-} else {
-}
+if !schemaEqual(v, "configuration_error") { return false }
 return true
 }
 
 func schema1549(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1550(x) { return false }
+if schema1550(v) {
+if !schema1547(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1550(v any) bool {
-if !schemaEqual(v, "target_unavailable") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1551(x) { return false }
+}
 return true
 }
 
 func schema1551(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1552(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1553(x) { return false }
-}
+if !schemaEqual(v, "session_mismatch") { return false }
 return true
 }
 
 func schema1552(v any) bool {
-if !schemaEqual(v, "harness") { return false }
+if schema1553(v) {
+if !schema1555(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1553(v any) bool {
-if !schemaEqual(v, "tool_diagnostic_failure") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1554(x) { return false }
+}
 return true
 }
 
 func schema1554(v any) bool {
-if schema1555(v) {
-if !schema1551(v) { return false }
-} else {
-}
+if !schemaEqual(v, "target_unavailable") { return false }
 return true
 }
 
 func schema1555(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1556(x) { return false }
+if x, present := o["failure_class"]; present && !schema1556(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1557(x) { return false }
 }
 return true
 }
 
 func schema1556(v any) bool {
-if !schemaEqual(v, "navigation_boundary") { return false }
+if !schemaEqual(v, "harness") { return false }
 return true
 }
 
 func schema1557(v any) bool {
-if schema1558(v) {
-if !schema1560(v) { return false }
-} else {
-}
+if !schemaEqual(v, "tool_diagnostic_failure") { return false }
 return true
 }
 
 func schema1558(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1559(x) { return false }
+if schema1559(v) {
+if !schema1555(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1559(v any) bool {
-if !schemaEqual(v, "environment_unavailable") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1560(x) { return false }
+}
 return true
 }
 
 func schema1560(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1561(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1562(x) { return false }
-}
+if !schemaEqual(v, "navigation_boundary") { return false }
 return true
 }
 
 func schema1561(v any) bool {
-if !schemaEqual(v, "infra") { return false }
+if schema1562(v) {
+if !schema1564(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1562(v any) bool {
-if !schemaEqual(v, "preflight_error") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1563(x) { return false }
+}
 return true
 }
 
 func schema1563(v any) bool {
-if schema1564(v) {
-if !schema1566(v) { return false }
-} else {
-}
+if !schemaEqual(v, "environment_unavailable") { return false }
 return true
 }
 
 func schema1564(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1565(x) { return false }
+if x, present := o["failure_class"]; present && !schema1565(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1566(x) { return false }
 }
 return true
 }
 
 func schema1565(v any) bool {
-if !schemaEqual(v, "startup_failed") { return false }
+if !schemaEqual(v, "infra") { return false }
 return true
 }
 
 func schema1566(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1561(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1567(x) { return false }
-}
+if !schemaEqual(v, "preflight_error") { return false }
 return true
 }
 
 func schema1567(v any) bool {
-if !schemaEqual(v, "service_start_error") { return false }
+if schema1568(v) {
+if !schema1570(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1568(v any) bool {
-if schema1569(v) {
-if !schema1571(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1569(x) { return false }
 }
 return true
 }
 
 func schema1569(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1570(x) { return false }
-}
+if !schemaEqual(v, "startup_failed") { return false }
 return true
 }
 
 func schema1570(v any) bool {
-if !schemaEqual(v, "readiness_expired") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1565(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1571(x) { return false }
+}
 return true
 }
 
 func schema1571(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1561(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1572(x) { return false }
-}
+if !schemaEqual(v, "service_start_error") { return false }
 return true
 }
 
 func schema1572(v any) bool {
-if !schemaEqual(v, "service_readiness_timeout") { return false }
+if schema1573(v) {
+if !schema1575(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1573(v any) bool {
-if schema1574(v) {
-if !schema1576(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1574(x) { return false }
 }
 return true
 }
 
 func schema1574(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1575(x) { return false }
-}
+if !schemaEqual(v, "readiness_expired") { return false }
 return true
 }
 
 func schema1575(v any) bool {
-if !schemaEqual(v, "capacity_exceeded") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1565(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1576(x) { return false }
+}
 return true
 }
 
 func schema1576(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1561(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1577(x) { return false }
-}
+if !schemaEqual(v, "service_readiness_timeout") { return false }
 return true
 }
 
 func schema1577(v any) bool {
-if !schemaEqual(v, "resource_conflict") { return false }
+if schema1578(v) {
+if !schema1580(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1578(v any) bool {
-if schema1579(v) {
-if !schema1581(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1579(x) { return false }
 }
 return true
 }
 
 func schema1579(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1580(x) { return false }
-}
+if !schemaEqual(v, "capacity_exceeded") { return false }
 return true
 }
 
 func schema1580(v any) bool {
-if !schemaEqual(v, "invalid_artifact") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1565(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1581(x) { return false }
+}
 return true
 }
 
 func schema1581(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1582(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1583(x) { return false }
-}
+if !schemaEqual(v, "resource_conflict") { return false }
 return true
 }
 
 func schema1582(v any) bool {
-if !schemaEqual(v, "artifact") { return false }
+if schema1583(v) {
+if !schema1585(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1583(v any) bool {
-if !schemaEqual(v, "artifact_error") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1584(x) { return false }
+}
 return true
 }
 
 func schema1584(v any) bool {
-if schema1585(v) {
-if !schema1581(v) { return false }
-} else {
-}
+if !schemaEqual(v, "invalid_artifact") { return false }
 return true
 }
 
 func schema1585(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1586(x) { return false }
+if x, present := o["failure_class"]; present && !schema1586(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1587(x) { return false }
 }
 return true
 }
 
 func schema1586(v any) bool {
-if !schemaEqual(v, "unstable_capture") { return false }
+if !schemaEqual(v, "artifact") { return false }
 return true
 }
 
 func schema1587(v any) bool {
-if schema1588(v) {
-if !schema1581(v) { return false }
-} else {
-}
+if !schemaEqual(v, "artifact_error") { return false }
 return true
 }
 
 func schema1588(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1589(x) { return false }
+if schema1589(v) {
+if !schema1585(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1589(v any) bool {
-if !schemaEqual(v, "observation_limit") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1590(x) { return false }
+}
 return true
 }
 
 func schema1590(v any) bool {
-if schema1591(v) {
-if !schema1551(v) { return false }
-} else {
-}
+if !schemaEqual(v, "unstable_capture") { return false }
 return true
 }
 
 func schema1591(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1592(x) { return false }
+if schema1592(v) {
+if !schema1585(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1592(v any) bool {
-if !schemaEqual(v, "analysis_failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1593(x) { return false }
+}
 return true
 }
 
 func schema1593(v any) bool {
-if schema1594(v) {
-if !schema1596(v) { return false }
-} else {
-}
+if !schemaEqual(v, "observation_limit") { return false }
 return true
 }
 
 func schema1594(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1595(x) { return false }
+if schema1595(v) {
+if !schema1555(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1595(v any) bool {
-if !schemaEqual(v, "operation_expired") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1596(x) { return false }
+}
 return true
 }
 
 func schema1596(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1597(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1598(x) { return false }
-}
+if !schemaEqual(v, "analysis_failed") { return false }
 return true
 }
 
 func schema1597(v any) bool {
-if !schemaEqual(v, "timing") { return false }
+if schema1598(v) {
+if !schema1600(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1598(v any) bool {
-if !schemaEqual(v, "timeout_failure") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1599(x) { return false }
+}
 return true
 }
 
 func schema1599(v any) bool {
-if schema1600(v) {
-if !schema1566(v) { return false }
-} else {
-}
+if !schemaEqual(v, "operation_expired") { return false }
 return true
 }
 
 func schema1600(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1601(x) { return false }
+if x, present := o["failure_class"]; present && !schema1601(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1602(x) { return false }
 }
 return true
 }
 
 func schema1601(v any) bool {
-if !schemaEqual(v, "session_lost") { return false }
+if !schemaEqual(v, "timing") { return false }
 return true
 }
 
 func schema1602(v any) bool {
-if schema1603(v) {
-if !schema1581(v) { return false }
-} else {
-}
+if !schemaEqual(v, "timeout_failure") { return false }
 return true
 }
 
 func schema1603(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1604(x) { return false }
+if schema1604(v) {
+if !schema1570(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1604(v any) bool {
-if !schemaEqual(v, "unsafe_artifact") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1605(x) { return false }
+}
 return true
 }
 
 func schema1605(v any) bool {
-if schema1606(v) {
-if !schema1581(v) { return false }
-} else {
-}
+if !schemaEqual(v, "session_lost") { return false }
 return true
 }
 
 func schema1606(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1607(x) { return false }
+if schema1607(v) {
+if !schema1585(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1607(v any) bool {
-if !schemaEqual(v, "input_boundary") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1608(x) { return false }
+}
 return true
 }
 
 func schema1608(v any) bool {
-if schema1609(v) {
-if !schema1611(v) { return false }
-} else {
-}
+if !schemaEqual(v, "unsafe_artifact") { return false }
 return true
 }
 
 func schema1609(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1610(x) { return false }
+if schema1610(v) {
+if !schema1585(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1610(v any) bool {
-if !schemaEqual(v, "cleanup_failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1611(x) { return false }
+}
 return true
 }
 
 func schema1611(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1552(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1612(x) { return false }
-}
+if !schemaEqual(v, "input_boundary") { return false }
 return true
 }
 
 func schema1612(v any) bool {
-if !schemaEqual(v, "cleanup_error") { return false }
+if schema1613(v) {
+if !schema1615(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1613(v any) bool {
-if schema1614(v) {
-if !schema1616(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1614(x) { return false }
 }
 return true
 }
 
 func schema1614(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1615(x) { return false }
-}
+if !schemaEqual(v, "cleanup_failed") { return false }
 return true
 }
 
 func schema1615(v any) bool {
-if !schemaEqual(v, "interrupted") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1556(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1616(x) { return false }
+}
 return true
 }
 
 func schema1616(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1615(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1617(x) { return false }
-}
+if !schemaEqual(v, "cleanup_error") { return false }
 return true
 }
 
 func schema1617(v any) bool {
-if !schemaEqual(v, "cancelled_or_interrupted") { return false }
-return true
-}
-
-func schema1618(v any) bool {
-if schema1619(v) {
-if !schema1621(v) { return false }
+if schema1618(v) {
+if !schema1620(v) { return false }
 } else {
 }
 return true
 }
 
-func schema1619(v any) bool {
+func schema1618(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1620(x) { return false }
+if x, present := o["diagnostic_code"]; present && !schema1619(x) { return false }
 }
+return true
+}
+
+func schema1619(v any) bool {
+if !schemaEqual(v, "interrupted") { return false }
 return true
 }
 
 func schema1620(v any) bool {
-if !schemaEqual(v, "build_failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1619(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1621(x) { return false }
+}
 return true
 }
 
 func schema1621(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1552(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1553(x) { return false }
-if x, present := o["phase"]; present && !schema1533(x) { return false }
-}
+if !schemaEqual(v, "cancelled_or_interrupted") { return false }
 return true
 }
 
@@ -16116,103 +16138,134 @@ return true
 }
 
 func schema1624(v any) bool {
-if !schemaEqual(v, "fixture_failed") { return false }
+if !schemaEqual(v, "build_failed") { return false }
 return true
 }
 
 func schema1625(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["failure_class"]; present && !schema1552(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1626(x) { return false }
-if x, present := o["phase"]; present && !schema1533(x) { return false }
+if x, present := o["failure_class"]; present && !schema1556(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1557(x) { return false }
+if x, present := o["phase"]; present && !schema1537(x) { return false }
 }
 return true
 }
 
 func schema1626(v any) bool {
-if !schemaEqual(v, "fixture_error") { return false }
+if schema1627(v) {
+if !schema1629(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1627(v any) bool {
-if schema1628(v) {
-if !schema1630(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1628(x) { return false }
 }
 return true
 }
 
 func schema1628(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["diagnostic_code"]; present && !schema1629(x) { return false }
-}
+if !schemaEqual(v, "fixture_failed") { return false }
 return true
 }
 
 func schema1629(v any) bool {
-if !schemaEqual(v, "diagnostic_invalid") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1556(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1630(x) { return false }
+if x, present := o["phase"]; present && !schema1537(x) { return false }
+}
 return true
 }
 
 func schema1630(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1552(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1631(x) { return false }
-if x, present := o["phase"]; present && !schema1533(x) { return false }
-}
+if !schemaEqual(v, "fixture_error") { return false }
 return true
 }
 
 func schema1631(v any) bool {
-if !schemaEqual(v, "scheduler_accounting_error") { return false }
-return true
-}
-
-func schema1632(v any) bool {
-if schema1633(v) {
-if !schema1635(v) { return false }
+if schema1632(v) {
+if !schema1634(v) { return false }
 } else {
 }
 return true
 }
 
-func schema1633(v any) bool {
+func schema1632(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["diagnostic_code"]; present && !schema1634(x) { return false }
+if x, present := o["diagnostic_code"]; present && !schema1633(x) { return false }
 }
+return true
+}
+
+func schema1633(v any) bool {
+if !schemaEqual(v, "diagnostic_invalid") { return false }
 return true
 }
 
 func schema1634(v any) bool {
-if !schemaEqual(v, "preparation_failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1556(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1635(x) { return false }
+if x, present := o["phase"]; present && !schema1537(x) { return false }
+}
 return true
 }
 
 func schema1635(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema1636(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1637(x) { return false }
-if x, present := o["phase"]; present && !schema1533(x) { return false }
-}
+if !schemaEqual(v, "scheduler_accounting_error") { return false }
 return true
 }
 
 func schema1636(v any) bool {
-if !schemaEqual(v, "unknown") { return false }
+if schema1637(v) {
+if !schema1639(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1637(v any) bool {
-if !schemaEqual(v, "unknown_failure") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["diagnostic_code"]; present && !schema1638(x) { return false }
+}
 return true
 }
 
 func schema1638(v any) bool {
+if !schemaEqual(v, "preparation_failed") { return false }
+return true
+}
+
+func schema1639(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1640(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1641(x) { return false }
+if x, present := o["phase"]; present && !schema1537(x) { return false }
+}
+return true
+}
+
+func schema1640(v any) bool {
+if !schemaEqual(v, "unknown") { return false }
+return true
+}
+
+func schema1641(v any) bool {
+if !schemaEqual(v, "unknown_failure") { return false }
+return true
+}
+
+func schema1642(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16222,12 +16275,12 @@ if _, present := o["axe_violations"]; !present { return false }
 if _, present := o["axe_incomplete"]; !present { return false }
 if _, present := o["console_errors"]; !present { return false }
 if _, present := o["failed_requests"]; !present { return false }
-if x, present := o["images"]; present && !schema1519(x) { return false }
-if x, present := o["observed_elements"]; present && !schema1519(x) { return false }
-if x, present := o["axe_violations"]; present && !schema1519(x) { return false }
-if x, present := o["axe_incomplete"]; present && !schema1519(x) { return false }
-if x, present := o["console_errors"]; present && !schema1519(x) { return false }
-if x, present := o["failed_requests"]; present && !schema1519(x) { return false }
+if x, present := o["images"]; present && !schema1523(x) { return false }
+if x, present := o["observed_elements"]; present && !schema1523(x) { return false }
+if x, present := o["axe_violations"]; present && !schema1523(x) { return false }
+if x, present := o["axe_incomplete"]; present && !schema1523(x) { return false }
+if x, present := o["console_errors"]; present && !schema1523(x) { return false }
+if x, present := o["failed_requests"]; present && !schema1523(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16240,12 +16293,12 @@ return false
 return true
 }
 
-func schema1639(v any) bool {
-if !(schema1640(v) || schema1514(v)) { return false }
+func schema1643(v any) bool {
+if !(schema1644(v) || schema1518(v)) { return false }
 return true
 }
 
-func schema1640(v any) bool {
+func schema1644(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { return false }
@@ -16253,22 +16306,22 @@ if !schemaToken(s,"bundle-",1,-1,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { 
 return true
 }
 
-func schema1641(v any) bool {
+func schema1645(v any) bool {
 if !(schemaEqual(v, "not_terminal") || schemaEqual(v, "complete") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema1642(v any) bool {
+func schema1646(v any) bool {
 if !(schemaEqual(v, float64(0)) || schemaEqual(v, float64(1)) || schemaEqual(v, float64(2)) || schemaEqual(v, float64(3)) || schemaEqual(v, float64(4)) || schemaEqual(v, float64(11)) || schemaEqual(v, float64(12)) || schemaEqual(v, float64(13)) || schemaEqual(v, float64(15)) || schemaEqual(v, float64(130)) || schemaEqual(v, float64(143))) { return false }
 return true
 }
 
-func schema1643(v any) bool {
-if !(schema1504(v) || schema1644(v)) { return false }
+func schema1647(v any) bool {
+if !(schema1508(v) || schema1648(v)) { return false }
 return true
 }
 
-func schema1644(v any) bool {
+func schema1648(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16279,13 +16332,13 @@ if _, present := o["locator_published"]; !present { return false }
 if _, present := o["scanned"]; !present { return false }
 if _, present := o["runtime_removed"]; !present { return false }
 if _, present := o["extras"]; !present { return false }
-if x, present := o["locator"]; present && !schema1645(x) { return false }
-if x, present := o["detail_purged"]; present && !schema1500(x) { return false }
-if x, present := o["terminal_published"]; present && !schema1500(x) { return false }
-if x, present := o["locator_published"]; present && !schema1500(x) { return false }
-if x, present := o["scanned"]; present && !schema1500(x) { return false }
-if x, present := o["runtime_removed"]; present && !schema1500(x) { return false }
-if x, present := o["extras"]; present && !schema1661(x) { return false }
+if x, present := o["locator"]; present && !schema1649(x) { return false }
+if x, present := o["detail_purged"]; present && !schema1504(x) { return false }
+if x, present := o["terminal_published"]; present && !schema1504(x) { return false }
+if x, present := o["locator_published"]; present && !schema1504(x) { return false }
+if x, present := o["scanned"]; present && !schema1504(x) { return false }
+if x, present := o["runtime_removed"]; present && !schema1504(x) { return false }
+if x, present := o["extras"]; present && !schema1665(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16298,12 +16351,12 @@ return false
 return true
 }
 
-func schema1645(v any) bool {
-if !schema1646(v) { return false }
+func schema1649(v any) bool {
+if !schema1650(v) { return false }
 return true
 }
 
-func schema1646(v any) bool {
+func schema1650(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16315,14 +16368,14 @@ if _, present := o["state"]; !present { return false }
 if _, present := o["created_at"]; !present { return false }
 if _, present := o["updated_at"]; !present { return false }
 if _, present := o["terminal_receipt"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1647(x) { return false }
-if x, present := o["session_id"]; present && !schema1648(x) { return false }
-if x, present := o["run_id"]; present && !schema1649(x) { return false }
-if x, present := o["mode"]; present && !schema1650(x) { return false }
-if x, present := o["state"]; present && !schema1651(x) { return false }
-if x, present := o["created_at"]; present && !schema1652(x) { return false }
-if x, present := o["updated_at"]; present && !schema1652(x) { return false }
-if x, present := o["terminal_receipt"]; present && !schema1653(x) { return false }
+if x, present := o["schema_id"]; present && !schema1651(x) { return false }
+if x, present := o["session_id"]; present && !schema1652(x) { return false }
+if x, present := o["run_id"]; present && !schema1653(x) { return false }
+if x, present := o["mode"]; present && !schema1654(x) { return false }
+if x, present := o["state"]; present && !schema1655(x) { return false }
+if x, present := o["created_at"]; present && !schema1656(x) { return false }
+if x, present := o["updated_at"]; present && !schema1656(x) { return false }
+if x, present := o["terminal_receipt"]; present && !schema1657(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16335,12 +16388,12 @@ return false
 return true
 }
 
-func schema1647(v any) bool {
+func schema1651(v any) bool {
 if !schemaEqual(v, "cartulary.ui_review_session.v1") { return false }
 return true
 }
 
-func schema1648(v any) bool {
+func schema1652(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -16348,7 +16401,7 @@ if !schemaToken(s,"uireview-",32,32,0x3ff000000000000,0x7e00000000,0x3ff00000000
 return true
 }
 
-func schema1649(v any) bool {
+func schema1653(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -16357,17 +16410,17 @@ if schemaLength(s) > 96 { return false }
 return true
 }
 
-func schema1650(v any) bool {
+func schema1654(v any) bool {
 if !(schemaEqual(v, "seeded") || schemaEqual(v, "dev") || schemaEqual(v, "artifacts")) { return false }
 return true
 }
 
-func schema1651(v any) bool {
+func schema1655(v any) bool {
 if !(schemaEqual(v, "preparing") || schemaEqual(v, "ready") || schemaEqual(v, "busy") || schemaEqual(v, "stopping") || schemaEqual(v, "closed") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema1652(v any) bool {
+func schema1656(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", s) { return false }
@@ -16375,12 +16428,12 @@ if !schemaPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", s) { 
 return true
 }
 
-func schema1653(v any) bool {
-if !(schema1654(v) || schema1660(v)) { return false }
+func schema1657(v any) bool {
+if !(schema1658(v) || schema1664(v)) { return false }
 return true
 }
 
-func schema1654(v any) bool {
+func schema1658(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16388,10 +16441,10 @@ if _, present := o["path"]; !present { return false }
 if _, present := o["sha256"]; !present { return false }
 if _, present := o["bytes"]; !present { return false }
 if _, present := o["media_type"]; !present { return false }
-if x, present := o["path"]; present && !schema1655(x) { return false }
-if x, present := o["sha256"]; present && !schema1657(x) { return false }
-if x, present := o["bytes"]; present && !schema1658(x) { return false }
-if x, present := o["media_type"]; present && !schema1659(x) { return false }
+if x, present := o["path"]; present && !schema1659(x) { return false }
+if x, present := o["sha256"]; present && !schema1661(x) { return false }
+if x, present := o["bytes"]; present && !schema1662(x) { return false }
+if x, present := o["media_type"]; present && !schema1663(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16404,25 +16457,25 @@ return false
 return true
 }
 
-func schema1655(v any) bool {
+func schema1659(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
 if schemaLength(s) > 4096 { return false }
 if !schemaPattern("^[^/\\\\\u0000\n\r\u2028\u2029][^\\\\\u0000\n\r\u2028\u2029]*$", s) { return false }
 }
-if schema1656(v) { return false }
+if schema1660(v) { return false }
 return true
 }
 
-func schema1656(v any) bool {
+func schema1660(v any) bool {
 if s, ok := v.(string); ok {
 if !schemaPattern("(?:^|/)\\.\\.(?:/|$)", s) { return false }
 }
 return true
 }
 
-func schema1657(v any) bool {
+func schema1661(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -16430,41 +16483,41 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema1658(v any) bool {
+func schema1662(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1659(v any) bool {
+func schema1663(v any) bool {
 if !(schemaEqual(v, "image/png") || schemaEqual(v, "application/json") || schemaEqual(v, "text/html") || schemaEqual(v, "text/plain") || schemaEqual(v, "application/zip")) { return false }
 return true
 }
 
-func schema1660(v any) bool {
+func schema1664(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1661(v any) bool {
+func schema1665(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 2 { return false }
-for i := 0; i < len(a); i++ { if !schema1662(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1666(a[i]) { return false } }
 }
 return true
 }
 
-func schema1662(v any) bool {
+func schema1666(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["path"]; !present { return false }
 if _, present := o["content"]; !present { return false }
-if x, present := o["path"]; present && !schema1663(x) { return false }
-if x, present := o["content"]; present && !schema1664(x) { return false }
+if x, present := o["path"]; present && !schema1667(x) { return false }
+if x, present := o["content"]; present && !schema1668(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16477,12 +16530,12 @@ return false
 return true
 }
 
-func schema1663(v any) bool {
+func schema1667(v any) bool {
 if !(schemaEqual(v, "review-session.json") || schemaEqual(v, "cleanup-results.json")) { return false }
 return true
 }
 
-func schema1664(v any) bool {
+func schema1668(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 2 { return false }
@@ -16491,7 +16544,7 @@ if schemaLength(s) > 262144 { return false }
 return true
 }
 
-func schema1665(v any) bool {
+func schema1669(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16507,18 +16560,18 @@ if _, present := o["runner"]; !present { return false }
 if _, present := o["started_at"]; !present { return false }
 if _, present := o["finished_at"]; !present { return false }
 if _, present := o["wall_duration_ms"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1666(x) { return false }
-if x, present := o["row_id"]; present && !schema1667(x) { return false }
-if x, present := o["terminal_state"]; present && !schema1668(x) { return false }
-if x, present := o["duration_ms"]; present && !schema1669(x) { return false }
-if x, present := o["exit_code"]; present && !schema1670(x) { return false }
-if x, present := o["failure_class"]; present && !schema1671(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1674(x) { return false }
-if x, present := o["failure_diagnostic"]; present && !schema1676(x) { return false }
-if x, present := o["runner"]; present && !schema1708(x) { return false }
-if x, present := o["started_at"]; present && !schema1709(x) { return false }
-if x, present := o["finished_at"]; present && !schema1709(x) { return false }
-if x, present := o["wall_duration_ms"]; present && !schema1669(x) { return false }
+if x, present := o["schema_id"]; present && !schema1670(x) { return false }
+if x, present := o["row_id"]; present && !schema1671(x) { return false }
+if x, present := o["terminal_state"]; present && !schema1672(x) { return false }
+if x, present := o["duration_ms"]; present && !schema1673(x) { return false }
+if x, present := o["exit_code"]; present && !schema1674(x) { return false }
+if x, present := o["failure_class"]; present && !schema1675(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1678(x) { return false }
+if x, present := o["failure_diagnostic"]; present && !schema1680(x) { return false }
+if x, present := o["runner"]; present && !schema1712(x) { return false }
+if x, present := o["started_at"]; present && !schema1713(x) { return false }
+if x, present := o["finished_at"]; present && !schema1713(x) { return false }
+if x, present := o["wall_duration_ms"]; present && !schema1673(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16528,65 +16581,65 @@ return false
 }
 }
 }
-if !(schema1710(v)) { return false }
+if !(schema1714(v)) { return false }
 return true
 }
 
-func schema1666(v any) bool {
+func schema1670(v any) bool {
 if !schemaEqual(v, "cartulary.harness_row_result.v6") { return false }
 return true
 }
 
-func schema1667(v any) bool {
+func schema1671(v any) bool {
 if !schema161(v) { return false }
 return true
 }
 
-func schema1668(v any) bool {
+func schema1672(v any) bool {
 if !(schemaEqual(v, "passed") || schemaEqual(v, "failed") || schemaEqual(v, "infrastructure_failed") || schemaEqual(v, "skipped_dependency") || schemaEqual(v, "cancelled") || schemaEqual(v, "skipped_authorized")) { return false }
 return true
 }
 
-func schema1669(v any) bool {
+func schema1673(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema1670(v any) bool {
+func schema1674(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 255 { return false }
 return true
 }
 
-func schema1671(v any) bool {
+func schema1675(v any) bool {
 matches := 0
-if schema1672(v) { matches++ }
-if schema1673(v) { matches++ }
+if schema1676(v) { matches++ }
+if schema1677(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema1672(v any) bool {
+func schema1676(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1673(v any) bool {
+func schema1677(v any) bool {
 if !(schemaEqual(v, "product") || schemaEqual(v, "security") || schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
-func schema1674(v any) bool {
+func schema1678(v any) bool {
 matches := 0
-if schema1672(v) { matches++ }
-if schema1675(v) { matches++ }
+if schema1676(v) { matches++ }
+if schema1679(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema1675(v any) bool {
+func schema1679(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
@@ -16594,27 +16647,27 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000
 return true
 }
 
-func schema1676(v any) bool {
+func schema1680(v any) bool {
 matches := 0
-if schema1672(v) { matches++ }
-if schema1677(v) { matches++ }
-if schema1678(v) { matches++ }
-if schema1703(v) { matches++ }
+if schema1676(v) { matches++ }
+if schema1681(v) { matches++ }
+if schema1682(v) { matches++ }
+if schema1707(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema1677(v any) bool {
+func schema1681(v any) bool {
 if !schema440(v) { return false }
 return true
 }
 
-func schema1678(v any) bool {
-if !schema1679(v) { return false }
+func schema1682(v any) bool {
+if !schema1683(v) { return false }
 return true
 }
 
-func schema1679(v any) bool {
+func schema1683(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16625,13 +16678,13 @@ if _, present := o["process"]; !present { return false }
 if _, present := o["events"]; !present { return false }
 if _, present := o["stderr"]; !present { return false }
 if _, present := o["failures"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1680(x) { return false }
-if x, present := o["attempt_id"]; present && !schema1681(x) { return false }
-if x, present := o["duration_ms"]; present && !schema1682(x) { return false }
-if x, present := o["process"]; present && !schema1683(x) { return false }
-if x, present := o["events"]; present && !schema1687(x) { return false }
-if x, present := o["stderr"]; present && !schema1697(x) { return false }
-if x, present := o["failures"]; present && !schema1698(x) { return false }
+if x, present := o["schema_id"]; present && !schema1684(x) { return false }
+if x, present := o["attempt_id"]; present && !schema1685(x) { return false }
+if x, present := o["duration_ms"]; present && !schema1686(x) { return false }
+if x, present := o["process"]; present && !schema1687(x) { return false }
+if x, present := o["events"]; present && !schema1691(x) { return false }
+if x, present := o["stderr"]; present && !schema1701(x) { return false }
+if x, present := o["failures"]; present && !schema1702(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16644,12 +16697,12 @@ return false
 return true
 }
 
-func schema1680(v any) bool {
+func schema1684(v any) bool {
 if !schemaEqual(v, "cartulary.browser_fixture_lifecycle.v3") { return false }
 return true
 }
 
-func schema1681(v any) bool {
+func schema1685(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -16657,13 +16710,13 @@ if schemaLength(s) < 1 { return false }
 return true
 }
 
-func schema1682(v any) bool {
+func schema1686(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema1683(v any) bool {
+func schema1687(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16671,10 +16724,10 @@ if _, present := o["exit_code"]; !present { return false }
 if _, present := o["signal"]; !present { return false }
 if _, present := o["closed"]; !present { return false }
 if _, present := o["forced"]; !present { return false }
-if x, present := o["exit_code"]; present && !schema1684(x) { return false }
-if x, present := o["signal"]; present && !schema1685(x) { return false }
-if x, present := o["closed"]; present && !schema1686(x) { return false }
-if x, present := o["forced"]; present && !schema1686(x) { return false }
+if x, present := o["exit_code"]; present && !schema1688(x) { return false }
+if x, present := o["signal"]; present && !schema1689(x) { return false }
+if x, present := o["closed"]; present && !schema1690(x) { return false }
+if x, present := o["forced"]; present && !schema1690(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16687,37 +16740,37 @@ return false
 return true
 }
 
-func schema1684(v any) bool {
+func schema1688(v any) bool {
 if !(schemaType(v, "integer") || schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1685(v any) bool {
+func schema1689(v any) bool {
 if !(schemaType(v, "string") || schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1686(v any) bool {
+func schema1690(v any) bool {
 if !(schemaType(v, "boolean")) { return false }
 return true
 }
 
-func schema1687(v any) bool {
+func schema1691(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 256 { return false }
-for i := 0; i < len(a); i++ { if !schema1688(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1692(a[i]) { return false } }
 }
 return true
 }
 
-func schema1688(v any) bool {
-if !schema1689(v) { return false }
+func schema1692(v any) bool {
+if !schema1693(v) { return false }
 return true
 }
 
-func schema1689(v any) bool {
+func schema1693(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16729,15 +16782,15 @@ if _, present := o["outcome"]; !present { return false }
 if _, present := o["elapsed_ms"]; !present { return false }
 if _, present := o["deadline_ms"]; !present { return false }
 if _, present := o["message"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1690(x) { return false }
-if x, present := o["attempt_id"]; present && !schema1691(x) { return false }
-if x, present := o["stage"]; present && !schema1691(x) { return false }
-if x, present := o["phase"]; present && !schema1692(x) { return false }
-if x, present := o["outcome"]; present && !schema1693(x) { return false }
-if x, present := o["elapsed_ms"]; present && !schema1694(x) { return false }
-if x, present := o["deadline_ms"]; present && !schema1694(x) { return false }
-if x, present := o["message"]; present && !schema1695(x) { return false }
-if x, present := o["postgres"]; present && !schema1696(x) { return false }
+if x, present := o["schema_id"]; present && !schema1694(x) { return false }
+if x, present := o["attempt_id"]; present && !schema1695(x) { return false }
+if x, present := o["stage"]; present && !schema1695(x) { return false }
+if x, present := o["phase"]; present && !schema1696(x) { return false }
+if x, present := o["outcome"]; present && !schema1697(x) { return false }
+if x, present := o["elapsed_ms"]; present && !schema1698(x) { return false }
+if x, present := o["deadline_ms"]; present && !schema1698(x) { return false }
+if x, present := o["message"]; present && !schema1699(x) { return false }
+if x, present := o["postgres"]; present && !schema1700(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16750,12 +16803,12 @@ return false
 return true
 }
 
-func schema1690(v any) bool {
+func schema1694(v any) bool {
 if !schemaEqual(v, "cartulary.browser_fixture_event.v3") { return false }
 return true
 }
 
-func schema1691(v any) bool {
+func schema1695(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -16763,33 +16816,33 @@ if schemaLength(s) < 1 { return false }
 return true
 }
 
-func schema1692(v any) bool {
+func schema1696(v any) bool {
 if !(schemaEqual(v, "startup") || schemaEqual(v, "acquisition") || schemaEqual(v, "cleanup") || schemaEqual(v, "terminal")) { return false }
 return true
 }
 
-func schema1693(v any) bool {
+func schema1697(v any) bool {
 if !(schemaEqual(v, "started") || schemaEqual(v, "succeeded") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema1694(v any) bool {
+func schema1698(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema1695(v any) bool {
+func schema1699(v any) bool {
 if !(schemaType(v, "string")) { return false }
 return true
 }
 
-func schema1696(v any) bool {
+func schema1700(v any) bool {
 if !schema462(v) { return false }
 return true
 }
 
-func schema1697(v any) bool {
+func schema1701(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 65536 { return false }
@@ -16797,16 +16850,16 @@ if schemaLength(s) > 65536 { return false }
 return true
 }
 
-func schema1698(v any) bool {
+func schema1702(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema1699(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1703(a[i]) { return false } }
 }
 return true
 }
 
-func schema1699(v any) bool {
+func schema1703(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16814,10 +16867,10 @@ if _, present := o["phase"]; !present { return false }
 if _, present := o["failure_class"]; !present { return false }
 if _, present := o["failure_reason"]; !present { return false }
 if _, present := o["message"]; !present { return false }
-if x, present := o["phase"]; present && !schema1700(x) { return false }
-if x, present := o["failure_class"]; present && !schema1701(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1681(x) { return false }
-if x, present := o["message"]; present && !schema1702(x) { return false }
+if x, present := o["phase"]; present && !schema1704(x) { return false }
+if x, present := o["failure_class"]; present && !schema1705(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1685(x) { return false }
+if x, present := o["message"]; present && !schema1706(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16830,34 +16883,34 @@ return false
 return true
 }
 
-func schema1700(v any) bool {
+func schema1704(v any) bool {
 if !(schemaEqual(v, "startup") || schemaEqual(v, "body") || schemaEqual(v, "cleanup")) { return false }
 return true
 }
 
-func schema1701(v any) bool {
+func schema1705(v any) bool {
 if !(schemaEqual(v, "harness") || schemaEqual(v, "product") || schemaEqual(v, "artifact") || schemaEqual(v, "interrupted") || schemaEqual(v, "infra")) { return false }
 return true
 }
 
-func schema1702(v any) bool {
+func schema1706(v any) bool {
 if !(schemaType(v, "string")) { return false }
 return true
 }
 
-func schema1703(v any) bool {
-if !schema1704(v) { return false }
+func schema1707(v any) bool {
+if !schema1708(v) { return false }
 return true
 }
 
-func schema1704(v any) bool {
+func schema1708(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["service_scope_refs"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1705(x) { return false }
-if x, present := o["service_scope_refs"]; present && !schema1706(x) { return false }
+if x, present := o["schema_id"]; present && !schema1709(x) { return false }
+if x, present := o["service_scope_refs"]; present && !schema1710(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16870,24 +16923,24 @@ return false
 return true
 }
 
-func schema1705(v any) bool {
+func schema1709(v any) bool {
 if !schemaEqual(v, "cartulary.harness_service_failure_diagnostic.v1") { return false }
 return true
 }
 
-func schema1706(v any) bool {
+func schema1710(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 4 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1707(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1711(a[i]) { return false } }
 }
 return true
 }
 
-func schema1707(v any) bool {
+func schema1711(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^_shared/test-services/[A-Za-z0-9][A-Za-z0-9._-]*/service-scope\\.json$", s) { return false }
@@ -16895,69 +16948,69 @@ if !schemaPattern("^_shared/test-services/[A-Za-z0-9][A-Za-z0-9._-]*/service-sco
 return true
 }
 
-func schema1708(v any) bool {
+func schema1712(v any) bool {
 if !(schemaEqual(v, "go") || schemaEqual(v, "vitest") || schemaEqual(v, "playwright") || schemaEqual(v, "shell")) { return false }
 return true
 }
 
-func schema1709(v any) bool {
+func schema1713(v any) bool {
 if !(schemaType(v, "string")) { return false }
 return true
 }
 
-func schema1710(v any) bool {
-if schema1711(v) {
-if !schema1713(v) { return false }
-} else {
-if !schema1715(v) { return false }
-}
-return true
-}
-
-func schema1711(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["terminal_state"]; present && !schema1712(x) { return false }
-}
-return true
-}
-
-func schema1712(v any) bool {
-if !schemaEqual(v, "passed") { return false }
-return true
-}
-
-func schema1713(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["exit_code"]; present && !schema1714(x) { return false }
-if x, present := o["failure_class"]; present && !schema1672(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1672(x) { return false }
-if x, present := o["failure_diagnostic"]; present && !schema1672(x) { return false }
-}
-return true
-}
-
 func schema1714(v any) bool {
-if !schemaEqual(v, float64(0)) { return false }
+if schema1715(v) {
+if !schema1717(v) { return false }
+} else {
+if !schema1719(v) { return false }
+}
 return true
 }
 
 func schema1715(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["failure_class"]; present && !schema1716(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1716(x) { return false }
+if x, present := o["terminal_state"]; present && !schema1716(x) { return false }
 }
 return true
 }
 
 func schema1716(v any) bool {
-if !(schemaType(v, "string")) { return false }
+if !schemaEqual(v, "passed") { return false }
 return true
 }
 
 func schema1717(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["exit_code"]; present && !schema1718(x) { return false }
+if x, present := o["failure_class"]; present && !schema1676(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1676(x) { return false }
+if x, present := o["failure_diagnostic"]; present && !schema1676(x) { return false }
+}
+return true
+}
+
+func schema1718(v any) bool {
+if !schemaEqual(v, float64(0)) { return false }
+return true
+}
+
+func schema1719(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema1720(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1720(x) { return false }
+}
+return true
+}
+
+func schema1720(v any) bool {
+if !(schemaType(v, "string")) { return false }
+return true
+}
+
+func schema1721(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -16968,13 +17021,13 @@ if _, present := o["uptime_seconds"]; !present { return false }
 if _, present := o["go_temporary"]; !present { return false }
 if _, present := o["stores"]; !present { return false }
 if _, present := o["docker"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1718(x) { return false }
-if x, present := o["kernel_release"]; present && !schema1719(x) { return false }
-if x, present := o["distribution"]; present && !schema1720(x) { return false }
-if x, present := o["uptime_seconds"]; present && !schema1721(x) { return false }
-if x, present := o["go_temporary"]; present && !schema1722(x) { return false }
-if x, present := o["stores"]; present && !schema1724(x) { return false }
-if x, present := o["docker"]; present && !schema1725(x) { return false }
+if x, present := o["schema_id"]; present && !schema1722(x) { return false }
+if x, present := o["kernel_release"]; present && !schema1723(x) { return false }
+if x, present := o["distribution"]; present && !schema1724(x) { return false }
+if x, present := o["uptime_seconds"]; present && !schema1725(x) { return false }
+if x, present := o["go_temporary"]; present && !schema1726(x) { return false }
+if x, present := o["stores"]; present && !schema1728(x) { return false }
+if x, present := o["docker"]; present && !schema1729(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -16987,12 +17040,12 @@ return false
 return true
 }
 
-func schema1718(v any) bool {
+func schema1722(v any) bool {
 if !schemaEqual(v, "cartulary.harness_run_environment.v1") { return false }
 return true
 }
 
-func schema1719(v any) bool {
+func schema1723(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 128 { return false }
@@ -17000,14 +17053,14 @@ if schemaLength(s) > 128 { return false }
 return true
 }
 
-func schema1720(v any) bool {
+func schema1724(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["id"]; !present { return false }
 if _, present := o["version_id"]; !present { return false }
-if x, present := o["id"]; present && !schema1719(x) { return false }
-if x, present := o["version_id"]; present && !schema1719(x) { return false }
+if x, present := o["id"]; present && !schema1723(x) { return false }
+if x, present := o["version_id"]; present && !schema1723(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17020,20 +17073,20 @@ return false
 return true
 }
 
-func schema1721(v any) bool {
+func schema1725(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema1722(v any) bool {
+func schema1726(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["base"]; !present { return false }
 if _, present := o["memory_available_bytes"]; !present { return false }
-if x, present := o["base"]; present && !schema1723(x) { return false }
-if x, present := o["memory_available_bytes"]; present && !schema1721(x) { return false }
+if x, present := o["base"]; present && !schema1727(x) { return false }
+if x, present := o["memory_available_bytes"]; present && !schema1725(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17046,21 +17099,21 @@ return false
 return true
 }
 
-func schema1723(v any) bool {
+func schema1727(v any) bool {
 if !(schemaEqual(v, "memory") || schemaEqual(v, "disk") || schemaEqual(v, "none")) { return false }
 return true
 }
 
-func schema1724(v any) bool {
+func schema1728(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["package_archives"]; !present { return false }
 if _, present := o["package_archive_bytes"]; !present { return false }
 if _, present := o["retained_runs"]; !present { return false }
-if x, present := o["package_archives"]; present && !schema1721(x) { return false }
-if x, present := o["package_archive_bytes"]; present && !schema1721(x) { return false }
-if x, present := o["retained_runs"]; present && !schema1721(x) { return false }
+if x, present := o["package_archives"]; present && !schema1725(x) { return false }
+if x, present := o["package_archive_bytes"]; present && !schema1725(x) { return false }
+if x, present := o["retained_runs"]; present && !schema1725(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17073,17 +17126,17 @@ return false
 return true
 }
 
-func schema1725(v any) bool {
-if !(schema1726(v) || schema1727(v)) { return false }
+func schema1729(v any) bool {
+if !(schema1730(v) || schema1731(v)) { return false }
 return true
 }
 
-func schema1726(v any) bool {
+func schema1730(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1727(v any) bool {
+func schema1731(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17094,13 +17147,13 @@ if _, present := o["application_images"]; !present { return false }
 if _, present := o["seed_images"]; !present { return false }
 if _, present := o["volumes"]; !present { return false }
 if _, present := o["build_cache_entries"]; !present { return false }
-if x, present := o["server_version"]; present && !schema1719(x) { return false }
-if x, present := o["storage_driver"]; present && !schema1719(x) { return false }
-if x, present := o["images"]; present && !schema1721(x) { return false }
-if x, present := o["application_images"]; present && !schema1728(x) { return false }
-if x, present := o["seed_images"]; present && !schema1728(x) { return false }
-if x, present := o["volumes"]; present && !schema1728(x) { return false }
-if x, present := o["build_cache_entries"]; present && !schema1728(x) { return false }
+if x, present := o["server_version"]; present && !schema1723(x) { return false }
+if x, present := o["storage_driver"]; present && !schema1723(x) { return false }
+if x, present := o["images"]; present && !schema1725(x) { return false }
+if x, present := o["application_images"]; present && !schema1732(x) { return false }
+if x, present := o["seed_images"]; present && !schema1732(x) { return false }
+if x, present := o["volumes"]; present && !schema1732(x) { return false }
+if x, present := o["build_cache_entries"]; present && !schema1732(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17113,12 +17166,12 @@ return false
 return true
 }
 
-func schema1728(v any) bool {
-if !(schema1721(v) || schema1726(v)) { return false }
+func schema1732(v any) bool {
+if !(schema1725(v) || schema1730(v)) { return false }
 return true
 }
 
-func schema1729(v any) bool {
+func schema1733(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17139,23 +17192,23 @@ if _, present := o["cache_mode"]; !present { return false }
 if _, present := o["read_boundary"]; !present { return false }
 if _, present := o["started_at"]; !present { return false }
 if _, present := o["instrumentation"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1730(x) { return false }
-if x, present := o["run_id"]; present && !schema1731(x) { return false }
-if x, present := o["command_id"]; present && !schema1732(x) { return false }
-if x, present := o["target"]; present && !schema1733(x) { return false }
-if x, present := o["declared_inputs"]; present && !schema1734(x) { return false }
-if x, present := o["source_commit"]; present && !schema1737(x) { return false }
-if x, present := o["source_state"]; present && !schema1738(x) { return false }
-if x, present := o["source_digest"]; present && !schema1739(x) { return false }
-if x, present := o["toolchain_digest"]; present && !schema1739(x) { return false }
-if x, present := o["system_digest"]; present && !schema1739(x) { return false }
-if x, present := o["capability_snapshot"]; present && !schema1741(x) { return false }
-if x, present := o["go_worker_budget"]; present && !schema1742(x) { return false }
-if x, present := o["graph_digest"]; present && !schema1739(x) { return false }
-if x, present := o["cache_mode"]; present && !schema1743(x) { return false }
-if x, present := o["read_boundary"]; present && !schema1744(x) { return false }
-if x, present := o["started_at"]; present && !schema1745(x) { return false }
-if x, present := o["instrumentation"]; present && !schema1746(x) { return false }
+if x, present := o["schema_id"]; present && !schema1734(x) { return false }
+if x, present := o["run_id"]; present && !schema1735(x) { return false }
+if x, present := o["command_id"]; present && !schema1736(x) { return false }
+if x, present := o["target"]; present && !schema1737(x) { return false }
+if x, present := o["declared_inputs"]; present && !schema1738(x) { return false }
+if x, present := o["source_commit"]; present && !schema1741(x) { return false }
+if x, present := o["source_state"]; present && !schema1742(x) { return false }
+if x, present := o["source_digest"]; present && !schema1743(x) { return false }
+if x, present := o["toolchain_digest"]; present && !schema1743(x) { return false }
+if x, present := o["system_digest"]; present && !schema1743(x) { return false }
+if x, present := o["capability_snapshot"]; present && !schema1745(x) { return false }
+if x, present := o["go_worker_budget"]; present && !schema1746(x) { return false }
+if x, present := o["graph_digest"]; present && !schema1743(x) { return false }
+if x, present := o["cache_mode"]; present && !schema1747(x) { return false }
+if x, present := o["read_boundary"]; present && !schema1748(x) { return false }
+if x, present := o["started_at"]; present && !schema1749(x) { return false }
+if x, present := o["instrumentation"]; present && !schema1750(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17168,12 +17221,12 @@ return false
 return true
 }
 
-func schema1730(v any) bool {
+func schema1734(v any) bool {
 if !schemaEqual(v, "cartulary.harness_run_manifest.v4") { return false }
 return true
 }
 
-func schema1731(v any) bool {
+func schema1735(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -17182,7 +17235,7 @@ if schemaLength(s) > 128 { return false }
 return true
 }
 
-func schema1732(v any) bool {
+func schema1736(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^cartulary\\.harness\\.command\\.[a-z][a-z0-9_]*\\.v[1-9][0-9]*$", s) { return false }
@@ -17190,7 +17243,7 @@ if !schemaPattern("^cartulary\\.harness\\.command\\.[a-z][a-z0-9_]*\\.v[1-9][0-9
 return true
 }
 
-func schema1733(v any) bool {
+func schema1737(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
@@ -17198,30 +17251,30 @@ if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,
 return true
 }
 
-func schema1734(v any) bool {
+func schema1738(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-for key := range o { if !schema1735(key) { return false } }
+for key := range o { if !schema1739(key) { return false } }
 for key, x := range o {
 _ = x
 switch key {
 default:
-if !schema1736(x) { return false }
+if !schema1740(x) { return false }
 }
 }
 }
 return true
 }
 
-func schema1735(v any) bool {
+func schema1739(v any) bool {
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe,0x3ff000000000000,0x87fffffe) { return false }
 }
 return true
 }
 
-func schema1736(v any) bool {
+func schema1740(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 4096 { return false }
@@ -17229,7 +17282,7 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema1737(v any) bool {
+func schema1741(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",40,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -17237,17 +17290,17 @@ if !schemaToken(s,"",40,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema1738(v any) bool {
+func schema1742(v any) bool {
 if !(schemaEqual(v, "clean") || schemaEqual(v, "dirty")) { return false }
 return true
 }
 
-func schema1739(v any) bool {
-if !schema1740(v) { return false }
+func schema1743(v any) bool {
+if !schema1744(v) { return false }
 return true
 }
 
-func schema1740(v any) bool {
+func schema1744(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -17255,41 +17308,41 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema1741(v any) bool {
+func schema1745(v any) bool {
 if !schema177(v) { return false }
 return true
 }
 
-func schema1742(v any) bool {
+func schema1746(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1743(v any) bool {
+func schema1747(v any) bool {
 if !(schemaEqual(v, "normal") || schemaEqual(v, "cold") || schemaEqual(v, "off")) { return false }
 return true
 }
 
-func schema1744(v any) bool {
+func schema1748(v any) bool {
 if !(schemaEqual(v, "enforced") || schemaEqual(v, "off")) { return false }
 return true
 }
 
-func schema1745(v any) bool {
+func schema1749(v any) bool {
 if !(schemaType(v, "string")) { return false }
 return true
 }
 
-func schema1746(v any) bool {
+func schema1750(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["mode"]; !present { return false }
 if _, present := o["policy_digest"]; !present { return false }
-if x, present := o["mode"]; present && !schema1747(x) { return false }
-if x, present := o["policy_digest"]; present && !schema1739(x) { return false }
+if x, present := o["mode"]; present && !schema1751(x) { return false }
+if x, present := o["policy_digest"]; present && !schema1743(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17302,12 +17355,12 @@ return false
 return true
 }
 
-func schema1747(v any) bool {
+func schema1751(v any) bool {
 if !(schemaEqual(v, "off") || schemaEqual(v, "basic") || schemaEqual(v, "raw")) { return false }
 return true
 }
 
-func schema1748(v any) bool {
+func schema1752(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17326,21 +17379,21 @@ if _, present := o["unavailable_reason"]; !present { return false }
 if _, present := o["limitations"]; !present { return false }
 if _, present := o["failure_class"]; !present { return false }
 if _, present := o["failure_reason"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1749(x) { return false }
-if x, present := o["operation_status"]; present && !schema1750(x) { return false }
-if x, present := o["operation_exit_code"]; present && !schema1751(x) { return false }
-if x, present := o["run"]; present && !schema1752(x) { return false }
-if x, present := o["selected_target"]; present && !schema1756(x) { return false }
-if x, present := o["observation"]; present && !schema1763(x) { return false }
-if x, present := o["revision"]; present && !schema1764(x) { return false }
-if x, present := o["wait_result"]; present && !schema1765(x) { return false }
-if x, present := o["waited_ms"]; present && !schema1751(x) { return false }
-if x, present := o["live"]; present && !schema1766(x) { return false }
-if x, present := o["terminal"]; present && !schema1786(x) { return false }
-if x, present := o["unavailable_reason"]; present && !schema1791(x) { return false }
-if x, present := o["limitations"]; present && !schema1792(x) { return false }
-if x, present := o["failure_class"]; present && !schema1783(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1784(x) { return false }
+if x, present := o["schema_id"]; present && !schema1753(x) { return false }
+if x, present := o["operation_status"]; present && !schema1754(x) { return false }
+if x, present := o["operation_exit_code"]; present && !schema1755(x) { return false }
+if x, present := o["run"]; present && !schema1756(x) { return false }
+if x, present := o["selected_target"]; present && !schema1760(x) { return false }
+if x, present := o["observation"]; present && !schema1767(x) { return false }
+if x, present := o["revision"]; present && !schema1768(x) { return false }
+if x, present := o["wait_result"]; present && !schema1769(x) { return false }
+if x, present := o["waited_ms"]; present && !schema1755(x) { return false }
+if x, present := o["live"]; present && !schema1770(x) { return false }
+if x, present := o["terminal"]; present && !schema1790(x) { return false }
+if x, present := o["unavailable_reason"]; present && !schema1795(x) { return false }
+if x, present := o["limitations"]; present && !schema1796(x) { return false }
+if x, present := o["failure_class"]; present && !schema1787(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1788(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17350,33 +17403,33 @@ return false
 }
 }
 }
-if !(schema1794(v)) { return false }
+if !(schema1798(v)) { return false }
 return true
 }
 
-func schema1749(v any) bool {
+func schema1753(v any) bool {
 if !schemaEqual(v, "cartulary.harness_run_observation.v3") { return false }
 return true
 }
 
-func schema1750(v any) bool {
+func schema1754(v any) bool {
 if !(schemaEqual(v, "ok") || schemaEqual(v, "error")) { return false }
 return true
 }
 
-func schema1751(v any) bool {
+func schema1755(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema1752(v any) bool {
-if !(schema1753(v) || schema1758(v)) { return false }
+func schema1756(v any) bool {
+if !(schema1757(v) || schema1762(v)) { return false }
 return true
 }
 
-func schema1753(v any) bool {
+func schema1757(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17386,12 +17439,12 @@ if _, present := o["public_target"]; !present { return false }
 if _, present := o["command_id"]; !present { return false }
 if _, present := o["source_digest"]; !present { return false }
 if _, present := o["graph_digest"]; !present { return false }
-if x, present := o["result_root"]; present && !schema1754(x) { return false }
-if x, present := o["run_id"]; present && !schema1755(x) { return false }
-if x, present := o["public_target"]; present && !schema1756(x) { return false }
-if x, present := o["command_id"]; present && !schema1759(x) { return false }
-if x, present := o["source_digest"]; present && !schema1761(x) { return false }
-if x, present := o["graph_digest"]; present && !schema1761(x) { return false }
+if x, present := o["result_root"]; present && !schema1758(x) { return false }
+if x, present := o["run_id"]; present && !schema1759(x) { return false }
+if x, present := o["public_target"]; present && !schema1760(x) { return false }
+if x, present := o["command_id"]; present && !schema1763(x) { return false }
+if x, present := o["source_digest"]; present && !schema1765(x) { return false }
+if x, present := o["graph_digest"]; present && !schema1765(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17404,7 +17457,7 @@ return false
 return true
 }
 
-func schema1754(v any) bool {
+func schema1758(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -17413,7 +17466,7 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema1755(v any) bool {
+func schema1759(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,128,0x3ff000000000000,0x7fffffe07fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
@@ -17421,12 +17474,12 @@ if !schemaToken(s,"",1,128,0x3ff000000000000,0x7fffffe07fffffe,0x3ff600000000000
 return true
 }
 
-func schema1756(v any) bool {
-if !(schema1757(v) || schema1758(v)) { return false }
+func schema1760(v any) bool {
+if !(schema1761(v) || schema1762(v)) { return false }
 return true
 }
 
-func schema1757(v any) bool {
+func schema1761(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 255 { return false }
@@ -17435,17 +17488,17 @@ if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,
 return true
 }
 
-func schema1758(v any) bool {
+func schema1762(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema1759(v any) bool {
-if !(schema1760(v) || schema1758(v)) { return false }
+func schema1763(v any) bool {
+if !(schema1764(v) || schema1762(v)) { return false }
 return true
 }
 
-func schema1760(v any) bool {
+func schema1764(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^cartulary\\.harness\\.command\\.[a-z][a-z0-9_]*\\.v[1-9][0-9]*$", s) { return false }
@@ -17453,12 +17506,12 @@ if !schemaPattern("^cartulary\\.harness\\.command\\.[a-z][a-z0-9_]*\\.v[1-9][0-9
 return true
 }
 
-func schema1761(v any) bool {
-if !(schema1762(v) || schema1758(v)) { return false }
+func schema1765(v any) bool {
+if !(schema1766(v) || schema1762(v)) { return false }
 return true
 }
 
-func schema1762(v any) bool {
+func schema1766(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -17466,27 +17519,27 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema1763(v any) bool {
+func schema1767(v any) bool {
 if !(schemaEqual(v, "not_published") || schemaEqual(v, "live") || schemaEqual(v, "unavailable") || schemaEqual(v, "unsupported_live") || schemaEqual(v, "terminal_summary") || schemaEqual(v, "invalid")) { return false }
 return true
 }
 
-func schema1764(v any) bool {
-if !(schema1751(v) || schema1758(v)) { return false }
+func schema1768(v any) bool {
+if !(schema1755(v) || schema1762(v)) { return false }
 return true
 }
 
-func schema1765(v any) bool {
+func schema1769(v any) bool {
 if !(schemaEqual(v, "immediate") || schemaEqual(v, "changed") || schemaEqual(v, "wait_expired") || schemaEqual(v, "terminal") || schemaEqual(v, "unavailable")) { return false }
 return true
 }
 
-func schema1766(v any) bool {
-if !(schema1767(v) || schema1758(v)) { return false }
+func schema1770(v any) bool {
+if !(schema1771(v) || schema1762(v)) { return false }
 return true
 }
 
-func schema1767(v any) bool {
+func schema1771(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17503,20 +17556,20 @@ if _, present := o["failures_observed"]; !present { return false }
 if _, present := o["running_omitted"]; !present { return false }
 if _, present := o["waiting_omitted"]; !present { return false }
 if _, present := o["failures_omitted"]; !present { return false }
-if x, present := o["sampled_at"]; present && !schema1768(x) { return false }
-if x, present := o["sampled_elapsed_ms"]; present && !schema1751(x) { return false }
-if x, present := o["last_transition_seq"]; present && !schema1751(x) { return false }
-if x, present := o["publication_mode"]; present && !schema1769(x) { return false }
-if x, present := o["phase"]; present && !schema1770(x) { return false }
-if x, present := o["unit_counts"]; present && !schema1771(x) { return false }
-if x, present := o["cache_counts"]; present && !schema1772(x) { return false }
-if x, present := o["running"]; present && !schema1773(x) { return false }
-if x, present := o["waiting"]; present && !schema1777(x) { return false }
-if x, present := o["failures_observed"]; present && !schema1781(x) { return false }
-if x, present := o["running_omitted"]; present && !schema1751(x) { return false }
-if x, present := o["waiting_omitted"]; present && !schema1751(x) { return false }
-if x, present := o["failures_omitted"]; present && !schema1751(x) { return false }
-if x, present := o["resources"]; present && !schema1785(x) { return false }
+if x, present := o["sampled_at"]; present && !schema1772(x) { return false }
+if x, present := o["sampled_elapsed_ms"]; present && !schema1755(x) { return false }
+if x, present := o["last_transition_seq"]; present && !schema1755(x) { return false }
+if x, present := o["publication_mode"]; present && !schema1773(x) { return false }
+if x, present := o["phase"]; present && !schema1774(x) { return false }
+if x, present := o["unit_counts"]; present && !schema1775(x) { return false }
+if x, present := o["cache_counts"]; present && !schema1776(x) { return false }
+if x, present := o["running"]; present && !schema1777(x) { return false }
+if x, present := o["waiting"]; present && !schema1781(x) { return false }
+if x, present := o["failures_observed"]; present && !schema1785(x) { return false }
+if x, present := o["running_omitted"]; present && !schema1755(x) { return false }
+if x, present := o["waiting_omitted"]; present && !schema1755(x) { return false }
+if x, present := o["failures_omitted"]; present && !schema1755(x) { return false }
+if x, present := o["resources"]; present && !schema1789(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17529,7 +17582,7 @@ return false
 return true
 }
 
-func schema1768(v any) bool {
+func schema1772(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", s) { return false }
@@ -17537,17 +17590,17 @@ if !schemaPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", s) { 
 return true
 }
 
-func schema1769(v any) bool {
+func schema1773(v any) bool {
 if !(schemaEqual(v, "active") || schemaEqual(v, "paused_measurement")) { return false }
 return true
 }
 
-func schema1770(v any) bool {
+func schema1774(v any) bool {
 if !(schemaEqual(v, "executing") || schemaEqual(v, "draining") || schemaEqual(v, "finalizing")) { return false }
 return true
 }
 
-func schema1771(v any) bool {
+func schema1775(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17558,13 +17611,13 @@ if _, present := o["passed"]; !present { return false }
 if _, present := o["failed"]; !present { return false }
 if _, present := o["skipped"]; !present { return false }
 if _, present := o["cancelled"]; !present { return false }
-if x, present := o["total"]; present && !schema1751(x) { return false }
-if x, present := o["pending"]; present && !schema1751(x) { return false }
-if x, present := o["running"]; present && !schema1751(x) { return false }
-if x, present := o["passed"]; present && !schema1751(x) { return false }
-if x, present := o["failed"]; present && !schema1751(x) { return false }
-if x, present := o["skipped"]; present && !schema1751(x) { return false }
-if x, present := o["cancelled"]; present && !schema1751(x) { return false }
+if x, present := o["total"]; present && !schema1755(x) { return false }
+if x, present := o["pending"]; present && !schema1755(x) { return false }
+if x, present := o["running"]; present && !schema1755(x) { return false }
+if x, present := o["passed"]; present && !schema1755(x) { return false }
+if x, present := o["failed"]; present && !schema1755(x) { return false }
+if x, present := o["skipped"]; present && !schema1755(x) { return false }
+if x, present := o["cancelled"]; present && !schema1755(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17577,7 +17630,7 @@ return false
 return true
 }
 
-func schema1772(v any) bool {
+func schema1776(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17585,10 +17638,10 @@ if _, present := o["not_observed"]; !present { return false }
 if _, present := o["hit"]; !present { return false }
 if _, present := o["miss"]; !present { return false }
 if _, present := o["bypass"]; !present { return false }
-if x, present := o["not_observed"]; present && !schema1751(x) { return false }
-if x, present := o["hit"]; present && !schema1751(x) { return false }
-if x, present := o["miss"]; present && !schema1751(x) { return false }
-if x, present := o["bypass"]; present && !schema1751(x) { return false }
+if x, present := o["not_observed"]; present && !schema1755(x) { return false }
+if x, present := o["hit"]; present && !schema1755(x) { return false }
+if x, present := o["miss"]; present && !schema1755(x) { return false }
+if x, present := o["bypass"]; present && !schema1755(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17598,52 +17651,6 @@ return false
 }
 }
 }
-return true
-}
-
-func schema1773(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 16 { return false }
-for i := 0; i < len(a); i++ { if !schema1774(a[i]) { return false } }
-}
-return true
-}
-
-func schema1774(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["unit_id"]; !present { return false }
-if _, present := o["activity"]; !present { return false }
-if _, present := o["elapsed_ms"]; !present { return false }
-if x, present := o["unit_id"]; present && !schema1775(x) { return false }
-if x, present := o["activity"]; present && !schema1776(x) { return false }
-if x, present := o["elapsed_ms"]; present && !schema1764(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "unit_id","activity","elapsed_ms":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema1775(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if schemaLength(s) < 1 { return false }
-if schemaLength(s) > 255 { return false }
-}
-return true
-}
-
-func schema1776(v any) bool {
-if !(schemaEqual(v, "pending") || schemaEqual(v, "waiting") || schemaEqual(v, "admitted") || schemaEqual(v, "preparing") || schemaEqual(v, "executing") || schemaEqual(v, "finalizing") || schemaEqual(v, "terminal")) { return false }
 return true
 }
 
@@ -17663,22 +17670,14 @@ if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["unit_id"]; !present { return false }
 if _, present := o["activity"]; !present { return false }
-if _, present := o["wait_reason"]; !present { return false }
-if _, present := o["blocking_resources"]; !present { return false }
-if _, present := o["blocking_unit_ids"]; !present { return false }
-if _, present := o["blocking_resources_omitted"]; !present { return false }
-if _, present := o["blocking_unit_ids_omitted"]; !present { return false }
-if x, present := o["unit_id"]; present && !schema1775(x) { return false }
-if x, present := o["activity"]; present && !schema1776(x) { return false }
-if x, present := o["wait_reason"]; present && !schema1779(x) { return false }
-if x, present := o["blocking_resources"]; present && !schema1780(x) { return false }
-if x, present := o["blocking_unit_ids"]; present && !schema1780(x) { return false }
-if x, present := o["blocking_resources_omitted"]; present && !schema1751(x) { return false }
-if x, present := o["blocking_unit_ids_omitted"]; present && !schema1751(x) { return false }
+if _, present := o["elapsed_ms"]; !present { return false }
+if x, present := o["unit_id"]; present && !schema1779(x) { return false }
+if x, present := o["activity"]; present && !schema1780(x) { return false }
+if x, present := o["elapsed_ms"]; present && !schema1768(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
-case "unit_id","activity","wait_reason","blocking_resources","blocking_unit_ids","blocking_resources_omitted","blocking_unit_ids_omitted":
+case "unit_id","activity","elapsed_ms":
 default:
 return false
 }
@@ -17688,18 +17687,16 @@ return true
 }
 
 func schema1779(v any) bool {
-if !(schemaEqual(v, nil) || schemaEqual(v, "dependencies") || schemaEqual(v, "resources") || schemaEqual(v, "rank") || schemaEqual(v, "exclusive_barrier") || schemaEqual(v, "host_admission") || schemaEqual(v, "fixture_acquisition") || schemaEqual(v, "scheduler_stop")) { return false }
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if schemaLength(s) < 1 { return false }
+if schemaLength(s) > 255 { return false }
+}
 return true
 }
 
 func schema1780(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 8 { return false }
-if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1775(a[i]) { return false } }
-}
+if !(schemaEqual(v, "pending") || schemaEqual(v, "waiting") || schemaEqual(v, "admitted") || schemaEqual(v, "preparing") || schemaEqual(v, "executing") || schemaEqual(v, "finalizing") || schemaEqual(v, "terminal")) { return false }
 return true
 }
 
@@ -17718,11 +17715,67 @@ if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["unit_id"]; !present { return false }
+if _, present := o["activity"]; !present { return false }
+if _, present := o["wait_reason"]; !present { return false }
+if _, present := o["blocking_resources"]; !present { return false }
+if _, present := o["blocking_unit_ids"]; !present { return false }
+if _, present := o["blocking_resources_omitted"]; !present { return false }
+if _, present := o["blocking_unit_ids_omitted"]; !present { return false }
+if x, present := o["unit_id"]; present && !schema1779(x) { return false }
+if x, present := o["activity"]; present && !schema1780(x) { return false }
+if x, present := o["wait_reason"]; present && !schema1783(x) { return false }
+if x, present := o["blocking_resources"]; present && !schema1784(x) { return false }
+if x, present := o["blocking_unit_ids"]; present && !schema1784(x) { return false }
+if x, present := o["blocking_resources_omitted"]; present && !schema1755(x) { return false }
+if x, present := o["blocking_unit_ids_omitted"]; present && !schema1755(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "unit_id","activity","wait_reason","blocking_resources","blocking_unit_ids","blocking_resources_omitted","blocking_unit_ids_omitted":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema1783(v any) bool {
+if !(schemaEqual(v, nil) || schemaEqual(v, "dependencies") || schemaEqual(v, "resources") || schemaEqual(v, "rank") || schemaEqual(v, "exclusive_barrier") || schemaEqual(v, "host_admission") || schemaEqual(v, "fixture_acquisition") || schemaEqual(v, "scheduler_stop")) { return false }
+return true
+}
+
+func schema1784(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 8 { return false }
+if !schemaUnique(a) { return false }
+for i := 0; i < len(a); i++ { if !schema1779(a[i]) { return false } }
+}
+return true
+}
+
+func schema1785(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 16 { return false }
+for i := 0; i < len(a); i++ { if !schema1786(a[i]) { return false } }
+}
+return true
+}
+
+func schema1786(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["unit_id"]; !present { return false }
 if _, present := o["failure_class"]; !present { return false }
 if _, present := o["failure_reason"]; !present { return false }
-if x, present := o["unit_id"]; present && !schema1775(x) { return false }
-if x, present := o["failure_class"]; present && !schema1783(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1784(x) { return false }
+if x, present := o["unit_id"]; present && !schema1779(x) { return false }
+if x, present := o["failure_class"]; present && !schema1787(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1788(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17735,27 +17788,27 @@ return false
 return true
 }
 
-func schema1783(v any) bool {
+func schema1787(v any) bool {
 if !(schemaEqual(v, nil) || schemaEqual(v, "product") || schemaEqual(v, "security") || schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
-func schema1784(v any) bool {
+func schema1788(v any) bool {
 if !(schemaEqual(v, nil) || schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "fixture_error") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "test_assertion_failure") || schemaEqual(v, "contract_violation") || schemaEqual(v, "server_fatal") || schemaEqual(v, "security_finding") || schemaEqual(v, "child_target_failure") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "scheduler_accounting_error") || schemaEqual(v, "test_accounting_unmapped") || schemaEqual(v, "artifact_error") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "duration_baseline_drift") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cancelled_or_interrupted") || schemaEqual(v, "unknown_failure")) { return false }
 return true
 }
 
-func schema1785(v any) bool {
+func schema1789(v any) bool {
 if !schema658(v) { return false }
 return true
 }
 
-func schema1786(v any) bool {
-if !(schema1787(v) || schema1758(v)) { return false }
+func schema1790(v any) bool {
+if !(schema1791(v) || schema1762(v)) { return false }
 return true
 }
 
-func schema1787(v any) bool {
+func schema1791(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17765,12 +17818,12 @@ if _, present := o["failure_class"]; !present { return false }
 if _, present := o["failure_reason"]; !present { return false }
 if _, present := o["normalized_exit_code"]; !present { return false }
 if _, present := o["evidence_audit"]; !present { return false }
-if x, present := o["reported_status"]; present && !schema1788(x) { return false }
-if x, present := o["summary_ref"]; present && !schema1789(x) { return false }
-if x, present := o["failure_class"]; present && !schema1783(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1784(x) { return false }
-if x, present := o["normalized_exit_code"]; present && !schema1764(x) { return false }
-if x, present := o["evidence_audit"]; present && !schema1790(x) { return false }
+if x, present := o["reported_status"]; present && !schema1792(x) { return false }
+if x, present := o["summary_ref"]; present && !schema1793(x) { return false }
+if x, present := o["failure_class"]; present && !schema1787(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1788(x) { return false }
+if x, present := o["normalized_exit_code"]; present && !schema1768(x) { return false }
+if x, present := o["evidence_audit"]; present && !schema1794(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17783,12 +17836,12 @@ return false
 return true
 }
 
-func schema1788(v any) bool {
+func schema1792(v any) bool {
 if !(schemaEqual(v, "pass") || schemaEqual(v, "fail") || schemaEqual(v, "cancelled") || schemaEqual(v, "skipped")) { return false }
 return true
 }
 
-func schema1789(v any) bool {
+func schema1793(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -17797,97 +17850,97 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema1790(v any) bool {
+func schema1794(v any) bool {
 if !schemaEqual(v, "not_run") { return false }
 return true
 }
 
-func schema1791(v any) bool {
+func schema1795(v any) bool {
 if !(schemaEqual(v, nil) || schemaEqual(v, "snapshot_too_large")) { return false }
 return true
 }
 
-func schema1792(v any) bool {
+func schema1796(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1793(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1797(a[i]) { return false } }
 }
-return true
-}
-
-func schema1793(v any) bool {
-if !(schemaEqual(v, "process_not_observed") || schemaEqual(v, "live_unavailable") || schemaEqual(v, "measurement_pause") || schemaEqual(v, "lists_truncated") || schemaEqual(v, "current_source_not_audited") || schemaEqual(v, "outer_exit_not_observed")) { return false }
-return true
-}
-
-func schema1794(v any) bool {
-if schema1795(v) {
-if !schema1797(v) { return false }
-} else {
-if !schema1799(v) { return false }
-}
-return true
-}
-
-func schema1795(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["operation_status"]; present && !schema1796(x) { return false }
-}
-return true
-}
-
-func schema1796(v any) bool {
-if !schemaEqual(v, "ok") { return false }
 return true
 }
 
 func schema1797(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["operation_exit_code"]; present && !schema1798(x) { return false }
-if x, present := o["failure_class"]; present && !schema1758(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1758(x) { return false }
-}
+if !(schemaEqual(v, "process_not_observed") || schemaEqual(v, "live_unavailable") || schemaEqual(v, "measurement_pause") || schemaEqual(v, "lists_truncated") || schemaEqual(v, "current_source_not_audited") || schemaEqual(v, "outer_exit_not_observed")) { return false }
 return true
 }
 
 func schema1798(v any) bool {
-if !schemaEqual(v, float64(0)) { return false }
+if schema1799(v) {
+if !schema1801(v) { return false }
+} else {
+if !schema1803(v) { return false }
+}
 return true
 }
 
 func schema1799(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["operation_exit_code"]; present && !schema1800(x) { return false }
-if x, present := o["observation"]; present && !schema1801(x) { return false }
-if x, present := o["live"]; present && !schema1758(x) { return false }
-if x, present := o["terminal"]; present && !schema1758(x) { return false }
-if x, present := o["failure_class"]; present && !schema1802(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1802(x) { return false }
+if x, present := o["operation_status"]; present && !schema1800(x) { return false }
 }
 return true
 }
 
 func schema1800(v any) bool {
-if n, ok := v.(float64); ok && n < 1 { return false }
+if !schemaEqual(v, "ok") { return false }
 return true
 }
 
 func schema1801(v any) bool {
-if !schemaEqual(v, "invalid") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["operation_exit_code"]; present && !schema1802(x) { return false }
+if x, present := o["failure_class"]; present && !schema1762(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1762(x) { return false }
+}
 return true
 }
 
 func schema1802(v any) bool {
-if !(schemaType(v, "string")) { return false }
+if !schemaEqual(v, float64(0)) { return false }
 return true
 }
 
 func schema1803(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["operation_exit_code"]; present && !schema1804(x) { return false }
+if x, present := o["observation"]; present && !schema1805(x) { return false }
+if x, present := o["live"]; present && !schema1762(x) { return false }
+if x, present := o["terminal"]; present && !schema1762(x) { return false }
+if x, present := o["failure_class"]; present && !schema1806(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1806(x) { return false }
+}
+return true
+}
+
+func schema1804(v any) bool {
+if n, ok := v.(float64); ok && n < 1 { return false }
+return true
+}
+
+func schema1805(v any) bool {
+if !schemaEqual(v, "invalid") { return false }
+return true
+}
+
+func schema1806(v any) bool {
+if !(schemaType(v, "string")) { return false }
+return true
+}
+
+func schema1807(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17905,22 +17958,22 @@ if _, present := o["timing_accounting"]; !present { return false }
 if _, present := o["resource_pressure"]; !present { return false }
 if _, present := o["cache"]; !present { return false }
 if _, present := o["artifact_refs"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1804(x) { return false }
-if x, present := o["run_id"]; present && !schema1805(x) { return false }
-if x, present := o["target"]; present && !schema1806(x) { return false }
-if x, present := o["status"]; present && !schema1807(x) { return false }
-if x, present := o["failure_class"]; present && !schema1808(x) { return false }
-if x, present := o["failure_reason"]; present && !schema1808(x) { return false }
-if x, present := o["unit_counts"]; present && !schema1809(x) { return false }
-if x, present := o["wall_duration_ms"]; present && !schema1811(x) { return false }
-if x, present := o["critical_path"]; present && !schema1812(x) { return false }
-if x, present := o["actual_dependency_critical_path_ms"]; present && !schema1811(x) { return false }
-if x, present := o["timing_accounting"]; present && !schema1814(x) { return false }
-if x, present := o["resource_pressure"]; present && !schema1816(x) { return false }
-if x, present := o["cache"]; present && !schema1816(x) { return false }
-if x, present := o["contract_evidence"]; present && !schema1817(x) { return false }
-if x, present := o["service_startups"]; present && !schema1856(x) { return false }
-if x, present := o["artifact_refs"]; present && !schema1865(x) { return false }
+if x, present := o["schema_id"]; present && !schema1808(x) { return false }
+if x, present := o["run_id"]; present && !schema1809(x) { return false }
+if x, present := o["target"]; present && !schema1810(x) { return false }
+if x, present := o["status"]; present && !schema1811(x) { return false }
+if x, present := o["failure_class"]; present && !schema1812(x) { return false }
+if x, present := o["failure_reason"]; present && !schema1812(x) { return false }
+if x, present := o["unit_counts"]; present && !schema1813(x) { return false }
+if x, present := o["wall_duration_ms"]; present && !schema1815(x) { return false }
+if x, present := o["critical_path"]; present && !schema1816(x) { return false }
+if x, present := o["actual_dependency_critical_path_ms"]; present && !schema1815(x) { return false }
+if x, present := o["timing_accounting"]; present && !schema1818(x) { return false }
+if x, present := o["resource_pressure"]; present && !schema1820(x) { return false }
+if x, present := o["cache"]; present && !schema1820(x) { return false }
+if x, present := o["contract_evidence"]; present && !schema1821(x) { return false }
+if x, present := o["service_startups"]; present && !schema1860(x) { return false }
+if x, present := o["artifact_refs"]; present && !schema1869(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17933,12 +17986,12 @@ return false
 return true
 }
 
-func schema1804(v any) bool {
+func schema1808(v any) bool {
 if !schemaEqual(v, "cartulary.harness_run_summary.v1") { return false }
 return true
 }
 
-func schema1805(v any) bool {
+func schema1809(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -17947,7 +18000,7 @@ if schemaLength(s) > 128 { return false }
 return true
 }
 
-func schema1806(v any) bool {
+func schema1810(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
@@ -17955,12 +18008,12 @@ if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,
 return true
 }
 
-func schema1807(v any) bool {
+func schema1811(v any) bool {
 if !(schemaEqual(v, "pass") || schemaEqual(v, "fail") || schemaEqual(v, "cancelled")) { return false }
 return true
 }
 
-func schema1808(v any) bool {
+func schema1812(v any) bool {
 if !(schemaType(v, "string") || schemaType(v, "null")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
@@ -17968,12 +18021,12 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000
 return true
 }
 
-func schema1809(v any) bool {
-if !schema1810(v) { return false }
+func schema1813(v any) bool {
+if !schema1814(v) { return false }
 return true
 }
 
-func schema1810(v any) bool {
+func schema1814(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -17982,11 +18035,11 @@ if _, present := o["passed"]; !present { return false }
 if _, present := o["failed"]; !present { return false }
 if _, present := o["skipped"]; !present { return false }
 if _, present := o["cancelled"]; !present { return false }
-if x, present := o["total"]; present && !schema1811(x) { return false }
-if x, present := o["passed"]; present && !schema1811(x) { return false }
-if x, present := o["failed"]; present && !schema1811(x) { return false }
-if x, present := o["skipped"]; present && !schema1811(x) { return false }
-if x, present := o["cancelled"]; present && !schema1811(x) { return false }
+if x, present := o["total"]; present && !schema1815(x) { return false }
+if x, present := o["passed"]; present && !schema1815(x) { return false }
+if x, present := o["failed"]; present && !schema1815(x) { return false }
+if x, present := o["skipped"]; present && !schema1815(x) { return false }
+if x, present := o["cancelled"]; present && !schema1815(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -17999,23 +18052,23 @@ return false
 return true
 }
 
-func schema1811(v any) bool {
+func schema1815(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema1812(v any) bool {
+func schema1816(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1813(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1817(a[i]) { return false } }
 }
 return true
 }
 
-func schema1813(v any) bool {
+func schema1817(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -18024,12 +18077,12 @@ if schemaLength(s) > 255 { return false }
 return true
 }
 
-func schema1814(v any) bool {
-if !schema1815(v) { return false }
+func schema1818(v any) bool {
+if !schema1819(v) { return false }
 return true
 }
 
-func schema1815(v any) bool {
+func schema1819(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -18041,14 +18094,14 @@ if _, present := o["wrapper_ms"]; !present { return false }
 if _, present := o["unattributed_ms"]; !present { return false }
 if _, present := o["resource_blocking_ms"]; !present { return false }
 if _, present := o["process_count"]; !present { return false }
-if x, present := o["setup_ms"]; present && !schema1811(x) { return false }
-if x, present := o["fixture_ms"]; present && !schema1811(x) { return false }
-if x, present := o["execution_ms"]; present && !schema1811(x) { return false }
-if x, present := o["collation_ms"]; present && !schema1811(x) { return false }
-if x, present := o["wrapper_ms"]; present && !schema1811(x) { return false }
-if x, present := o["unattributed_ms"]; present && !schema1811(x) { return false }
-if x, present := o["resource_blocking_ms"]; present && !schema1811(x) { return false }
-if x, present := o["process_count"]; present && !schema1811(x) { return false }
+if x, present := o["setup_ms"]; present && !schema1815(x) { return false }
+if x, present := o["fixture_ms"]; present && !schema1815(x) { return false }
+if x, present := o["execution_ms"]; present && !schema1815(x) { return false }
+if x, present := o["collation_ms"]; present && !schema1815(x) { return false }
+if x, present := o["wrapper_ms"]; present && !schema1815(x) { return false }
+if x, present := o["unattributed_ms"]; present && !schema1815(x) { return false }
+if x, present := o["resource_blocking_ms"]; present && !schema1815(x) { return false }
+if x, present := o["process_count"]; present && !schema1815(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18061,17 +18114,17 @@ return false
 return true
 }
 
-func schema1816(v any) bool {
+func schema1820(v any) bool {
 if !(schemaType(v, "object")) { return false }
 return true
 }
 
-func schema1817(v any) bool {
-if !schema1818(v) { return false }
+func schema1821(v any) bool {
+if !schema1822(v) { return false }
 return true
 }
 
-func schema1818(v any) bool {
+func schema1822(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -18080,12 +18133,12 @@ if _, present := o["record_counts"]; !present { return false }
 if _, present := o["malformed_record_count"]; !present { return false }
 if _, present := o["violations"]; !present { return false }
 if _, present := o["omitted_violation_count"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1819(x) { return false }
-if x, present := o["record_counts"]; present && !schema1820(x) { return false }
-if x, present := o["malformed_record_count"]; present && !schema1811(x) { return false }
-if x, present := o["violations"]; present && !schema1821(x) { return false }
-if x, present := o["omitted_violation_count"]; present && !schema1811(x) { return false }
-if x, present := o["error_code_coverage"]; present && !schema1853(x) { return false }
+if x, present := o["schema_id"]; present && !schema1823(x) { return false }
+if x, present := o["record_counts"]; present && !schema1824(x) { return false }
+if x, present := o["malformed_record_count"]; present && !schema1815(x) { return false }
+if x, present := o["violations"]; present && !schema1825(x) { return false }
+if x, present := o["omitted_violation_count"]; present && !schema1815(x) { return false }
+if x, present := o["error_code_coverage"]; present && !schema1857(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18098,22 +18151,22 @@ return false
 return true
 }
 
-func schema1819(v any) bool {
+func schema1823(v any) bool {
 if !schemaEqual(v, "cartulary.harness_contract_evidence.v1") { return false }
 return true
 }
 
-func schema1820(v any) bool {
+func schema1824(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["undeclared_error_code"]; !present { return false }
 if _, present := o["security_mismatch"]; !present { return false }
 if _, present := o["error_emission"]; !present { return false }
-if x, present := o["undeclared_error_code"]; present && !schema1811(x) { return false }
-if x, present := o["security_mismatch"]; present && !schema1811(x) { return false }
-if x, present := o["server_fatal"]; present && !schema1811(x) { return false }
-if x, present := o["error_emission"]; present && !schema1811(x) { return false }
+if x, present := o["undeclared_error_code"]; present && !schema1815(x) { return false }
+if x, present := o["security_mismatch"]; present && !schema1815(x) { return false }
+if x, present := o["server_fatal"]; present && !schema1815(x) { return false }
+if x, present := o["error_emission"]; present && !schema1815(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18126,36 +18179,36 @@ return false
 return true
 }
 
-func schema1821(v any) bool {
+func schema1825(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 32 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1822(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1826(a[i]) { return false } }
 }
 return true
 }
 
-func schema1822(v any) bool {
-if !schema1823(v) { return false }
+func schema1826(v any) bool {
+if !schema1827(v) { return false }
 return true
 }
 
-func schema1823(v any) bool {
+func schema1827(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["kind"]; !present { return false }
 if _, present := o["occurrences"]; !present { return false }
-if x, present := o["kind"]; present && !schema1824(x) { return false }
-if x, present := o["operation_id"]; present && !schema1825(x) { return false }
-if x, present := o["status"]; present && !schema1826(x) { return false }
-if x, present := o["code"]; present && !schema1827(x) { return false }
-if x, present := o["security"]; present && !schema1828(x) { return false }
-if x, present := o["reason_code"]; present && !schema1827(x) { return false }
-if x, present := o["process_kind"]; present && !schema1830(x) { return false }
-if x, present := o["occurrences"]; present && !schema1831(x) { return false }
+if x, present := o["kind"]; present && !schema1828(x) { return false }
+if x, present := o["operation_id"]; present && !schema1829(x) { return false }
+if x, present := o["status"]; present && !schema1830(x) { return false }
+if x, present := o["code"]; present && !schema1831(x) { return false }
+if x, present := o["security"]; present && !schema1832(x) { return false }
+if x, present := o["reason_code"]; present && !schema1831(x) { return false }
+if x, present := o["process_kind"]; present && !schema1834(x) { return false }
+if x, present := o["occurrences"]; present && !schema1835(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18165,16 +18218,16 @@ return false
 }
 }
 }
-if !(schema1832(v) && schema1845(v) && schema1849(v)) { return false }
+if !(schema1836(v) && schema1849(v) && schema1853(v)) { return false }
 return true
 }
 
-func schema1824(v any) bool {
+func schema1828(v any) bool {
 if !(schemaEqual(v, "undeclared_error_code") || schemaEqual(v, "security_mismatch") || schemaEqual(v, "server_fatal")) { return false }
 return true
 }
 
-func schema1825(v any) bool {
+func schema1829(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -18184,14 +18237,14 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe07fffffe,0x3ff600000000000,0x7fffffe87fff
 return true
 }
 
-func schema1826(v any) bool {
+func schema1830(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 100 { return false }
 if n, ok := v.(float64); ok && n > 599 { return false }
 return true
 }
 
-func schema1827(v any) bool {
+func schema1831(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -18201,14 +18254,14 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000
 return true
 }
 
-func schema1828(v any) bool {
+func schema1832(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["declared"]; !present { return false }
 if _, present := o["observed"]; !present { return false }
-if x, present := o["declared"]; present && !schema1829(x) { return false }
-if x, present := o["observed"]; present && !schema1829(x) { return false }
+if x, present := o["declared"]; present && !schema1833(x) { return false }
+if x, present := o["observed"]; present && !schema1833(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18221,88 +18274,56 @@ return false
 return true
 }
 
-func schema1829(v any) bool {
+func schema1833(v any) bool {
 if !(schemaEqual(v, "public") || schemaEqual(v, "session") || schemaEqual(v, "session_csrf") || schemaEqual(v, "credential_bootstrap")) { return false }
 return true
 }
 
-func schema1830(v any) bool {
+func schema1834(v any) bool {
 if !(schemaEqual(v, "in_process") || schemaEqual(v, "server_harness")) { return false }
 return true
 }
 
-func schema1831(v any) bool {
+func schema1835(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema1832(v any) bool {
-if schema1833(v) {
-if !schema1835(v) { return false }
-} else {
-if !schema1841(v) { return false }
-}
-return true
-}
-
-func schema1833(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["kind"]; present && !schema1834(x) { return false }
-}
-return true
-}
-
-func schema1834(v any) bool {
-if !schemaEqual(v, "server_fatal") { return false }
-return true
-}
-
-func schema1835(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["reason_code"]; !present { return false }
-if _, present := o["process_kind"]; !present { return false }
-}
-if schema1836(v) { return false }
-return true
-}
-
 func schema1836(v any) bool {
-if !(schema1837(v) || schema1838(v) || schema1839(v) || schema1840(v)) { return false }
+if schema1837(v) {
+if !schema1839(v) { return false }
+} else {
+if !schema1845(v) { return false }
+}
 return true
 }
 
 func schema1837(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["operation_id"]; !present { return false }
+if x, present := o["kind"]; present && !schema1838(x) { return false }
 }
 return true
 }
 
 func schema1838(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["status"]; !present { return false }
-}
+if !schemaEqual(v, "server_fatal") { return false }
 return true
 }
 
 func schema1839(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["code"]; !present { return false }
+if _, present := o["reason_code"]; !present { return false }
+if _, present := o["process_kind"]; !present { return false }
 }
+if schema1840(v) { return false }
 return true
 }
 
 func schema1840(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["security"]; !present { return false }
-}
+if !(schema1841(v) || schema1842(v) || schema1843(v) || schema1844(v)) { return false }
 return true
 }
 
@@ -18310,21 +18331,22 @@ func schema1841(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["operation_id"]; !present { return false }
-if _, present := o["status"]; !present { return false }
 }
-if schema1842(v) { return false }
 return true
 }
 
 func schema1842(v any) bool {
-if !(schema1843(v) || schema1844(v)) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["status"]; !present { return false }
+}
 return true
 }
 
 func schema1843(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["reason_code"]; !present { return false }
+if _, present := o["code"]; !present { return false }
 }
 return true
 }
@@ -18332,38 +18354,39 @@ return true
 func schema1844(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["process_kind"]; !present { return false }
+if _, present := o["security"]; !present { return false }
 }
 return true
 }
 
 func schema1845(v any) bool {
-if schema1846(v) {
-if !schema1848(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["operation_id"]; !present { return false }
+if _, present := o["status"]; !present { return false }
 }
+if schema1846(v) { return false }
 return true
 }
 
 func schema1846(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["kind"]; present && !schema1847(x) { return false }
-}
+if !(schema1847(v) || schema1848(v)) { return false }
 return true
 }
 
 func schema1847(v any) bool {
-if !schemaEqual(v, "security_mismatch") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["reason_code"]; !present { return false }
+}
 return true
 }
 
 func schema1848(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["security"]; !present { return false }
+if _, present := o["process_kind"]; !present { return false }
 }
-if schema1839(v) { return false }
 return true
 }
 
@@ -18384,25 +18407,55 @@ return true
 }
 
 func schema1851(v any) bool {
-if !schemaEqual(v, "undeclared_error_code") { return false }
+if !schemaEqual(v, "security_mismatch") { return false }
 return true
 }
 
 func schema1852(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["code"]; !present { return false }
+if _, present := o["security"]; !present { return false }
 }
-if schema1840(v) { return false }
+if schema1843(v) { return false }
 return true
 }
 
 func schema1853(v any) bool {
-if !schema1854(v) { return false }
+if schema1854(v) {
+if !schema1856(v) { return false }
+} else {
+}
 return true
 }
 
 func schema1854(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["kind"]; present && !schema1855(x) { return false }
+}
+return true
+}
+
+func schema1855(v any) bool {
+if !schemaEqual(v, "undeclared_error_code") { return false }
+return true
+}
+
+func schema1856(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["code"]; !present { return false }
+}
+if schema1844(v) { return false }
+return true
+}
+
+func schema1857(v any) bool {
+if !schema1858(v) { return false }
+return true
+}
+
+func schema1858(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -18412,12 +18465,12 @@ if _, present := o["declared_codes"]; !present { return false }
 if _, present := o["exercised_declared_codes"]; !present { return false }
 if _, present := o["unexercised_codes"]; !present { return false }
 if _, present := o["undeclared_exercised_codes"]; !present { return false }
-if x, present := o["report"]; present && !schema1855(x) { return false }
-if x, present := o["operation_statuses"]; present && !schema1811(x) { return false }
-if x, present := o["declared_codes"]; present && !schema1811(x) { return false }
-if x, present := o["exercised_declared_codes"]; present && !schema1811(x) { return false }
-if x, present := o["unexercised_codes"]; present && !schema1811(x) { return false }
-if x, present := o["undeclared_exercised_codes"]; present && !schema1811(x) { return false }
+if x, present := o["report"]; present && !schema1859(x) { return false }
+if x, present := o["operation_statuses"]; present && !schema1815(x) { return false }
+if x, present := o["declared_codes"]; present && !schema1815(x) { return false }
+if x, present := o["exercised_declared_codes"]; present && !schema1815(x) { return false }
+if x, present := o["unexercised_codes"]; present && !schema1815(x) { return false }
+if x, present := o["undeclared_exercised_codes"]; present && !schema1815(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18430,26 +18483,26 @@ return false
 return true
 }
 
-func schema1855(v any) bool {
+func schema1859(v any) bool {
 if !(schemaEqual(v, "error-code-coverage.json") || schemaEqual(v, nil)) { return false }
 return true
 }
 
-func schema1856(v any) bool {
-if !schema1857(v) { return false }
+func schema1860(v any) bool {
+if !schema1861(v) { return false }
 return true
 }
 
-func schema1857(v any) bool {
+func schema1861(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["retried"]; !present { return false }
 if _, present := o["startups"]; !present { return false }
 if _, present := o["omitted"]; !present { return false }
-if x, present := o["retried"]; present && !schema1831(x) { return false }
-if x, present := o["startups"]; present && !schema1858(x) { return false }
-if x, present := o["omitted"]; present && !schema1811(x) { return false }
+if x, present := o["retried"]; present && !schema1835(x) { return false }
+if x, present := o["startups"]; present && !schema1862(x) { return false }
+if x, present := o["omitted"]; present && !schema1815(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18462,18 +18515,18 @@ return false
 return true
 }
 
-func schema1858(v any) bool {
+func schema1862(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 8 { return false }
-for i := 0; i < len(a); i++ { if !schema1859(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1863(a[i]) { return false } }
 }
 return true
 }
 
-func schema1859(v any) bool {
+func schema1863(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -18482,11 +18535,11 @@ if _, present := o["suite_id"]; !present { return false }
 if _, present := o["attempts"]; !present { return false }
 if _, present := o["first_attempt"]; !present { return false }
 if _, present := o["scope_ref"]; !present { return false }
-if x, present := o["service"]; present && !schema1860(x) { return false }
-if x, present := o["suite_id"]; present && !schema1861(x) { return false }
-if x, present := o["attempts"]; present && !schema1862(x) { return false }
-if x, present := o["first_attempt"]; present && !schema1863(x) { return false }
-if x, present := o["scope_ref"]; present && !schema1864(x) { return false }
+if x, present := o["service"]; present && !schema1864(x) { return false }
+if x, present := o["suite_id"]; present && !schema1865(x) { return false }
+if x, present := o["attempts"]; present && !schema1866(x) { return false }
+if x, present := o["first_attempt"]; present && !schema1867(x) { return false }
+if x, present := o["scope_ref"]; present && !schema1868(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18499,12 +18552,12 @@ return false
 return true
 }
 
-func schema1860(v any) bool {
+func schema1864(v any) bool {
 if !(schemaEqual(v, "object_store") || schemaEqual(v, "postgres")) { return false }
 return true
 }
 
-func schema1861(v any) bool {
+func schema1865(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x3ff000000000000,0x7fffffe07fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
@@ -18512,13 +18565,13 @@ if !schemaToken(s,"",1,-1,0x3ff000000000000,0x7fffffe07fffffe,0x3ff600000000000,
 return true
 }
 
-func schema1862(v any) bool {
+func schema1866(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 2 { return false }
 return true
 }
 
-func schema1863(v any) bool {
+func schema1867(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -18527,7 +18580,7 @@ if schemaLength(s) > 240 { return false }
 return true
 }
 
-func schema1864(v any) bool {
+func schema1868(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^_shared/test-services/[A-Za-z0-9][A-Za-z0-9._-]*/service-scope\\.json$", s) { return false }
@@ -18535,17 +18588,17 @@ if !schemaPattern("^_shared/test-services/[A-Za-z0-9][A-Za-z0-9._-]*/service-sco
 return true
 }
 
-func schema1865(v any) bool {
+func schema1869(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1866(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1870(a[i]) { return false } }
 }
 return true
 }
 
-func schema1866(v any) bool {
+func schema1870(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -18554,7 +18607,7 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema1867(v any) bool {
+func schema1871(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -18571,19 +18624,19 @@ if _, present := o["cache_origins"]; !present { return false }
 if _, present := o["host_profile"]; !present { return false }
 if _, present := o["instrumentation_policy_bytes"]; !present { return false }
 if _, present := o["browser_lane_limit"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1868(x) { return false }
-if x, present := o["graph"]; present && !schema1869(x) { return false }
-if x, present := o["manifest"]; present && !schema1955(x) { return false }
-if x, present := o["projections"]; present && !schema1956(x) { return false }
-if x, present := o["capacities"]; present && !schema1960(x) { return false }
-if x, present := o["aging_quantum_ms"]; present && !schema1962(x) { return false }
-if x, present := o["cache"]; present && !schema1963(x) { return false }
-if x, present := o["source_inputs"]; present && !schema1982(x) { return false }
-if x, present := o["cache_inputs"]; present && !schema1986(x) { return false }
-if x, present := o["cache_origins"]; present && !schema1989(x) { return false }
-if x, present := o["host_profile"]; present && !schema1997(x) { return false }
-if x, present := o["instrumentation_policy_bytes"]; present && !schema2000(x) { return false }
-if x, present := o["browser_lane_limit"]; present && !schema2001(x) { return false }
+if x, present := o["schema_id"]; present && !schema1872(x) { return false }
+if x, present := o["graph"]; present && !schema1873(x) { return false }
+if x, present := o["manifest"]; present && !schema1959(x) { return false }
+if x, present := o["projections"]; present && !schema1960(x) { return false }
+if x, present := o["capacities"]; present && !schema1964(x) { return false }
+if x, present := o["aging_quantum_ms"]; present && !schema1966(x) { return false }
+if x, present := o["cache"]; present && !schema1967(x) { return false }
+if x, present := o["source_inputs"]; present && !schema1986(x) { return false }
+if x, present := o["cache_inputs"]; present && !schema1990(x) { return false }
+if x, present := o["cache_origins"]; present && !schema1993(x) { return false }
+if x, present := o["host_profile"]; present && !schema2001(x) { return false }
+if x, present := o["instrumentation_policy_bytes"]; present && !schema2004(x) { return false }
+if x, present := o["browser_lane_limit"]; present && !schema2005(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18596,26 +18649,26 @@ return false
 return true
 }
 
-func schema1868(v any) bool {
+func schema1872(v any) bool {
 if !schemaEqual(v, "cartulary.harness_runtime_plan.v14") { return false }
 return true
 }
 
-func schema1869(v any) bool {
-if !schema1870(v) { return false }
+func schema1873(v any) bool {
+if !schema1874(v) { return false }
 return true
 }
 
-func schema1870(v any) bool {
+func schema1874(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["units"]; !present { return false }
 if _, present := o["graph_digest"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema1871(x) { return false }
-if x, present := o["units"]; present && !schema1872(x) { return false }
-if x, present := o["graph_digest"]; present && !schema1946(x) { return false }
+if x, present := o["schema_id"]; present && !schema1875(x) { return false }
+if x, present := o["units"]; present && !schema1876(x) { return false }
+if x, present := o["graph_digest"]; present && !schema1950(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18628,26 +18681,26 @@ return false
 return true
 }
 
-func schema1871(v any) bool {
+func schema1875(v any) bool {
 if !schemaEqual(v, "cartulary.harness_work_graph.v13") { return false }
 return true
 }
 
-func schema1872(v any) bool {
+func schema1876(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema1873(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1877(a[i]) { return false } }
 }
 return true
 }
 
-func schema1873(v any) bool {
-if !schema1874(v) { return false }
+func schema1877(v any) bool {
+if !schema1878(v) { return false }
 return true
 }
 
-func schema1874(v any) bool {
+func schema1878(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -18672,31 +18725,31 @@ if _, present := o["runtime_binary_ids"]; !present { return false }
 if _, present := o["failure_policy"]; !present { return false }
 if _, present := o["estimated_work_ms"]; !present { return false }
 if _, present := o["semantic_digest"]; !present { return false }
-if x, present := o["unit_id"]; present && !schema1875(x) { return false }
-if x, present := o["owner_id"]; present && !schema1875(x) { return false }
-if x, present := o["kind"]; present && !schema1876(x) { return false }
-if x, present := o["command"]; present && !schema1877(x) { return false }
-if x, present := o["needs"]; present && !schema1886(x) { return false }
-if x, present := o["resource_claims"]; present && !schema1887(x) { return false }
-if x, present := o["residents"]; present && !schema1888(x) { return false }
-if x, present := o["shared_locks"]; present && !schema1886(x) { return false }
-if x, present := o["exclusive_locks"]; present && !schema1886(x) { return false }
-if x, present := o["fixture_lease"]; present && !schema1892(x) { return false }
-if x, present := o["service_dependencies"]; present && !schema1893(x) { return false }
-if x, present := o["postgres_isolation"]; present && !schema1897(x) { return false }
-if x, present := o["cache_policy"]; present && !schema1898(x) { return false }
-if x, present := o["timeout_ms"]; present && !schema1899(x) { return false }
-if x, present := o["current_run_evidence_outputs"]; present && !schema1900(x) { return false }
-if x, present := o["row_bindings"]; present && !schema1901(x) { return false }
-if x, present := o["reusable_artifact_outputs"]; present && !schema1933(x) { return false }
-if x, present := o["runtime_binary_ids"]; present && !schema1886(x) { return false }
-if x, present := o["failure_policy"]; present && !schema1939(x) { return false }
-if x, present := o["estimated_work_ms"]; present && !schema1942(x) { return false }
-if x, present := o["renderer_requirement"]; present && !schema1943(x) { return false }
-if x, present := o["affinity_key"]; present && !schema1875(x) { return false }
-if x, present := o["fixture_profile_id"]; present && !schema1944(x) { return false }
-if x, present := o["snapshot_key"]; present && !schema1945(x) { return false }
-if x, present := o["semantic_digest"]; present && !schema1946(x) { return false }
+if x, present := o["unit_id"]; present && !schema1879(x) { return false }
+if x, present := o["owner_id"]; present && !schema1879(x) { return false }
+if x, present := o["kind"]; present && !schema1880(x) { return false }
+if x, present := o["command"]; present && !schema1881(x) { return false }
+if x, present := o["needs"]; present && !schema1890(x) { return false }
+if x, present := o["resource_claims"]; present && !schema1891(x) { return false }
+if x, present := o["residents"]; present && !schema1892(x) { return false }
+if x, present := o["shared_locks"]; present && !schema1890(x) { return false }
+if x, present := o["exclusive_locks"]; present && !schema1890(x) { return false }
+if x, present := o["fixture_lease"]; present && !schema1896(x) { return false }
+if x, present := o["service_dependencies"]; present && !schema1897(x) { return false }
+if x, present := o["postgres_isolation"]; present && !schema1901(x) { return false }
+if x, present := o["cache_policy"]; present && !schema1902(x) { return false }
+if x, present := o["timeout_ms"]; present && !schema1903(x) { return false }
+if x, present := o["current_run_evidence_outputs"]; present && !schema1904(x) { return false }
+if x, present := o["row_bindings"]; present && !schema1905(x) { return false }
+if x, present := o["reusable_artifact_outputs"]; present && !schema1937(x) { return false }
+if x, present := o["runtime_binary_ids"]; present && !schema1890(x) { return false }
+if x, present := o["failure_policy"]; present && !schema1943(x) { return false }
+if x, present := o["estimated_work_ms"]; present && !schema1946(x) { return false }
+if x, present := o["renderer_requirement"]; present && !schema1947(x) { return false }
+if x, present := o["affinity_key"]; present && !schema1879(x) { return false }
+if x, present := o["fixture_profile_id"]; present && !schema1948(x) { return false }
+if x, present := o["snapshot_key"]; present && !schema1949(x) { return false }
+if x, present := o["semantic_digest"]; present && !schema1950(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18706,35 +18759,35 @@ return false
 }
 }
 }
-if !(schema1948(v)) { return false }
+if !(schema1952(v)) { return false }
 return true
 }
 
-func schema1875(v any) bool {
+func schema1879(v any) bool {
 if !schema204(v) { return false }
 return true
 }
 
-func schema1876(v any) bool {
+func schema1880(v any) bool {
 if !(schemaEqual(v, "runner") || schemaEqual(v, "readiness") || schemaEqual(v, "lifecycle") || schemaEqual(v, "finalizer") || schemaEqual(v, "policy") || schemaEqual(v, "artifact") || schemaEqual(v, "fixture_builder")) { return false }
 return true
 }
 
-func schema1877(v any) bool {
-if !schema1878(v) { return false }
+func schema1881(v any) bool {
+if !schema1882(v) { return false }
 return true
 }
 
-func schema1878(v any) bool {
+func schema1882(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["executable"]; !present { return false }
 if _, present := o["args"]; !present { return false }
 if _, present := o["environment"]; !present { return false }
-if x, present := o["executable"]; present && !schema1879(x) { return false }
-if x, present := o["args"]; present && !schema1881(x) { return false }
-if x, present := o["environment"]; present && !schema1883(x) { return false }
+if x, present := o["executable"]; present && !schema1883(x) { return false }
+if x, present := o["args"]; present && !schema1885(x) { return false }
+if x, present := o["environment"]; present && !schema1887(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18747,12 +18800,12 @@ return false
 return true
 }
 
-func schema1879(v any) bool {
-if !schema1880(v) { return false }
+func schema1883(v any) bool {
+if !schema1884(v) { return false }
 return true
 }
 
-func schema1880(v any) bool {
+func schema1884(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -18761,16 +18814,16 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema1881(v any) bool {
+func schema1885(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema1882(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1886(a[i]) { return false } }
 }
 return true
 }
 
-func schema1882(v any) bool {
+func schema1886(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 32768 { return false }
@@ -18778,30 +18831,30 @@ if schemaLength(s) > 32768 { return false }
 return true
 }
 
-func schema1883(v any) bool {
+func schema1887(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-for key := range o { if !schema1884(key) { return false } }
+for key := range o { if !schema1888(key) { return false } }
 for key, x := range o {
 _ = x
 switch key {
 default:
-if !schema1885(x) { return false }
+if !schema1889(x) { return false }
 }
 }
 }
 return true
 }
 
-func schema1884(v any) bool {
+func schema1888(v any) bool {
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe,0x3ff000000000000,0x87fffffe) { return false }
 }
 return true
 }
 
-func schema1885(v any) bool {
+func schema1889(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 4096 { return false }
@@ -18809,46 +18862,46 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema1886(v any) bool {
+func schema1890(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1875(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1879(a[i]) { return false } }
 }
 return true
 }
 
-func schema1887(v any) bool {
+func schema1891(v any) bool {
 if !schema99(v) { return false }
 return true
 }
 
-func schema1888(v any) bool {
+func schema1892(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16 { return false }
-for i := 0; i < len(a); i++ { if !schema1889(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1893(a[i]) { return false } }
 }
 return true
 }
 
-func schema1889(v any) bool {
-if !schema1890(v) { return false }
+func schema1893(v any) bool {
+if !schema1894(v) { return false }
 return true
 }
 
-func schema1890(v any) bool {
+func schema1894(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["key"]; !present { return false }
 if _, present := o["scope"]; !present { return false }
 if _, present := o["claims"]; !present { return false }
-if x, present := o["key"]; present && !schema1875(x) { return false }
-if x, present := o["scope"]; present && !schema1891(x) { return false }
-if x, present := o["claims"]; present && !schema1887(x) { return false }
+if x, present := o["key"]; present && !schema1879(x) { return false }
+if x, present := o["scope"]; present && !schema1895(x) { return false }
+if x, present := o["claims"]; present && !schema1891(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18861,90 +18914,90 @@ return false
 return true
 }
 
-func schema1891(v any) bool {
+func schema1895(v any) bool {
 if !(schemaEqual(v, "unit") || schemaEqual(v, "graph") || schemaEqual(v, "attached")) { return false }
 return true
 }
 
-func schema1892(v any) bool {
+func schema1896(v any) bool {
 if !(schemaEqual(v, "none") || schemaEqual(v, "postgres_transaction") || schemaEqual(v, "postgres_dedicated") || schemaEqual(v, "postgres_migration") || schemaEqual(v, "object_store_namespace") || schemaEqual(v, "managed_process") || schemaEqual(v, "browser_stack")) { return false }
 return true
 }
 
-func schema1893(v any) bool {
-if !schema1894(v) { return false }
-return true
-}
-
-func schema1894(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1895(a[i]) { return false } }
-}
-return true
-}
-
-func schema1895(v any) bool {
-if !schema1896(v) { return false }
-return true
-}
-
-func schema1896(v any) bool {
-if !(schemaEqual(v, "object_store") || schemaEqual(v, "postgres")) { return false }
-return true
-}
-
 func schema1897(v any) bool {
-if !(schemaEqual(v, "none") || schemaEqual(v, "shared") || schemaEqual(v, "exclusive")) { return false }
+if !schema1898(v) { return false }
 return true
 }
 
 func schema1898(v any) bool {
-if !(schemaEqual(v, "none") || schemaEqual(v, "content_addressed")) { return false }
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if !schemaUnique(a) { return false }
+for i := 0; i < len(a); i++ { if !schema1899(a[i]) { return false } }
+}
 return true
 }
 
 func schema1899(v any) bool {
+if !schema1900(v) { return false }
+return true
+}
+
+func schema1900(v any) bool {
+if !(schemaEqual(v, "object_store") || schemaEqual(v, "postgres")) { return false }
+return true
+}
+
+func schema1901(v any) bool {
+if !(schemaEqual(v, "none") || schemaEqual(v, "shared") || schemaEqual(v, "exclusive")) { return false }
+return true
+}
+
+func schema1902(v any) bool {
+if !(schemaEqual(v, "none") || schemaEqual(v, "content_addressed")) { return false }
+return true
+}
+
+func schema1903(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 3600000 { return false }
 return true
 }
 
-func schema1900(v any) bool {
+func schema1904(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1879(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1883(a[i]) { return false } }
 }
 return true
 }
 
-func schema1901(v any) bool {
+func schema1905(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16384 { return false }
-for i := 0; i < len(a); i++ { if !schema1902(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1906(a[i]) { return false } }
 }
 return true
 }
 
-func schema1902(v any) bool {
+func schema1906(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["row_id"]; !present { return false }
 if _, present := o["runner"]; !present { return false }
-if x, present := o["row_id"]; present && !schema1903(x) { return false }
-if x, present := o["runner"]; present && !schema1904(x) { return false }
-if x, present := o["selectors"]; present && !schema1905(x) { return false }
-if x, present := o["project_id"]; present && !schema1907(x) { return false }
-if x, present := o["file"]; present && !schema1908(x) { return false }
-if x, present := o["scenario_ids"]; present && !schema1911(x) { return false }
+if x, present := o["row_id"]; present && !schema1907(x) { return false }
+if x, present := o["runner"]; present && !schema1908(x) { return false }
+if x, present := o["selectors"]; present && !schema1909(x) { return false }
+if x, present := o["project_id"]; present && !schema1911(x) { return false }
+if x, present := o["file"]; present && !schema1912(x) { return false }
+if x, present := o["scenario_ids"]; present && !schema1915(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -18954,33 +19007,33 @@ return false
 }
 }
 }
-if !(schema1912(v) && schema1919(v) && schema1923(v) && schema1929(v)) { return false }
+if !(schema1916(v) && schema1923(v) && schema1927(v) && schema1933(v)) { return false }
 return true
 }
 
-func schema1903(v any) bool {
+func schema1907(v any) bool {
 if !schema161(v) { return false }
 return true
 }
 
-func schema1904(v any) bool {
+func schema1908(v any) bool {
 if !(schemaEqual(v, "go") || schemaEqual(v, "vitest") || schemaEqual(v, "playwright") || schemaEqual(v, "shell")) { return false }
 return true
 }
 
-func schema1905(v any) bool {
+func schema1909(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 4096 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1906(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1910(a[i]) { return false } }
 }
 return true
 }
 
-func schema1906(v any) bool {
+func schema1910(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -18989,7 +19042,7 @@ if schemaLength(s) > 500 { return false }
 return true
 }
 
-func schema1907(v any) bool {
+func schema1911(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,63,0x0,0x7fffffe00000000,0x3ff200000000000,0x7fffffe80000000) { return false }
@@ -18997,122 +19050,90 @@ if !schemaToken(s,"",1,63,0x0,0x7fffffe00000000,0x3ff200000000000,0x7fffffe80000
 return true
 }
 
-func schema1908(v any) bool {
-if !schema1909(v) { return false }
+func schema1912(v any) bool {
+if !schema1913(v) { return false }
 return true
 }
 
-func schema1909(v any) bool {
+func schema1913(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
 if schemaLength(s) > 240 { return false }
 if !schemaPattern("^[A-Za-z0-9._@+-]+(?:/[A-Za-z0-9._@+-]+)*$", s) { return false }
 }
-if schema1910(v) { return false }
+if schema1914(v) { return false }
 return true
 }
 
-func schema1910(v any) bool {
+func schema1914(v any) bool {
 if s, ok := v.(string); ok {
 if !schemaPattern("(?:^|/)\\.\\.(?:/|$)", s) { return false }
 }
 return true
 }
 
-func schema1911(v any) bool {
+func schema1915(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 4096 { return false }
-for i := 0; i < len(a); i++ { if !schema1906(a[i]) { return false } }
-}
-return true
-}
-
-func schema1912(v any) bool {
-if schema1913(v) {
-if !schema1915(v) { return false }
-} else {
-}
-return true
-}
-
-func schema1913(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["runner"]; present && !schema1914(x) { return false }
-}
-return true
-}
-
-func schema1914(v any) bool {
-if !schemaEqual(v, "go") { return false }
-return true
-}
-
-func schema1915(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["selectors"]; !present { return false }
-if x, present := o["selectors"]; present && !schema1916(x) { return false }
-if x, present := o["project_id"]; present && !schema1918(x) { return false }
-if x, present := o["file"]; present && !schema1918(x) { return false }
-if x, present := o["scenario_ids"]; present && !schema1918(x) { return false }
+for i := 0; i < len(a); i++ { if !schema1910(a[i]) { return false } }
 }
 return true
 }
 
 func schema1916(v any) bool {
-if a, ok := v.([]any); ok {
-_ = a
-for i := 0; i < len(a); i++ { if !schema1917(a[i]) { return false } }
+if schema1917(v) {
+if !schema1919(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1917(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["runner"]; present && !schema1918(x) { return false }
+}
+return true
+}
+
+func schema1918(v any) bool {
+if !schemaEqual(v, "go") { return false }
+return true
+}
+
+func schema1919(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["selectors"]; !present { return false }
+if x, present := o["selectors"]; present && !schema1920(x) { return false }
+if x, present := o["project_id"]; present && !schema1922(x) { return false }
+if x, present := o["file"]; present && !schema1922(x) { return false }
+if x, present := o["scenario_ids"]; present && !schema1922(x) { return false }
+}
+return true
+}
+
+func schema1920(v any) bool {
+if a, ok := v.([]any); ok {
+_ = a
+for i := 0; i < len(a); i++ { if !schema1921(a[i]) { return false } }
+}
+return true
+}
+
+func schema1921(v any) bool {
 if s, ok := v.(string); ok {
 if !schemaToken(s,"Test",0,-1,0x3ff000000000000,0x7fffffe87fffffe,0x3ff000000000000,0x7fffffe87fffffe) { return false }
 }
 return true
 }
 
-func schema1918(v any) bool {
-return false
-}
-
-func schema1919(v any) bool {
-if schema1920(v) {
-if !schema1922(v) { return false }
-} else {
-}
-return true
-}
-
-func schema1920(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["runner"]; present && !schema1921(x) { return false }
-}
-return true
-}
-
-func schema1921(v any) bool {
-if !schemaEqual(v, "vitest") { return false }
-return true
-}
-
 func schema1922(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["selectors"]; !present { return false }
-if _, present := o["project_id"]; !present { return false }
-if _, present := o["file"]; !present { return false }
-if x, present := o["scenario_ids"]; present && !schema1918(x) { return false }
-}
-return true
+return false
 }
 
 func schema1923(v any) bool {
@@ -19132,7 +19153,7 @@ return true
 }
 
 func schema1925(v any) bool {
-if !schemaEqual(v, "shell") { return false }
+if !schemaEqual(v, "vitest") { return false }
 return true
 }
 
@@ -19140,52 +19161,84 @@ func schema1926(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["selectors"]; !present { return false }
-if x, present := o["selectors"]; present && !schema1927(x) { return false }
-if x, present := o["project_id"]; present && !schema1918(x) { return false }
-if x, present := o["file"]; present && !schema1918(x) { return false }
-if x, present := o["scenario_ids"]; present && !schema1918(x) { return false }
+if _, present := o["project_id"]; !present { return false }
+if _, present := o["file"]; !present { return false }
+if x, present := o["scenario_ids"]; present && !schema1922(x) { return false }
 }
 return true
 }
 
 func schema1927(v any) bool {
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 1 { return false }
-for i := 0; i < len(a); i++ { if !schema1928(a[i]) { return false } }
+if schema1928(v) {
+if !schema1930(v) { return false }
+} else {
 }
 return true
 }
 
 func schema1928(v any) bool {
-if s, ok := v.(string); ok {
-if !schemaToken(s,"harness.",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["runner"]; present && !schema1929(x) { return false }
 }
 return true
 }
 
 func schema1929(v any) bool {
-if schema1930(v) {
-if !schema1932(v) { return false }
-} else {
-}
+if !schemaEqual(v, "shell") { return false }
 return true
 }
 
 func schema1930(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["runner"]; present && !schema1931(x) { return false }
+if _, present := o["selectors"]; !present { return false }
+if x, present := o["selectors"]; present && !schema1931(x) { return false }
+if x, present := o["project_id"]; present && !schema1922(x) { return false }
+if x, present := o["file"]; present && !schema1922(x) { return false }
+if x, present := o["scenario_ids"]; present && !schema1922(x) { return false }
 }
 return true
 }
 
 func schema1931(v any) bool {
-if !schemaEqual(v, "playwright") { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 1 { return false }
+for i := 0; i < len(a); i++ { if !schema1932(a[i]) { return false } }
+}
 return true
 }
 
 func schema1932(v any) bool {
+if s, ok := v.(string); ok {
+if !schemaToken(s,"harness.",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
+}
+return true
+}
+
+func schema1933(v any) bool {
+if schema1934(v) {
+if !schema1936(v) { return false }
+} else {
+}
+return true
+}
+
+func schema1934(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["runner"]; present && !schema1935(x) { return false }
+}
+return true
+}
+
+func schema1935(v any) bool {
+if !schemaEqual(v, "playwright") { return false }
+return true
+}
+
+func schema1936(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["selectors"]; !present { return false }
@@ -19195,21 +19248,21 @@ if _, present := o["file"]; !present { return false }
 return true
 }
 
-func schema1933(v any) bool {
+func schema1937(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema1934(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1938(a[i]) { return false } }
 }
 return true
 }
 
-func schema1934(v any) bool {
-if !schema1935(v) { return false }
+func schema1938(v any) bool {
+if !schema1939(v) { return false }
 return true
 }
 
-func schema1935(v any) bool {
+func schema1939(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -19218,11 +19271,11 @@ if _, present := o["relative_path"]; !present { return false }
 if _, present := o["destination_class"]; !present { return false }
 if _, present := o["mode"]; !present { return false }
 if _, present := o["producer_identity"]; !present { return false }
-if x, present := o["artifact_type"]; present && !schema1936(x) { return false }
-if x, present := o["relative_path"]; present && !schema1879(x) { return false }
-if x, present := o["destination_class"]; present && !schema1937(x) { return false }
-if x, present := o["mode"]; present && !schema1938(x) { return false }
-if x, present := o["producer_identity"]; present && !schema1879(x) { return false }
+if x, present := o["artifact_type"]; present && !schema1940(x) { return false }
+if x, present := o["relative_path"]; present && !schema1883(x) { return false }
+if x, present := o["destination_class"]; present && !schema1941(x) { return false }
+if x, present := o["mode"]; present && !schema1942(x) { return false }
+if x, present := o["producer_identity"]; present && !schema1883(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19235,17 +19288,17 @@ return false
 return true
 }
 
-func schema1936(v any) bool {
+func schema1940(v any) bool {
 if !(schemaEqual(v, "file") || schemaEqual(v, "directory")) { return false }
 return true
 }
 
-func schema1937(v any) bool {
+func schema1941(v any) bool {
 if !(schemaEqual(v, "run_root") || schemaEqual(v, "repository_artifact")) { return false }
 return true
 }
 
-func schema1938(v any) bool {
+func schema1942(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"0",3,3,0xff000000000000,0x0,0xff000000000000,0x0) { return false }
@@ -19253,17 +19306,17 @@ if !schemaToken(s,"0",3,3,0xff000000000000,0x0,0xff000000000000,0x0) { return fa
 return true
 }
 
-func schema1939(v any) bool {
-if !schema1940(v) { return false }
+func schema1943(v any) bool {
+if !schema1944(v) { return false }
 return true
 }
 
-func schema1940(v any) bool {
+func schema1944(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["block_descendants"]; !present { return false }
-if x, present := o["block_descendants"]; present && !schema1941(x) { return false }
+if x, present := o["block_descendants"]; present && !schema1945(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19276,23 +19329,23 @@ return false
 return true
 }
 
-func schema1941(v any) bool {
+func schema1945(v any) bool {
 if !(schemaType(v, "boolean")) { return false }
 return true
 }
 
-func schema1942(v any) bool {
+func schema1946(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema1943(v any) bool {
+func schema1947(v any) bool {
 if !(schemaEqual(v, "pooled") || schemaEqual(v, "dedicated")) { return false }
 return true
 }
 
-func schema1944(v any) bool {
+func schema1948(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^[a-z][a-z0-9_]*_v[1-9][0-9]*$", s) { return false }
@@ -19300,7 +19353,7 @@ if !schemaPattern("^[a-z][a-z0-9_]*_v[1-9][0-9]*$", s) { return false }
 return true
 }
 
-func schema1945(v any) bool {
+func schema1949(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -19308,12 +19361,12 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema1946(v any) bool {
-if !schema1947(v) { return false }
+func schema1950(v any) bool {
+if !schema1951(v) { return false }
 return true
 }
 
-func schema1947(v any) bool {
+func schema1951(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -19321,108 +19374,57 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema1948(v any) bool {
-if schema1949(v) {
-if !schema1951(v) { return false }
-} else {
-if !schema1953(v) { return false }
-}
-return true
-}
-
-func schema1949(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["service_dependencies"]; !present { return false }
-if x, present := o["service_dependencies"]; present && !schema1950(x) { return false }
-}
-return true
-}
-
-func schema1950(v any) bool {
-if !(schemaEqual(v, []any{"postgres"}) || schemaEqual(v, []any{"object_store","postgres"})) { return false }
-return true
-}
-
-func schema1951(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["postgres_isolation"]; present && !schema1952(x) { return false }
-}
-return true
-}
-
 func schema1952(v any) bool {
-if !(schemaEqual(v, "shared") || schemaEqual(v, "exclusive")) { return false }
+if schema1953(v) {
+if !schema1955(v) { return false }
+} else {
+if !schema1957(v) { return false }
+}
 return true
 }
 
 func schema1953(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["postgres_isolation"]; present && !schema1954(x) { return false }
+if _, present := o["service_dependencies"]; !present { return false }
+if x, present := o["service_dependencies"]; present && !schema1954(x) { return false }
 }
 return true
 }
 
 func schema1954(v any) bool {
-if !schemaEqual(v, "none") { return false }
+if !(schemaEqual(v, []any{"postgres"}) || schemaEqual(v, []any{"object_store","postgres"})) { return false }
 return true
 }
 
 func schema1955(v any) bool {
-if !schema1729(v) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["postgres_isolation"]; present && !schema1956(x) { return false }
+}
 return true
 }
 
 func schema1956(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if len(o) > 16384 { return false }
-for key, x := range o {
-_ = x
-switch key {
-default:
-if !schema1957(x) { return false }
-}
-}
-}
+if !(schemaEqual(v, "shared") || schemaEqual(v, "exclusive")) { return false }
 return true
 }
 
 func schema1957(v any) bool {
-if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["command_id"]; !present { return false }
-if _, present := o["unit_ids"]; !present { return false }
-if x, present := o["command_id"]; present && !schema1958(x) { return false }
-if x, present := o["unit_ids"]; present && !schema1959(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "command_id","unit_ids":
-default:
-return false
-}
-}
+if x, present := o["postgres_isolation"]; present && !schema1958(x) { return false }
 }
 return true
 }
 
 func schema1958(v any) bool {
-if !schema204(v) { return false }
+if !schemaEqual(v, "none") { return false }
 return true
 }
 
 func schema1959(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 16384 { return false }
-for i := 0; i < len(a); i++ { if !schema1958(a[i]) { return false } }
-}
+if !schema1733(v) { return false }
 return true
 }
 
@@ -19430,7 +19432,7 @@ func schema1960(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-if len(o) > 32 { return false }
+if len(o) > 16384 { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19443,14 +19445,27 @@ return true
 }
 
 func schema1961(v any) bool {
-if !(schemaType(v, "integer")) { return false }
-if n, ok := v.(float64); ok && n < 0 { return false }
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["command_id"]; !present { return false }
+if _, present := o["unit_ids"]; !present { return false }
+if x, present := o["command_id"]; present && !schema1962(x) { return false }
+if x, present := o["unit_ids"]; present && !schema1963(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "command_id","unit_ids":
+default:
+return false
+}
+}
+}
 return true
 }
 
 func schema1962(v any) bool {
-if !(schemaType(v, "integer")) { return false }
-if n, ok := v.(float64); ok && n < 1 { return false }
+if !schema204(v) { return false }
 return true
 }
 
@@ -19459,12 +19474,50 @@ if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16384 { return false }
-for i := 0; i < len(a); i++ { if !schema1964(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1962(a[i]) { return false } }
 }
 return true
 }
 
 func schema1964(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if len(o) > 32 { return false }
+for key, x := range o {
+_ = x
+switch key {
+default:
+if !schema1965(x) { return false }
+}
+}
+}
+return true
+}
+
+func schema1965(v any) bool {
+if !(schemaType(v, "integer")) { return false }
+if n, ok := v.(float64); ok && n < 0 { return false }
+return true
+}
+
+func schema1966(v any) bool {
+if !(schemaType(v, "integer")) { return false }
+if n, ok := v.(float64); ok && n < 1 { return false }
+return true
+}
+
+func schema1967(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 16384 { return false }
+for i := 0; i < len(a); i++ { if !schema1968(a[i]) { return false } }
+}
+return true
+}
+
+func schema1968(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -19477,15 +19530,15 @@ if _, present := o["input_digest"]; !present { return false }
 if _, present := o["dependency_strategy"]; !present { return false }
 if _, present := o["dependency_digest"]; !present { return false }
 if _, present := o["items"]; !present { return false }
-if x, present := o["unit_id"]; present && !schema1958(x) { return false }
-if x, present := o["eligible"]; present && !schema1965(x) { return false }
-if x, present := o["reason"]; present && !schema1966(x) { return false }
-if x, present := o["profile_id"]; present && !schema1969(x) { return false }
-if x, present := o["policy"]; present && !schema1970(x) { return false }
-if x, present := o["input_digest"]; present && !schema1972(x) { return false }
-if x, present := o["dependency_strategy"]; present && !schema1974(x) { return false }
-if x, present := o["dependency_digest"]; present && !schema1972(x) { return false }
-if x, present := o["items"]; present && !schema1976(x) { return false }
+if x, present := o["unit_id"]; present && !schema1962(x) { return false }
+if x, present := o["eligible"]; present && !schema1969(x) { return false }
+if x, present := o["reason"]; present && !schema1970(x) { return false }
+if x, present := o["profile_id"]; present && !schema1973(x) { return false }
+if x, present := o["policy"]; present && !schema1974(x) { return false }
+if x, present := o["input_digest"]; present && !schema1976(x) { return false }
+if x, present := o["dependency_strategy"]; present && !schema1978(x) { return false }
+if x, present := o["dependency_digest"]; present && !schema1976(x) { return false }
+if x, present := o["items"]; present && !schema1980(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19498,72 +19551,72 @@ return false
 return true
 }
 
-func schema1965(v any) bool {
+func schema1969(v any) bool {
 if !(schemaType(v, "boolean")) { return false }
 return true
 }
 
-func schema1966(v any) bool {
-if !(schema1967(v) || schema1968(v)) { return false }
-return true
-}
-
-func schema1967(v any) bool {
-if !(schemaEqual(v, "policy_none") || schemaEqual(v, "mode_off")) { return false }
-return true
-}
-
-func schema1968(v any) bool {
-if !(schemaType(v, "null")) { return false }
-return true
-}
-
-func schema1969(v any) bool {
-if !(schema1958(v) || schema1968(v)) { return false }
-return true
-}
-
 func schema1970(v any) bool {
-if !(schema1971(v) || schema1968(v)) { return false }
+if !(schema1971(v) || schema1972(v)) { return false }
 return true
 }
 
 func schema1971(v any) bool {
-if !(schemaEqual(v, "content_addressed")) { return false }
+if !(schemaEqual(v, "policy_none") || schemaEqual(v, "mode_off")) { return false }
 return true
 }
 
 func schema1972(v any) bool {
-if !(schema1973(v) || schema1968(v)) { return false }
+if !(schemaType(v, "null")) { return false }
 return true
 }
 
 func schema1973(v any) bool {
-if !schema1947(v) { return false }
+if !(schema1962(v) || schema1972(v)) { return false }
 return true
 }
 
 func schema1974(v any) bool {
-if !(schema1975(v) || schema1968(v)) { return false }
+if !(schema1975(v) || schema1972(v)) { return false }
 return true
 }
 
 func schema1975(v any) bool {
-if !(schemaEqual(v, "browser_cohort") || schemaEqual(v, "broad") || schemaEqual(v, "broad_fallback") || schemaEqual(v, "go_packages") || schemaEqual(v, "typescript_workspaces") || schemaEqual(v, "snapshot")) { return false }
+if !(schemaEqual(v, "content_addressed")) { return false }
 return true
 }
 
 func schema1976(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 16384 { return false }
-for i := 0; i < len(a); i++ { if !schema1977(a[i]) { return false } }
-}
+if !(schema1977(v) || schema1972(v)) { return false }
 return true
 }
 
 func schema1977(v any) bool {
+if !schema1951(v) { return false }
+return true
+}
+
+func schema1978(v any) bool {
+if !(schema1979(v) || schema1972(v)) { return false }
+return true
+}
+
+func schema1979(v any) bool {
+if !(schemaEqual(v, "browser_cohort") || schemaEqual(v, "broad") || schemaEqual(v, "broad_fallback") || schemaEqual(v, "go_packages") || schemaEqual(v, "typescript_workspaces") || schemaEqual(v, "snapshot")) { return false }
+return true
+}
+
+func schema1980(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 16384 { return false }
+for i := 0; i < len(a); i++ { if !schema1981(a[i]) { return false } }
+}
+return true
+}
+
+func schema1981(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -19572,11 +19625,11 @@ if _, present := o["row_ids"]; !present { return false }
 if _, present := o["input_digest"]; !present { return false }
 if _, present := o["dependency_strategy"]; !present { return false }
 if _, present := o["dependency_digest"]; !present { return false }
-if x, present := o["item_id"]; present && !schema1978(x) { return false }
-if x, present := o["row_ids"]; present && !schema1979(x) { return false }
-if x, present := o["input_digest"]; present && !schema1973(x) { return false }
-if x, present := o["dependency_strategy"]; present && !schema1981(x) { return false }
-if x, present := o["dependency_digest"]; present && !schema1973(x) { return false }
+if x, present := o["item_id"]; present && !schema1982(x) { return false }
+if x, present := o["row_ids"]; present && !schema1983(x) { return false }
+if x, present := o["input_digest"]; present && !schema1977(x) { return false }
+if x, present := o["dependency_strategy"]; present && !schema1985(x) { return false }
+if x, present := o["dependency_digest"]; present && !schema1977(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19589,7 +19642,7 @@ return false
 return true
 }
 
-func schema1978(v any) bool {
+func schema1982(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -19598,38 +19651,38 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema1979(v any) bool {
+func schema1983(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16384 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1980(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1984(a[i]) { return false } }
 }
 return true
 }
 
-func schema1980(v any) bool {
+func schema1984(v any) bool {
 if !schema161(v) { return false }
 return true
 }
 
-func schema1981(v any) bool {
+func schema1985(v any) bool {
 if !(schemaEqual(v, "browser_cohort") || schemaEqual(v, "broad") || schemaEqual(v, "broad_fallback") || schemaEqual(v, "go_packages") || schemaEqual(v, "typescript_workspaces") || schemaEqual(v, "typescript_files") || schemaEqual(v, "snapshot")) { return false }
 return true
 }
 
-func schema1982(v any) bool {
+func schema1986(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 131072 { return false }
-for i := 0; i < len(a); i++ { if !schema1983(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1987(a[i]) { return false } }
 }
 return true
 }
 
-func schema1983(v any) bool {
+func schema1987(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -19637,10 +19690,10 @@ if _, present := o["path"]; !present { return false }
 if _, present := o["kind"]; !present { return false }
 if _, present := o["mode"]; !present { return false }
 if _, present := o["byte_digest"]; !present { return false }
-if x, present := o["path"]; present && !schema1978(x) { return false }
-if x, present := o["kind"]; present && !schema1984(x) { return false }
-if x, present := o["mode"]; present && !schema1985(x) { return false }
-if x, present := o["byte_digest"]; present && !schema1973(x) { return false }
+if x, present := o["path"]; present && !schema1982(x) { return false }
+if x, present := o["kind"]; present && !schema1988(x) { return false }
+if x, present := o["mode"]; present && !schema1989(x) { return false }
+if x, present := o["byte_digest"]; present && !schema1977(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19653,67 +19706,15 @@ return false
 return true
 }
 
-func schema1984(v any) bool {
+func schema1988(v any) bool {
 if !(schemaEqual(v, "file") || schemaEqual(v, "symlink")) { return false }
 return true
 }
 
-func schema1985(v any) bool {
+func schema1989(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",4,4,0xff000000000000,0x0,0xff000000000000,0x0) { return false }
-}
-return true
-}
-
-func schema1986(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if len(o) > 16384 { return false }
-for key := range o { if !schema1973(key) { return false } }
-for key, x := range o {
-_ = x
-switch key {
-default:
-if !schema1987(x) { return false }
-}
-}
-}
-return true
-}
-
-func schema1987(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 131072 { return false }
-if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1988(a[i]) { return false } }
-}
-return true
-}
-
-func schema1988(v any) bool {
-if !(schemaType(v, "integer")) { return false }
-if n, ok := v.(float64); ok && n < 0 { return false }
-if n, ok := v.(float64); ok && n > 131071 { return false }
-return true
-}
-
-func schema1989(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if len(o) > 16384 { return false }
-for key := range o { if !schema1973(key) { return false } }
-for key, x := range o {
-_ = x
-switch key {
-default:
-if !schema1990(x) { return false }
-}
-}
 }
 return true
 }
@@ -19722,10 +19723,62 @@ func schema1990(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
+if len(o) > 16384 { return false }
+for key := range o { if !schema1977(key) { return false } }
+for key, x := range o {
+_ = x
+switch key {
+default:
+if !schema1991(x) { return false }
+}
+}
+}
+return true
+}
+
+func schema1991(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 131072 { return false }
+if !schemaUnique(a) { return false }
+for i := 0; i < len(a); i++ { if !schema1992(a[i]) { return false } }
+}
+return true
+}
+
+func schema1992(v any) bool {
+if !(schemaType(v, "integer")) { return false }
+if n, ok := v.(float64); ok && n < 0 { return false }
+if n, ok := v.(float64); ok && n > 131071 { return false }
+return true
+}
+
+func schema1993(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if len(o) > 16384 { return false }
+for key := range o { if !schema1977(key) { return false } }
+for key, x := range o {
+_ = x
+switch key {
+default:
+if !schema1994(x) { return false }
+}
+}
+}
+return true
+}
+
+func schema1994(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
 if _, present := o["origins"]; !present { return false }
 if _, present := o["runs"]; !present { return false }
-if x, present := o["origins"]; present && !schema1991(x) { return false }
-if x, present := o["runs"]; present && !schema1995(x) { return false }
+if x, present := o["origins"]; present && !schema1995(x) { return false }
+if x, present := o["runs"]; present && !schema1999(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19738,26 +19791,26 @@ return false
 return true
 }
 
-func schema1991(v any) bool {
+func schema1995(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16384 { return false }
-for i := 0; i < len(a); i++ { if !schema1992(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1996(a[i]) { return false } }
 }
 return true
 }
 
-func schema1992(v any) bool {
+func schema1996(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["kind"]; !present { return false }
 if _, present := o["path"]; !present { return false }
 if _, present := o["file"]; !present { return false }
-if x, present := o["kind"]; present && !schema1993(x) { return false }
-if x, present := o["path"]; present && !schema1994(x) { return false }
-if x, present := o["file"]; present && !schema1994(x) { return false }
+if x, present := o["kind"]; present && !schema1997(x) { return false }
+if x, present := o["path"]; present && !schema1998(x) { return false }
+if x, present := o["file"]; present && !schema1998(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19770,12 +19823,12 @@ return false
 return true
 }
 
-func schema1993(v any) bool {
+func schema1997(v any) bool {
 if !(schemaEqual(v, "fixture_root") || schemaEqual(v, "import_graph") || schemaEqual(v, "imported_package") || schemaEqual(v, "module_files") || schemaEqual(v, "package_manager") || schemaEqual(v, "reads_directive") || schemaEqual(v, "registered_root") || schemaEqual(v, "runner") || schemaEqual(v, "runtime_binary") || schemaEqual(v, "selected_package") || schemaEqual(v, "service_package") || schemaEqual(v, "snapshot") || schemaEqual(v, "workspace") || schemaEqual(v, "workspace_config") || schemaEqual(v, "workspace_import")) { return false }
 return true
 }
 
-func schema1994(v any) bool {
+func schema1998(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 4096 { return false }
@@ -19783,28 +19836,28 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema1995(v any) bool {
+func schema1999(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 131072 { return false }
-for i := 0; i < len(a); i++ { if !schema1996(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2000(a[i]) { return false } }
 }
 return true
 }
 
-func schema1996(v any) bool {
+func schema2000(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 2 { return false }
 if len(a) > 2 { return false }
-for i := 0; i < len(a); i++ { if !schema1988(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema1992(a[i]) { return false } }
 }
 return true
 }
 
-func schema1997(v any) bool {
+func schema2001(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -19812,10 +19865,10 @@ if _, present := o["platform"]; !present { return false }
 if _, present := o["architecture"]; !present { return false }
 if _, present := o["kernel_release"]; !present { return false }
 if _, present := o["cpu_models"]; !present { return false }
-if x, present := o["platform"]; present && !schema1998(x) { return false }
-if x, present := o["architecture"]; present && !schema1998(x) { return false }
-if x, present := o["kernel_release"]; present && !schema1998(x) { return false }
-if x, present := o["cpu_models"]; present && !schema1999(x) { return false }
+if x, present := o["platform"]; present && !schema2002(x) { return false }
+if x, present := o["architecture"]; present && !schema2002(x) { return false }
+if x, present := o["kernel_release"]; present && !schema2002(x) { return false }
+if x, present := o["cpu_models"]; present && !schema2003(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19828,7 +19881,7 @@ return false
 return true
 }
 
-func schema1998(v any) bool {
+func schema2002(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -19837,19 +19890,19 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema1999(v any) bool {
+func schema2003(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 256 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema1998(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2002(a[i]) { return false } }
 }
 return true
 }
 
-func schema2000(v any) bool {
+func schema2004(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 2 { return false }
@@ -19858,19 +19911,19 @@ if schemaLength(s) > 1048576 { return false }
 return true
 }
 
-func schema2001(v any) bool {
+func schema2005(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 6 { return false }
 return true
 }
 
-func schema2002(v any) bool {
-if !(schema2003(v) || schema2015(v) || schema2024(v) || schema2030(v) || schema2037(v) || schema2042(v)) { return false }
+func schema2006(v any) bool {
+if !(schema2007(v) || schema2019(v) || schema2028(v) || schema2034(v) || schema2041(v) || schema2046(v)) { return false }
 return true
 }
 
-func schema2003(v any) bool {
+func schema2007(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -19879,13 +19932,13 @@ if _, present := o["target"]; !present { return false }
 if _, present := o["state"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["kind"]; present && !schema2004(x) { return false }
-if x, present := o["target"]; present && !schema2005(x) { return false }
-if x, present := o["state"]; present && !schema2006(x) { return false }
-if x, present := o["run_id"]; present && !schema2007(x) { return false }
-if x, present := o["lease_id"]; present && !schema2008(x) { return false }
-if x, present := o["recovery_files"]; present && !schema2009(x) { return false }
-if x, present := o["depends_on"]; present && !schema2010(x) { return false }
+if x, present := o["kind"]; present && !schema2008(x) { return false }
+if x, present := o["target"]; present && !schema2009(x) { return false }
+if x, present := o["state"]; present && !schema2010(x) { return false }
+if x, present := o["run_id"]; present && !schema2011(x) { return false }
+if x, present := o["lease_id"]; present && !schema2012(x) { return false }
+if x, present := o["recovery_files"]; present && !schema2013(x) { return false }
+if x, present := o["depends_on"]; present && !schema2014(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -19898,12 +19951,12 @@ return false
 return true
 }
 
-func schema2004(v any) bool {
+func schema2008(v any) bool {
 if !(schemaEqual(v, "managed_suite") || schemaEqual(v, "borrowed_suite") || schemaEqual(v, "browser_stack") || schemaEqual(v, "object_store_proxy") || schemaEqual(v, "resident_allocation")) { return false }
 return true
 }
 
-func schema2005(v any) bool {
+func schema2009(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -19912,12 +19965,12 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema2006(v any) bool {
+func schema2010(v any) bool {
 if !(schemaEqual(v, "pending") || schemaEqual(v, "acquired") || schemaEqual(v, "released")) { return false }
 return true
 }
 
-func schema2007(v any) bool {
+func schema2011(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -19927,7 +19980,7 @@ if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,
 return true
 }
 
-func schema2008(v any) bool {
+func schema2012(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -19937,44 +19990,44 @@ if !schemaToken(s,"",36,36,0x3ff200000000000,0x7e00000000,0x3ff200000000000,0x7e
 return true
 }
 
-func schema2009(v any) bool {
+func schema2013(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 512 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2005(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2009(a[i]) { return false } }
 }
 return true
 }
 
-func schema2010(v any) bool {
-if !(schema2011(v) || schema2012(v)) { return false }
+func schema2014(v any) bool {
+if !(schema2015(v) || schema2016(v)) { return false }
 return true
 }
 
-func schema2011(v any) bool {
+func schema2015(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema2012(v any) bool {
+func schema2016(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 64 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2013(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2017(a[i]) { return false } }
 }
 return true
 }
 
-func schema2013(v any) bool {
-if !schema2014(v) { return false }
+func schema2017(v any) bool {
+if !schema2018(v) { return false }
 return true
 }
 
-func schema2014(v any) bool {
+func schema2018(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 256 { return false }
@@ -19983,7 +20036,7 @@ if !schemaPattern("^resource:[A-Za-z0-9_.-]+:[0-9a-f-]{36}:[a-z_]+-[a-f0-9]{64}$
 return true
 }
 
-func schema2015(v any) bool {
+func schema2019(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -19992,13 +20045,13 @@ if _, present := o["target"]; !present { return false }
 if _, present := o["state"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["kind"]; present && !schema2016(x) { return false }
-if x, present := o["target"]; present && !schema2017(x) { return false }
-if x, present := o["state"]; present && !schema2006(x) { return false }
-if x, present := o["run_id"]; present && !schema2007(x) { return false }
-if x, present := o["lease_id"]; present && !schema2008(x) { return false }
-if x, present := o["recovery_files"]; present && !schema2009(x) { return false }
-if x, present := o["depends_on"]; present && !schema2010(x) { return false }
+if x, present := o["kind"]; present && !schema2020(x) { return false }
+if x, present := o["target"]; present && !schema2021(x) { return false }
+if x, present := o["state"]; present && !schema2010(x) { return false }
+if x, present := o["run_id"]; present && !schema2011(x) { return false }
+if x, present := o["lease_id"]; present && !schema2012(x) { return false }
+if x, present := o["recovery_files"]; present && !schema2013(x) { return false }
+if x, present := o["depends_on"]; present && !schema2014(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20011,17 +20064,17 @@ return false
 return true
 }
 
-func schema2016(v any) bool {
+func schema2020(v any) bool {
 if !(schemaEqual(v, "browser_process") || schemaEqual(v, "helper_process")) { return false }
 return true
 }
 
-func schema2017(v any) bool {
-if !schema2018(v) { return false }
+func schema2021(v any) bool {
+if !schema2022(v) { return false }
 return true
 }
 
-func schema2018(v any) bool {
+func schema2022(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20031,12 +20084,12 @@ if _, present := o["start"]; !present { return false }
 if _, present := o["group"]; !present { return false }
 if _, present := o["pgid"]; !present { return false }
 if _, present := o["sid"]; !present { return false }
-if x, present := o["boot"]; present && !schema2019(x) { return false }
-if x, present := o["pid"]; present && !schema2020(x) { return false }
-if x, present := o["start"]; present && !schema2021(x) { return false }
-if x, present := o["group"]; present && !schema2022(x) { return false }
-if x, present := o["pgid"]; present && !schema2023(x) { return false }
-if x, present := o["sid"]; present && !schema2023(x) { return false }
+if x, present := o["boot"]; present && !schema2023(x) { return false }
+if x, present := o["pid"]; present && !schema2024(x) { return false }
+if x, present := o["start"]; present && !schema2025(x) { return false }
+if x, present := o["group"]; present && !schema2026(x) { return false }
+if x, present := o["pgid"]; present && !schema2027(x) { return false }
+if x, present := o["sid"]; present && !schema2027(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20049,7 +20102,7 @@ return false
 return true
 }
 
-func schema2019(v any) bool {
+func schema2023(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -20058,14 +20111,14 @@ if schemaLength(s) > 128 { return false }
 return true
 }
 
-func schema2020(v any) bool {
+func schema2024(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 2 { return false }
 if n, ok := v.(float64); ok && n > 2147483647 { return false }
 return true
 }
 
-func schema2021(v any) bool {
+func schema2025(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -20075,19 +20128,19 @@ if !schemaToken(s,"",1,-1,0x3ff000000000000,0x0,0x3ff000000000000,0x0) { return 
 return true
 }
 
-func schema2022(v any) bool {
+func schema2026(v any) bool {
 if !(schemaType(v, "boolean")) { return false }
 return true
 }
 
-func schema2023(v any) bool {
+func schema2027(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 2147483647 { return false }
 return true
 }
 
-func schema2024(v any) bool {
+func schema2028(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20096,13 +20149,13 @@ if _, present := o["target"]; !present { return false }
 if _, present := o["state"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["kind"]; present && !schema2025(x) { return false }
-if x, present := o["target"]; present && !schema2026(x) { return false }
-if x, present := o["state"]; present && !schema2006(x) { return false }
-if x, present := o["run_id"]; present && !schema2007(x) { return false }
-if x, present := o["lease_id"]; present && !schema2008(x) { return false }
-if x, present := o["recovery_files"]; present && !schema2009(x) { return false }
-if x, present := o["depends_on"]; present && !schema2010(x) { return false }
+if x, present := o["kind"]; present && !schema2029(x) { return false }
+if x, present := o["target"]; present && !schema2030(x) { return false }
+if x, present := o["state"]; present && !schema2010(x) { return false }
+if x, present := o["run_id"]; present && !schema2011(x) { return false }
+if x, present := o["lease_id"]; present && !schema2012(x) { return false }
+if x, present := o["recovery_files"]; present && !schema2013(x) { return false }
+if x, present := o["depends_on"]; present && !schema2014(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20115,17 +20168,17 @@ return false
 return true
 }
 
-func schema2025(v any) bool {
+func schema2029(v any) bool {
 if !(schemaEqual(v, "diagnostic_scope")) { return false }
 return true
 }
 
-func schema2026(v any) bool {
-if !schema2027(v) { return false }
+func schema2030(v any) bool {
+if !schema2031(v) { return false }
 return true
 }
 
-func schema2027(v any) bool {
+func schema2031(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20133,10 +20186,10 @@ if _, present := o["boot"]; !present { return false }
 if _, present := o["start"]; !present { return false }
 if _, present := o["token"]; !present { return false }
 if _, present := o["uid"]; !present { return false }
-if x, present := o["boot"]; present && !schema2019(x) { return false }
-if x, present := o["start"]; present && !schema2021(x) { return false }
-if x, present := o["token"]; present && !schema2028(x) { return false }
-if x, present := o["uid"]; present && !schema2029(x) { return false }
+if x, present := o["boot"]; present && !schema2023(x) { return false }
+if x, present := o["start"]; present && !schema2025(x) { return false }
+if x, present := o["token"]; present && !schema2032(x) { return false }
+if x, present := o["uid"]; present && !schema2033(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20149,7 +20202,7 @@ return false
 return true
 }
 
-func schema2028(v any) bool {
+func schema2032(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -20159,13 +20212,13 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2029(v any) bool {
+func schema2033(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2030(v any) bool {
+func schema2034(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20174,13 +20227,13 @@ if _, present := o["target"]; !present { return false }
 if _, present := o["state"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["kind"]; present && !schema2031(x) { return false }
-if x, present := o["target"]; present && !schema2032(x) { return false }
-if x, present := o["state"]; present && !schema2006(x) { return false }
-if x, present := o["run_id"]; present && !schema2007(x) { return false }
-if x, present := o["lease_id"]; present && !schema2008(x) { return false }
-if x, present := o["recovery_files"]; present && !schema2009(x) { return false }
-if x, present := o["depends_on"]; present && !schema2010(x) { return false }
+if x, present := o["kind"]; present && !schema2035(x) { return false }
+if x, present := o["target"]; present && !schema2036(x) { return false }
+if x, present := o["state"]; present && !schema2010(x) { return false }
+if x, present := o["run_id"]; present && !schema2011(x) { return false }
+if x, present := o["lease_id"]; present && !schema2012(x) { return false }
+if x, present := o["recovery_files"]; present && !schema2013(x) { return false }
+if x, present := o["depends_on"]; present && !schema2014(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20193,12 +20246,12 @@ return false
 return true
 }
 
-func schema2031(v any) bool {
+func schema2035(v any) bool {
 if !(schemaEqual(v, "browser_renderer")) { return false }
 return true
 }
 
-func schema2032(v any) bool {
+func schema2036(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20206,10 +20259,10 @@ if _, present := o["daemon_id"]; !present { return false }
 if _, present := o["image_id"]; !present { return false }
 if _, present := o["name"]; !present { return false }
 if _, present := o["token"]; !present { return false }
-if x, present := o["daemon_id"]; present && !schema2033(x) { return false }
-if x, present := o["image_id"]; present && !schema2034(x) { return false }
-if x, present := o["name"]; present && !schema2035(x) { return false }
-if x, present := o["token"]; present && !schema2036(x) { return false }
+if x, present := o["daemon_id"]; present && !schema2037(x) { return false }
+if x, present := o["image_id"]; present && !schema2038(x) { return false }
+if x, present := o["name"]; present && !schema2039(x) { return false }
+if x, present := o["token"]; present && !schema2040(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20222,7 +20275,7 @@ return false
 return true
 }
 
-func schema2033(v any) bool {
+func schema2037(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -20232,7 +20285,7 @@ if !schemaToken(s,"",1,128,0x7ff600000000000,0x7fffffe87fffffe,0x7ff600000000000
 return true
 }
 
-func schema2034(v any) bool {
+func schema2038(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -20242,7 +20295,7 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema2035(v any) bool {
+func schema2039(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -20252,7 +20305,7 @@ if !schemaPattern("^cartulary-visual-[1-9][0-9]*-[a-f0-9]{12}$", s) { return fal
 return true
 }
 
-func schema2036(v any) bool {
+func schema2040(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -20262,7 +20315,7 @@ if !schemaToken(s,"",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2037(v any) bool {
+func schema2041(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20271,13 +20324,13 @@ if _, present := o["target"]; !present { return false }
 if _, present := o["state"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["kind"]; present && !schema2038(x) { return false }
-if x, present := o["target"]; present && !schema2039(x) { return false }
-if x, present := o["state"]; present && !schema2006(x) { return false }
-if x, present := o["run_id"]; present && !schema2007(x) { return false }
-if x, present := o["lease_id"]; present && !schema2008(x) { return false }
-if x, present := o["recovery_files"]; present && !schema2009(x) { return false }
-if x, present := o["depends_on"]; present && !schema2010(x) { return false }
+if x, present := o["kind"]; present && !schema2042(x) { return false }
+if x, present := o["target"]; present && !schema2043(x) { return false }
+if x, present := o["state"]; present && !schema2010(x) { return false }
+if x, present := o["run_id"]; present && !schema2011(x) { return false }
+if x, present := o["lease_id"]; present && !schema2012(x) { return false }
+if x, present := o["recovery_files"]; present && !schema2013(x) { return false }
+if x, present := o["depends_on"]; present && !schema2014(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20290,21 +20343,21 @@ return false
 return true
 }
 
-func schema2038(v any) bool {
+func schema2042(v any) bool {
 if !schemaEqual(v, "package_resource") { return false }
 return true
 }
 
-func schema2039(v any) bool {
+func schema2043(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["daemon_id"]; !present { return false }
 if _, present := o["token"]; !present { return false }
 if _, present := o["role"]; !present { return false }
-if x, present := o["daemon_id"]; present && !schema2033(x) { return false }
-if x, present := o["token"]; present && !schema2040(x) { return false }
-if x, present := o["role"]; present && !schema2041(x) { return false }
+if x, present := o["daemon_id"]; present && !schema2037(x) { return false }
+if x, present := o["token"]; present && !schema2044(x) { return false }
+if x, present := o["role"]; present && !schema2045(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20317,7 +20370,7 @@ return false
 return true
 }
 
-func schema2040(v any) bool {
+func schema2044(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$", s) { return false }
@@ -20325,12 +20378,12 @@ if !schemaPattern("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}
 return true
 }
 
-func schema2041(v any) bool {
+func schema2045(v any) bool {
 if !(schemaEqual(v, "application") || schemaEqual(v, "postgres") || schemaEqual(v, "seaweedfs") || schemaEqual(v, "build_tag")) { return false }
 return true
 }
 
-func schema2042(v any) bool {
+func schema2046(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20339,13 +20392,13 @@ if _, present := o["target"]; !present { return false }
 if _, present := o["state"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["kind"]; present && !schema2043(x) { return false }
-if x, present := o["target"]; present && !schema2044(x) { return false }
-if x, present := o["state"]; present && !schema2006(x) { return false }
-if x, present := o["run_id"]; present && !schema2007(x) { return false }
-if x, present := o["lease_id"]; present && !schema2008(x) { return false }
-if x, present := o["recovery_files"]; present && !schema2009(x) { return false }
-if x, present := o["depends_on"]; present && !schema2010(x) { return false }
+if x, present := o["kind"]; present && !schema2047(x) { return false }
+if x, present := o["target"]; present && !schema2048(x) { return false }
+if x, present := o["state"]; present && !schema2010(x) { return false }
+if x, present := o["run_id"]; present && !schema2011(x) { return false }
+if x, present := o["lease_id"]; present && !schema2012(x) { return false }
+if x, present := o["recovery_files"]; present && !schema2013(x) { return false }
+if x, present := o["depends_on"]; present && !schema2014(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20358,17 +20411,17 @@ return false
 return true
 }
 
-func schema2043(v any) bool {
+func schema2047(v any) bool {
 if !schemaEqual(v, "package_deployment") { return false }
 return true
 }
 
-func schema2044(v any) bool {
-if !(schema2045(v) || schema2048(v)) { return false }
+func schema2048(v any) bool {
+if !(schema2049(v) || schema2052(v)) { return false }
 return true
 }
 
-func schema2045(v any) bool {
+func schema2049(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20376,10 +20429,10 @@ if _, present := o["daemon_id"]; !present { return false }
 if _, present := o["token"]; !present { return false }
 if _, present := o["scope"]; !present { return false }
 if _, present := o["family"]; !present { return false }
-if x, present := o["daemon_id"]; present && !schema2033(x) { return false }
-if x, present := o["token"]; present && !schema2040(x) { return false }
-if x, present := o["scope"]; present && !schema2046(x) { return false }
-if x, present := o["family"]; present && !schema2047(x) { return false }
+if x, present := o["daemon_id"]; present && !schema2037(x) { return false }
+if x, present := o["token"]; present && !schema2044(x) { return false }
+if x, present := o["scope"]; present && !schema2050(x) { return false }
+if x, present := o["family"]; present && !schema2051(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20392,17 +20445,17 @@ return false
 return true
 }
 
-func schema2046(v any) bool {
+func schema2050(v any) bool {
 if !(schemaEqual(v, "source") || schemaEqual(v, "destination")) { return false }
 return true
 }
 
-func schema2047(v any) bool {
+func schema2051(v any) bool {
 if !(schemaEqual(v, "container") || schemaEqual(v, "volume") || schemaEqual(v, "network")) { return false }
 return true
 }
 
-func schema2048(v any) bool {
+func schema2052(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20412,12 +20465,12 @@ if _, present := o["scope"]; !present { return false }
 if _, present := o["family"]; !present { return false }
 if _, present := o["workspace"]; !present { return false }
 if _, present := o["helper_image"]; !present { return false }
-if x, present := o["daemon_id"]; present && !schema2033(x) { return false }
-if x, present := o["token"]; present && !schema2040(x) { return false }
-if x, present := o["scope"]; present && !schema2049(x) { return false }
-if x, present := o["family"]; present && !schema2050(x) { return false }
-if x, present := o["workspace"]; present && !schema2005(x) { return false }
-if x, present := o["helper_image"]; present && !schema2051(x) { return false }
+if x, present := o["daemon_id"]; present && !schema2037(x) { return false }
+if x, present := o["token"]; present && !schema2044(x) { return false }
+if x, present := o["scope"]; present && !schema2053(x) { return false }
+if x, present := o["family"]; present && !schema2054(x) { return false }
+if x, present := o["workspace"]; present && !schema2009(x) { return false }
+if x, present := o["helper_image"]; present && !schema2055(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20430,17 +20483,17 @@ return false
 return true
 }
 
-func schema2049(v any) bool {
+func schema2053(v any) bool {
 if !schemaEqual(v, "shared") { return false }
 return true
 }
 
-func schema2050(v any) bool {
+func schema2054(v any) bool {
 if !schemaEqual(v, "workspace") { return false }
 return true
 }
 
-func schema2051(v any) bool {
+func schema2055(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -20448,12 +20501,12 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema2052(v any) bool {
-if !(schema2053(v) || schema2060(v) || schema2064(v) || schema2068(v) || schema2073(v) || schema2077(v) || schema2079(v) || schema2081(v) || schema2086(v) || schema2087(v) || schema2089(v) || schema2091(v) || schema2093(v) || schema2094(v) || schema2095(v) || schema2097(v) || schema2098(v) || schema2100(v) || schema2101(v) || schema2104(v) || schema2109(v) || schema2111(v) || schema2112(v) || schema2115(v) || schema2116(v) || schema2118(v) || schema2119(v) || schema2121(v) || schema2122(v) || schema2124(v) || schema2125(v) || schema2127(v) || schema2128(v) || schema2130(v) || schema2132(v) || schema2140(v) || schema2142(v)) { return false }
+func schema2056(v any) bool {
+if !(schema2057(v) || schema2064(v) || schema2068(v) || schema2072(v) || schema2077(v) || schema2081(v) || schema2083(v) || schema2085(v) || schema2090(v) || schema2091(v) || schema2093(v) || schema2095(v) || schema2097(v) || schema2098(v) || schema2099(v) || schema2101(v) || schema2102(v) || schema2104(v) || schema2105(v) || schema2108(v) || schema2113(v) || schema2115(v) || schema2116(v) || schema2119(v) || schema2120(v) || schema2122(v) || schema2123(v) || schema2125(v) || schema2126(v) || schema2128(v) || schema2129(v) || schema2131(v) || schema2132(v) || schema2134(v) || schema2136(v) || schema2144(v) || schema2146(v)) { return false }
 return true
 }
 
-func schema2053(v any) bool {
+func schema2057(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20464,13 +20517,13 @@ if _, present := o["repository"]; !present { return false }
 if _, present := o["run_root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["scratch"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2056(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["scratch"]; present && !schema2059(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2060(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["scratch"]; present && !schema2063(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20483,24 +20536,24 @@ return false
 return true
 }
 
-func schema2054(v any) bool {
+func schema2058(v any) bool {
 if !schemaEqual(v, "cartulary.harness_runtime_session.v3") { return false }
 return true
 }
 
-func schema2055(v any) bool {
+func schema2059(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 65536 { return false }
 return true
 }
 
-func schema2056(v any) bool {
+func schema2060(v any) bool {
 if !schemaEqual(v, "create") { return false }
 return true
 }
 
-func schema2057(v any) bool {
+func schema2061(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -20509,7 +20562,7 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema2058(v any) bool {
+func schema2062(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -20519,64 +20572,10 @@ if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,
 return true
 }
 
-func schema2059(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if schemaLength(s) > 4096 { return false }
-}
-return true
-}
-
-func schema2060(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["repository"]; !present { return false }
-if _, present := o["run_root"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["root"]; !present { return false }
-if _, present := o["lease_id"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2061(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2061(v any) bool {
-if !schemaEqual(v, "borrow") { return false }
-return true
-}
-
-func schema2062(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if !schemaToken(s,"",36,36,0x3ff200000000000,0x7e00000000,0x3ff200000000000,0x7e00000000) { return false }
-}
-return true
-}
-
 func schema2063(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
-if !schemaPattern("^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$", s) { return false }
+if schemaLength(s) > 4096 { return false }
 }
 return true
 }
@@ -20593,20 +20592,19 @@ if _, present := o["run_root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if _, present := o["parts"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
 if x, present := o["operation"]; present && !schema2065(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["parts"]; present && !schema2066(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","parts":
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
 default:
 return false
 }
@@ -20616,17 +20614,14 @@ return true
 }
 
 func schema2065(v any) bool {
-if !schemaEqual(v, "private_path") { return false }
+if !schemaEqual(v, "borrow") { return false }
 return true
 }
 
 func schema2066(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) < 1 { return false }
-if len(a) > 64 { return false }
-for i := 0; i < len(a); i++ { if !schema2067(a[i]) { return false } }
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if !schemaToken(s,"",36,36,0x3ff200000000000,0x7e00000000,0x3ff200000000000,0x7e00000000) { return false }
 }
 return true
 }
@@ -20634,8 +20629,7 @@ return true
 func schema2067(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
-if schemaLength(s) < 1 { return false }
-if schemaLength(s) > 256 { return false }
+if !schemaPattern("^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$", s) { return false }
 }
 return true
 }
@@ -20652,19 +20646,78 @@ if _, present := o["run_root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
+if _, present := o["parts"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2069(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["parts"]; present && !schema2070(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","parts":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2069(v any) bool {
+if !schemaEqual(v, "private_path") { return false }
+return true
+}
+
+func schema2070(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) < 1 { return false }
+if len(a) > 64 { return false }
+for i := 0; i < len(a); i++ { if !schema2071(a[i]) { return false } }
+}
+return true
+}
+
+func schema2071(v any) bool {
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if schemaLength(s) < 1 { return false }
+if schemaLength(s) > 256 { return false }
+}
+return true
+}
+
+func schema2072(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["repository"]; !present { return false }
+if _, present := o["run_root"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["root"]; !present { return false }
+if _, present := o["lease_id"]; !present { return false }
 if _, present := o["values"]; !present { return false }
 if _, present := o["environment"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2069(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["values"]; present && !schema2070(x) { return false }
-if x, present := o["environment"]; present && !schema2072(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2073(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["values"]; present && !schema2074(x) { return false }
+if x, present := o["environment"]; present && !schema2076(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20677,22 +20730,22 @@ return false
 return true
 }
 
-func schema2069(v any) bool {
+func schema2073(v any) bool {
 if !schemaEqual(v, "register") { return false }
 return true
 }
 
-func schema2070(v any) bool {
+func schema2074(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 4096 { return false }
-for i := 0; i < len(a); i++ { if !schema2071(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2075(a[i]) { return false } }
 }
 return true
 }
 
-func schema2071(v any) bool {
+func schema2075(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 1048576 { return false }
@@ -20700,7 +20753,7 @@ if schemaLength(s) > 1048576 { return false }
 return true
 }
 
-func schema2072(v any) bool {
+func schema2076(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20709,63 +20762,9 @@ for key, x := range o {
 _ = x
 switch key {
 default:
-if !schema2071(x) { return false }
+if !schema2075(x) { return false }
 }
 }
-}
-return true
-}
-
-func schema2073(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["repository"]; !present { return false }
-if _, present := o["run_root"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["root"]; !present { return false }
-if _, present := o["lease_id"]; !present { return false }
-if _, present := o["resource"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2074(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["resource"]; present && !schema2075(x) { return false }
-if x, present := o["admission_token"]; present && !schema2076(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","resource","admission_token","recovery_attempt":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2074(v any) bool {
-if !schemaEqual(v, "record") { return false }
-return true
-}
-
-func schema2075(v any) bool {
-if !schema2002(v) { return false }
-return true
-}
-
-func schema2076(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if !schemaToken(s,"",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
 }
 return true
 }
@@ -20782,18 +20781,22 @@ if _, present := o["run_root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
+if _, present := o["resource"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
 if x, present := o["operation"]; present && !schema2078(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["resource"]; present && !schema2079(x) { return false }
+if x, present := o["admission_token"]; present && !schema2080(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id":
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","resource","admission_token","recovery_attempt":
 default:
 return false
 }
@@ -20803,11 +20806,24 @@ return true
 }
 
 func schema2078(v any) bool {
-if !schemaEqual(v, "close") { return false }
+if !schemaEqual(v, "record") { return false }
 return true
 }
 
 func schema2079(v any) bool {
+if !schema2006(v) { return false }
+return true
+}
+
+func schema2080(v any) bool {
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if !schemaToken(s,"",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
+}
+return true
+}
+
+func schema2081(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20819,14 +20835,14 @@ if _, present := o["run_root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2080(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2082(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20839,12 +20855,49 @@ return false
 return true
 }
 
-func schema2080(v any) bool {
+func schema2082(v any) bool {
+if !schemaEqual(v, "close") { return false }
+return true
+}
+
+func schema2083(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["repository"]; !present { return false }
+if _, present := o["run_root"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["root"]; !present { return false }
+if _, present := o["lease_id"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2084(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2084(v any) bool {
 if !schemaEqual(v, "recover_close") { return false }
 return true
 }
 
-func schema2081(v any) bool {
+func schema2085(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -20853,11 +20906,11 @@ if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2056(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2083(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2060(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2087(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20870,21 +20923,21 @@ return false
 return true
 }
 
-func schema2082(v any) bool {
+func schema2086(v any) bool {
 if !schemaEqual(v, true) { return false }
 return true
 }
 
-func schema2083(v any) bool {
+func schema2087(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["root"]; present && !schema2059(x) { return false }
-if x, present := o["run_id"]; present && !schema2084(x) { return false }
-if x, present := o["lease_id"]; present && !schema2085(x) { return false }
+if x, present := o["root"]; present && !schema2063(x) { return false }
+if x, present := o["run_id"]; present && !schema2088(x) { return false }
+if x, present := o["lease_id"]; present && !schema2089(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -20897,7 +20950,7 @@ return false
 return true
 }
 
-func schema2084(v any) bool {
+func schema2088(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 96 { return false }
@@ -20905,7 +20958,7 @@ if schemaLength(s) > 96 { return false }
 return true
 }
 
-func schema2085(v any) bool {
+func schema2089(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 36 { return false }
@@ -20913,94 +20966,29 @@ if schemaLength(s) > 36 { return false }
 return true
 }
 
-func schema2086(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["ok"]; !present { return false }
-if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2061(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2083(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","ok","result":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2087(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["ok"]; !present { return false }
-if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2065(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2088(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","ok","result":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2088(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if schemaLength(s) > 32768 { return false }
-}
-return true
-}
-
-func schema2089(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["ok"]; !present { return false }
-if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2069(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2090(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","ok","result":
-default:
-return false
-}
-}
-}
-return true
-}
-
 func schema2090(v any) bool {
-if !(schemaType(v, "null")) { return false }
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["ok"]; !present { return false }
+if _, present := o["result"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2065(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2087(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","ok","result":
+default:
+return false
+}
+}
+}
 return true
 }
 
@@ -21013,10 +21001,10 @@ if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2074(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2069(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
 if x, present := o["result"]; present && !schema2092(x) { return false }
 for key, x := range o {
 _ = x
@@ -21031,7 +21019,10 @@ return true
 }
 
 func schema2092(v any) bool {
-if !schema2014(v) { return false }
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if schemaLength(s) > 32768 { return false }
+}
 return true
 }
 
@@ -21044,11 +21035,11 @@ if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2078(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2090(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2073(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2094(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21062,6 +21053,11 @@ return true
 }
 
 func schema2094(v any) bool {
+if !(schemaType(v, "null")) { return false }
+return true
+}
+
+func schema2095(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -21070,11 +21066,11 @@ if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2080(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2090(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2078(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2096(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21087,43 +21083,8 @@ return false
 return true
 }
 
-func schema2095(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["repository"]; !present { return false }
-if _, present := o["run_root"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["root"]; !present { return false }
-if _, present := o["lease_id"]; !present { return false }
-if _, present := o["parts"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2096(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["parts"]; present && !schema2066(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","parts","recovery_attempt":
-default:
-return false
-}
-}
-}
-return true
-}
-
 func schema2096(v any) bool {
-if !schemaEqual(v, "recovery_path") { return false }
+if !schema2018(v) { return false }
 return true
 }
 
@@ -21136,11 +21097,11 @@ if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2096(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2088(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2082(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2094(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21160,52 +21121,13 @@ _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
-if _, present := o["repository"]; !present { return false }
-if _, present := o["run_root"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["root"]; !present { return false }
-if _, present := o["lease_id"]; !present { return false }
-if _, present := o["recovery_attempt"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2099(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2099(v any) bool {
-if !schemaEqual(v, "claim_recovery_output") { return false }
-return true
-}
-
-func schema2100(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2099(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2090(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2084(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2094(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21218,7 +21140,7 @@ return false
 return true
 }
 
-func schema2101(v any) bool {
+func schema2099(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -21230,20 +21152,52 @@ if _, present := o["run_root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if _, present := o["scope"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2102(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["scope"]; present && !schema2103(x) { return false }
+if _, present := o["parts"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2100(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["parts"]; present && !schema2070(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","scope":
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","parts","recovery_attempt":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2100(v any) bool {
+if !schemaEqual(v, "recovery_path") { return false }
+return true
+}
+
+func schema2101(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["ok"]; !present { return false }
+if _, present := o["result"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2100(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2092(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","ok","result":
 default:
 return false
 }
@@ -21253,12 +21207,41 @@ return true
 }
 
 func schema2102(v any) bool {
-if !schemaEqual(v, "inspect_diagnostic_scope") { return false }
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["repository"]; !present { return false }
+if _, present := o["run_root"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["root"]; !present { return false }
+if _, present := o["lease_id"]; !present { return false }
+if _, present := o["recovery_attempt"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2103(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
+default:
+return false
+}
+}
+}
 return true
 }
 
 func schema2103(v any) bool {
-if !schema2027(v) { return false }
+if !schemaEqual(v, "claim_recovery_output") { return false }
 return true
 }
 
@@ -21271,11 +21254,11 @@ if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2102(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2105(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2103(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2094(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21292,48 +21275,6 @@ func schema2105(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["processes"]; !present { return false }
-if _, present := o["rss_bytes"]; !present { return false }
-if x, present := o["processes"]; present && !schema2106(x) { return false }
-if x, present := o["rss_bytes"]; present && !schema2108(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "processes","rss_bytes":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2106(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 4096 { return false }
-for i := 0; i < len(a); i++ { if !schema2107(a[i]) { return false } }
-}
-return true
-}
-
-func schema2107(v any) bool {
-if !schema2018(v) { return false }
-return true
-}
-
-func schema2108(v any) bool {
-if !(schemaType(v, "integer")) { return false }
-if n, ok := v.(float64); ok && n < 0 { return false }
-if n, ok := v.(float64); ok && n > 4503599627370496 { return false }
-return true
-}
-
-func schema2109(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
@@ -21343,15 +21284,15 @@ if _, present := o["run_id"]; !present { return false }
 if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
 if _, present := o["scope"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2110(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["scope"]; present && !schema2103(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2106(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["scope"]; present && !schema2107(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21364,12 +21305,17 @@ return false
 return true
 }
 
-func schema2110(v any) bool {
-if !schemaEqual(v, "settle_diagnostic_scope") { return false }
+func schema2106(v any) bool {
+if !schemaEqual(v, "inspect_diagnostic_scope") { return false }
 return true
 }
 
-func schema2111(v any) bool {
+func schema2107(v any) bool {
+if !schema2031(v) { return false }
+return true
+}
+
+func schema2108(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -21378,11 +21324,11 @@ if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2110(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2090(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2106(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2109(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21395,7 +21341,49 @@ return false
 return true
 }
 
+func schema2109(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["processes"]; !present { return false }
+if _, present := o["rss_bytes"]; !present { return false }
+if x, present := o["processes"]; present && !schema2110(x) { return false }
+if x, present := o["rss_bytes"]; present && !schema2112(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "processes","rss_bytes":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2110(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 4096 { return false }
+for i := 0; i < len(a); i++ { if !schema2111(a[i]) { return false } }
+}
+return true
+}
+
+func schema2111(v any) bool {
+if !schema2022(v) { return false }
+return true
+}
+
 func schema2112(v any) bool {
+if !(schemaType(v, "integer")) { return false }
+if n, ok := v.(float64); ok && n < 0 { return false }
+if n, ok := v.(float64); ok && n > 4503599627370496 { return false }
+return true
+}
+
+func schema2113(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -21407,20 +21395,20 @@ if _, present := o["run_root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if _, present := o["depends_on"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2113(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["depends_on"]; present && !schema2114(x) { return false }
+if _, present := o["scope"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2114(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["scope"]; present && !schema2107(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","depends_on":
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","scope":
 default:
 return false
 }
@@ -21429,19 +21417,8 @@ return false
 return true
 }
 
-func schema2113(v any) bool {
-if !schemaEqual(v, "create_diagnostic_scope") { return false }
-return true
-}
-
 func schema2114(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 64 { return false }
-if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2092(a[i]) { return false } }
-}
+if !schemaEqual(v, "settle_diagnostic_scope") { return false }
 return true
 }
 
@@ -21454,11 +21431,11 @@ if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2113(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2103(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2114(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2094(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21483,14 +21460,90 @@ if _, present := o["run_root"]; !present { return false }
 if _, present := o["run_id"]; !present { return false }
 if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
+if _, present := o["depends_on"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
 if x, present := o["operation"]; present && !schema2117(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["depends_on"]; present && !schema2118(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","depends_on":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2117(v any) bool {
+if !schemaEqual(v, "create_diagnostic_scope") { return false }
+return true
+}
+
+func schema2118(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 64 { return false }
+if !schemaUnique(a) { return false }
+for i := 0; i < len(a); i++ { if !schema2096(a[i]) { return false } }
+}
+return true
+}
+
+func schema2119(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["ok"]; !present { return false }
+if _, present := o["result"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2117(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2107(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","ok","result":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2120(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["repository"]; !present { return false }
+if _, present := o["run_root"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["root"]; !present { return false }
+if _, present := o["lease_id"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2121(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21503,99 +21556,8 @@ return false
 return true
 }
 
-func schema2117(v any) bool {
-if !schemaEqual(v, "begin_recovery_attempt") { return false }
-return true
-}
-
-func schema2118(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["ok"]; !present { return false }
-if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2117(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2088(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","ok","result":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2119(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["repository"]; !present { return false }
-if _, present := o["run_root"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["root"]; !present { return false }
-if _, present := o["lease_id"]; !present { return false }
-if _, present := o["recovery_attempt"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2120(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2120(v any) bool {
-if !schemaEqual(v, "finish_recovery_attempt") { return false }
-return true
-}
-
 func schema2121(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["ok"]; !present { return false }
-if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2120(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2090(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","ok","result":
-default:
-return false
-}
-}
-}
+if !schemaEqual(v, "begin_recovery_attempt") { return false }
 return true
 }
 
@@ -21606,52 +21568,13 @@ _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
-if _, present := o["repository"]; !present { return false }
-if _, present := o["run_root"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["root"]; !present { return false }
-if _, present := o["lease_id"]; !present { return false }
-if _, present := o["recovery_attempt"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2123(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2123(v any) bool {
-if !schemaEqual(v, "allocate_recovery_output") { return false }
-return true
-}
-
-func schema2124(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2123(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2088(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2121(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2092(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21664,7 +21587,137 @@ return false
 return true
 }
 
+func schema2123(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["repository"]; !present { return false }
+if _, present := o["run_root"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["root"]; !present { return false }
+if _, present := o["lease_id"]; !present { return false }
+if _, present := o["recovery_attempt"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2124(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2124(v any) bool {
+if !schemaEqual(v, "finish_recovery_attempt") { return false }
+return true
+}
+
 func schema2125(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["ok"]; !present { return false }
+if _, present := o["result"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2124(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2094(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","ok","result":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2126(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["repository"]; !present { return false }
+if _, present := o["run_root"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["root"]; !present { return false }
+if _, present := o["lease_id"]; !present { return false }
+if _, present := o["recovery_attempt"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2127(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2127(v any) bool {
+if !schemaEqual(v, "allocate_recovery_output") { return false }
+return true
+}
+
+func schema2128(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["ok"]; !present { return false }
+if _, present := o["result"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2127(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2092(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","ok","result":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2129(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -21678,16 +21731,16 @@ if _, present := o["root"]; !present { return false }
 if _, present := o["lease_id"]; !present { return false }
 if _, present := o["parts"]; !present { return false }
 if _, present := o["recovery_attempt"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2126(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["parts"]; present && !schema2066(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2130(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["parts"]; present && !schema2070(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21700,98 +21753,8 @@ return false
 return true
 }
 
-func schema2126(v any) bool {
-if !schemaEqual(v, "recovery_detail_path") { return false }
-return true
-}
-
-func schema2127(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["ok"]; !present { return false }
-if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2126(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2088(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","ok","result":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2128(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["repository"]; !present { return false }
-if _, present := o["run_root"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["root"]; !present { return false }
-if _, present := o["lease_id"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2129(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2129(v any) bool {
-if !schemaEqual(v, "producer_environment") { return false }
-return true
-}
-
 func schema2130(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["ok"]; !present { return false }
-if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2129(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2131(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","ok","result":
-default:
-return false
-}
-}
-}
+if !schemaEqual(v, "recovery_detail_path") { return false }
 return true
 }
 
@@ -21799,19 +21762,20 @@ func schema2131(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_ROOT"]; !present { return false }
-if _, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID"]; !present { return false }
-if _, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID"]; !present { return false }
-if _, present := o["CARTULARY_HARNESS_DETAIL_TOKEN"]; !present { return false }
-if x, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_ROOT"]; present && !schema2057(x) { return false }
-if x, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID"]; present && !schema2057(x) { return false }
-if x, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID"]; present && !schema2057(x) { return false }
-if x, present := o["CARTULARY_HARNESS_DETAIL_TOKEN"]; present && !schema2057(x) { return false }
-if x, present := o["CARTULARY_HARNESS_RECOVERY_ATTEMPT"]; present && !schema2063(x) { return false }
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["ok"]; !present { return false }
+if _, present := o["result"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2130(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2092(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
-case "CARTULARY_HARNESS_SUITE_RUNTIME_ROOT","CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID","CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID","CARTULARY_HARNESS_DETAIL_TOKEN","CARTULARY_HARNESS_RECOVERY_ATTEMPT":
+case "schema_id","request_id","operation","ok","result":
 default:
 return false
 }
@@ -21827,19 +21791,24 @@ _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
-if _, present := o["ok"]; !present { return false }
-if _, present := o["result"]; !present { return false }
-if _, present := o["error"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
+if _, present := o["repository"]; !present { return false }
+if _, present := o["run_root"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["root"]; !present { return false }
+if _, present := o["lease_id"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
 if x, present := o["operation"]; present && !schema2133(x) { return false }
-if x, present := o["ok"]; present && !schema2134(x) { return false }
-if x, present := o["result"]; present && !schema2090(x) { return false }
-if x, present := o["error"]; present && !schema2135(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
-case "schema_id","request_id","operation","ok","result","error":
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","recovery_attempt":
 default:
 return false
 }
@@ -21849,104 +21818,11 @@ return true
 }
 
 func schema2133(v any) bool {
-if !(schemaEqual(v, "allocate_recovery_output") || schemaEqual(v, "begin_recovery_attempt") || schemaEqual(v, "borrow") || schemaEqual(v, "claim_recovery_output") || schemaEqual(v, "close") || schemaEqual(v, "create") || schemaEqual(v, "create_diagnostic_scope") || schemaEqual(v, "finish_recovery_attempt") || schemaEqual(v, "inspect_diagnostic_scope") || schemaEqual(v, "private_path") || schemaEqual(v, "producer_environment") || schemaEqual(v, "record") || schemaEqual(v, "recover_close") || schemaEqual(v, "recovery_detail_path") || schemaEqual(v, "recovery_path") || schemaEqual(v, "register") || schemaEqual(v, "settle_diagnostic_scope") || schemaEqual(v, "inspect_resource")) { return false }
+if !schemaEqual(v, "producer_environment") { return false }
 return true
 }
 
 func schema2134(v any) bool {
-if !schemaEqual(v, false) { return false }
-return true
-}
-
-func schema2135(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["reason"]; !present { return false }
-if _, present := o["errno"]; !present { return false }
-if _, present := o["process_id"]; !present { return false }
-if _, present := o["proof_file"]; !present { return false }
-if x, present := o["reason"]; present && !schema2136(x) { return false }
-if x, present := o["errno"]; present && !schema2137(x) { return false }
-if x, present := o["process_id"]; present && !schema2138(x) { return false }
-if x, present := o["proof_file"]; present && !schema2139(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "reason","errno","process_id","proof_file":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2136(v any) bool {
-if !(schemaEqual(v, "unsafe") || schemaEqual(v, "unresolved") || schemaEqual(v, "deadline") || schemaEqual(v, "io") || schemaEqual(v, "internal")) { return false }
-return true
-}
-
-func schema2137(v any) bool {
-if !(schemaType(v, "integer") || schemaType(v, "null")) { return false }
-if n, ok := v.(float64); ok && n < 1 { return false }
-if n, ok := v.(float64); ok && n > 4095 { return false }
-return true
-}
-
-func schema2138(v any) bool {
-if !(schemaType(v, "integer") || schemaType(v, "null")) { return false }
-if n, ok := v.(float64); ok && n < 2 { return false }
-if n, ok := v.(float64); ok && n > 2147483647 { return false }
-return true
-}
-
-func schema2139(v any) bool {
-if !(schemaEqual(v, "stat") || schemaEqual(v, "status") || schemaEqual(v, "environ") || schemaEqual(v, "statm") || schemaEqual(v, nil)) { return false }
-return true
-}
-
-func schema2140(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["schema_id"]; !present { return false }
-if _, present := o["request_id"]; !present { return false }
-if _, present := o["operation"]; !present { return false }
-if _, present := o["repository"]; !present { return false }
-if _, present := o["run_root"]; !present { return false }
-if _, present := o["run_id"]; !present { return false }
-if _, present := o["root"]; !present { return false }
-if _, present := o["lease_id"]; !present { return false }
-if _, present := o["resource"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2141(x) { return false }
-if x, present := o["repository"]; present && !schema2057(x) { return false }
-if x, present := o["run_root"]; present && !schema2057(x) { return false }
-if x, present := o["run_id"]; present && !schema2058(x) { return false }
-if x, present := o["root"]; present && !schema2057(x) { return false }
-if x, present := o["lease_id"]; present && !schema2062(x) { return false }
-if x, present := o["resource"]; present && !schema2075(x) { return false }
-if x, present := o["recovery_attempt"]; present && !schema2063(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","resource","recovery_attempt":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2141(v any) bool {
-if !schemaEqual(v, "inspect_resource") { return false }
-return true
-}
-
-func schema2142(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -21955,11 +21831,11 @@ if _, present := o["request_id"]; !present { return false }
 if _, present := o["operation"]; !present { return false }
 if _, present := o["ok"]; !present { return false }
 if _, present := o["result"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2054(x) { return false }
-if x, present := o["request_id"]; present && !schema2055(x) { return false }
-if x, present := o["operation"]; present && !schema2141(x) { return false }
-if x, present := o["ok"]; present && !schema2082(x) { return false }
-if x, present := o["result"]; present && !schema2075(x) { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2133(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2135(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -21972,7 +21848,184 @@ return false
 return true
 }
 
+func schema2135(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_ROOT"]; !present { return false }
+if _, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID"]; !present { return false }
+if _, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID"]; !present { return false }
+if _, present := o["CARTULARY_HARNESS_DETAIL_TOKEN"]; !present { return false }
+if x, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_ROOT"]; present && !schema2061(x) { return false }
+if x, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID"]; present && !schema2061(x) { return false }
+if x, present := o["CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID"]; present && !schema2061(x) { return false }
+if x, present := o["CARTULARY_HARNESS_DETAIL_TOKEN"]; present && !schema2061(x) { return false }
+if x, present := o["CARTULARY_HARNESS_RECOVERY_ATTEMPT"]; present && !schema2067(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "CARTULARY_HARNESS_SUITE_RUNTIME_ROOT","CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID","CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID","CARTULARY_HARNESS_DETAIL_TOKEN","CARTULARY_HARNESS_RECOVERY_ATTEMPT":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2136(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["ok"]; !present { return false }
+if _, present := o["result"]; !present { return false }
+if _, present := o["error"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2137(x) { return false }
+if x, present := o["ok"]; present && !schema2138(x) { return false }
+if x, present := o["result"]; present && !schema2094(x) { return false }
+if x, present := o["error"]; present && !schema2139(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","ok","result","error":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2137(v any) bool {
+if !(schemaEqual(v, "allocate_recovery_output") || schemaEqual(v, "begin_recovery_attempt") || schemaEqual(v, "borrow") || schemaEqual(v, "claim_recovery_output") || schemaEqual(v, "close") || schemaEqual(v, "create") || schemaEqual(v, "create_diagnostic_scope") || schemaEqual(v, "finish_recovery_attempt") || schemaEqual(v, "inspect_diagnostic_scope") || schemaEqual(v, "private_path") || schemaEqual(v, "producer_environment") || schemaEqual(v, "record") || schemaEqual(v, "recover_close") || schemaEqual(v, "recovery_detail_path") || schemaEqual(v, "recovery_path") || schemaEqual(v, "register") || schemaEqual(v, "settle_diagnostic_scope") || schemaEqual(v, "inspect_resource")) { return false }
+return true
+}
+
+func schema2138(v any) bool {
+if !schemaEqual(v, false) { return false }
+return true
+}
+
+func schema2139(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["reason"]; !present { return false }
+if _, present := o["errno"]; !present { return false }
+if _, present := o["process_id"]; !present { return false }
+if _, present := o["proof_file"]; !present { return false }
+if x, present := o["reason"]; present && !schema2140(x) { return false }
+if x, present := o["errno"]; present && !schema2141(x) { return false }
+if x, present := o["process_id"]; present && !schema2142(x) { return false }
+if x, present := o["proof_file"]; present && !schema2143(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "reason","errno","process_id","proof_file":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2140(v any) bool {
+if !(schemaEqual(v, "unsafe") || schemaEqual(v, "unresolved") || schemaEqual(v, "deadline") || schemaEqual(v, "io") || schemaEqual(v, "internal")) { return false }
+return true
+}
+
+func schema2141(v any) bool {
+if !(schemaType(v, "integer") || schemaType(v, "null")) { return false }
+if n, ok := v.(float64); ok && n < 1 { return false }
+if n, ok := v.(float64); ok && n > 4095 { return false }
+return true
+}
+
+func schema2142(v any) bool {
+if !(schemaType(v, "integer") || schemaType(v, "null")) { return false }
+if n, ok := v.(float64); ok && n < 2 { return false }
+if n, ok := v.(float64); ok && n > 2147483647 { return false }
+return true
+}
+
 func schema2143(v any) bool {
+if !(schemaEqual(v, "stat") || schemaEqual(v, "status") || schemaEqual(v, "environ") || schemaEqual(v, "statm") || schemaEqual(v, nil)) { return false }
+return true
+}
+
+func schema2144(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["repository"]; !present { return false }
+if _, present := o["run_root"]; !present { return false }
+if _, present := o["run_id"]; !present { return false }
+if _, present := o["root"]; !present { return false }
+if _, present := o["lease_id"]; !present { return false }
+if _, present := o["resource"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2145(x) { return false }
+if x, present := o["repository"]; present && !schema2061(x) { return false }
+if x, present := o["run_root"]; present && !schema2061(x) { return false }
+if x, present := o["run_id"]; present && !schema2062(x) { return false }
+if x, present := o["root"]; present && !schema2061(x) { return false }
+if x, present := o["lease_id"]; present && !schema2066(x) { return false }
+if x, present := o["resource"]; present && !schema2079(x) { return false }
+if x, present := o["recovery_attempt"]; present && !schema2067(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","repository","run_root","run_id","root","lease_id","resource","recovery_attempt":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2145(v any) bool {
+if !schemaEqual(v, "inspect_resource") { return false }
+return true
+}
+
+func schema2146(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["schema_id"]; !present { return false }
+if _, present := o["request_id"]; !present { return false }
+if _, present := o["operation"]; !present { return false }
+if _, present := o["ok"]; !present { return false }
+if _, present := o["result"]; !present { return false }
+if x, present := o["schema_id"]; present && !schema2058(x) { return false }
+if x, present := o["request_id"]; present && !schema2059(x) { return false }
+if x, present := o["operation"]; present && !schema2145(x) { return false }
+if x, present := o["ok"]; present && !schema2086(x) { return false }
+if x, present := o["result"]; present && !schema2079(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "schema_id","request_id","operation","ok","result":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2147(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -21986,16 +22039,16 @@ if _, present := o["repeat"]; !present { return false }
 if _, present := o["repetitions"]; !present { return false }
 if _, present := o["passed"]; !present { return false }
 if _, present := o["failed"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2144(x) { return false }
-if x, present := o["run_id"]; present && !schema2145(x) { return false }
-if x, present := o["owner_id"]; present && !schema2146(x) { return false }
-if x, present := o["row_ids"]; present && !schema2147(x) { return false }
-if x, present := o["load"]; present && !schema2149(x) { return false }
-if x, present := o["load_profile"]; present && !schema2150(x) { return false }
-if x, present := o["repeat"]; present && !schema2152(x) { return false }
-if x, present := o["repetitions"]; present && !schema2153(x) { return false }
-if x, present := o["passed"]; present && !schema2151(x) { return false }
-if x, present := o["failed"]; present && !schema2151(x) { return false }
+if x, present := o["schema_id"]; present && !schema2148(x) { return false }
+if x, present := o["run_id"]; present && !schema2149(x) { return false }
+if x, present := o["owner_id"]; present && !schema2150(x) { return false }
+if x, present := o["row_ids"]; present && !schema2151(x) { return false }
+if x, present := o["load"]; present && !schema2153(x) { return false }
+if x, present := o["load_profile"]; present && !schema2154(x) { return false }
+if x, present := o["repeat"]; present && !schema2156(x) { return false }
+if x, present := o["repetitions"]; present && !schema2157(x) { return false }
+if x, present := o["passed"]; present && !schema2155(x) { return false }
+if x, present := o["failed"]; present && !schema2155(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22008,12 +22061,12 @@ return false
 return true
 }
 
-func schema2144(v any) bool {
+func schema2148(v any) bool {
 if !schemaEqual(v, "cartulary.harness_stress_summary.v1") { return false }
 return true
 }
 
-func schema2145(v any) bool {
+func schema2149(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,96,0x3ff000000000000,0x7fffffe07fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
@@ -22021,7 +22074,7 @@ if !schemaToken(s,"",1,96,0x3ff000000000000,0x7fffffe07fffffe,0x3ff600000000000,
 return true
 }
 
-func schema2146(v any) bool {
+func schema2150(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -22030,18 +22083,18 @@ if schemaLength(s) > 256 { return false }
 return true
 }
 
-func schema2147(v any) bool {
+func schema2151(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 4096 { return false }
-for i := 0; i < len(a); i++ { if !schema2148(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2152(a[i]) { return false } }
 }
 return true
 }
 
-func schema2148(v any) bool {
+func schema2152(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -22050,21 +22103,21 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema2149(v any) bool {
+func schema2153(v any) bool {
 if !(schemaEqual(v, "none") || schemaEqual(v, "cpu") || schemaEqual(v, "io") || schemaEqual(v, "mixed")) { return false }
 return true
 }
 
-func schema2150(v any) bool {
+func schema2154(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["cpu_threads"]; !present { return false }
 if _, present := o["flush_writers"]; !present { return false }
 if _, present := o["flush_block_bytes"]; !present { return false }
-if x, present := o["cpu_threads"]; present && !schema2151(x) { return false }
-if x, present := o["flush_writers"]; present && !schema2151(x) { return false }
-if x, present := o["flush_block_bytes"]; present && !schema2151(x) { return false }
+if x, present := o["cpu_threads"]; present && !schema2155(x) { return false }
+if x, present := o["flush_writers"]; present && !schema2155(x) { return false }
+if x, present := o["flush_block_bytes"]; present && !schema2155(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22077,30 +22130,30 @@ return false
 return true
 }
 
-func schema2151(v any) bool {
+func schema2155(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2152(v any) bool {
+func schema2156(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 50 { return false }
 return true
 }
 
-func schema2153(v any) bool {
+func schema2157(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 50 { return false }
-for i := 0; i < len(a); i++ { if !schema2154(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2158(a[i]) { return false } }
 }
 return true
 }
 
-func schema2154(v any) bool {
+func schema2158(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -22110,12 +22163,12 @@ if _, present := o["status"]; !present { return false }
 if _, present := o["exit_code"]; !present { return false }
 if _, present := o["wall_duration_ms"]; !present { return false }
 if _, present := o["failed_rows"]; !present { return false }
-if x, present := o["index"]; present && !schema2152(x) { return false }
-if x, present := o["run_id"]; present && !schema2155(x) { return false }
-if x, present := o["status"]; present && !schema2156(x) { return false }
-if x, present := o["exit_code"]; present && !schema2157(x) { return false }
-if x, present := o["wall_duration_ms"]; present && !schema2151(x) { return false }
-if x, present := o["failed_rows"]; present && !schema2158(x) { return false }
+if x, present := o["index"]; present && !schema2156(x) { return false }
+if x, present := o["run_id"]; present && !schema2159(x) { return false }
+if x, present := o["status"]; present && !schema2160(x) { return false }
+if x, present := o["exit_code"]; present && !schema2161(x) { return false }
+if x, present := o["wall_duration_ms"]; present && !schema2155(x) { return false }
+if x, present := o["failed_rows"]; present && !schema2162(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22128,7 +22181,7 @@ return false
 return true
 }
 
-func schema2155(v any) bool {
+func schema2159(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,100,0x3ff000000000000,0x7fffffe07fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
@@ -22136,29 +22189,29 @@ if !schemaToken(s,"",1,100,0x3ff000000000000,0x7fffffe07fffffe,0x3ff600000000000
 return true
 }
 
-func schema2156(v any) bool {
+func schema2160(v any) bool {
 if !(schemaEqual(v, "pass") || schemaEqual(v, "fail") || schemaEqual(v, "cancelled")) { return false }
 return true
 }
 
-func schema2157(v any) bool {
+func schema2161(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 255 { return false }
 return true
 }
 
-func schema2158(v any) bool {
+func schema2162(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 4096 { return false }
-for i := 0; i < len(a); i++ { if !schema2148(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2152(a[i]) { return false } }
 }
 return true
 }
 
-func schema2159(v any) bool {
+func schema2163(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -22170,15 +22223,15 @@ if _, present := o["created_at"]; !present { return false }
 if _, present := o["repository"]; !present { return false }
 if _, present := o["run_root"]; !present { return false }
 if _, present := o["output_roots"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2160(x) { return false }
-if x, present := o["lease_id"]; present && !schema2161(x) { return false }
-if x, present := o["run_id"]; present && !schema2162(x) { return false }
-if x, present := o["owner_uid"]; present && !schema2163(x) { return false }
-if x, present := o["created_at"]; present && !schema2164(x) { return false }
-if x, present := o["repository"]; present && !schema2165(x) { return false }
-if x, present := o["run_root"]; present && !schema2165(x) { return false }
-if x, present := o["output_roots"]; present && !schema2166(x) { return false }
-if x, present := o["claimed_outputs"]; present && !schema2166(x) { return false }
+if x, present := o["schema_id"]; present && !schema2164(x) { return false }
+if x, present := o["lease_id"]; present && !schema2165(x) { return false }
+if x, present := o["run_id"]; present && !schema2166(x) { return false }
+if x, present := o["owner_uid"]; present && !schema2167(x) { return false }
+if x, present := o["created_at"]; present && !schema2168(x) { return false }
+if x, present := o["repository"]; present && !schema2169(x) { return false }
+if x, present := o["run_root"]; present && !schema2169(x) { return false }
+if x, present := o["output_roots"]; present && !schema2170(x) { return false }
+if x, present := o["claimed_outputs"]; present && !schema2170(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22191,12 +22244,12 @@ return false
 return true
 }
 
-func schema2160(v any) bool {
+func schema2164(v any) bool {
 if !schemaEqual(v, "cartulary.harness_suite_runtime_owner.v2") { return false }
 return true
 }
 
-func schema2161(v any) bool {
+func schema2165(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", s) { return false }
@@ -22204,7 +22257,7 @@ if !schemaPattern("^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 return true
 }
 
-func schema2162(v any) bool {
+func schema2166(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,96,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
@@ -22212,18 +22265,18 @@ if !schemaToken(s,"",1,96,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,
 return true
 }
 
-func schema2163(v any) bool {
+func schema2167(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2164(v any) bool {
+func schema2168(v any) bool {
 if !(schemaType(v, "string")) { return false }
 return true
 }
 
-func schema2165(v any) bool {
+func schema2169(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -22232,18 +22285,18 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema2166(v any) bool {
+func schema2170(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 128 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2165(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2169(a[i]) { return false } }
 }
 return true
 }
 
-func schema2167(v any) bool {
+func schema2171(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -22261,20 +22314,20 @@ if _, present := o["actual_dependency_critical_path_ms"]; !present { return fals
 if _, present := o["timing_accounting"]; !present { return false }
 if _, present := o["children"]; !present { return false }
 if _, present := o["evidence_refs"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2168(x) { return false }
-if x, present := o["target"]; present && !schema2169(x) { return false }
-if x, present := o["command_id"]; present && !schema2170(x) { return false }
-if x, present := o["status"]; present && !schema2171(x) { return false }
-if x, present := o["failure_class"]; present && !schema2172(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2172(x) { return false }
-if x, present := o["workload_digest"]; present && !schema2173(x) { return false }
-if x, present := o["unit_ids"]; present && !schema2174(x) { return false }
-if x, present := o["inclusive_wall_ms"]; present && !schema2176(x) { return false }
-if x, present := o["exclusive_wall_ms"]; present && !schema2176(x) { return false }
-if x, present := o["actual_dependency_critical_path_ms"]; present && !schema2176(x) { return false }
-if x, present := o["timing_accounting"]; present && !schema2177(x) { return false }
-if x, present := o["children"]; present && !schema2178(x) { return false }
-if x, present := o["evidence_refs"]; present && !schema2179(x) { return false }
+if x, present := o["schema_id"]; present && !schema2172(x) { return false }
+if x, present := o["target"]; present && !schema2173(x) { return false }
+if x, present := o["command_id"]; present && !schema2174(x) { return false }
+if x, present := o["status"]; present && !schema2175(x) { return false }
+if x, present := o["failure_class"]; present && !schema2176(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2176(x) { return false }
+if x, present := o["workload_digest"]; present && !schema2177(x) { return false }
+if x, present := o["unit_ids"]; present && !schema2178(x) { return false }
+if x, present := o["inclusive_wall_ms"]; present && !schema2180(x) { return false }
+if x, present := o["exclusive_wall_ms"]; present && !schema2180(x) { return false }
+if x, present := o["actual_dependency_critical_path_ms"]; present && !schema2180(x) { return false }
+if x, present := o["timing_accounting"]; present && !schema2181(x) { return false }
+if x, present := o["children"]; present && !schema2182(x) { return false }
+if x, present := o["evidence_refs"]; present && !schema2183(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22287,12 +22340,12 @@ return false
 return true
 }
 
-func schema2168(v any) bool {
+func schema2172(v any) bool {
 if !schemaEqual(v, "cartulary.harness_target_summary.v1") { return false }
 return true
 }
 
-func schema2169(v any) bool {
+func schema2173(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,0x7fffffe87fffffe) { return false }
@@ -22300,7 +22353,7 @@ if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,
 return true
 }
 
-func schema2170(v any) bool {
+func schema2174(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^cartulary\\.harness\\.command\\.[a-z][a-z0-9_]*\\.v[1-9][0-9]*$", s) { return false }
@@ -22308,12 +22361,12 @@ if !schemaPattern("^cartulary\\.harness\\.command\\.[a-z][a-z0-9_]*\\.v[1-9][0-9
 return true
 }
 
-func schema2171(v any) bool {
+func schema2175(v any) bool {
 if !(schemaEqual(v, "pass") || schemaEqual(v, "fail") || schemaEqual(v, "cancelled") || schemaEqual(v, "skipped")) { return false }
 return true
 }
 
-func schema2172(v any) bool {
+func schema2176(v any) bool {
 if !(schemaType(v, "string") || schemaType(v, "null")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
@@ -22321,41 +22374,11 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000
 return true
 }
 
-func schema2173(v any) bool {
+func schema2177(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
 }
-return true
-}
-
-func schema2174(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2175(a[i]) { return false } }
-}
-return true
-}
-
-func schema2175(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if schemaLength(s) < 1 { return false }
-if schemaLength(s) > 255 { return false }
-}
-return true
-}
-
-func schema2176(v any) bool {
-if !(schemaType(v, "integer")) { return false }
-if n, ok := v.(float64); ok && n < 0 { return false }
-return true
-}
-
-func schema2177(v any) bool {
-if !schema1815(v) { return false }
 return true
 }
 
@@ -22364,22 +22387,52 @@ if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2169(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2179(a[i]) { return false } }
 }
 return true
 }
 
 func schema2179(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2180(a[i]) { return false } }
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if schemaLength(s) < 1 { return false }
+if schemaLength(s) > 255 { return false }
 }
 return true
 }
 
 func schema2180(v any) bool {
+if !(schemaType(v, "integer")) { return false }
+if n, ok := v.(float64); ok && n < 0 { return false }
+return true
+}
+
+func schema2181(v any) bool {
+if !schema1819(v) { return false }
+return true
+}
+
+func schema2182(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if !schemaUnique(a) { return false }
+for i := 0; i < len(a); i++ { if !schema2173(a[i]) { return false } }
+}
+return true
+}
+
+func schema2183(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if !schemaUnique(a) { return false }
+for i := 0; i < len(a); i++ { if !schema2184(a[i]) { return false } }
+}
+return true
+}
+
+func schema2184(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -22388,7 +22441,7 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema2181(v any) bool {
+func schema2185(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -22401,31 +22454,31 @@ if _, present := o["status"]; !present { return false }
 if _, present := o["needs"]; !present { return false }
 if _, present := o["resource_claims"]; !present { return false }
 if _, present := o["service_dependencies"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2182(x) { return false }
-if x, present := o["seq"]; present && !schema2183(x) { return false }
-if x, present := o["monotonic_ms"]; present && !schema2184(x) { return false }
-if x, present := o["event"]; present && !schema2185(x) { return false }
-if x, present := o["unit_id"]; present && !schema2186(x) { return false }
-if x, present := o["status"]; present && !schema2187(x) { return false }
-if x, present := o["needs"]; present && !schema2188(x) { return false }
-if x, present := o["resource_claims"]; present && !schema2190(x) { return false }
-if x, present := o["service_dependencies"]; present && !schema2191(x) { return false }
-if x, present := o["wait_reason"]; present && !schema2192(x) { return false }
-if x, present := o["blocked_resources"]; present && !schema2193(x) { return false }
-if x, present := o["blocking_units"]; present && !schema2196(x) { return false }
-if x, present := o["blocking_units_omitted"]; present && !schema2184(x) { return false }
-if x, present := o["cache_profile_id"]; present && !schema2198(x) { return false }
-if x, present := o["cache_reason"]; present && !schema2195(x) { return false }
-if x, present := o["output_digest"]; present && !schema2199(x) { return false }
-if x, present := o["fixture_lease_id"]; present && !schema2186(x) { return false }
-if x, present := o["failure_class"]; present && !schema2195(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2195(x) { return false }
-if x, present := o["unit_kind"]; present && !schema2200(x) { return false }
-if x, present := o["row_ids"]; present && !schema2201(x) { return false }
-if x, present := o["interval_id"]; present && !schema2203(x) { return false }
-if x, present := o["phase"]; present && !schema2204(x) { return false }
-if x, present := o["phase_outcome"]; present && !schema2206(x) { return false }
-if x, present := o["service_scope_refs"]; present && !schema2207(x) { return false }
+if x, present := o["schema_id"]; present && !schema2186(x) { return false }
+if x, present := o["seq"]; present && !schema2187(x) { return false }
+if x, present := o["monotonic_ms"]; present && !schema2188(x) { return false }
+if x, present := o["event"]; present && !schema2189(x) { return false }
+if x, present := o["unit_id"]; present && !schema2190(x) { return false }
+if x, present := o["status"]; present && !schema2191(x) { return false }
+if x, present := o["needs"]; present && !schema2192(x) { return false }
+if x, present := o["resource_claims"]; present && !schema2194(x) { return false }
+if x, present := o["service_dependencies"]; present && !schema2195(x) { return false }
+if x, present := o["wait_reason"]; present && !schema2196(x) { return false }
+if x, present := o["blocked_resources"]; present && !schema2197(x) { return false }
+if x, present := o["blocking_units"]; present && !schema2200(x) { return false }
+if x, present := o["blocking_units_omitted"]; present && !schema2188(x) { return false }
+if x, present := o["cache_profile_id"]; present && !schema2202(x) { return false }
+if x, present := o["cache_reason"]; present && !schema2199(x) { return false }
+if x, present := o["output_digest"]; present && !schema2203(x) { return false }
+if x, present := o["fixture_lease_id"]; present && !schema2190(x) { return false }
+if x, present := o["failure_class"]; present && !schema2199(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2199(x) { return false }
+if x, present := o["unit_kind"]; present && !schema2204(x) { return false }
+if x, present := o["row_ids"]; present && !schema2205(x) { return false }
+if x, present := o["interval_id"]; present && !schema2207(x) { return false }
+if x, present := o["phase"]; present && !schema2208(x) { return false }
+if x, present := o["phase_outcome"]; present && !schema2210(x) { return false }
+if x, present := o["service_scope_refs"]; present && !schema2211(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22435,33 +22488,33 @@ return false
 }
 }
 }
-if !(schema2209(v) && schema2213(v) && schema2222(v) && schema2226(v) && schema2230(v)) { return false }
+if !(schema2213(v) && schema2217(v) && schema2226(v) && schema2230(v) && schema2234(v)) { return false }
 return true
 }
 
-func schema2182(v any) bool {
+func schema2186(v any) bool {
 if !schemaEqual(v, "cartulary.harness_unit_event.v5") { return false }
 return true
 }
 
-func schema2183(v any) bool {
+func schema2187(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema2184(v any) bool {
+func schema2188(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2185(v any) bool {
+func schema2189(v any) bool {
 if !(schemaEqual(v, "run_started") || schemaEqual(v, "queued") || schemaEqual(v, "eligible") || schemaEqual(v, "wait_started") || schemaEqual(v, "wait_ended") || schemaEqual(v, "admitted") || schemaEqual(v, "started") || schemaEqual(v, "cache_hit") || schemaEqual(v, "cache_miss") || schemaEqual(v, "cache_bypass") || schemaEqual(v, "fixture_acquired") || schemaEqual(v, "fixture_released") || schemaEqual(v, "completed") || schemaEqual(v, "failed") || schemaEqual(v, "skipped") || schemaEqual(v, "cancelled") || schemaEqual(v, "cleanup_started") || schemaEqual(v, "cleanup_completed") || schemaEqual(v, "run_completed") || schemaEqual(v, "phase_started") || schemaEqual(v, "phase_finished")) { return false }
 return true
 }
 
-func schema2186(v any) bool {
+func schema2190(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -22470,59 +22523,59 @@ if schemaLength(s) > 255 { return false }
 return true
 }
 
-func schema2187(v any) bool {
+func schema2191(v any) bool {
 if !(schemaEqual(v, "pending") || schemaEqual(v, "running") || schemaEqual(v, "passed") || schemaEqual(v, "failed") || schemaEqual(v, "skipped") || schemaEqual(v, "cancelled")) { return false }
 return true
 }
 
-func schema2188(v any) bool {
+func schema2192(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2189(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2193(a[i]) { return false } }
 }
-return true
-}
-
-func schema2189(v any) bool {
-if !schema204(v) { return false }
-return true
-}
-
-func schema2190(v any) bool {
-if !schema99(v) { return false }
-return true
-}
-
-func schema2191(v any) bool {
-if !schema1894(v) { return false }
-return true
-}
-
-func schema2192(v any) bool {
-if !(schemaEqual(v, "resources") || schemaEqual(v, "exclusive_barrier") || schemaEqual(v, "rank") || schemaEqual(v, "scheduler_stop")) { return false }
 return true
 }
 
 func schema2193(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2194(a[i]) { return false } }
-}
+if !schema204(v) { return false }
 return true
 }
 
 func schema2194(v any) bool {
+if !schema99(v) { return false }
+return true
+}
+
+func schema2195(v any) bool {
+if !schema1898(v) { return false }
+return true
+}
+
+func schema2196(v any) bool {
+if !(schemaEqual(v, "resources") || schemaEqual(v, "exclusive_barrier") || schemaEqual(v, "rank") || schemaEqual(v, "scheduler_stop")) { return false }
+return true
+}
+
+func schema2197(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if !schemaUnique(a) { return false }
+for i := 0; i < len(a); i++ { if !schema2198(a[i]) { return false } }
+}
+return true
+}
+
+func schema2198(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["resource"]; !present { return false }
 if _, present := o["blocked_ms"]; !present { return false }
-if x, present := o["resource"]; present && !schema2195(x) { return false }
-if x, present := o["blocked_ms"]; present && !schema2184(x) { return false }
+if x, present := o["resource"]; present && !schema2199(x) { return false }
+if x, present := o["blocked_ms"]; present && !schema2188(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22535,7 +22588,7 @@ return false
 return true
 }
 
-func schema2195(v any) bool {
+func schema2199(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
@@ -22543,25 +22596,25 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000
 return true
 }
 
-func schema2196(v any) bool {
+func schema2200(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 8 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2197(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2201(a[i]) { return false } }
 }
 return true
 }
 
-func schema2197(v any) bool {
+func schema2201(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["unit_id"]; !present { return false }
 if _, present := o["overlap_ms"]; !present { return false }
-if x, present := o["unit_id"]; present && !schema2189(x) { return false }
-if x, present := o["overlap_ms"]; present && !schema2184(x) { return false }
+if x, present := o["unit_id"]; present && !schema2193(x) { return false }
+if x, present := o["overlap_ms"]; present && !schema2188(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22574,7 +22627,7 @@ return false
 return true
 }
 
-func schema2198(v any) bool {
+func schema2202(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff600000000000,0x7fffffe80000000) { return false }
@@ -22582,7 +22635,7 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff600000000000,0x7fffffe80000
 return true
 }
 
-func schema2199(v any) bool {
+func schema2203(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -22590,22 +22643,22 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema2200(v any) bool {
+func schema2204(v any) bool {
 if !(schemaEqual(v, "runner") || schemaEqual(v, "readiness") || schemaEqual(v, "lifecycle") || schemaEqual(v, "finalizer") || schemaEqual(v, "policy") || schemaEqual(v, "artifact") || schemaEqual(v, "fixture_builder")) { return false }
 return true
 }
 
-func schema2201(v any) bool {
+func schema2205(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2202(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2206(a[i]) { return false } }
 }
 return true
 }
 
-func schema2202(v any) bool {
+func schema2206(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 255 { return false }
@@ -22613,7 +22666,7 @@ if schemaLength(s) > 255 { return false }
 return true
 }
 
-func schema2203(v any) bool {
+func schema2207(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"phase:",1,-1,0x3ff000000000000,0x0,0x3ff000000000000,0x0) { return false }
@@ -22621,66 +22674,36 @@ if !schemaToken(s,"phase:",1,-1,0x3ff000000000000,0x0,0x3ff000000000000,0x0) { r
 return true
 }
 
-func schema2204(v any) bool {
-if !schema2205(v) { return false }
+func schema2208(v any) bool {
+if !schema2209(v) { return false }
 return true
 }
 
-func schema2205(v any) bool {
+func schema2209(v any) bool {
 if !(schemaEqual(v, "cache_lookup") || schemaEqual(v, "host_admission") || schemaEqual(v, "fixture_acquire") || schemaEqual(v, "runner") || schemaEqual(v, "report_parse") || schemaEqual(v, "evidence_write") || schemaEqual(v, "fixture_release") || schemaEqual(v, "cache_publish")) { return false }
 return true
 }
 
-func schema2206(v any) bool {
+func schema2210(v any) bool {
 if !(schemaEqual(v, "completed") || schemaEqual(v, "failed") || schemaEqual(v, "cancelled")) { return false }
 return true
 }
 
-func schema2207(v any) bool {
+func schema2211(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 4 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2208(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2212(a[i]) { return false } }
 }
-return true
-}
-
-func schema2208(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if !schemaPattern("^_shared/test-services/[A-Za-z0-9][A-Za-z0-9._-]*/service-scope\\.json$", s) { return false }
-}
-return true
-}
-
-func schema2209(v any) bool {
-if schema2210(v) {
-if !schema2212(v) { return false }
-} else {
-}
-return true
-}
-
-func schema2210(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["event"]; !present { return false }
-if x, present := o["event"]; present && !schema2211(x) { return false }
-}
-return true
-}
-
-func schema2211(v any) bool {
-if !(schemaEqual(v, "wait_started") || schemaEqual(v, "wait_ended")) { return false }
 return true
 }
 
 func schema2212(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["wait_reason"]; !present { return false }
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if !schemaPattern("^_shared/test-services/[A-Za-z0-9][A-Za-z0-9._-]*/service-scope\\.json$", s) { return false }
 }
 return true
 }
@@ -22689,7 +22712,6 @@ func schema2213(v any) bool {
 if schema2214(v) {
 if !schema2216(v) { return false }
 } else {
-if !schema2217(v) { return false }
 }
 return true
 }
@@ -22704,81 +22726,81 @@ return true
 }
 
 func schema2215(v any) bool {
-if !schemaEqual(v, "wait_ended") { return false }
+if !(schemaEqual(v, "wait_started") || schemaEqual(v, "wait_ended")) { return false }
 return true
 }
 
 func schema2216(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["blocked_resources"]; !present { return false }
-if _, present := o["blocking_units"]; !present { return false }
-if _, present := o["blocking_units_omitted"]; !present { return false }
+if _, present := o["wait_reason"]; !present { return false }
 }
 return true
 }
 
 func schema2217(v any) bool {
-if schema2218(v) { return false }
+if schema2218(v) {
+if !schema2220(v) { return false }
+} else {
+if !schema2221(v) { return false }
+}
 return true
 }
 
 func schema2218(v any) bool {
-if !(schema2219(v) || schema2220(v) || schema2221(v)) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["event"]; !present { return false }
+if x, present := o["event"]; present && !schema2219(x) { return false }
+}
 return true
 }
 
 func schema2219(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["blocked_resources"]; !present { return false }
-}
+if !schemaEqual(v, "wait_ended") { return false }
 return true
 }
 
 func schema2220(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
+if _, present := o["blocked_resources"]; !present { return false }
 if _, present := o["blocking_units"]; !present { return false }
-}
-return true
-}
-
-func schema2221(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
 if _, present := o["blocking_units_omitted"]; !present { return false }
 }
 return true
 }
 
-func schema2222(v any) bool {
-if schema2223(v) {
-if !schema2225(v) { return false }
-} else {
+func schema2221(v any) bool {
+if schema2222(v) { return false }
+return true
 }
+
+func schema2222(v any) bool {
+if !(schema2223(v) || schema2224(v) || schema2225(v)) { return false }
 return true
 }
 
 func schema2223(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["event"]; !present { return false }
-if x, present := o["event"]; present && !schema2224(x) { return false }
+if _, present := o["blocked_resources"]; !present { return false }
 }
 return true
 }
 
 func schema2224(v any) bool {
-if !schemaEqual(v, "queued") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["blocking_units"]; !present { return false }
+}
 return true
 }
 
 func schema2225(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["unit_kind"]; !present { return false }
-if _, present := o["row_ids"]; !present { return false }
+if _, present := o["blocking_units_omitted"]; !present { return false }
 }
 return true
 }
@@ -22801,15 +22823,15 @@ return true
 }
 
 func schema2228(v any) bool {
-if !(schemaEqual(v, "phase_started") || schemaEqual(v, "phase_finished")) { return false }
+if !schemaEqual(v, "queued") { return false }
 return true
 }
 
 func schema2229(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["interval_id"]; !present { return false }
-if _, present := o["phase"]; !present { return false }
+if _, present := o["unit_kind"]; !present { return false }
+if _, present := o["row_ids"]; !present { return false }
 }
 return true
 }
@@ -22832,11 +22854,42 @@ return true
 }
 
 func schema2232(v any) bool {
-if !schemaEqual(v, "phase_finished") { return false }
+if !(schemaEqual(v, "phase_started") || schemaEqual(v, "phase_finished")) { return false }
 return true
 }
 
 func schema2233(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["interval_id"]; !present { return false }
+if _, present := o["phase"]; !present { return false }
+}
+return true
+}
+
+func schema2234(v any) bool {
+if schema2235(v) {
+if !schema2237(v) { return false }
+} else {
+}
+return true
+}
+
+func schema2235(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["event"]; !present { return false }
+if x, present := o["event"]; present && !schema2236(x) { return false }
+}
+return true
+}
+
+func schema2236(v any) bool {
+if !schemaEqual(v, "phase_finished") { return false }
+return true
+}
+
+func schema2237(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["phase_outcome"]; !present { return false }
@@ -22844,7 +22897,7 @@ if _, present := o["phase_outcome"]; !present { return false }
 return true
 }
 
-func schema2234(v any) bool {
+func schema2238(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -22855,13 +22908,13 @@ if _, present := o["device"]; !present { return false }
 if _, present := o["inode"]; !present { return false }
 if _, present := o["byte_length"]; !present { return false }
 if _, present := o["last_seq"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2235(x) { return false }
-if x, present := o["run_id"]; present && !schema2236(x) { return false }
-if x, present := o["file"]; present && !schema2237(x) { return false }
-if x, present := o["device"]; present && !schema2238(x) { return false }
-if x, present := o["inode"]; present && !schema2238(x) { return false }
-if x, present := o["byte_length"]; present && !schema2239(x) { return false }
-if x, present := o["last_seq"]; present && !schema2239(x) { return false }
+if x, present := o["schema_id"]; present && !schema2239(x) { return false }
+if x, present := o["run_id"]; present && !schema2240(x) { return false }
+if x, present := o["file"]; present && !schema2241(x) { return false }
+if x, present := o["device"]; present && !schema2242(x) { return false }
+if x, present := o["inode"]; present && !schema2242(x) { return false }
+if x, present := o["byte_length"]; present && !schema2243(x) { return false }
+if x, present := o["last_seq"]; present && !schema2243(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22874,12 +22927,12 @@ return false
 return true
 }
 
-func schema2235(v any) bool {
+func schema2239(v any) bool {
 if !schemaEqual(v, "cartulary.harness_unit_event_prefix.v1") { return false }
 return true
 }
 
-func schema2236(v any) bool {
+func schema2240(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -22889,7 +22942,7 @@ if !schemaToken(s,"",1,-1,0x3ff600000000000,0x7fffffe87fffffe,0x3ff600000000000,
 return true
 }
 
-func schema2237(v any) bool {
+func schema2241(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -22898,7 +22951,7 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema2238(v any) bool {
+func schema2242(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^(0|[1-9][0-9]{0,19})$", s) { return false }
@@ -22906,14 +22959,14 @@ if !schemaPattern("^(0|[1-9][0-9]{0,19})$", s) { return false }
 return true
 }
 
-func schema2239(v any) bool {
+func schema2243(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
 return true
 }
 
-func schema2240(v any) bool {
+func schema2244(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -22922,11 +22975,11 @@ if _, present := o["unit_id"]; !present { return false }
 if _, present := o["complete"]; !present { return false }
 if _, present := o["work"]; !present { return false }
 if _, present := o["stages"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2241(x) { return false }
-if x, present := o["unit_id"]; present && !schema2242(x) { return false }
-if x, present := o["complete"]; present && !schema2243(x) { return false }
-if x, present := o["work"]; present && !schema2244(x) { return false }
-if x, present := o["stages"]; present && !schema2249(x) { return false }
+if x, present := o["schema_id"]; present && !schema2245(x) { return false }
+if x, present := o["unit_id"]; present && !schema2246(x) { return false }
+if x, present := o["complete"]; present && !schema2247(x) { return false }
+if x, present := o["work"]; present && !schema2248(x) { return false }
+if x, present := o["stages"]; present && !schema2253(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22939,12 +22992,12 @@ return false
 return true
 }
 
-func schema2241(v any) bool {
+func schema2245(v any) bool {
 if !schemaEqual(v, "cartulary.harness_unit_execution.v1") { return false }
 return true
 }
 
-func schema2242(v any) bool {
+func schema2246(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -22954,31 +23007,31 @@ if !schemaPattern("^[A-Za-z0-9_.:/-]+$", s) { return false }
 return true
 }
 
-func schema2243(v any) bool {
+func schema2247(v any) bool {
 if !(schemaType(v, "boolean")) { return false }
 return true
 }
 
-func schema2244(v any) bool {
+func schema2248(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 64 { return false }
-for i := 0; i < len(a); i++ { if !schema2245(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2249(a[i]) { return false } }
 }
 return true
 }
 
-func schema2245(v any) bool {
+func schema2249(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["producer"]; !present { return false }
 if _, present := o["mode"]; !present { return false }
 if _, present := o["reason"]; !present { return false }
-if x, present := o["producer"]; present && !schema2246(x) { return false }
-if x, present := o["mode"]; present && !schema2247(x) { return false }
-if x, present := o["reason"]; present && !schema2248(x) { return false }
+if x, present := o["producer"]; present && !schema2250(x) { return false }
+if x, present := o["mode"]; present && !schema2251(x) { return false }
+if x, present := o["reason"]; present && !schema2252(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -22991,7 +23044,7 @@ return false
 return true
 }
 
-func schema2246(v any) bool {
+func schema2250(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -23001,12 +23054,12 @@ if !schemaPattern("^[A-Za-z0-9_.:/-]+$", s) { return false }
 return true
 }
 
-func schema2247(v any) bool {
+func schema2251(v any) bool {
 if !(schemaEqual(v, "reused") || schemaEqual(v, "built") || schemaEqual(v, "installed")) { return false }
 return true
 }
 
-func schema2248(v any) bool {
+func schema2252(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -23016,26 +23069,26 @@ if !schemaToken(s,"",1,-1,0x3ff000000000000,0x7fffffe80000000,0x3ff000000000000,
 return true
 }
 
-func schema2249(v any) bool {
+func schema2253(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 256 { return false }
-for i := 0; i < len(a); i++ { if !schema2250(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2254(a[i]) { return false } }
 }
 return true
 }
 
-func schema2250(v any) bool {
+func schema2254(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["name"]; !present { return false }
 if _, present := o["offset_ms"]; !present { return false }
 if _, present := o["duration_ms"]; !present { return false }
-if x, present := o["name"]; present && !schema2251(x) { return false }
-if x, present := o["offset_ms"]; present && !schema2252(x) { return false }
-if x, present := o["duration_ms"]; present && !schema2252(x) { return false }
+if x, present := o["name"]; present && !schema2255(x) { return false }
+if x, present := o["offset_ms"]; present && !schema2256(x) { return false }
+if x, present := o["duration_ms"]; present && !schema2256(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23048,7 +23101,7 @@ return false
 return true
 }
 
-func schema2251(v any) bool {
+func schema2255(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -23058,13 +23111,13 @@ if !schemaPattern("^[A-Za-z0-9_.:/ -]+$", s) { return false }
 return true
 }
 
-func schema2252(v any) bool {
+func schema2256(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2253(v any) bool {
+func schema2257(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -23079,17 +23132,17 @@ if _, present := o["failure_reason"]; !present { return false }
 if _, present := o["evidence_outputs"]; !present { return false }
 if _, present := o["missing_outputs"]; !present { return false }
 if _, present := o["items_run"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2254(x) { return false }
-if x, present := o["unit_id"]; present && !schema2255(x) { return false }
-if x, present := o["semantic_digest"]; present && !schema2256(x) { return false }
-if x, present := o["status"]; present && !schema2257(x) { return false }
-if x, present := o["exit_code"]; present && !schema2258(x) { return false }
-if x, present := o["signal"]; present && !schema2259(x) { return false }
-if x, present := o["failure_class"]; present && !schema2260(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2260(x) { return false }
-if x, present := o["evidence_outputs"]; present && !schema2261(x) { return false }
-if x, present := o["missing_outputs"]; present && !schema2261(x) { return false }
-if x, present := o["items_run"]; present && !schema2263(x) { return false }
+if x, present := o["schema_id"]; present && !schema2258(x) { return false }
+if x, present := o["unit_id"]; present && !schema2259(x) { return false }
+if x, present := o["semantic_digest"]; present && !schema2260(x) { return false }
+if x, present := o["status"]; present && !schema2261(x) { return false }
+if x, present := o["exit_code"]; present && !schema2262(x) { return false }
+if x, present := o["signal"]; present && !schema2263(x) { return false }
+if x, present := o["failure_class"]; present && !schema2264(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2264(x) { return false }
+if x, present := o["evidence_outputs"]; present && !schema2265(x) { return false }
+if x, present := o["missing_outputs"]; present && !schema2265(x) { return false }
+if x, present := o["items_run"]; present && !schema2267(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23102,34 +23155,34 @@ return false
 return true
 }
 
-func schema2254(v any) bool {
+func schema2258(v any) bool {
 if !schemaEqual(v, "cartulary.harness_unit_result.v2") { return false }
 return true
 }
 
-func schema2255(v any) bool {
+func schema2259(v any) bool {
 if !schema204(v) { return false }
 return true
 }
 
-func schema2256(v any) bool {
-if !schema1947(v) { return false }
+func schema2260(v any) bool {
+if !schema1951(v) { return false }
 return true
 }
 
-func schema2257(v any) bool {
+func schema2261(v any) bool {
 if !(schemaEqual(v, "passed") || schemaEqual(v, "failed") || schemaEqual(v, "skipped") || schemaEqual(v, "cancelled")) { return false }
 return true
 }
 
-func schema2258(v any) bool {
+func schema2262(v any) bool {
 if !(schemaType(v, "integer") || schemaType(v, "null")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 255 { return false }
 return true
 }
 
-func schema2259(v any) bool {
+func schema2263(v any) bool {
 if !(schemaType(v, "string") || schemaType(v, "null")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -23138,7 +23191,7 @@ if schemaLength(s) > 32 { return false }
 return true
 }
 
-func schema2260(v any) bool {
+func schema2264(v any) bool {
 if !(schemaType(v, "string") || schemaType(v, "null")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
@@ -23146,17 +23199,17 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000
 return true
 }
 
-func schema2261(v any) bool {
+func schema2265(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2262(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2266(a[i]) { return false } }
 }
 return true
 }
 
-func schema2262(v any) bool {
+func schema2266(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -23165,18 +23218,18 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema2263(v any) bool {
+func schema2267(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 50000 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2264(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2268(a[i]) { return false } }
 }
 return true
 }
 
-func schema2264(v any) bool {
+func schema2268(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -23185,7 +23238,7 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema2265(v any) bool {
+func schema2269(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -23196,13 +23249,13 @@ if _, present := o["source_files"]; !present { return false }
 if _, present := o["dependencies"]; !present { return false }
 if _, present := o["expected_file"]; !present { return false }
 if _, present := o["supplement_files"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2266(x) { return false }
-if x, present := o["fixture_id"]; present && !schema2267(x) { return false }
-if x, present := o["revision"]; present && !schema2268(x) { return false }
-if x, present := o["source_files"]; present && !schema2269(x) { return false }
-if x, present := o["dependencies"]; present && !schema2279(x) { return false }
-if x, present := o["expected_file"]; present && !schema2284(x) { return false }
-if x, present := o["supplement_files"]; present && !schema2285(x) { return false }
+if x, present := o["schema_id"]; present && !schema2270(x) { return false }
+if x, present := o["fixture_id"]; present && !schema2271(x) { return false }
+if x, present := o["revision"]; present && !schema2272(x) { return false }
+if x, present := o["source_files"]; present && !schema2273(x) { return false }
+if x, present := o["dependencies"]; present && !schema2283(x) { return false }
+if x, present := o["expected_file"]; present && !schema2288(x) { return false }
+if x, present := o["supplement_files"]; present && !schema2289(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23215,33 +23268,33 @@ return false
 return true
 }
 
-func schema2266(v any) bool {
+func schema2270(v any) bool {
 if !schemaEqual(v, "cartulary.ir_fixture_manifest.v1") { return false }
 return true
 }
 
-func schema2267(v any) bool {
+func schema2271(v any) bool {
 if !schemaEqual(v, "ir-incident") { return false }
 return true
 }
 
-func schema2268(v any) bool {
+func schema2272(v any) bool {
 if !schemaEqual(v, float64(1)) { return false }
 return true
 }
 
-func schema2269(v any) bool {
+func schema2273(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 5 { return false }
 if len(a) > 5 { return false }
-for i := 0; i < len(a); i++ { if !schema2270(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2274(a[i]) { return false } }
 }
 return true
 }
 
-func schema2270(v any) bool {
+func schema2274(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -23252,13 +23305,13 @@ if _, present := o["records"]; !present { return false }
 if _, present := o["columns"]; !present { return false }
 if _, present := o["use"]; !present { return false }
 if _, present := o["field_keys"]; !present { return false }
-if x, present := o["logical_path"]; present && !schema2271(x) { return false }
-if x, present := o["size_bytes"]; present && !schema2272(x) { return false }
-if x, present := o["sha256"]; present && !schema2273(x) { return false }
-if x, present := o["records"]; present && !schema2274(x) { return false }
-if x, present := o["columns"]; present && !schema2275(x) { return false }
-if x, present := o["use"]; present && !schema2277(x) { return false }
-if x, present := o["field_keys"]; present && !schema2278(x) { return false }
+if x, present := o["logical_path"]; present && !schema2275(x) { return false }
+if x, present := o["size_bytes"]; present && !schema2276(x) { return false }
+if x, present := o["sha256"]; present && !schema2277(x) { return false }
+if x, present := o["records"]; present && !schema2278(x) { return false }
+if x, present := o["columns"]; present && !schema2279(x) { return false }
+if x, present := o["use"]; present && !schema2281(x) { return false }
+if x, present := o["field_keys"]; present && !schema2282(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23271,7 +23324,7 @@ return false
 return true
 }
 
-func schema2271(v any) bool {
+func schema2275(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*(/[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*)*$", s) { return false }
@@ -23279,14 +23332,14 @@ if !schemaPattern("^[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*(/[A-Za-z0-9_@+-][A-Za-z0-9.
 return true
 }
 
-func schema2272(v any) bool {
+func schema2276(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 33554432 { return false }
 return true
 }
 
-func schema2273(v any) bool {
+func schema2277(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -23294,46 +23347,10 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2274(v any) bool {
+func schema2278(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 500000 { return false }
-return true
-}
-
-func schema2275(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) < 1 { return false }
-if len(a) > 256 { return false }
-if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2276(a[i]) { return false } }
-}
-return true
-}
-
-func schema2276(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if schemaLength(s) < 1 { return false }
-}
-return true
-}
-
-func schema2277(v any) bool {
-if !(schemaEqual(v, "file_upload") || schemaEqual(v, "clipboard") || schemaEqual(v, "entity_alias_operations")) { return false }
-return true
-}
-
-func schema2278(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 256 { return false }
-if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2276(a[i]) { return false } }
-}
 return true
 }
 
@@ -23342,13 +23359,49 @@ if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
-if len(a) > 1 { return false }
+if len(a) > 256 { return false }
+if !schemaUnique(a) { return false }
 for i := 0; i < len(a); i++ { if !schema2280(a[i]) { return false } }
 }
 return true
 }
 
 func schema2280(v any) bool {
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if schemaLength(s) < 1 { return false }
+}
+return true
+}
+
+func schema2281(v any) bool {
+if !(schemaEqual(v, "file_upload") || schemaEqual(v, "clipboard") || schemaEqual(v, "entity_alias_operations")) { return false }
+return true
+}
+
+func schema2282(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 256 { return false }
+if !schemaUnique(a) { return false }
+for i := 0; i < len(a); i++ { if !schema2280(a[i]) { return false } }
+}
+return true
+}
+
+func schema2283(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) < 1 { return false }
+if len(a) > 1 { return false }
+for i := 0; i < len(a); i++ { if !schema2284(a[i]) { return false } }
+}
+return true
+}
+
+func schema2284(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -23357,11 +23410,11 @@ if _, present := o["revision"]; !present { return false }
 if _, present := o["manifest_path"]; !present { return false }
 if _, present := o["manifest_sha256"]; !present { return false }
 if _, present := o["datasets"]; !present { return false }
-if x, present := o["dependency_id"]; present && !schema2281(x) { return false }
-if x, present := o["revision"]; present && !schema2268(x) { return false }
-if x, present := o["manifest_path"]; present && !schema2282(x) { return false }
-if x, present := o["manifest_sha256"]; present && !schema2273(x) { return false }
-if x, present := o["datasets"]; present && !schema2283(x) { return false }
+if x, present := o["dependency_id"]; present && !schema2285(x) { return false }
+if x, present := o["revision"]; present && !schema2272(x) { return false }
+if x, present := o["manifest_path"]; present && !schema2286(x) { return false }
+if x, present := o["manifest_sha256"]; present && !schema2277(x) { return false }
+if x, present := o["datasets"]; present && !schema2287(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23374,31 +23427,31 @@ return false
 return true
 }
 
-func schema2281(v any) bool {
+func schema2285(v any) bool {
 if !schemaEqual(v, "network-flow-orientation") { return false }
 return true
 }
 
-func schema2282(v any) bool {
+func schema2286(v any) bool {
 if !schemaEqual(v, "network-flow-orientation/v1/manifest.json") { return false }
 return true
 }
 
-func schema2283(v any) bool {
+func schema2287(v any) bool {
 if !schemaEqual(v, []any{"day1","day2","overlap"}) { return false }
 return true
 }
 
-func schema2284(v any) bool {
+func schema2288(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["logical_path"]; !present { return false }
 if _, present := o["size_bytes"]; !present { return false }
 if _, present := o["sha256"]; !present { return false }
-if x, present := o["logical_path"]; present && !schema2271(x) { return false }
-if x, present := o["size_bytes"]; present && !schema2272(x) { return false }
-if x, present := o["sha256"]; present && !schema2273(x) { return false }
+if x, present := o["logical_path"]; present && !schema2275(x) { return false }
+if x, present := o["size_bytes"]; present && !schema2276(x) { return false }
+if x, present := o["sha256"]; present && !schema2277(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23411,17 +23464,17 @@ return false
 return true
 }
 
-func schema2285(v any) bool {
+func schema2289(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16 { return false }
-for i := 0; i < len(a); i++ { if !schema2284(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2288(a[i]) { return false } }
 }
 return true
 }
 
-func schema2286(v any) bool {
+func schema2290(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -23435,16 +23488,16 @@ if _, present := o["materialized_input_root"]; !present { return false }
 if _, present := o["produced_artifacts"]; !present { return false }
 if _, present := o["comparison_status"]; !present { return false }
 if _, present := o["failure_phase"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2287(x) { return false }
-if x, present := o["fixture_id"]; present && !schema2288(x) { return false }
-if x, present := o["freeze_revision"]; present && !schema2289(x) { return false }
-if x, present := o["manifest_sha256"]; present && !schema2292(x) { return false }
-if x, present := o["source_bundle_sha256"]; present && !schema2292(x) { return false }
-if x, present := o["expected_bundle_sha256"]; present && !schema2292(x) { return false }
-if x, present := o["materialized_input_root"]; present && !schema2295(x) { return false }
-if x, present := o["produced_artifacts"]; present && !schema2298(x) { return false }
-if x, present := o["comparison_status"]; present && !schema2301(x) { return false }
-if x, present := o["failure_phase"]; present && !schema2302(x) { return false }
+if x, present := o["schema_id"]; present && !schema2291(x) { return false }
+if x, present := o["fixture_id"]; present && !schema2292(x) { return false }
+if x, present := o["freeze_revision"]; present && !schema2293(x) { return false }
+if x, present := o["manifest_sha256"]; present && !schema2296(x) { return false }
+if x, present := o["source_bundle_sha256"]; present && !schema2296(x) { return false }
+if x, present := o["expected_bundle_sha256"]; present && !schema2296(x) { return false }
+if x, present := o["materialized_input_root"]; present && !schema2299(x) { return false }
+if x, present := o["produced_artifacts"]; present && !schema2302(x) { return false }
+if x, present := o["comparison_status"]; present && !schema2305(x) { return false }
+if x, present := o["failure_phase"]; present && !schema2306(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23457,12 +23510,12 @@ return false
 return true
 }
 
-func schema2287(v any) bool {
+func schema2291(v any) bool {
 if !schemaEqual(v, "cartulary.network_flow_fixture_execution.v1") { return false }
 return true
 }
 
-func schema2288(v any) bool {
+func schema2292(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 120 { return false }
@@ -23471,42 +23524,19 @@ if !schemaPattern("^NF-FIX-[0-9]{3}-[a-z0-9][a-z0-9-]*$", s) { return false }
 return true
 }
 
-func schema2289(v any) bool {
-if !(schema2290(v) || schema2291(v)) { return false }
+func schema2293(v any) bool {
+if !(schema2294(v) || schema2295(v)) { return false }
 return true
 }
 
-func schema2290(v any) bool {
+func schema2294(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema2291(v any) bool {
-if !(schemaType(v, "null")) { return false }
-return true
-}
-
-func schema2292(v any) bool {
-if !schema2293(v) { return false }
-return true
-}
-
-func schema2293(v any) bool {
-if !(schema2294(v) || schema2291(v)) { return false }
-return true
-}
-
-func schema2294(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
-}
-return true
-}
-
 func schema2295(v any) bool {
-if !(schema2296(v) || schema2291(v)) { return false }
+if !(schemaType(v, "null")) { return false }
 return true
 }
 
@@ -23516,6 +23546,29 @@ return true
 }
 
 func schema2297(v any) bool {
+if !(schema2298(v) || schema2295(v)) { return false }
+return true
+}
+
+func schema2298(v any) bool {
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
+}
+return true
+}
+
+func schema2299(v any) bool {
+if !(schema2300(v) || schema2295(v)) { return false }
+return true
+}
+
+func schema2300(v any) bool {
+if !schema2301(v) { return false }
+return true
+}
+
+func schema2301(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -23525,26 +23578,26 @@ if !schemaPattern("^[A-Za-z0-9._@+-]+(?:/[A-Za-z0-9._@+-]+)*$", s) { return fals
 return true
 }
 
-func schema2298(v any) bool {
+func schema2302(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 64 { return false }
-for i := 0; i < len(a); i++ { if !schema2299(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2303(a[i]) { return false } }
 }
 return true
 }
 
-func schema2299(v any) bool {
+func schema2303(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["logical_path"]; !present { return false }
 if _, present := o["size_bytes"]; !present { return false }
 if _, present := o["sha256"]; !present { return false }
-if x, present := o["logical_path"]; present && !schema2296(x) { return false }
-if x, present := o["size_bytes"]; present && !schema2300(x) { return false }
-if x, present := o["sha256"]; present && !schema2294(x) { return false }
+if x, present := o["logical_path"]; present && !schema2300(x) { return false }
+if x, present := o["size_bytes"]; present && !schema2304(x) { return false }
+if x, present := o["sha256"]; present && !schema2298(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23557,23 +23610,23 @@ return false
 return true
 }
 
-func schema2300(v any) bool {
+func schema2304(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2301(v any) bool {
+func schema2305(v any) bool {
 if !(schemaEqual(v, "passed") || schemaEqual(v, "failed") || schemaEqual(v, "blocked")) { return false }
 return true
 }
 
-func schema2302(v any) bool {
+func schema2306(v any) bool {
 if !(schemaEqual(v, nil) || schemaEqual(v, "admission") || schemaEqual(v, "comparison")) { return false }
 return true
 }
 
-func schema2303(v any) bool {
+func schema2307(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -23587,17 +23640,17 @@ if _, present := o["expected_artifacts"]; !present { return false }
 if _, present := o["transcript_files"]; !present { return false }
 if _, present := o["source_bundle_sha256"]; !present { return false }
 if _, present := o["expected_bundle_sha256"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2304(x) { return false }
-if x, present := o["manifest_version"]; present && !schema2305(x) { return false }
-if x, present := o["fixture_id"]; present && !schema2306(x) { return false }
-if x, present := o["profile_id"]; present && !schema2308(x) { return false }
-if x, present := o["freeze"]; present && !schema2309(x) { return false }
-if x, present := o["source_files"]; present && !schema2314(x) { return false }
-if x, present := o["expected_artifacts"]; present && !schema2326(x) { return false }
-if x, present := o["transcript_files"]; present && !schema2330(x) { return false }
-if x, present := o["source_bundle_sha256"]; present && !schema2322(x) { return false }
-if x, present := o["expected_bundle_sha256"]; present && !schema2322(x) { return false }
-if x, present := o["extensions"]; present && !schema2334(x) { return false }
+if x, present := o["schema_id"]; present && !schema2308(x) { return false }
+if x, present := o["manifest_version"]; present && !schema2309(x) { return false }
+if x, present := o["fixture_id"]; present && !schema2310(x) { return false }
+if x, present := o["profile_id"]; present && !schema2312(x) { return false }
+if x, present := o["freeze"]; present && !schema2313(x) { return false }
+if x, present := o["source_files"]; present && !schema2318(x) { return false }
+if x, present := o["expected_artifacts"]; present && !schema2330(x) { return false }
+if x, present := o["transcript_files"]; present && !schema2334(x) { return false }
+if x, present := o["source_bundle_sha256"]; present && !schema2326(x) { return false }
+if x, present := o["expected_bundle_sha256"]; present && !schema2326(x) { return false }
+if x, present := o["extensions"]; present && !schema2338(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23610,23 +23663,23 @@ return false
 return true
 }
 
-func schema2304(v any) bool {
+func schema2308(v any) bool {
 if !schemaEqual(v, "cartulary.network_flow_fixture_manifest.v2") { return false }
 return true
 }
 
-func schema2305(v any) bool {
+func schema2309(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if !schemaEqual(v, float64(2)) { return false }
 return true
 }
 
-func schema2306(v any) bool {
-if !schema2307(v) { return false }
+func schema2310(v any) bool {
+if !schema2311(v) { return false }
 return true
 }
 
-func schema2307(v any) bool {
+func schema2311(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^NF-FIX-[0-9]{3}-[a-z0-9][a-z0-9-]*$", s) { return false }
@@ -23634,26 +23687,26 @@ if !schemaPattern("^NF-FIX-[0-9]{3}-[a-z0-9][a-z0-9-]*$", s) { return false }
 return true
 }
 
-func schema2308(v any) bool {
+func schema2312(v any) bool {
 if !schemaEqual(v, "network_flow_activity") { return false }
 return true
 }
 
-func schema2309(v any) bool {
-if !schema2310(v) { return false }
+func schema2313(v any) bool {
+if !schema2314(v) { return false }
 return true
 }
 
-func schema2310(v any) bool {
+func schema2314(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["status"]; !present { return false }
 if _, present := o["revision"]; !present { return false }
 if _, present := o["change_policy"]; !present { return false }
-if x, present := o["status"]; present && !schema2311(x) { return false }
-if x, present := o["revision"]; present && !schema2312(x) { return false }
-if x, present := o["change_policy"]; present && !schema2313(x) { return false }
+if x, present := o["status"]; present && !schema2315(x) { return false }
+if x, present := o["revision"]; present && !schema2316(x) { return false }
+if x, present := o["change_policy"]; present && !schema2317(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23666,38 +23719,38 @@ return false
 return true
 }
 
-func schema2311(v any) bool {
+func schema2315(v any) bool {
 if !(schemaEqual(v, "draft") || schemaEqual(v, "frozen")) { return false }
 return true
 }
 
-func schema2312(v any) bool {
+func schema2316(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema2313(v any) bool {
+func schema2317(v any) bool {
 if !schemaEqual(v, "new_fixture_revision_required") { return false }
 return true
 }
 
-func schema2314(v any) bool {
+func schema2318(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
-for i := 0; i < len(a); i++ { if !schema2315(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2319(a[i]) { return false } }
 }
 return true
 }
 
-func schema2315(v any) bool {
-if !schema2316(v) { return false }
+func schema2319(v any) bool {
+if !schema2320(v) { return false }
 return true
 }
 
-func schema2316(v any) bool {
+func schema2320(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -23707,12 +23760,12 @@ if _, present := o["size_bytes"]; !present { return false }
 if _, present := o["sha256"]; !present { return false }
 if _, present := o["role"]; !present { return false }
 if _, present := o["newline_policy"]; !present { return false }
-if x, present := o["logical_path"]; present && !schema2317(x) { return false }
-if x, present := o["media_type"]; present && !schema2320(x) { return false }
-if x, present := o["size_bytes"]; present && !schema2321(x) { return false }
-if x, present := o["sha256"]; present && !schema2322(x) { return false }
-if x, present := o["role"]; present && !schema2324(x) { return false }
-if x, present := o["newline_policy"]; present && !schema2325(x) { return false }
+if x, present := o["logical_path"]; present && !schema2321(x) { return false }
+if x, present := o["media_type"]; present && !schema2324(x) { return false }
+if x, present := o["size_bytes"]; present && !schema2325(x) { return false }
+if x, present := o["sha256"]; present && !schema2326(x) { return false }
+if x, present := o["role"]; present && !schema2328(x) { return false }
+if x, present := o["newline_policy"]; present && !schema2329(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23725,30 +23778,30 @@ return false
 return true
 }
 
-func schema2317(v any) bool {
-if !schema2318(v) { return false }
+func schema2321(v any) bool {
+if !schema2322(v) { return false }
 return true
 }
 
-func schema2318(v any) bool {
+func schema2322(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
 if schemaLength(s) > 240 { return false }
 if !schemaPattern("^[A-Za-z0-9._@+-]+(?:/[A-Za-z0-9._@+-]+)*$", s) { return false }
 }
-if schema2319(v) { return false }
+if schema2323(v) { return false }
 return true
 }
 
-func schema2319(v any) bool {
+func schema2323(v any) bool {
 if s, ok := v.(string); ok {
 if !schemaPattern("(?:^|/)\\.\\.(?:/|$)", s) { return false }
 }
 return true
 }
 
-func schema2320(v any) bool {
+func schema2324(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -23757,18 +23810,18 @@ if schemaLength(s) > 120 { return false }
 return true
 }
 
-func schema2321(v any) bool {
+func schema2325(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2322(v any) bool {
-if !schema2323(v) { return false }
+func schema2326(v any) bool {
+if !schema2327(v) { return false }
 return true
 }
 
-func schema2323(v any) bool {
+func schema2327(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -23776,59 +23829,13 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2324(v any) bool {
+func schema2328(v any) bool {
 if !(schemaEqual(v, "input") || schemaEqual(v, "mapping") || schemaEqual(v, "seed") || schemaEqual(v, "config") || schemaEqual(v, "support")) { return false }
 return true
 }
 
-func schema2325(v any) bool {
-if !(schemaEqual(v, "byte_exact") || schemaEqual(v, "lf_required") || schemaEqual(v, "not_text")) { return false }
-return true
-}
-
-func schema2326(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) < 1 { return false }
-for i := 0; i < len(a); i++ { if !schema2327(a[i]) { return false } }
-}
-return true
-}
-
-func schema2327(v any) bool {
-if !schema2328(v) { return false }
-return true
-}
-
-func schema2328(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["logical_path"]; !present { return false }
-if _, present := o["media_type"]; !present { return false }
-if _, present := o["size_bytes"]; !present { return false }
-if _, present := o["sha256"]; !present { return false }
-if _, present := o["role"]; !present { return false }
-if x, present := o["logical_path"]; present && !schema2317(x) { return false }
-if x, present := o["media_type"]; present && !schema2320(x) { return false }
-if x, present := o["size_bytes"]; present && !schema2321(x) { return false }
-if x, present := o["sha256"]; present && !schema2322(x) { return false }
-if x, present := o["role"]; present && !schema2329(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "logical_path","media_type","size_bytes","sha256","role":
-default:
-return false
-}
-}
-}
-return true
-}
-
 func schema2329(v any) bool {
-if !(schemaEqual(v, "expected_rows") || schemaEqual(v, "expected_diagnostics") || schemaEqual(v, "expected_graph") || schemaEqual(v, "expected_contributors") || schemaEqual(v, "expected_indicator_links") || schemaEqual(v, "expected_audit") || schemaEqual(v, "expected_error") || schemaEqual(v, "expected_response") || schemaEqual(v, "mapping") || schemaEqual(v, "support")) { return false }
+if !(schemaEqual(v, "byte_exact") || schemaEqual(v, "lf_required") || schemaEqual(v, "not_text")) { return false }
 return true
 }
 
@@ -23855,12 +23862,58 @@ if _, present := o["logical_path"]; !present { return false }
 if _, present := o["media_type"]; !present { return false }
 if _, present := o["size_bytes"]; !present { return false }
 if _, present := o["sha256"]; !present { return false }
+if _, present := o["role"]; !present { return false }
+if x, present := o["logical_path"]; present && !schema2321(x) { return false }
+if x, present := o["media_type"]; present && !schema2324(x) { return false }
+if x, present := o["size_bytes"]; present && !schema2325(x) { return false }
+if x, present := o["sha256"]; present && !schema2326(x) { return false }
+if x, present := o["role"]; present && !schema2333(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "logical_path","media_type","size_bytes","sha256","role":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2333(v any) bool {
+if !(schemaEqual(v, "expected_rows") || schemaEqual(v, "expected_diagnostics") || schemaEqual(v, "expected_graph") || schemaEqual(v, "expected_contributors") || schemaEqual(v, "expected_indicator_links") || schemaEqual(v, "expected_audit") || schemaEqual(v, "expected_error") || schemaEqual(v, "expected_response") || schemaEqual(v, "mapping") || schemaEqual(v, "support")) { return false }
+return true
+}
+
+func schema2334(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) < 1 { return false }
+for i := 0; i < len(a); i++ { if !schema2335(a[i]) { return false } }
+}
+return true
+}
+
+func schema2335(v any) bool {
+if !schema2336(v) { return false }
+return true
+}
+
+func schema2336(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["logical_path"]; !present { return false }
+if _, present := o["media_type"]; !present { return false }
+if _, present := o["size_bytes"]; !present { return false }
+if _, present := o["sha256"]; !present { return false }
 if _, present := o["transcript_kind"]; !present { return false }
-if x, present := o["logical_path"]; present && !schema2317(x) { return false }
-if x, present := o["media_type"]; present && !schema2320(x) { return false }
-if x, present := o["size_bytes"]; present && !schema2321(x) { return false }
-if x, present := o["sha256"]; present && !schema2322(x) { return false }
-if x, present := o["transcript_kind"]; present && !schema2333(x) { return false }
+if x, present := o["logical_path"]; present && !schema2321(x) { return false }
+if x, present := o["media_type"]; present && !schema2324(x) { return false }
+if x, present := o["size_bytes"]; present && !schema2325(x) { return false }
+if x, present := o["sha256"]; present && !schema2326(x) { return false }
+if x, present := o["transcript_kind"]; present && !schema2337(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23873,42 +23926,42 @@ return false
 return true
 }
 
-func schema2333(v any) bool {
+func schema2337(v any) bool {
 if !(schemaEqual(v, "preview") || schemaEqual(v, "apply") || schemaEqual(v, "query") || schemaEqual(v, "graph") || schemaEqual(v, "contributors") || schemaEqual(v, "indicator_link") || schemaEqual(v, "audit") || schemaEqual(v, "retention") || schemaEqual(v, "cursor") || schemaEqual(v, "error") || schemaEqual(v, "fixture_validation")) { return false }
 return true
 }
 
-func schema2334(v any) bool {
-if !schema2335(v) { return false }
+func schema2338(v any) bool {
+if !schema2339(v) { return false }
 return true
 }
 
-func schema2335(v any) bool {
+func schema2339(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-for key := range o { if !schema2336(key) { return false } }
+for key := range o { if !schema2340(key) { return false } }
 }
 return true
 }
 
-func schema2336(v any) bool {
+func schema2340(v any) bool {
 if s, ok := v.(string); ok {
 if !schemaPattern("^(?:cartulary\\.[A-Za-z0-9_.-]+|[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+){2,})$", s) { return false }
 }
 return true
 }
 
-func schema2337(v any) bool {
+func schema2341(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["schema_id"]; !present { return false }
 if _, present := o["fixture_id"]; !present { return false }
 if _, present := o["summary"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2338(x) { return false }
-if x, present := o["fixture_id"]; present && !schema2339(x) { return false }
-if x, present := o["summary"]; present && !schema2340(x) { return false }
+if x, present := o["schema_id"]; present && !schema2342(x) { return false }
+if x, present := o["fixture_id"]; present && !schema2343(x) { return false }
+if x, present := o["summary"]; present && !schema2344(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23921,12 +23974,12 @@ return false
 return true
 }
 
-func schema2338(v any) bool {
+func schema2342(v any) bool {
 if !schemaEqual(v, "cartulary.network_flow_fixture_scenario.v2") { return false }
 return true
 }
 
-func schema2339(v any) bool {
+func schema2343(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^NF-FIX-[0-9]{3}-[a-z0-9][a-z0-9-]*$", s) { return false }
@@ -23934,7 +23987,7 @@ if !schemaPattern("^NF-FIX-[0-9]{3}-[a-z0-9][a-z0-9-]*$", s) { return false }
 return true
 }
 
-func schema2340(v any) bool {
+func schema2344(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -23943,7 +23996,7 @@ if schemaLength(s) > 500 { return false }
 return true
 }
 
-func schema2341(v any) bool {
+func schema2345(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -23951,10 +24004,10 @@ if _, present := o["schema_id"]; !present { return false }
 if _, present := o["fixture_profile_id"]; !present { return false }
 if _, present := o["snapshot_key"]; !present { return false }
 if _, present := o["credential_sets"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2342(x) { return false }
-if x, present := o["fixture_profile_id"]; present && !schema2343(x) { return false }
-if x, present := o["snapshot_key"]; present && !schema2345(x) { return false }
-if x, present := o["credential_sets"]; present && !schema2346(x) { return false }
+if x, present := o["schema_id"]; present && !schema2346(x) { return false }
+if x, present := o["fixture_profile_id"]; present && !schema2347(x) { return false }
+if x, present := o["snapshot_key"]; present && !schema2349(x) { return false }
+if x, present := o["credential_sets"]; present && !schema2350(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -23967,17 +24020,17 @@ return false
 return true
 }
 
-func schema2342(v any) bool {
+func schema2346(v any) bool {
 if !schemaEqual(v, "cartulary.performance_fixture_runtime.v2") { return false }
 return true
 }
 
-func schema2343(v any) bool {
-if !schema2344(v) { return false }
+func schema2347(v any) bool {
+if !schema2348(v) { return false }
 return true
 }
 
-func schema2344(v any) bool {
+func schema2348(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^[a-z][a-z0-9_]*_v[1-9][0-9]*$", s) { return false }
@@ -23985,7 +24038,7 @@ if !schemaPattern("^[a-z][a-z0-9_]*_v[1-9][0-9]*$", s) { return false }
 return true
 }
 
-func schema2345(v any) bool {
+func schema2349(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -23993,25 +24046,25 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2346(v any) bool {
+func schema2350(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema2347(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2351(a[i]) { return false } }
 }
 return true
 }
 
-func schema2347(v any) bool {
+func schema2351(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["set_id"]; !present { return false }
 if _, present := o["credential_kind"]; !present { return false }
 if _, present := o["credentials"]; !present { return false }
-if x, present := o["set_id"]; present && !schema2348(x) { return false }
-if x, present := o["credential_kind"]; present && !schema2349(x) { return false }
-if x, present := o["credentials"]; present && !schema2350(x) { return false }
+if x, present := o["set_id"]; present && !schema2352(x) { return false }
+if x, present := o["credential_kind"]; present && !schema2353(x) { return false }
+if x, present := o["credentials"]; present && !schema2354(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -24024,7 +24077,7 @@ return false
 return true
 }
 
-func schema2348(v any) bool {
+func schema2352(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff400000000000,0x7fffffe80000000) { return false }
@@ -24032,7 +24085,7 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff400000000000,0x7fffffe80000
 return true
 }
 
-func schema2349(v any) bool {
+func schema2353(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
@@ -24040,25 +24093,25 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000
 return true
 }
 
-func schema2350(v any) bool {
+func schema2354(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 10000 { return false }
-for i := 0; i < len(a); i++ { if !schema2351(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2355(a[i]) { return false } }
 }
 return true
 }
 
-func schema2351(v any) bool {
+func schema2355(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["principal"]; !present { return false }
 if _, present := o["secret"]; !present { return false }
-if x, present := o["principal"]; present && !schema2352(x) { return false }
-if x, present := o["secret"]; present && !schema2353(x) { return false }
+if x, present := o["principal"]; present && !schema2356(x) { return false }
+if x, present := o["secret"]; present && !schema2357(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -24071,7 +24124,7 @@ return false
 return true
 }
 
-func schema2352(v any) bool {
+func schema2356(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -24080,7 +24133,7 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema2353(v any) bool {
+func schema2357(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 24 { return false }
@@ -24089,7 +24142,7 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema2354(v any) bool {
+func schema2358(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -24110,24 +24163,24 @@ if _, present := o["validation"]; !present { return false }
 if _, present := o["redaction_policy_id"]; !present { return false }
 if _, present := o["created_at"]; !present { return false }
 if _, present := o["object_snapshot"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2355(x) { return false }
-if x, present := o["fixture_profile_id"]; present && !schema2356(x) { return false }
-if x, present := o["fixture_version"]; present && !schema2357(x) { return false }
-if x, present := o["seed"]; present && !schema2359(x) { return false }
-if x, present := o["snapshot_key_schema_id"]; present && !schema2361(x) { return false }
-if x, present := o["snapshot_key"]; present && !schema2362(x) { return false }
-if x, present := o["migration_digest"]; present && !schema2363(x) { return false }
-if x, present := o["source_contract_digest"]; present && !schema2365(x) { return false }
-if x, present := o["builder_unit_id"]; present && !schema2366(x) { return false }
-if x, present := o["build_ordinal"]; present && !schema2367(x) { return false }
-if x, present := o["state"]; present && !schema2368(x) { return false }
-if x, present := o["contribution_receipts"]; present && !schema2369(x) { return false }
-if x, present := o["semantic_validation_digest"]; present && !schema2379(x) { return false }
-if x, present := o["validation"]; present && !schema2380(x) { return false }
-if x, present := o["failure_code"]; present && !schema2386(x) { return false }
-if x, present := o["redaction_policy_id"]; present && !schema2387(x) { return false }
-if x, present := o["created_at"]; present && !schema2388(x) { return false }
-if x, present := o["object_snapshot"]; present && !schema2390(x) { return false }
+if x, present := o["schema_id"]; present && !schema2359(x) { return false }
+if x, present := o["fixture_profile_id"]; present && !schema2360(x) { return false }
+if x, present := o["fixture_version"]; present && !schema2361(x) { return false }
+if x, present := o["seed"]; present && !schema2363(x) { return false }
+if x, present := o["snapshot_key_schema_id"]; present && !schema2365(x) { return false }
+if x, present := o["snapshot_key"]; present && !schema2366(x) { return false }
+if x, present := o["migration_digest"]; present && !schema2367(x) { return false }
+if x, present := o["source_contract_digest"]; present && !schema2369(x) { return false }
+if x, present := o["builder_unit_id"]; present && !schema2370(x) { return false }
+if x, present := o["build_ordinal"]; present && !schema2371(x) { return false }
+if x, present := o["state"]; present && !schema2372(x) { return false }
+if x, present := o["contribution_receipts"]; present && !schema2373(x) { return false }
+if x, present := o["semantic_validation_digest"]; present && !schema2383(x) { return false }
+if x, present := o["validation"]; present && !schema2384(x) { return false }
+if x, present := o["failure_code"]; present && !schema2390(x) { return false }
+if x, present := o["redaction_policy_id"]; present && !schema2391(x) { return false }
+if x, present := o["created_at"]; present && !schema2392(x) { return false }
+if x, present := o["object_snapshot"]; present && !schema2394(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -24137,54 +24190,29 @@ return false
 }
 }
 }
-if !(schema2401(v) && schema2405(v) && schema2412(v)) { return false }
-return true
-}
-
-func schema2355(v any) bool {
-if !schemaEqual(v, "cartulary.performance_fixture_snapshot.v3") { return false }
-return true
-}
-
-func schema2356(v any) bool {
-if !schema2344(v) { return false }
-return true
-}
-
-func schema2357(v any) bool {
-if !schema2358(v) { return false }
-return true
-}
-
-func schema2358(v any) bool {
-if !(schemaType(v, "string")) { return false }
-if s, ok := v.(string); ok {
-if !schemaPattern("^cartulary\\.[a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false }
-}
+if !(schema2405(v) && schema2409(v) && schema2416(v)) { return false }
 return true
 }
 
 func schema2359(v any) bool {
-if !schema2360(v) { return false }
+if !schemaEqual(v, "cartulary.performance_fixture_snapshot.v3") { return false }
 return true
 }
 
 func schema2360(v any) bool {
-if !(schemaType(v, "integer")) { return false }
-if n, ok := v.(float64); ok && n < 0 { return false }
-if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
+if !schema2348(v) { return false }
 return true
 }
 
 func schema2361(v any) bool {
-if !schemaEqual(v, "cartulary.performance_fixture_snapshot_key.v2") { return false }
+if !schema2362(v) { return false }
 return true
 }
 
 func schema2362(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
-if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
+if !schemaPattern("^cartulary\\.[a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false }
 }
 return true
 }
@@ -24195,6 +24223,18 @@ return true
 }
 
 func schema2364(v any) bool {
+if !(schemaType(v, "integer")) { return false }
+if n, ok := v.(float64); ok && n < 0 { return false }
+if n, ok := v.(float64); ok && n > 9007199254740991 { return false }
+return true
+}
+
+func schema2365(v any) bool {
+if !schemaEqual(v, "cartulary.performance_fixture_snapshot_key.v2") { return false }
+return true
+}
+
+func schema2366(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -24202,12 +24242,25 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2365(v any) bool {
-if !schema2364(v) { return false }
+func schema2367(v any) bool {
+if !schema2368(v) { return false }
 return true
 }
 
-func schema2366(v any) bool {
+func schema2368(v any) bool {
+if !(schemaType(v, "string")) { return false }
+if s, ok := v.(string); ok {
+if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
+}
+return true
+}
+
+func schema2369(v any) bool {
+if !schema2368(v) { return false }
+return true
+}
+
+func schema2370(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -24216,27 +24269,27 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema2367(v any) bool {
+func schema2371(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema2368(v any) bool {
+func schema2372(v any) bool {
 if !(schemaEqual(v, "sealed") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema2369(v any) bool {
+func schema2373(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema2370(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2374(a[i]) { return false } }
 }
 return true
 }
 
-func schema2370(v any) bool {
+func schema2374(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -24244,10 +24297,10 @@ if _, present := o["contribution_id"]; !present { return false }
 if _, present := o["version"]; !present { return false }
 if _, present := o["owner_id"]; !present { return false }
 if _, present := o["counts"]; !present { return false }
-if x, present := o["contribution_id"]; present && !schema2371(x) { return false }
-if x, present := o["version"]; present && !schema2372(x) { return false }
-if x, present := o["owner_id"]; present && !schema2373(x) { return false }
-if x, present := o["counts"]; present && !schema2375(x) { return false }
+if x, present := o["contribution_id"]; present && !schema2375(x) { return false }
+if x, present := o["version"]; present && !schema2376(x) { return false }
+if x, present := o["owner_id"]; present && !schema2377(x) { return false }
+if x, present := o["counts"]; present && !schema2379(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -24260,7 +24313,7 @@ return false
 return true
 }
 
-func schema2371(v any) bool {
+func schema2375(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*\\.v[1-9][0-9]*$", s) { return false }
@@ -24268,7 +24321,7 @@ if !schemaPattern("^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*\\.v[1-9][0-9]*$", s) { ret
 return true
 }
 
-func schema2372(v any) bool {
+func schema2376(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^[a-z][a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false }
@@ -24276,12 +24329,12 @@ if !schemaPattern("^[a-z][a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false }
 return true
 }
 
-func schema2373(v any) bool {
-if !schema2374(v) { return false }
+func schema2377(v any) bool {
+if !schema2378(v) { return false }
 return true
 }
 
-func schema2374(v any) bool {
+func schema2378(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 191 { return false }
@@ -24291,24 +24344,24 @@ if schema162(v) { return false }
 return true
 }
 
-func schema2375(v any) bool {
+func schema2379(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
-for i := 0; i < len(a); i++ { if !schema2376(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2380(a[i]) { return false } }
 }
 return true
 }
 
-func schema2376(v any) bool {
+func schema2380(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["count_id"]; !present { return false }
 if _, present := o["actual"]; !present { return false }
-if x, present := o["count_id"]; present && !schema2377(x) { return false }
-if x, present := o["actual"]; present && !schema2378(x) { return false }
+if x, present := o["count_id"]; present && !schema2381(x) { return false }
+if x, present := o["actual"]; present && !schema2382(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -24321,7 +24374,7 @@ return false
 return true
 }
 
-func schema2377(v any) bool {
+func schema2381(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff400000000000,0x7fffffe80000000) { return false }
@@ -24329,13 +24382,13 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff400000000000,0x7fffffe80000
 return true
 }
 
-func schema2378(v any) bool {
+func schema2382(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2379(v any) bool {
+func schema2383(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -24343,16 +24396,16 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema2380(v any) bool {
+func schema2384(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["counts"]; !present { return false }
 if _, present := o["conditions"]; !present { return false }
 if _, present := o["connections_closed"]; !present { return false }
-if x, present := o["counts"]; present && !schema2381(x) { return false }
-if x, present := o["conditions"]; present && !schema2384(x) { return false }
-if x, present := o["connections_closed"]; present && !schema2383(x) { return false }
+if x, present := o["counts"]; present && !schema2385(x) { return false }
+if x, present := o["conditions"]; present && !schema2388(x) { return false }
+if x, present := o["connections_closed"]; present && !schema2387(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -24365,74 +24418,74 @@ return false
 return true
 }
 
-func schema2381(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-for i := 0; i < len(a); i++ { if !schema2382(a[i]) { return false } }
-}
-return true
-}
-
-func schema2382(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["expectation_id"]; !present { return false }
-if _, present := o["actual"]; !present { return false }
-if _, present := o["passed"]; !present { return false }
-if x, present := o["expectation_id"]; present && !schema2377(x) { return false }
-if x, present := o["actual"]; present && !schema2378(x) { return false }
-if x, present := o["passed"]; present && !schema2383(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "expectation_id","actual","passed":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2383(v any) bool {
-if !(schemaType(v, "boolean")) { return false }
-return true
-}
-
-func schema2384(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-for i := 0; i < len(a); i++ { if !schema2385(a[i]) { return false } }
-}
-return true
-}
-
 func schema2385(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["expectation_id"]; !present { return false }
-if _, present := o["actual"]; !present { return false }
-if _, present := o["passed"]; !present { return false }
-if x, present := o["expectation_id"]; present && !schema2377(x) { return false }
-if x, present := o["actual"]; present && !schema2383(x) { return false }
-if x, present := o["passed"]; present && !schema2383(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "expectation_id","actual","passed":
-default:
-return false
-}
-}
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+for i := 0; i < len(a); i++ { if !schema2386(a[i]) { return false } }
 }
 return true
 }
 
 func schema2386(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["expectation_id"]; !present { return false }
+if _, present := o["actual"]; !present { return false }
+if _, present := o["passed"]; !present { return false }
+if x, present := o["expectation_id"]; present && !schema2381(x) { return false }
+if x, present := o["actual"]; present && !schema2382(x) { return false }
+if x, present := o["passed"]; present && !schema2387(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "expectation_id","actual","passed":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2387(v any) bool {
+if !(schemaType(v, "boolean")) { return false }
+return true
+}
+
+func schema2388(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+for i := 0; i < len(a); i++ { if !schema2389(a[i]) { return false } }
+}
+return true
+}
+
+func schema2389(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["expectation_id"]; !present { return false }
+if _, present := o["actual"]; !present { return false }
+if _, present := o["passed"]; !present { return false }
+if x, present := o["expectation_id"]; present && !schema2381(x) { return false }
+if x, present := o["actual"]; present && !schema2387(x) { return false }
+if x, present := o["passed"]; present && !schema2387(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "expectation_id","actual","passed":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2390(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
@@ -24440,7 +24493,7 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000
 return true
 }
 
-func schema2387(v any) bool {
+func schema2391(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^cartulary\\.[a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false }
@@ -24448,12 +24501,12 @@ if !schemaPattern("^cartulary\\.[a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false 
 return true
 }
 
-func schema2388(v any) bool {
-if !schema2389(v) { return false }
+func schema2392(v any) bool {
+if !schema2393(v) { return false }
 return true
 }
 
-func schema2389(v any) bool {
+func schema2393(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -24461,29 +24514,29 @@ if schemaLength(s) < 1 { return false }
 return true
 }
 
-func schema2390(v any) bool {
+func schema2394(v any) bool {
 matches := 0
-if schema2391(v) { matches++ }
-if schema2400(v) { matches++ }
+if schema2395(v) { matches++ }
+if schema2404(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema2391(v any) bool {
-if !schema2392(v) { return false }
+func schema2395(v any) bool {
+if !schema2396(v) { return false }
 return true
 }
 
-func schema2392(v any) bool {
+func schema2396(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["manifest_sha256"]; !present { return false }
 if _, present := o["object_count"]; !present { return false }
 if _, present := o["total_bytes"]; !present { return false }
-if x, present := o["manifest_sha256"]; present && !schema2393(x) { return false }
-if x, present := o["object_count"]; present && !schema2394(x) { return false }
-if x, present := o["total_bytes"]; present && !schema2395(x) { return false }
+if x, present := o["manifest_sha256"]; present && !schema2397(x) { return false }
+if x, present := o["object_count"]; present && !schema2398(x) { return false }
+if x, present := o["total_bytes"]; present && !schema2399(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -24493,11 +24546,11 @@ return false
 }
 }
 }
-if !(schema2396(v)) { return false }
+if !(schema2400(v)) { return false }
 return true
 }
 
-func schema2393(v any) bool {
+func schema2397(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -24505,82 +24558,52 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema2394(v any) bool {
+func schema2398(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 100000 { return false }
 return true
 }
 
-func schema2395(v any) bool {
+func schema2399(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 137438953472 { return false }
 return true
 }
 
-func schema2396(v any) bool {
-if schema2397(v) {
-if !schema2399(v) { return false }
+func schema2400(v any) bool {
+if schema2401(v) {
+if !schema2403(v) { return false }
 } else {
 }
-return true
-}
-
-func schema2397(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["object_count"]; !present { return false }
-if x, present := o["object_count"]; present && !schema2398(x) { return false }
-}
-return true
-}
-
-func schema2398(v any) bool {
-if !schemaEqual(v, float64(0)) { return false }
-return true
-}
-
-func schema2399(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["total_bytes"]; present && !schema2398(x) { return false }
-}
-return true
-}
-
-func schema2400(v any) bool {
-if !(schemaType(v, "null")) { return false }
 return true
 }
 
 func schema2401(v any) bool {
-if schema2402(v) {
-if !schema2404(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["object_count"]; !present { return false }
+if x, present := o["object_count"]; present && !schema2402(x) { return false }
 }
 return true
 }
 
 func schema2402(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["state"]; !present { return false }
-if x, present := o["state"]; present && !schema2403(x) { return false }
-}
+if !schemaEqual(v, float64(0)) { return false }
 return true
 }
 
 func schema2403(v any) bool {
-if !schemaEqual(v, "failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["total_bytes"]; present && !schema2402(x) { return false }
+}
 return true
 }
 
 func schema2404(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["failure_code"]; !present { return false }
-}
+if !(schemaType(v, "null")) { return false }
 return true
 }
 
@@ -24602,24 +24625,22 @@ return true
 }
 
 func schema2407(v any) bool {
-if !schemaEqual(v, "sealed") { return false }
+if !schemaEqual(v, "failed") { return false }
 return true
 }
 
 func schema2408(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["contribution_receipts"]; present && !schema2409(x) { return false }
-if x, present := o["validation"]; present && !schema2410(x) { return false }
+if _, present := o["failure_code"]; !present { return false }
 }
-if schema2404(v) { return false }
 return true
 }
 
 func schema2409(v any) bool {
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) < 1 { return false }
+if schema2410(v) {
+if !schema2412(v) { return false }
+} else {
 }
 return true
 }
@@ -24627,29 +24648,31 @@ return true
 func schema2410(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["connections_closed"]; present && !schema2411(x) { return false }
+if _, present := o["state"]; !present { return false }
+if x, present := o["state"]; present && !schema2411(x) { return false }
 }
 return true
 }
 
 func schema2411(v any) bool {
-if !schemaEqual(v, true) { return false }
+if !schemaEqual(v, "sealed") { return false }
 return true
 }
 
 func schema2412(v any) bool {
-if schema2406(v) {
-if !schema2413(v) { return false }
-} else {
-if !schema2414(v) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["contribution_receipts"]; present && !schema2413(x) { return false }
+if x, present := o["validation"]; present && !schema2414(x) { return false }
 }
+if schema2408(v) { return false }
 return true
 }
 
 func schema2413(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["object_snapshot"]; present && !schema2391(x) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) < 1 { return false }
 }
 return true
 }
@@ -24657,12 +24680,42 @@ return true
 func schema2414(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["object_snapshot"]; present && !schema2400(x) { return false }
+if x, present := o["connections_closed"]; present && !schema2415(x) { return false }
 }
 return true
 }
 
 func schema2415(v any) bool {
+if !schemaEqual(v, true) { return false }
+return true
+}
+
+func schema2416(v any) bool {
+if schema2410(v) {
+if !schema2417(v) { return false }
+} else {
+if !schema2418(v) { return false }
+}
+return true
+}
+
+func schema2417(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["object_snapshot"]; present && !schema2395(x) { return false }
+}
+return true
+}
+
+func schema2418(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["object_snapshot"]; present && !schema2404(x) { return false }
+}
+return true
+}
+
+func schema2419(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -24681,22 +24734,22 @@ if _, present := o["cleanup_state"]; !present { return false }
 if _, present := o["redaction_policy_id"]; !present { return false }
 if _, present := o["finalized_at"]; !present { return false }
 if _, present := o["object_snapshot"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2416(x) { return false }
-if x, present := o["fixture_profile_id"]; present && !schema2417(x) { return false }
-if x, present := o["snapshot_key"]; present && !schema2418(x) { return false }
-if x, present := o["builder_unit_id"]; present && !schema2419(x) { return false }
-if x, present := o["row_id"]; present && !schema2420(x) { return false }
-if x, present := o["predicate_id"]; present && !schema2421(x) { return false }
-if x, present := o["lease_identity"]; present && !schema2422(x) { return false }
-if x, present := o["clone_ordinal"]; present && !schema2423(x) { return false }
-if x, present := o["creation_state"]; present && !schema2424(x) { return false }
-if x, present := o["isolation_result"]; present && !schema2425(x) { return false }
-if x, present := o["cleanup_results"]; present && !schema2426(x) { return false }
-if x, present := o["cleanup_state"]; present && !schema2430(x) { return false }
-if x, present := o["failure_code"]; present && !schema2428(x) { return false }
-if x, present := o["redaction_policy_id"]; present && !schema2431(x) { return false }
-if x, present := o["finalized_at"]; present && !schema2432(x) { return false }
-if x, present := o["object_snapshot"]; present && !schema2433(x) { return false }
+if x, present := o["schema_id"]; present && !schema2420(x) { return false }
+if x, present := o["fixture_profile_id"]; present && !schema2421(x) { return false }
+if x, present := o["snapshot_key"]; present && !schema2422(x) { return false }
+if x, present := o["builder_unit_id"]; present && !schema2423(x) { return false }
+if x, present := o["row_id"]; present && !schema2424(x) { return false }
+if x, present := o["predicate_id"]; present && !schema2425(x) { return false }
+if x, present := o["lease_identity"]; present && !schema2426(x) { return false }
+if x, present := o["clone_ordinal"]; present && !schema2427(x) { return false }
+if x, present := o["creation_state"]; present && !schema2428(x) { return false }
+if x, present := o["isolation_result"]; present && !schema2429(x) { return false }
+if x, present := o["cleanup_results"]; present && !schema2430(x) { return false }
+if x, present := o["cleanup_state"]; present && !schema2434(x) { return false }
+if x, present := o["failure_code"]; present && !schema2432(x) { return false }
+if x, present := o["redaction_policy_id"]; present && !schema2435(x) { return false }
+if x, present := o["finalized_at"]; present && !schema2436(x) { return false }
+if x, present := o["object_snapshot"]; present && !schema2437(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -24706,21 +24759,21 @@ return false
 }
 }
 }
-if !(schema2436(v) && schema2446(v) && schema2449(v)) { return false }
+if !(schema2440(v) && schema2450(v) && schema2453(v)) { return false }
 return true
 }
 
-func schema2416(v any) bool {
+func schema2420(v any) bool {
 if !schemaEqual(v, "cartulary.performance_fixture_snapshot_lease.v3") { return false }
 return true
 }
 
-func schema2417(v any) bool {
-if !schema2344(v) { return false }
+func schema2421(v any) bool {
+if !schema2348(v) { return false }
 return true
 }
 
-func schema2418(v any) bool {
+func schema2422(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -24728,7 +24781,7 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2419(v any) bool {
+func schema2423(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -24737,12 +24790,12 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema2420(v any) bool {
+func schema2424(v any) bool {
 if !schema161(v) { return false }
 return true
 }
 
-func schema2421(v any) bool {
+func schema2425(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^perf\\.[a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false }
@@ -24750,7 +24803,7 @@ if !schemaPattern("^perf\\.[a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false }
 return true
 }
 
-func schema2422(v any) bool {
+func schema2426(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -24758,40 +24811,40 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema2423(v any) bool {
+func schema2427(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema2424(v any) bool {
+func schema2428(v any) bool {
 if !(schemaEqual(v, "created") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema2425(v any) bool {
+func schema2429(v any) bool {
 if !(schemaEqual(v, "isolated") || schemaEqual(v, "not_checked") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema2426(v any) bool {
+func schema2430(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
-for i := 0; i < len(a); i++ { if !schema2427(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2431(a[i]) { return false } }
 }
 return true
 }
 
-func schema2427(v any) bool {
+func schema2431(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["resource_class"]; !present { return false }
 if _, present := o["outcome"]; !present { return false }
-if x, present := o["resource_class"]; present && !schema2428(x) { return false }
-if x, present := o["outcome"]; present && !schema2429(x) { return false }
+if x, present := o["resource_class"]; present && !schema2432(x) { return false }
+if x, present := o["outcome"]; present && !schema2433(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -24804,7 +24857,7 @@ return false
 return true
 }
 
-func schema2428(v any) bool {
+func schema2432(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000000) { return false }
@@ -24812,17 +24865,17 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe00000000,0x3ff000000000000,0x7fffffe80000
 return true
 }
 
-func schema2429(v any) bool {
+func schema2433(v any) bool {
 if !(schemaEqual(v, "complete") || schemaEqual(v, "failed") || schemaEqual(v, "not_acquired")) { return false }
 return true
 }
 
-func schema2430(v any) bool {
+func schema2434(v any) bool {
 if !(schemaEqual(v, "complete") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema2431(v any) bool {
+func schema2435(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^cartulary\\.[a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false }
@@ -24830,105 +24883,76 @@ if !schemaPattern("^cartulary\\.[a-z0-9_.]+\\.v[1-9][0-9]*$", s) { return false 
 return true
 }
 
-func schema2432(v any) bool {
-if !schema2389(v) { return false }
+func schema2436(v any) bool {
+if !schema2393(v) { return false }
 return true
 }
 
-func schema2433(v any) bool {
+func schema2437(v any) bool {
 matches := 0
-if schema2434(v) { matches++ }
-if schema2435(v) { matches++ }
+if schema2438(v) { matches++ }
+if schema2439(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema2434(v any) bool {
-if !schema2392(v) { return false }
+func schema2438(v any) bool {
+if !schema2396(v) { return false }
 return true
 }
 
-func schema2435(v any) bool {
+func schema2439(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema2436(v any) bool {
-if schema2437(v) {
-if !schema2439(v) { return false }
+func schema2440(v any) bool {
+if schema2441(v) {
+if !schema2443(v) { return false }
 } else {
 }
 return true
 }
 
-func schema2437(v any) bool {
+func schema2441(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["cleanup_state"]; !present { return false }
-if x, present := o["cleanup_state"]; present && !schema2438(x) { return false }
+if x, present := o["cleanup_state"]; present && !schema2442(x) { return false }
 }
-return true
-}
-
-func schema2438(v any) bool {
-if !schemaEqual(v, "complete") { return false }
-return true
-}
-
-func schema2439(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["creation_state"]; present && !schema2440(x) { return false }
-if x, present := o["isolation_result"]; present && !schema2441(x) { return false }
-if x, present := o["cleanup_results"]; present && !schema2442(x) { return false }
-}
-if schema2445(v) { return false }
-return true
-}
-
-func schema2440(v any) bool {
-if !schemaEqual(v, "created") { return false }
-return true
-}
-
-func schema2441(v any) bool {
-if !schemaEqual(v, "isolated") { return false }
 return true
 }
 
 func schema2442(v any) bool {
-if a, ok := v.([]any); ok {
-_ = a
-for i := 0; i < len(a); i++ { if !schema2443(a[i]) { return false } }
-}
+if !schemaEqual(v, "complete") { return false }
 return true
 }
 
 func schema2443(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["outcome"]; present && !schema2444(x) { return false }
+if x, present := o["creation_state"]; present && !schema2444(x) { return false }
+if x, present := o["isolation_result"]; present && !schema2445(x) { return false }
+if x, present := o["cleanup_results"]; present && !schema2446(x) { return false }
 }
+if schema2449(v) { return false }
 return true
 }
 
 func schema2444(v any) bool {
-if !(schemaEqual(v, "complete") || schemaEqual(v, "not_acquired")) { return false }
+if !schemaEqual(v, "created") { return false }
 return true
 }
 
 func schema2445(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["failure_code"]; !present { return false }
-}
+if !schemaEqual(v, "isolated") { return false }
 return true
 }
 
 func schema2446(v any) bool {
-if schema2447(v) {
-if !schema2445(v) { return false }
-} else {
+if a, ok := v.([]any); ok {
+_ = a
+for i := 0; i < len(a); i++ { if !schema2447(a[i]) { return false } }
 }
 return true
 }
@@ -24936,31 +24960,28 @@ return true
 func schema2447(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if _, present := o["cleanup_state"]; !present { return false }
-if x, present := o["cleanup_state"]; present && !schema2448(x) { return false }
+if x, present := o["outcome"]; present && !schema2448(x) { return false }
 }
 return true
 }
 
 func schema2448(v any) bool {
-if !schemaEqual(v, "failed") { return false }
+if !(schemaEqual(v, "complete") || schemaEqual(v, "not_acquired")) { return false }
 return true
 }
 
 func schema2449(v any) bool {
-if schema2450(v) {
-if !schema2451(v) { return false }
-} else {
-if !schema2452(v) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["failure_code"]; !present { return false }
 }
 return true
 }
 
 func schema2450(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["creation_state"]; !present { return false }
-if x, present := o["creation_state"]; present && !schema2440(x) { return false }
+if schema2451(v) {
+if !schema2449(v) { return false }
+} else {
 }
 return true
 }
@@ -24968,20 +24989,52 @@ return true
 func schema2451(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["object_snapshot"]; present && !schema2434(x) { return false }
+if _, present := o["cleanup_state"]; !present { return false }
+if x, present := o["cleanup_state"]; present && !schema2452(x) { return false }
 }
 return true
 }
 
 func schema2452(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["object_snapshot"]; present && !schema2435(x) { return false }
-}
+if !schemaEqual(v, "failed") { return false }
 return true
 }
 
 func schema2453(v any) bool {
+if schema2454(v) {
+if !schema2455(v) { return false }
+} else {
+if !schema2456(v) { return false }
+}
+return true
+}
+
+func schema2454(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["creation_state"]; !present { return false }
+if x, present := o["creation_state"]; present && !schema2444(x) { return false }
+}
+return true
+}
+
+func schema2455(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["object_snapshot"]; present && !schema2438(x) { return false }
+}
+return true
+}
+
+func schema2456(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["object_snapshot"]; present && !schema2439(x) { return false }
+}
+return true
+}
+
+func schema2457(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -25006,31 +25059,31 @@ if _, present := o["probe_observations_truncated"]; !present { return false }
 if _, present := o["first_sql_connection_ms"]; !present { return false }
 if _, present := o["endpoint"]; !present { return false }
 if _, present := o["publication"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2454(x) { return false }
-if x, present := o["stage"]; present && !schema2455(x) { return false }
-if x, present := o["outcome"]; present && !schema2456(x) { return false }
-if x, present := o["elapsed_ms"]; present && !schema2457(x) { return false }
-if x, present := o["poll_ms"]; present && !schema2458(x) { return false }
-if x, present := o["probe_cap_ms"]; present && !schema2459(x) { return false }
-if x, present := o["probe_count"]; present && !schema2460(x) { return false }
-if x, present := o["cleanup_outcome"]; present && !schema2461(x) { return false }
-if x, present := o["container_state"]; present && !schema2462(x) { return false }
-if x, present := o["phases"]; present && !schema2463(x) { return false }
-if x, present := o["probe_failures"]; present && !schema2473(x) { return false }
-if x, present := o["last_probe_failure"]; present && !schema2474(x) { return false }
-if x, present := o["last_sqlstate"]; present && !schema2476(x) { return false }
-if x, present := o["container_exit_code"]; present && !schema2477(x) { return false }
-if x, present := o["container_oom_killed"]; present && !schema2478(x) { return false }
-if x, present := o["startup_log_status"]; present && !schema2479(x) { return false }
-if x, present := o["startup_log_signals"]; present && !schema2480(x) { return false }
-if x, present := o["startup_log_clock"]; present && !schema2482(x) { return false }
-if x, present := o["startup_log_events"]; present && !schema2483(x) { return false }
-if x, present := o["container_started_at"]; present && !schema2486(x) { return false }
-if x, present := o["probe_observations"]; present && !schema2490(x) { return false }
-if x, present := o["probe_observations_truncated"]; present && !schema2478(x) { return false }
-if x, present := o["first_sql_connection_ms"]; present && !schema2487(x) { return false }
-if x, present := o["endpoint"]; present && !schema2492(x) { return false }
-if x, present := o["publication"]; present && !schema2512(x) { return false }
+if x, present := o["schema_id"]; present && !schema2458(x) { return false }
+if x, present := o["stage"]; present && !schema2459(x) { return false }
+if x, present := o["outcome"]; present && !schema2460(x) { return false }
+if x, present := o["elapsed_ms"]; present && !schema2461(x) { return false }
+if x, present := o["poll_ms"]; present && !schema2462(x) { return false }
+if x, present := o["probe_cap_ms"]; present && !schema2463(x) { return false }
+if x, present := o["probe_count"]; present && !schema2464(x) { return false }
+if x, present := o["cleanup_outcome"]; present && !schema2465(x) { return false }
+if x, present := o["container_state"]; present && !schema2466(x) { return false }
+if x, present := o["phases"]; present && !schema2467(x) { return false }
+if x, present := o["probe_failures"]; present && !schema2477(x) { return false }
+if x, present := o["last_probe_failure"]; present && !schema2478(x) { return false }
+if x, present := o["last_sqlstate"]; present && !schema2480(x) { return false }
+if x, present := o["container_exit_code"]; present && !schema2481(x) { return false }
+if x, present := o["container_oom_killed"]; present && !schema2482(x) { return false }
+if x, present := o["startup_log_status"]; present && !schema2483(x) { return false }
+if x, present := o["startup_log_signals"]; present && !schema2484(x) { return false }
+if x, present := o["startup_log_clock"]; present && !schema2486(x) { return false }
+if x, present := o["startup_log_events"]; present && !schema2487(x) { return false }
+if x, present := o["container_started_at"]; present && !schema2490(x) { return false }
+if x, present := o["probe_observations"]; present && !schema2494(x) { return false }
+if x, present := o["probe_observations_truncated"]; present && !schema2482(x) { return false }
+if x, present := o["first_sql_connection_ms"]; present && !schema2491(x) { return false }
+if x, present := o["endpoint"]; present && !schema2496(x) { return false }
+if x, present := o["publication"]; present && !schema2516(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25043,67 +25096,67 @@ return false
 return true
 }
 
-func schema2454(v any) bool {
+func schema2458(v any) bool {
 if !schemaEqual(v, "cartulary.postgres_readiness_diagnostic.v6") { return false }
 return true
 }
 
-func schema2455(v any) bool {
+func schema2459(v any) bool {
 if !(schemaEqual(v, "container_start") || schemaEqual(v, "endpoint_resolution") || schemaEqual(v, "sql_connectivity") || schemaEqual(v, "security_capability") || schemaEqual(v, "generation_initialization")) { return false }
 return true
 }
 
-func schema2456(v any) bool {
+func schema2460(v any) bool {
 if !(schemaEqual(v, "unavailable") || schemaEqual(v, "cancelled") || schemaEqual(v, "authentication_rejected") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "deadline_expired") || schemaEqual(v, "transport_unreachable") || schemaEqual(v, "initialization_failed") || schemaEqual(v, "ready")) { return false }
 return true
 }
 
-func schema2457(v any) bool {
+func schema2461(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 600000 { return false }
 return true
 }
 
-func schema2458(v any) bool {
+func schema2462(v any) bool {
 if !schemaEqual(v, float64(250)) { return false }
 return true
 }
 
-func schema2459(v any) bool {
+func schema2463(v any) bool {
 if !schemaEqual(v, float64(5000)) { return false }
 return true
 }
 
-func schema2460(v any) bool {
+func schema2464(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 10000 { return false }
 return true
 }
 
-func schema2461(v any) bool {
+func schema2465(v any) bool {
 if !(schemaEqual(v, "completed") || schemaEqual(v, "unresolved") || schemaEqual(v, "not_needed")) { return false }
 return true
 }
 
-func schema2462(v any) bool {
+func schema2466(v any) bool {
 if !(schemaEqual(v, "unavailable") || schemaEqual(v, "created") || schemaEqual(v, "running") || schemaEqual(v, "paused") || schemaEqual(v, "restarting") || schemaEqual(v, "removing") || schemaEqual(v, "exited") || schemaEqual(v, "dead")) { return false }
 return true
 }
 
-func schema2463(v any) bool {
+func schema2467(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 5 { return false }
-for i := 0; i < len(a); i++ { if !schema2464(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2468(a[i]) { return false } }
 }
 return true
 }
 
-func schema2464(v any) bool {
+func schema2468(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -25113,12 +25166,12 @@ if _, present := o["configured_ms"]; !present { return false }
 if _, present := o["effective_ms"]; !present { return false }
 if _, present := o["limiting_deadline"]; !present { return false }
 if _, present := o["elapsed_ms"]; !present { return false }
-if x, present := o["stage"]; present && !schema2455(x) { return false }
-if x, present := o["outcome"]; present && !schema2465(x) { return false }
-if x, present := o["configured_ms"]; present && !schema2457(x) { return false }
-if x, present := o["effective_ms"]; present && !schema2457(x) { return false }
-if x, present := o["limiting_deadline"]; present && !schema2466(x) { return false }
-if x, present := o["elapsed_ms"]; present && !schema2457(x) { return false }
+if x, present := o["stage"]; present && !schema2459(x) { return false }
+if x, present := o["outcome"]; present && !schema2469(x) { return false }
+if x, present := o["configured_ms"]; present && !schema2461(x) { return false }
+if x, present := o["effective_ms"]; present && !schema2461(x) { return false }
+if x, present := o["limiting_deadline"]; present && !schema2470(x) { return false }
+if x, present := o["elapsed_ms"]; present && !schema2461(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25128,90 +25181,90 @@ return false
 }
 }
 }
-if !(schema2467(v)) { return false }
+if !(schema2471(v)) { return false }
 return true
 }
 
-func schema2465(v any) bool {
+func schema2469(v any) bool {
 if !(schemaEqual(v, "ready") || schemaEqual(v, "unavailable") || schemaEqual(v, "cancelled") || schemaEqual(v, "authentication_rejected") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "deadline_expired") || schemaEqual(v, "transport_unreachable") || schemaEqual(v, "initialization_failed")) { return false }
 return true
 }
 
-func schema2466(v any) bool {
+func schema2470(v any) bool {
 if !(schemaEqual(v, "phase") || schemaEqual(v, "parent") || schemaEqual(v, "none")) { return false }
 return true
 }
 
-func schema2467(v any) bool {
-if schema2468(v) {
-if !schema2470(v) { return false }
+func schema2471(v any) bool {
+if schema2472(v) {
+if !schema2474(v) { return false }
 } else {
 }
 return true
 }
 
-func schema2468(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["stage"]; present && !schema2469(x) { return false }
-}
-return true
-}
-
-func schema2469(v any) bool {
-if !schemaEqual(v, "sql_connectivity") { return false }
-return true
-}
-
-func schema2470(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["configured_ms"]; present && !schema2471(x) { return false }
-if x, present := o["limiting_deadline"]; present && !schema2472(x) { return false }
-}
-return true
-}
-
-func schema2471(v any) bool {
-if !schemaEqual(v, float64(0)) { return false }
-return true
-}
-
 func schema2472(v any) bool {
-if !schemaEqual(v, "parent") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["stage"]; present && !schema2473(x) { return false }
+}
 return true
 }
 
 func schema2473(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if len(o) > 14 { return false }
-for key := range o { if !schema2474(key) { return false } }
-for key, x := range o {
-_ = x
-switch key {
-default:
-if !schema2475(x) { return false }
-}
-}
-}
+if !schemaEqual(v, "sql_connectivity") { return false }
 return true
 }
 
 func schema2474(v any) bool {
-if !(schemaEqual(v, "server_starting") || schemaEqual(v, "connection_limit") || schemaEqual(v, "authentication_rejected") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "server_error") || schemaEqual(v, "tls_rejected") || schemaEqual(v, "local_configuration") || schemaEqual(v, "connection_refused") || schemaEqual(v, "connection_reset") || schemaEqual(v, "connection_closed") || schemaEqual(v, "cancelled") || schemaEqual(v, "probe_timeout") || schemaEqual(v, "transport_unreachable") || schemaEqual(v, "unknown")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["configured_ms"]; present && !schema2475(x) { return false }
+if x, present := o["limiting_deadline"]; present && !schema2476(x) { return false }
+}
 return true
 }
 
 func schema2475(v any) bool {
+if !schemaEqual(v, float64(0)) { return false }
+return true
+}
+
+func schema2476(v any) bool {
+if !schemaEqual(v, "parent") { return false }
+return true
+}
+
+func schema2477(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if len(o) > 14 { return false }
+for key := range o { if !schema2478(key) { return false } }
+for key, x := range o {
+_ = x
+switch key {
+default:
+if !schema2479(x) { return false }
+}
+}
+}
+return true
+}
+
+func schema2478(v any) bool {
+if !(schemaEqual(v, "server_starting") || schemaEqual(v, "connection_limit") || schemaEqual(v, "authentication_rejected") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "server_error") || schemaEqual(v, "tls_rejected") || schemaEqual(v, "local_configuration") || schemaEqual(v, "connection_refused") || schemaEqual(v, "connection_reset") || schemaEqual(v, "connection_closed") || schemaEqual(v, "cancelled") || schemaEqual(v, "probe_timeout") || schemaEqual(v, "transport_unreachable") || schemaEqual(v, "unknown")) { return false }
+return true
+}
+
+func schema2479(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 10000 { return false }
 return true
 }
 
-func schema2476(v any) bool {
+func schema2480(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",5,5,0x3ff000000000000,0x7fffffe,0x3ff000000000000,0x7fffffe) { return false }
@@ -25219,53 +25272,53 @@ if !schemaToken(s,"",5,5,0x3ff000000000000,0x7fffffe,0x3ff000000000000,0x7fffffe
 return true
 }
 
-func schema2477(v any) bool {
+func schema2481(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 return true
 }
 
-func schema2478(v any) bool {
+func schema2482(v any) bool {
 if !(schemaType(v, "boolean")) { return false }
 return true
 }
 
-func schema2479(v any) bool {
+func schema2483(v any) bool {
 if !(schemaEqual(v, "not_collected") || schemaEqual(v, "unavailable") || schemaEqual(v, "complete") || schemaEqual(v, "truncated")) { return false }
 return true
 }
 
-func schema2480(v any) bool {
+func schema2484(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2481(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2485(a[i]) { return false } }
 }
 return true
 }
 
-func schema2481(v any) bool {
+func schema2485(v any) bool {
 if !(schemaEqual(v, "initdb_sync_started") || schemaEqual(v, "initdb_sync_completed") || schemaEqual(v, "initdb_complete") || schemaEqual(v, "temporary_server_start") || schemaEqual(v, "initialization_complete") || schemaEqual(v, "server_ready") || schemaEqual(v, "server_shutdown") || schemaEqual(v, "fatal") || schemaEqual(v, "panic") || schemaEqual(v, "storage_exhausted") || schemaEqual(v, "permission_denied") || schemaEqual(v, "memory_exhausted") || schemaEqual(v, "tls_file_error") || schemaEqual(v, "initdb_started") || schemaEqual(v, "initialization_skipped") || schemaEqual(v, "tcp_listener_started")) { return false }
 return true
 }
 
-func schema2482(v any) bool {
+func schema2486(v any) bool {
 if !schemaEqual(v, "docker_wall") { return false }
 return true
 }
 
-func schema2483(v any) bool {
+func schema2487(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 128 { return false }
-for i := 0; i < len(a); i++ { if !schema2484(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2488(a[i]) { return false } }
 }
 return true
 }
 
-func schema2484(v any) bool {
+func schema2488(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -25275,12 +25328,12 @@ if _, present := o["timestamp"]; !present { return false }
 if _, present := o["container_elapsed_ms"]; !present { return false }
 if _, present := o["stream"]; !present { return false }
 if _, present := o["stream_sequence"]; !present { return false }
-if x, present := o["signal"]; present && !schema2481(x) { return false }
-if x, present := o["phase"]; present && !schema2485(x) { return false }
-if x, present := o["timestamp"]; present && !schema2486(x) { return false }
-if x, present := o["container_elapsed_ms"]; present && !schema2487(x) { return false }
-if x, present := o["stream"]; present && !schema2488(x) { return false }
-if x, present := o["stream_sequence"]; present && !schema2489(x) { return false }
+if x, present := o["signal"]; present && !schema2485(x) { return false }
+if x, present := o["phase"]; present && !schema2489(x) { return false }
+if x, present := o["timestamp"]; present && !schema2490(x) { return false }
+if x, present := o["container_elapsed_ms"]; present && !schema2491(x) { return false }
+if x, present := o["stream"]; present && !schema2492(x) { return false }
+if x, present := o["stream_sequence"]; present && !schema2493(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25293,53 +25346,53 @@ return false
 return true
 }
 
-func schema2485(v any) bool {
+func schema2489(v any) bool {
 if !(schemaEqual(v, "unknown") || schemaEqual(v, "bootstrap") || schemaEqual(v, "final_server")) { return false }
 return true
 }
 
-func schema2486(v any) bool {
+func schema2490(v any) bool {
 if !(schemaType(v, "string") || schemaType(v, "null")) { return false }
 return true
 }
 
-func schema2487(v any) bool {
+func schema2491(v any) bool {
 if !(schemaType(v, "integer") || schemaType(v, "null")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 600000 { return false }
 return true
 }
 
-func schema2488(v any) bool {
+func schema2492(v any) bool {
 if !(schemaEqual(v, "stdout") || schemaEqual(v, "stderr") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
-func schema2489(v any) bool {
+func schema2493(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 65536 { return false }
 return true
 }
 
-func schema2490(v any) bool {
+func schema2494(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 128 { return false }
-for i := 0; i < len(a); i++ { if !schema2491(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2495(a[i]) { return false } }
 }
 return true
 }
 
-func schema2491(v any) bool {
+func schema2495(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["elapsed_ms"]; !present { return false }
 if _, present := o["cause"]; !present { return false }
-if x, present := o["elapsed_ms"]; present && !schema2457(x) { return false }
-if x, present := o["cause"]; present && !schema2474(x) { return false }
+if x, present := o["elapsed_ms"]; present && !schema2461(x) { return false }
+if x, present := o["cause"]; present && !schema2478(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25352,7 +25405,7 @@ return false
 return true
 }
 
-func schema2492(v any) bool {
+func schema2496(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -25369,19 +25422,19 @@ if _, present := o["dials"]; !present { return false }
 if _, present := o["internal_listener"]; !present { return false }
 if _, present := o["published_dial"]; !present { return false }
 if _, present := o["truncated"]; !present { return false }
-if x, present := o["selected"]; present && !schema2493(x) { return false }
-if x, present := o["initial_status"]; present && !schema2499(x) { return false }
-if x, present := o["failure_status"]; present && !schema2499(x) { return false }
-if x, present := o["initial_bindings"]; present && !schema2500(x) { return false }
-if x, present := o["failure_bindings"]; present && !schema2500(x) { return false }
-if x, present := o["binding_changed"]; present && !schema2502(x) { return false }
-if x, present := o["selected_port_published"]; present && !schema2502(x) { return false }
-if x, present := o["container_identity_matches"]; present && !schema2502(x) { return false }
-if x, present := o["lookups"]; present && !schema2503(x) { return false }
-if x, present := o["dials"]; present && !schema2507(x) { return false }
-if x, present := o["internal_listener"]; present && !schema2510(x) { return false }
-if x, present := o["published_dial"]; present && !schema2511(x) { return false }
-if x, present := o["truncated"]; present && !schema2478(x) { return false }
+if x, present := o["selected"]; present && !schema2497(x) { return false }
+if x, present := o["initial_status"]; present && !schema2503(x) { return false }
+if x, present := o["failure_status"]; present && !schema2503(x) { return false }
+if x, present := o["initial_bindings"]; present && !schema2504(x) { return false }
+if x, present := o["failure_bindings"]; present && !schema2504(x) { return false }
+if x, present := o["binding_changed"]; present && !schema2506(x) { return false }
+if x, present := o["selected_port_published"]; present && !schema2506(x) { return false }
+if x, present := o["container_identity_matches"]; present && !schema2506(x) { return false }
+if x, present := o["lookups"]; present && !schema2507(x) { return false }
+if x, present := o["dials"]; present && !schema2511(x) { return false }
+if x, present := o["internal_listener"]; present && !schema2514(x) { return false }
+if x, present := o["published_dial"]; present && !schema2515(x) { return false }
+if x, present := o["truncated"]; present && !schema2482(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25394,21 +25447,21 @@ return false
 return true
 }
 
-func schema2493(v any) bool {
-if !(schema2494(v) || schema2498(v)) { return false }
+func schema2497(v any) bool {
+if !(schema2498(v) || schema2502(v)) { return false }
 return true
 }
 
-func schema2494(v any) bool {
+func schema2498(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["ref"]; !present { return false }
 if _, present := o["family"]; !present { return false }
 if _, present := o["category"]; !present { return false }
-if x, present := o["ref"]; present && !schema2495(x) { return false }
-if x, present := o["family"]; present && !schema2496(x) { return false }
-if x, present := o["category"]; present && !schema2497(x) { return false }
+if x, present := o["ref"]; present && !schema2499(x) { return false }
+if x, present := o["family"]; present && !schema2500(x) { return false }
+if x, present := o["category"]; present && !schema2501(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25421,7 +25474,7 @@ return false
 return true
 }
 
-func schema2495(v any) bool {
+func schema2499(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^(endpoint-([1-9]|[12][0-9]|3[0-2])|omitted)$", s) { return false }
@@ -25429,44 +25482,44 @@ if !schemaPattern("^(endpoint-([1-9]|[12][0-9]|3[0-2])|omitted)$", s) { return f
 return true
 }
 
-func schema2496(v any) bool {
+func schema2500(v any) bool {
 if !(schemaEqual(v, "ipv4") || schemaEqual(v, "ipv6") || schemaEqual(v, "hostname") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
-func schema2497(v any) bool {
+func schema2501(v any) bool {
 if !(schemaEqual(v, "loopback") || schemaEqual(v, "unspecified") || schemaEqual(v, "private") || schemaEqual(v, "link_local") || schemaEqual(v, "public") || schemaEqual(v, "name") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
-func schema2498(v any) bool {
+func schema2502(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema2499(v any) bool {
+func schema2503(v any) bool {
 if !(schemaEqual(v, "not_collected") || schemaEqual(v, "observed") || schemaEqual(v, "unavailable") || schemaEqual(v, "truncated")) { return false }
 return true
 }
 
-func schema2500(v any) bool {
+func schema2504(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 32 { return false }
-for i := 0; i < len(a); i++ { if !schema2501(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2505(a[i]) { return false } }
 }
 return true
 }
 
-func schema2501(v any) bool {
+func schema2505(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["endpoint"]; !present { return false }
 if _, present := o["matches_selected_port"]; !present { return false }
-if x, present := o["endpoint"]; present && !schema2494(x) { return false }
-if x, present := o["matches_selected_port"]; present && !schema2478(x) { return false }
+if x, present := o["endpoint"]; present && !schema2498(x) { return false }
+if x, present := o["matches_selected_port"]; present && !schema2482(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25479,57 +25532,8 @@ return false
 return true
 }
 
-func schema2502(v any) bool {
-if !(schema2478(v) || schema2498(v)) { return false }
-return true
-}
-
-func schema2503(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 128 { return false }
-for i := 0; i < len(a); i++ { if !schema2504(a[i]) { return false } }
-}
-return true
-}
-
-func schema2504(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["elapsed_ms"]; !present { return false }
-if _, present := o["selected_host"]; !present { return false }
-if _, present := o["outcome"]; !present { return false }
-if _, present := o["addresses"]; !present { return false }
-if x, present := o["elapsed_ms"]; present && !schema2457(x) { return false }
-if x, present := o["selected_host"]; present && !schema2478(x) { return false }
-if x, present := o["outcome"]; present && !schema2505(x) { return false }
-if x, present := o["addresses"]; present && !schema2506(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "elapsed_ms","selected_host","outcome","addresses":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2505(v any) bool {
-if !(schemaEqual(v, "resolved") || schemaEqual(v, "server_starting") || schemaEqual(v, "connection_limit") || schemaEqual(v, "authentication_rejected") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "server_error") || schemaEqual(v, "tls_rejected") || schemaEqual(v, "local_configuration") || schemaEqual(v, "connection_refused") || schemaEqual(v, "connection_reset") || schemaEqual(v, "connection_closed") || schemaEqual(v, "cancelled") || schemaEqual(v, "probe_timeout") || schemaEqual(v, "transport_unreachable") || schemaEqual(v, "unknown")) { return false }
-return true
-}
-
 func schema2506(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 32 { return false }
-for i := 0; i < len(a); i++ { if !schema2494(a[i]) { return false } }
-}
+if !(schema2482(v) || schema2502(v)) { return false }
 return true
 }
 
@@ -25548,17 +25552,66 @@ if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["elapsed_ms"]; !present { return false }
+if _, present := o["selected_host"]; !present { return false }
+if _, present := o["outcome"]; !present { return false }
+if _, present := o["addresses"]; !present { return false }
+if x, present := o["elapsed_ms"]; present && !schema2461(x) { return false }
+if x, present := o["selected_host"]; present && !schema2482(x) { return false }
+if x, present := o["outcome"]; present && !schema2509(x) { return false }
+if x, present := o["addresses"]; present && !schema2510(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "elapsed_ms","selected_host","outcome","addresses":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2509(v any) bool {
+if !(schemaEqual(v, "resolved") || schemaEqual(v, "server_starting") || schemaEqual(v, "connection_limit") || schemaEqual(v, "authentication_rejected") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "server_error") || schemaEqual(v, "tls_rejected") || schemaEqual(v, "local_configuration") || schemaEqual(v, "connection_refused") || schemaEqual(v, "connection_reset") || schemaEqual(v, "connection_closed") || schemaEqual(v, "cancelled") || schemaEqual(v, "probe_timeout") || schemaEqual(v, "transport_unreachable") || schemaEqual(v, "unknown")) { return false }
+return true
+}
+
+func schema2510(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 32 { return false }
+for i := 0; i < len(a); i++ { if !schema2498(a[i]) { return false } }
+}
+return true
+}
+
+func schema2511(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 128 { return false }
+for i := 0; i < len(a); i++ { if !schema2512(a[i]) { return false } }
+}
+return true
+}
+
+func schema2512(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["elapsed_ms"]; !present { return false }
 if _, present := o["endpoint"]; !present { return false }
 if _, present := o["peer"]; !present { return false }
 if _, present := o["matches_selected_port"]; !present { return false }
 if _, present := o["from_lookup"]; !present { return false }
 if _, present := o["outcome"]; !present { return false }
-if x, present := o["elapsed_ms"]; present && !schema2457(x) { return false }
-if x, present := o["endpoint"]; present && !schema2494(x) { return false }
-if x, present := o["peer"]; present && !schema2493(x) { return false }
-if x, present := o["matches_selected_port"]; present && !schema2478(x) { return false }
-if x, present := o["from_lookup"]; present && !schema2478(x) { return false }
-if x, present := o["outcome"]; present && !schema2509(x) { return false }
+if x, present := o["elapsed_ms"]; present && !schema2461(x) { return false }
+if x, present := o["endpoint"]; present && !schema2498(x) { return false }
+if x, present := o["peer"]; present && !schema2497(x) { return false }
+if x, present := o["matches_selected_port"]; present && !schema2482(x) { return false }
+if x, present := o["from_lookup"]; present && !schema2482(x) { return false }
+if x, present := o["outcome"]; present && !schema2513(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25571,22 +25624,22 @@ return false
 return true
 }
 
-func schema2509(v any) bool {
+func schema2513(v any) bool {
 if !(schemaEqual(v, "connected") || schemaEqual(v, "server_starting") || schemaEqual(v, "connection_limit") || schemaEqual(v, "authentication_rejected") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "server_error") || schemaEqual(v, "tls_rejected") || schemaEqual(v, "local_configuration") || schemaEqual(v, "connection_refused") || schemaEqual(v, "connection_reset") || schemaEqual(v, "connection_closed") || schemaEqual(v, "cancelled") || schemaEqual(v, "probe_timeout") || schemaEqual(v, "transport_unreachable") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
-func schema2510(v any) bool {
+func schema2514(v any) bool {
 if !(schemaEqual(v, "not_collected") || schemaEqual(v, "present") || schemaEqual(v, "absent") || schemaEqual(v, "unavailable") || schemaEqual(v, "truncated")) { return false }
 return true
 }
 
-func schema2511(v any) bool {
-if !(schema2508(v) || schema2498(v)) { return false }
+func schema2515(v any) bool {
+if !(schema2512(v) || schema2502(v)) { return false }
 return true
 }
 
-func schema2512(v any) bool {
+func schema2516(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -25595,11 +25648,11 @@ if _, present := o["requested_ports"]; !present { return false }
 if _, present := o["effective_ports"]; !present { return false }
 if _, present := o["bindings"]; !present { return false }
 if _, present := o["publish_all_ports"]; !present { return false }
-if x, present := o["status"]; present && !schema2513(x) { return false }
-if x, present := o["requested_ports"]; present && !schema2514(x) { return false }
-if x, present := o["effective_ports"]; present && !schema2514(x) { return false }
-if x, present := o["bindings"]; present && !schema2516(x) { return false }
-if x, present := o["publish_all_ports"]; present && !schema2520(x) { return false }
+if x, present := o["status"]; present && !schema2517(x) { return false }
+if x, present := o["requested_ports"]; present && !schema2518(x) { return false }
+if x, present := o["effective_ports"]; present && !schema2518(x) { return false }
+if x, present := o["bindings"]; present && !schema2520(x) { return false }
+if x, present := o["publish_all_ports"]; present && !schema2524(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25609,27 +25662,27 @@ return false
 }
 }
 }
-if !(schema2521(v)) { return false }
+if !(schema2525(v)) { return false }
 return true
 }
 
-func schema2513(v any) bool {
+func schema2517(v any) bool {
 if !(schemaEqual(v, "not_observed") || schemaEqual(v, "observed") || schemaEqual(v, "unavailable")) { return false }
 return true
 }
 
-func schema2514(v any) bool {
+func schema2518(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2515(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2519(a[i]) { return false } }
 }
 return true
 }
 
-func schema2515(v any) bool {
+func schema2519(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])/(tcp|udp)$", s) { return false }
@@ -25637,26 +25690,26 @@ if !schemaPattern("^([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2
 return true
 }
 
-func schema2516(v any) bool {
+func schema2520(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 32 { return false }
-for i := 0; i < len(a); i++ { if !schema2517(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2521(a[i]) { return false } }
 }
 return true
 }
 
-func schema2517(v any) bool {
+func schema2521(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["container_port"]; !present { return false }
 if _, present := o["address_scope"]; !present { return false }
 if _, present := o["port_kind"]; !present { return false }
-if x, present := o["container_port"]; present && !schema2515(x) { return false }
-if x, present := o["address_scope"]; present && !schema2518(x) { return false }
-if x, present := o["port_kind"]; present && !schema2519(x) { return false }
+if x, present := o["container_port"]; present && !schema2519(x) { return false }
+if x, present := o["address_scope"]; present && !schema2522(x) { return false }
+if x, present := o["port_kind"]; present && !schema2523(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25669,63 +25722,63 @@ return false
 return true
 }
 
-func schema2518(v any) bool {
+func schema2522(v any) bool {
 if !(schemaEqual(v, "unspecified") || schemaEqual(v, "loopback") || schemaEqual(v, "specific")) { return false }
 return true
 }
 
-func schema2519(v any) bool {
+func schema2523(v any) bool {
 if !(schemaEqual(v, "ephemeral") || schemaEqual(v, "fixed")) { return false }
 return true
 }
 
-func schema2520(v any) bool {
+func schema2524(v any) bool {
 if !(schemaType(v, "boolean") || schemaType(v, "null")) { return false }
 return true
 }
 
-func schema2521(v any) bool {
-if schema2522(v) {
-if !schema2524(v) { return false }
-} else {
-if !schema2525(v) { return false }
-}
-return true
-}
-
-func schema2522(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["status"]; present && !schema2523(x) { return false }
-}
-return true
-}
-
-func schema2523(v any) bool {
-if !schemaEqual(v, "observed") { return false }
-return true
-}
-
-func schema2524(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["publish_all_ports"]; present && !schema2478(x) { return false }
-}
-return true
-}
-
 func schema2525(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["requested_ports"]; present && !schema2526(x) { return false }
-if x, present := o["effective_ports"]; present && !schema2526(x) { return false }
-if x, present := o["bindings"]; present && !schema2526(x) { return false }
-if x, present := o["publish_all_ports"]; present && !schema2498(x) { return false }
+if schema2526(v) {
+if !schema2528(v) { return false }
+} else {
+if !schema2529(v) { return false }
 }
 return true
 }
 
 func schema2526(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["status"]; present && !schema2527(x) { return false }
+}
+return true
+}
+
+func schema2527(v any) bool {
+if !schemaEqual(v, "observed") { return false }
+return true
+}
+
+func schema2528(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["publish_all_ports"]; present && !schema2482(x) { return false }
+}
+return true
+}
+
+func schema2529(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["requested_ports"]; present && !schema2530(x) { return false }
+if x, present := o["effective_ports"]; present && !schema2530(x) { return false }
+if x, present := o["bindings"]; present && !schema2530(x) { return false }
+if x, present := o["publish_all_ports"]; present && !schema2502(x) { return false }
+}
+return true
+}
+
+func schema2530(v any) bool {
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 0 { return false }
@@ -25733,7 +25786,7 @@ if len(a) > 0 { return false }
 return true
 }
 
-func schema2527(v any) bool {
+func schema2531(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -25742,11 +25795,11 @@ if _, present := o["fixture_id"]; !present { return false }
 if _, present := o["revision"]; !present { return false }
 if _, present := o["files"]; !present { return false }
 if _, present := o["shared_decks"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2528(x) { return false }
-if x, present := o["fixture_id"]; present && !schema2529(x) { return false }
-if x, present := o["revision"]; present && !schema2530(x) { return false }
-if x, present := o["files"]; present && !schema2531(x) { return false }
-if x, present := o["shared_decks"]; present && !schema2544(x) { return false }
+if x, present := o["schema_id"]; present && !schema2532(x) { return false }
+if x, present := o["fixture_id"]; present && !schema2533(x) { return false }
+if x, present := o["revision"]; present && !schema2534(x) { return false }
+if x, present := o["files"]; present && !schema2535(x) { return false }
+if x, present := o["shared_decks"]; present && !schema2548(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25759,34 +25812,34 @@ return false
 return true
 }
 
-func schema2528(v any) bool {
+func schema2532(v any) bool {
 if !schemaEqual(v, "cartulary.report_builder_fixture_manifest.v1") { return false }
 return true
 }
 
-func schema2529(v any) bool {
+func schema2533(v any) bool {
 if !schemaEqual(v, "report-builder") { return false }
 return true
 }
 
-func schema2530(v any) bool {
+func schema2534(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema2531(v any) bool {
+func schema2535(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 64 { return false }
-for i := 0; i < len(a); i++ { if !schema2532(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2536(a[i]) { return false } }
 }
 return true
 }
 
-func schema2532(v any) bool {
+func schema2536(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -25796,13 +25849,13 @@ if _, present := o["sha256"]; !present { return false }
 if _, present := o["role"]; !present { return false }
 if _, present := o["media_type"]; !present { return false }
 if _, present := o["license"]; !present { return false }
-if x, present := o["logical_path"]; present && !schema2533(x) { return false }
-if x, present := o["size_bytes"]; present && !schema2534(x) { return false }
-if x, present := o["sha256"]; present && !schema2535(x) { return false }
-if x, present := o["role"]; present && !schema2536(x) { return false }
-if x, present := o["media_type"]; present && !schema2537(x) { return false }
-if x, present := o["license"]; present && !schema2538(x) { return false }
-if x, present := o["columns"]; present && !schema2539(x) { return false }
+if x, present := o["logical_path"]; present && !schema2537(x) { return false }
+if x, present := o["size_bytes"]; present && !schema2538(x) { return false }
+if x, present := o["sha256"]; present && !schema2539(x) { return false }
+if x, present := o["role"]; present && !schema2540(x) { return false }
+if x, present := o["media_type"]; present && !schema2541(x) { return false }
+if x, present := o["license"]; present && !schema2542(x) { return false }
+if x, present := o["columns"]; present && !schema2543(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25815,7 +25868,7 @@ return false
 return true
 }
 
-func schema2533(v any) bool {
+func schema2537(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 160 { return false }
@@ -25824,14 +25877,14 @@ if !schemaPattern("^(identity|story|cases|licenses)/[a-zA-Z0-9._/-]+$|^provenanc
 return true
 }
 
-func schema2534(v any) bool {
+func schema2538(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 8388608 { return false }
 return true
 }
 
-func schema2535(v any) bool {
+func schema2539(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -25839,40 +25892,40 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2536(v any) bool {
+func schema2540(v any) bool {
 if !(schemaEqual(v, "source") || schemaEqual(v, "records") || schemaEqual(v, "image") || schemaEqual(v, "deck") || schemaEqual(v, "bindings") || schemaEqual(v, "expectation") || schemaEqual(v, "provenance") || schemaEqual(v, "license")) { return false }
 return true
 }
 
-func schema2537(v any) bool {
+func schema2541(v any) bool {
 if !(schemaEqual(v, "text/csv") || schemaEqual(v, "text/plain") || schemaEqual(v, "application/json") || schemaEqual(v, "image/png") || schemaEqual(v, "image/jpeg") || schemaEqual(v, "image/gif") || schemaEqual(v, "image/webp")) { return false }
 return true
 }
 
-func schema2538(v any) bool {
+func schema2542(v any) bool {
 if !(schemaEqual(v, "CC-BY-4.0") || schemaEqual(v, "MIT") || schemaEqual(v, "project")) { return false }
 return true
 }
 
-func schema2539(v any) bool {
+func schema2543(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 16 { return false }
-for i := 0; i < len(a); i++ { if !schema2540(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2544(a[i]) { return false } }
 }
 return true
 }
 
-func schema2540(v any) bool {
+func schema2544(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["name"]; !present { return false }
 if _, present := o["field_keys"]; !present { return false }
-if x, present := o["name"]; present && !schema2541(x) { return false }
-if x, present := o["field_keys"]; present && !schema2542(x) { return false }
+if x, present := o["name"]; present && !schema2545(x) { return false }
+if x, present := o["field_keys"]; present && !schema2546(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25885,7 +25938,7 @@ return false
 return true
 }
 
-func schema2541(v any) bool {
+func schema2545(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,-1,0x0,0x7fffffe80000000,0x0,0x7fffffe80000000) { return false }
@@ -25893,17 +25946,17 @@ if !schemaToken(s,"",1,-1,0x0,0x7fffffe80000000,0x0,0x7fffffe80000000) { return 
 return true
 }
 
-func schema2542(v any) bool {
+func schema2546(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 2 { return false }
-for i := 0; i < len(a); i++ { if !schema2543(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2547(a[i]) { return false } }
 }
 return true
 }
 
-func schema2543(v any) bool {
+func schema2547(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^[a-z]+[.][a-z_]+$", s) { return false }
@@ -25911,27 +25964,27 @@ if !schemaPattern("^[a-z]+[.][a-z_]+$", s) { return false }
 return true
 }
 
-func schema2544(v any) bool {
+func schema2548(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 6 { return false }
 if len(a) > 6 { return false }
-for i := 0; i < len(a); i++ { if !schema2545(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2549(a[i]) { return false } }
 }
 return true
 }
 
-func schema2545(v any) bool {
+func schema2549(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["logical_path"]; !present { return false }
 if _, present := o["size_bytes"]; !present { return false }
 if _, present := o["sha256"]; !present { return false }
-if x, present := o["logical_path"]; present && !schema2546(x) { return false }
-if x, present := o["size_bytes"]; present && !schema2534(x) { return false }
-if x, present := o["sha256"]; present && !schema2535(x) { return false }
+if x, present := o["logical_path"]; present && !schema2550(x) { return false }
+if x, present := o["size_bytes"]; present && !schema2538(x) { return false }
+if x, present := o["sha256"]; present && !schema2539(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25944,7 +25997,7 @@ return false
 return true
 }
 
-func schema2546(v any) bool {
+func schema2550(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 160 { return false }
@@ -25953,7 +26006,7 @@ if !schemaPattern("^[a-z-]+[.]v2[.]json$", s) { return false }
 return true
 }
 
-func schema2547(v any) bool {
+func schema2551(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -25962,11 +26015,11 @@ if _, present := o["captured_at"]; !present { return false }
 if _, present := o["database_pool"]; !present { return false }
 if _, present := o["lock_waits"]; !present { return false }
 if _, present := o["goroutines"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2548(x) { return false }
-if x, present := o["captured_at"]; present && !schema2549(x) { return false }
-if x, present := o["database_pool"]; present && !schema2550(x) { return false }
-if x, present := o["lock_waits"]; present && !schema2554(x) { return false }
-if x, present := o["goroutines"]; present && !schema2569(x) { return false }
+if x, present := o["schema_id"]; present && !schema2552(x) { return false }
+if x, present := o["captured_at"]; present && !schema2553(x) { return false }
+if x, present := o["database_pool"]; present && !schema2554(x) { return false }
+if x, present := o["lock_waits"]; present && !schema2558(x) { return false }
+if x, present := o["goroutines"]; present && !schema2573(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -25979,30 +26032,30 @@ return false
 return true
 }
 
-func schema2548(v any) bool {
+func schema2552(v any) bool {
 if !schemaEqual(v, "cartulary.test.runtime_stall_diagnostics.v1") { return false }
 return true
 }
 
-func schema2549(v any) bool {
+func schema2553(v any) bool {
 if !(schemaType(v, "string")) { return false }
 return true
 }
 
-func schema2550(v any) bool {
+func schema2554(v any) bool {
 matches := 0
-if schema2551(v) { matches++ }
-if schema2552(v) { matches++ }
+if schema2555(v) { matches++ }
+if schema2556(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema2551(v any) bool {
+func schema2555(v any) bool {
 if !(schemaType(v, "null")) { return false }
 return true
 }
 
-func schema2552(v any) bool {
+func schema2556(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26015,15 +26068,15 @@ if _, present := o["acquire_count"]; !present { return false }
 if _, present := o["empty_acquire_count"]; !present { return false }
 if _, present := o["canceled_acquire_count"]; !present { return false }
 if _, present := o["empty_acquire_wait_time_ms"]; !present { return false }
-if x, present := o["max_conns"]; present && !schema2553(x) { return false }
-if x, present := o["total_conns"]; present && !schema2553(x) { return false }
-if x, present := o["acquired_conns"]; present && !schema2553(x) { return false }
-if x, present := o["idle_conns"]; present && !schema2553(x) { return false }
-if x, present := o["constructing_conns"]; present && !schema2553(x) { return false }
-if x, present := o["acquire_count"]; present && !schema2553(x) { return false }
-if x, present := o["empty_acquire_count"]; present && !schema2553(x) { return false }
-if x, present := o["canceled_acquire_count"]; present && !schema2553(x) { return false }
-if x, present := o["empty_acquire_wait_time_ms"]; present && !schema2553(x) { return false }
+if x, present := o["max_conns"]; present && !schema2557(x) { return false }
+if x, present := o["total_conns"]; present && !schema2557(x) { return false }
+if x, present := o["acquired_conns"]; present && !schema2557(x) { return false }
+if x, present := o["idle_conns"]; present && !schema2557(x) { return false }
+if x, present := o["constructing_conns"]; present && !schema2557(x) { return false }
+if x, present := o["acquire_count"]; present && !schema2557(x) { return false }
+if x, present := o["empty_acquire_count"]; present && !schema2557(x) { return false }
+if x, present := o["canceled_acquire_count"]; present && !schema2557(x) { return false }
+if x, present := o["empty_acquire_wait_time_ms"]; present && !schema2557(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26036,30 +26089,30 @@ return false
 return true
 }
 
-func schema2553(v any) bool {
+func schema2557(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2554(v any) bool {
+func schema2558(v any) bool {
 matches := 0
-if schema2555(v) { matches++ }
-if schema2566(v) { matches++ }
+if schema2559(v) { matches++ }
+if schema2570(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema2555(v any) bool {
+func schema2559(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["status"]; !present { return false }
 if _, present := o["reason"]; !present { return false }
 if _, present := o["snapshot"]; !present { return false }
-if x, present := o["status"]; present && !schema2556(x) { return false }
-if x, present := o["reason"]; present && !schema2551(x) { return false }
-if x, present := o["snapshot"]; present && !schema2557(x) { return false }
+if x, present := o["status"]; present && !schema2560(x) { return false }
+if x, present := o["reason"]; present && !schema2555(x) { return false }
+if x, present := o["snapshot"]; present && !schema2561(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26072,26 +26125,26 @@ return false
 return true
 }
 
-func schema2556(v any) bool {
+func schema2560(v any) bool {
 if !schemaEqual(v, "observed") { return false }
 return true
 }
 
-func schema2557(v any) bool {
-if !schema2558(v) { return false }
+func schema2561(v any) bool {
+if !schema2562(v) { return false }
 return true
 }
 
-func schema2558(v any) bool {
+func schema2562(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["captured_at"]; !present { return false }
 if _, present := o["sessions"]; !present { return false }
 if _, present := o["omitted_session_count"]; !present { return false }
-if x, present := o["captured_at"]; present && !schema2549(x) { return false }
-if x, present := o["sessions"]; present && !schema2559(x) { return false }
-if x, present := o["omitted_session_count"]; present && !schema2553(x) { return false }
+if x, present := o["captured_at"]; present && !schema2553(x) { return false }
+if x, present := o["sessions"]; present && !schema2563(x) { return false }
+if x, present := o["omitted_session_count"]; present && !schema2557(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26104,22 +26157,22 @@ return false
 return true
 }
 
-func schema2559(v any) bool {
+func schema2563(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 64 { return false }
-for i := 0; i < len(a); i++ { if !schema2560(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2564(a[i]) { return false } }
 }
 return true
 }
 
-func schema2560(v any) bool {
-if !schema2561(v) { return false }
+func schema2564(v any) bool {
+if !schema2565(v) { return false }
 return true
 }
 
-func schema2561(v any) bool {
+func schema2565(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26131,14 +26184,14 @@ if _, present := o["wait_event"]; !present { return false }
 if _, present := o["statement_kind"]; !present { return false }
 if _, present := o["blocking_pids"]; !present { return false }
 if _, present := o["query_age_ms"]; !present { return false }
-if x, present := o["pid"]; present && !schema2553(x) { return false }
-if x, present := o["backend_type"]; present && !schema2562(x) { return false }
-if x, present := o["state"]; present && !schema2562(x) { return false }
-if x, present := o["wait_event_type"]; present && !schema2562(x) { return false }
-if x, present := o["wait_event"]; present && !schema2562(x) { return false }
-if x, present := o["statement_kind"]; present && !schema2563(x) { return false }
-if x, present := o["blocking_pids"]; present && !schema2564(x) { return false }
-if x, present := o["query_age_ms"]; present && !schema2565(x) { return false }
+if x, present := o["pid"]; present && !schema2557(x) { return false }
+if x, present := o["backend_type"]; present && !schema2566(x) { return false }
+if x, present := o["state"]; present && !schema2566(x) { return false }
+if x, present := o["wait_event_type"]; present && !schema2566(x) { return false }
+if x, present := o["wait_event"]; present && !schema2566(x) { return false }
+if x, present := o["statement_kind"]; present && !schema2567(x) { return false }
+if x, present := o["blocking_pids"]; present && !schema2568(x) { return false }
+if x, present := o["query_age_ms"]; present && !schema2569(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26151,7 +26204,7 @@ return false
 return true
 }
 
-func schema2562(v any) bool {
+func schema2566(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 64 { return false }
@@ -26159,7 +26212,7 @@ if schemaLength(s) > 64 { return false }
 return true
 }
 
-func schema2563(v any) bool {
+func schema2567(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 16 { return false }
@@ -26167,32 +26220,32 @@ if schemaLength(s) > 16 { return false }
 return true
 }
 
-func schema2564(v any) bool {
+func schema2568(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema2553(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2557(a[i]) { return false } }
 }
 return true
 }
 
-func schema2565(v any) bool {
+func schema2569(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 86400000 { return false }
 return true
 }
 
-func schema2566(v any) bool {
+func schema2570(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["status"]; !present { return false }
 if _, present := o["reason"]; !present { return false }
 if _, present := o["snapshot"]; !present { return false }
-if x, present := o["status"]; present && !schema2567(x) { return false }
-if x, present := o["reason"]; present && !schema2568(x) { return false }
-if x, present := o["snapshot"]; present && !schema2551(x) { return false }
+if x, present := o["status"]; present && !schema2571(x) { return false }
+if x, present := o["reason"]; present && !schema2572(x) { return false }
+if x, present := o["snapshot"]; present && !schema2555(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26205,26 +26258,26 @@ return false
 return true
 }
 
-func schema2567(v any) bool {
+func schema2571(v any) bool {
 if !schemaEqual(v, "unavailable") { return false }
 return true
 }
 
-func schema2568(v any) bool {
+func schema2572(v any) bool {
 if !(schemaEqual(v, "no_database") || schemaEqual(v, "pool_acquire_timeout") || schemaEqual(v, "pool_acquire_failed") || schemaEqual(v, "query_failed")) { return false }
 return true
 }
 
-func schema2569(v any) bool {
+func schema2573(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["count"]; !present { return false }
 if _, present := o["profile"]; !present { return false }
 if _, present := o["truncated"]; !present { return false }
-if x, present := o["count"]; present && !schema2553(x) { return false }
-if x, present := o["profile"]; present && !schema2570(x) { return false }
-if x, present := o["truncated"]; present && !schema2571(x) { return false }
+if x, present := o["count"]; present && !schema2557(x) { return false }
+if x, present := o["profile"]; present && !schema2574(x) { return false }
+if x, present := o["truncated"]; present && !schema2575(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26237,7 +26290,7 @@ return false
 return true
 }
 
-func schema2570(v any) bool {
+func schema2574(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 262144 { return false }
@@ -26245,12 +26298,12 @@ if schemaLength(s) > 262144 { return false }
 return true
 }
 
-func schema2571(v any) bool {
+func schema2575(v any) bool {
 if !(schemaType(v, "boolean")) { return false }
 return true
 }
 
-func schema2572(v any) bool {
+func schema2576(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26270,24 +26323,24 @@ if _, present := o["proof_labels"]; !present { return false }
 if _, present := o["proof_prefixes"]; !present { return false }
 if _, present := o["cleanup_state"]; !present { return false }
 if _, present := o["postgres_provisioning"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2573(x) { return false }
-if x, present := o["lease_id"]; present && !schema2574(x) { return false }
-if x, present := o["suite_id"]; present && !schema2574(x) { return false }
-if x, present := o["run_id"]; present && !schema2574(x) { return false }
-if x, present := o["result_root"]; present && !schema2574(x) { return false }
-if x, present := o["run_root"]; present && !schema2574(x) { return false }
-if x, present := o["target"]; present && !schema2575(x) { return false }
-if x, present := o["mode"]; present && !schema2576(x) { return false }
-if x, present := o["ownership_mode"]; present && !schema2576(x) { return false }
-if x, present := o["owner_pid"]; present && !schema2577(x) { return false }
-if x, present := o["created_at"]; present && !schema2578(x) { return false }
-if x, present := o["expires_at"]; present && !schema2578(x) { return false }
-if x, present := o["resources"]; present && !schema2579(x) { return false }
-if x, present := o["proof_labels"]; present && !schema2581(x) { return false }
-if x, present := o["proof_prefixes"]; present && !schema2581(x) { return false }
-if x, present := o["cleanup_state"]; present && !schema2574(x) { return false }
-if x, present := o["extensions"]; present && !schema2584(x) { return false }
-if x, present := o["postgres_provisioning"]; present && !schema2585(x) { return false }
+if x, present := o["schema_id"]; present && !schema2577(x) { return false }
+if x, present := o["lease_id"]; present && !schema2578(x) { return false }
+if x, present := o["suite_id"]; present && !schema2578(x) { return false }
+if x, present := o["run_id"]; present && !schema2578(x) { return false }
+if x, present := o["result_root"]; present && !schema2578(x) { return false }
+if x, present := o["run_root"]; present && !schema2578(x) { return false }
+if x, present := o["target"]; present && !schema2579(x) { return false }
+if x, present := o["mode"]; present && !schema2580(x) { return false }
+if x, present := o["ownership_mode"]; present && !schema2580(x) { return false }
+if x, present := o["owner_pid"]; present && !schema2581(x) { return false }
+if x, present := o["created_at"]; present && !schema2582(x) { return false }
+if x, present := o["expires_at"]; present && !schema2582(x) { return false }
+if x, present := o["resources"]; present && !schema2583(x) { return false }
+if x, present := o["proof_labels"]; present && !schema2585(x) { return false }
+if x, present := o["proof_prefixes"]; present && !schema2585(x) { return false }
+if x, present := o["cleanup_state"]; present && !schema2578(x) { return false }
+if x, present := o["extensions"]; present && !schema2588(x) { return false }
+if x, present := o["postgres_provisioning"]; present && !schema2589(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26300,12 +26353,12 @@ return false
 return true
 }
 
-func schema2573(v any) bool {
+func schema2577(v any) bool {
 if !schemaEqual(v, "cartulary.test_services.lease.v3") { return false }
 return true
 }
 
-func schema2574(v any) bool {
+func schema2578(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -26313,37 +26366,37 @@ if schemaLength(s) < 1 { return false }
 return true
 }
 
-func schema2575(v any) bool {
+func schema2579(v any) bool {
 if !(schemaType(v, "string")) { return false }
 return true
 }
 
-func schema2576(v any) bool {
+func schema2580(v any) bool {
 if !(schemaEqual(v, "owned") || schemaEqual(v, "attach")) { return false }
 return true
 }
 
-func schema2577(v any) bool {
+func schema2581(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema2578(v any) bool {
-if !schema2389(v) { return false }
+func schema2582(v any) bool {
+if !schema2393(v) { return false }
 return true
 }
 
-func schema2579(v any) bool {
+func schema2583(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema2580(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2584(a[i]) { return false } }
 }
 return true
 }
 
-func schema2580(v any) bool {
+func schema2584(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26352,12 +26405,12 @@ if _, present := o["service"]; !present { return false }
 if _, present := o["container_id"]; !present { return false }
 if _, present := o["image"]; !present { return false }
 if _, present := o["labels"]; !present { return false }
-if x, present := o["kind"]; present && !schema2574(x) { return false }
-if x, present := o["service"]; present && !schema2574(x) { return false }
-if x, present := o["container_id"]; present && !schema2575(x) { return false }
-if x, present := o["name"]; present && !schema2575(x) { return false }
-if x, present := o["image"]; present && !schema2575(x) { return false }
-if x, present := o["labels"]; present && !schema2581(x) { return false }
+if x, present := o["kind"]; present && !schema2578(x) { return false }
+if x, present := o["service"]; present && !schema2578(x) { return false }
+if x, present := o["container_id"]; present && !schema2579(x) { return false }
+if x, present := o["name"]; present && !schema2579(x) { return false }
+if x, present := o["image"]; present && !schema2579(x) { return false }
+if x, present := o["labels"]; present && !schema2585(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26370,12 +26423,12 @@ return false
 return true
 }
 
-func schema2581(v any) bool {
-if !schema2582(v) { return false }
+func schema2585(v any) bool {
+if !schema2586(v) { return false }
 return true
 }
 
-func schema2582(v any) bool {
+func schema2586(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26383,42 +26436,42 @@ for key, x := range o {
 _ = x
 switch key {
 default:
-if !schema2583(x) { return false }
+if !schema2587(x) { return false }
 }
 }
 }
-return true
-}
-
-func schema2583(v any) bool {
-if !(schemaType(v, "string")) { return false }
-return true
-}
-
-func schema2584(v any) bool {
-if !schema2335(v) { return false }
-return true
-}
-
-func schema2585(v any) bool {
-matches := 0
-if schema2586(v) { matches++ }
-if schema2587(v) { matches++ }
-if matches != 1 { return false }
-return true
-}
-
-func schema2586(v any) bool {
-if !(schemaType(v, "null")) { return false }
 return true
 }
 
 func schema2587(v any) bool {
-if !schema2588(v) { return false }
+if !(schemaType(v, "string")) { return false }
 return true
 }
 
 func schema2588(v any) bool {
+if !schema2339(v) { return false }
+return true
+}
+
+func schema2589(v any) bool {
+matches := 0
+if schema2590(v) { matches++ }
+if schema2591(v) { matches++ }
+if matches != 1 { return false }
+return true
+}
+
+func schema2590(v any) bool {
+if !(schemaType(v, "null")) { return false }
+return true
+}
+
+func schema2591(v any) bool {
+if !schema2592(v) { return false }
+return true
+}
+
+func schema2592(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26428,12 +26481,12 @@ if _, present := o["policy_digest"]; !present { return false }
 if _, present := o["template_digest"]; !present { return false }
 if _, present := o["postgres_isolation"]; !present { return false }
 if _, present := o["allocation_ref"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2589(x) { return false }
-if x, present := o["generation"]; present && !schema2590(x) { return false }
-if x, present := o["policy_digest"]; present && !schema2591(x) { return false }
-if x, present := o["template_digest"]; present && !schema2591(x) { return false }
-if x, present := o["postgres_isolation"]; present && !schema2592(x) { return false }
-if x, present := o["allocation_ref"]; present && !schema2593(x) { return false }
+if x, present := o["schema_id"]; present && !schema2593(x) { return false }
+if x, present := o["generation"]; present && !schema2594(x) { return false }
+if x, present := o["policy_digest"]; present && !schema2595(x) { return false }
+if x, present := o["template_digest"]; present && !schema2595(x) { return false }
+if x, present := o["postgres_isolation"]; present && !schema2596(x) { return false }
+if x, present := o["allocation_ref"]; present && !schema2597(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26446,12 +26499,12 @@ return false
 return true
 }
 
-func schema2589(v any) bool {
+func schema2593(v any) bool {
 if !schemaEqual(v, "cartulary.test_services.postgres_provisioning.v2") { return false }
 return true
 }
 
-func schema2590(v any) bool {
+func schema2594(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",1,20,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { return false }
@@ -26459,7 +26512,7 @@ if !schemaToken(s,"",1,20,0x3fe000000000000,0x0,0x3ff000000000000,0x0) { return 
 return true
 }
 
-func schema2591(v any) bool {
+func schema2595(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -26467,12 +26520,12 @@ if !schemaToken(s,"",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2592(v any) bool {
+func schema2596(v any) bool {
 if !(schemaEqual(v, "shared") || schemaEqual(v, "exclusive")) { return false }
 return true
 }
 
-func schema2593(v any) bool {
+func schema2597(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -26481,7 +26534,7 @@ if schemaLength(s) > 512 { return false }
 return true
 }
 
-func schema2594(v any) bool {
+func schema2598(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26493,14 +26546,14 @@ if _, present := o["run_id"]; !present { return false }
 if _, present := o["pid"]; !present { return false }
 if _, present := o["process_start_proof"]; !present { return false }
 if _, present := o["created_at"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2595(x) { return false }
-if x, present := o["session_id"]; present && !schema2596(x) { return false }
-if x, present := o["borrower_id"]; present && !schema2597(x) { return false }
-if x, present := o["owner_uid"]; present && !schema2598(x) { return false }
-if x, present := o["run_id"]; present && !schema2599(x) { return false }
-if x, present := o["pid"]; present && !schema2600(x) { return false }
-if x, present := o["process_start_proof"]; present && !schema2601(x) { return false }
-if x, present := o["created_at"]; present && !schema2602(x) { return false }
+if x, present := o["schema_id"]; present && !schema2599(x) { return false }
+if x, present := o["session_id"]; present && !schema2600(x) { return false }
+if x, present := o["borrower_id"]; present && !schema2601(x) { return false }
+if x, present := o["owner_uid"]; present && !schema2602(x) { return false }
+if x, present := o["run_id"]; present && !schema2603(x) { return false }
+if x, present := o["pid"]; present && !schema2604(x) { return false }
+if x, present := o["process_start_proof"]; present && !schema2605(x) { return false }
+if x, present := o["created_at"]; present && !schema2606(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26513,12 +26566,12 @@ return false
 return true
 }
 
-func schema2595(v any) bool {
+func schema2599(v any) bool {
 if !schemaEqual(v, "cartulary.test_services.local_session_borrower.v2") { return false }
 return true
 }
 
-func schema2596(v any) bool {
+func schema2600(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",24,24,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -26526,7 +26579,7 @@ if !schemaToken(s,"",24,24,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2597(v any) bool {
+func schema2601(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -26534,14 +26587,14 @@ if !schemaToken(s,"",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2598(v any) bool {
+func schema2602(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 4294967295 { return false }
 return true
 }
 
-func schema2599(v any) bool {
+func schema2603(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 255 { return false }
@@ -26550,14 +26603,14 @@ if !schemaToken(s,"",1,-1,0x3ff000000000000,0x7fffffe07fffffe,0x3ff600000000000,
 return true
 }
 
-func schema2600(v any) bool {
+func schema2604(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 2147483647 { return false }
 return true
 }
 
-func schema2601(v any) bool {
+func schema2605(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 64 { return false }
@@ -26566,12 +26619,12 @@ if !schemaToken(s,"linux-proc-start:",1,-1,0x3ff000000000000,0x0,0x3ff0000000000
 return true
 }
 
-func schema2602(v any) bool {
-if !schema2389(v) { return false }
+func schema2606(v any) bool {
+if !schema2393(v) { return false }
 return true
 }
 
-func schema2603(v any) bool {
+func schema2607(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26579,10 +26632,10 @@ if _, present := o["schema_id"]; !present { return false }
 if _, present := o["allocation_ref"]; !present { return false }
 if _, present := o["data_capacity_bytes"]; !present { return false }
 if _, present := o["memory_peak_bytes"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2604(x) { return false }
-if x, present := o["allocation_ref"]; present && !schema2605(x) { return false }
-if x, present := o["data_capacity_bytes"]; present && !schema2606(x) { return false }
-if x, present := o["memory_peak_bytes"]; present && !schema2606(x) { return false }
+if x, present := o["schema_id"]; present && !schema2608(x) { return false }
+if x, present := o["allocation_ref"]; present && !schema2609(x) { return false }
+if x, present := o["data_capacity_bytes"]; present && !schema2610(x) { return false }
+if x, present := o["memory_peak_bytes"]; present && !schema2610(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26595,12 +26648,12 @@ return false
 return true
 }
 
-func schema2604(v any) bool {
+func schema2608(v any) bool {
 if !schemaEqual(v, "cartulary.test_services.postgres_footprint.v1") { return false }
 return true
 }
 
-func schema2605(v any) bool {
+func schema2609(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -26610,13 +26663,13 @@ if !schemaPattern("^postgres:[A-Za-z0-9_.:/-]+$", s) { return false }
 return true
 }
 
-func schema2606(v any) bool {
+func schema2610(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema2607(v any) bool {
+func schema2611(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26635,24 +26688,24 @@ if _, present := o["object_store"]; !present { return false }
 if _, present := o["browser_e2e"]; !present { return false }
 if _, present := o["fixture"]; !present { return false }
 if _, present := o["started_services"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2608(x) { return false }
-if x, present := o["target"]; present && !schema2609(x) { return false }
-if x, present := o["suite_id"]; present && !schema2609(x) { return false }
-if x, present := o["run_id"]; present && !schema2609(x) { return false }
-if x, present := o["artifact_dir"]; present && !schema2609(x) { return false }
-if x, present := o["readiness_generation"]; present && !schema2610(x) { return false }
-if x, present := o["wrapper"]; present && !schema2611(x) { return false }
-if x, present := o["preflight"]; present && !schema2614(x) { return false }
-if x, present := o["failure"]; present && !schema2621(x) { return false }
-if x, present := o["failures"]; present && !schema2622(x) { return false }
-if x, present := o["cleanup"]; present && !schema2629(x) { return false }
-if x, present := o["postgres"]; present && !schema2633(x) { return false }
-if x, present := o["object_store"]; present && !schema2648(x) { return false }
-if x, present := o["browser_e2e"]; present && !schema2650(x) { return false }
-if x, present := o["fixture"]; present && !schema2652(x) { return false }
-if x, present := o["started_services"]; present && !schema2658(x) { return false }
-if x, present := o["extensions"]; present && !schema2660(x) { return false }
-for key, x := range o { if schemaPattern("^extensions$", key) && !schema2661(x) { return false } }
+if x, present := o["schema_id"]; present && !schema2612(x) { return false }
+if x, present := o["target"]; present && !schema2613(x) { return false }
+if x, present := o["suite_id"]; present && !schema2613(x) { return false }
+if x, present := o["run_id"]; present && !schema2613(x) { return false }
+if x, present := o["artifact_dir"]; present && !schema2613(x) { return false }
+if x, present := o["readiness_generation"]; present && !schema2614(x) { return false }
+if x, present := o["wrapper"]; present && !schema2615(x) { return false }
+if x, present := o["preflight"]; present && !schema2618(x) { return false }
+if x, present := o["failure"]; present && !schema2625(x) { return false }
+if x, present := o["failures"]; present && !schema2626(x) { return false }
+if x, present := o["cleanup"]; present && !schema2633(x) { return false }
+if x, present := o["postgres"]; present && !schema2637(x) { return false }
+if x, present := o["object_store"]; present && !schema2652(x) { return false }
+if x, present := o["browser_e2e"]; present && !schema2654(x) { return false }
+if x, present := o["fixture"]; present && !schema2656(x) { return false }
+if x, present := o["started_services"]; present && !schema2662(x) { return false }
+if x, present := o["extensions"]; present && !schema2664(x) { return false }
+for key, x := range o { if schemaPattern("^extensions$", key) && !schema2665(x) { return false } }
 for key, x := range o {
 _ = x
 switch key {
@@ -26666,12 +26719,12 @@ return false
 return true
 }
 
-func schema2608(v any) bool {
+func schema2612(v any) bool {
 if !schemaEqual(v, "cartulary.test_services.scope.v2") { return false }
 return true
 }
 
-func schema2609(v any) bool {
+func schema2613(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -26679,7 +26732,7 @@ if schemaLength(s) < 1 { return false }
 return true
 }
 
-func schema2610(v any) bool {
+func schema2614(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -26687,14 +26740,14 @@ if !schemaToken(s,"sha256:",64,64,0x3ff000000000000,0x7e00000000,0x3ff0000000000
 return true
 }
 
-func schema2611(v any) bool {
+func schema2615(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["owned_count"]; !present { return false }
 if _, present := o["pass_through_count"]; !present { return false }
-if x, present := o["owned_count"]; present && !schema2612(x) { return false }
-if x, present := o["pass_through_count"]; present && !schema2612(x) { return false }
+if x, present := o["owned_count"]; present && !schema2616(x) { return false }
+if x, present := o["pass_through_count"]; present && !schema2616(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26707,18 +26760,18 @@ return false
 return true
 }
 
-func schema2612(v any) bool {
-if !schema2613(v) { return false }
+func schema2616(v any) bool {
+if !schema2617(v) { return false }
 return true
 }
 
-func schema2613(v any) bool {
+func schema2617(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2614(v any) bool {
+func schema2618(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26728,16 +26781,16 @@ if _, present := o["stale_containers_scanned"]; !present { return false }
 if _, present := o["stale_containers_removed"]; !present { return false }
 if _, present := o["stale_containers_deferred"]; !present { return false }
 if _, present := o["ryuk_disabled_for_suite_startup"]; !present { return false }
-if x, present := o["status"]; present && !schema2615(x) { return false }
-if x, present := o["failure_class"]; present && !schema2616(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2618(x) { return false }
-if x, present := o["docker_ok"]; present && !schema2620(x) { return false }
-if x, present := o["reaper_ready"]; present && !schema2620(x) { return false }
-if x, present := o["stale_containers_scanned"]; present && !schema2612(x) { return false }
-if x, present := o["stale_containers_removed"]; present && !schema2612(x) { return false }
-if x, present := o["stale_containers_deferred"]; present && !schema2612(x) { return false }
-if x, present := o["ryuk_disabled_for_suite_startup"]; present && !schema2620(x) { return false }
-if x, present := o["message"]; present && !schema2615(x) { return false }
+if x, present := o["status"]; present && !schema2619(x) { return false }
+if x, present := o["failure_class"]; present && !schema2620(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2622(x) { return false }
+if x, present := o["docker_ok"]; present && !schema2624(x) { return false }
+if x, present := o["reaper_ready"]; present && !schema2624(x) { return false }
+if x, present := o["stale_containers_scanned"]; present && !schema2616(x) { return false }
+if x, present := o["stale_containers_removed"]; present && !schema2616(x) { return false }
+if x, present := o["stale_containers_deferred"]; present && !schema2616(x) { return false }
+if x, present := o["ryuk_disabled_for_suite_startup"]; present && !schema2624(x) { return false }
+if x, present := o["message"]; present && !schema2619(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26750,37 +26803,37 @@ return false
 return true
 }
 
-func schema2615(v any) bool {
+func schema2619(v any) bool {
 if !(schemaType(v, "string")) { return false }
 return true
 }
 
-func schema2616(v any) bool {
-if !schema2617(v) { return false }
-return true
-}
-
-func schema2617(v any) bool {
-if !(schemaEqual(v, "product") || schemaEqual(v, "security") || schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
-return true
-}
-
-func schema2618(v any) bool {
-if !schema2619(v) { return false }
-return true
-}
-
-func schema2619(v any) bool {
-if !(schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "fixture_error") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "test_assertion_failure") || schemaEqual(v, "security_finding") || schemaEqual(v, "child_target_failure") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "scheduler_accounting_error") || schemaEqual(v, "test_accounting_unmapped") || schemaEqual(v, "artifact_error") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "duration_baseline_drift") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cancelled_or_interrupted") || schemaEqual(v, "unknown_failure")) { return false }
-return true
-}
-
 func schema2620(v any) bool {
-if !(schemaType(v, "boolean")) { return false }
+if !schema2621(v) { return false }
 return true
 }
 
 func schema2621(v any) bool {
+if !(schemaEqual(v, "product") || schemaEqual(v, "security") || schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
+return true
+}
+
+func schema2622(v any) bool {
+if !schema2623(v) { return false }
+return true
+}
+
+func schema2623(v any) bool {
+if !(schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "fixture_error") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "test_assertion_failure") || schemaEqual(v, "security_finding") || schemaEqual(v, "child_target_failure") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "scheduler_accounting_error") || schemaEqual(v, "test_accounting_unmapped") || schemaEqual(v, "artifact_error") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "duration_baseline_drift") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cancelled_or_interrupted") || schemaEqual(v, "unknown_failure")) { return false }
+return true
+}
+
+func schema2624(v any) bool {
+if !(schemaType(v, "boolean")) { return false }
+return true
+}
+
+func schema2625(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26790,16 +26843,16 @@ if _, present := o["attempts_started"]; !present { return false }
 if _, present := o["max_attempts"]; !present { return false }
 if _, present := o["retryable"]; !present { return false }
 if _, present := o["retry_blocked_by_context"]; !present { return false }
-if x, present := o["failure_class"]; present && !schema2616(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2618(x) { return false }
-if x, present := o["service"]; present && !schema2615(x) { return false }
-if x, present := o["stage"]; present && !schema2615(x) { return false }
-if x, present := o["operation"]; present && !schema2615(x) { return false }
-if x, present := o["message"]; present && !schema2615(x) { return false }
-if x, present := o["attempts_started"]; present && !schema2612(x) { return false }
-if x, present := o["max_attempts"]; present && !schema2612(x) { return false }
-if x, present := o["retryable"]; present && !schema2620(x) { return false }
-if x, present := o["retry_blocked_by_context"]; present && !schema2620(x) { return false }
+if x, present := o["failure_class"]; present && !schema2620(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2622(x) { return false }
+if x, present := o["service"]; present && !schema2619(x) { return false }
+if x, present := o["stage"]; present && !schema2619(x) { return false }
+if x, present := o["operation"]; present && !schema2619(x) { return false }
+if x, present := o["message"]; present && !schema2619(x) { return false }
+if x, present := o["attempts_started"]; present && !schema2616(x) { return false }
+if x, present := o["max_attempts"]; present && !schema2616(x) { return false }
+if x, present := o["retryable"]; present && !schema2624(x) { return false }
+if x, present := o["retry_blocked_by_context"]; present && !schema2624(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26812,13 +26865,13 @@ return false
 return true
 }
 
-func schema2622(v any) bool {
+func schema2626(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["counts"]; present && !schema2623(x) { return false }
-if x, present := o["reasons"]; present && !schema2624(x) { return false }
-if x, present := o["exemplars"]; present && !schema2625(x) { return false }
+if x, present := o["counts"]; present && !schema2627(x) { return false }
+if x, present := o["reasons"]; present && !schema2628(x) { return false }
+if x, present := o["exemplars"]; present && !schema2629(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26831,65 +26884,19 @@ return false
 return true
 }
 
-func schema2623(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-for key := range o { if !schema2616(key) { return false } }
-for key, x := range o {
-_ = x
-switch key {
-default:
-if !schema2612(x) { return false }
-}
-}
-}
-return true
-}
-
-func schema2624(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-for key := range o { if !schema2618(key) { return false } }
-for key, x := range o {
-_ = x
-switch key {
-default:
-if !schema2612(x) { return false }
-}
-}
-}
-return true
-}
-
-func schema2625(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-for key, x := range o {
-_ = x
-switch key {
-default:
-if !schema2626(x) { return false }
-}
-}
-}
-return true
-}
-
-func schema2626(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-if len(a) > 10 { return false }
-for i := 0; i < len(a); i++ { if !schema2627(a[i]) { return false } }
-}
-return true
-}
-
 func schema2627(v any) bool {
-if !schema2628(v) { return false }
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+for key := range o { if !schema2620(key) { return false } }
+for key, x := range o {
+_ = x
+switch key {
+default:
+if !schema2616(x) { return false }
+}
+}
+}
 return true
 }
 
@@ -26897,20 +26904,66 @@ func schema2628(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
+for key := range o { if !schema2622(key) { return false } }
+for key, x := range o {
+_ = x
+switch key {
+default:
+if !schema2616(x) { return false }
+}
+}
+}
+return true
+}
+
+func schema2629(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+for key, x := range o {
+_ = x
+switch key {
+default:
+if !schema2630(x) { return false }
+}
+}
+}
+return true
+}
+
+func schema2630(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+if len(a) > 10 { return false }
+for i := 0; i < len(a); i++ { if !schema2631(a[i]) { return false } }
+}
+return true
+}
+
+func schema2631(v any) bool {
+if !schema2632(v) { return false }
+return true
+}
+
+func schema2632(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
 if _, present := o["attempts_started"]; !present { return false }
 if _, present := o["max_attempts"]; !present { return false }
 if _, present := o["retryable"]; !present { return false }
 if _, present := o["retry_blocked_by_context"]; !present { return false }
-if x, present := o["failure_class"]; present && !schema2616(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2618(x) { return false }
-if x, present := o["service"]; present && !schema2615(x) { return false }
-if x, present := o["stage"]; present && !schema2615(x) { return false }
-if x, present := o["operation"]; present && !schema2615(x) { return false }
-if x, present := o["message"]; present && !schema2615(x) { return false }
-if x, present := o["attempts_started"]; present && !schema2612(x) { return false }
-if x, present := o["max_attempts"]; present && !schema2612(x) { return false }
-if x, present := o["retryable"]; present && !schema2620(x) { return false }
-if x, present := o["retry_blocked_by_context"]; present && !schema2620(x) { return false }
+if x, present := o["failure_class"]; present && !schema2620(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2622(x) { return false }
+if x, present := o["service"]; present && !schema2619(x) { return false }
+if x, present := o["stage"]; present && !schema2619(x) { return false }
+if x, present := o["operation"]; present && !schema2619(x) { return false }
+if x, present := o["message"]; present && !schema2619(x) { return false }
+if x, present := o["attempts_started"]; present && !schema2616(x) { return false }
+if x, present := o["max_attempts"]; present && !schema2616(x) { return false }
+if x, present := o["retryable"]; present && !schema2624(x) { return false }
+if x, present := o["retry_blocked_by_context"]; present && !schema2624(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26923,14 +26976,14 @@ return false
 return true
 }
 
-func schema2629(v any) bool {
+func schema2633(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["status"]; present && !schema2615(x) { return false }
-if x, present := o["completed_at"]; present && !schema2630(x) { return false }
-if x, present := o["child_exit_status"]; present && !schema2631(x) { return false }
-if x, present := o["physical_settlement"]; present && !schema2632(x) { return false }
+if x, present := o["status"]; present && !schema2619(x) { return false }
+if x, present := o["completed_at"]; present && !schema2634(x) { return false }
+if x, present := o["child_exit_status"]; present && !schema2635(x) { return false }
+if x, present := o["physical_settlement"]; present && !schema2636(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26943,27 +26996,27 @@ return false
 return true
 }
 
-func schema2630(v any) bool {
-if !schema2389(v) { return false }
+func schema2634(v any) bool {
+if !schema2393(v) { return false }
 return true
 }
 
-func schema2631(v any) bool {
+func schema2635(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 return true
 }
 
-func schema2632(v any) bool {
+func schema2636(v any) bool {
 if !(schemaEqual(v, "completed") || schemaEqual(v, "unresolved")) { return false }
 return true
 }
 
-func schema2633(v any) bool {
-if !schema2634(v) { return false }
+func schema2637(v any) bool {
+if !schema2638(v) { return false }
 return true
 }
 
-func schema2634(v any) bool {
+func schema2638(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -26973,19 +27026,19 @@ if _, present := o["attached_harness_count"]; !present { return false }
 if _, present := o["created_database_count"]; !present { return false }
 if _, present := o["migrated_database_count"]; !present { return false }
 if _, present := o["template_clone_count"]; !present { return false }
-if x, present := o["started"]; present && !schema2620(x) { return false }
-if x, present := o["started_at"]; present && !schema2630(x) { return false }
-if x, present := o["user"]; present && !schema2615(x) { return false }
-if x, present := o["template_database"]; present && !schema2615(x) { return false }
-if x, present := o["startup"]; present && !schema2635(x) { return false }
-if x, present := o["attached_harness_count"]; present && !schema2612(x) { return false }
-if x, present := o["created_database_count"]; present && !schema2612(x) { return false }
-if x, present := o["migrated_database_count"]; present && !schema2612(x) { return false }
-if x, present := o["template_clone_count"]; present && !schema2612(x) { return false }
-if x, present := o["preparation_examples"]; present && !schema2640(x) { return false }
-if x, present := o["drop_attempts"]; present && !schema2644(x) { return false }
-if x, present := o["omitted_drop_attempts"]; present && !schema2613(x) { return false }
-if x, present := o["allocation_ref"]; present && !schema2647(x) { return false }
+if x, present := o["started"]; present && !schema2624(x) { return false }
+if x, present := o["started_at"]; present && !schema2634(x) { return false }
+if x, present := o["user"]; present && !schema2619(x) { return false }
+if x, present := o["template_database"]; present && !schema2619(x) { return false }
+if x, present := o["startup"]; present && !schema2639(x) { return false }
+if x, present := o["attached_harness_count"]; present && !schema2616(x) { return false }
+if x, present := o["created_database_count"]; present && !schema2616(x) { return false }
+if x, present := o["migrated_database_count"]; present && !schema2616(x) { return false }
+if x, present := o["template_clone_count"]; present && !schema2616(x) { return false }
+if x, present := o["preparation_examples"]; present && !schema2644(x) { return false }
+if x, present := o["drop_attempts"]; present && !schema2648(x) { return false }
+if x, present := o["omitted_drop_attempts"]; present && !schema2617(x) { return false }
+if x, present := o["allocation_ref"]; present && !schema2651(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -26998,12 +27051,12 @@ return false
 return true
 }
 
-func schema2635(v any) bool {
-if !schema2636(v) { return false }
+func schema2639(v any) bool {
+if !schema2640(v) { return false }
 return true
 }
 
-func schema2636(v any) bool {
+func schema2640(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27013,14 +27066,14 @@ if _, present := o["slowest_attempt_duration_ms"]; !present { return false }
 if _, present := o["final_attempt"]; !present { return false }
 if _, present := o["final_retryable"]; !present { return false }
 if _, present := o["final_retry_blocked_by_context"]; !present { return false }
-if x, present := o["attempt_count"]; present && !schema2612(x) { return false }
-if x, present := o["retry_count"]; present && !schema2612(x) { return false }
-if x, present := o["slowest_attempt_duration_ms"]; present && !schema2612(x) { return false }
-if x, present := o["final_attempt"]; present && !schema2612(x) { return false }
-if x, present := o["final_status"]; present && !schema2615(x) { return false }
-if x, present := o["final_retryable"]; present && !schema2620(x) { return false }
-if x, present := o["final_retry_blocked_by_context"]; present && !schema2620(x) { return false }
-if x, present := o["attempts"]; present && !schema2637(x) { return false }
+if x, present := o["attempt_count"]; present && !schema2616(x) { return false }
+if x, present := o["retry_count"]; present && !schema2616(x) { return false }
+if x, present := o["slowest_attempt_duration_ms"]; present && !schema2616(x) { return false }
+if x, present := o["final_attempt"]; present && !schema2616(x) { return false }
+if x, present := o["final_status"]; present && !schema2619(x) { return false }
+if x, present := o["final_retryable"]; present && !schema2624(x) { return false }
+if x, present := o["final_retry_blocked_by_context"]; present && !schema2624(x) { return false }
+if x, present := o["attempts"]; present && !schema2641(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27033,17 +27086,17 @@ return false
 return true
 }
 
-func schema2637(v any) bool {
+func schema2641(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 10 { return false }
-for i := 0; i < len(a); i++ { if !schema2638(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2642(a[i]) { return false } }
 }
 return true
 }
 
-func schema2638(v any) bool {
+func schema2642(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27053,15 +27106,15 @@ if _, present := o["duration_ms"]; !present { return false }
 if _, present := o["retryable"]; !present { return false }
 if _, present := o["retry_scheduled"]; !present { return false }
 if _, present := o["retry_blocked_by_context"]; !present { return false }
-if x, present := o["attempt"]; present && !schema2639(x) { return false }
-if x, present := o["max_attempts"]; present && !schema2612(x) { return false }
-if x, present := o["status"]; present && !schema2615(x) { return false }
-if x, present := o["duration_ms"]; present && !schema2612(x) { return false }
-if x, present := o["retryable"]; present && !schema2620(x) { return false }
-if x, present := o["retry_scheduled"]; present && !schema2620(x) { return false }
-if x, present := o["retry_blocked_by_context"]; present && !schema2620(x) { return false }
-if x, present := o["message"]; present && !schema2615(x) { return false }
-if x, present := o["timestamp"]; present && !schema2630(x) { return false }
+if x, present := o["attempt"]; present && !schema2643(x) { return false }
+if x, present := o["max_attempts"]; present && !schema2616(x) { return false }
+if x, present := o["status"]; present && !schema2619(x) { return false }
+if x, present := o["duration_ms"]; present && !schema2616(x) { return false }
+if x, present := o["retryable"]; present && !schema2624(x) { return false }
+if x, present := o["retry_scheduled"]; present && !schema2624(x) { return false }
+if x, present := o["retry_blocked_by_context"]; present && !schema2624(x) { return false }
+if x, present := o["message"]; present && !schema2619(x) { return false }
+if x, present := o["timestamp"]; present && !schema2634(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27074,28 +27127,28 @@ return false
 return true
 }
 
-func schema2639(v any) bool {
+func schema2643(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 return true
 }
 
-func schema2640(v any) bool {
+func schema2644(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 10 { return false }
-for i := 0; i < len(a); i++ { if !schema2641(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2645(a[i]) { return false } }
 }
 return true
 }
 
-func schema2641(v any) bool {
-if !schema2642(v) { return false }
+func schema2645(v any) bool {
+if !schema2646(v) { return false }
 return true
 }
 
-func schema2642(v any) bool {
+func schema2646(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27103,14 +27156,14 @@ if _, present := o["name"]; !present { return false }
 if _, present := o["strategy"]; !present { return false }
 if _, present := o["pid"]; !present { return false }
 if _, present := o["timestamp"]; !present { return false }
-if x, present := o["name"]; present && !schema2609(x) { return false }
-if x, present := o["strategy"]; present && !schema2643(x) { return false }
-if x, present := o["template_database"]; present && !schema2615(x) { return false }
-if x, present := o["schema_hash"]; present && !schema2615(x) { return false }
-if x, present := o["fixture_class"]; present && !schema2615(x) { return false }
-if x, present := o["target"]; present && !schema2615(x) { return false }
-if x, present := o["pid"]; present && !schema2639(x) { return false }
-if x, present := o["timestamp"]; present && !schema2630(x) { return false }
+if x, present := o["name"]; present && !schema2613(x) { return false }
+if x, present := o["strategy"]; present && !schema2647(x) { return false }
+if x, present := o["template_database"]; present && !schema2619(x) { return false }
+if x, present := o["schema_hash"]; present && !schema2619(x) { return false }
+if x, present := o["fixture_class"]; present && !schema2619(x) { return false }
+if x, present := o["target"]; present && !schema2619(x) { return false }
+if x, present := o["pid"]; present && !schema2643(x) { return false }
+if x, present := o["timestamp"]; present && !schema2634(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27123,29 +27176,29 @@ return false
 return true
 }
 
-func schema2643(v any) bool {
+func schema2647(v any) bool {
 if !(schemaEqual(v, "template") || schemaEqual(v, "template-clone") || schemaEqual(v, "fresh-migration")) { return false }
 return true
 }
 
-func schema2644(v any) bool {
+func schema2648(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 32 { return false }
-for i := 0; i < len(a); i++ { if !schema2645(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2649(a[i]) { return false } }
 }
 return true
 }
 
-func schema2645(v any) bool {
+func schema2649(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["completed_at"]; !present { return false }
 if _, present := o["attempt"]; !present { return false }
-if x, present := o["completed_at"]; present && !schema2630(x) { return false }
-if x, present := o["attempt"]; present && !schema2646(x) { return false }
+if x, present := o["completed_at"]; present && !schema2634(x) { return false }
+if x, present := o["attempt"]; present && !schema2650(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27158,78 +27211,17 @@ return false
 return true
 }
 
-func schema2646(v any) bool {
+func schema2650(v any) bool {
 if !schema462(v) { return false }
 return true
 }
 
-func schema2647(v any) bool {
+func schema2651(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
 if schemaLength(s) > 255 { return false }
 if !schemaPattern("^[A-Za-z0-9_.:/-]+$", s) { return false }
-}
-return true
-}
-
-func schema2648(v any) bool {
-if !schema2649(v) { return false }
-return true
-}
-
-func schema2649(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["started"]; !present { return false }
-if _, present := o["secure"]; !present { return false }
-if _, present := o["startup"]; !present { return false }
-if _, present := o["attached_harness_count"]; !present { return false }
-if _, present := o["bucket_create_count"]; !present { return false }
-if _, present := o["bucket_cleanup_count"]; !present { return false }
-if x, present := o["started"]; present && !schema2620(x) { return false }
-if x, present := o["started_at"]; present && !schema2630(x) { return false }
-if x, present := o["secure"]; present && !schema2620(x) { return false }
-if x, present := o["startup"]; present && !schema2635(x) { return false }
-if x, present := o["attached_harness_count"]; present && !schema2612(x) { return false }
-if x, present := o["bucket_create_count"]; present && !schema2612(x) { return false }
-if x, present := o["bucket_cleanup_count"]; present && !schema2612(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "started","started_at","secure","startup","attached_harness_count","bucket_create_count","bucket_cleanup_count":
-default:
-return false
-}
-}
-}
-return true
-}
-
-func schema2650(v any) bool {
-if !schema2651(v) { return false }
-return true
-}
-
-func schema2651(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["retired_fixture_count"]; !present { return false }
-if _, present := o["cleaned_fixture_count"]; !present { return false }
-if _, present := o["reclaimed_fixture_count"]; !present { return false }
-if x, present := o["retired_fixture_count"]; present && !schema2612(x) { return false }
-if x, present := o["cleaned_fixture_count"]; present && !schema2612(x) { return false }
-if x, present := o["reclaimed_fixture_count"]; present && !schema2612(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "retired_fixture_count","cleaned_fixture_count","reclaimed_fixture_count":
-default:
-return false
-}
-}
 }
 return true
 }
@@ -27243,14 +27235,75 @@ func schema2653(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
+if _, present := o["started"]; !present { return false }
+if _, present := o["secure"]; !present { return false }
+if _, present := o["startup"]; !present { return false }
+if _, present := o["attached_harness_count"]; !present { return false }
+if _, present := o["bucket_create_count"]; !present { return false }
+if _, present := o["bucket_cleanup_count"]; !present { return false }
+if x, present := o["started"]; present && !schema2624(x) { return false }
+if x, present := o["started_at"]; present && !schema2634(x) { return false }
+if x, present := o["secure"]; present && !schema2624(x) { return false }
+if x, present := o["startup"]; present && !schema2639(x) { return false }
+if x, present := o["attached_harness_count"]; present && !schema2616(x) { return false }
+if x, present := o["bucket_create_count"]; present && !schema2616(x) { return false }
+if x, present := o["bucket_cleanup_count"]; present && !schema2616(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "started","started_at","secure","startup","attached_harness_count","bucket_create_count","bucket_cleanup_count":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2654(v any) bool {
+if !schema2655(v) { return false }
+return true
+}
+
+func schema2655(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if _, present := o["retired_fixture_count"]; !present { return false }
+if _, present := o["cleaned_fixture_count"]; !present { return false }
+if _, present := o["reclaimed_fixture_count"]; !present { return false }
+if x, present := o["retired_fixture_count"]; present && !schema2616(x) { return false }
+if x, present := o["cleaned_fixture_count"]; present && !schema2616(x) { return false }
+if x, present := o["reclaimed_fixture_count"]; present && !schema2616(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "retired_fixture_count","cleaned_fixture_count","reclaimed_fixture_count":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2656(v any) bool {
+if !schema2657(v) { return false }
+return true
+}
+
+func schema2657(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
 if _, present := o["total_count"]; !present { return false }
 if _, present := o["total_duration_ms"]; !present { return false }
 if _, present := o["strategy_aggregate_count"]; !present { return false }
-if x, present := o["total_count"]; present && !schema2612(x) { return false }
-if x, present := o["total_duration_ms"]; present && !schema2612(x) { return false }
-if x, present := o["strategy_aggregate_count"]; present && !schema2612(x) { return false }
-if x, present := o["by_strategy"]; present && !schema2654(x) { return false }
-if x, present := o["slowest"]; present && !schema2657(x) { return false }
+if x, present := o["total_count"]; present && !schema2616(x) { return false }
+if x, present := o["total_duration_ms"]; present && !schema2616(x) { return false }
+if x, present := o["strategy_aggregate_count"]; present && !schema2616(x) { return false }
+if x, present := o["by_strategy"]; present && !schema2658(x) { return false }
+if x, present := o["slowest"]; present && !schema2661(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27263,40 +27316,40 @@ return false
 return true
 }
 
-func schema2654(v any) bool {
+func schema2658(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 32 { return false }
-for i := 0; i < len(a); i++ { if !schema2655(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2659(a[i]) { return false } }
 }
 return true
 }
 
-func schema2655(v any) bool {
-if !schema2656(v) { return false }
+func schema2659(v any) bool {
+if !schema2660(v) { return false }
 return true
 }
 
-func schema2656(v any) bool {
+func schema2660(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["count"]; !present { return false }
 if _, present := o["total_duration_ms"]; !present { return false }
-if x, present := o["service"]; present && !schema2615(x) { return false }
-if x, present := o["target"]; present && !schema2615(x) { return false }
-if x, present := o["operation"]; present && !schema2615(x) { return false }
-if x, present := o["strategy"]; present && !schema2615(x) { return false }
-if x, present := o["fixture_policy"]; present && !schema2615(x) { return false }
-if x, present := o["fixture_class"]; present && !schema2615(x) { return false }
-if x, present := o["reuse_scope"]; present && !schema2615(x) { return false }
-if x, present := o["reuse_group"]; present && !schema2615(x) { return false }
-if x, present := o["caller_package"]; present && !schema2615(x) { return false }
-if x, present := o["caller_file"]; present && !schema2615(x) { return false }
-if x, present := o["test_name"]; present && !schema2615(x) { return false }
-if x, present := o["count"]; present && !schema2612(x) { return false }
-if x, present := o["total_duration_ms"]; present && !schema2612(x) { return false }
+if x, present := o["service"]; present && !schema2619(x) { return false }
+if x, present := o["target"]; present && !schema2619(x) { return false }
+if x, present := o["operation"]; present && !schema2619(x) { return false }
+if x, present := o["strategy"]; present && !schema2619(x) { return false }
+if x, present := o["fixture_policy"]; present && !schema2619(x) { return false }
+if x, present := o["fixture_class"]; present && !schema2619(x) { return false }
+if x, present := o["reuse_scope"]; present && !schema2619(x) { return false }
+if x, present := o["reuse_group"]; present && !schema2619(x) { return false }
+if x, present := o["caller_package"]; present && !schema2619(x) { return false }
+if x, present := o["caller_file"]; present && !schema2619(x) { return false }
+if x, present := o["test_name"]; present && !schema2619(x) { return false }
+if x, present := o["count"]; present && !schema2616(x) { return false }
+if x, present := o["total_duration_ms"]; present && !schema2616(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27309,21 +27362,21 @@ return false
 return true
 }
 
-func schema2657(v any) bool {
+func schema2661(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 10 { return false }
-for i := 0; i < len(a); i++ { if !schema2655(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2659(a[i]) { return false } }
 }
 return true
 }
 
-func schema2658(v any) bool {
+func schema2662(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["names"]; present && !schema2659(x) { return false }
+if x, present := o["names"]; present && !schema2663(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27336,38 +27389,38 @@ return false
 return true
 }
 
-func schema2659(v any) bool {
+func schema2663(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 2 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2609(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2613(a[i]) { return false } }
 }
 return true
 }
 
-func schema2660(v any) bool {
-if !schema2335(v) { return false }
+func schema2664(v any) bool {
+if !schema2339(v) { return false }
 return true
 }
 
-func schema2661(v any) bool {
+func schema2665(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
-if x, present := o["cartulary.object_store_readiness"]; present && !schema2662(x) { return false }
-if x, present := o["cartulary.postgres_readiness"]; present && !schema2688(x) { return false }
+if x, present := o["cartulary.object_store_readiness"]; present && !schema2666(x) { return false }
+if x, present := o["cartulary.postgres_readiness"]; present && !schema2692(x) { return false }
 }
 return true
 }
 
-func schema2662(v any) bool {
-if !schema2663(v) { return false }
+func schema2666(v any) bool {
+if !schema2667(v) { return false }
 return true
 }
 
-func schema2663(v any) bool {
+func schema2667(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27381,22 +27434,22 @@ if _, present := o["elapsed_ms"]; !present { return false }
 if _, present := o["cleanup_outcome"]; !present { return false }
 if _, present := o["cause_counts"]; !present { return false }
 if _, present := o["store_contact"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2664(x) { return false }
-if x, present := o["phase"]; present && !schema2665(x) { return false }
-if x, present := o["stage"]; present && !schema2666(x) { return false }
-if x, present := o["outcome"]; present && !schema2667(x) { return false }
-if x, present := o["attempt_count"]; present && !schema2668(x) { return false }
-if x, present := o["attempt_timeout_count"]; present && !schema2669(x) { return false }
-if x, present := o["elapsed_ms"]; present && !schema2670(x) { return false }
-if x, present := o["cleanup_outcome"]; present && !schema2671(x) { return false }
-if x, present := o["cause_counts"]; present && !schema2672(x) { return false }
-if x, present := o["store_contact"]; present && !schema2674(x) { return false }
-if x, present := o["lane_cleanup_outcome"]; present && !schema2675(x) { return false }
-if x, present := o["container_state"]; present && !schema2676(x) { return false }
-if x, present := o["health_state"]; present && !schema2677(x) { return false }
-if x, present := o["store_listener"]; present && !schema2678(x) { return false }
-if x, present := o["exit_code"]; present && !schema2679(x) { return false }
-if x, present := o["oom_killed"]; present && !schema2680(x) { return false }
+if x, present := o["schema_id"]; present && !schema2668(x) { return false }
+if x, present := o["phase"]; present && !schema2669(x) { return false }
+if x, present := o["stage"]; present && !schema2670(x) { return false }
+if x, present := o["outcome"]; present && !schema2671(x) { return false }
+if x, present := o["attempt_count"]; present && !schema2672(x) { return false }
+if x, present := o["attempt_timeout_count"]; present && !schema2673(x) { return false }
+if x, present := o["elapsed_ms"]; present && !schema2674(x) { return false }
+if x, present := o["cleanup_outcome"]; present && !schema2675(x) { return false }
+if x, present := o["cause_counts"]; present && !schema2676(x) { return false }
+if x, present := o["store_contact"]; present && !schema2678(x) { return false }
+if x, present := o["lane_cleanup_outcome"]; present && !schema2679(x) { return false }
+if x, present := o["container_state"]; present && !schema2680(x) { return false }
+if x, present := o["health_state"]; present && !schema2681(x) { return false }
+if x, present := o["store_listener"]; present && !schema2682(x) { return false }
+if x, present := o["exit_code"]; present && !schema2683(x) { return false }
+if x, present := o["oom_killed"]; present && !schema2684(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27406,167 +27459,167 @@ return false
 }
 }
 }
-if !(schema2681(v)) { return false }
-return true
-}
-
-func schema2664(v any) bool {
-if !schemaEqual(v, "cartulary.object_store_readiness_diagnostic.v2") { return false }
-return true
-}
-
-func schema2665(v any) bool {
-if !(schemaEqual(v, "first_contact") || schemaEqual(v, "initial_lane") || schemaEqual(v, "broker_namespace") || schemaEqual(v, "package_admission")) { return false }
-return true
-}
-
-func schema2666(v any) bool {
-if !(schemaEqual(v, "list") || schemaEqual(v, "create_namespace") || schemaEqual(v, "put") || schemaEqual(v, "head") || schemaEqual(v, "delete") || schemaEqual(v, "delete_verify")) { return false }
-return true
-}
-
-func schema2667(v any) bool {
-if !(schemaEqual(v, "deadline_expired") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "cancelled") || schemaEqual(v, "unavailable")) { return false }
+if !(schema2685(v)) { return false }
 return true
 }
 
 func schema2668(v any) bool {
+if !schemaEqual(v, "cartulary.object_store_readiness_diagnostic.v2") { return false }
+return true
+}
+
+func schema2669(v any) bool {
+if !(schemaEqual(v, "first_contact") || schemaEqual(v, "initial_lane") || schemaEqual(v, "broker_namespace") || schemaEqual(v, "package_admission")) { return false }
+return true
+}
+
+func schema2670(v any) bool {
+if !(schemaEqual(v, "list") || schemaEqual(v, "create_namespace") || schemaEqual(v, "put") || schemaEqual(v, "head") || schemaEqual(v, "delete") || schemaEqual(v, "delete_verify")) { return false }
+return true
+}
+
+func schema2671(v any) bool {
+if !(schemaEqual(v, "deadline_expired") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "cancelled") || schemaEqual(v, "unavailable")) { return false }
+return true
+}
+
+func schema2672(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 1 { return false }
 if n, ok := v.(float64); ok && n > 10000 { return false }
 return true
 }
 
-func schema2669(v any) bool {
+func schema2673(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 10000 { return false }
 return true
 }
 
-func schema2670(v any) bool {
+func schema2674(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 if n, ok := v.(float64); ok && n > 600000 { return false }
 return true
 }
 
-func schema2671(v any) bool {
+func schema2675(v any) bool {
 if !(schemaEqual(v, "not_needed") || schemaEqual(v, "completed") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema2672(v any) bool {
+func schema2676(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if len(o) < 1 { return false }
 if len(o) > 7 { return false }
-for key := range o { if !schema2673(key) { return false } }
+for key := range o { if !schema2677(key) { return false } }
 for key, x := range o {
 _ = x
 switch key {
 default:
-if !schema2668(x) { return false }
+if !schema2672(x) { return false }
 }
 }
 }
-return true
-}
-
-func schema2673(v any) bool {
-if !(schemaEqual(v, "transport_unreachable") || schemaEqual(v, "operation_timeout") || schemaEqual(v, "service_error") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "semantic_mismatch") || schemaEqual(v, "cancelled") || schemaEqual(v, "unknown_transient")) { return false }
-return true
-}
-
-func schema2674(v any) bool {
-if !(schemaEqual(v, "made") || schemaEqual(v, "never")) { return false }
-return true
-}
-
-func schema2675(v any) bool {
-if !(schemaEqual(v, "completed") || schemaEqual(v, "failed")) { return false }
-return true
-}
-
-func schema2676(v any) bool {
-if !(schemaEqual(v, "created") || schemaEqual(v, "running") || schemaEqual(v, "paused") || schemaEqual(v, "restarting") || schemaEqual(v, "removing") || schemaEqual(v, "exited") || schemaEqual(v, "dead") || schemaEqual(v, "unavailable")) { return false }
 return true
 }
 
 func schema2677(v any) bool {
-if !(schemaEqual(v, "healthy") || schemaEqual(v, "unhealthy") || schemaEqual(v, "starting") || schemaEqual(v, "none") || schemaEqual(v, "unavailable")) { return false }
+if !(schemaEqual(v, "transport_unreachable") || schemaEqual(v, "operation_timeout") || schemaEqual(v, "service_error") || schemaEqual(v, "capability_rejected") || schemaEqual(v, "semantic_mismatch") || schemaEqual(v, "cancelled") || schemaEqual(v, "unknown_transient")) { return false }
 return true
 }
 
 func schema2678(v any) bool {
-if !(schemaEqual(v, "present") || schemaEqual(v, "absent") || schemaEqual(v, "unavailable")) { return false }
+if !(schemaEqual(v, "made") || schemaEqual(v, "never")) { return false }
 return true
 }
 
 func schema2679(v any) bool {
-if !(schemaType(v, "integer")) { return false }
+if !(schemaEqual(v, "completed") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
 func schema2680(v any) bool {
-if !(schemaType(v, "boolean")) { return false }
+if !(schemaEqual(v, "created") || schemaEqual(v, "running") || schemaEqual(v, "paused") || schemaEqual(v, "restarting") || schemaEqual(v, "removing") || schemaEqual(v, "exited") || schemaEqual(v, "dead") || schemaEqual(v, "unavailable")) { return false }
 return true
 }
 
 func schema2681(v any) bool {
-if schema2682(v) {
-if !schema2684(v) { return false }
+if !(schemaEqual(v, "healthy") || schemaEqual(v, "unhealthy") || schemaEqual(v, "starting") || schemaEqual(v, "none") || schemaEqual(v, "unavailable")) { return false }
+return true
+}
+
+func schema2682(v any) bool {
+if !(schemaEqual(v, "present") || schemaEqual(v, "absent") || schemaEqual(v, "unavailable")) { return false }
+return true
+}
+
+func schema2683(v any) bool {
+if !(schemaType(v, "integer")) { return false }
+return true
+}
+
+func schema2684(v any) bool {
+if !(schemaType(v, "boolean")) { return false }
+return true
+}
+
+func schema2685(v any) bool {
+if schema2686(v) {
+if !schema2688(v) { return false }
 } else {
 }
 return true
 }
 
-func schema2682(v any) bool {
+func schema2686(v any) bool {
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["phase"]; !present { return false }
-if x, present := o["phase"]; present && !schema2683(x) { return false }
+if x, present := o["phase"]; present && !schema2687(x) { return false }
 }
-return true
-}
-
-func schema2683(v any) bool {
-if !schemaEqual(v, "first_contact") { return false }
-return true
-}
-
-func schema2684(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["stage"]; present && !schema2685(x) { return false }
-if x, present := o["cleanup_outcome"]; present && !schema2686(x) { return false }
-if x, present := o["store_contact"]; present && !schema2687(x) { return false }
-}
-return true
-}
-
-func schema2685(v any) bool {
-if !schemaEqual(v, "list") { return false }
-return true
-}
-
-func schema2686(v any) bool {
-if !schemaEqual(v, "not_needed") { return false }
 return true
 }
 
 func schema2687(v any) bool {
-if !schemaEqual(v, "never") { return false }
+if !schemaEqual(v, "first_contact") { return false }
 return true
 }
 
 func schema2688(v any) bool {
-if !schema2453(v) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["stage"]; present && !schema2689(x) { return false }
+if x, present := o["cleanup_outcome"]; present && !schema2690(x) { return false }
+if x, present := o["store_contact"]; present && !schema2691(x) { return false }
+}
 return true
 }
 
 func schema2689(v any) bool {
+if !schemaEqual(v, "list") { return false }
+return true
+}
+
+func schema2690(v any) bool {
+if !schemaEqual(v, "not_needed") { return false }
+return true
+}
+
+func schema2691(v any) bool {
+if !schemaEqual(v, "never") { return false }
+return true
+}
+
+func schema2692(v any) bool {
+if !schema2457(v) { return false }
+return true
+}
+
+func schema2693(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27579,15 +27632,15 @@ if _, present := o["service_scope_ref"]; !present { return false }
 if _, present := o["failure_class"]; !present { return false }
 if _, present := o["failure_reason"]; !present { return false }
 if _, present := o["recovery_files"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2690(x) { return false }
-if x, present := o["status"]; present && !schema2691(x) { return false }
-if x, present := o["run_id"]; present && !schema2692(x) { return false }
-if x, present := o["target"]; present && !schema2692(x) { return false }
-if x, present := o["suite_id"]; present && !schema2692(x) { return false }
-if x, present := o["service_scope_ref"]; present && !schema2693(x) { return false }
-if x, present := o["failure_class"]; present && !schema2694(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2695(x) { return false }
-if x, present := o["recovery_files"]; present && !schema2696(x) { return false }
+if x, present := o["schema_id"]; present && !schema2694(x) { return false }
+if x, present := o["status"]; present && !schema2695(x) { return false }
+if x, present := o["run_id"]; present && !schema2696(x) { return false }
+if x, present := o["target"]; present && !schema2696(x) { return false }
+if x, present := o["suite_id"]; present && !schema2696(x) { return false }
+if x, present := o["service_scope_ref"]; present && !schema2697(x) { return false }
+if x, present := o["failure_class"]; present && !schema2698(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2699(x) { return false }
+if x, present := o["recovery_files"]; present && !schema2700(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27597,21 +27650,21 @@ return false
 }
 }
 }
-if !(schema2698(v) && schema2703(v)) { return false }
+if !(schema2702(v) && schema2707(v)) { return false }
 return true
 }
 
-func schema2690(v any) bool {
+func schema2694(v any) bool {
 if !schemaEqual(v, "cartulary.test_services.start_result.v2") { return false }
 return true
 }
 
-func schema2691(v any) bool {
+func schema2695(v any) bool {
 if !(schemaEqual(v, "ready") || schemaEqual(v, "failed")) { return false }
 return true
 }
 
-func schema2692(v any) bool {
+func schema2696(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -27620,7 +27673,7 @@ if schemaLength(s) > 128 { return false }
 return true
 }
 
-func schema2693(v any) bool {
+func schema2697(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaPattern("^_shared/test-services/[A-Za-z0-9][A-Za-z0-9._-]*/service-scope\\.json$", s) { return false }
@@ -27628,28 +27681,28 @@ if !schemaPattern("^_shared/test-services/[A-Za-z0-9][A-Za-z0-9._-]*/service-sco
 return true
 }
 
-func schema2694(v any) bool {
+func schema2698(v any) bool {
 if !(schemaEqual(v, nil) || schemaEqual(v, "product") || schemaEqual(v, "security") || schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
-func schema2695(v any) bool {
+func schema2699(v any) bool {
 if !(schemaEqual(v, nil) || schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "fixture_error") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "test_assertion_failure") || schemaEqual(v, "security_finding") || schemaEqual(v, "child_target_failure") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "scheduler_accounting_error") || schemaEqual(v, "test_accounting_unmapped") || schemaEqual(v, "artifact_error") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "duration_baseline_drift") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cancelled_or_interrupted") || schemaEqual(v, "unknown_failure")) { return false }
 return true
 }
 
-func schema2696(v any) bool {
+func schema2700(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 32 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2697(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2701(a[i]) { return false } }
 }
 return true
 }
 
-func schema2697(v any) bool {
+func schema2701(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -27658,77 +27711,77 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema2698(v any) bool {
-if schema2699(v) {
-if !schema2701(v) { return false }
+func schema2702(v any) bool {
+if schema2703(v) {
+if !schema2705(v) { return false }
 } else {
 }
-return true
-}
-
-func schema2699(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["status"]; present && !schema2700(x) { return false }
-}
-return true
-}
-
-func schema2700(v any) bool {
-if !schemaEqual(v, "ready") { return false }
-return true
-}
-
-func schema2701(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema2702(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2702(x) { return false }
-}
-return true
-}
-
-func schema2702(v any) bool {
-if !(schemaType(v, "null")) { return false }
 return true
 }
 
 func schema2703(v any) bool {
-if schema2704(v) {
-if !schema2706(v) { return false }
-} else {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["status"]; present && !schema2704(x) { return false }
 }
 return true
 }
 
 func schema2704(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["status"]; present && !schema2705(x) { return false }
-}
+if !schemaEqual(v, "ready") { return false }
 return true
 }
 
 func schema2705(v any) bool {
-if !schemaEqual(v, "failed") { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema2706(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2706(x) { return false }
+}
 return true
 }
 
 func schema2706(v any) bool {
-if o, ok := v.(map[string]any); ok {
-_ = o
-if x, present := o["failure_class"]; present && !schema2707(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2707(x) { return false }
-}
+if !(schemaType(v, "null")) { return false }
 return true
 }
 
 func schema2707(v any) bool {
-if !(schemaType(v, "string")) { return false }
+if schema2708(v) {
+if !schema2710(v) { return false }
+} else {
+}
 return true
 }
 
 func schema2708(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["status"]; present && !schema2709(x) { return false }
+}
+return true
+}
+
+func schema2709(v any) bool {
+if !schemaEqual(v, "failed") { return false }
+return true
+}
+
+func schema2710(v any) bool {
+if o, ok := v.(map[string]any); ok {
+_ = o
+if x, present := o["failure_class"]; present && !schema2711(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2711(x) { return false }
+}
+return true
+}
+
+func schema2711(v any) bool {
+if !(schemaType(v, "string")) { return false }
+return true
+}
+
+func schema2712(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27737,11 +27790,11 @@ if _, present := o["binding"]; !present { return false }
 if _, present := o["state"]; !present { return false }
 if _, present := o["helper"]; !present { return false }
 if _, present := o["attempts"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2709(x) { return false }
-if x, present := o["binding"]; present && !schema2710(x) { return false }
-if x, present := o["state"]; present && !schema2715(x) { return false }
-if x, present := o["helper"]; present && !schema2716(x) { return false }
-if x, present := o["attempts"]; present && !schema2717(x) { return false }
+if x, present := o["schema_id"]; present && !schema2713(x) { return false }
+if x, present := o["binding"]; present && !schema2714(x) { return false }
+if x, present := o["state"]; present && !schema2719(x) { return false }
+if x, present := o["helper"]; present && !schema2720(x) { return false }
+if x, present := o["attempts"]; present && !schema2721(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27754,12 +27807,12 @@ return false
 return true
 }
 
-func schema2709(v any) bool {
+func schema2713(v any) bool {
 if !schemaEqual(v, "cartulary.test_services.startup_journal.v1") { return false }
 return true
 }
 
-func schema2710(v any) bool {
+func schema2714(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27770,13 +27823,13 @@ if _, present := o["run_id"]; !present { return false }
 if _, present := o["suite_id"]; !present { return false }
 if _, present := o["services"]; !present { return false }
 if _, present := o["dependencies"]; !present { return false }
-if x, present := o["runtime_root"]; present && !schema2711(x) { return false }
-if x, present := o["runtime_lease"]; present && !schema2711(x) { return false }
-if x, present := o["run_root"]; present && !schema2711(x) { return false }
-if x, present := o["run_id"]; present && !schema2711(x) { return false }
-if x, present := o["suite_id"]; present && !schema2711(x) { return false }
-if x, present := o["services"]; present && !schema2712(x) { return false }
-if x, present := o["dependencies"]; present && !schema2714(x) { return false }
+if x, present := o["runtime_root"]; present && !schema2715(x) { return false }
+if x, present := o["runtime_lease"]; present && !schema2715(x) { return false }
+if x, present := o["run_root"]; present && !schema2715(x) { return false }
+if x, present := o["run_id"]; present && !schema2715(x) { return false }
+if x, present := o["suite_id"]; present && !schema2715(x) { return false }
+if x, present := o["services"]; present && !schema2716(x) { return false }
+if x, present := o["dependencies"]; present && !schema2718(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27789,7 +27842,7 @@ return false
 return true
 }
 
-func schema2711(v any) bool {
+func schema2715(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -27798,39 +27851,39 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema2712(v any) bool {
+func schema2716(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) < 1 { return false }
 if len(a) > 2 { return false }
 if !schemaUnique(a) { return false }
-for i := 0; i < len(a); i++ { if !schema2713(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2717(a[i]) { return false } }
 }
 return true
 }
 
-func schema2713(v any) bool {
+func schema2717(v any) bool {
 if !(schemaEqual(v, "postgres") || schemaEqual(v, "object_store")) { return false }
 return true
 }
 
-func schema2714(v any) bool {
+func schema2718(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 16 { return false }
-for i := 0; i < len(a); i++ { if !schema2711(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2715(a[i]) { return false } }
 }
 return true
 }
 
-func schema2715(v any) bool {
+func schema2719(v any) bool {
 if !(schemaEqual(v, "prepared") || schemaEqual(v, "registered") || schemaEqual(v, "published") || schemaEqual(v, "settled") || schemaEqual(v, "unresolved")) { return false }
 return true
 }
 
-func schema2716(v any) bool {
+func schema2720(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 4096 { return false }
@@ -27838,17 +27891,17 @@ if schemaLength(s) > 4096 { return false }
 return true
 }
 
-func schema2717(v any) bool {
+func schema2721(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
 if len(a) > 6 { return false }
-for i := 0; i < len(a); i++ { if !schema2718(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2722(a[i]) { return false } }
 }
 return true
 }
 
-func schema2718(v any) bool {
+func schema2722(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27858,12 +27911,12 @@ if _, present := o["labels"]; !present { return false }
 if _, present := o["cleanup_files"]; !present { return false }
 if _, present := o["container_id"]; !present { return false }
 if _, present := o["state"]; !present { return false }
-if x, present := o["id"]; present && !schema2719(x) { return false }
-if x, present := o["service"]; present && !schema2713(x) { return false }
-if x, present := o["labels"]; present && !schema2720(x) { return false }
-if x, present := o["cleanup_files"]; present && !schema2714(x) { return false }
-if x, present := o["container_id"]; present && !schema2721(x) { return false }
-if x, present := o["state"]; present && !schema2722(x) { return false }
+if x, present := o["id"]; present && !schema2723(x) { return false }
+if x, present := o["service"]; present && !schema2717(x) { return false }
+if x, present := o["labels"]; present && !schema2724(x) { return false }
+if x, present := o["cleanup_files"]; present && !schema2718(x) { return false }
+if x, present := o["container_id"]; present && !schema2725(x) { return false }
+if x, present := o["state"]; present && !schema2726(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27876,7 +27929,7 @@ return false
 return true
 }
 
-func schema2719(v any) bool {
+func schema2723(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if !schemaToken(s,"",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e00000000) { return false }
@@ -27884,7 +27937,7 @@ if !schemaToken(s,"",32,32,0x3ff000000000000,0x7e00000000,0x3ff000000000000,0x7e
 return true
 }
 
-func schema2720(v any) bool {
+func schema2724(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27893,14 +27946,14 @@ for key, x := range o {
 _ = x
 switch key {
 default:
-if !schema2711(x) { return false }
+if !schema2715(x) { return false }
 }
 }
 }
 return true
 }
 
-func schema2721(v any) bool {
+func schema2725(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) > 256 { return false }
@@ -27908,12 +27961,12 @@ if schemaLength(s) > 256 { return false }
 return true
 }
 
-func schema2722(v any) bool {
+func schema2726(v any) bool {
 if !(schemaEqual(v, "acquiring") || schemaEqual(v, "acquired") || schemaEqual(v, "settled")) { return false }
 return true
 }
 
-func schema2723(v any) bool {
+func schema2727(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -27944,33 +27997,33 @@ if _, present := o["warnings"]; !present { return false }
 if _, present := o["rerun_commands"]; !present { return false }
 if _, present := o["scheduler_timing"]; !present { return false }
 if _, present := o["extensions"]; !present { return false }
-if x, present := o["schema_id"]; present && !schema2724(x) { return false }
-if x, present := o["target"]; present && !schema2725(x) { return false }
-if x, present := o["command"]; present && !schema2726(x) { return false }
-if x, present := o["status"]; present && !schema2731(x) { return false }
-if x, present := o["exit_code"]; present && !schema2732(x) { return false }
-if x, present := o["started_at"]; present && !schema2733(x) { return false }
-if x, present := o["completed_at"]; present && !schema2733(x) { return false }
-if x, present := o["duration_ms"]; present && !schema2734(x) { return false }
-if x, present := o["output_mode"]; present && !schema2735(x) { return false }
-if x, present := o["result_root"]; present && !schema2727(x) { return false }
-if x, present := o["run_id"]; present && !schema2725(x) { return false }
-if x, present := o["run_root"]; present && !schema2727(x) { return false }
-if x, present := o["summary_artifacts"]; present && !schema2736(x) { return false }
-if x, present := o["log_artifacts"]; present && !schema2736(x) { return false }
-if x, present := o["work_units"]; present && !schema2750(x) { return false }
-if x, present := o["evidence_targets"]; present && !schema2754(x) { return false }
-if x, present := o["helper_units"]; present && !schema2754(x) { return false }
-if x, present := o["counts"]; present && !schema2757(x) { return false }
-if x, present := o["step_accounting"]; present && !schema2759(x) { return false }
-if x, present := o["failure_class"]; present && !schema2761(x) { return false }
-if x, present := o["failure_reason"]; present && !schema2762(x) { return false }
-if x, present := o["failures"]; present && !schema2763(x) { return false }
-if x, present := o["slowest"]; present && !schema2764(x) { return false }
-if x, present := o["warnings"]; present && !schema2763(x) { return false }
-if x, present := o["rerun_commands"]; present && !schema2728(x) { return false }
-if x, present := o["scheduler_timing"]; present && !schema2767(x) { return false }
-if x, present := o["extensions"]; present && !schema2769(x) { return false }
+if x, present := o["schema_id"]; present && !schema2728(x) { return false }
+if x, present := o["target"]; present && !schema2729(x) { return false }
+if x, present := o["command"]; present && !schema2730(x) { return false }
+if x, present := o["status"]; present && !schema2735(x) { return false }
+if x, present := o["exit_code"]; present && !schema2736(x) { return false }
+if x, present := o["started_at"]; present && !schema2737(x) { return false }
+if x, present := o["completed_at"]; present && !schema2737(x) { return false }
+if x, present := o["duration_ms"]; present && !schema2738(x) { return false }
+if x, present := o["output_mode"]; present && !schema2739(x) { return false }
+if x, present := o["result_root"]; present && !schema2731(x) { return false }
+if x, present := o["run_id"]; present && !schema2729(x) { return false }
+if x, present := o["run_root"]; present && !schema2731(x) { return false }
+if x, present := o["summary_artifacts"]; present && !schema2740(x) { return false }
+if x, present := o["log_artifacts"]; present && !schema2740(x) { return false }
+if x, present := o["work_units"]; present && !schema2754(x) { return false }
+if x, present := o["evidence_targets"]; present && !schema2758(x) { return false }
+if x, present := o["helper_units"]; present && !schema2758(x) { return false }
+if x, present := o["counts"]; present && !schema2761(x) { return false }
+if x, present := o["step_accounting"]; present && !schema2763(x) { return false }
+if x, present := o["failure_class"]; present && !schema2765(x) { return false }
+if x, present := o["failure_reason"]; present && !schema2766(x) { return false }
+if x, present := o["failures"]; present && !schema2767(x) { return false }
+if x, present := o["slowest"]; present && !schema2768(x) { return false }
+if x, present := o["warnings"]; present && !schema2767(x) { return false }
+if x, present := o["rerun_commands"]; present && !schema2732(x) { return false }
+if x, present := o["scheduler_timing"]; present && !schema2771(x) { return false }
+if x, present := o["extensions"]; present && !schema2773(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -27983,12 +28036,12 @@ return false
 return true
 }
 
-func schema2724(v any) bool {
+func schema2728(v any) bool {
 if !schemaEqual(v, "cartulary.tool_run_summary.v5") { return false }
 return true
 }
 
-func schema2725(v any) bool {
+func schema2729(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -27996,7 +28049,7 @@ if schemaLength(s) < 1 { return false }
 return true
 }
 
-func schema2726(v any) bool {
+func schema2730(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -28004,10 +28057,10 @@ if _, present := o["cwd"]; !present { return false }
 if _, present := o["argv"]; !present { return false }
 if _, present := o["make_target"]; !present { return false }
 if _, present := o["env"]; !present { return false }
-if x, present := o["cwd"]; present && !schema2727(x) { return false }
-if x, present := o["argv"]; present && !schema2728(x) { return false }
-if x, present := o["make_target"]; present && !schema2729(x) { return false }
-if x, present := o["env"]; present && !schema2730(x) { return false }
+if x, present := o["cwd"]; present && !schema2731(x) { return false }
+if x, present := o["argv"]; present && !schema2732(x) { return false }
+if x, present := o["make_target"]; present && !schema2733(x) { return false }
+if x, present := o["env"]; present && !schema2734(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -28020,41 +28073,41 @@ return false
 return true
 }
 
-func schema2727(v any) bool {
+func schema2731(v any) bool {
 if !(schemaType(v, "string")) { return false }
 return true
 }
 
-func schema2728(v any) bool {
+func schema2732(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema2727(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2731(a[i]) { return false } }
 }
-return true
-}
-
-func schema2729(v any) bool {
-if !(schemaType(v, "string") || schemaType(v, "null")) { return false }
-return true
-}
-
-func schema2730(v any) bool {
-if !(schemaType(v, "object")) { return false }
-return true
-}
-
-func schema2731(v any) bool {
-if !(schemaEqual(v, "pass") || schemaEqual(v, "fail")) { return false }
-return true
-}
-
-func schema2732(v any) bool {
-if !(schemaType(v, "integer")) { return false }
 return true
 }
 
 func schema2733(v any) bool {
+if !(schemaType(v, "string") || schemaType(v, "null")) { return false }
+return true
+}
+
+func schema2734(v any) bool {
+if !(schemaType(v, "object")) { return false }
+return true
+}
+
+func schema2735(v any) bool {
+if !(schemaEqual(v, "pass") || schemaEqual(v, "fail")) { return false }
+return true
+}
+
+func schema2736(v any) bool {
+if !(schemaType(v, "integer")) { return false }
+return true
+}
+
+func schema2737(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -28062,45 +28115,45 @@ if schemaLength(s) < 1 { return false }
 return true
 }
 
-func schema2734(v any) bool {
+func schema2738(v any) bool {
 if !(schemaType(v, "integer")) { return false }
 if n, ok := v.(float64); ok && n < 0 { return false }
 return true
 }
 
-func schema2735(v any) bool {
+func schema2739(v any) bool {
 if !(schemaEqual(v, "quiet") || schemaEqual(v, "summary") || schemaEqual(v, "ci") || schemaEqual(v, "verbose") || schemaEqual(v, "debug") || schemaEqual(v, "machine")) { return false }
 return true
 }
 
-func schema2736(v any) bool {
+func schema2740(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema2737(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2741(a[i]) { return false } }
 }
 return true
 }
 
-func schema2737(v any) bool {
-if !schema2738(v) { return false }
+func schema2741(v any) bool {
+if !schema2742(v) { return false }
 return true
 }
 
-func schema2738(v any) bool {
-if !schema2739(v) { return false }
+func schema2742(v any) bool {
+if !schema2743(v) { return false }
 return true
 }
 
-func schema2739(v any) bool {
+func schema2743(v any) bool {
 matches := 0
-if schema2740(v) { matches++ }
-if schema2748(v) { matches++ }
+if schema2744(v) { matches++ }
+if schema2752(v) { matches++ }
 if matches != 1 { return false }
 return true
 }
 
-func schema2740(v any) bool {
+func schema2744(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -28108,10 +28161,10 @@ if _, present := o["role"]; !present { return false }
 if _, present := o["path_kind"]; !present { return false }
 if _, present := o["format"]; !present { return false }
 if _, present := o["path"]; !present { return false }
-if x, present := o["role"]; present && !schema2741(x) { return false }
-if x, present := o["path_kind"]; present && !schema2742(x) { return false }
-if x, present := o["format"]; present && !schema2743(x) { return false }
-if x, present := o["path"]; present && !schema2745(x) { return false }
+if x, present := o["role"]; present && !schema2745(x) { return false }
+if x, present := o["path_kind"]; present && !schema2746(x) { return false }
+if x, present := o["format"]; present && !schema2747(x) { return false }
+if x, present := o["path"]; present && !schema2749(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -28124,7 +28177,7 @@ return false
 return true
 }
 
-func schema2741(v any) bool {
+func schema2745(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
@@ -28132,53 +28185,53 @@ if schemaLength(s) < 1 { return false }
 return true
 }
 
-func schema2742(v any) bool {
+func schema2746(v any) bool {
 if !schemaEqual(v, "file") { return false }
 return true
 }
 
-func schema2743(v any) bool {
-if !schema2744(v) { return false }
+func schema2747(v any) bool {
+if !schema2748(v) { return false }
 return true
 }
 
-func schema2744(v any) bool {
+func schema2748(v any) bool {
 if !(schemaEqual(v, "json") || schemaEqual(v, "jsonl") || schemaEqual(v, "log") || schemaEqual(v, "markdown") || schemaEqual(v, "sarif") || schemaEqual(v, "text")) { return false }
 return true
 }
 
-func schema2745(v any) bool {
-if !schema2746(v) { return false }
+func schema2749(v any) bool {
+if !schema2750(v) { return false }
 return true
 }
 
-func schema2746(v any) bool {
+func schema2750(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
 if schemaLength(s) < 1 { return false }
 if !schemaPattern("^[A-Za-z0-9._@+,:=-]+(?:/[A-Za-z0-9._@+,:=-]+)*$", s) { return false }
 }
-if schema2747(v) { return false }
+if schema2751(v) { return false }
 return true
 }
 
-func schema2747(v any) bool {
+func schema2751(v any) bool {
 if s, ok := v.(string); ok {
 if !schemaPattern("(?:^|/)\\.\\.?(?:/|$)", s) { return false }
 }
 return true
 }
 
-func schema2748(v any) bool {
+func schema2752(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["role"]; !present { return false }
 if _, present := o["path_kind"]; !present { return false }
 if _, present := o["path"]; !present { return false }
-if x, present := o["role"]; present && !schema2741(x) { return false }
-if x, present := o["path_kind"]; present && !schema2749(x) { return false }
-if x, present := o["path"]; present && !schema2745(x) { return false }
+if x, present := o["role"]; present && !schema2745(x) { return false }
+if x, present := o["path_kind"]; present && !schema2753(x) { return false }
+if x, present := o["path"]; present && !schema2749(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -28191,52 +28244,8 @@ return false
 return true
 }
 
-func schema2749(v any) bool {
-if !schemaEqual(v, "directory") { return false }
-return true
-}
-
-func schema2750(v any) bool {
-if !(schemaType(v, "array")) { return false }
-if a, ok := v.([]any); ok {
-_ = a
-for i := 0; i < len(a); i++ { if !schema2751(a[i]) { return false } }
-}
-return true
-}
-
-func schema2751(v any) bool {
-if !schema2752(v) { return false }
-return true
-}
-
-func schema2752(v any) bool {
-if !(schemaType(v, "object")) { return false }
-if o, ok := v.(map[string]any); ok {
-_ = o
-if _, present := o["id"]; !present { return false }
-if _, present := o["completed"]; !present { return false }
-if _, present := o["total"]; !present { return false }
-if _, present := o["status"]; !present { return false }
-if x, present := o["id"]; present && !schema2725(x) { return false }
-if x, present := o["completed"]; present && !schema2753(x) { return false }
-if x, present := o["total"]; present && !schema2753(x) { return false }
-if x, present := o["aborted_after"]; present && !schema2727(x) { return false }
-if x, present := o["status"]; present && !schema2725(x) { return false }
-for key, x := range o {
-_ = x
-switch key {
-case "id","completed","total","aborted_after","status":
-default:
-return false
-}
-}
-}
-return true
-}
-
 func schema2753(v any) bool {
-if !schema2734(v) { return false }
+if !schemaEqual(v, "directory") { return false }
 return true
 }
 
@@ -28258,10 +28267,54 @@ func schema2756(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
+if _, present := o["id"]; !present { return false }
+if _, present := o["completed"]; !present { return false }
+if _, present := o["total"]; !present { return false }
+if _, present := o["status"]; !present { return false }
+if x, present := o["id"]; present && !schema2729(x) { return false }
+if x, present := o["completed"]; present && !schema2757(x) { return false }
+if x, present := o["total"]; present && !schema2757(x) { return false }
+if x, present := o["aborted_after"]; present && !schema2731(x) { return false }
+if x, present := o["status"]; present && !schema2729(x) { return false }
+for key, x := range o {
+_ = x
+switch key {
+case "id","completed","total","aborted_after","status":
+default:
+return false
+}
+}
+}
+return true
+}
+
+func schema2757(v any) bool {
+if !schema2738(v) { return false }
+return true
+}
+
+func schema2758(v any) bool {
+if !(schemaType(v, "array")) { return false }
+if a, ok := v.([]any); ok {
+_ = a
+for i := 0; i < len(a); i++ { if !schema2759(a[i]) { return false } }
+}
+return true
+}
+
+func schema2759(v any) bool {
+if !schema2760(v) { return false }
+return true
+}
+
+func schema2760(v any) bool {
+if !(schemaType(v, "object")) { return false }
+if o, ok := v.(map[string]any); ok {
+_ = o
 if _, present := o["target"]; !present { return false }
-if x, present := o["target"]; present && !schema2725(x) { return false }
-if x, present := o["status"]; present && !schema2725(x) { return false }
-if x, present := o["run_root"]; present && !schema2727(x) { return false }
+if x, present := o["target"]; present && !schema2729(x) { return false }
+if x, present := o["status"]; present && !schema2729(x) { return false }
+if x, present := o["run_root"]; present && !schema2731(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -28274,12 +28327,12 @@ return false
 return true
 }
 
-func schema2757(v any) bool {
-if !schema2758(v) { return false }
+func schema2761(v any) bool {
+if !schema2762(v) { return false }
 return true
 }
 
-func schema2758(v any) bool {
+func schema2762(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -28289,12 +28342,12 @@ if _, present := o["failed"]; !present { return false }
 if _, present := o["non_test"]; !present { return false }
 if _, present := o["non_test_failed"]; !present { return false }
 if _, present := o["packages"]; !present { return false }
-if x, present := o["steps"]; present && !schema2753(x) { return false }
-if x, present := o["tests"]; present && !schema2753(x) { return false }
-if x, present := o["failed"]; present && !schema2753(x) { return false }
-if x, present := o["non_test"]; present && !schema2753(x) { return false }
-if x, present := o["non_test_failed"]; present && !schema2753(x) { return false }
-if x, present := o["packages"]; present && !schema2753(x) { return false }
+if x, present := o["steps"]; present && !schema2757(x) { return false }
+if x, present := o["tests"]; present && !schema2757(x) { return false }
+if x, present := o["failed"]; present && !schema2757(x) { return false }
+if x, present := o["non_test"]; present && !schema2757(x) { return false }
+if x, present := o["non_test_failed"]; present && !schema2757(x) { return false }
+if x, present := o["packages"]; present && !schema2757(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -28307,12 +28360,12 @@ return false
 return true
 }
 
-func schema2759(v any) bool {
-if !schema2760(v) { return false }
+func schema2763(v any) bool {
+if !schema2764(v) { return false }
 return true
 }
 
-func schema2760(v any) bool {
+func schema2764(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -28329,19 +28382,19 @@ if _, present := o["tooling_support_failed"]; !present { return false }
 if _, present := o["unowned_regression_failed"]; !present { return false }
 if _, present := o["unmapped_failed"]; !present { return false }
 if _, present := o["missing"]; !present { return false }
-if x, present := o["authoritative"]; present && !schema2753(x) { return false }
-if x, present := o["support"]; present && !schema2753(x) { return false }
-if x, present := o["raw"]; present && !schema2753(x) { return false }
-if x, present := o["tooling_support"]; present && !schema2753(x) { return false }
-if x, present := o["unowned_regression"]; present && !schema2753(x) { return false }
-if x, present := o["unmapped"]; present && !schema2753(x) { return false }
-if x, present := o["authoritative_failed"]; present && !schema2753(x) { return false }
-if x, present := o["support_failed"]; present && !schema2753(x) { return false }
-if x, present := o["raw_failed"]; present && !schema2753(x) { return false }
-if x, present := o["tooling_support_failed"]; present && !schema2753(x) { return false }
-if x, present := o["unowned_regression_failed"]; present && !schema2753(x) { return false }
-if x, present := o["unmapped_failed"]; present && !schema2753(x) { return false }
-if x, present := o["missing"]; present && !schema2753(x) { return false }
+if x, present := o["authoritative"]; present && !schema2757(x) { return false }
+if x, present := o["support"]; present && !schema2757(x) { return false }
+if x, present := o["raw"]; present && !schema2757(x) { return false }
+if x, present := o["tooling_support"]; present && !schema2757(x) { return false }
+if x, present := o["unowned_regression"]; present && !schema2757(x) { return false }
+if x, present := o["unmapped"]; present && !schema2757(x) { return false }
+if x, present := o["authoritative_failed"]; present && !schema2757(x) { return false }
+if x, present := o["support_failed"]; present && !schema2757(x) { return false }
+if x, present := o["raw_failed"]; present && !schema2757(x) { return false }
+if x, present := o["tooling_support_failed"]; present && !schema2757(x) { return false }
+if x, present := o["unowned_regression_failed"]; present && !schema2757(x) { return false }
+if x, present := o["unmapped_failed"]; present && !schema2757(x) { return false }
+if x, present := o["missing"]; present && !schema2757(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -28354,49 +28407,49 @@ return false
 return true
 }
 
-func schema2761(v any) bool {
+func schema2765(v any) bool {
 if !(schemaEqual(v, nil) || schemaEqual(v, "product") || schemaEqual(v, "security") || schemaEqual(v, "config") || schemaEqual(v, "infra") || schemaEqual(v, "harness") || schemaEqual(v, "artifact") || schemaEqual(v, "timing") || schemaEqual(v, "interrupted") || schemaEqual(v, "unknown")) { return false }
 return true
 }
 
-func schema2762(v any) bool {
+func schema2766(v any) bool {
 if !(schemaEqual(v, nil) || schemaEqual(v, "usage_error") || schemaEqual(v, "configuration_error") || schemaEqual(v, "preflight_error") || schemaEqual(v, "service_start_error") || schemaEqual(v, "service_readiness_timeout") || schemaEqual(v, "fixture_error") || schemaEqual(v, "resource_conflict") || schemaEqual(v, "test_assertion_failure") || schemaEqual(v, "contract_violation") || schemaEqual(v, "server_fatal") || schemaEqual(v, "security_finding") || schemaEqual(v, "child_target_failure") || schemaEqual(v, "tool_diagnostic_failure") || schemaEqual(v, "scheduler_accounting_error") || schemaEqual(v, "test_accounting_unmapped") || schemaEqual(v, "artifact_error") || schemaEqual(v, "cleanup_error") || schemaEqual(v, "duration_baseline_drift") || schemaEqual(v, "timeout_failure") || schemaEqual(v, "cancelled_or_interrupted") || schemaEqual(v, "unknown_failure")) { return false }
 return true
 }
 
-func schema2763(v any) bool {
+func schema2767(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema2730(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2734(a[i]) { return false } }
 }
 return true
 }
 
-func schema2764(v any) bool {
+func schema2768(v any) bool {
 if !(schemaType(v, "array")) { return false }
 if a, ok := v.([]any); ok {
 _ = a
-for i := 0; i < len(a); i++ { if !schema2765(a[i]) { return false } }
+for i := 0; i < len(a); i++ { if !schema2769(a[i]) { return false } }
 }
 return true
 }
 
-func schema2765(v any) bool {
-if !schema2766(v) { return false }
+func schema2769(v any) bool {
+if !schema2770(v) { return false }
 return true
 }
 
-func schema2766(v any) bool {
+func schema2770(v any) bool {
 if !(schemaType(v, "object")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
 if _, present := o["id"]; !present { return false }
 if _, present := o["duration_ms"]; !present { return false }
 if _, present := o["kind"]; !present { return false }
-if x, present := o["id"]; present && !schema2725(x) { return false }
-if x, present := o["duration_ms"]; present && !schema2753(x) { return false }
-if x, present := o["kind"]; present && !schema2725(x) { return false }
+if x, present := o["id"]; present && !schema2729(x) { return false }
+if x, present := o["duration_ms"]; present && !schema2757(x) { return false }
+if x, present := o["kind"]; present && !schema2729(x) { return false }
 for key, x := range o {
 _ = x
 switch key {
@@ -28409,12 +28462,12 @@ return false
 return true
 }
 
-func schema2767(v any) bool {
-if !schema2768(v) { return false }
+func schema2771(v any) bool {
+if !schema2772(v) { return false }
 return true
 }
 
-func schema2768(v any) bool {
+func schema2772(v any) bool {
 if !(schemaType(v, "object") || schemaType(v, "null")) { return false }
 if o, ok := v.(map[string]any); ok {
 _ = o
@@ -28422,7 +28475,7 @@ _ = o
 return true
 }
 
-func schema2769(v any) bool {
-if !schema2335(v) { return false }
+func schema2773(v any) bool {
+if !schema2339(v) { return false }
 return true
 }
