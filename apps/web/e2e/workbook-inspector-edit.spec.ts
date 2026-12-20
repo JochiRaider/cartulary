@@ -332,6 +332,20 @@ test("a11y.inspector Timeline lower-edge Edit and retained Resume reveal the foc
     body: await page.screenshot({ animations: "disabled", caret: "hide" }),
     contentType: "image/png",
   });
+  await control.evaluate((element) => {
+    if (!(element instanceof HTMLTextAreaElement))
+      throw new Error("Expected the multiline Data Source editor");
+    element.setSelectionRange(2, 7);
+  });
+  for (const width of [320, 1024]) {
+    await page.setViewportSize({ width, height: 720 });
+    await settleResizedLayout(page);
+    await expect(control).toBeFocused();
+    await expect(control).toBeInViewport({ ratio: 1 });
+    await expect(control).toHaveValue(raw);
+    await expect(control).toHaveJSProperty("selectionStart", 2);
+    await expect(control).toHaveJSProperty("selectionEnd", 7);
+  }
   expect(writes).toHaveLength(0);
 });
 
@@ -1028,13 +1042,78 @@ test("Inspector edits bind the selected record and retain dirty fields through s
     else await expect(fullValue).toBeVisible();
   }
   const sparse = await createInspectorReadingFixture(page);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  const short = await createViewRow(
+    page,
+    sparse.incidentId,
+    timelineViewSchemaId,
+    {
+      client_txn_id: uniqueTxn("reading-short"),
+      "timeline.date_entered_text": "2026-04-18",
+      "timeline.analyst_text": "Mira",
+      "timeline.mitre_stage_text": "Access",
+      "timeline.device_object_text": "router",
+      "timeline.ip_address_text": "192.0.2.1",
+      "timeline.activity_utc_text": "12:00",
+      "timeline.activity_local_text": "13:00",
+      "timeline.raw_activity_text": "Login",
+      "timeline.activity_synopsis_text": "Login accepted",
+      "timeline.data_source_text": "Audit",
+    },
+  );
+  const inspectorDesign = cartularyDesignPresentation.inspector;
+  const reference = inspectorDesign.referenceViewport;
+  await page.setViewportSize({
+    width: reference.width_px,
+    height: reference.height_px,
+  });
   await page.goto(
     `/?incident_id=${sparse.incidentId}&view_schema_id=${timelineViewSchemaId}`,
   );
-  await openTimelineInspector(page, sparse.target.record_id);
+  await openTimelineInspector(page, short.record_id);
   await page.evaluate(() => document.fonts.ready);
   const reading = page.getByTestId(timelineInspectorTestId());
+  await expect(reading).toHaveAttribute("data-record-id", short.record_id);
+  const context = reading.getByText("Record context", { exact: true });
+  await expect(context).toBeInViewport({ ratio: 1 });
+  await expect(
+    reading.getByRole("heading", { name: "Details", exact: true }),
+  ).toBeFocused();
+  const scrollBody = reading.locator("[data-inspector-scroll-body]");
+  await expect(scrollBody).toHaveJSProperty("scrollTop", 0);
+  expect((await reading.boundingBox())?.width).toBe(
+    reference.inspector_width_px,
+  );
+  const properties = inspectorDesign.fieldLayoutOverrides.filter(
+    (field) =>
+      field.viewSchemaId === timelineViewSchemaId &&
+      field.layout === "property",
+  );
+  expect(properties).toHaveLength(8);
+  for (const { fieldKey } of properties) {
+    const row = reading.locator(`[data-inspector-saved-field="${fieldKey}"]`);
+    await expect(row).toBeInViewport({ ratio: 1 });
+    const label = await row.locator("dt").textContent();
+    const copy = row.getByRole("button", {
+      name: `Copy ${label}`,
+      exact: true,
+    });
+    const edit = row.getByRole("button", {
+      name: `Edit ${label}`,
+      exact: true,
+    });
+    await expect(copy).toHaveText("Copy");
+    const minimum = inspectorDesign.fieldActionMinSizePx;
+    const copyBox = await copy.boundingBox();
+    const editBox = await edit.boundingBox();
+    expect(copyBox?.height).toBeGreaterThanOrEqual(minimum);
+    expect(editBox?.height).toBeGreaterThanOrEqual(minimum);
+    expect(copyBox?.y).toBe(editBox?.y);
+  }
+  await test.info().attach("inspector-short-initial", {
+    body: await page.screenshot({ animations: "disabled" }),
+    contentType: "image/png",
+  });
+  await openTimelineInspector(page, sparse.target.record_id);
   await reading.getByRole("button", { name: "Details", exact: true }).click();
   const rawActivity = reading.locator(
     '[data-inspector-saved-field="timeline.raw_activity_text"] [data-inspector-field-value] > div[id]',
@@ -1067,12 +1146,6 @@ test("Inspector edits bind the selected record and retain dirty fields through s
       reading.locator(`[data-inspector-saved-field="${override.fieldKey}"]`),
     ).toHaveAttribute("data-inspector-field-layout", override.layout);
   }
-  const action = reading.locator(
-    '[data-inspector-edit-field="timeline.date_entered_text"]',
-  );
-  expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(
-    cartularyDesignPresentation.inspector.fieldActionMinSizePx,
-  );
   await test.info().attach("inspector-sparse-reading", {
     body: await page.screenshot({ animations: "disabled" }),
     contentType: "image/png",
@@ -1099,13 +1172,15 @@ test("Inspector edits bind the selected record and retain dirty fields through s
     contentType: "image/png",
   });
   const whitespace = "\t\r\n".repeat(300);
+  const longLabel =
+    "Exact whitespace inspection with a long record label and a distinctive ending";
   const whitespaceRow = await createViewRow(
     page,
     sparse.incidentId,
     timelineViewSchemaId,
     {
       client_txn_id: uniqueTxn("reading-whitespace"),
-      "timeline.activity_synopsis_text": "Exact whitespace inspection",
+      "timeline.activity_synopsis_text": longLabel,
       "timeline.raw_activity_text": whitespace,
     },
   );
@@ -1114,9 +1189,49 @@ test("Inspector edits bind the selected record and retain dirty fields through s
     `/?incident_id=${sparse.incidentId}&view_schema_id=${timelineViewSchemaId}`,
   );
   await openTimelineInspector(page, whitespaceRow.record_id);
+  const title = reading.getByRole("heading", {
+    level: 2,
+    name: longLabel,
+    exact: true,
+  });
+  await expect(title).toBeVisible();
+  const header = await title.evaluate((element) => ({
+    lines:
+      element.clientHeight /
+      Number.parseFloat(getComputedStyle(element).lineHeight),
+    height: element.closest("header")?.getBoundingClientRect().height,
+  }));
+  expect(header.lines).toBeCloseTo(inspectorDesign.headerTitleLines, 1);
+  expect(header.height).toBeLessThanOrEqual(
+    inspectorDesign.persistentRegionMaxHeightPx,
+  );
+  await expect(context).toBeInViewport({ ratio: 1 });
+  await context.press("Enter");
+  const fullLabel = reading
+    .locator("details > p")
+    .filter({ hasText: longLabel });
+  await expect(fullLabel).toBeInViewport({ ratio: 1 });
+  await context.press("Enter");
   await page.setViewportSize({ width: 320, height: 640 });
-  const rawWhitespace = page.locator(
+  await settleResizedLayout(page);
+  const rawWhitespace = reading.locator(
     '[data-inspector-saved-field="timeline.raw_activity_text"]',
+  );
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const copyRaw = rawWhitespace.getByRole("button", {
+    name: "Copy RAW Activity",
+    exact: true,
+  });
+  await copyRaw.focus();
+  await expect(copyRaw).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await expect(copyRaw).toBeFocused();
+  await expect(copyRaw).toBeInViewport({ ratio: 1 });
+  await expect(rawWhitespace.getByRole("status")).toHaveText(
+    "Copied saved value",
+  );
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    whitespace,
   );
   await rawWhitespace
     .getByText("Inspect source whitespace", { exact: true })

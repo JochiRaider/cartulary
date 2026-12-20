@@ -1,17 +1,17 @@
-import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import type {
   InspectorConfig,
   InspectorDisabledCondition,
 } from "@cartulary/view-contracts";
 import { type CSSProperties, type ReactNode, useId, useMemo } from "react";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
-import { workbookFormMessageStyle } from "../components/workbookFormStyles";
+import { workbookTypography } from "../components/workbookFormStyles";
 import {
   type InspectorContextualCapability,
   isCoordinationCreateFeature,
 } from "./inspectorCapabilityResolver";
 import {
   WorkbookInspectorActionGroup,
+  WorkbookInspectorActionOutcome,
   WorkbookInspectorContextualAction,
   WorkbookInspectorDisabledReasonMessage,
   WorkbookInspectorRecordContextEntryAction,
@@ -88,7 +88,7 @@ export function WorkbookInspectorContextualActions({
   }, [capabilities, config]);
   const reasons = new Map<
     string,
-    { id: string; reason: WorkbookInspectorDisabledReason }
+    { id: string; reason: WorkbookInspectorDisabledReason; keys: string[] }
   >();
   const descriptions = new Map<string, string>();
   for (const binding of bindings) {
@@ -103,11 +103,18 @@ export function WorkbookInspectorContextualActions({
     const key = workbookInspectorDisabledReasonKey(reason);
     let shared = reasons.get(key);
     if (!shared) {
-      shared = { id: `${groupId}-${reasons.size}`, reason };
+      shared = { id: `${groupId}-${reasons.size}`, reason, keys: [] };
       reasons.set(key, shared);
     }
-    descriptions.set(binding.semanticKey, shared.id);
+    shared.keys.push(binding.semanticKey);
   }
+  // A one-off reason belongs to the command itself. Repeated reasons share
+  // one description, including across the Coordination boundary.
+  const sharedReasons = [...reasons.values()].filter(
+    ({ keys }) => keys.length > 1,
+  );
+  for (const { keys, id } of sharedReasons)
+    for (const key of keys) descriptions.set(key, id);
   for (const featureKey of Object.keys(featureContent)) {
     if (
       !bindings.some(
@@ -122,19 +129,17 @@ export function WorkbookInspectorContextualActions({
   const changeState = workflow?.changeState ?? null;
   if (bindings.length === 0 && entries.length === 0 && changeState === null)
     return null;
-  const outcomes = [...new Set(bindings.map((binding) => binding.outcome))];
-  const row = (binding: WorkbookInspectorActionBinding) => (
+  const row = (
+    binding: WorkbookInspectorActionBinding,
+    outcomeDescriptionId: string | undefined,
+  ) => (
     <li
       key={binding.semanticKey}
       data-inspector-feature={binding.featureGroup.featureGroupKey}
     >
       <WorkbookInspectorContextualAction
         binding={binding}
-        outcomeDescriptionId={
-          outcomes.length === 1
-            ? `${groupId}-outcome-${binding.outcome}`
-            : undefined
-        }
+        outcomeDescriptionId={outcomeDescriptionId}
         descriptionId={descriptions.get(binding.semanticKey)}
         currentIncidentRole={currentIncidentRole}
         disabledTokens={disabledTokens}
@@ -156,6 +161,40 @@ export function WorkbookInspectorContextualActions({
       ) : null}
     </li>
   );
+  // Scope shared copy to the commands it describes. Open-in entries and
+  // state editors supply their own destination or decision text.
+  const commands = (group: WorkflowGroup | null, loneGroup = false) => {
+    const members = group?.members ?? bindings;
+    const outcome = members[0]?.outcome;
+    const outcomeId =
+      outcome && members.every((binding) => binding.outcome === outcome)
+        ? `${groupId}-outcome-${group?.key ?? "panel"}`
+        : undefined;
+    const renderRow = (binding: WorkbookInspectorActionBinding) =>
+      row(binding, outcomeId);
+    return (
+      <>
+        {outcomeId && outcome ? (
+          <WorkbookInspectorActionOutcome id={outcomeId} outcome={outcome} />
+        ) : null}
+        {sharedReasons.map(({ id, reason, keys }) =>
+          members.some((binding) => binding.semanticKey === keys[0]) ? (
+            <WorkbookInspectorDisabledReasonMessage key={id} id={id}>
+              {workbookInspectorDisabledReasonText(reason)}
+            </WorkbookInspectorDisabledReasonMessage>
+          ) : null,
+        )}
+        {group ? (
+          groupContent(group, renderRow, {
+            id: `${groupId}-coordination`,
+            Heading: loneGroup ? "h4" : "h5",
+          })
+        ) : (
+          <ol style={listStyle}>{members.map(renderRow)}</ol>
+        )}
+      </>
+    );
+  };
   // Declared order holds inside each group. A heading renders only when two
   // or more groups hold a row, and an empty group reserves no space.
   const groups = workflow
@@ -180,62 +219,39 @@ export function WorkbookInspectorContextualActions({
     : null;
   return (
     <WorkbookInspectorActionGroup label="Contextual actions">
-      {(outcomes.length === 1 ? outcomes : []).map((outcome) => (
-        <p
-          key={outcome}
-          id={`${groupId}-outcome-${outcome}`}
-          style={{
-            margin: 0,
-            color: "var(--ct-colors-ink-muted)",
-            font: "inherit",
-          }}
-        >
-          {cartularyDesignPresentation.inspector.actionOutcomes[outcome]}
-        </p>
-      ))}
-      {groups === null ? (
-        <ol style={listStyle}>{bindings.map(row)}</ol>
-      ) : (
-        groups.map((group) => {
-          const { key, label } = group;
-          const content = groupContent(group, row, {
-            id: `${groupId}-coordination`,
-            Heading: groups.length === 1 ? "h4" : "h5",
-          });
-          // A lone group is the section's own content: it takes no heading
-          // and no name. Several groups are each named by their heading, as
-          // plain groups and never as page landmarks.
-          if (groups.length === 1)
+      {groups === null
+        ? commands(null)
+        : groups.map((group) => {
+            const { key, label } = group;
+            const content = commands(group, groups.length === 1);
+            // A lone group is the section's own content: it takes no heading
+            // and no name. Several groups are each named by their heading, as
+            // plain groups and never as page landmarks.
+            if (groups.length === 1)
+              return (
+                <div
+                  key={key}
+                  data-inspector-workflow-group={key}
+                  style={groupStyle}
+                >
+                  {content}
+                </div>
+              );
+            const headingId = `${groupId}-group-${key}`;
             return (
-              <div
+              <fieldset
                 key={key}
                 data-inspector-workflow-group={key}
-                style={groupStyle}
+                aria-labelledby={headingId}
+                style={{ ...groupStyle, border: 0, margin: 0, padding: 0 }}
               >
+                <h4 id={headingId} style={groupHeadingStyle}>
+                  {label}
+                </h4>
                 {content}
-              </div>
+              </fieldset>
             );
-          const headingId = `${groupId}-group-${key}`;
-          return (
-            <fieldset
-              key={key}
-              data-inspector-workflow-group={key}
-              aria-labelledby={headingId}
-              style={{ ...groupStyle, border: 0, margin: 0, padding: 0 }}
-            >
-              <h4 id={headingId} style={workbookFormMessageStyle}>
-                {label}
-              </h4>
-              {content}
-            </fieldset>
-          );
-        })
-      )}
-      {[...reasons.values()].map(({ id, reason }) => (
-        <WorkbookInspectorDisabledReasonMessage key={id} id={id}>
-          {workbookInspectorDisabledReasonText(reason)}
-        </WorkbookInspectorDisabledReasonMessage>
-      ))}
+          })}
     </WorkbookInspectorActionGroup>
   );
 }
@@ -274,7 +290,7 @@ function groupContent(
           aria-labelledby={subGroup.id}
           style={subGroupStyle}
         >
-          <Heading id={subGroup.id} style={workbookFormMessageStyle}>
+          <Heading id={subGroup.id} style={subGroupHeadingStyle}>
             {workbookInspectorCoordinationSubGroupLabel}
           </Heading>
           <ol style={listStyle}>{runs.coordination.map(row)}</ol>
@@ -321,6 +337,16 @@ const groupStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
   minInlineSize: 0,
+} satisfies CSSProperties;
+const groupHeadingStyle = {
+  ...workbookTypography("section-heading"),
+  margin: 0,
+  color: "var(--ct-colors-ink-subtle)",
+} satisfies CSSProperties;
+const subGroupHeadingStyle = {
+  ...workbookTypography("button"),
+  margin: 0,
+  color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;
 // The sub-group ends with the same separation that begins it.
 const subGroupStyle = {

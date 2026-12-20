@@ -337,6 +337,7 @@ export function WorkbookInspectorDetails({
                 <Button
                   tone="quiet"
                   aria-label={`Manage ${field.label}`}
+                  data-grid-editor-external-action="true"
                   onClick={collectionDestinations[field.fieldKey]}
                 >
                   Manage

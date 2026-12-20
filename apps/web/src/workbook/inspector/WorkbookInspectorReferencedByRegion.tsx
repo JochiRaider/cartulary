@@ -19,7 +19,10 @@ import {
 } from "../components/workbookFormStyles";
 import type { WorkbookRecordReference } from "../ports/WorkbookRecordReferencePort";
 import { admitCanonicalInspectorFeature } from "./canonicalInspectorAdmission";
-import { WorkbookInspectorActionButton as Button } from "./presentation/WorkbookInspectorActions";
+import {
+  WorkbookInspectorActionButton as Button,
+  inspectorCommandRowStyle,
+} from "./presentation/WorkbookInspectorActions";
 import {
   workbookInspectorDisabledReason,
   workbookInspectorDisabledReasonText,
@@ -149,6 +152,7 @@ function ReferencedByRegion({
       <Button
         ref={disclosure}
         tone="quiet"
+        style={inspectorCommandRowStyle}
         aria-expanded={open}
         aria-controls={open ? regionId : undefined}
         aria-disabled={reason === null ? undefined : true}

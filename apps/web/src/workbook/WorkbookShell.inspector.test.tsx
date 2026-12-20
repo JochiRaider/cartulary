@@ -579,9 +579,9 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
     expect(tagItems.textContent).toContain("tag-three");
 
     for (const [fieldKey, placeholder] of [
-      ["timeline.host_refs", "Add hosts token"],
-      ["timeline.identity_refs", "Add identities token"],
-      ["timeline.tags", "Add tags token"],
+      ["timeline.host_refs", "Add host mention"],
+      ["timeline.identity_refs", "Add identity mention"],
+      ["timeline.tags", "Add tag"],
     ] as const) {
       const input = screen.getByTestId(
         timelineCollectionInputTestId(
@@ -590,6 +590,9 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
         ),
       ) as HTMLInputElement;
       expect(input.getAttribute("placeholder")).toBe(placeholder);
+      expect(input.getAttribute("aria-label")).toBe(
+        `${placeholder} for Compact collections`,
+      );
       expect(input.tabIndex).toBe(0);
     }
   });

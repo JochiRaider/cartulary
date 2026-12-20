@@ -137,6 +137,24 @@ describe("Inspector panel states", () => {
         model={{
           access: "readable",
           data: {
+            state: "unavailable",
+            cause: "load_failed",
+            message: "Could not load associations.",
+          },
+        }}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toBe(
+      "Could not load associations.",
+    );
+    expect(
+      screen.queryByText("No associations yet. Link an existing record."),
+    ).toBeNull();
+    rerender(
+      <WorkbookInspectorRegionContent
+        model={{
+          access: "readable",
+          data: {
             state: "stale_failure",
             content: populated,
             message: "Could not refresh associations.",

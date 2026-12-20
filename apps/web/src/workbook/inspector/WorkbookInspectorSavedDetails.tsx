@@ -82,10 +82,10 @@ export function WorkbookInspectorSavedDetails({
       onFocusCapture={onFocusCapture}
     >
       <style>{`
-        [data-inspector-field-layout="property"] { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; }
+        [data-inspector-field-layout="property"] { grid-template-columns: 30% minmax(0, 1fr) fit-content(40%); }
         [data-inspector-field-layout="property"] > [data-inspector-field-actions] { grid-column: 3; grid-row: 1; }
         @container inspector-fields (width < ${cartularyDesignPresentation.inspector.propertyStackBelowPx}px) {
-          [data-inspector-field-layout="property"] { grid-template-columns: minmax(0, 1fr) auto; }
+          [data-inspector-field-layout="property"] { grid-template-columns: minmax(0, 1fr) fit-content(45%); }
           [data-inspector-field-layout="property"] > dt { grid-column: 1 / -1; }
           [data-inspector-field-layout="property"] > [data-inspector-field-value] { grid-column: 1; grid-row: 2; }
           [data-inspector-field-layout="property"] > [data-inspector-field-actions] { grid-column: 2; grid-row: 2; }
@@ -146,7 +146,7 @@ export function WorkbookInspectorSavedDetails({
             style={{
               ...fieldStyle,
               ...(!property
-                ? { gridTemplateColumns: "minmax(0, 1fr) auto" }
+                ? { gridTemplateColumns: "minmax(0, 1fr) fit-content(45%)" }
                 : {}),
             }}
           >
@@ -165,7 +165,6 @@ export function WorkbookInspectorSavedDetails({
                   fullField.fieldKey === field.fieldKey
                 }
                 value={saved}
-                copyValue={typeof value === "string" ? value : undefined}
                 raw={field.fieldKey === "timeline.raw_activity_text"}
                 label={field.label}
                 generatedMetadata={
@@ -175,15 +174,14 @@ export function WorkbookInspectorSavedDetails({
                 }
               />
             </dd>
-            <dd
-              data-inspector-field-actions
-              style={{
-                margin: 0,
-                ...(!property ? { gridColumn: 2, gridRow: 1 } : {}),
-              }}
+            <SavedFieldActions
+              key={row.record_id}
+              property={property}
+              label={field.label}
+              copyValue={typeof value === "string" ? value : undefined}
             >
               {slots?.controls}
-            </dd>
+            </SavedFieldActions>
             {related.length > 0 ? (
               <dd
                 data-inspector-field-related
@@ -231,15 +229,73 @@ function inspectorSavedValueKind(
   return "stacked";
 }
 
+function SavedFieldActions({
+  property,
+  label,
+  copyValue,
+  children,
+}: {
+  readonly property: boolean;
+  readonly label: string;
+  readonly copyValue: string | undefined;
+  readonly children: ReactNode;
+}) {
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const copyFailed = () =>
+    setCopyMessage("Copy failed; select the saved text to copy it.");
+  return (
+    <>
+      <dd
+        data-inspector-field-actions
+        style={{
+          margin: 0,
+          minInlineSize: 0,
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          alignItems: "baseline",
+          gap: "var(--ct-spacing-xs)",
+          ...(!property ? { gridColumn: 2, gridRow: 1 } : {}),
+        }}
+      >
+        {copyValue !== undefined ? (
+          <Button
+            tone="quiet"
+            aria-label={`Copy ${label}`}
+            onClick={() => {
+              if (!navigator.clipboard) return copyFailed();
+              void navigator.clipboard
+                .writeText(copyValue)
+                .then(() => setCopyMessage("Copied saved value"), copyFailed);
+            }}
+          >
+            Copy
+          </Button>
+        ) : null}
+        {children}
+      </dd>
+      {copyMessage ? (
+        <dd
+          style={{
+            ...workbookTypography("metadata"),
+            margin: 0,
+            gridColumn: "1 / -1",
+          }}
+        >
+          <span role="status">{copyMessage}</span>
+        </dd>
+      ) : null}
+    </>
+  );
+}
+
 function SavedValue({
   value,
   label,
   generatedMetadata,
-  copyValue,
   raw,
   full,
 }: {
-  readonly copyValue?: string | undefined;
   readonly full: boolean;
   readonly raw: boolean;
   readonly value: string;
@@ -250,7 +306,6 @@ function SavedValue({
   const text = useRef<HTMLDivElement>(null);
   const [expandedValue, setExpandedValue] = useState<string | null>(null);
   const [wrap, setWrap] = useState(true);
-  const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const [overflow, setOverflow] = useState(false);
   const expanded = raw || full || expandedValue === value;
   const lines = cartularyDesignPresentation.inspector.narrativePreviewLines;
@@ -315,25 +370,6 @@ function SavedValue({
           </code>
         </details>
       ) : null}
-      {copyValue !== undefined ? (
-        <Button
-          onClick={() => {
-            if (!navigator.clipboard) {
-              setCopyMessage("Copy failed; select the saved text to copy it.");
-              return;
-            }
-            void navigator.clipboard.writeText(copyValue).then(
-              () => setCopyMessage("Copied saved value"),
-              () =>
-                setCopyMessage(
-                  "Copy failed; select the saved text to copy it.",
-                ),
-            );
-          }}
-        >
-          Copy {label}
-        </Button>
-      ) : null}
       {raw ? (
         <label>
           <input
@@ -344,7 +380,6 @@ function SavedValue({
           Soft wrap
         </label>
       ) : null}
-      {copyMessage ? <span role="status">{copyMessage}</span> : null}
       {!raw && !full && (overflow || expanded) ? (
         <Button
           aria-expanded={expanded}
@@ -372,7 +407,6 @@ const fieldStyle = {
   columnGap: "var(--ct-spacing-sm)",
   rowGap: "var(--ct-spacing-xs)",
   minInlineSize: 0,
-  paddingBlock: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 const labelStyle = {
   ...workbookTypography("metadata"),
