@@ -114,7 +114,7 @@ export function SystemViewSwitcher({
           }
         }}
       >
-        <span>More views</span>
+        <span style={systemViewSwitcherTriggerLabelStyle}>More views</span>
       </button>
       {isOpen ? (
         <div
@@ -247,6 +247,7 @@ const systemViewSwitcherStyle = {
 const systemViewSwitcherTriggerStyle = {
   ...surfaceTabStyle,
   width: "100%",
+  minWidth: 0,
   display: "flex",
   justifyContent: "space-between",
   alignItems: "center",
@@ -255,6 +256,14 @@ const systemViewSwitcherTriggerStyle = {
   border: "var(--ct-border-hairline)",
   padding: "0 var(--ct-spacing-sm)",
   minBlockSize: "var(--ct-layout-statusStripHeight)",
+};
+
+// Footer navigation yields before save status; the accessible name stays whole.
+const systemViewSwitcherTriggerLabelStyle = {
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap" as const,
 };
 
 const systemViewSwitcherMenuStyle = {

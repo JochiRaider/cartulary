@@ -471,14 +471,7 @@ export function WorkbookShellTopBar({
               ) : null}
             </div>
           )}
-          <div
-            style={{
-              ...systemViewSlotStyle,
-              ...(layout.chromeMode === "below_supported_minimum"
-                ? { minWidth: "min-content" }
-                : {}),
-            }}
-          >
+          <div style={systemViewSlotStyle}>
             <SystemViewSwitcher
               disabled={!navigationReadable}
               extensions={extensionWorkspaces}

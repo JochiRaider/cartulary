@@ -225,10 +225,14 @@ export const activeSystemViewTitleStyle = {
   whiteSpace: "nowrap" as const,
 };
 
+// Footer navigation yields space before the save status (Design §7.1): the
+// trigger label truncates instead of painting over the status landmark. Only
+// the trigger clips; the menu is its sibling and stays unclipped.
 export const surfacesMenuFrameStyle = {
   position: "relative" as const,
   display: "inline-flex",
-  flex: "0 0 auto",
+  flex: "0 1 auto",
+  minWidth: 0,
 };
 
 export const surfaceMenuTriggerStyle = {
@@ -239,6 +243,9 @@ export const surfaceMenuTriggerStyle = {
   padding: "0.35rem 0.55rem",
   font: "inherit",
   cursor: "pointer",
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
   whiteSpace: "nowrap" as const,
 };
 

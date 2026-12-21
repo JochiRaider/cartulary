@@ -932,7 +932,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-coordination-subgroup-narrow-linux.png",
-      "sha256": "bfe7bf953dbf34efa0ba4a1348314b88a112a555fbf90658b9869ed62712beaa"
+      "sha256": "b2466be42c7bd83e83507d10e175bbcaaf50e65bad5cca7bad1da766508f0116"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-destructive-confirmation-linux.png",

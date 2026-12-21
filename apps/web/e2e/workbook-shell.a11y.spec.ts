@@ -19,6 +19,7 @@ import {
   workbookShellSlotLabel,
   workbookShellSlots,
   workbookShellSlotTestId,
+  workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
   hostsViewSchemaId,
@@ -312,6 +313,95 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
   });
   await page.setViewportSize({ width: 1440, height: 900 });
 
+  // Footer navigation yields space before the save status under WCAG text
+  // spacing at 320 CSS px: no overlap, whole accessible names, visible focus.
+  await withPresentation(
+    page,
+    {
+      viewport: { width: 320, height: 640 },
+      textSpacing:
+        "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",
+    },
+    async () => {
+      await expect(
+        page.getByTestId(workbookResponsiveBandTestId()),
+      ).toHaveAttribute(
+        "data-workbook-responsive-band",
+        "below_supported_minimum",
+      );
+      const surfaces = statusStrip.getByTestId(
+        workbookSurfacesMenuTriggerTestId(),
+      );
+      const moreViews = statusStrip.getByTestId(
+        systemViewSwitcherTriggerTestId(),
+      );
+      const navigation = statusStrip.getByRole("button", {
+        name: "Navigation",
+        exact: true,
+      });
+      const saveStatus = statusStrip.getByRole("group", {
+        name: "Save status",
+        exact: true,
+      });
+      await expect(surfaces).toHaveAccessibleName("Surfaces");
+      await expect(moreViews).toHaveAccessibleName("More views");
+      await expect(navigation).toHaveAccessibleName("Navigation");
+      await expect(saveStatus.getByTestId(saveStateTestId())).toHaveText(
+        "Saved",
+      );
+      const strip = await requiredBox(statusStrip, "status strip");
+      const footer = [
+        ["Surfaces", await requiredBox(surfaces, "Surfaces")],
+        ["More views", await requiredBox(moreViews, "More views")],
+        ["Navigation", await requiredBox(navigation, "Navigation")],
+        ["Save status", await requiredBox(saveStatus, "Save status")],
+      ] as const;
+      for (const [name, box] of footer) {
+        expect(box.x, `${name} left containment`).toBeGreaterThanOrEqual(
+          strip.x - 1,
+        );
+        expect(
+          box.x + box.width,
+          `${name} right containment`,
+        ).toBeLessThanOrEqual(strip.x + strip.width + 1);
+      }
+      footer.slice(1).forEach(([name, box], index) => {
+        const [previousName, previous] = footer[index] ?? footer[0];
+        expect(
+          box.x,
+          `${previousName} ends before ${name} starts`,
+        ).toBeGreaterThanOrEqual(previous.x + previous.width - 1);
+      });
+      for (const control of [surfaces, moreViews, navigation]) {
+        await expectVisibleFocus(control);
+        const box = await requiredBox(control, "focused footer control");
+        expect(box.x).toBeGreaterThanOrEqual(strip.x - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(
+          strip.x + strip.width + 1,
+        );
+      }
+
+      // Recovery stays in the incident bar's scrollable controls; focus
+      // reveals its whole label beside, not beneath, the account controls.
+      const recovery = page
+        .getByTestId(workbookShellSlotTestId("top-bar"))
+        .getByRole("button", { name: /^Recovery \(\d+\)$/ });
+      await expectVisibleFocus(recovery);
+      const account = await requiredBox(
+        page.getByRole("group", {
+          name: "Account and application menu",
+          exact: true,
+        }),
+        "account controls",
+      );
+      const recoveryBox = await requiredBox(recovery, "Recovery");
+      expect(recoveryBox.x).toBeGreaterThanOrEqual(0);
+      expect(recoveryBox.x + recoveryBox.width).toBeLessThanOrEqual(
+        account.x + 1,
+      );
+    },
+  );
+
   for (const slot of workbookShellSlots.filter(
     (slot) => slot !== "inspector",
   )) {
@@ -469,3 +559,9 @@ test("a11y.workbook query controls preserve keyboard refresh at narrow width and
     });
   }
 });
+
+async function requiredBox(locator: Locator, label: string) {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error(`Expected ${label} to be rendered`);
+  return box;
+}
