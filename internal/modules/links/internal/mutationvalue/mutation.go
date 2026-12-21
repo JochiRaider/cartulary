@@ -1,3 +1,5 @@
+// Package mutationvalue is the immutable history entry of a Links write: its
+// target kind and identity, operation, and before and after values.
 package mutationvalue
 
 import (

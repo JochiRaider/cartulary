@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 )
@@ -51,11 +52,11 @@ func (f *MutationFacade) applyCollectionPayloadTx(ctx context.Context, tx pgx.Tx
 	if err != nil {
 		return false, nil, err
 	}
-	linkType, err := links.ParseLinkType(descriptor.LinkType)
+	linkType, err := vocabulary.ParseLinkType(descriptor.LinkType)
 	if err != nil {
 		return false, nil, err
 	}
-	result, err := f.linkStore.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+	result, err := f.linkStore.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 		IncidentID:         incidentID,
 		SourceRecordID:     recordID,
 		ActorUserID:        actorID,
@@ -131,7 +132,7 @@ func recordRefValidation(incidentID uuid.UUID, descriptor collectionDescriptor, 
 	if err != nil {
 		return links.RecordRefCollectionValidation{}, err
 	}
-	linkType, err := links.ParseLinkType(descriptor.LinkType)
+	linkType, err := vocabulary.ParseLinkType(descriptor.LinkType)
 	if err != nil {
 		return links.RecordRefCollectionValidation{}, err
 	}

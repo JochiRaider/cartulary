@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -29,13 +30,13 @@ const (
 // recordReferenceLinkTypes is the closed membership of the record-reference
 // read. A link type added to the vocabulary later is not listed until this
 // membership is amended.
-var recordReferenceLinkTypes = []LinkType{
-	LinkTypeReferencesRecord,
-	LinkTypeSupportedBy,
-	LinkTypeReferencesArtifact,
-	LinkTypeAttachedEvidence,
-	LinkTypeDerivedFrom,
-	LinkTypeSupersedes,
+var recordReferenceLinkTypes = []vocabulary.LinkType{
+	vocabulary.LinkTypeReferencesRecord,
+	vocabulary.LinkTypeSupportedBy,
+	vocabulary.LinkTypeReferencesArtifact,
+	vocabulary.LinkTypeAttachedEvidence,
+	vocabulary.LinkTypeDerivedFrom,
+	vocabulary.LinkTypeSupersedes,
 }
 
 // RecordReferenceFact is one active link of the addressed record that the
@@ -43,7 +44,7 @@ var recordReferenceLinkTypes = []LinkType{
 type RecordReferenceFact struct {
 	ID            uuid.UUID
 	Direction     RecordReferenceDirection
-	LinkType      LinkType
+	LinkType      vocabulary.LinkType
 	FieldKey      *string
 	CounterpartID uuid.UUID
 	CreatedAt     time.Time
@@ -59,13 +60,6 @@ var ErrRecordReferenceSubjectNotFound = errors.New("links: record reference subj
 // lifecycle state.
 type RecordReferenceAccess interface {
 	CanReadIncidentTx(ctx context.Context, tx pgx.Tx, incidentID, actorUserID uuid.UUID) (bool, error)
-}
-
-// MergedEntityFacts reports which of the given records of an incident are a
-// Host or an Identity in state merged (Core 02 REQ-02-170). The entity owner
-// answers; Links never reads entity tables.
-type MergedEntityFacts interface {
-	MergedRecordIDsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 // RecordReferencePresentations lets the owner of the addressed record withhold
@@ -118,7 +112,7 @@ type RecordReferenceRead struct {
 type RecordReferenceItem struct {
 	ItemRef      string
 	Direction    RecordReferenceDirection
-	LinkType     LinkType
+	LinkType     vocabulary.LinkType
 	FieldKey     *string
 	RecordID     uuid.UUID
 	ViewSchemaID string
@@ -153,6 +147,8 @@ type RecordReferenceDependencies struct {
 	Counterparts  RecordReferenceCounterparts
 }
 
+// NewRecordReferences composes the record-reference read. It returns an error
+// when a dependency is missing.
 func NewRecordReferences(pool dbport.DB, deps RecordReferenceDependencies) (*RecordReferences, error) {
 	if pool == nil || deps.Access == nil || deps.Merged == nil || deps.Presentations == nil || deps.Counterparts == nil {
 		return nil, errors.New("links: record reference dependencies are required")
@@ -222,7 +218,7 @@ func (r *RecordReferences) pageTx(ctx context.Context, tx pgx.Tx, subject record
 				page.HasMore = true
 				return page, nil
 			}
-			page.Items = append(page.Items, RecordReferenceItem{ItemRef: RecordLinkItemRef(fact.ID), Direction: fact.Direction, LinkType: fact.LinkType, FieldKey: fact.FieldKey, RecordID: fact.CounterpartID})
+			page.Items = append(page.Items, RecordReferenceItem{ItemRef: recordLinkItemRef(fact.ID), Direction: fact.Direction, LinkType: fact.LinkType, FieldKey: fact.FieldKey, RecordID: fact.CounterpartID})
 			page.LastTime, page.LastID = fact.CreatedAt, fact.ID
 		}
 		if len(facts) < window.Limit {

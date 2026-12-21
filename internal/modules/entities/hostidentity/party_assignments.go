@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	partyreferences "github.com/JochiRaider/cartulary/internal/modules/parties/references"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
@@ -27,8 +28,8 @@ type PartyReference struct {
 	DisplayText string
 }
 
-func applyPartyAssignmentActionsTx(ctx context.Context, tx pgx.Tx, incidentID, recordID uuid.UUID, field string, actions []CollectionAction, actorID uuid.UUID, now time.Time) ([]collectionMutation, error) {
-	command := links.PartyRefCollectionCommand{IncidentID: incidentID, SourceRecordID: recordID, ActorUserID: actorID, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", Now: now}
+func applyPartyAssignmentActionsTx(ctx context.Context, tx pgx.Tx, partyLinks *links.Store, incidentID, recordID uuid.UUID, field string, actions []CollectionAction, actorID uuid.UUID, now time.Time) ([]collectionMutation, error) {
+	command := links.PartyRefCollectionCommand{IncidentID: incidentID, SourceRecordID: recordID, ActorUserID: actorID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Now: now}
 	for _, action := range actions {
 		switch action.Op {
 		case "add_party_ref":
@@ -49,8 +50,7 @@ func applyPartyAssignmentActionsTx(ctx context.Context, tx pgx.Tx, incidentID, r
 	// Lock the whole addition set before executing the ordered actions. Reusing
 	// the set command for the entire payload would move every add before every
 	// remove and change both membership and retained Link identity.
-	store := links.NewStore(NewSourceFacts())
-	if err := store.ValidatePartyRefCollectionTx(ctx, tx, links.PartyRefCollectionValidation{
+	if err := partyLinks.ValidatePartyRefCollectionTx(ctx, tx, links.PartyRefCollectionValidation{
 		IncidentID: incidentID, FieldKey: field, LinkType: command.LinkType,
 		ExpectedTargetType: command.ExpectedTargetType, AddPartyIDs: command.AddPartyIDs,
 	}); err != nil {
@@ -66,7 +66,7 @@ func applyPartyAssignmentActionsTx(ctx context.Context, tx pgx.Tx, incidentID, r
 			id, _ := links.ParsePartyRefItemRef(action.ItemRef) // Validated above.
 			step.RemovePartyIDs = []uuid.UUID{id}
 		}
-		result, err := store.ApplyPartyRefCollectionWithMutationValuesTx(ctx, tx, step)
+		result, err := partyLinks.ApplyPartyRefCollectionTx(ctx, tx, step)
 		if err != nil {
 			return nil, partyAssignmentMutationError(field, err)
 		}
@@ -85,7 +85,7 @@ func partyAssignmentMutationError(field string, err error) error {
 	return err
 }
 
-func applyPartyAssignmentAddsTx(ctx context.Context, tx pgx.Tx, incidentID, recordID uuid.UUID, adds map[string][]CollectionAction, actorID uuid.UUID, now time.Time) ([]collectionMutation, error) {
+func applyPartyAssignmentAddsTx(ctx context.Context, tx pgx.Tx, partyLinks *links.Store, incidentID, recordID uuid.UUID, adds map[string][]CollectionAction, actorID uuid.UUID, now time.Time) ([]collectionMutation, error) {
 	keys := make([]string, 0, len(adds))
 	for key := range adds {
 		keys = append(keys, key)
@@ -98,7 +98,7 @@ func applyPartyAssignmentAddsTx(ctx context.Context, tx pgx.Tx, incidentID, reco
 				return nil, invalidMutationPayload(key, "invalid_value")
 			}
 		}
-		applied, err := applyPartyAssignmentActionsTx(ctx, tx, incidentID, recordID, key, adds[key], actorID, now)
+		applied, err := applyPartyAssignmentActionsTx(ctx, tx, partyLinks, incidentID, recordID, key, adds[key], actorID, now)
 		if err != nil {
 			return nil, err
 		}
@@ -178,7 +178,7 @@ func (s *mutationCore) appendCollectionMutationsTx(ctx context.Context, tx pgx.T
 
 // Conflict previews borrow the ordinary Links admission capability, including
 // its complete, canonical addition-target protection before labels are read.
-func partyAssignmentConflictLabelsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, field string, actions []CollectionAction) (map[uuid.UUID]string, error) {
+func partyAssignmentConflictLabelsTx(ctx context.Context, tx pgx.Tx, partyLinks *links.Store, incidentID uuid.UUID, field string, actions []CollectionAction) (map[uuid.UUID]string, error) {
 	var ids []uuid.UUID
 	for _, action := range actions {
 		if action.Op == "add_party_ref" {
@@ -188,7 +188,7 @@ func partyAssignmentConflictLabelsTx(ctx context.Context, tx pgx.Tx, incidentID 
 	if len(ids) == 0 {
 		return map[uuid.UUID]string{}, nil
 	}
-	if err := links.NewStore(NewSourceFacts()).ValidatePartyRefCollectionTx(ctx, tx, links.PartyRefCollectionValidation{IncidentID: incidentID, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: ids}); err != nil {
+	if err := partyLinks.ValidatePartyRefCollectionTx(ctx, tx, links.PartyRefCollectionValidation{IncidentID: incidentID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: ids}); err != nil {
 		return nil, partyAssignmentMutationError(field, err)
 	}
 	return partyreferences.LoadLabels(ctx, tx, incidentID, ids)

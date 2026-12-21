@@ -12,11 +12,11 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/reportingassembly"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
 	"github.com/JochiRaider/cartulary/internal/modules/links/partyassignment"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -50,19 +50,19 @@ func testPartyAssignmentFacts(t *testing.T, db dbport.DB, incident, actor uuid.U
 	host, identity := uuid.New(), uuid.New()
 	entitytest.SeedHostRecord(t, db, incident, actor, host, "Assignment host", "assignment-host", "", "")
 	entitytest.SeedIdentityRecord(t, db, incident, actor, identity, "Assignment identity", "assignment@example.test", "", "")
-	store := links.NewStore(hostidentity.NewSourceFacts())
+	store := newStore(t)
 	for name, apply := range map[string]func(pgx.Tx) (links.CollectionMutationResult, error){
 		"wrong family": func(tx pgx.Tx) (links.CollectionMutationResult, error) {
-			return store.ApplyPartyRefCollectionWithMutationValuesTx(ctx, tx, links.PartyRefCollectionCommand{IncidentID: incident, SourceRecordID: identity, ActorUserID: actor, FieldKey: "host.subject_party_ids", LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{party.RecordID}, Now: now})
+			return store.ApplyPartyRefCollectionTx(ctx, tx, links.PartyRefCollectionCommand{IncidentID: incident, SourceRecordID: identity, ActorUserID: actor, FieldKey: "host.subject_party_ids", LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{party.RecordID}, Now: now})
 		},
 		"generic target bypass": func(tx pgx.Tx) (links.CollectionMutationResult, error) {
-			return store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{IncidentID: incident, SourceRecordID: host, ActorUserID: actor, FieldKey: "host.subject_party_ids", LinkType: links.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{identity}, Now: now})
+			return store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{IncidentID: incident, SourceRecordID: host, ActorUserID: actor, FieldKey: "host.subject_party_ids", LinkType: vocabulary.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{identity}, Now: now})
 		},
 		"wrong link kind": func(tx pgx.Tx) (links.CollectionMutationResult, error) {
-			return store.ApplyPartyRefCollectionWithMutationValuesTx(ctx, tx, links.PartyRefCollectionCommand{IncidentID: incident, SourceRecordID: host, ActorUserID: actor, FieldKey: "host.subject_party_ids", LinkType: links.LinkTypeSupportedBy, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{party.RecordID}, Now: now})
+			return store.ApplyPartyRefCollectionTx(ctx, tx, links.PartyRefCollectionCommand{IncidentID: incident, SourceRecordID: host, ActorUserID: actor, FieldKey: "host.subject_party_ids", LinkType: vocabulary.LinkTypeSupportedBy, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{party.RecordID}, Now: now})
 		},
 		"scalar replacement": func(tx pgx.Tx) (links.CollectionMutationResult, error) {
-			return store.SyncFieldReferenceWithMutationValuesTx(ctx, tx, links.SyncFieldReferenceCommand{IncidentID: incident, SrcRecordID: host, ActorUserID: actor, FieldKey: "host.subject_party_ids", LinkType: links.LinkTypeReferencesRecord, TargetID: &party.RecordID, Now: now})
+			return store.SyncFieldReferenceTx(ctx, tx, links.SyncFieldReferenceCommand{IncidentID: incident, SrcRecordID: host, ActorUserID: actor, FieldKey: "host.subject_party_ids", LinkType: vocabulary.LinkTypeReferencesRecord, TargetID: &party.RecordID, Now: now})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -93,9 +93,9 @@ func testPartyAssignmentFacts(t *testing.T, db dbport.DB, incident, actor uuid.U
 			if !partyassignment.IsField(field) {
 				t.Fatal("owned assignment field was not recognized", field)
 			}
-			_, err := store.ApplyPartyRefCollectionWithMutationValuesTx(ctx, tx, links.PartyRefCollectionCommand{
+			_, err := store.ApplyPartyRefCollectionTx(ctx, tx, links.PartyRefCollectionCommand{
 				IncidentID: incident, SourceRecordID: id, ActorUserID: actor, FieldKey: field,
-				LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{party.RecordID}, Now: now,
+				LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{party.RecordID}, Now: now,
 			})
 			if err != nil {
 				t.Fatal(err)

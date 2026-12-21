@@ -11,9 +11,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
@@ -54,7 +54,7 @@ func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 	}
 	envelopetest.SoftDeleteRecord(t, harness.DB, envelopetest.Tombstone{RecordID: deletedHost, DeletedBy: actor.ID})
 
-	store := links.NewStore(hostidentity.NewSourceFacts())
+	store := newStore(t)
 	attempt := func(fn func(pgx.Tx) error) error {
 		t.Helper()
 		tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
@@ -66,19 +66,19 @@ func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 	}
 	link := func(s *links.Store, src, dst uuid.UUID) error {
 		return attempt(func(tx pgx.Tx) error {
-			_, err := s.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{IncidentID: incident.ID, SrcRecordID: src, DstRecordID: dst, LinkType: links.LinkTypeReferencesRecord, Provenance: links.LinkProvenanceManual, OwnerUserID: actor.ID, Now: now})
+			_, err := s.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{IncidentID: incident.ID, SrcRecordID: src, DstRecordID: dst, LinkType: vocabulary.LinkTypeReferencesRecord, Provenance: vocabulary.LinkProvenanceManual, OwnerUserID: actor.ID, Now: now})
 			return err
 		})
 	}
 	const field = "timeline.related_record_ids"
 	validate := func(target uuid.UUID) error {
 		return attempt(func(tx pgx.Tx) error {
-			return store.ValidateRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionValidation{IncidentID: incident.ID, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{target}})
+			return store.ValidateRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionValidation{IncidentID: incident.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{target}})
 		})
 	}
 	add := func(target uuid.UUID) error {
 		return attempt(func(tx pgx.Tx) error {
-			_, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{IncidentID: incident.ID, SourceRecordID: source, ActorUserID: actor.ID, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{target}, Now: now})
+			_, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{IncidentID: incident.ID, SourceRecordID: source, ActorUserID: actor.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{target}, Now: now})
 			return err
 		})
 	}
@@ -127,12 +127,7 @@ func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 	}
 
 	// A store that cannot judge merged endpoints is never composed.
-	func() {
-		defer func() {
-			if recover() == nil {
-				t.Fatal("links.NewStore accepted absent merged entity facts")
-			}
-		}()
-		links.NewStore(nil)
-	}()
+	if store, err := links.NewStore(nil); err == nil || store != nil {
+		t.Fatalf("links.NewStore accepted absent merged entity facts: store=%v err=%v", store, err)
+	}
 }

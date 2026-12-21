@@ -103,10 +103,14 @@ func NewOwnerCreateRegistry(
 		)
 	}
 
+	taskDecisionLinks, err := links.NewStore(hostidentity.NewSourceFacts())
+	if err != nil {
+		return nil, fmt.Errorf("compose import owner-create registry: %w", err)
+	}
 	taskDecisionImportDependencies := tasksdecisions.ImportDependencies{
 		ReferenceTargets: tasksdecisionassembly.NewReferenceTargetCapability(),
 		RecordEnvelopes:  records.NewStore(),
-		Links:            links.NewStore(hostidentity.NewSourceFacts()),
+		Links:            taskDecisionLinks,
 		Projections:      dependencies.TaskDecisionProjections,
 		Revisions:        dependencies.RevisionAppender,
 		Collaboration:    dependencies.Collaboration,

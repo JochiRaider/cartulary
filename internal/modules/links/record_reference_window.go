@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
 // recordReferenceWindow is one bounded keyset window of the read. It is
@@ -71,7 +73,7 @@ func listRecordReferenceWindowTx(ctx context.Context, tx pgx.Tx, w recordReferen
 			return nil, err
 		}
 		fact.Direction = RecordReferenceDirection(direction)
-		if fact.LinkType, err = ParseLinkType(linkType); err != nil {
+		if fact.LinkType, err = vocabulary.ParseLinkType(linkType); err != nil {
 			return nil, err
 		}
 		facts = append(facts, fact)

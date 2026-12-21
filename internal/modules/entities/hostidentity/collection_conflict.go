@@ -9,6 +9,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/links"
 )
 
 func canonicalEntityConflictCollection(value any) (map[string]any, bool) {
@@ -44,12 +46,12 @@ func canonicalEntityConflictCollection(value any) (map[string]any, bool) {
 	return collectionValue(false, items), true
 }
 
-func previewEntityCollectionTx(ctx context.Context, tx pgx.Tx, incidentID, recordID uuid.UUID, change PatchChange, base map[string]any, requestHash []byte) (any, error) {
+func previewEntityCollectionTx(ctx context.Context, tx pgx.Tx, partyLinks *links.Store, incidentID, recordID uuid.UUID, change PatchChange, base map[string]any, requestHash []byte) (any, error) {
 	items := slices.Clone(base["items"].([]map[string]any))
 	labels := map[uuid.UUID]string{}
 	if isPartyAssignmentField(change.FieldKey) {
 		var err error
-		labels, err = partyAssignmentConflictLabelsTx(ctx, tx, incidentID, change.FieldKey, change.CollectionActions)
+		labels, err = partyAssignmentConflictLabelsTx(ctx, tx, partyLinks, incidentID, change.FieldKey, change.CollectionActions)
 		if err != nil {
 			return nil, err
 		}

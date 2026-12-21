@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/mutationvalue"
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/valuecodec"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
 type recordLinkState struct {
@@ -19,9 +20,9 @@ type recordLinkState struct {
 	incidentID      uuid.UUID
 	srcRecordID     uuid.UUID
 	dstRecordID     uuid.UUID
-	linkType        LinkType
+	linkType        vocabulary.LinkType
 	fieldKey        *string
-	provenance      LinkProvenance
+	provenance      vocabulary.LinkProvenance
 	confidence      *int
 	ownerUserID     uuid.UUID
 	createdByUserID uuid.UUID
@@ -31,6 +32,9 @@ type recordLinkState struct {
 	deletedByUserID *uuid.UUID
 }
 
+// UpsertLinkCommandTx creates or updates a typed link after admitting its
+// endpoints. An active link with the same provenance and confidence is returned
+// unchanged, with no history entry.
 func (s *Store) UpsertLinkCommandTx(ctx context.Context, tx pgx.Tx, command UpsertLinkCommand) (RecordLinkCommandResult, error) {
 	now := command.Now.UTC()
 	if err := validateRecordLinkCommand(command.LinkType, command.Provenance, command.Confidence, command.SrcRecordID, command.DstRecordID); err != nil {
@@ -84,9 +88,11 @@ func (s *Store) UpsertLinkCommandTx(ctx context.Context, tx pgx.Tx, command Upse
 	return newRecordLinkCommandResult(created, &mutation), s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, []Mutation{mutation})
 }
 
+// InsertSupersedesCommandTx records a supersedes link after checking that both
+// endpoints may take part in it.
 func (s *Store) InsertSupersedesCommandTx(ctx context.Context, tx pgx.Tx, command InsertSupersedesCommand) (RecordLinkCommandResult, error) {
 	now := command.Now.UTC()
-	if err := validateRecordLinkCommand(LinkTypeSupersedes, LinkProvenanceManual, nil, command.ReplacementRecordID, command.SupersededRecordID); err != nil {
+	if err := validateRecordLinkCommand(vocabulary.LinkTypeSupersedes, vocabulary.LinkProvenanceManual, nil, command.ReplacementRecordID, command.SupersededRecordID); err != nil {
 		return RecordLinkCommandResult{}, err
 	}
 	if command.IncidentID == uuid.Nil || command.OwnerUserID == uuid.Nil || command.Now.IsZero() {
@@ -99,8 +105,8 @@ func (s *Store) InsertSupersedesCommandTx(ctx context.Context, tx pgx.Tx, comman
 		incidentID:      command.IncidentID,
 		srcRecordID:     command.ReplacementRecordID,
 		dstRecordID:     command.SupersededRecordID,
-		linkType:        LinkTypeSupersedes,
-		provenance:      LinkProvenanceManual,
+		linkType:        vocabulary.LinkTypeSupersedes,
+		provenance:      vocabulary.LinkProvenanceManual,
 		ownerUserID:     command.OwnerUserID,
 		createdByUserID: command.OwnerUserID,
 		decidedAt:       now,
@@ -116,6 +122,8 @@ func (s *Store) InsertSupersedesCommandTx(ctx context.Context, tx pgx.Tx, comman
 	return newRecordLinkCommandResult(created, &mutation), s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, []Mutation{mutation})
 }
 
+// TombstoneActiveLinkCommandTx deletes the matching active link. It reports
+// false, with no error, when none is active.
 func (s *Store) TombstoneActiveLinkCommandTx(ctx context.Context, tx pgx.Tx, command TombstoneActiveLinkCommand) (RecordLinkCommandResult, bool, error) {
 	if command.IncidentID == uuid.Nil || command.ActorUserID == uuid.Nil || command.Now.IsZero() {
 		return RecordLinkCommandResult{}, false, fmt.Errorf("%w: missing command identity or time", errInvalidRecordLink)
@@ -145,9 +153,9 @@ type recordLinkInsert struct {
 	incidentID      uuid.UUID
 	srcRecordID     uuid.UUID
 	dstRecordID     uuid.UUID
-	linkType        LinkType
+	linkType        vocabulary.LinkType
 	fieldKey        *string
-	provenance      LinkProvenance
+	provenance      vocabulary.LinkProvenance
 	confidence      *int
 	ownerUserID     uuid.UUID
 	createdByUserID uuid.UUID
@@ -172,7 +180,7 @@ RETURNING
 	return scanRecordLinkState(row)
 }
 
-func getActiveRecordLinkStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID, linkType LinkType) (recordLinkState, error) {
+func getActiveRecordLinkStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID, linkType vocabulary.LinkType) (recordLinkState, error) {
 	row := tx.QueryRow(ctx, `
 SELECT
     record_link_id, incident_id, src_record_id, dst_record_id, link_type,
@@ -199,7 +207,7 @@ SELECT
 	return state, nil
 }
 
-func updateRecordLinkMetadataTx(ctx context.Context, tx pgx.Tx, recordLinkID uuid.UUID, provenance LinkProvenance, confidence *int, ownerUserID uuid.UUID, decidedAt time.Time) (recordLinkState, error) {
+func updateRecordLinkMetadataTx(ctx context.Context, tx pgx.Tx, recordLinkID uuid.UUID, provenance vocabulary.LinkProvenance, confidence *int, ownerUserID uuid.UUID, decidedAt time.Time) (recordLinkState, error) {
 	row := tx.QueryRow(ctx, `
 UPDATE record_links
    SET provenance = $2,
@@ -270,11 +278,11 @@ func scanRecordLinkState(row pgx.Row) (recordLinkState, error) {
 	); err != nil {
 		return recordLinkState{}, err
 	}
-	parsedLinkType, err := ParseLinkType(linkType)
+	parsedLinkType, err := vocabulary.ParseLinkType(linkType)
 	if err != nil {
 		return recordLinkState{}, fmt.Errorf("scan record link state: %w", err)
 	}
-	parsedProvenance, err := ParseLinkProvenance(provenance)
+	parsedProvenance, err := vocabulary.ParseLinkProvenance(provenance)
 	if err != nil {
 		return recordLinkState{}, fmt.Errorf("scan record link state: %w", err)
 	}

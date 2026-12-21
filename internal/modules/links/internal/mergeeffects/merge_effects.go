@@ -1,3 +1,6 @@
+// Package mergeeffects moves the links and tags of a merged entity record to its
+// survivor, deduplicating against the survivor's own, and reports the history
+// entries and projection invalidations of the move.
 package mergeeffects
 
 import (

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
 	tasksource "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/source"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
@@ -51,7 +52,7 @@ func syncTaskDecisionReferenceTx(
 	tx pgx.Tx,
 	catalog *sourcecatalog.Catalog,
 	linkStore interface {
-		SyncFieldReferenceWithMutationValuesTx(context.Context, pgx.Tx, links.SyncFieldReferenceCommand) (links.CollectionMutationResult, error)
+		SyncFieldReferenceTx(context.Context, pgx.Tx, links.SyncFieldReferenceCommand) (links.CollectionMutationResult, error)
 	},
 	incidentID uuid.UUID,
 	recordID uuid.UUID,
@@ -63,11 +64,11 @@ func syncTaskDecisionReferenceTx(
 	if !ok || field.Reference.MirrorLinkType == "" {
 		return nil, &ValidationError{Field: taskDecisionRecordFieldKey, ReasonCode: "unsupported_field_key"}
 	}
-	linkType, err := links.ParseLinkType(field.Reference.MirrorLinkType)
+	linkType, err := vocabulary.ParseLinkType(field.Reference.MirrorLinkType)
 	if err != nil {
 		return nil, err
 	}
-	result, err := linkStore.SyncFieldReferenceWithMutationValuesTx(ctx, tx, links.SyncFieldReferenceCommand{
+	result, err := linkStore.SyncFieldReferenceTx(ctx, tx, links.SyncFieldReferenceCommand{
 		IncidentID:  incidentID,
 		SrcRecordID: recordID,
 		TargetID:    targetID,

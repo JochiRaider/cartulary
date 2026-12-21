@@ -1,3 +1,4 @@
+// Package testsupport seeds and asserts record links and tags in tests.
 package testsupport
 
 import (

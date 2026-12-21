@@ -83,9 +83,13 @@ func TestImportContributionRejectsIncompleteDependencies_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	linkStore, err := links.NewStore(hostidentity.NewSourceFacts())
+	if err != nil {
+		t.Fatal(err)
+	}
 	completeImport := func() ImportDependencies {
 		return ImportDependencies{
-			RecordEnvelopes: records.NewStore(), ReferenceTargets: operations, Links: links.NewStore(hostidentity.NewSourceFacts()),
+			RecordEnvelopes: records.NewStore(), ReferenceTargets: operations, Links: linkStore,
 			Projections: operations, Revisions: compositionImportRevisions{}, Collaboration: operations, ConflictFields: fieldResolver,
 		}
 	}
@@ -134,12 +138,16 @@ func completeMutationDependencies() MutationDependencies {
 	if err != nil {
 		panic(err)
 	}
+	linkStore, err := links.NewStore(hostidentity.NewSourceFacts())
+	if err != nil {
+		panic(err)
+	}
 	return MutationDependencies{
 		IncidentState:        operations,
 		Idempotency:          compositionIdempotency{},
 		RecordEnvelopes:      records.NewStore(),
 		ReferenceTargets:     operations,
-		Links:                links.NewStore(hostidentity.NewSourceFacts()),
+		Links:                linkStore,
 		LinkFacts:            operations,
 		Projections:          operations,
 		Revisions:            operations,

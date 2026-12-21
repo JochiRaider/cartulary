@@ -8,9 +8,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
-func listActiveFieldReferenceStatesTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, fieldKey string, linkType LinkType) ([]recordLinkState, error) {
+func listActiveFieldReferenceStatesTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, fieldKey string, linkType vocabulary.LinkType) ([]recordLinkState, error) {
 	rows, err := tx.Query(ctx, `
 SELECT
     record_link_id, incident_id, src_record_id, dst_record_id, link_type,
@@ -43,8 +45,8 @@ SELECT
 	return states, nil
 }
 
-func (s *Store) upsertFieldReferenceStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID, fieldKey string, linkType LinkType, actorUserID uuid.UUID, now time.Time) (recordLinkState, bool, error) {
-	if err := validateRecordLinkCommand(linkType, LinkProvenanceManual, nil, srcRecordID, dstRecordID); err != nil {
+func (s *Store) upsertFieldReferenceStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID, fieldKey string, linkType vocabulary.LinkType, actorUserID uuid.UUID, now time.Time) (recordLinkState, bool, error) {
+	if err := validateRecordLinkCommand(linkType, vocabulary.LinkProvenanceManual, nil, srcRecordID, dstRecordID); err != nil {
 		return recordLinkState{}, false, err
 	}
 	if err := s.validateFreshLinkEndpointsTx(ctx, tx, incidentID, srcRecordID, dstRecordID); err != nil {
@@ -78,7 +80,7 @@ RETURNING
 	return state, false, nil
 }
 
-func getActiveFieldReferenceStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID, fieldKey string, linkType LinkType) (recordLinkState, error) {
+func getActiveFieldReferenceStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID, fieldKey string, linkType vocabulary.LinkType) (recordLinkState, error) {
 	row := tx.QueryRow(ctx, `
 SELECT
     record_link_id, incident_id, src_record_id, dst_record_id, link_type,

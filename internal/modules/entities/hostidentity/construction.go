@@ -8,6 +8,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/projectionports"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
+	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -35,6 +36,9 @@ type mutationCore struct {
 	ports            entityStorePorts
 	publications     collaboration.RecordChangedAppender
 	conflictFields   conflicts.FieldResolver
+	// partyLinks admits and applies party assignments with this owner's own
+	// merged-entity facts.
+	partyLinks *links.Store
 }
 
 type StoreDependencies struct {
@@ -72,9 +76,13 @@ func NewStore(dependencies StoreDependencies) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	core, err := newMutationCore(dependencies.Revisions, dependencies.ProjectionMutationRows, dependencies.Collaboration, dependencies.ConflictFields)
+	if err != nil {
+		return nil, fmt.Errorf("compose Host/Identity store: %w", err)
+	}
 	return &Store{
 		conflictTokens: dependencies.ConflictTokens, conflictSnapshots: snapshots,
-		mutationCore:     newMutationCore(dependencies.Revisions, dependencies.ProjectionMutationRows, dependencies.Collaboration, dependencies.ConflictFields),
+		mutationCore:     core,
 		pool:             dependencies.Postgres,
 		authStore:        authn.NewStore(dependencies.Postgres),
 		incidentAccess:   admission.NewChecker(dependencies.Postgres),
@@ -83,13 +91,18 @@ func NewStore(dependencies StoreDependencies) (*Store, error) {
 	}, nil
 }
 
-func newMutationCore(appender *revisions.Appender, projectionRows projectionports.MutationRows, publications collaboration.RecordChangedAppender, conflictFields conflicts.FieldResolver) *mutationCore {
+func newMutationCore(appender *revisions.Appender, projectionRows projectionports.MutationRows, publications collaboration.RecordChangedAppender, conflictFields conflicts.FieldResolver) (*mutationCore, error) {
+	partyLinks, err := links.NewStore(NewSourceFacts())
+	if err != nil {
+		return nil, err
+	}
 	return &mutationCore{
 		revisionAppender: appender,
 		ports:            newEntityStorePorts(appender, projectionRows),
 		publications:     publications,
 		conflictFields:   conflictFields,
-	}
+		partyLinks:       partyLinks,
+	}, nil
 }
 
 func (core *mutationCore) revisionFacts(viewSchemaID string, before, after map[string]any) ([]revisions.RevisionConflictFact, error) {

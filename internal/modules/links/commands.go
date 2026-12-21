@@ -9,41 +9,37 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
-type LinkType = vocabulary.LinkType
-
-type LinkProvenance = vocabulary.LinkProvenance
-
+// Mutation is the history entry of one Links write: its target, operation,
+// and before and after values.
 type Mutation = mutationvalue.Value
 
-func ParseLinkType(value string) (LinkType, error) {
-	return vocabulary.ParseLinkType(value)
-}
-
-func ParseLinkProvenance(value string) (LinkProvenance, error) {
-	return vocabulary.ParseLinkProvenance(value)
-}
-
+// UpsertLinkCommand creates a typed link, or updates the provenance and
+// confidence of the active link with the same endpoints and type.
 type UpsertLinkCommand struct {
 	IncidentID  uuid.UUID
 	SrcRecordID uuid.UUID
 	DstRecordID uuid.UUID
-	LinkType    LinkType
-	Provenance  LinkProvenance
+	LinkType    vocabulary.LinkType
+	Provenance  vocabulary.LinkProvenance
 	Confidence  *int
 	OwnerUserID uuid.UUID
 	Now         time.Time
 }
 
+// SyncFieldReferenceCommand sets the one record a scalar reference field holds.
+// A nil TargetID clears the field.
 type SyncFieldReferenceCommand struct {
 	IncidentID  uuid.UUID
 	SrcRecordID uuid.UUID
 	TargetID    *uuid.UUID
 	FieldKey    string
-	LinkType    LinkType
+	LinkType    vocabulary.LinkType
 	ActorUserID uuid.UUID
 	Now         time.Time
 }
 
+// InsertSupersedesCommand records that a replacement record supersedes another
+// record of the same family.
 type InsertSupersedesCommand struct {
 	IncidentID          uuid.UUID
 	ReplacementRecordID uuid.UUID
@@ -52,23 +48,28 @@ type InsertSupersedesCommand struct {
 	Now                 time.Time
 }
 
+// TombstoneActiveLinkCommand deletes the active link with the given endpoints
+// and type.
 type TombstoneActiveLinkCommand struct {
 	IncidentID  uuid.UUID
 	SrcRecordID uuid.UUID
 	DstRecordID uuid.UUID
-	LinkType    LinkType
+	LinkType    vocabulary.LinkType
 	ActorUserID uuid.UUID
 	Now         time.Time
 }
 
+// RecordLinkCommandResult identifies the link a command addressed.
 type RecordLinkCommandResult struct {
 	RecordLinkID uuid.UUID
 	SrcRecordID  uuid.UUID
 	DstRecordID  uuid.UUID
-	LinkType     LinkType
+	LinkType     vocabulary.LinkType
 	mutation     *Mutation
 }
 
+// Mutation returns the command's history entry, and false when the command
+// changed nothing.
 func (result RecordLinkCommandResult) Mutation() (Mutation, bool) {
 	if result.mutation == nil {
 		return Mutation{}, false

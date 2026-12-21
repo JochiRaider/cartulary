@@ -161,10 +161,6 @@ export function registerBoundariesTests() {
       ["internal/modules/database_migrations/migrationevidence/forbidden.go", "type ManifestFailure struct{}", "forbidden_go_declaration", "migration-evidence-no-exported-manifest-failure"],
       ["internal/testutil/pgtest/forbidden.go", "func NewMigrationDatabase() {}", "forbidden_go_declaration", "pgtest-no-raw-migration-scratch-surface"],
       ["internal/app/server/forbidden.go", "func ApplyThrough() {}", "forbidden_go_declaration", "targeted-migrations-remain-pgtest-only"],
-      ["internal/app/server/forbidden.go", "func LoadCollectionFieldsChangedTx() {}", "forbidden_go_declaration", "links-iteration3-retired-conflict-declarations"],
-      ["internal/modules/links/internal/valuecodec/forbidden.go", "func DecodeMutationValue() {}", "forbidden_go_declaration", "links-iteration3-retired-codec-declarations"],
-      ["internal/modules/links/internal/revisionprovider/forbidden.go", "func ValidateRecordLinkValue() {}", "forbidden_go_declaration", "links-iteration3-retired-provider-wrappers"],
-      ["internal/modules/links/forbidden.go", "func validateTagCatalog() {}", "forbidden_go_declaration", "links-iteration3-retired-source-state-helpers"],
       ["internal/app/server/forbidden.go", "func build() { database_migrations.BuildCanonicalEmbedded() }", "forbidden_go_call", "canonical-migration-source-single-adapter-construction"],
     ]) {
       const violations = evaluateBoundaryPolicy(policy, { migrationBoundaryFiles: [...approved, { relative, content: `package fixture\n${content}` }] }).violations;

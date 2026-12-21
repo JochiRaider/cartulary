@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// SupersessionFact is one retained supersedes relation.
 type SupersessionFact struct {
 	SourceRecordID      uuid.UUID
 	DestinationRecordID uuid.UUID

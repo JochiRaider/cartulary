@@ -1,3 +1,7 @@
+// Package facts is the read-only view of Links source facts that other owners
+// consume: active links and tags, retained field references and supersession,
+// party assignments, and the Timeline tag-label integrity check. Every read runs
+// in the caller's transaction and writes nothing.
 package facts
 
 import (
@@ -11,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
+// RecordLinkFact is one active link.
 type RecordLinkFact struct {
 	RecordLinkID    uuid.UUID
 	SrcRecordID     uuid.UUID
@@ -25,6 +30,7 @@ type RecordLinkFact struct {
 	CreatedAt       time.Time
 }
 
+// RecordTagFact is one active tag.
 type RecordTagFact struct {
 	RecordTagID       uuid.UUID
 	RecordID          uuid.UUID
@@ -35,19 +41,24 @@ type RecordTagFact struct {
 	UpdatedAt         time.Time
 }
 
+// ActiveFacts holds active links and tags.
 type ActiveFacts struct {
 	RecordLinks []RecordLinkFact
 	RecordTags  []RecordTagFact
 }
 
+// FactReadError wraps a failed fact read. Its message is fixed; Unwrap returns
+// the cause.
 type FactReadError struct {
 	err error
 }
 
+// Error returns the fixed message.
 func (e *FactReadError) Error() string {
 	return "links: fact read failed"
 }
 
+// Unwrap returns the cause.
 func (e *FactReadError) Unwrap() error {
 	if e == nil {
 		return nil
@@ -55,12 +66,16 @@ func (e *FactReadError) Unwrap() error {
 	return e.err
 }
 
+// FactReader reads Links source facts in the caller's transaction.
 type FactReader struct{}
 
+// LoadIncidentTx returns every active link and tag of the incident.
 func (FactReader) LoadIncidentTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID) (ActiveFacts, error) {
 	return loadActiveFactsTx(ctx, tx, incidentID, nil)
 }
 
+// LoadRecordTx returns the record's outgoing active links, the active
+// supersedes links that point at it, and its active tags.
 func (FactReader) LoadRecordTx(
 	ctx context.Context,
 	tx pgx.Tx,

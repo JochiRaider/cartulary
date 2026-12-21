@@ -1,3 +1,8 @@
+// Package links owns record links and record tags: typed links between the
+// records of one incident, the reference fields and collections they back, and
+// record tags. It admits writes against live endpoints and the entity owner's
+// merged facts, records each write's history, serves the record-reference read,
+// and contributes its tables to history rollback, incident bundles and recovery.
 package links
 
 import (
@@ -13,9 +18,19 @@ import (
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 )
 
+// Store writes record links, field references, collections and tags. It
+// admits each fresh addition against live endpoints and merged-entity facts.
+// Compose it with NewStore or NewMutationStore.
 type Store struct {
 	projections ProjectionRows
 	merged      MergedEntityFacts
+}
+
+// MergedEntityFacts reports which of the given records of an incident are a
+// Host or an Identity in state merged (Core 02 REQ-02-170). The entity owner
+// answers; Links never reads entity tables.
+type MergedEntityFacts interface {
+	MergedRecordIDsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 // ProjectionRows publishes relationship-derived cells in the mutation's
@@ -46,37 +61,19 @@ var errTagNotFound = errors.New("links: tag not found")
 var errInvalidTag = errors.New("links: invalid tag")
 var errInvalidRecordLink = errors.New("links: invalid record link")
 
-const (
-	LinkTypeInvalid             = vocabulary.LinkTypeInvalid
-	LinkTypeObservedOnHost      = vocabulary.LinkTypeObservedOnHost
-	LinkTypeObservedAsIdentity  = vocabulary.LinkTypeObservedAsIdentity
-	LinkTypeReferencesIndicator = vocabulary.LinkTypeReferencesIndicator
-	LinkTypeAttachedEvidence    = vocabulary.LinkTypeAttachedEvidence
-	LinkTypeReferencesArtifact  = vocabulary.LinkTypeReferencesArtifact
-	LinkTypeDerivedFrom         = vocabulary.LinkTypeDerivedFrom
-	LinkTypeMergedInto          = vocabulary.LinkTypeMergedInto
-	LinkTypeSupportedBy         = vocabulary.LinkTypeSupportedBy
-	LinkTypeReferencesRecord    = vocabulary.LinkTypeReferencesRecord
-	LinkTypeSupersedes          = vocabulary.LinkTypeSupersedes
-
-	LinkProvenanceInvalid   = vocabulary.LinkProvenanceInvalid
-	LinkProvenanceManual    = vocabulary.LinkProvenanceManual
-	LinkProvenanceAutoMatch = vocabulary.LinkProvenanceAutoMatch
-	LinkProvenanceImport    = vocabulary.LinkProvenanceImport
-	LinkProvenanceRollback  = vocabulary.LinkProvenanceRollback
-	LinkProvenanceSystem    = vocabulary.LinkProvenanceSystem
-)
-
-// NewStore panics without merged entity facts: every fresh addition consults
-// them, so a store that lacks them is a composition defect, reported when the
-// store is built rather than on its first write.
-func NewStore(merged MergedEntityFacts) *Store {
+// NewStore composes relationship storage without projection effects, for
+// owners that publish their own complete projection scope. Like
+// NewMutationStore, it requires the entity owner's merged facts, which every
+// fresh link addition consults.
+func NewStore(merged MergedEntityFacts) (*Store, error) {
 	if merged == nil {
-		panic("links: merged entity facts are required")
+		return nil, errors.New("links: merged entity facts are required")
 	}
-	return &Store{merged: merged}
+	return &Store{merged: merged}, nil
 }
 
+// HasActiveIncomingSupersedesLinkForUpdateTx reports whether an active
+// supersedes link points at the record, locking the newest such link.
 func (s *Store) HasActiveIncomingSupersedesLinkForUpdateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID) (bool, error) {
 	var linkID uuid.UUID
 	if err := tx.QueryRow(ctx, `
@@ -98,7 +95,7 @@ SELECT record_link_id
 	return true, nil
 }
 
-func validateRecordLinkCommand(linkType LinkType, provenance LinkProvenance, confidence *int, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
+func validateRecordLinkCommand(linkType vocabulary.LinkType, provenance vocabulary.LinkProvenance, confidence *int, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
 	if srcRecordID == uuid.Nil || dstRecordID == uuid.Nil || srcRecordID == dstRecordID {
 		return fmt.Errorf("%w: invalid endpoints", errInvalidRecordLink)
 	}
@@ -106,12 +103,12 @@ func validateRecordLinkCommand(linkType LinkType, provenance LinkProvenance, con
 		return fmt.Errorf("%w: unsupported link type", errInvalidRecordLink)
 	}
 	switch provenance {
-	case LinkProvenanceManual:
+	case vocabulary.LinkProvenanceManual:
 		if confidence != nil {
 			return fmt.Errorf("%w: manual links must not carry confidence", errInvalidRecordLink)
 		}
-	case LinkProvenanceAutoMatch:
-		if linkType != LinkTypeObservedOnHost && linkType != LinkTypeObservedAsIdentity {
+	case vocabulary.LinkProvenanceAutoMatch:
+		if linkType != vocabulary.LinkTypeObservedOnHost && linkType != vocabulary.LinkTypeObservedAsIdentity {
 			return fmt.Errorf("%w: auto_match provenance is only valid for entity observation links", errInvalidRecordLink)
 		}
 		if confidence == nil || *confidence != 100 {
@@ -126,6 +123,7 @@ func validateRecordLinkCommand(linkType LinkType, provenance LinkProvenance, con
 // EndpointRole names one end of a directed link.
 type EndpointRole string
 
+// The two roles of an endpoint.
 const (
 	EndpointSource      EndpointRole = "source"
 	EndpointDestination EndpointRole = "destination"
@@ -141,10 +139,12 @@ type EndpointUnavailableError struct {
 	RecordID uuid.UUID
 }
 
+// Error names the endpoint's role and record.
 func (e *EndpointUnavailableError) Error() string {
 	return fmt.Sprintf("links: %s endpoint %s is not an active record of the incident", e.Role, e.RecordID)
 }
 
+// Unwrap returns the package's invalid-link cause.
 func (e *EndpointUnavailableError) Unwrap() error {
 	return errInvalidRecordLink
 }

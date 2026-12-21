@@ -8,14 +8,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 )
 
 func exerciseFieldReferenceAdapter(t *testing.T) {
 	incident, source, target := uuid.New(), uuid.New(), uuid.New()
-	reader := &fakeFieldReferenceReader{facts: []linkfacts.FieldReferenceFact{{DestinationRecordID: target, LinkType: links.LinkTypeReferencesRecord}}}
+	reader := &fakeFieldReferenceReader{facts: []linkfacts.FieldReferenceFact{{DestinationRecordID: target, LinkType: vocabulary.LinkTypeReferencesRecord}}}
 	adapter := fieldReferenceAdapter{reader: reader}
 	facts, err := adapter.LoadFieldReferencesTx(context.Background(), nil, incident, source, "task.decision_record_id")
 	if err != nil || len(facts) != 1 || facts[0].DestinationRecordID != target || facts[0].LinkType != "references_record" {
@@ -33,7 +33,7 @@ func exerciseFieldReferenceAdapter(t *testing.T) {
 	if err != nil || empty == nil || len(empty) != 0 {
 		t.Fatalf("empty field bindings=%#v error=%v", empty, err)
 	}
-	reader.facts = []linkfacts.FieldReferenceFact{{DestinationRecordID: target, LinkType: links.LinkTypeReferencesRecord}}
+	reader.facts = []linkfacts.FieldReferenceFact{{DestinationRecordID: target, LinkType: vocabulary.LinkTypeReferencesRecord}}
 	reader.err = errors.New("field binding failure")
 	partial, err := adapter.LoadFieldReferencesTx(context.Background(), nil, incident, source, "task.decision_record_id")
 	if !errors.Is(err, reader.err) || partial != nil {

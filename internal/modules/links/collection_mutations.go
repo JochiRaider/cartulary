@@ -13,17 +13,24 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/mutationvalue"
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/valuecodec"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
+// CollectionMutationResult carries the history entries of one collection or
+// field-reference write.
 type CollectionMutationResult struct {
 	mutations []Mutation
 }
 
+// Mutations returns a copy of the history entries in write order.
 func (result CollectionMutationResult) Mutations() []Mutation {
 	return mutationvalue.Copy(result.mutations)
 }
 
-func (s *Store) SyncFieldReferenceWithMutationValuesTx(ctx context.Context, tx pgx.Tx, command SyncFieldReferenceCommand) (CollectionMutationResult, error) {
+// SyncFieldReferenceTx makes a scalar reference field hold exactly TargetID:
+// it tombstones every other active binding of the field and creates the new
+// one. Party assignment fields are collections, so it refuses them.
+func (s *Store) SyncFieldReferenceTx(ctx context.Context, tx pgx.Tx, command SyncFieldReferenceCommand) (CollectionMutationResult, error) {
 	// Assignment fields are collections, never scalar references. A scalar
 	// replacement would silently remove other assignments of the same kind.
 	if partyassignment.IsField(command.FieldKey) {
@@ -36,7 +43,7 @@ func (s *Store) SyncFieldReferenceWithMutationValuesTx(ctx context.Context, tx p
 		return CollectionMutationResult{}, collectionValidationError(command.FieldKey)
 	}
 	if command.TargetID != nil {
-		if err := validateRecordLinkCommand(command.LinkType, LinkProvenanceManual, nil, command.SrcRecordID, *command.TargetID); err != nil {
+		if err := validateRecordLinkCommand(command.LinkType, vocabulary.LinkProvenanceManual, nil, command.SrcRecordID, *command.TargetID); err != nil {
 			return CollectionMutationResult{}, err
 		}
 		if err := s.validateFreshLinkEndpointsTx(ctx, tx, command.IncidentID, command.SrcRecordID, *command.TargetID); err != nil {
@@ -82,7 +89,9 @@ func (s *Store) SyncFieldReferenceWithMutationValuesTx(ctx context.Context, tx p
 	return result, s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, result.mutations)
 }
 
-func (s *Store) ApplyRecordRefCollectionWithMutationValuesTx(ctx context.Context, tx pgx.Tx, command RecordRefCollectionCommand) (CollectionMutationResult, error) {
+// ApplyRecordRefCollectionTx validates the command, then adds and removes the
+// record references and publishes their projection effects.
+func (s *Store) ApplyRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, command RecordRefCollectionCommand) (CollectionMutationResult, error) {
 	if err := s.ValidateRecordRefCollectionTx(ctx, tx, RecordRefCollectionValidation{
 		IncidentID:         command.IncidentID,
 		FieldKey:           command.FieldKey,
@@ -93,7 +102,7 @@ func (s *Store) ApplyRecordRefCollectionWithMutationValuesTx(ctx context.Context
 	}); err != nil {
 		return CollectionMutationResult{}, err
 	}
-	return s.applyReferenceCollectionWithMutationValuesTx(ctx, tx, referenceCollectionCommand{
+	return s.applyReferenceCollectionTx(ctx, tx, referenceCollectionCommand{
 		incidentID:         command.IncidentID,
 		sourceRecordID:     command.SourceRecordID,
 		actorUserID:        command.ActorUserID,
@@ -106,7 +115,9 @@ func (s *Store) ApplyRecordRefCollectionWithMutationValuesTx(ctx context.Context
 	})
 }
 
-func (s *Store) ApplyPartyRefCollectionWithMutationValuesTx(ctx context.Context, tx pgx.Tx, command PartyRefCollectionCommand) (CollectionMutationResult, error) {
+// ApplyPartyRefCollectionTx validates the command, then adds and removes the
+// party references and publishes their projection effects.
+func (s *Store) ApplyPartyRefCollectionTx(ctx context.Context, tx pgx.Tx, command PartyRefCollectionCommand) (CollectionMutationResult, error) {
 	if err := s.ValidatePartyRefCollectionTx(ctx, tx, PartyRefCollectionValidation{
 		IncidentID:         command.IncidentID,
 		FieldKey:           command.FieldKey,
@@ -117,7 +128,7 @@ func (s *Store) ApplyPartyRefCollectionWithMutationValuesTx(ctx context.Context,
 	}); err != nil {
 		return CollectionMutationResult{}, err
 	}
-	return s.applyReferenceCollectionWithMutationValuesTx(ctx, tx, referenceCollectionCommand{
+	return s.applyReferenceCollectionTx(ctx, tx, referenceCollectionCommand{
 		incidentID:         command.IncidentID,
 		sourceRecordID:     command.SourceRecordID,
 		actorUserID:        command.ActorUserID,
@@ -135,19 +146,19 @@ type referenceCollectionCommand struct {
 	sourceRecordID     uuid.UUID
 	actorUserID        uuid.UUID
 	fieldKey           string
-	linkType           LinkType
+	linkType           vocabulary.LinkType
 	expectedTargetType string
 	addRecordIDs       []uuid.UUID
 	removeRecordIDs    []uuid.UUID
 	now                time.Time
 }
 
-func (s *Store) applyReferenceCollectionWithMutationValuesTx(ctx context.Context, tx pgx.Tx, command referenceCollectionCommand) (CollectionMutationResult, error) {
+func (s *Store) applyReferenceCollectionTx(ctx context.Context, tx pgx.Tx, command referenceCollectionCommand) (CollectionMutationResult, error) {
 	if command.incidentID == uuid.Nil || command.sourceRecordID == uuid.Nil || command.actorUserID == uuid.Nil || command.now.IsZero() {
 		return CollectionMutationResult{}, collectionValidationError(command.fieldKey)
 	}
 	if family, _, assignment := partyassignment.Field(command.fieldKey); assignment {
-		if command.linkType != LinkTypeReferencesRecord || command.expectedTargetType != "party" {
+		if command.linkType != vocabulary.LinkTypeReferencesRecord || command.expectedTargetType != "party" {
 			return CollectionMutationResult{}, collectionValidationError(command.fieldKey)
 		}
 		if err := s.validateCollectionTargetRecordsTx(ctx, tx, command.incidentID, []uuid.UUID{command.sourceRecordID}, family, command.fieldKey); err != nil {
@@ -192,7 +203,9 @@ func (s *Store) applyReferenceCollectionWithMutationValuesTx(ctx context.Context
 	return result, s.publishProjectionEffectsTx(ctx, tx, command.incidentID, result.mutations)
 }
 
-func (s *Store) ApplyTagCollectionWithMutationValuesTx(ctx context.Context, tx pgx.Tx, command TagCollectionCommand) (CollectionMutationResult, error) {
+// ApplyTagCollectionTx validates the command, then adds and removes the
+// record's tags.
+func (s *Store) ApplyTagCollectionTx(ctx context.Context, tx pgx.Tx, command TagCollectionCommand) (CollectionMutationResult, error) {
 	if err := s.ValidateTagCollectionTx(ctx, tx, TagCollectionValidation{
 		FieldKey:   command.FieldKey,
 		AddTags:    command.AddTags,

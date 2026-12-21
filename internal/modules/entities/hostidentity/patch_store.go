@@ -187,7 +187,7 @@ func (s *Store) patchHostRowTx(ctx context.Context, tx pgx.Tx, actor authn.UserR
 	collectionMutations := make([]collectionMutation, 0)
 	for _, change := range request.Changes {
 		changed, applied, err := entityFields.applyHostPatch(
-			ctx, tx, meta.IncidentID, recordID, actor.ID, now, &next, change,
+			ctx, tx, s.partyLinks, meta.IncidentID, recordID, actor.ID, now, &next, change,
 		)
 		if err != nil {
 			return PatchMutationResult{}, err
@@ -240,7 +240,7 @@ func (s *Store) patchIdentityRowTx(ctx context.Context, tx pgx.Tx, actor authn.U
 	collectionMutations := make([]collectionMutation, 0)
 	for _, change := range request.Changes {
 		changed, applied, err := entityFields.applyIdentityPatch(
-			ctx, tx, meta.IncidentID, recordID, actor.ID, now, &next, change,
+			ctx, tx, s.partyLinks, meta.IncidentID, recordID, actor.ID, now, &next, change,
 		)
 		if err != nil {
 			return PatchMutationResult{}, err

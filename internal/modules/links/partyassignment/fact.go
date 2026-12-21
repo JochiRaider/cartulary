@@ -31,6 +31,7 @@ type State struct {
 	DeletedAt                *string    `json:"deleted_at"`
 }
 
+// Fact is a validated assignment state and its version identity.
 type Fact struct {
 	State
 	RowVersion string `json:"row_version"`

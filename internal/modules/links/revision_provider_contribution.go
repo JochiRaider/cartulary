@@ -31,6 +31,9 @@ func (historyValidator) ValidateHistoryMutation(mutation revisions.StoredMutatio
 	)
 }
 
+// RevisionProviderContribution returns the Links history contribution:
+// validation, record references and rollback of record_link and record_tag
+// history entries.
 func RevisionProviderContribution() revisions.ProviderContribution {
 	provider := revisionprovider.NewProvider()
 	validator := historyValidator{}

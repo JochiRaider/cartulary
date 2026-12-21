@@ -60,7 +60,11 @@ func NewNoteAssociationProvider(pool dbport.DB, mutations *artifacts.MutationFac
 	if isNilDependency(pool) || isNilDependency(rows) || isNilDependency(labels) {
 		return nil, errors.New("note association projection dependencies are required")
 	}
-	owner, err := artifacts.NewNoteAssociations(mutations, admission.NewChecker(pool), links.NewStore(hostidentity.NewSourceFacts()), noteAssociationRows{projections: rows, labels: labels})
+	linkStore, err := links.NewStore(hostidentity.NewSourceFacts())
+	if err != nil {
+		return nil, err
+	}
+	owner, err := artifacts.NewNoteAssociations(mutations, admission.NewChecker(pool), linkStore, noteAssociationRows{projections: rows, labels: labels})
 	if err != nil {
 		return nil, err
 	}

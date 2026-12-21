@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
 func TestLogicalSupportTargetComposition(t *testing.T) {
@@ -21,14 +21,14 @@ func TestLogicalSupportTargetComposition(t *testing.T) {
 		facts := []linkfacts.RecordLinkFact{}
 		want := []string{}
 		for _, field := range []string{"host.subject_party_ids", "host.responsible_party_ids", "host.observer_party_ids", "identity.subject_party_ids", "identity.responsible_party_ids", "identity.observer_party_ids"} {
-			facts = append(facts, linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: party, LinkType: links.LinkTypeReferencesRecord, FieldKey: &field})
+			facts = append(facts, linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: party, LinkType: vocabulary.LinkTypeReferencesRecord, FieldKey: &field})
 			want = append(want, "/record_envelopes/"+party.String())
 		}
 		facts = append(facts,
-			linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: evidence, LinkType: links.LinkTypeSupportedBy},
-			linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: fallback, LinkType: links.LinkTypeReferencesRecord},
-			linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: evidence, LinkType: links.LinkTypeAttachedEvidence},
-			linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: party, LinkType: links.LinkTypeObservedOnHost})
+			linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: evidence, LinkType: vocabulary.LinkTypeSupportedBy},
+			linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: fallback, LinkType: vocabulary.LinkTypeReferencesRecord},
+			linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: evidence, LinkType: vocabulary.LinkTypeAttachedEvidence},
+			linkfacts.RecordLinkFact{SrcRecordID: source, DstRecordID: party, LinkType: vocabulary.LinkTypeObservedOnHost})
 		want = append(want, "/evidence/"+evidence.String(), "/record_envelopes/"+fallback.String(), "/evidence/"+evidence.String())
 		got := supportRefsForLinks(facts, map[string]string{evidence.String(): "/evidence/" + evidence.String(), fallback.String(): ""})
 		if !reflect.DeepEqual(got, map[string][]string{source.String(): want}) {

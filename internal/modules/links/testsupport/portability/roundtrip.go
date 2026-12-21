@@ -1,3 +1,4 @@
+// Package portability exercises the Links incident bundle port in tests.
 package portability
 
 import (

@@ -99,12 +99,21 @@ export function registerBoundariesTests() {
 
   test("backend policy: newly effective root declaration, import and token rules", () => {
     const manifest = repositoryPolicy();
-    const declarations = manifest.migrationSourceBoundary.forbiddenDeclarations.filter((rule) => rule.id === "links-retired-production-declarations");
-    assert.equal(declarations.length, 1);
-    const declarationPolicy = { ...prepareBoundaryPolicy(emptyPolicy()), migrationSourceBoundary: { ...manifest.migrationSourceBoundary, restrictedImports: [], forbiddenDeclarations: declarations, exactCalls: [] } };
-    for (const [content, count] of [["type RecordLink struct{}", 1], ["type CurrentLink struct{}", 0]]) {
-      const result = evaluateBoundaryPolicy(declarationPolicy, { migrationBoundaryFiles: [{ relative: "internal/modules/links/renamed.go", content: `package links\n${content}` }] });
-      assert.equal(result.violations.length, count);
+    // A synthetic rule keeps the package-root declaration case independent of
+    // any owner's policy. A single star matches one path segment only.
+    const declarationPolicy = prepareBoundaryPolicy(emptyPolicy({
+      migration_source_boundary: {
+        scan_roots: [], restricted_imports: [], exact_calls: [],
+        forbidden_declarations: [{ id: "fixture-root-declarations", symbols: ["RetiredType"], scan_paths: ["internal/modules/fixture/*.go"], allowed_paths: [], production_only: false }],
+      },
+    }));
+    for (const [relative, content, count] of [
+      ["internal/modules/fixture/renamed.go", "type RetiredType struct{}", 1],
+      ["internal/modules/fixture/renamed.go", "type CurrentType struct{}", 0],
+      ["internal/modules/fixture/nested/renamed.go", "type RetiredType struct{}", 0],
+    ]) {
+      const result = evaluateBoundaryPolicy(declarationPolicy, { migrationBoundaryFiles: [{ relative, content: `package fixture\n${content}` }] });
+      assert.equal(result.violations.length, count, relative);
     }
     for (const [id, relative, prohibited] of [
       ["incidents-root-is-transport-neutral", "internal/modules/incidents/renamed.go", "net/http"],

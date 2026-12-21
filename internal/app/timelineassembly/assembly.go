@@ -142,7 +142,10 @@ func compose(dependencies Dependencies) (composition, error) {
 	timelineWriter := dependencies.TimelineProjection
 	entityProjectionWriter := dependencies.EntityProjection
 	mentionEffects := mentioneffects.NewProvider(recordsPort, collectionFacts, timelineWriter)
-	linkStore := links.NewStore(hostidentity.NewSourceFacts())
+	linkStore, err := links.NewStore(hostidentity.NewSourceFacts())
+	if err != nil {
+		return composition{}, fmt.Errorf("compose Timeline bundle: %w", err)
+	}
 	entityMentionStore, err := mentions.NewStore(mentions.StoreDependencies{
 		Postgres:       dependencies.Postgres,
 		Revisions:      dependencies.Revisions,

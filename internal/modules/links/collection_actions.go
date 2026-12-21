@@ -9,57 +9,66 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 )
 
+// RecordRefCollectionValidation is the input of ValidateRecordRefCollectionTx.
 type RecordRefCollectionValidation struct {
 	IncidentID         uuid.UUID
 	FieldKey           string
-	LinkType           LinkType
+	LinkType           vocabulary.LinkType
 	ExpectedTargetType string
 	AddRecordIDs       []uuid.UUID
 	RemoveRecordIDs    []uuid.UUID
 }
 
+// RecordRefCollectionCommand adds and removes record references in one
+// collection field of a source record.
 type RecordRefCollectionCommand struct {
 	IncidentID         uuid.UUID
 	SourceRecordID     uuid.UUID
 	ActorUserID        uuid.UUID
 	FieldKey           string
-	LinkType           LinkType
+	LinkType           vocabulary.LinkType
 	ExpectedTargetType string
 	AddRecordIDs       []uuid.UUID
 	RemoveRecordIDs    []uuid.UUID
 	Now                time.Time
 }
 
+// PartyRefCollectionValidation is the input of ValidatePartyRefCollectionTx.
 type PartyRefCollectionValidation struct {
 	IncidentID         uuid.UUID
 	FieldKey           string
-	LinkType           LinkType
+	LinkType           vocabulary.LinkType
 	ExpectedTargetType string
 	AddPartyIDs        []uuid.UUID
 	RemovePartyIDs     []uuid.UUID
 }
 
+// PartyRefCollectionCommand adds and removes party references in one
+// collection field of a source record.
 type PartyRefCollectionCommand struct {
 	IncidentID         uuid.UUID
 	SourceRecordID     uuid.UUID
 	ActorUserID        uuid.UUID
 	FieldKey           string
-	LinkType           LinkType
+	LinkType           vocabulary.LinkType
 	ExpectedTargetType string
 	AddPartyIDs        []uuid.UUID
 	RemovePartyIDs     []uuid.UUID
 	Now                time.Time
 }
 
+// TagCollectionValidation is the input of ValidateTagCollectionTx.
 type TagCollectionValidation struct {
 	FieldKey   string
 	AddTags    []TagCollectionAdd
 	RemoveTags []RecordTagRef
 }
 
+// TagCollectionCommand adds and removes tags of one record.
 type TagCollectionCommand struct {
 	IncidentID  uuid.UUID
 	RecordID    uuid.UUID
@@ -70,25 +79,35 @@ type TagCollectionCommand struct {
 	Now         time.Time
 }
 
+// TagCollectionAdd is one tag to add: the text as entered and its normalized
+// key.
 type TagCollectionAdd struct {
 	RawText        string
 	NormalizedText string
 }
 
+// RecordTagRef identifies one existing tag of a record.
 type RecordTagRef struct {
 	RecordID    uuid.UUID
 	RecordTagID uuid.UUID
 }
 
+// CollectionValidationError reports a collection action that the field's
+// policy or its targets refuse. Field names the field; ReasonCode is the
+// owner-facing reason.
 type CollectionValidationError struct {
 	Field      string
 	ReasonCode string
 }
 
+// Error returns a fixed message; Field and ReasonCode carry the detail.
 func (e *CollectionValidationError) Error() string {
 	return "links: invalid collection action"
 }
 
+// ValidateRecordRefCollectionTx checks the field's link policy, then locks each
+// added record and refuses one that is not an active, unmerged record of the
+// expected type in the incident. It writes nothing.
 func (s *Store) ValidateRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, command RecordRefCollectionValidation) error {
 	if err := validateLinkCollectionPolicy(command.FieldKey, command.LinkType); err != nil {
 		return err
@@ -96,6 +115,8 @@ func (s *Store) ValidateRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, co
 	return s.validateCollectionTargetRecordsTx(ctx, tx, command.IncidentID, command.AddRecordIDs, command.ExpectedTargetType, command.FieldKey)
 }
 
+// ValidatePartyRefCollectionTx applies the checks of
+// ValidateRecordRefCollectionTx to added party records.
 func (s *Store) ValidatePartyRefCollectionTx(ctx context.Context, tx pgx.Tx, command PartyRefCollectionValidation) error {
 	if err := validateLinkCollectionPolicy(command.FieldKey, command.LinkType); err != nil {
 		return err
@@ -103,6 +124,8 @@ func (s *Store) ValidatePartyRefCollectionTx(ctx context.Context, tx pgx.Tx, com
 	return s.validateCollectionTargetRecordsTx(ctx, tx, command.IncidentID, command.AddPartyIDs, command.ExpectedTargetType, command.FieldKey)
 }
 
+// ValidateTagCollectionTx checks the field's tag policy and that every
+// addition and removal is complete. It reads no state.
 func (s *Store) ValidateTagCollectionTx(ctx context.Context, tx pgx.Tx, command TagCollectionValidation) error {
 	_ = ctx
 	_ = tx
@@ -122,14 +145,14 @@ func (s *Store) ValidateTagCollectionTx(ctx context.Context, tx pgx.Tx, command 
 	return nil
 }
 
-func validateLinkCollectionPolicy(fieldKey string, linkType LinkType) error {
+func validateLinkCollectionPolicy(fieldKey string, linkType vocabulary.LinkType) error {
 	if fieldKey == "" {
 		return collectionValidationError("field_key")
 	}
 	if linkType.String() == "" {
 		return collectionValidationError(fieldKey)
 	}
-	if partyassignment.IsField(fieldKey) && linkType != LinkTypeReferencesRecord {
+	if partyassignment.IsField(fieldKey) && linkType != vocabulary.LinkTypeReferencesRecord {
 		return collectionValidationError(fieldKey)
 	}
 	return nil

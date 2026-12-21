@@ -20,6 +20,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -97,7 +98,11 @@ func TestNoteAssociationResource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	o, err := artifacts.NewNoteAssociations(f, admission.NewChecker(h.DB), links.NewStore(hostidentity.NewSourceFacts()), associationTestRows{workbooksupport.EvidenceProjectionRows(h.DB)})
+	linkStore, err := links.NewStore(hostidentity.NewSourceFacts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, err := artifacts.NewNoteAssociations(f, admission.NewChecker(h.DB), linkStore, associationTestRows{workbooksupport.EvidenceProjectionRows(h.DB)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +357,7 @@ func TestNoteAssociationResource(t *testing.T) {
 			if index < 2 {
 				src, dst = current, fixture.recordID
 			}
-			linked, err := links.NewStore(hostidentity.NewSourceFacts()).UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{IncidentID: pagingIncident.ID, SrcRecordID: src, DstRecordID: dst, LinkType: links.LinkTypeReferencesArtifact, Provenance: links.LinkProvenanceManual, OwnerUserID: actor.ID, Now: fixture.stamp})
+			linked, err := linkStore.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{IncidentID: pagingIncident.ID, SrcRecordID: src, DstRecordID: dst, LinkType: vocabulary.LinkTypeReferencesArtifact, Provenance: vocabulary.LinkProvenanceManual, OwnerUserID: actor.ID, Now: fixture.stamp})
 			if err != nil {
 				t.Fatal(err)
 			}

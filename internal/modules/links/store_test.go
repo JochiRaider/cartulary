@@ -16,11 +16,23 @@ import (
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
+
+// newStore composes the ordinary storage capability with the entity owner's
+// merged facts.
+func newStore(t testing.TB) *links.Store {
+	t.Helper()
+	store, err := links.NewStore(hostidentity.NewSourceFacts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
 
 func TestActiveLinksAndTagsViewsV1Contract(t *testing.T) {
 	harness := storesupport.StartStore(t, "saved_view_query-active-links-tags-v1")
@@ -162,15 +174,15 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
-	store := links.NewStore(hostidentity.NewSourceFacts())
+	store := newStore(t)
 	confidence := 100
 	nonCanonicalConfidence := 99
 	if _, err := store.UpsertLinkCommandTx(context.Background(), tx, links.UpsertLinkCommand{
 		IncidentID:  incident.ID,
 		SrcRecordID: src,
 		DstRecordID: dst,
-		LinkType:    links.LinkType(links.LinkTypeReferencesRecord),
-		Provenance:  links.LinkProvenance(links.LinkProvenanceManual),
+		LinkType:    vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord),
+		Provenance:  vocabulary.LinkProvenance(vocabulary.LinkProvenanceManual),
 		Confidence:  &confidence,
 		OwnerUserID: actor.ID,
 		Now:         time.Now().UTC(),
@@ -181,8 +193,8 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 		IncidentID:  incident.ID,
 		SrcRecordID: src,
 		DstRecordID: dst,
-		LinkType:    links.LinkType(links.LinkTypeSupportedBy),
-		Provenance:  links.LinkProvenance(links.LinkProvenanceAutoMatch),
+		LinkType:    vocabulary.LinkType(vocabulary.LinkTypeSupportedBy),
+		Provenance:  vocabulary.LinkProvenance(vocabulary.LinkProvenanceAutoMatch),
 		Confidence:  &confidence,
 		OwnerUserID: actor.ID,
 		Now:         time.Now().UTC(),
@@ -193,8 +205,8 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 		IncidentID:  incident.ID,
 		SrcRecordID: src,
 		DstRecordID: src,
-		LinkType:    links.LinkType(links.LinkTypeReferencesRecord),
-		Provenance:  links.LinkProvenance(links.LinkProvenanceManual),
+		LinkType:    vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord),
+		Provenance:  vocabulary.LinkProvenance(vocabulary.LinkProvenanceManual),
 		OwnerUserID: actor.ID,
 		Now:         time.Now().UTC(),
 	}); err == nil {
@@ -204,8 +216,8 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 		IncidentID:  incident.ID,
 		SrcRecordID: src,
 		DstRecordID: dst,
-		LinkType:    links.LinkType(links.LinkTypeObservedOnHost),
-		Provenance:  links.LinkProvenance(links.LinkProvenanceAutoMatch),
+		LinkType:    vocabulary.LinkType(vocabulary.LinkTypeObservedOnHost),
+		Provenance:  vocabulary.LinkProvenance(vocabulary.LinkProvenanceAutoMatch),
 		Confidence:  &confidence,
 		OwnerUserID: actor.ID,
 		Now:         time.Now().UTC(),
@@ -216,8 +228,8 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 		IncidentID:  incident.ID,
 		SrcRecordID: src,
 		DstRecordID: host,
-		LinkType:    links.LinkType(links.LinkTypeObservedOnHost),
-		Provenance:  links.LinkProvenance(links.LinkProvenanceAutoMatch),
+		LinkType:    vocabulary.LinkType(vocabulary.LinkTypeObservedOnHost),
+		Provenance:  vocabulary.LinkProvenance(vocabulary.LinkProvenanceAutoMatch),
 		Confidence:  &nonCanonicalConfidence,
 		OwnerUserID: actor.ID,
 		Now:         time.Now().UTC(),
@@ -235,7 +247,7 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 		t.Fatalf("valid timeline supersedes rejected: %v", err)
 	}
 	supersedesMutation, ok := supersedesResult.Mutation()
-	if !ok || supersedesMutation.OperationKind() != "create" || supersedesResult.LinkType != links.LinkTypeSupersedes {
+	if !ok || supersedesMutation.OperationKind() != "create" || supersedesResult.LinkType != vocabulary.LinkTypeSupersedes {
 		t.Fatalf("supersedes result missing canonical create mutation: %#v", supersedesResult)
 	}
 	requireCanonicalRecordLinkMutationValue(t, mutationMap(t, supersedesMutation.AfterValue()))
@@ -253,8 +265,8 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 		IncidentID:  incident.ID,
 		SrcRecordID: src,
 		DstRecordID: dst,
-		LinkType:    links.LinkType(links.LinkTypeReferencesRecord),
-		Provenance:  links.LinkProvenance(links.LinkProvenanceManual),
+		LinkType:    vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord),
+		Provenance:  vocabulary.LinkProvenance(vocabulary.LinkProvenanceManual),
 		OwnerUserID: actor.ID,
 		Now:         time.Now().UTC(),
 	}); err == nil {
@@ -265,14 +277,14 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 	for _, target := range []uuid.UUID{uuid.New(), foreign, dst} {
 		if _, err := store.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{
 			IncidentID: incident.ID, SrcRecordID: src, DstRecordID: target,
-			LinkType: links.LinkTypeReferencesRecord, Provenance: links.LinkProvenanceManual,
+			LinkType: vocabulary.LinkTypeReferencesRecord, Provenance: vocabulary.LinkProvenanceManual,
 			OwnerUserID: actor.ID, Now: time.Now().UTC(),
 		}); err == nil {
 			t.Fatalf("invalid endpoint %s admitted", target)
 		}
 		for _, expectedType := range []string{"", "timeline_event"} {
 			err := store.ValidateRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionValidation{
-				IncidentID: incident.ID, FieldKey: "fixture.targets", LinkType: links.LinkTypeReferencesRecord,
+				IncidentID: incident.ID, FieldKey: "fixture.targets", LinkType: vocabulary.LinkTypeReferencesRecord,
 				ExpectedTargetType: expectedType, AddRecordIDs: []uuid.UUID{target},
 			})
 			var invalid *links.CollectionValidationError
@@ -282,15 +294,15 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 		}
 	}
 	if err := store.ValidateRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionValidation{
-		IncidentID: incident.ID, FieldKey: "fixture.targets", LinkType: links.LinkTypeReferencesRecord,
+		IncidentID: incident.ID, FieldKey: "fixture.targets", LinkType: vocabulary.LinkTypeReferencesRecord,
 		ExpectedTargetType: "party", AddRecordIDs: []uuid.UUID{host},
 	}); err == nil {
 		t.Fatal("wrong collection endpoint type admitted")
 	}
-	for _, provenance := range []links.LinkProvenance{links.LinkProvenanceImport, links.LinkProvenanceSystem, links.LinkProvenanceRollback} {
+	for _, provenance := range []vocabulary.LinkProvenance{vocabulary.LinkProvenanceImport, vocabulary.LinkProvenanceSystem, vocabulary.LinkProvenanceRollback} {
 		if _, err := store.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{
 			IncidentID: incident.ID, SrcRecordID: src, DstRecordID: host,
-			LinkType: links.LinkTypeReferencesRecord, Provenance: provenance,
+			LinkType: vocabulary.LinkTypeReferencesRecord, Provenance: provenance,
 			OwnerUserID: actor.ID, Now: time.Now().UTC(),
 		}); err == nil {
 			t.Fatalf("ordinary write admitted retained provenance %s", provenance)
@@ -328,7 +340,7 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 	failingTx := linksReadFailureTx{Tx: tx, err: failure}
 	if _, err := store.UpsertLinkCommandTx(ctx, failingTx, links.UpsertLinkCommand{
 		IncidentID: incident.ID, SrcRecordID: src, DstRecordID: host,
-		LinkType: links.LinkTypeReferencesRecord, Provenance: links.LinkProvenanceManual,
+		LinkType: vocabulary.LinkTypeReferencesRecord, Provenance: vocabulary.LinkProvenanceManual,
 		OwnerUserID: actor.ID, Now: time.Now().UTC(),
 	}); !errors.Is(err, failure) {
 		t.Fatalf("ordinary read failure lost: %v", err)
@@ -374,29 +386,29 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	store := links.NewStore(hostidentity.NewSourceFacts())
+	store := newStore(t)
 	fieldA := "fixture.links.field_a"
 	fieldB := "fixture.links.field_b"
-	fieldAResult, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+	fieldAResult, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
-		FieldKey: fieldA, LinkType: links.LinkType(links.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
+		FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		AddRecordIDs: []uuid.UUID{dst}, Now: now,
 	})
 	if err != nil || len(fieldAResult.Mutations()) != 1 {
 		t.Fatalf("insert field A link: result=%#v err=%v", fieldAResult, err)
 	}
 	linkAID := mutationTargetUUID(t, fieldAResult.Mutations()[0])
-	replayedA, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+	replayedA, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
-		FieldKey: fieldA, LinkType: links.LinkType(links.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
+		FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		AddRecordIDs: []uuid.UUID{dst}, Now: now.Add(time.Second),
 	})
 	if err != nil || len(replayedA.Mutations()) != 0 {
 		t.Fatalf("same-field replay = (%#v, %v), want no mutation for %s", replayedA, err, linkAID)
 	}
-	fieldBResult, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+	fieldBResult, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
-		FieldKey: fieldB, LinkType: links.LinkType(links.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
+		FieldKey: fieldB, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		AddRecordIDs: []uuid.UUID{dst}, Now: now,
 	})
 	if err != nil || len(fieldBResult.Mutations()) != 1 || mutationTargetUUID(t, fieldBResult.Mutations()[0]) == linkAID {
@@ -404,7 +416,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 	unfielded, err := store.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{
 		IncidentID: incident.ID, SrcRecordID: src, DstRecordID: dst,
-		LinkType: links.LinkType(links.LinkTypeReferencesRecord), Provenance: links.LinkProvenance(links.LinkProvenanceManual),
+		LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), Provenance: vocabulary.LinkProvenance(vocabulary.LinkProvenanceManual),
 		OwnerUserID: actor.ID, Now: now,
 	})
 	unfieldedMutation, unfieldedChanged := unfielded.Mutation()
@@ -413,7 +425,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 	replayedUnfielded, err := store.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{
 		IncidentID: incident.ID, SrcRecordID: src, DstRecordID: dst,
-		LinkType: links.LinkType(links.LinkTypeReferencesRecord), Provenance: links.LinkProvenance(links.LinkProvenanceManual),
+		LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), Provenance: vocabulary.LinkProvenance(vocabulary.LinkProvenanceManual),
 		OwnerUserID: actor.ID, Now: now.Add(time.Second),
 	})
 	_, replayedUnfieldedChanged := replayedUnfielded.Mutation()
@@ -428,7 +440,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 
 	metadataCreate, err := store.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{
 		IncidentID: incident.ID, SrcRecordID: src, DstRecordID: host,
-		LinkType: links.LinkType(links.LinkTypeObservedOnHost), Provenance: links.LinkProvenance(links.LinkProvenanceManual),
+		LinkType: vocabulary.LinkType(vocabulary.LinkTypeObservedOnHost), Provenance: vocabulary.LinkProvenance(vocabulary.LinkProvenanceManual),
 		OwnerUserID: actor.ID, Now: now,
 	})
 	metadataCreateMutation, metadataCreated := metadataCreate.Mutation()
@@ -439,7 +451,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	autoConfidence := 100
 	metadataPatch, err := store.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{
 		IncidentID: incident.ID, SrcRecordID: src, DstRecordID: host,
-		LinkType: links.LinkType(links.LinkTypeObservedOnHost), Provenance: links.LinkProvenance(links.LinkProvenanceAutoMatch),
+		LinkType: vocabulary.LinkType(vocabulary.LinkTypeObservedOnHost), Provenance: vocabulary.LinkProvenance(vocabulary.LinkProvenanceAutoMatch),
 		Confidence: &autoConfidence, OwnerUserID: actor.ID, Now: now.Add(time.Second),
 	})
 	metadataPatchMutation, metadataPatched := metadataPatch.Mutation()
@@ -450,13 +462,13 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	metadataPatchAfter := mutationMap(t, metadataPatchMutation.AfterValue())
 	requireCanonicalRecordLinkMutationValue(t, metadataPatchBefore)
 	requireCanonicalRecordLinkMutationValue(t, metadataPatchAfter)
-	if metadataPatchBefore["provenance"] != links.LinkProvenanceManual.String() || metadataPatchAfter["provenance"] != links.LinkProvenanceAutoMatch.String() || metadataPatchAfter["confidence"] != 100 {
+	if metadataPatchBefore["provenance"] != vocabulary.LinkProvenanceManual.String() || metadataPatchAfter["provenance"] != vocabulary.LinkProvenanceAutoMatch.String() || metadataPatchAfter["confidence"] != 100 {
 		t.Fatalf("unexpected metadata patch mutation: %#v", metadataPatchMutation)
 	}
 	metadataPatchAfter["provenance"] = "caller_corruption"
 	tombstoned, found, err := store.TombstoneActiveLinkCommandTx(ctx, tx, links.TombstoneActiveLinkCommand{
 		IncidentID: incident.ID, SrcRecordID: src, DstRecordID: host,
-		LinkType: links.LinkType(links.LinkTypeObservedOnHost), ActorUserID: actor.ID, Now: now.Add(2 * time.Second),
+		LinkType: vocabulary.LinkType(vocabulary.LinkTypeObservedOnHost), ActorUserID: actor.ID, Now: now.Add(2 * time.Second),
 	})
 	tombstoneMutation, tombstoneChanged := tombstoned.Mutation()
 	if err != nil || !found || !tombstoneChanged || tombstoneMutation.OperationKind() != "delete" {
@@ -466,12 +478,12 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	tombstoneAfter := mutationMap(t, tombstoneMutation.AfterValue())
 	requireCanonicalRecordLinkMutationValue(t, tombstoneBefore)
 	requireCanonicalRecordLinkMutationValue(t, tombstoneAfter)
-	if tombstoneBefore["provenance"] != links.LinkProvenanceAutoMatch.String() || tombstoneAfter["deleted_by_user_id"] != actor.ID.String() {
+	if tombstoneBefore["provenance"] != vocabulary.LinkProvenanceAutoMatch.String() || tombstoneAfter["deleted_by_user_id"] != actor.ID.String() {
 		t.Fatalf("tombstone did not preserve canonical before/after state: %#v", tombstoneMutation)
 	}
 	absent, found, err := store.TombstoneActiveLinkCommandTx(ctx, tx, links.TombstoneActiveLinkCommand{
 		IncidentID: incident.ID, SrcRecordID: src, DstRecordID: host,
-		LinkType: links.LinkType(links.LinkTypeObservedOnHost), ActorUserID: actor.ID, Now: now.Add(3 * time.Second),
+		LinkType: vocabulary.LinkType(vocabulary.LinkTypeObservedOnHost), ActorUserID: actor.ID, Now: now.Add(3 * time.Second),
 	})
 	_, absentChanged := absent.Mutation()
 	if err != nil || found || absentChanged {
@@ -479,9 +491,9 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 
 	collectionField := "fixture.links.collection"
-	collectionCreate, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+	collectionCreate, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
-		FieldKey: collectionField, LinkType: links.LinkType(links.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
+		FieldKey: collectionField, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		AddRecordIDs: []uuid.UUID{dst}, Now: now.Add(4 * time.Second),
 	})
 	collectionCreateMutations := collectionCreate.Mutations()
@@ -490,9 +502,9 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 	requireCanonicalRecordLinkMutationValue(t, mutationMap(t, collectionCreateMutations[0].AfterValue()))
 	mutationMap(t, collectionCreateMutations[0].AfterValue())["field_key"] = "caller_corruption"
-	collectionDelete, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+	collectionDelete, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
-		FieldKey: collectionField, LinkType: links.LinkType(links.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
+		FieldKey: collectionField, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		RemoveRecordIDs: []uuid.UUID{dst}, Now: now.Add(5 * time.Second),
 	})
 	collectionDeleteMutations := collectionDelete.Mutations()
@@ -502,7 +514,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	requireCanonicalRecordLinkMutationValue(t, mutationMap(t, collectionDeleteMutations[0].BeforeValue()))
 	requireCanonicalRecordLinkMutationValue(t, mutationMap(t, collectionDeleteMutations[0].AfterValue()))
 
-	tagCreate, err := store.ApplyTagCollectionWithMutationValuesTx(ctx, tx, links.TagCollectionCommand{
+	tagCreate, err := store.ApplyTagCollectionTx(ctx, tx, links.TagCollectionCommand{
 		IncidentID: incident.ID, RecordID: src, ActorUserID: actor.ID, FieldKey: "timeline.tags",
 		AddTags: []links.TagCollectionAdd{{RawText: "Café", NormalizedText: "café"}}, Now: now.Add(6 * time.Second),
 	})
@@ -521,7 +533,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 		t.Fatalf("parse tag mutation target: %v", err)
 	}
 	createdTag["tag_name"] = "caller_corruption"
-	tagDelete, err := store.ApplyTagCollectionWithMutationValuesTx(ctx, tx, links.TagCollectionCommand{
+	tagDelete, err := store.ApplyTagCollectionTx(ctx, tx, links.TagCollectionCommand{
 		IncidentID: incident.ID, RecordID: src, ActorUserID: actor.ID, FieldKey: "timeline.tags",
 		RemoveTags: []links.RecordTagRef{{RecordID: src, RecordTagID: tagID}}, Now: now.Add(7 * time.Second),
 	})
@@ -577,21 +589,21 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 		t.Fatalf("record-scoped facts = %#v, want three active outbound links and non-nil empty tags", recordFacts)
 	}
 	for _, fact := range recordFacts.RecordLinks {
-		if fact.LinkType != links.LinkTypeReferencesRecord || fact.Provenance != links.LinkProvenanceManual {
+		if fact.LinkType != vocabulary.LinkTypeReferencesRecord || fact.Provenance != vocabulary.LinkProvenanceManual {
 			t.Fatalf("record fact lost typed link vocabulary: %#v", fact)
 		}
 	}
-	fieldADelete, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+	fieldADelete, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
-		FieldKey: fieldA, LinkType: links.LinkType(links.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
+		FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		RemoveRecordIDs: []uuid.UUID{dst}, Now: now.Add(2 * time.Second),
 	})
 	if err != nil || len(fieldADelete.Mutations()) != 1 || mutationTargetUUID(t, fieldADelete.Mutations()[0]) != linkAID {
 		t.Fatalf("tombstone exact field A binding: result=%#v err=%v", fieldADelete, err)
 	}
-	if _, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+	if _, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
-		FieldKey: "fixture.links.foreign", LinkType: links.LinkType(links.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
+		FieldKey: "fixture.links.foreign", LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		RemoveRecordIDs: []uuid.UUID{dst}, Now: now.Add(3 * time.Second),
 	}); err == nil {
 		t.Fatal("foreign field removal unexpectedly succeeded")
@@ -617,9 +629,9 @@ SELECT
 		// tombstoned link's active identity. Restoring the first link while
 		// the second is active breaks that identity, so the order of the two
 		// inverses in one request decides the outcome, as if one at a time.
-		readd, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+		readd, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 			IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
-			FieldKey: fieldA, LinkType: links.LinkType(links.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
+			FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 			AddRecordIDs: []uuid.UUID{dst}, Now: now.Add(8 * time.Second),
 		})
 		if err != nil || len(readd.Mutations()) != 1 || mutationTargetUUID(t, readd.Mutations()[0]) == linkAID {

@@ -2,6 +2,7 @@ package partyassignment
 
 import "strings"
 
+// Fields returns the six party assignment collection fields.
 func Fields() []string {
 	return []string{
 		"host.subject_party_ids", "host.responsible_party_ids", "host.observer_party_ids",
@@ -16,6 +17,8 @@ func IsField(field string) bool {
 	return ok
 }
 
+// Field splits an assignment field into its entity family and assignment kind.
+// It reports false for any other field.
 func Field(field string) (string, string, bool) {
 	family, member, ok := strings.Cut(field, ".")
 	if !ok || (family != "host" && family != "identity") {

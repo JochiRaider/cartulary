@@ -9,6 +9,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 )
 
@@ -21,7 +22,7 @@ type mentionLinkAdapter struct {
 }
 
 func (a mentionLinkAdapter) UpsertMentionLinkTx(ctx context.Context, tx pgx.Tx, command mentions.LinkCommand) (mentions.LinkCommandResult, error) {
-	linkType, err := links.ParseLinkType(string(command.LinkType))
+	linkType, err := vocabulary.ParseLinkType(string(command.LinkType))
 	if err != nil {
 		return mentions.LinkCommandResult{}, err
 	}
@@ -30,7 +31,7 @@ func (a mentionLinkAdapter) UpsertMentionLinkTx(ctx context.Context, tx pgx.Tx, 
 		SrcRecordID: command.SrcRecordID,
 		DstRecordID: command.DstRecordID,
 		LinkType:    linkType,
-		Provenance:  links.LinkProvenanceManual,
+		Provenance:  vocabulary.LinkProvenanceManual,
 		OwnerUserID: command.ActorUserID,
 		Now:         command.Now,
 	})
@@ -41,7 +42,7 @@ func (a mentionLinkAdapter) UpsertMentionLinkTx(ctx context.Context, tx pgx.Tx, 
 }
 
 func (a mentionLinkAdapter) TombstoneActiveMentionLinkTx(ctx context.Context, tx pgx.Tx, command mentions.LinkCommand) (mentions.LinkCommandResult, bool, error) {
-	linkType, err := links.ParseLinkType(string(command.LinkType))
+	linkType, err := vocabulary.ParseLinkType(string(command.LinkType))
 	if err != nil {
 		return mentions.LinkCommandResult{}, false, err
 	}
@@ -102,11 +103,11 @@ func (a linkAdapter) InsertSupersedesCommandTx(ctx context.Context, tx pgx.Tx, c
 }
 
 func (a linkAdapter) UpsertLinkCommandTx(ctx context.Context, tx pgx.Tx, command timeline.UpsertLinkCommand) (timeline.RecordLinkCommandResult, error) {
-	linkType, err := links.ParseLinkType(command.LinkType)
+	linkType, err := vocabulary.ParseLinkType(command.LinkType)
 	if err != nil {
 		return timeline.RecordLinkCommandResult{}, err
 	}
-	provenance, err := links.ParseLinkProvenance(command.Provenance)
+	provenance, err := vocabulary.ParseLinkProvenance(command.Provenance)
 	if err != nil {
 		return timeline.RecordLinkCommandResult{}, err
 	}
@@ -131,7 +132,7 @@ func (a linkAdapter) HasActiveIncomingSupersedesLinkForUpdateTx(ctx context.Cont
 }
 
 func (a linkAdapter) ValidateRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, command timeline.RecordRefCollectionValidation) error {
-	linkType, err := links.ParseLinkType(command.LinkType)
+	linkType, err := vocabulary.ParseLinkType(command.LinkType)
 	if err != nil {
 		return err
 	}
@@ -141,12 +142,12 @@ func (a linkAdapter) ValidateRecordRefCollectionTx(ctx context.Context, tx pgx.T
 	})
 }
 
-func (a linkAdapter) ApplyRecordRefCollectionWithMutationValuesTx(ctx context.Context, tx pgx.Tx, command timeline.RecordRefCollectionCommand) (timeline.CollectionMutationResult, error) {
-	linkType, err := links.ParseLinkType(command.LinkType)
+func (a linkAdapter) ApplyRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, command timeline.RecordRefCollectionCommand) (timeline.CollectionMutationResult, error) {
+	linkType, err := vocabulary.ParseLinkType(command.LinkType)
 	if err != nil {
 		return timeline.CollectionMutationResult{}, err
 	}
-	result, err := a.store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+	result, err := a.store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
 		IncidentID:         command.IncidentID,
 		SourceRecordID:     command.SourceRecordID,
 		ActorUserID:        command.ActorUserID,
@@ -183,7 +184,7 @@ func timelineLinkResult(result links.RecordLinkCommandResult) timeline.RecordLin
 	return converted
 }
 
-func (a linkAdapter) ApplyTagCollectionWithMutationValuesTx(ctx context.Context, tx pgx.Tx, command timeline.TagCollectionCommand) (timeline.CollectionMutationResult, error) {
+func (a linkAdapter) ApplyTagCollectionTx(ctx context.Context, tx pgx.Tx, command timeline.TagCollectionCommand) (timeline.CollectionMutationResult, error) {
 	adds := make([]links.TagCollectionAdd, 0, len(command.AddTags))
 	for _, add := range command.AddTags {
 		adds = append(adds, links.TagCollectionAdd(add))
@@ -192,7 +193,7 @@ func (a linkAdapter) ApplyTagCollectionWithMutationValuesTx(ctx context.Context,
 	for _, remove := range command.RemoveTags {
 		removes = append(removes, links.RecordTagRef(remove))
 	}
-	result, err := a.store.ApplyTagCollectionWithMutationValuesTx(ctx, tx, links.TagCollectionCommand{
+	result, err := a.store.ApplyTagCollectionTx(ctx, tx, links.TagCollectionCommand{
 		IncidentID:  command.IncidentID,
 		RecordID:    command.RecordID,
 		ActorUserID: command.ActorUserID,

@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 )
@@ -75,8 +76,8 @@ func (a evidenceAnchors) AttachAnchorTx(ctx context.Context, tx pgx.Tx, attachme
 		IncidentID:  attachment.IncidentID,
 		SrcRecordID: attachment.AnchorRecordID,
 		DstRecordID: attachment.EvidenceRecordID,
-		LinkType:    links.LinkTypeAttachedEvidence,
-		Provenance:  links.LinkProvenanceManual,
+		LinkType:    vocabulary.LinkTypeAttachedEvidence,
+		Provenance:  vocabulary.LinkProvenanceManual,
 		OwnerUserID: attachment.ActorUserID,
 		Now:         attachment.Now,
 	})

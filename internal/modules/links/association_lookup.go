@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
 // AssociationLookup is a bounded keyset read of explicit-route (null-field)
@@ -14,7 +16,7 @@ import (
 type AssociationLookup struct {
 	IncidentID uuid.UUID
 	RecordID   uuid.UUID
-	LinkType   LinkType
+	LinkType   vocabulary.LinkType
 	Incoming   bool
 	Outgoing   bool
 	Limit      int
@@ -22,6 +24,8 @@ type AssociationLookup struct {
 	BeforeID   uuid.UUID
 }
 
+// AssociationLink is one active null-field link. ListAssociationsTx sets
+// CounterpartID to the endpoint other than the addressed record.
 type AssociationLink struct {
 	ID            uuid.UUID
 	SourceID      uuid.UUID
@@ -30,8 +34,11 @@ type AssociationLink struct {
 	CreatedAt     time.Time
 }
 
+// ListAssociationsTx returns one keyset window of the active null-field links
+// of one type at the addressed record, newest first. It refuses a limit outside
+// 1 to 501, a lookup with no direction and the invalid link type.
 func (s *Store) ListAssociationsTx(ctx context.Context, tx pgx.Tx, q AssociationLookup) ([]AssociationLink, error) {
-	if q.Limit < 1 || q.Limit > 501 || (!q.Incoming && !q.Outgoing) || q.LinkType == LinkTypeInvalid {
+	if q.Limit < 1 || q.Limit > 501 || (!q.Incoming && !q.Outgoing) || q.LinkType == vocabulary.LinkTypeInvalid {
 		return nil, fmt.Errorf("links: invalid association window")
 	}
 	// UNION ALL allows each direction to use its own bounded lookup index.
@@ -61,15 +68,17 @@ ORDER BY l.created_at DESC,l.record_link_id DESC LIMIT $8`, q.IncidentID, q.Reco
 	return result, rows.Err()
 }
 
-func (s *Store) LoadAssociationTx(ctx context.Context, tx pgx.Tx, incidentID, linkID uuid.UUID) (AssociationLink, LinkType, error) {
+// LoadAssociationTx loads one active null-field link of the incident and its
+// type. It returns pgx.ErrNoRows when there is none.
+func (s *Store) LoadAssociationTx(ctx context.Context, tx pgx.Tx, incidentID, linkID uuid.UUID) (AssociationLink, vocabulary.LinkType, error) {
 	var link AssociationLink
 	var kind string
 	err := tx.QueryRow(ctx, `SELECT record_link_id,src_record_id,dst_record_id,created_at,link_type FROM record_links
 WHERE incident_id=$1 AND record_link_id=$2 AND field_key IS NULL AND deleted_at IS NULL`, incidentID, linkID).Scan(&link.ID, &link.SourceID, &link.TargetID, &link.CreatedAt, &kind)
 	if err != nil {
-		return AssociationLink{}, LinkTypeInvalid, err
+		return AssociationLink{}, vocabulary.LinkTypeInvalid, err
 	}
-	linkType, err := ParseLinkType(kind)
+	linkType, err := vocabulary.ParseLinkType(kind)
 	return link, linkType, err
 }
 

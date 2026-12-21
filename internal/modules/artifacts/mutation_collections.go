@@ -11,6 +11,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
@@ -114,21 +115,21 @@ func (f *MutationFacade) applyCollectionTx(ctx context.Context, tx pgx.Tx, incid
 		if err != nil {
 			return false, nil, err
 		}
-		result, err := f.linkStore.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, command)
+		result, err := f.linkStore.ApplyRecordRefCollectionTx(ctx, tx, command)
 		return len(result.Mutations()) > 0, result.Mutations(), err
 	case policy.allowsPartyRefs():
 		command, err := artifactPartyRefCommand(incidentID, recordID, actorID, policy, payload, now)
 		if err != nil {
 			return false, nil, err
 		}
-		result, err := f.linkStore.ApplyPartyRefCollectionWithMutationValuesTx(ctx, tx, command)
+		result, err := f.linkStore.ApplyPartyRefCollectionTx(ctx, tx, command)
 		return len(result.Mutations()) > 0, result.Mutations(), err
 	case policy.allowsTags():
 		command, err := artifactTagCommand(incidentID, recordID, actorID, policy, payload, now)
 		if err != nil {
 			return false, nil, err
 		}
-		result, err := f.linkStore.ApplyTagCollectionWithMutationValuesTx(ctx, tx, command)
+		result, err := f.linkStore.ApplyTagCollectionTx(ctx, tx, command)
 		return len(result.Mutations()) > 0, result.Mutations(), err
 	default:
 		return false, nil, collectionValidationError(fieldKey)
@@ -155,7 +156,7 @@ func artifactRecordRefValidation(incidentID uuid.UUID, policy collectionPolicy, 
 	if err != nil {
 		return links.RecordRefCollectionValidation{}, err
 	}
-	linkType, err := links.ParseLinkType(policy.LinkType)
+	linkType, err := vocabulary.ParseLinkType(policy.LinkType)
 	if err != nil {
 		return links.RecordRefCollectionValidation{}, err
 	}
@@ -167,7 +168,7 @@ func artifactRecordRefCommand(incidentID uuid.UUID, recordID uuid.UUID, actorID 
 	if err != nil {
 		return links.RecordRefCollectionCommand{}, err
 	}
-	linkType, err := links.ParseLinkType(policy.LinkType)
+	linkType, err := vocabulary.ParseLinkType(policy.LinkType)
 	if err != nil {
 		return links.RecordRefCollectionCommand{}, err
 	}
@@ -205,7 +206,7 @@ func artifactPartyRefValidation(incidentID uuid.UUID, policy collectionPolicy, p
 	if err != nil {
 		return links.PartyRefCollectionValidation{}, err
 	}
-	linkType, err := links.ParseLinkType(policy.LinkType)
+	linkType, err := vocabulary.ParseLinkType(policy.LinkType)
 	if err != nil {
 		return links.PartyRefCollectionValidation{}, err
 	}
@@ -217,7 +218,7 @@ func artifactPartyRefCommand(incidentID uuid.UUID, recordID uuid.UUID, actorID u
 	if err != nil {
 		return links.PartyRefCollectionCommand{}, err
 	}
-	linkType, err := links.ParseLinkType(policy.LinkType)
+	linkType, err := vocabulary.ParseLinkType(policy.LinkType)
 	if err != nil {
 		return links.PartyRefCollectionCommand{}, err
 	}

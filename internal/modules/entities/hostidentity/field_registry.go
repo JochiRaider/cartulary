@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
+	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -32,6 +33,7 @@ type identityFieldPatchApplier func(*IdentityRecord, *string) (bool, error)
 type collectionFieldPatchApplier func(
 	context.Context,
 	pgx.Tx,
+	*links.Store,
 	uuid.UUID,
 	uuid.UUID,
 	[]CollectionAction,
@@ -230,6 +232,7 @@ func (registry entityFieldRegistry) buildIdentityRow(record IdentityRecord) map[
 func (registry entityFieldRegistry) applyHostPatch(
 	ctx context.Context,
 	tx pgx.Tx,
+	partyLinks *links.Store,
 	incidentID uuid.UUID,
 	recordID uuid.UUID,
 	actorID uuid.UUID,
@@ -252,7 +255,7 @@ func (registry entityFieldRegistry) applyHostPatch(
 		if change.CollectionActions == nil || change.Value != nil {
 			return false, nil, ErrNoEffectivePatchChange
 		}
-		mutations, err := descriptor.patchCollection(ctx, tx, incidentID, recordID, change.CollectionActions, actorID, now)
+		mutations, err := descriptor.patchCollection(ctx, tx, partyLinks, incidentID, recordID, change.CollectionActions, actorID, now)
 		return len(mutations) > 0, mutations, err
 	default:
 		return false, nil, ErrNoEffectivePatchChange
@@ -262,6 +265,7 @@ func (registry entityFieldRegistry) applyHostPatch(
 func (registry entityFieldRegistry) applyIdentityPatch(
 	ctx context.Context,
 	tx pgx.Tx,
+	partyLinks *links.Store,
 	incidentID uuid.UUID,
 	recordID uuid.UUID,
 	actorID uuid.UUID,
@@ -284,7 +288,7 @@ func (registry entityFieldRegistry) applyIdentityPatch(
 		if change.CollectionActions == nil || change.Value != nil {
 			return false, nil, ErrNoEffectivePatchChange
 		}
-		mutations, err := descriptor.patchCollection(ctx, tx, incidentID, recordID, change.CollectionActions, actorID, now)
+		mutations, err := descriptor.patchCollection(ctx, tx, partyLinks, incidentID, recordID, change.CollectionActions, actorID, now)
 		return len(mutations) > 0, mutations, err
 	default:
 		return false, nil, ErrNoEffectivePatchChange
@@ -293,7 +297,7 @@ func (registry entityFieldRegistry) applyIdentityPatch(
 
 func entityFieldDescriptors() []entityFieldDescriptor {
 	aliasPatch := func(entityType string) collectionFieldPatchApplier {
-		return func(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID, actions []CollectionAction, actorID uuid.UUID, now time.Time) ([]collectionMutation, error) {
+		return func(ctx context.Context, tx pgx.Tx, _ *links.Store, incidentID uuid.UUID, recordID uuid.UUID, actions []CollectionAction, actorID uuid.UUID, now time.Time) ([]collectionMutation, error) {
 			applied, err := applyEntityAliasActionsTx(ctx, tx, incidentID, recordID, entityType, actions, actorID, now)
 			if err != nil {
 				return nil, err
@@ -306,8 +310,8 @@ func entityFieldDescriptors() []entityFieldDescriptor {
 		}
 	}
 	partyAssignmentPatch := func(field string) collectionFieldPatchApplier {
-		return func(ctx context.Context, tx pgx.Tx, incidentID, recordID uuid.UUID, actions []CollectionAction, actorID uuid.UUID, now time.Time) ([]collectionMutation, error) {
-			return applyPartyAssignmentActionsTx(ctx, tx, incidentID, recordID, field, actions, actorID, now)
+		return func(ctx context.Context, tx pgx.Tx, partyLinks *links.Store, incidentID, recordID uuid.UUID, actions []CollectionAction, actorID uuid.UUID, now time.Time) ([]collectionMutation, error) {
+			return applyPartyAssignmentActionsTx(ctx, tx, partyLinks, incidentID, recordID, field, actions, actorID, now)
 		}
 	}
 	return []entityFieldDescriptor{

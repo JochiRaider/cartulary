@@ -199,121 +199,6 @@
           "internal/testutil/pgtest/**"
         ],
         "production_only": true
-      },
-      {
-        "id": "links-retired-production-declarations",
-        "symbols": [
-          "ActiveFactReader",
-          "ApplyPartyRefCollectionTx",
-          "ApplyRecordRefCollectionTx",
-          "ApplyTagCollectionTx",
-          "AssessmentFactReader",
-          "AssessmentSupportFacts",
-          "AutoMatchExpectation",
-          "CollectionChangeFacts",
-          "ErrFieldReferenceNotFound",
-          "ErrInvalidRecordLink",
-          "ErrInvalidTag",
-          "ErrRecordLinkNotFound",
-          "ErrTagNotFound",
-          "GetActiveFieldReferenceTx",
-          "GetActiveLinkTx",
-          "InsertLinkedNoteReferenceTx",
-          "LinkExpectation",
-          "LoadRecordLinkValueTx",
-          "LoadRecordTagValueTx",
-          "LoadCollectionChangesTx",
-          "ManualLinkExpectation",
-          "NewTagStore",
-          "RecordFactReader",
-          "RecordLink",
-          "RecordLinkMutation",
-          "RecordTagMutation",
-          "MergeMutation",
-          "SupersedesLink",
-          "SyncFieldReferenceCommandTx",
-          "TagStore",
-          "Tags",
-          "TombstoneActiveLinkTx",
-          "TombstoneFieldReferenceRecordTx",
-          "TombstoneFieldReferenceTx",
-          "TombstoneLinkTx",
-          "TombstoneTagRecordTx",
-          "TombstoneTagTx",
-          "UpsertFieldReferenceRecordTx",
-          "UpsertFieldReferenceTx",
-          "UpsertTagRecordTx",
-          "UpsertTagTx",
-          "ListRecordReferencesTx",
-          "NewCoordinatorStore",
-          "RecordReferenceLinkTypes",
-          "RecordReferenceWindow"
-        ],
-        "scan_paths": [
-          "internal/modules/links/*.go"
-        ],
-        "allowed_paths": [],
-        "production_only": false
-      },
-      {
-        "id": "links-iteration3-retired-conflict-declarations",
-        "symbols": [
-          "LoadCollectionFieldsChangedTx",
-          "LoadTimelineCollectionFieldsChangedTx",
-          "RecordRevisionWindowEntry"
-        ],
-        "scan_paths": [
-          "internal/app/**",
-          "internal/modules/entities/**",
-          "internal/modules/timeline/**"
-        ],
-        "allowed_paths": [],
-        "production_only": false
-      },
-      {
-        "id": "links-iteration3-retired-codec-declarations",
-        "symbols": [
-          "DecodeMutationValue",
-          "DecodeRecordLinkRestorePlan",
-          "DecodeRecordTagRestorePlan",
-          "LoadRecordLinkMutationValueTx",
-          "LoadRecordTagMutationValueTx",
-          "RecordLinkRestorePlan",
-          "RecordTagRestorePlan",
-          "UUIDFromMap"
-        ],
-        "scan_paths": [
-          "internal/modules/links/internal/valuecodec/**"
-        ],
-        "allowed_paths": [],
-        "production_only": false
-      },
-      {
-        "id": "links-iteration3-retired-provider-wrappers",
-        "symbols": [
-          "ParseRecordTagIdentity",
-          "RecordTagIdentity",
-          "ValidateRecordLinkValue"
-        ],
-        "scan_paths": [
-          "internal/modules/links/internal/revisionprovider/**"
-        ],
-        "allowed_paths": [],
-        "production_only": false
-      },
-      {
-        "id": "links-iteration3-retired-source-state-helpers",
-        "symbols": [
-          "ExportIncidentBundleFiles",
-          "ImportIncidentBundleFilesTx",
-          "linksIncidentBundleDescriptor",
-          "validateTagCatalog"
-        ],
-        "scan_paths": [
-          "internal/modules/links/**"
-        ],
-        "allowed_paths": [],
-        "production_only": false
       }
     ],
     "exact_calls": [
@@ -920,18 +805,6 @@
       ],
       "scan_paths": [
         "internal/modules/links/internal/valuecodec/**"
-      ],
-      "allowed_paths": [],
-      "production_only": false
-    },
-    {
-      "id": "links-retired-incidentbundle-package-import",
-      "match_kind": "exact",
-      "imports": [
-        "github.com/JochiRaider/cartulary/internal/modules/links/internal/incidentbundle"
-      ],
-      "scan_paths": [
-        "internal/**"
       ],
       "allowed_paths": [],
       "production_only": false
@@ -3151,47 +3024,10 @@
   ],
   "forbidden_go_calls": [
     {
-      "id": "links-iteration3-retired-conflict-calls",
+      "id": "links-no-open-vocabulary-construction",
       "symbols": [
-        ".LoadCollectionChangesTx(",
-        ".LoadCollectionFieldsChangedTx(",
-        ".LoadTimelineCollectionFieldsChangedTx("
-      ],
-      "allowed_paths": []
-    },
-    {
-      "id": "links-iteration3-no-open-vocabulary-construction",
-      "symbols": [
-        "links.LinkProvenance(",
-        "links.LinkType("
-      ],
-      "allowed_paths": []
-    },
-    {
-      "id": "links-retired-string-mutators",
-      "symbols": [
-        ".ApplyPartyRefCollectionTx(",
-        ".ApplyRecordRefCollectionTx(",
-        ".ApplyTagCollectionTx(",
-        ".GetActiveFieldReferenceTx(",
-        ".GetActiveLinkTx(",
-        ".InsertLinkedNoteReferenceTx(",
-        ".LoadRecordLinkValueTx(",
-        ".LoadRecordTagValueTx(",
-        ".SyncFieldReferenceCommandTx(",
-        ".Tags(",
-        ".TombstoneFieldReferenceRecordTx(",
-        ".TombstoneFieldReferenceTx(",
-        ".TombstoneLinkTx(",
-        ".TombstoneTagRecordTx(",
-        ".TombstoneTagTx(",
-        ".UpsertLinkTx(",
-        ".UpsertFieldReferenceRecordTx(",
-        ".UpsertFieldReferenceTx(",
-        ".UpsertTagRecordTx(",
-        ".UpsertTagTx(",
-        ".SyncFieldReferenceTx(",
-        ".InsertSupersedesTx("
+        "vocabulary.LinkProvenance(",
+        "vocabulary.LinkType("
       ],
       "allowed_paths": []
     },

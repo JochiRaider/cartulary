@@ -11,6 +11,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/mutationvalue"
 )
 
+// RepointMergedLinksCommand moves the links of a merged loser record to its
+// survivor.
 type RepointMergedLinksCommand struct {
 	IncidentID       uuid.UUID
 	SurvivorRecordID uuid.UUID
@@ -19,6 +21,8 @@ type RepointMergedLinksCommand struct {
 	Now              time.Time
 }
 
+// RepointMergedLinksResult reports a link repoint: how many links moved, how
+// many duplicated a survivor link, and the history entries.
 type RepointMergedLinksResult struct {
 	mutations                 []Mutation
 	RepointedCount            int
@@ -26,14 +30,19 @@ type RepointMergedLinksResult struct {
 	linkTypesBySourceRecordID map[uuid.UUID][]string
 }
 
+// Mutations returns a copy of the history entries.
 func (result RepointMergedLinksResult) Mutations() []Mutation {
 	return mutationvalue.Copy(result.mutations)
 }
 
+// LinkTypesBySourceRecordID returns, for each source record whose links the
+// repoint changed, the types of those links, for projection invalidation.
 func (result RepointMergedLinksResult) LinkTypesBySourceRecordID() map[uuid.UUID][]string {
 	return cloneLinkTypeInvalidations(result.linkTypesBySourceRecordID)
 }
 
+// RepointMergedTagsCommand moves the tags of a merged loser record to its
+// survivor.
 type RepointMergedTagsCommand struct {
 	IncidentID       uuid.UUID
 	SurvivorRecordID uuid.UUID
@@ -42,16 +51,21 @@ type RepointMergedTagsCommand struct {
 	Now              time.Time
 }
 
+// RepointMergedTagsResult reports a tag repoint: how many tags moved, how many
+// duplicated a survivor tag, and the history entries.
 type RepointMergedTagsResult struct {
 	mutations      []Mutation
 	RepointedCount int
 	DedupedCount   int
 }
 
+// Mutations returns a copy of the history entries.
 func (result RepointMergedTagsResult) Mutations() []Mutation {
 	return mutationvalue.Copy(result.mutations)
 }
 
+// RepointMergedLinksTx repoints the loser's links to the survivor in the
+// caller's transaction.
 func (Coordinator) RepointMergedLinksTx(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -75,6 +89,8 @@ func (Coordinator) RepointMergedLinksTx(
 	}, nil
 }
 
+// RepointMergedTagsTx repoints the loser's tags to the survivor in the
+// caller's transaction.
 func (Coordinator) RepointMergedTagsTx(
 	ctx context.Context,
 	tx pgx.Tx,

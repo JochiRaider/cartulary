@@ -29,7 +29,7 @@ type ImportRecordEnvelopeCapability interface {
 }
 
 type ImportLinkCapability interface {
-	SyncFieldReferenceWithMutationValuesTx(context.Context, pgx.Tx, links.SyncFieldReferenceCommand) (links.CollectionMutationResult, error)
+	SyncFieldReferenceTx(context.Context, pgx.Tx, links.SyncFieldReferenceCommand) (links.CollectionMutationResult, error)
 }
 
 type ImportRevisionCapability interface {

@@ -231,7 +231,7 @@ func (s *store) applyAttachedEvidenceActionsTx(ctx context.Context, tx pgx.Tx, a
 		if err != nil {
 			return nil, err
 		}
-		result, err := s.linkStore.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, single)
+		result, err := s.linkStore.ApplyRecordRefCollectionTx(ctx, tx, single)
 		if err != nil {
 			return nil, err
 		}
@@ -307,7 +307,7 @@ func (s *store) applyTimelineTagActionsTx(ctx context.Context, tx pgx.Tx, actorU
 		if err != nil {
 			return nil, err
 		}
-		result, err := s.linkStore.ApplyTagCollectionWithMutationValuesTx(ctx, tx, command)
+		result, err := s.linkStore.ApplyTagCollectionTx(ctx, tx, command)
 		if err != nil {
 			return nil, err
 		}

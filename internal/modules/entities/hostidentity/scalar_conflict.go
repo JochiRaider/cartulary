@@ -127,7 +127,7 @@ func (s *Store) admitPatchRebaseTx(ctx context.Context, tx pgx.Tx, id uuid.UUID,
 				return &conflicts.RevisionWindowError{RecordID: id, BaseRowVersion: request.BaseRowVersion, CurrentRowVersion: meta.RowVersion}
 			}
 			base = collection
-			value, err = previewEntityCollectionTx(ctx, tx, meta.IncidentID, id, change, collection, requestHash)
+			value, err = previewEntityCollectionTx(ctx, tx, s.partyLinks, meta.IncidentID, id, change, collection, requestHash)
 			if err != nil {
 				return err
 			}

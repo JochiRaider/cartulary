@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
@@ -193,8 +194,8 @@ func (f *MutationFacade) executeCreateTx(
 			IncidentID:  incidentID,
 			SrcRecordID: *sourceRecordID,
 			DstRecordID: recordID,
-			LinkType:    links.LinkTypeReferencesArtifact,
-			Provenance:  links.LinkProvenanceManual,
+			LinkType:    vocabulary.LinkTypeReferencesArtifact,
+			Provenance:  vocabulary.LinkProvenanceManual,
 			OwnerUserID: command.ActorUserID,
 			Now:         now,
 		})

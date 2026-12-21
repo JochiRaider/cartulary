@@ -9,6 +9,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
+// FieldReferenceFact is one materialized binding of a reference field.
 type FieldReferenceFact struct {
 	DestinationRecordID uuid.UUID
 	LinkType            vocabulary.LinkType

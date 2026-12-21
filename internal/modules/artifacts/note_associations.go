@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
@@ -23,7 +24,7 @@ type NoteAssociationAccess interface {
 
 type NoteAssociationLinks interface {
 	ListAssociationsTx(context.Context, pgx.Tx, links.AssociationLookup) ([]links.AssociationLink, error)
-	LoadAssociationTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (links.AssociationLink, links.LinkType, error)
+	LoadAssociationTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (links.AssociationLink, vocabulary.LinkType, error)
 	EnsureAssociationTx(context.Context, pgx.Tx, links.UpsertLinkCommand) (links.RecordLinkCommandResult, error)
 	TombstoneActiveLinkCommandTx(context.Context, pgx.Tx, links.TombstoneActiveLinkCommand) (links.RecordLinkCommandResult, bool, error)
 	IsMergedEndpointTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (bool, error)
@@ -84,7 +85,7 @@ type NoteAssociationPage struct {
 // presentation all consult.
 type noteAssociationBinding struct {
 	kind     NoteAssociationKind
-	linkType links.LinkType
+	linkType vocabulary.LinkType
 	// incoming: the counterpart is the link source; outgoing: the Note is.
 	incoming, outgoing bool
 	counterpartTypes   []string
@@ -93,11 +94,11 @@ type noteAssociationBinding struct {
 }
 
 var noteAssociationBindings = []noteAssociationBinding{
-	{kind: NoteAssociationSource, linkType: links.LinkTypeReferencesArtifact, incoming: true, counterpartTypes: []string{"timeline_event", "host", "identity", "evidence"}},
-	{kind: NoteAssociationEvidence, linkType: links.LinkTypeAttachedEvidence, outgoing: true, counterpartTypes: []string{"evidence"}},
+	{kind: NoteAssociationSource, linkType: vocabulary.LinkTypeReferencesArtifact, incoming: true, counterpartTypes: []string{"timeline_event", "host", "identity", "evidence"}},
+	{kind: NoteAssociationEvidence, linkType: vocabulary.LinkTypeAttachedEvidence, outgoing: true, counterpartTypes: []string{"evidence"}},
 	// A related-note read lists the Note's outgoing references only; a Note
 	// that cites this one is listed by the record-reference read.
-	{kind: NoteAssociationRelatedNote, linkType: links.LinkTypeReferencesArtifact, outgoing: true, counterpartTypes: []string{"artifact"}, counterpartNote: true},
+	{kind: NoteAssociationRelatedNote, linkType: vocabulary.LinkTypeReferencesArtifact, outgoing: true, counterpartTypes: []string{"artifact"}, counterpartNote: true},
 }
 
 func noteAssociationBindingFor(kind NoteAssociationKind) (noteAssociationBinding, bool) {

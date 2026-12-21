@@ -49,7 +49,11 @@ func NewImportCreateFacade(
 			return nil, fmt.Errorf("compose Host/Identity import create facade: %s is required", dependency.name)
 		}
 	}
-	owner := &importOwner{mutationCore: newMutationCore(dependencies.Revisions, dependencies.ProjectionMutationRows, dependencies.Collaboration, dependencies.ConflictFields)}
+	core, err := newMutationCore(dependencies.Revisions, dependencies.ProjectionMutationRows, dependencies.Collaboration, dependencies.ConflictFields)
+	if err != nil {
+		return nil, fmt.Errorf("compose Host/Identity import create facade: %w", err)
+	}
+	owner := &importOwner{mutationCore: core}
 	return ownerfacade.NewImportOwnerCreateFacade(
 		ownerfacade.ImportOwnerCreateBinding{
 			TargetViewSchemaID: targetViewSchemaID,

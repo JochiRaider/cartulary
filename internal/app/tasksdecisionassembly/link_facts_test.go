@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
 func TestLinkFactsAdapterCopiesScalarFactsAndFailsWithoutPartialResults_Unit(t *testing.T) {
@@ -24,7 +24,7 @@ func TestLinkFactsAdapterCopiesScalarFactsAndFailsWithoutPartialResults_Unit(t *
 	capability := newLinkFactsCapability(fakeLinkRecordFactReader{facts: linkfacts.ActiveFacts{
 		RecordLinks: []linkfacts.RecordLinkFact{{
 			SrcRecordID: recordID, DstRecordID: targetID,
-			LinkType: links.LinkType(links.LinkTypeReferencesRecord), FieldKey: &fieldKey,
+			LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), FieldKey: &fieldKey,
 		}},
 	}})
 	facts, err := capability.LoadRecordLinkFactsTx(context.Background(), nil, incidentID, recordID)
@@ -32,7 +32,7 @@ func TestLinkFactsAdapterCopiesScalarFactsAndFailsWithoutPartialResults_Unit(t *
 		t.Fatalf("mapped facts = %#v, err=%v", facts, err)
 	}
 	if facts[0].SourceRecordID != recordID || facts[0].DestinationRecordID != targetID ||
-		facts[0].LinkType != links.LinkTypeReferencesRecord.String() || !facts[0].HasFieldKey || facts[0].FieldKey != fieldKey {
+		facts[0].LinkType != vocabulary.LinkTypeReferencesRecord.String() || !facts[0].HasFieldKey || facts[0].FieldKey != fieldKey {
 		t.Fatalf("mapped fact = %#v", facts[0])
 	}
 	fieldKey = "caller mutation"

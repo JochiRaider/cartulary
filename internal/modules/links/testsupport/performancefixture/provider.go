@@ -1,3 +1,5 @@
+// Package performancefixture provides the Links contribution to performance
+// fixtures and validates the fixture's link and tag counts.
 package performancefixture
 
 import (

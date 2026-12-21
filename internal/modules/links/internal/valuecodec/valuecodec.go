@@ -1,3 +1,5 @@
+// Package valuecodec is the pure canonical codec of Links history values and
+// targets. It has no database dependency.
 package valuecodec
 
 import (
@@ -31,7 +33,7 @@ type RecordLinkMutationValue struct {
 	fields          map[string]any
 }
 
-type RecordLinkIdentity struct {
+type recordLinkIdentity struct {
 	RecordLinkID uuid.UUID
 	IncidentID   uuid.UUID
 	SrcRecordID  uuid.UUID
@@ -53,7 +55,7 @@ type RecordTagMutationValue struct {
 	fields            map[string]any
 }
 
-type RecordTagIdentity struct {
+type recordTagIdentity struct {
 	RecordTagID uuid.UUID
 	IncidentID  uuid.UUID
 	RecordID    uuid.UUID
@@ -252,7 +254,7 @@ func DecodeRecordLinkMutationValue(value map[string]any) (RecordLinkMutationValu
 	if err := exactMembers(value, recordLinkMembers); err != nil {
 		return RecordLinkMutationValue{}, err
 	}
-	identity, err := ParseRecordLinkIdentity(value)
+	identity, err := parseRecordLinkIdentity(value)
 	if err != nil {
 		return RecordLinkMutationValue{}, err
 	}
@@ -325,7 +327,7 @@ func DecodeRecordTagMutationValue(value map[string]any) (RecordTagMutationValue,
 	if err := exactMembers(value, recordTagMembers); err != nil {
 		return RecordTagMutationValue{}, err
 	}
-	identity, err := ParseRecordTagIdentity(value)
+	identity, err := parseRecordTagIdentity(value)
 	if err != nil {
 		return RecordTagMutationValue{}, err
 	}
@@ -450,8 +452,8 @@ func (v RecordTagMutationValue) Map() map[string]any {
 	return cloneMap(v.fields)
 }
 
-func ParseRecordLinkIdentity(value map[string]any) (RecordLinkIdentity, error) {
-	var identity RecordLinkIdentity
+func parseRecordLinkIdentity(value map[string]any) (recordLinkIdentity, error) {
+	var identity recordLinkIdentity
 	var err error
 	if identity.RecordLinkID, err = canonicalUUID(value, "record_link_id"); err != nil {
 		return identity, err
@@ -476,8 +478,8 @@ func ParseRecordLinkIdentity(value map[string]any) (RecordLinkIdentity, error) {
 	return identity, nil
 }
 
-func ParseRecordTagIdentity(value map[string]any) (RecordTagIdentity, error) {
-	var identity RecordTagIdentity
+func parseRecordTagIdentity(value map[string]any) (recordTagIdentity, error) {
+	var identity recordTagIdentity
 	var err error
 	if identity.RecordTagID, err = canonicalUUID(value, "record_tag_id"); err != nil {
 		return identity, err
@@ -488,16 +490,16 @@ func ParseRecordTagIdentity(value map[string]any) (RecordTagIdentity, error) {
 	if identity.RecordID, err = canonicalUUID(value, "record_id"); err != nil {
 		return identity, err
 	}
-	if tagName, ok := StringFromMap(value, "tag_name"); !ok || tagName == "" {
+	if tagName, ok := stringFromMap(value, "tag_name"); !ok || tagName == "" {
 		return identity, fmt.Errorf("missing tag_name")
 	}
-	if normalized, ok := StringFromMap(value, "normalized_tag_name"); !ok || normalized == "" {
+	if normalized, ok := stringFromMap(value, "normalized_tag_name"); !ok || normalized == "" {
 		return identity, fmt.Errorf("missing normalized_tag_name")
 	}
 	return identity, nil
 }
 
-func StringFromMap(value map[string]any, key string) (string, bool) {
+func stringFromMap(value map[string]any, key string) (string, bool) {
 	if value == nil {
 		return "", false
 	}
@@ -522,7 +524,7 @@ func exactMembers(value map[string]any, members []string) error {
 }
 
 func requiredString(value map[string]any, key string) (string, error) {
-	text, ok := StringFromMap(value, key)
+	text, ok := stringFromMap(value, key)
 	if !ok || text == "" {
 		return "", fmt.Errorf("invalid %s", key)
 	}

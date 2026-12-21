@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
@@ -137,7 +138,7 @@ func (o *NoteAssociations) Apply(ctx context.Context, command NoteAssociationCom
 		}
 		var result links.RecordLinkCommandResult
 		if action.Op == "add" {
-			result, err = o.links.EnsureAssociationTx(ctx, tx, links.UpsertLinkCommand{IncidentID: note.IncidentID, SrcRecordID: src, DstRecordID: dst, LinkType: linkType, Provenance: links.LinkProvenanceManual, OwnerUserID: command.ActorUserID, Now: command.Now})
+			result, err = o.links.EnsureAssociationTx(ctx, tx, links.UpsertLinkCommand{IncidentID: note.IncidentID, SrcRecordID: src, DstRecordID: dst, LinkType: linkType, Provenance: vocabulary.LinkProvenanceManual, OwnerUserID: command.ActorUserID, Now: command.Now})
 		} else {
 			fact, kind, loadErr := o.links.LoadAssociationTx(ctx, tx, note.IncidentID, action.LinkID)
 			if errors.Is(loadErr, pgx.ErrNoRows) {

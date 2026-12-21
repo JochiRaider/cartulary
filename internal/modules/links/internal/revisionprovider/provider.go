@@ -1,3 +1,6 @@
+// Package revisionprovider rolls back record_link and record_tag history
+// entries for Revisions. It parses each target from the history value alone and
+// checks it against current state before reversing it.
 package revisionprovider
 
 import (
@@ -14,12 +17,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
-)
-
-var (
-	ErrTargetNotFound      = rollbackcontract.ErrTargetNotFound
-	ErrStaleTarget         = rollbackcontract.ErrStaleTarget
-	ErrTargetNotReversible = rollbackcontract.ErrTargetNotReversible
 )
 
 type Provider struct{}
@@ -64,18 +61,18 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 		value = target.AfterValue
 	}
 	if target.OperationKind != "create" && target.OperationKind != "patch" && target.OperationKind != "delete" {
-		prepared.err = ErrTargetNotReversible
+		prepared.err = rollbackcontract.ErrTargetNotReversible
 		return prepared
 	}
 	switch target.TargetKind {
 	case "record_link":
 		parsed, err := valuecodec.DecodeRecordLinkMutationValue(value)
 		if err != nil {
-			prepared.err = ErrTargetNotReversible
+			prepared.err = rollbackcontract.ErrTargetNotReversible
 			return prepared
 		}
 		if parsed.IncidentID != target.IncidentID || parsed.RecordLinkID.String() != target.TargetID {
-			prepared.err = ErrTargetNotFound
+			prepared.err = rollbackcontract.ErrTargetNotFound
 			return prepared
 		}
 		affected := []uuid.UUID{parsed.SrcRecordID, parsed.DstRecordID}
@@ -83,7 +80,7 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 			after := parsed
 			if target.OperationKind != "create" {
 				if after, err = valuecodec.DecodeRecordLinkMutationValue(target.AfterValue); err != nil {
-					prepared.err = ErrTargetNotReversible
+					prepared.err = rollbackcontract.ErrTargetNotReversible
 					return prepared
 				}
 			}
@@ -102,18 +99,18 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 	case "record_tag":
 		parsed, err := valuecodec.DecodeRecordTagMutationValue(value)
 		if err != nil {
-			prepared.err = ErrTargetNotReversible
+			prepared.err = rollbackcontract.ErrTargetNotReversible
 			return prepared
 		}
 		if parsed.IncidentID != target.IncidentID || target.TargetID != valuecodec.RecordTagTargetID(parsed.RecordID, parsed.RecordTagID) {
-			prepared.err = ErrTargetNotFound
+			prepared.err = rollbackcontract.ErrTargetNotFound
 			return prepared
 		}
 		affected := []uuid.UUID{parsed.RecordID}
 		if target.AfterValue != nil {
 			after, err := valuecodec.DecodeRecordTagMutationValue(target.AfterValue)
 			if err != nil {
-				prepared.err = ErrTargetNotReversible
+				prepared.err = rollbackcontract.ErrTargetNotReversible
 				return prepared
 			}
 			affected = append(affected, after.RecordID)
@@ -123,7 +120,7 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 		prepared.tagName, prepared.normalizedTagName = parsed.TagName, parsed.NormalizedTagName
 		prepared.descriptor = rollbackcontract.TargetDescriptor{AffectedRecordIDs: canonicalIDs(affected...)}
 	default:
-		prepared.err = ErrTargetNotReversible
+		prepared.err = rollbackcontract.ErrTargetNotReversible
 	}
 	return prepared
 }
@@ -167,7 +164,7 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 		}
 		for _, recordID := range target.descriptor.AffectedRecordIDs {
 			if envelope, ok := envelopes[recordID]; !ok || envelope.IncidentID != target.target.IncidentID {
-				target.err = ErrTargetNotFound
+				target.err = rollbackcontract.ErrTargetNotFound
 				break
 			}
 		}
@@ -177,14 +174,14 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 		var ok bool
 		if target.target.TargetKind == "record_link" {
 			if target.current, ok = links[target.id]; !ok {
-				target.err = ErrTargetNotFound
+				target.err = rollbackcontract.ErrTargetNotFound
 				continue
 			}
 			target.err = requireCompleteCurrentLink(target.current, target.target.AfterValue, target.expectedLink)
 			continue
 		}
 		if target.current, ok = tags[target.id]; !ok {
-			target.err = ErrTargetNotFound
+			target.err = rollbackcontract.ErrTargetNotFound
 			continue
 		}
 		if target.err = requireCompleteCurrentTag(target.current, target.target.AfterValue); target.err != nil {
@@ -192,7 +189,7 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 		}
 		if target.target.OperationKind != "create" && envelopes[target.tagRecordID].RecordType == "timeline_event" &&
 			!fieldnorm.IsCanonicalTagLabel(target.tagName, target.normalizedTagName) {
-			target.err = ErrTargetNotReversible
+			target.err = rollbackcontract.ErrTargetNotReversible
 		}
 	}
 	return nil
@@ -256,7 +253,7 @@ func (p Provider) ApplyInversesTx(ctx context.Context, tx pgx.Tx, request rollba
 			after, ok = afterTags[target.id]
 		}
 		if !ok {
-			return nil, ErrTargetNotFound
+			return nil, rollbackcontract.ErrTargetNotFound
 		}
 		results[index] = rollbackcontract.ApplyInverseResult{
 			AffectedRecordIDs: target.descriptor.AffectedRecordIDs,
@@ -306,7 +303,7 @@ func writeRecordLinksTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarge
 	for index, target := range prepared {
 		current, err := valuecodec.DecodeRecordLinkMutationValue(target.current)
 		if err != nil {
-			return ErrTargetNotReversible
+			return rollbackcontract.ErrTargetNotReversible
 		}
 		keys[index] = recordLinkKeys(current)
 		if target.target.OperationKind == "create" {
@@ -314,10 +311,10 @@ func writeRecordLinksTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarge
 		}
 		restored[index], err = valuecodec.DecodeRecordLinkMutationValue(target.target.BeforeValue)
 		if err != nil {
-			return ErrTargetNotReversible
+			return rollbackcontract.ErrTargetNotReversible
 		}
 		if restored[index].IncidentID != target.target.IncidentID || restored[index].RecordLinkID != target.id {
-			return ErrTargetNotFound
+			return rollbackcontract.ErrTargetNotFound
 		}
 		keys[index] = append(keys[index], recordLinkKeys(restored[index])...)
 	}
@@ -349,7 +346,7 @@ UPDATE record_links l
 				return err
 			}
 			if tag.RowsAffected() != int64(len(tombstoneIDs)) {
-				return ErrStaleTarget
+				return rollbackcontract.ErrStaleTarget
 			}
 		}
 		if len(restoreRows) == 0 {
@@ -445,7 +442,7 @@ func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget
 	for index, target := range prepared {
 		current, err := valuecodec.DecodeRecordTagMutationValue(target.current)
 		if err != nil {
-			return ErrTargetNotReversible
+			return rollbackcontract.ErrTargetNotReversible
 		}
 		keys[index] = recordTagKeys(current)
 		if target.target.OperationKind == "create" {
@@ -453,10 +450,10 @@ func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget
 		}
 		restored[index], err = valuecodec.DecodeRecordTagMutationValue(target.target.BeforeValue)
 		if err != nil {
-			return ErrTargetNotReversible
+			return rollbackcontract.ErrTargetNotReversible
 		}
 		if restored[index].RecordTagID != target.id {
-			return ErrTargetNotFound
+			return rollbackcontract.ErrTargetNotFound
 		}
 		keys[index] = append(keys[index], recordTagKeys(restored[index])...)
 	}
@@ -486,7 +483,7 @@ UPDATE record_tags
 				return err
 			}
 			if tag.RowsAffected() != int64(len(tombstoneIDs)) {
-				return ErrStaleTarget
+				return rollbackcontract.ErrStaleTarget
 			}
 		}
 		if len(restoreRows) == 0 {
@@ -563,10 +560,10 @@ SELECT v.record_tag_id, v.incident_id, v.record_id, v.tag_name, v.normalized_tag
 func requireCompleteCurrentLink(current, after map[string]any, afterValue valuecodec.RecordLinkMutationValue) error {
 	currentValue, currentErr := valuecodec.DecodeRecordLinkMutationValue(current)
 	if currentErr != nil || after == nil {
-		return ErrTargetNotReversible
+		return rollbackcontract.ErrTargetNotReversible
 	}
 	if !reflect.DeepEqual(currentValue, afterValue) {
-		return ErrStaleTarget
+		return rollbackcontract.ErrStaleTarget
 	}
 	return nil
 }
@@ -575,10 +572,10 @@ func requireCompleteCurrentTag(current, after map[string]any) error {
 	currentValue, currentErr := valuecodec.DecodeRecordTagMutationValue(current)
 	afterValue, afterErr := valuecodec.DecodeRecordTagMutationValue(after)
 	if currentErr != nil || afterErr != nil {
-		return ErrTargetNotReversible
+		return rollbackcontract.ErrTargetNotReversible
 	}
 	if !reflect.DeepEqual(currentValue, afterValue) {
-		return ErrStaleTarget
+		return rollbackcontract.ErrStaleTarget
 	}
 	return nil
 }
@@ -591,7 +588,7 @@ func validateRetainedTarget(target rollbackcontract.NonRowTarget) error {
 		target.BeforeValue,
 		target.AfterValue,
 	); err != nil {
-		return ErrTargetNotReversible
+		return rollbackcontract.ErrTargetNotReversible
 	}
 	return nil
 }

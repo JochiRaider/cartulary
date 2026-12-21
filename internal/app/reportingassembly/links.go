@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/exportprovider"
 )
 
@@ -83,7 +83,7 @@ func supportRefsForLinks(facts []linkfacts.RecordLinkFact, targets map[string]st
 	result := map[string][]string{}
 	for _, fact := range facts {
 		switch fact.LinkType {
-		case links.LinkTypeSupportedBy, links.LinkTypeReferencesRecord, links.LinkTypeAttachedEvidence:
+		case vocabulary.LinkTypeSupportedBy, vocabulary.LinkTypeReferencesRecord, vocabulary.LinkTypeAttachedEvidence:
 		default:
 			continue
 		}

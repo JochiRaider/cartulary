@@ -1,3 +1,5 @@
+// Package sourcestate exports and imports the Links tables in incident bundles,
+// and contributes them to recovery state.
 package sourcestate
 
 import (

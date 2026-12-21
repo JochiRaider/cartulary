@@ -123,8 +123,8 @@ type LinkPort interface {
 	InsertSupersedesCommandTx(context.Context, pgx.Tx, InsertSupersedesCommand) (RecordLinkCommandResult, error)
 	UpsertLinkCommandTx(context.Context, pgx.Tx, UpsertLinkCommand) (RecordLinkCommandResult, error)
 	HasActiveIncomingSupersedesLinkForUpdateTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (bool, error)
-	ApplyRecordRefCollectionWithMutationValuesTx(context.Context, pgx.Tx, RecordRefCollectionCommand) (CollectionMutationResult, error)
-	ApplyTagCollectionWithMutationValuesTx(context.Context, pgx.Tx, TagCollectionCommand) (CollectionMutationResult, error)
+	ApplyRecordRefCollectionTx(context.Context, pgx.Tx, RecordRefCollectionCommand) (CollectionMutationResult, error)
+	ApplyTagCollectionTx(context.Context, pgx.Tx, TagCollectionCommand) (CollectionMutationResult, error)
 }
 
 type InsertSupersedesCommand struct {

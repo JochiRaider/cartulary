@@ -40,7 +40,11 @@ func TestNoteLinksRefuseMergedEntities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	o, err := artifacts.NewNoteAssociations(f, admission.NewChecker(h.DB), links.NewStore(hostidentity.NewSourceFacts()), associationTestRows{workbooksupport.EvidenceProjectionRows(h.DB)})
+	linkStore, err := links.NewStore(hostidentity.NewSourceFacts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, err := artifacts.NewNoteAssociations(f, admission.NewChecker(h.DB), linkStore, associationTestRows{workbooksupport.EvidenceProjectionRows(h.DB)})
 	if err != nil {
 		t.Fatal(err)
 	}
