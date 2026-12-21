@@ -3,10 +3,14 @@ package workbook_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +21,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
+	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
@@ -268,6 +273,119 @@ func TestRecordReferencesMembershipOrderAndPaging(t *testing.T) {
 			}
 		}
 	})
+
+	// walk reads every page of a record at one limit and returns each page's
+	// items and paging.
+	walk := func(t *testing.T, recordID uuid.UUID, limit string) (pages [][]any, paging []map[string]any) {
+		t.Helper()
+		query := "?limit=" + limit
+		for len(pages) <= 10 {
+			envelope := get(login, recordID, query)
+			pages = append(pages, envelope["data"].(map[string]any)["items"].([]any))
+			meta := envelope["meta"].(map[string]any)["paging"].(map[string]any)
+			paging = append(paging, meta)
+			next, _ := meta["next_cursor"].(string)
+			if next == "" {
+				return pages, paging
+			}
+			query = "?limit=" + limit + "&cursor_token=" + url.QueryEscape(next)
+		}
+		t.Fatalf("%s: more than ten pages", recordID)
+		return nil, nil
+	}
+
+	t.Run("equal creation times page by descending link identity", func(t *testing.T) {
+		tied := seedDecisionRecord(t, h, incidentID, actorID, "Tied decision")
+		newer := seedTaskRecord(t, h, incidentID, actorID, "Newer task")
+		older := seedTaskRecord(t, h, incidentID, actorID, "Older task")
+		var ties []referenceItem
+		for index := range 5 {
+			source := seedTaskRecord(t, h, incidentID, actorID, "Tied task "+strconv.Itoa(index))
+			ties = append(ties, referenceItem{f.link(source, tied, "references_record", nil, 31), "incoming", "references_record", nil, source, taskView, "Tied task " + strconv.Itoa(index)})
+		}
+		slices.SortFunc(ties, func(a, b referenceItem) int { return strings.Compare(b.link.String(), a.link.String()) })
+		want := append([]referenceItem{{f.link(newer, tied, "references_record", nil, 32), "incoming", "references_record", nil, newer, taskView, "Newer task"}}, ties...)
+		want = append(want, referenceItem{f.link(older, tied, "references_record", nil, 30), "incoming", "references_record", nil, older, taskView, "Older task"})
+		pages, _ := walk(t, tied, "2")
+		var walked []any
+		for _, page := range pages {
+			walked = append(walked, page...)
+		}
+		if len(pages) != 4 || !reflect.DeepEqual(walked, wireItems(want...)) {
+			t.Fatalf("tied walk over %d pages:\n got %#v\nwant %#v", len(pages), walked, wireItems(want...))
+		}
+	})
+
+	t.Run("exclusions across several scan windows never count towards a page", func(t *testing.T) {
+		gapped := seedDecisionRecord(t, h, incidentID, actorID, "Gapped decision")
+		newest := seedTaskRecord(t, h, incidentID, actorID, "Newest listed task")
+		middle := seedTaskRecord(t, h, incidentID, actorID, "Middle listed task")
+		excluded := func(fromMinute, count int) {
+			for minute := fromMinute; minute > fromMinute-count; minute-- {
+				gone := seedTaskRecord(t, h, incidentID, actorID, "Deleted citing task")
+				f.link(gone, gapped, "references_record", nil, minute)
+				f.exec(`UPDATE records SET deleted_at = now(), deleted_by_user_id = $2 WHERE record_id = $1`, gone, actorID)
+			}
+		}
+		first := referenceItem{f.link(newest, gapped, "references_record", nil, 50), "incoming", "references_record", nil, newest, taskView, "Newest listed task"}
+		excluded(49, 5)
+		second := referenceItem{f.link(middle, gapped, "references_record", nil, 44), "incoming", "references_record", nil, middle, taskView, "Middle listed task"}
+		excluded(43, 4)
+		// One item per page reads two links per scan window, so each page
+		// crosses several windows of deleted counterparts, the last of them
+		// trailing.
+		pages, paging := walk(t, gapped, "1")
+		if len(pages) != 2 || !reflect.DeepEqual(pages[0], wireItems(first)) || !reflect.DeepEqual(pages[1], wireItems(second)) {
+			t.Fatalf("gapped pages %#v", pages)
+		}
+		if paging[0]["has_more"] != true || paging[1]["has_more"] != false || paging[1]["next_cursor"] != nil {
+			t.Fatalf("gapped paging %#v", paging)
+		}
+	})
+
+	t.Run("a continuation without limit keeps the cursor's limit", func(t *testing.T) {
+		envelope := get(login, subject, "?limit=3")
+		next := envelope["meta"].(map[string]any)["paging"].(map[string]any)["next_cursor"].(string)
+		continued := get(login, subject, "?cursor_token="+url.QueryEscape(next))
+		paging := continued["meta"].(map[string]any)["paging"].(map[string]any)
+		if items := continued["data"].(map[string]any)["items"]; !reflect.DeepEqual(items, wireItems(newest[3:6]...)) || paging["limit"] != float64(3) || paging["has_more"] != true {
+			t.Fatalf("continuation without limit: items %#v paging %#v", items, paging)
+		}
+		last := get(login, subject, "?limit=3&cursor_token="+url.QueryEscape(paging["next_cursor"].(string)))
+		if items := last["data"].(map[string]any)["items"]; !reflect.DeepEqual(items, wireItems(newest[6:]...)) || last["meta"].(map[string]any)["paging"].(map[string]any)["has_more"] != false {
+			t.Fatalf("final page %#v", last)
+		}
+	})
+
+	t.Run("the read writes no link, history, revision or collaboration state", func(t *testing.T) {
+		state := func() map[string]string {
+			t.Helper()
+			snapshot := map[string]string{}
+			for name, query := range map[string]string{
+				"record_links":         `SELECT md5(coalesce(string_agg(l::text, ',' ORDER BY record_link_id), '')) FROM record_links l`,
+				"records":              `SELECT md5(coalesce(string_agg(r::text, ',' ORDER BY record_id), '')) FROM records r`,
+				"change_sets":          `SELECT count(*)::text FROM change_sets`,
+				"change_set_mutations": `SELECT count(*)::text FROM change_set_mutations`,
+				"record_revisions":     `SELECT count(*)::text FROM record_revisions`,
+			} {
+				var value string
+				if err := h.DB.QueryRowContext(context.Background(), query).Scan(&value); err != nil {
+					t.Fatalf("snapshot %s: %v", name, err)
+				}
+				snapshot[name] = value
+			}
+			// Intent content excludes dispatch progress, so earlier intents
+			// may drain while the read runs.
+			snapshot["collaboration_intents"] = fmt.Sprintf("%x", collaborationsupport.SnapshotIntentContent(t, h.DB, incidentID))
+			return snapshot
+		}
+		before := state()
+		walk(t, subject, "2")
+		get(login, subject, "?direction=outgoing")
+		if after := state(); !reflect.DeepEqual(after, before) {
+			t.Fatalf("reading references changed state:\nbefore %v\n after %v", before, after)
+		}
+	})
 }
 
 // concealedReferenceResponse returns the status, the headers a client can
@@ -359,6 +477,10 @@ func TestRecordReferencesConcealmentAndMergedCounterparts(t *testing.T) {
 	outsiderPassword := "RecordReferenceOutsider1!"
 	outsider := authflowtest.SeedLocalUserRecord(t, h.DB, "record-reference-outsider@example.test", "Record Reference Outsider", outsiderPassword, false, false, true)
 	outsiderLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, h.Server.HTTP.URL, outsider.Email, outsiderPassword, nil)
+	// deployment_admin alone grants nothing (REQ-04-172).
+	administratorPassword := "RecordReferenceAdministrator1!"
+	administrator := authflowtest.SeedLocalUserRecord(t, h.DB, "record-reference-administrator@example.test", "Record Reference Administrator", administratorPassword, false, true, true)
+	administratorLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, h.Server.HTTP.URL, administrator.Email, administratorPassword, nil)
 
 	wantStatus, wantHeaders, wantBody := concealedReferenceResponse(t, referenceRequest(t, h, login, uuid.New(), "?direction=incoming"))
 	if wantStatus != http.StatusNotFound || !bytes.Contains(wantBody, []byte(`"incident_not_found"`)) {
@@ -373,10 +495,48 @@ func TestRecordReferencesConcealmentAndMergedCounterparts(t *testing.T) {
 		{"merged-away record", login, loser},
 		{"other-incident record", login, foreign},
 		{"non-member caller", outsiderLogin, subject},
+		{"deployment administrator without membership", administratorLogin, subject},
 	} {
 		status, headers, body := concealedReferenceResponse(t, referenceRequest(t, h, test.login, test.record, "?direction=incoming"))
 		if status != wantStatus || headers != wantHeaders || !bytes.Equal(body, wantBody) {
 			t.Fatalf("%s: %d %s %s differs from the absent record's %d %s %s", test.name, status, headers, body, wantStatus, wantHeaders, wantBody)
+		}
+	}
+
+	// Authorization is re-derived for every page (REQ-04-172): any member
+	// continues a walk in a closed incident, and a caller whose membership ends
+	// between pages receives the concealed response.
+	f.link(seedTaskRecord(t, h, incidentID, actorID, "Second citing task"), subject, "references_record", nil, 3)
+	readerPassword := "RecordReferenceReader1!"
+	reader := authflowtest.SeedLocalUserRecord(t, h.DB, "record-reference-reader@example.test", "Record Reference Reader", readerPassword, false, false, true)
+	storesupport.SeedMembershipSQL(t, h.DB, incidentID, reader.ID, "viewer", actorID)
+	readerLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, h.Server.HTTP.URL, reader.Email, readerPassword, nil)
+	firstPage := func() (string, []any) {
+		t.Helper()
+		envelope := httptestx.RequireSuccessEnvelope(t, referenceRequest(t, h, readerLogin, subject, "?limit=1"), http.StatusOK)
+		next, _ := envelope["meta"].(map[string]any)["paging"].(map[string]any)["next_cursor"].(string)
+		items := envelope["data"].(map[string]any)["items"].([]any)
+		if next == "" || len(items) != 1 {
+			t.Fatalf("first page %#v", envelope)
+		}
+		return next, items
+	}
+	openCursor, openItems := firstPage()
+	f.exec(`UPDATE incidents SET status = 'closed', closed_at = now() WHERE id = $1`, incidentID)
+	continued := httptestx.RequireSuccessEnvelope(t, referenceRequest(t, h, readerLogin, subject, "?limit=1&cursor_token="+url.QueryEscape(openCursor)), http.StatusOK)
+	closedItems := continued["data"].(map[string]any)["items"].([]any)
+	if len(closedItems) != 1 || reflect.DeepEqual(closedItems, openItems) || continued["meta"].(map[string]any)["paging"].(map[string]any)["has_more"] != false {
+		t.Fatalf("closed incident continuation %#v after %#v", continued, openItems)
+	}
+	closedCursor, closedFirst := firstPage()
+	if !reflect.DeepEqual(closedFirst, openItems) {
+		t.Fatalf("closed incident first page %#v, open %#v", closedFirst, openItems)
+	}
+	f.exec(`DELETE FROM incident_memberships WHERE incident_id = $1 AND user_id = $2`, incidentID, reader.ID)
+	for name, query := range map[string]string{"continuation": "?limit=1&cursor_token=" + url.QueryEscape(closedCursor), "first page": "?limit=1"} {
+		status, headers, body := concealedReferenceResponse(t, referenceRequest(t, h, readerLogin, subject, query))
+		if status != wantStatus || headers != wantHeaders || !bytes.Equal(body, wantBody) {
+			t.Fatalf("revoked %s: %d %s %s differs from the absent record's %d %s %s", name, status, headers, body, wantStatus, wantHeaders, wantBody)
 		}
 	}
 }

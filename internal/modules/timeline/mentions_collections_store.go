@@ -321,14 +321,11 @@ func (s *store) applyTimelineTagActionsTx(ctx context.Context, tx pgx.Tx, actorU
 func (s *store) insertRecordTagMutationEntriesTx(ctx context.Context, tx pgx.Tx, changeSetID uuid.UUID, startSequenceNo int, mutations []recordTagMutation) error {
 	sequenceNo := startSequenceNo
 	for _, mutation := range mutations {
-		if mutation.RecordTagID == uuid.Nil || mutation.RecordID == uuid.Nil {
-			continue
-		}
 		if err := s.revisionsStore.AppendMutationTx(ctx, tx, MutationParams{
 			ChangeSetID:   changeSetID,
 			SequenceNo:    sequenceNo,
 			TargetKind:    "record_tag",
-			TargetID:      linkRecordTagItemRef(mutation.RecordID, mutation.RecordTagID),
+			TargetID:      mutation.TargetID,
 			OperationKind: mutation.Operation,
 			BeforeValue:   mutation.BeforeValue,
 			AfterValue:    mutation.AfterValue,

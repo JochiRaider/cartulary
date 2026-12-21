@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
@@ -88,7 +87,7 @@ SELECT $1, ids[i], ids[1 + (i + k - 1) % cardinality(ids)], 'references_record',
   FROM (SELECT $3::uuid[] AS ids) s, generate_series(1, cardinality($3::uuid[])) AS i, generate_series(1, 3) AS k`,
 		incident.ID, actor.ID, backgroundIDs, start)
 
-	window := links.RecordReferenceWindow{IncidentID: incident.ID, RecordID: subject, Incoming: true, Outgoing: true, Limit: 101}
+	window := links.RecordReferenceWindowForTest{IncidentID: incident.ID, RecordID: subject, Incoming: true, Outgoing: true, Limit: 101}
 	tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		t.Fatalf("begin plan probe: %v", err)
@@ -97,14 +96,14 @@ SELECT $1, ids[i], ids[1 + (i + k - 1) % cardinality(ids)], 'references_record',
 	if _, err := tx.Exec(ctx, "ANALYZE record_links"); err != nil {
 		t.Fatalf("analyze: %v", err)
 	}
-	first, err := links.NewStore(hostidentity.NewSourceFacts()).ListRecordReferencesTx(ctx, tx, window)
+	first, err := links.ListRecordReferenceWindowForTest(ctx, tx, window)
 	if err != nil || len(first) != window.Limit {
 		t.Fatalf("first window: %d facts, %v", len(first), err)
 	}
 	last := first[len(first)-1]
 	continued := window
 	continued.BeforeTime, continued.BeforeID = &last.CreatedAt, last.ID
-	for name, probe := range map[string]links.RecordReferenceWindow{"first window": window, "continuation": continued} {
+	for name, probe := range map[string]links.RecordReferenceWindowForTest{"first window": window, "continuation": continued} {
 		statement, args := links.RecordReferenceWindowStatementForTest(probe)
 		natural := explainReferencePlan(t, ctx, tx, statement, args, false)
 		t.Logf("%s, planner's own choice:\n%s", name, natural)

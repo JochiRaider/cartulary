@@ -326,7 +326,7 @@ SELECT record_tag_id
 `, command.IncidentID, command.SurvivorRecordID, record.NormalizedTagName).Scan(&existingID)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			targetID := recordTagTargetID(record.RecordID, record.RecordTagID)
+			targetID := valuecodec.RecordTagTargetID(record.RecordID, record.RecordTagID)
 			if _, err := tx.Exec(ctx, `
 UPDATE record_tags
    SET record_id = $2,
@@ -344,7 +344,7 @@ UPDATE record_tags
 		case err != nil:
 			return RepointTagsResult{}, fmt.Errorf("lookup survivor tag collision: %w", err)
 		default:
-			targetID := recordTagTargetID(record.RecordID, record.RecordTagID)
+			targetID := valuecodec.RecordTagTargetID(record.RecordID, record.RecordTagID)
 			if _, err := tx.Exec(ctx, `
 UPDATE record_tags
    SET deleted_at = COALESCE(deleted_at, $2),
@@ -504,10 +504,6 @@ func appendMutation(result *[]mutationvalue.Value, targetKind string, targetID s
 	}
 	*result = append(*result, mutation)
 	return nil
-}
-
-func recordTagTargetID(recordID uuid.UUID, recordTagID uuid.UUID) string {
-	return "record_tag:" + recordID.String() + ":" + recordTagID.String()
 }
 
 func uuidPointerFromPG(value pgtype.UUID) *uuid.UUID {

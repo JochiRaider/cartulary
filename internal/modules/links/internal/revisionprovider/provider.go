@@ -105,7 +105,7 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 			prepared.err = ErrTargetNotReversible
 			return prepared
 		}
-		if parsed.IncidentID != target.IncidentID || !matchesRecordTagTargetID(target.TargetID, parsed.RecordID, parsed.RecordTagID) {
+		if parsed.IncidentID != target.IncidentID || target.TargetID != valuecodec.RecordTagTargetID(parsed.RecordID, parsed.RecordTagID) {
 			prepared.err = ErrTargetNotFound
 			return prepared
 		}
@@ -581,10 +581,6 @@ func requireCompleteCurrentTag(current, after map[string]any) error {
 		return ErrStaleTarget
 	}
 	return nil
-}
-
-func matchesRecordTagTargetID(targetID string, recordID uuid.UUID, recordTagID uuid.UUID) bool {
-	return targetID == "record_tag:"+recordID.String()+":"+recordTagID.String()
 }
 
 func validateRetainedTarget(target rollbackcontract.NonRowTarget) error {

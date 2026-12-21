@@ -28,8 +28,8 @@ type ProjectionRows interface {
 // effects. NewStore is the storage capability of owners that publish their own
 // complete projection scope (import and owner-composed writes). Both consult
 // the entity owner's merged facts on every fresh link addition (Core 02
-// REQ-02-273). NewCoordinatorStore serves merge repointing and dependency
-// reads, which never add a link.
+// REQ-02-273). Merge repointing and dependency reads use Coordinator, which
+// adds no link.
 func NewMutationStore(rows ProjectionRows, merged MergedEntityFacts) (*Store, error) {
 	if rows == nil {
 		return nil, errors.New("links: projection rows are required")
@@ -67,16 +67,14 @@ const (
 	LinkProvenanceSystem    = vocabulary.LinkProvenanceSystem
 )
 
+// NewStore panics without merged entity facts: every fresh addition consults
+// them, so a store that lacks them is a composition defect, reported when the
+// store is built rather than on its first write.
 func NewStore(merged MergedEntityFacts) *Store {
+	if merged == nil {
+		panic("links: merged entity facts are required")
+	}
 	return &Store{merged: merged}
-}
-
-// NewCoordinatorStore is the storage capability of merge repointing (Core 02
-// REQ-02-170) and of projection-dependency readers. A repoint is not a fresh
-// addition, so this store holds no merged facts, and every fresh addition
-// through it fails closed.
-func NewCoordinatorStore() *Store {
-	return &Store{}
 }
 
 func (s *Store) HasActiveIncomingSupersedesLinkForUpdateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID) (bool, error) {
@@ -151,8 +149,6 @@ func (e *EndpointUnavailableError) Unwrap() error {
 	return errInvalidRecordLink
 }
 
-var errMergedFactsUnavailable = errors.New("links: fresh link addition requires merged entity facts")
-
 // validateActiveLinkEndpointsTx locks both endpoints and requires each to be
 // an active record of the incident. Merge repointing uses it alone.
 func validateActiveLinkEndpointsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
@@ -204,9 +200,6 @@ func (s *Store) IsMergedEndpointTx(ctx context.Context, tx pgx.Tx, incidentID uu
 }
 
 func (s *Store) mergedRecordIDsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
-	if s.merged == nil {
-		return nil, errMergedFactsUnavailable
-	}
 	merged, err := s.merged.MergedRecordIDsTx(ctx, tx, incidentID, recordIDs)
 	if err != nil {
 		return nil, fmt.Errorf("read merged link endpoints: %w", err)

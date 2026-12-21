@@ -228,13 +228,8 @@ func collectionResult(result links.CollectionMutationResult) (timeline.Collectio
 				AfterValue:   afterValue,
 			})
 		case "record_tag":
-			recordID, recordTagID, err := links.ParseRecordTagItemRef(mutation.TargetID())
-			if err != nil {
-				return timeline.CollectionMutationResult{}, err
-			}
 			converted.RecordTags = append(converted.RecordTags, timeline.RecordTagMutation{
-				RecordTagID: recordTagID,
-				RecordID:    recordID,
+				TargetID:    mutation.TargetID(),
 				Operation:   mutation.OperationKind(),
 				BeforeValue: beforeValue,
 				AfterValue:  afterValue,

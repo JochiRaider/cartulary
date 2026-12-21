@@ -11,7 +11,7 @@ import (
 // ProjectionDependentsTx includes both endpoints of current relationships.
 // Endpoint deletion does not erase a relationship: using the active-links view
 // here would miss precisely the counts that a record restore must refresh.
-func (*Store) ProjectionDependentsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, changed []uuid.UUID) ([]uuid.UUID, error) {
+func (Coordinator) ProjectionDependentsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, changed []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := tx.Query(ctx, `
 SELECT dst_record_id FROM record_links
  WHERE incident_id = $1 AND src_record_id = ANY($2::uuid[]) AND deleted_at IS NULL

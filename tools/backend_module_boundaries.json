@@ -243,7 +243,11 @@
           "UpsertFieldReferenceRecordTx",
           "UpsertFieldReferenceTx",
           "UpsertTagRecordTx",
-          "UpsertTagTx"
+          "UpsertTagTx",
+          "ListRecordReferencesTx",
+          "NewCoordinatorStore",
+          "RecordReferenceLinkTypes",
+          "RecordReferenceWindow"
         ],
         "scan_paths": [
           "internal/modules/links/*.go"

@@ -2,6 +2,7 @@ package valuecodec
 
 import (
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -168,6 +169,35 @@ func TestHistoryMutationOperationMatrix(t *testing.T) {
 			}
 		})
 	}
+	t.Run("the tag target grammar is exact", func(t *testing.T) {
+		if got := RecordTagTargetID(testSourceID, testTagID); got != sourceTagTarget {
+			t.Fatalf("encoded target %q, want %q", got, sourceTagTarget)
+		}
+		recordID, recordTagID, err := ParseRecordTagTargetID(destTagTarget)
+		if err != nil || recordID != testDestID || recordTagID != testTagID {
+			t.Fatalf("parsed %s, %s, %v", recordID, recordTagID, err)
+		}
+		const lettered = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+		for _, target := range []string{
+			"",
+			testTagID.String(),
+			"record_tag:" + testSourceID.String(),
+			"record_tag:" + testSourceID.String() + ":",
+			sourceTagTarget + ":" + testTagID.String(),
+			"record_link:" + testSourceID.String() + ":" + testTagID.String(),
+			"Record_tag:" + testSourceID.String() + ":" + testTagID.String(),
+			"record_tag:" + strings.ToUpper(lettered) + ":" + testTagID.String(),
+			"record_tag:" + testSourceID.String() + ":{" + testTagID.String() + "}",
+			"record_tag:urn:uuid:" + testSourceID.String() + ":" + testTagID.String(),
+			"record_tag:" + strings.ReplaceAll(testSourceID.String(), "-", "") + ":" + testTagID.String(),
+			"record_tag:" + uuid.Nil.String() + ":" + testTagID.String(),
+			"record_tag:" + testSourceID.String() + ":" + uuid.Nil.String(),
+		} {
+			if _, _, err := ParseRecordTagTargetID(target); err == nil {
+				t.Fatalf("accepted target %q", target)
+			}
+		}
+	})
 }
 
 func TestDecodedMutationValuesRetainEveryCanonicalField(t *testing.T) {

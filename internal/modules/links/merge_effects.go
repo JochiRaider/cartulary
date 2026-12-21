@@ -52,7 +52,7 @@ func (result RepointMergedTagsResult) Mutations() []Mutation {
 	return mutationvalue.Copy(result.mutations)
 }
 
-func (s *Store) RepointMergedLinksTx(
+func (Coordinator) RepointMergedLinksTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	command RepointMergedLinksCommand,
@@ -75,7 +75,7 @@ func (s *Store) RepointMergedLinksTx(
 	}, nil
 }
 
-func (s *Store) RepointMergedTagsTx(
+func (Coordinator) RepointMergedTagsTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	command RepointMergedTagsCommand,

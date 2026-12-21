@@ -203,7 +203,7 @@ func validateRecordTagHistoryMutation(targetID string, operationKind string, bef
 			return fmt.Errorf("invalid create sides")
 		}
 		after, err := DecodeRecordTagMutationValue(afterValue)
-		if err != nil || after.DeletedAt != nil || targetID != recordTagTargetID(after.RecordID, after.RecordTagID) {
+		if err != nil || after.DeletedAt != nil || targetID != RecordTagTargetID(after.RecordID, after.RecordTagID) {
 			return fmt.Errorf("invalid create value")
 		}
 		return nil
@@ -227,18 +227,18 @@ func validateRecordTagHistoryMutation(targetID string, operationKind string, bef
 	}
 	switch operationKind {
 	case "patch":
-		if targetID != recordTagTargetID(before.RecordID, before.RecordTagID) ||
+		if targetID != RecordTagTargetID(before.RecordID, before.RecordTagID) ||
 			before.DeletedAt != nil || after.DeletedAt != nil || !after.UpdatedAt.After(before.UpdatedAt) {
 			return fmt.Errorf("invalid patch transition")
 		}
 	case "delete":
-		if targetID != recordTagTargetID(before.RecordID, before.RecordTagID) ||
+		if targetID != RecordTagTargetID(before.RecordID, before.RecordTagID) ||
 			before.RecordID != after.RecordID || before.DeletedAt != nil || after.DeletedAt == nil ||
 			!after.UpdatedAt.Equal(*after.DeletedAt) || !after.UpdatedAt.After(before.UpdatedAt) {
 			return fmt.Errorf("invalid delete transition")
 		}
 	case "rollback":
-		if targetID != recordTagTargetID(after.RecordID, after.RecordTagID) ||
+		if targetID != RecordTagTargetID(after.RecordID, after.RecordTagID) ||
 			!legalRecordTagRollbackTransition(before, after) {
 			return fmt.Errorf("invalid rollback transition")
 		}
@@ -645,8 +645,30 @@ func isKnownProvenance(value string) bool {
 	return err == nil
 }
 
-func recordTagTargetID(recordID uuid.UUID, recordTagID uuid.UUID) string {
-	return "record_tag:" + recordID.String() + ":" + recordTagID.String()
+const recordTagTargetPrefix = "record_tag:"
+
+// RecordTagTargetID is the sole encoding of a record_tag history target (Core
+// 02 REQ-02-268): record_tag:<canonical record UUID>:<canonical record tag
+// UUID>. The operation chooses the record: a create addresses the after
+// value's record, a patch or delete the before value's record, and an inverse
+// keeps the target it reverses.
+func RecordTagTargetID(recordID uuid.UUID, recordTagID uuid.UUID) string {
+	return recordTagTargetPrefix + recordID.String() + ":" + recordTagID.String()
+}
+
+// ParseRecordTagTargetID accepts exactly what RecordTagTargetID emits: two
+// canonical, non-nil UUIDs after the record_tag prefix.
+func ParseRecordTagTargetID(targetID string) (uuid.UUID, uuid.UUID, error) {
+	rest, prefixed := strings.CutPrefix(targetID, recordTagTargetPrefix)
+	recordText, tagText, separated := strings.Cut(rest, ":")
+	recordID, recordErr := uuid.Parse(recordText)
+	tagID, tagErr := uuid.Parse(tagText)
+	if !prefixed || !separated || recordErr != nil || tagErr != nil ||
+		recordID == uuid.Nil || tagID == uuid.Nil ||
+		recordID.String() != recordText || tagID.String() != tagText {
+		return uuid.Nil, uuid.Nil, fmt.Errorf("invalid record_tag target %q", targetID)
+	}
+	return recordID, tagID, nil
 }
 
 func sameRecordLinkIdentity(left RecordLinkMutationValue, right RecordLinkMutationValue) bool {

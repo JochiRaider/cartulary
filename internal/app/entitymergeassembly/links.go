@@ -10,11 +10,11 @@ import (
 )
 
 type linkEffects struct {
-	store *links.Store
+	coordinator links.Coordinator
 }
 
 func NewLinkEffects() entitymerge.LinkEffectsPort {
-	return linkEffects{store: links.NewCoordinatorStore()}
+	return linkEffects{coordinator: links.NewCoordinator()}
 }
 
 func (effects linkEffects) RepointLinksTx(
@@ -22,7 +22,7 @@ func (effects linkEffects) RepointLinksTx(
 	tx pgx.Tx,
 	command entitymerge.RepointLinksCommand,
 ) (entitymerge.RepointLinksResult, error) {
-	result, err := effects.store.RepointMergedLinksTx(ctx, tx, links.RepointMergedLinksCommand{
+	result, err := effects.coordinator.RepointMergedLinksTx(ctx, tx, links.RepointMergedLinksCommand{
 		IncidentID:       command.IncidentID,
 		SurvivorRecordID: command.SurvivorRecordID,
 		LoserRecordID:    command.LoserRecordID,
@@ -45,7 +45,7 @@ func (effects linkEffects) RepointTagsTx(
 	tx pgx.Tx,
 	command entitymerge.RepointTagsCommand,
 ) (entitymerge.RepointTagsResult, error) {
-	result, err := effects.store.RepointMergedTagsTx(ctx, tx, links.RepointMergedTagsCommand{
+	result, err := effects.coordinator.RepointMergedTagsTx(ctx, tx, links.RepointMergedTagsCommand{
 		IncidentID:       command.IncidentID,
 		SurvivorRecordID: command.SurvivorRecordID,
 		LoserRecordID:    command.LoserRecordID,

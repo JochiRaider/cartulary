@@ -2,7 +2,7 @@
 
 ## 1. Scope and Source Posture
 
-**S-04 complete.** The targeted baseline and the expanded tag history checks passed on 2026-12-20. See §8 for the baseline and verification runs. The next tag slice, S-05, requires separate production authorization. The separate reference-read sequence (S-01 → S-03) has yet to start.
+**Session D complete.** S-04 completed on 2026-12-20. Session D, authorized on 2026-12-21 UTC, executed the remediation plan in §13: S-01 → S-02 → S-03, then S-05 → S-07 → S-08, then S-06 and S-09. §13.5 records each slice. Nothing is committed. SP-1 in §13.4 awaits approval by name and changes no adopted line until then.
 
 | Property | Value |
 | --- | --- |
@@ -12,9 +12,10 @@
 | Tracker and sole write in session B | `docs/handoffs/links-module-refactor-tracker.md` |
 | Framework read first | [Cartulary Modular Refactor Planning Framework](cartulary_modular_refactor_planning_framework.md) |
 | Baseline | `main` at `cafb57c6b901619a50ba28c6cb4565685ea2cea7`, two commits ahead of `origin/main` |
-| Sessions | 2026-12-20 UTC. A planned the work, B created this tracker, C ran the S-04 baseline, extended three existing Go tests and updated this handoff. |
+| Sessions | 2026-12-20 UTC, and 2026-12-21 UTC for D. A planned the work, B created this tracker, C ran the S-04 baseline, extended three existing Go tests and updated this handoff. |
 | Session C scope | S-04 tests and tracker only. Production, migrations, authored contracts, generated outputs, configuration, harness and UI remain outside scope. |
-| Verification posture | Sessions A and B used static inspection and Make discovery. Session C verified five selected rows. No full-owner, generated drift, performance or release claim. |
+| Session D scope | Every §13 slice: production code, tests, one catalog row and its generated index, the Links retired-declaration guard and this tracker. No migration, authored contract, configuration, harness or UI change. |
+| Verification posture | Sessions A and B used static inspection and Make discovery. Session C verified five selected rows. No full-owner, generated drift, performance or release claim. Session D ran the targeted rows, V-BOUND, Go lint, catalog, generated drift and Markdown checks recorded in §13.5. No `make check`, `ci`, performance or release claim. |
 
 ### Authority and inspected owner documents
 
@@ -61,7 +62,7 @@ Adjacent implementation outside the selected paths remains unreviewed in depth, 
 
 ## 2. Current-State Repository Inventory
 
-Paths are relative to `internal/modules/links/`. The 57 files comprise 32 production files, 21 test files and four test-support files. There are 31 top-level Go test functions. No files are excluded. H indicates changes could affect authority, storage, authorization or atomicity. M indicates consumer or verification risk. L indicates isolated fixture support. A dash means no direct generated dependency or distinct contract was identified. Named contracts include indirect effects.
+Paths are relative to `internal/modules/links/`. After session D, the 60 files comprise 34 production files, 22 test files and four test-support files. There are 32 top-level Go test functions. Session D added `coordinator.go`, `record_reference_window.go` and `record_references_test.go`. No files are excluded. H indicates changes could affect authority, storage, authorization or atomicity. M indicates consumer or verification risk. L indicates isolated fixture support. A dash means no direct generated dependency or distinct contract was identified. Named contracts include indirect effects.
 
 ### Root production files
 
@@ -69,20 +70,22 @@ Paths are relative to `internal/modules/links/`. The 57 files comprise 32 produc
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `association_lookup.go` | Bounded explicit associations and ensure | `AssociationLookup`, `AssociationLink`, `ListAssociationsTx`, `LoadAssociationTx`, `EnsureAssociationTx` | Artifacts Note owner | pgx, link commands | `TestNoteAssociationResource` | Note association API | Links | H | Null field only. Ensure preserves existing provenance. |
 | `collection_actions.go` | Admission, validation DTOs and target locks | Record, Party and Tag collection commands, `Validate*CollectionTx`, `CollectionValidationError` | Timeline, Artifacts, Tasks/Decisions, Entities | Records, merged facts, partyassignment | Collection locks, assignments, merged endpoints | Collection actions | Links | H | Borrowed transaction and field-scoped errors |
-| `collection_mutations.go` | Scalar sync, collection writes, tag persistence | `CollectionMutationResult`, `SyncFieldReferenceWithMutationValuesTx`, `Apply*CollectionWithMutationValuesTx` | Source facades and adapters | pgx, field helpers, mutationvalue, valuecodec | Store, route, assignment, locks | Mutations and collection payloads | Links | H | Record/Party actions and tag writes have different projection paths |
+| `collection_mutations.go` | Scalar sync, collection writes, tag persistence | `CollectionMutationResult`, `SyncFieldReferenceWithMutationValuesTx`, `Apply*CollectionWithMutationValuesTx` | Source facades and adapters | pgx, field helpers, mutationvalue, valuecodec | Store, route, assignment, locks | Mutations and collection payloads | Links | H | Record/Party actions and tag writes have different projection paths. The tag create and delete constructors each name the record their operation addresses. |
 | `commands.go` | Typed commands and result access | `LinkType`, `LinkProvenance`, `Mutation`, parsers, four commands, `RecordLinkCommandResult.Mutation` | Source owners and assembly | vocabulary, mutationvalue | Store, merge, route | Relationship vocabulary | Links | M | Defensive copies |
+| `coordinator.go` | Merge repointing and projection-dependency capability | `Coordinator`, `NewCoordinator` | Entity merge and Revisions assembly | None; its methods live in `merge_effects.go` and `projection_dependencies.go` | Merge, Entities and Revisions tests | Merge history and projection dependencies | Links | H | Holds no merged facts and has no write method |
 | `field_refs.go` | Field-aware link SQL and tombstoning | Private state helpers | Collection writes and sync | pgx, common link state | Store, collection locks | Field-key identity | Links | H | Distinguishes explicit and field-routed bindings |
 | `history_projection.go` | Semantic history units | `projectLinkHistory`, `projectTagHistory` (private) | Revision contribution | historycontract | Contribution and route history | History units | Links | H | Distinct evidence-association kind |
 | `incident_bundle_source_port.go` | Bundle contribution | `NewIncidentBundleSourcePort` | Incident portability assembly, test support | sourceport, sourcestate | Portability and contribution tests | Bundle v8 | Links | H | Thin owner entrypoint |
 | `item_refs.go` | Format and parse opaque references | Record, Party and Tag item refs and parsers, `RecordLinkItemRef` | Source owners, Timeline adapter, reference read | UUID, strings | Item refs, Workbook integration | Item identity | Links | M | Keep item parsing independent of history admission |
-| `merge_effects.go` | Merge effect facade | `RepointMergedLinksTx`, `RepointMergedTagsTx`, commands and results | Entity merge assembly | mergeeffects, mutationvalue | Merge, entity and Revisions tests | Merge history | Links | H | Copies mutations and invalidations |
-| `projection_dependencies.go` | Bidirectional invalidation scope | `ProjectionDependentsTx` | Entity merge and Revisions assembly | pgx, retained links | Merge and rollback evidence | Projection dependencies | Links | H | Endpoint deletion can hide an existing dependency |
+| `merge_effects.go` | Merge effect facade | `Coordinator.RepointMergedLinksTx`, `Coordinator.RepointMergedTagsTx`, commands and results | Entity merge assembly | mergeeffects, mutationvalue | Merge, entity and Revisions tests | Merge history | Links | H | Copies mutations and invalidations |
+| `projection_dependencies.go` | Bidirectional invalidation scope | `Coordinator.ProjectionDependentsTx` | Entity merge and Revisions assembly | pgx, retained links | Merge and rollback evidence | Projection dependencies | Links | H | Endpoint deletion can hide an existing dependency |
 | `projection_mutations.go` | Collect refreshed endpoint IDs | Private `publishProjectionEffectsTx` | Link and collection commands | valuecodec, `ProjectionRows` | Writer overlap, route integration | Projection refresh | Links | H | Both mutation sides, sorted and deduplicated |
 | `record_link_commands.go` | Upsert, supersede, tombstone and state conversion | `UpsertLinkCommandTx`, `InsertSupersedesCommandTx`, `TombstoneActiveLinkCommandTx` | Timeline, Evidence, Assessments, Artifacts | pgx, pgtype, valuecodec, mutationvalue | Store, endpoint locks, merged endpoints | Canonical mutations | Links | H | Preserve no-op and metadata patch semantics |
-| `record_references.go` | Authorization, eligibility, keyset SQL and page assembly | `RecordReferences.List`, `NewRecordReferences`, DTOs, ports, `RecordReferenceWindow`, `ListRecordReferencesTx`, `RecordReferenceLinkTypes` | Workbook assembly, Artifacts and Projections adapters, plan test | dbport, pgx, envelopes, injected access and owner facts | Reference plan, Workbook integration | `listRecordReferences` | Links | H | Raw windows precede page-level eligibility checks |
+| `record_reference_window.go` | One bounded keyset window: SQL, arguments and row scan | Private `recordReferenceWindow`, `listRecordReferenceWindowTx` | `RecordReferences.List`, plan test through `export_test.go` | pgx | Reference plan, cancellation, Workbook integration | `listRecordReferences` | Links | H | Unfiltered by design, so only `List` reads a window |
+| `record_references.go` | Authorization, eligibility, window loop and page assembly | `RecordReferences.List`, `NewRecordReferences`, DTOs, ports, `RecordReferenceFact` | Workbook assembly, Artifacts and Projections adapters | dbport, pgx, envelopes, injected access and owner facts | Reference plan, cancellation, Workbook integration | `listRecordReferences` | Links | H | Each page re-derives authorization and eligibility. A failed read returns a zero page. |
 | `recovery_state.go` | Recovery contribution | `RecoveryStateContribution` | Recovery assembly | sourcestate, recoverystate | Source state contribution test | Recovery catalog | Links | H | Authoritative and transient inventory |
 | `revision_provider_contribution.go` | Register both non-row targets | `RevisionProviderContribution` | Revision assembly | Revisions, revisionprovider, valuecodec | Contribution, history, rollback | Target catalog | Links | H | Validator, references, facets and inverses |
-| `store.go` | Construction, endpoint locks, metadata policy and supersession checks | `Store`, `NewStore`, `NewMutationStore`, `NewCoordinatorStore`, `ProjectionRows`, `EndpointUnavailableError`, `IsMergedEndpointTx`, `HasActiveIncomingSupersedesLinkForUpdateTx`, constants | Application assembly, Entities | Records, enveloperead, vocabulary, pgx | Store, locks, merged endpoint | Admission and storage | Links | H | Capability differences matter |
+| `store.go` | Construction, endpoint locks, metadata policy and supersession checks | `Store`, `NewStore`, `NewMutationStore`, `ProjectionRows`, `EndpointUnavailableError`, `IsMergedEndpointTx`, `HasActiveIncomingSupersedesLinkForUpdateTx`, constants | Application assembly, Entities | Records, enveloperead, vocabulary, pgx | Store, locks, merged endpoint | Admission and storage | Links | H | Both writer modes require merged facts at construction |
 
 ### Facts, assignment and vocabulary
 
@@ -102,13 +105,13 @@ Paths are relative to `internal/modules/links/`. The 57 files comprise 32 produc
 | Path | Current responsibility | Exported/public symbols or package surface | Inbound callers | Outbound dependencies | Tests touching it | Generated artifacts or contracts touched | Suspected target owner module | Risk level | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `internal/mergeeffects/merge_effects.go` | Repoint and deduplicate in SQL | Internal `RepointLinksTx`, `RepointTagsTx`, `LinkDependencies`, commands and results | Root merge facade | pgx, vocabulary, mutationvalue, valuecodec | Merge, Entities and rollback | Merge mutations | Links | H | Retained attribution and pre-move tag targets |
-| `internal/mutationvalue/mutation.go` | Mutation grammar and copying | `Value`, `New`, `Copy`, accessors, target and operation constants | Commands, collections, merge | UUID, reflect | Mutation tests | Mutation carrier | Links | H | Recursive isolation on input and output |
+| `internal/mutationvalue/mutation.go` | Mutation grammar and copying | `Value`, `New`, `Copy`, accessors, target and operation constants | Commands, collections, merge | UUID, reflect, valuecodec | Mutation tests | Mutation carrier | Links | H | Recursive isolation on input and output. Targets must match the canonical grammar. |
 | `internal/revisionprovider/provider.go` | Currentness and inverse planning/application | `NewProvider`, `Provider.DescribeTargetsTx`, `ApplyInversesTx`, rollback errors | Revision contribution | Records, rollbackcontract, valuecodec, fieldnorm, pgx | Store, Revisions integration | Non-row rollback | Links | H | Preserve affected records, evidence coupling and write order |
 | `internal/revisionprovider/repository.go` | Batch current-state hydration | Private link/tag value loaders | Provider | pgx, pgtype, valuecodec, vocabulary | Store and rollback | Canonical current values | Links | H | Includes deleted state |
 | `internal/sourcestate/manifest.go` | Relations, paths and invariant declarations | Private authored manifest and descriptor | Source port and preparation | sourceport | Manifest and contribution tests | v8 descriptor | Links | H | Two relations and three paths |
 | `internal/sourcestate/port.go` | Export, staged application, validation and recovery | `NewSourcePort`, `RecoveryStateContribution` | Root contribution functions | sourceport, incidentportability, recoverystate, sqlshape, pgx | Round-trip and isolation tests | Bundle and recovery | Links | H | Actor rebinding and transient validation state |
 | `internal/sourcestate/prepare.go` | Strict decoding and staged preparation | Private `prepareImport`, admission and row helpers | Source port | valuecodec, fieldnorm, incidentportability | Preparation and portability tests | NDJSON, attribution and failures | Links | H | Multi-defect precedence |
-| `internal/valuecodec/valuecodec.go` | Pure encoding, decoding, identity and transition validation | Builders, decoders, identity parsers, `HistoryRecordReferences`, `ValidateHistoryMutation` | Writes, merge, rollback, portability | vocabulary, standard libraries, UUID | Codec, history, merge and portability | Canonical retained values | Links | H | PostgreSQL dependency forbidden |
+| `internal/valuecodec/valuecodec.go` | Pure encoding, decoding, identity and transition validation | Builders, decoders, identity parsers, `RecordTagTargetID`, `ParseRecordTagTargetID`, `HistoryRecordReferences`, `ValidateHistoryMutation` | Writes, merge, rollback, portability, mutation carrier | vocabulary, standard libraries, UUID | Codec, history, merge and portability | Canonical retained values | Links | H | PostgreSQL dependency forbidden. Sole encoder and parser of the tag history target. |
 
 ### Tests
 
@@ -119,17 +122,18 @@ The named tests are evidence entrypoints. Section 8 maps them to Make selections
 | `admission_members_external_test.go` | Decode request fixtures | Private `testMembers`, `testReaderMembers` | Assignment and route tests | strictjson | V-LOCK, V-STORE | Request admission | Links tests | L | Fixture framing |
 | `collection_lock_test.go` | Collection locking and refusal | Private `testCollectionTargetLocking` | `TestPartyAssignmentSnapshotSource` | Entities, envelopes, pgx, deadlines | V-LOCK | Target lock semantics | Links tests | H | Record and Party additions |
 | `endpoint_lock_test.go` | Endpoint serialization and overlapping writers | Private `testFreshLinkEndpointLocks`, `testLinkProjectionWriterOverlap` and projection probe | Assignment and collection tests | Records, Entities, pgx | V-LOCK | Lock ordering | Links tests | H | Wait and revalidate |
-| `export_test.go` | Expose production query to external test package | `RecordReferenceWindowStatementForTest` | Reference plan test | Root SQL and arguments | V-PLAN | Query plan | Links tests | M | Test-only access |
+| `export_test.go` | Expose the private window to the external test package | `RecordReferenceWindowForTest`, `ListRecordReferenceWindowForTest`, `RecordReferenceWindowStatementForTest` | Reference plan test | Root window SQL, arguments and execution | V-PLAN | Query plan | Links tests | M | Test-only access |
 | `internal/mutationvalue/mutation_test.go` | Grammar and copy isolation | `TestMutationRecursivelyIsolatesConstructionAndReaders`, `TestMutationConstructorRejectsInvalidGrammar` | Go harness | mutationvalue | V-MUTATION | Mutation carrier | Links tests | M | Nested maps and slices |
 | `internal/sourcestate/manifest_test.go` | Manifest exactness and copying | `TestManifestProjectsExactSourceStateSurfaceAndDefensiveCopies`, `TestManifestRejectsMalformedAuthoringMatrix` | Go harness | sourcestate | V-MANIFEST | Descriptor | Links tests | H | Reject malformed authoring |
 | `internal/sourcestate/prepare_test.go` | Strict import, error order, opacity | `TestPrepareImportEnforcesStrictNDJSONAndExactMembers`, `TestValidationPriorityIsFixedAcrossMultipleDefects`, `TestPreparedValueIsOpaqueCopiedAndWrongTypesDoNotPanic` | Go harness | portabilitysupport, sourceport, incidentportability | V-PREPARE | Bundle validation | Links tests | H | Multiple simultaneous defects |
 | `internal/valuecodec/valuecodec_test.go` | Shape, negative cases and operation matrix | `TestDecodeRecordMutationValuesRejectLegacyShapes`, `TestDecodeRecordLinkMutationValueStrictNegativeMatrix`, `TestDecodeRecordTagMutationValueStrictNegativeMatrix`, `TestDecodedMutationValuesRetainEveryCanonicalField`, `TestBuildRecordMutationValuesEmitCanonicalFreshMaps`, `TestHistoryMutationOperationMatrix` | Go harness | valuecodec | V-CODEC | History serialization | Links tests | H | S-04 uses literal tag targets for forward and inverse operations |
 | `item_refs_test.go` | Literal refs and strict parsing | `TestLinksItemRefsAreCanonical`, `TestLinksItemRefParsingIsStrict` | Go harness | Root item refs | V-ITEM | Item references | Links tests | M | Independent literal expectations |
 | `merge_test.go` | Full-tuple deduplication and provenance | `TestMergeDeduplicatesOnlyFullFieldAwareTupleCharacterization` | Go harness | PostgreSQL, fixtures, rollbackcontract | V-STORE | Repoint and inverse | Links tests | H | Retained creator and owner |
-| `merged_endpoint_test.go` | Refuse fresh additions and coordinator misuse | `TestFreshLinkAdditionRefusesMergedEntities` | Go harness | Entities, Records, store fixtures | V-MERGED | Admission | Links tests | H | Host and Identity |
+| `merged_endpoint_test.go` | Refuse fresh additions and stores without merged facts | `TestFreshLinkAdditionRefusesMergedEntities` | Go harness | Entities, Records, store fixtures | V-MERGED | Admission | Links tests | H | Host and Identity |
 | `party_assignment_facts_test.go` | Assignment state, snapshot and lock entrypoint | `TestPartyAssignmentSnapshotSource` | Go harness | Entities, Parties, facts, workbooksupport | V-LOCK | Assignment source | Links tests | H | Runs both lock helper suites |
 | `portability_test.go` | Reject unknown link members | `TestLinksIncidentBundleRejectsUnknownLinkMembersBeforeMutation` | Go harness | Source port, PostgreSQL, fixtures | V-STORE | Bundle shape | Links tests | H | Refuse before writes |
 | `record_reference_plan_test.go` | Inspect actual SQL plans | `TestRecordReferenceWindowPlanIsSubjectDriven` | Go harness | PostgreSQL, test SQL bridge | V-PLAN | Reference keyset | Links tests | H | Initial and continuation probes |
+| `record_references_test.go` | Cancellation of the reference read | `TestRecordReferenceReadStopsAtCancellation` | Go harness | PostgreSQL, storesupport, access and counterpart probes | V-CANCEL | Reference read | Links tests | H | Three cancellation points, each returning a zero page |
 | `revision_provider_contribution_test.go` | Provider registration and reference projection | `TestRevisionProviderContributionOwnsLinkAndTagHistoryFacet_Unit` | Go harness | Revisions, owner contribution | V-PROVIDER | Association facets | Links tests | H | Both non-row targets |
 | `route_projection_history_test.go` | Structured writes and cross-owner route effects | `TestTypedLinksAndTags_Unit`, `TestLinkTagProjectionHistoryQuery_Integration` | Go harness | Timeline, Workbook, server, socket, fixtures | V-STORE, V-ROUTE | HTTP, projection, history and events | Links tests | H | Both selections use services |
 | `source_state_contributions_test.go` | Exact source and recovery inventory | `TestSourceStateContributionsRemainExact_Unit` | Go harness | Source and recovery ports | V-STATE | Bundle paths and recovery classes | Links tests | H | Asserts descriptor order |
@@ -256,16 +260,19 @@ These IDs follow the target-specific planning request. They condense the framewo
 
 ## 7. Proposed Refactor Slice Plan
 
-S-04 is complete. The remaining slices require separate authorization. Each preserves observable behavior. No owner-document, contract, migration or generated-output changes are expected. The reference sequence can proceed independently. Section 8 gives the commands and the S-04 checkpoint.
+Every slice is complete: S-04 in session C, the rest in session D (§13.5). Each preserves observable behavior. No owner-document, contract, migration or generated-output changes are expected. The reference sequence can proceed independently. Section 8 gives the commands and the S-04 checkpoint.
 
 | Slice ID | Depends on | Intended change | Files/packages likely involved | Contract risks | Tests to add or preserve | Validation command | Rollback note | Completion criterion |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| S-01 | WF-08, authorization, RB-003 baseline | Characterize reference paging and current access before moving code | `workbook/record_references_integration_test.go`, Links read tests | Concealment, ties, eligibility, cancellation | Retain V-REF and V-PLAN. Cover equal timestamps, excluded tails, continuation without limit, membership loss between pages, closed incident, administrator-only denial, cancellation and no write effects where missing. | V-REF, V-PLAN | Revert only added characterization work | Each case has named passing evidence or S-02 stays blocked |
-| S-02 | S-01 | Separate window SQL, argument binding and row scan into a private implementation file within package `links`. Keep eligibility, transaction and effective limit in `RecordReferences.List`. | `record_references.go`, same-package window implementation, `export_test.go`, `record_reference_plan_test.go` | SQL order, limit plus one, query plan and last emitted cursor | Preserve actual production SQL plan probes and reference route behavior | V-PLAN, V-REF, V-BOUND | Recombine the file split without touching storage | Same SQL, results, authorization and plan behavior. No new package or policy grant. |
-| S-03 | S-02, fresh caller scan | Narrow raw production window visibility. Preserve test-only access to the actual query and first-window execution. Retire the exported membership accessor only if still unused. | Links read, window implementation and plan test bridge | Internal caller breakage or exposing unfiltered facts | Keep `RecordReferenceFact` and peer presentation ports used by Artifacts. Preserve paging and plan assertions. | V-PLAN, V-REF, V-BOUND | Restore only affected Go visibility and test access | Production page consumers still use `List`. No unresolved caller or duplicated SQL. Stop if a new external consumer appears. |
+| S-01 | WF-08, authorization, RB-003 baseline | `DONE` — Characterize reference paging and current access before moving code | `workbook/record_references_integration_test.go`, Links read tests | Concealment, ties, eligibility, cancellation | Retain V-REF and V-PLAN. Cover equal timestamps, excluded tails, continuation without limit, membership loss between pages, closed incident, administrator-only denial, cancellation and no write effects where missing. | V-REF, V-PLAN | Revert only added characterization work | Each case has named passing evidence or S-02 stays blocked |
+| S-02 | S-01 | `DONE` — Separate window SQL, argument binding and row scan into a private implementation file within package `links`. Keep eligibility, transaction and effective limit in `RecordReferences.List`. | `record_references.go`, same-package window implementation, `export_test.go`, `record_reference_plan_test.go` | SQL order, limit plus one, query plan and last emitted cursor | Preserve actual production SQL plan probes and reference route behavior | V-PLAN, V-REF, V-BOUND | Recombine the file split without touching storage | Same SQL, results, authorization and plan behavior. No new package or policy grant. |
+| S-03 | S-02, fresh caller scan | `DONE` — Narrow raw production window visibility. Preserve test-only access to the actual query and first-window execution. Retire the exported membership accessor only if still unused. | Links read, window implementation and plan test bridge | Internal caller breakage or exposing unfiltered facts | Keep `RecordReferenceFact` and peer presentation ports used by Artifacts. Preserve paging and plan assertions. | V-PLAN, V-REF, V-BOUND | Restore only affected Go visibility and test access | Production page consumers still use `List`. No unresolved caller or duplicated SQL. Stop if a new external consumer appears. |
 | S-04 | WF-08, session C authorization and §8 baseline | `DONE` — Establish independent literal tag history targets across operations | `internal/valuecodec/valuecodec_test.go`, `store_test.go`, `revisions/integration_test.go` | Selecting the wrong side during repoint or inverse | Extended the operation matrix and store and merge tests. Preserved item references and loser-addressed patch/delete assertions. | V-CODEC, V-ITEM, V-STORE, V-ROLLBACK plus V-ROUTE | Revert only the S-04 assertions and test setup | Met. Each operation has a passing expectation independent of the formatter. |
-| S-05 | S-04, RB-003 | Consolidate history target formatting and comparisons in the existing pure codec. Keep the side selection with each operation. Leave public collection parsing and mutation admission unchanged. | `collection_mutations.go`, `internal/valuecodec`, `internal/mergeeffects`, `internal/revisionprovider` | Serialized targets, merge ownership, stale state and inverse application | Preserve literal cases, route history, merge and rollback. Keep UUID and malformed-target rejection behavior. | V-CODEC, V-ITEM, V-STORE, V-ROUTE, V-ROLLBACK, V-ENTITY, V-BOUND | Restore prior formatting sites as one change. No history or data rewrite. | One Links history formatter serves these paths, with byte-identical targets and unchanged error outcomes |
-| S-06 | S-03, S-05 | Check obsolete helpers, consumers, imports and verification reachability | Changed Links files and affected accounting declarations | Orphaned tests, new permissions, generated drift | Reuse compatible evidence. Recheck changed behavior only. | V-BOUND and affected §8 commands. V-CATALOG only on routing changes. | Revert isolated cleanup, retaining verified slices | No unused transitional path, changed public contract, orphan selector or out-of-scope diff |
+| S-05 | S-04, RB-003 | `DONE` — Consolidate history target formatting and comparisons in the existing pure codec. Keep the side selection with each operation. Leave public collection parsing and mutation admission unchanged. | `collection_mutations.go`, `internal/valuecodec`, `internal/mergeeffects`, `internal/revisionprovider` | Serialized targets, merge ownership, stale state and inverse application | Preserve literal cases, route history, merge and rollback. Keep UUID and malformed-target rejection behavior. | V-CODEC, V-ITEM, V-STORE, V-ROUTE, V-ROLLBACK, V-ENTITY, V-BOUND | Restore prior formatting sites as one change. No history or data rewrite. | One Links history formatter serves these paths, with byte-identical targets and unchanged error outcomes |
+| S-07 | S-05 | `DONE` — Carry the Links tag history target through Timeline verbatim (G-05, F-019) | `timeline/{ports,store,mentions_collections_store}.go`, `timelineassembly/relationship_adapters.go` | Timeline history order and rollback | Timeline tag history and rollback rows | Timeline rows named in §13.5 | Restore the parse and rebuild step | No Timeline code formats or parses a history target |
+| S-08 | S-05 | `DONE` — Move merge repointing and dependency reads to a `Coordinator` type (G-06, F-004) | `store.go`, `merge_effects.go`, `projection_dependencies.go`, entity merge and revision assembly | Lost restore refresh or merge effects | V-STORE, V-MERGED, V-LOCK, V-ENTITY, V-ROLLBACK, Revisions projection scope | Rows named in §13.5 plus V-BOUND | Restore `NewCoordinatorStore` | `Store` has no coordinator methods and the coordinator has no write methods |
+| S-06 | S-03, S-07, S-08 | `DONE` — Check obsolete helpers, consumers, imports and verification reachability | Changed Links files and affected accounting declarations | Orphaned tests, new permissions, generated drift | Reuse compatible evidence. Recheck changed behavior only. | V-BOUND and affected §8 commands. V-CATALOG only on routing changes. | Revert isolated cleanup, retaining verified slices | No unused transitional path, changed public contract, orphan selector or out-of-scope diff |
+| S-09 | S-06 | `DONE` — Validation and handoff: documentation lint, final diff audit, SP-1 draft, tracker and report | This tracker | Out-of-scope diffs | — | `make lint-markdown` and the final diff audit | Not applicable | §13.3 criteria met |
 
 Checkpoint before each risky movement with the current baseline, selected row results and exact expected diff. If characterization exposes a behavioral discrepancy, stop that slice and record the observed outcome, governing clause, migration implications and authorization needed. Do not freeze a known nonconformance into a structural change. Broader store redesign, schema changes, reverse-link materialization, UI changes and test ownership redistribution stay deferred or outside scope.
 
@@ -290,6 +297,7 @@ Run future selections from the repository root. “Yes” is the recommended bas
 | Integration V-MERGED | `make test-slice OWNER=module.links ROWS=module.links.integration.a_fresh_link_addition_refuses_a_merged_host_or_i_1c16e39c8d` | Merged endpoints | No | If fresh admission changes |
 | Integration V-ROUTE | `make test-slice OWNER=module.links ROWS=module.links.integration.link_and_tag_mutations_atomically_update_project_03f8283906` | Query, projection, history, rollback and socket | Yes, tags | `relationships.tags` evidence |
 | Integration V-PLAN | `make test-slice OWNER=module.links ROWS=module.links.integration.the_record_reference_window_is_answered_from_sub_b44ac64863` | Subject-index plan | Yes, references | PostgreSQL initial and continuation plans |
+| Integration V-CANCEL | `make test-slice OWNER=module.links ROWS=module.links.integration.the_record_reference_read_stops_at_cancellation_7f018fe604` | Reference read cancellation | Yes, references | Added in session D |
 | Integration V-REF | `make test-slice OWNER=module.workbook ROWS=module.workbook.integration.the_record_reference_read_conceals_every_unreada_6f161ff921,module.workbook.integration.the_record_reference_read_lists_exactly_its_memb_902cc4e76d` | Workbook reference route | Yes, references | `TestRecordReferencesConcealmentAndMergedCounterparts` and `TestRecordReferencesMembershipOrderAndPaging` |
 | Integration V-ROLLBACK | `make test-slice OWNER=module.revisions ROWS=module.revisions.integration.merge_aware_change_set_rollback_restores_survivo_130bd55b07` | Merge tag targets and inverse | Yes, tags | `TestMergeChangeSetRollback_Integration` checks original addresses and exact inverse pairs |
 | Integration V-ENTITY | `make test-slice OWNER=module.entities ROWS=module.entities.integration.the_explicit_merge_route_repoints_live_fan_out_p_0ec76e8044` | Entity merge route | No | Use for S-05 merge producer change |
@@ -303,11 +311,11 @@ Run future selections from the repository root. “Yes” is the recommended bas
 | Accounting V-CATALOG | `make source-check CHECK=catalog` | Test routing | No | Only on catalog changes |
 | Full check | `make check` | Developer verification gate | No | Broaden only for a concrete uncovered risk or explicit request |
 | Comprehensive | `make ci` | CI portfolio | No | No release claim here |
-| Documentation | `make lint-markdown` | Repository-wide authored Markdown | No | **Skipped** under the tracker-only write restriction. The target exposes no file selector and runs two fixers. |
+| Documentation | `make lint-markdown` | Repository-wide authored Markdown | No | Skipped in sessions A to C under their write restrictions. Session D ran it on 2026-12-21: no fixes, tree unchanged. |
 
 ### Evidence accounting and failure handling
 
-The `module.links` manifest has 16 active rows, comprising eight unit, seven integration (including store rows) and one browser. The verification contract declares `behavior_contract`, `source_contracts` and `incident_portability` under `module.links.verification`. The `relationships.tags` release obligation names V-ROUTE and V-ACTIVE. Preserve their identities and coverage. Test catalog and release assignments do not confer production ownership.
+The `module.links` manifest has 17 active rows, comprising eight unit, eight integration (including two store rows) and one browser. Session D added the V-CANCEL row. The verification contract declares `behavior_contract`, `source_contracts` and `incident_portability` under `module.links.verification`. The `relationships.tags` release obligation names V-ROUTE and V-ACTIVE. Preserve their identities and coverage. Test catalog and release assignments do not confer production ownership.
 
 For an authorized test invocation, use a fresh explicit `CARTULARY_TEST_RUN_ID` and retain the native session, exact selection, source baseline, run root, summary and owning exit code. The default results parent is `.cartulary/test-results`. Inspect broad expansion before selection. Distinguish product failures from configuration, harness and infrastructure failures. Diagnose before retrying, reuse compatible checks and stop once the affected behavior is covered. A new top-level test needs an admitted selector. Prefer subcases of existing tests where they express the same behavior.
 
@@ -365,16 +373,19 @@ Session C began with 46 unstaged tracked files, the untracked tracker and the tw
 | T-012 | Reconcile tracker and repository scope | WF-08 | `DONE` | T-002, T-011 | §§1, 10, 12 | Tracker is the sole introduced change |
 | T-013 | Record documentation check disposition | WF-08 | `DONE` | T-002 | F-018 and §8 | Skipped target and reason documented |
 | T-014 | Establish tag target characterization | WF-03 | `DONE` | T-012, session C authorization | S-04, §8 run records | Literal targets, negative cases and retained merge inverses pass |
-| T-015 | Consolidate tag history formatting | WF-05 | `TODO` | T-014, RB-003 | S-05 | Target and rollback evidence passes |
-| T-016 | Establish reference characterization | WF-03 | `TODO` | T-012, later authorization | S-01 | Access, paging and side-effect evidence passes |
-| T-017 | Separate and narrow raw reference access | WF-05 | `TODO` | T-016 | S-02, S-03 | Read facade and query results equivalent |
-| T-018 | Reassess store capability modes | WF-05 | `DEFERRED` | T-009 | F-004 | Caller analysis justifies a separate decision |
+| T-015 | Consolidate tag history formatting | WF-05 | `DONE` | T-014, RB-003 | S-05 | Target and rollback evidence passes |
+| T-016 | Establish reference characterization | WF-03 | `DONE` | T-012, session D authorization | S-01, §13.5 | Access, paging and side-effect evidence passes |
+| T-017 | Separate and narrow raw reference access | WF-05 | `DONE` | T-016 | S-02, S-03, §13.5 | Read facade and query results equivalent |
+| T-018 | Reassess store capability modes | WF-05 | `DONE` | T-009 | F-004, §13.1 G-06 | Session D caller analysis: coordinator split justified, writer modes kept |
 | T-019 | Frontend or grid refactor | WF-05 | `DROPPED` | T-005 | §3 | No target-owned frontend responsibility found |
-| T-020 | Review residual paths and evidence reachability | WF-08 | `TODO` | T-015, T-017 | S-06 | No unintended changes to surfaces or accounting |
+| T-020 | Review residual paths and evidence reachability | WF-08 | `DONE` | T-015, T-017, T-021, T-022 | S-06 | No unintended changes to surfaces or accounting |
+| T-021 | Carry Timeline tag targets verbatim | WF-05 | `DONE` | T-015 | S-07 | Timeline stores Links targets unchanged |
+| T-022 | Split the coordinator capability | WF-05 | `DONE` | T-015 | S-08, replaces T-018 | Coordinator and writer capabilities are distinct types |
+| T-023 | Validation and handoff | WF-08 | `DONE` | T-020 | S-09 | §13.3 criteria met |
 
 ## 10. Session Handoff Log
 
-Times are UTC on 2026-12-20. Session A was the read-only planning pass. Session B created this tracker. The only file written in B was `docs/handoffs/links-module-refactor-tracker.md`. Paths in the tables identify inspected sources unless explicitly marked written. Sessions A and B ran no product tests, generation, migrations, service operations or release workflows. Session C ran the targeted checks in §8 and edited only the three tests listed there and this tracker.
+Times are UTC on 2026-12-20, except session D, which ran on 2026-12-21. Its harness runs published between 01:39 and 02:02. The time suffixes in session D run IDs are labels, not timestamps. Session A was the read-only planning pass. Session B created this tracker. The only file written in B was `docs/handoffs/links-module-refactor-tracker.md`. Paths in the tables identify inspected sources unless explicitly marked written. Sessions A and B ran no product tests, generation, migrations, service operations or release workflows. Session C ran the targeted checks in §8 and edited only the three tests listed there and this tracker.
 
 ### Scope and authority
 
@@ -383,6 +394,7 @@ Times are UTC on 2026-12-20. Session A was the read-only planning pass. Session 
 | 02:20–02:26 | Codex A | Baseline captured | Framework, AGENTS chain, Core, Appendix J, domain, NLSpecs | `cat`, `sed`, `rg`, Git status and revision inspection | Target present, tracker absent | RB-001 at the time | Recheck before creation |
 | 02:33 | Codex B | Documentation authorized | Framework first, guidance, target, tracker path | `pwd`, `date -u`, `git rev-parse`, `git --no-optional-locks status`, `git diff`, `git ls-files`, `sha256sum` | Starting tracked and untracked baseline matched A | None for tracker creation | Preserve unrelated edits |
 | 14:56 | Codex C | S-04 tests and tracker authorized | Framework, tracker, root and backend guidance, test-ops skill, Core 02 §§12 and 15, domain vocabulary | `git --no-optional-locks status`, `git rev-parse HEAD`, `git diff`, `git ls-files`, `find`, `sha256sum` | Starting tracker and Links digests match B. §8 records the pre-existing changes by count and digest. | None for S-04 | Preserve all unrelated changes |
+| 01:30–02:10 | Claude D | §13 remediation authorized and executed | Tracker, AGENTS chain, backend and tooling guidance, test-ops skill, the Core 01, 02 and 04 clauses in §13.1 | `git status`, `git diff`, `git grep`, `make task-guide`, `make author-test-row-id` | Every §13 slice done in order. RB-003 and RB-004 closed. | SP-1 awaits approval | Approve SP-1 or leave it proposed |
 
 ### Backend module boundary
 
@@ -391,6 +403,7 @@ Times are UTC on 2026-12-20. Session A was the read-only planning pass. Session 
 | 02:20–02:26 | Codex A | All files inventoried | §2 and application, source and database files in §1 | `find`, `wc`, `cat`, `sed`, `awk`, `rg`, `git ls-files` | Source boundary justified, two candidate sequences | Separate implementation authorization | Review S-04 first |
 | 02:33–02:37 | Codex B | Caller and target recheck | Links tree, root constructors, raw windows, codec, merge and inverse consumers | `find`, `rg`, `sed`, read-only Python source inspection | 57 files and 82 external Go import matches. | RB-003 | Recheck consumers before changing visibility |
 | 14:57–14:59 | Codex C | S-04 test changes complete | Edited the three §8 tests. Read collection mutations, mergeeffects, valuecodec, revisionprovider, Revisions `rollback_apply_nonrow.go`, item and route tests, test helpers and migration 00008. | `rg`, `sed`, `git diff --check` | Original target survives the move and its inverse. No production edits. | RB-003 for S-05 | Keep the test literals independent of any shared formatter |
+| 01:39–02:02 | Claude D | S-02, S-03, S-05, S-07 and S-08 complete | Links root and private packages, Timeline ports and stores, Timeline, entity merge and revision assembly | `go build`, `go vet`, `gofmt`, `make lint CHECK=backend-boundary`, `make lint CHECK=go` | Read separated from persistence, raw window private, one tag target codec, Timeline stores targets verbatim, `Coordinator` type | None | None in this plan |
 
 ### Frontend module boundary
 
@@ -399,6 +412,7 @@ Times are UTC on 2026-12-20. Session A was the read-only planning pass. Session 
 | 02:20–02:26 | Codex A | Consumer impact identified | Browser reader, controller, inspector, component and browser tests | `cat`, `sed`, `rg` | Expansion and request behavior recorded | Local inspector edits | Preserve current user work |
 | 02:33–02:41 | Codex B | Concurrent activity before tracker creation | Existing inspector and Timeline diff, browser test paths | Git content comparison, `stat` | Changed unstaged content, same path list. No UI edits by this session. | None for planning | Revalidate overlapping sources if browser evidence is needed |
 | 15:01 | Codex C | Frontend unchanged | Existing Workbook changes in working tree | Git diff comparison | No frontend or browser changes needed for S-04 | None for S-04 | Recheck UI evidence only if scope expands |
+| 02:05 | Claude D | Frontend unchanged | Final diff path audit | `git status`, `git diff --name-only` | No `apps/` path changed, so no browser evidence was needed | None | Recheck only if scope widens |
 
 ### Contract and codegen
 
@@ -407,6 +421,7 @@ Times are UTC on 2026-12-20. Session A was the read-only planning pass. Session 
 | 02:20–02:26 | Codex A | Contract chain mapped | Workbook OpenAPI, inspector inputs, generated Go/TS projections, policy and topology | `rg`, `sed`, `head` | No generation planned. Drift unknown. | None for planning | Preserve all wire contracts |
 | 02:37–02:39 | Codex B | Route paths and target grammar rechecked | Go operation catalog, codec, mutation producers, source descriptor | `sed`, `rg` | Reference and merge routes, exact entity mention parameter and tag identity recorded | None for planning | Recheck authored inputs if scope changes |
 | 14:57–14:59 | Codex C | REQ-02-268–269 characterized | Core 02, codec, store and merge integration test changes in §8 | Source inspection and §8 checks | No contract, generation or routing changes | None for S-04 | Preserve exact serialized targets in S-05 |
+| 01:39–02:02 | Claude D | No contract change | Generated-artifact policy, render index, OpenAPI chain unchanged | `make source-check CHECK=catalog`, `make generate`, `make source-check CHECK=generated` | `make generate` changed only the render index hash of `module.links.json` | None | None |
 
 ### Tests and harness
 
@@ -415,6 +430,7 @@ Times are UTC on 2026-12-20. Session A was the read-only planning pass. Session 
 | 02:20–02:26 | Codex A | Static selection map | Test sources, family manifests, verification contracts, Make entrypoints | `make help ALL=1`, file inspection | Make discovery succeeded. No test baseline. | RB-002, RB-003 | Verify current selections before movement |
 | 02:33–02:39 | Codex B | Documentation check disposition recorded | Make recipes, Biome configuration, manifests, test sources | `make help ALL=1`, `sed`, `rg` | No tracker-only lint option. Repository-wide fixers skipped. | RB-003 for implementation | Use targeted §8 checks in a later authorized task |
 | 14:56–14:59 | Codex C | Baseline and verification passed | `tools/test_families/{module.links,module.revisions}.json`, §8 tests and run artifacts | `make help ALL=1`, `make task-guide OWNER=module.links DETAIL=rows`, `make task-guide OWNER=module.revisions DETAIL=rows`, four §8 `make test-slice` commands, `jq` | Five rows replayed before editing and five executed after editing. All Make exits 0. | None for S-04 | Recheck source compatibility before reuse |
+| 01:39–02:02 | Claude D | Characterization and every slice selection passed | Workbook and Links reference tests, codec, carrier and merged-endpoint tests, `module.links.json` | Targeted `make test-slice` rows in §13.5, cache-off probe runs, direct `go test -v` on two pure packages | Every selected row passed after its slice's last edit. One new row, V-CANCEL. | None | Reuse the §13.5 selections |
 
 ### Security and authorization
 
@@ -423,6 +439,7 @@ Times are UTC on 2026-12-20. Session A was the read-only planning pass. Session 
 | 02:20–02:26 | Codex A | Read and write boundaries mapped | Workbook handler and assembly, Links read, socket session, Core 01, 02 and 04 | `cat`, `sed`, `rg` | Concealment, endpoint admission and publication separated | RB-004 | Characterize continuation access |
 | 02:33–02:37 | Codex B | Rechecked read consumers | Reference window, assembly and route tests | `sed`, `rg` | Raw access scope distinguished from authorized page facade | RB-004 | Complete S-01 before S-02 |
 | 14:58–14:59 | Codex C | Incorrect record address rejected | Edited Links store and codec tests, inspected revision provider | §8 V-STORE and V-CODEC | Inverse validation refused the mismatched record. No changes to membership, reference reads or route authorization. | RB-004 remains separate | Keep S-01 as the prerequisite for read changes |
+| 01:39–02:02 | Claude D | Read authorization characterized and preserved | Workbook concealment test, Links read, merged-endpoint admission | V-REF, V-CANCEL, V-PLAN, V-MERGED | Per-page reauthorization, closed incident, deployment administrator and revoked membership asserted. Raw window unexported. No store without merged facts. | None | SP-1 would add the read rules to AC-631 |
 
 ### Open risks and next session
 
@@ -431,6 +448,7 @@ Times are UTC on 2026-12-20. Session A was the read-only planning pass. Session 
 | 02:26 | Codex A | Proposed content only | §1–2 evidence, no writes | `git diff --binary`, `git ls-files`, `sha256sum` | Baseline unchanged | RB-001, RB-002 at that time | Create tracker in write-enabled session |
 | 02:41–02:43 | Codex B | WF-00 through WF-08 documented | Wrote only this tracker. Inspected keyset decoder, pagination, item references and row manifests. | Exclusive file creation, `python3 -B` read-only inspection, Git and content comparisons | 57 inventory paths, 23 active row IDs, seven handoff tables and acyclic dependencies checked. No production changes. RB-001 closed by creation, RB-002 disposition documented through F-018. | RB-003 and RB-004 apply to future work | Obtain implementation authority and start T-014, or use T-016 for the independent read sequence |
 | 15:01 | Codex C | S-04 and T-014 complete | Updated this tracker and the three test files in §8 | `git diff --check`, Git and SHA-256 comparisons, read-only table inspection | No product implementation, configuration or harness edits. No S-04 blockers. | RB-003 for production, RB-004 for read movement | S-05 is next for tags after separate authorization and source revalidation |
+| 02:10 | Claude D | Session D complete | This tracker | `make lint-markdown`, `git diff --check`, path audit against §13.5 | §13.3 met. Nothing committed. | SP-1 approval | Review the diff and commit when the owner decides |
 
 ### Restart procedure
 
@@ -441,16 +459,17 @@ Times are UTC on 2026-12-20. Session A was the read-only planning pass. Session 
 
 ## 11. Open Questions and Blockers
 
-The original creation restriction (RB-001) ended in session B. The broad Markdown fixer issue (RB-002) is recorded as a skipped check, with no current blocker to documentation. Only the following items affect safe future implementation.
+The original creation restriction (RB-001) ended in session B. The broad Markdown fixer issue (RB-002) was a skipped check until session D ran `make lint-markdown` without fixes. Only the following items affect safe future implementation.
 
 | ID | Question or blocker | Why it matters | Needed authority or evidence | Current status |
 | --- | --- | --- | --- | --- |
-| RB-003 | Production work remains unauthorized. The S-04 test gate is satisfied. | A future change to the formatter or reference read needs its own scope and compatible baseline | Obtain authorization for the selected slice. Revalidate §8 evidence against the current source, including V-BOUND before structural movement. | `TODO` |
-| RB-004 | `BLOCKED: missing characterization` for S-02 and S-03 | A page can cross hidden rows, a membership change or an ordering tie | Resolve the S-01 cases with existing or new evidence, especially revoked access between pages, equal timestamps and excluded tails | `BLOCKED` |
+| RB-003 | Production work remains unauthorized. The S-04 test gate is satisfied. | A future change to the formatter or reference read needs its own scope and compatible baseline | Obtain authorization for the selected slice. Revalidate §8 evidence against the current source, including V-BOUND before structural movement. | `CLOSED` in session D, which authorizes every remaining slice |
+| RB-004 | `BLOCKED: missing characterization` for S-02 and S-03 | A page can cross hidden rows, a membership change or an ordering tie | Resolve the S-01 cases with existing or new evidence, especially revoked access between pages, equal timestamps and excluded tails | `CLOSED` by S-01 in session D, §13.5 |
+| SP-1 | Should AC-631 gain the clause proposed in §13.4? | REQ-01-712 and REQ-04-172 state the read's cancellation, no-effect, closed-incident, deployment-administrator and revoked-membership rules, but no acceptance criterion names them | Approval of SP-1 by name | `OPEN`, proposed only. S-01 supplies the evidence it would cite. |
 
 ## 12. Binary Completion Criteria
 
-AC-01 through AC-14 record planning completion as of session B. AC-15 records the separate S-04 checkpoint. Product acceptance and production authorization remain separate.
+AC-01 through AC-14 record planning completion as of session B. AC-15 records the separate S-04 checkpoint. AC-16 to AC-20 record session D against §13.3. Product acceptance and production authorization remain separate.
 
 | ID | Criterion | Result |
 | --- | --- | --- |
@@ -469,3 +488,245 @@ AC-01 through AC-14 record planning completion as of session B. AC-15 records th
 | AC-13 | No persistent repository changes introduced outside the tracker | PASS, baseline comparison |
 | AC-14 | Production implementation, test edits, generation and harness changes excluded | PASS in sessions A and B |
 | AC-15 | S-04 has independent tag target expectations, passing targeted evidence and no production changes | PASS in session C, §8 |
+| AC-16 | Every G-01 to G-10 gap resolved or explicitly awaiting approval, with evidence | PASS in session D. G-07 (SP-1) awaits approval. |
+| AC-17 | Adopted wire contracts preserved. No migration, generated output or authored contract changes, except routing for the new row. | PASS, §13.5 S-06 |
+| AC-18 | Each slice's selected rows pass after its last edit | PASS, §13.5 |
+| AC-19 | `make lint-markdown` passes and every change it makes is reviewed | PASS, no fixes applied |
+| AC-20 | The final diff touches only the paths named in §13.5 | PASS, 30 paths |
+
+## 13. Remediation Plan, Session D
+
+Session D began on 2026-12-21 UTC at `main` `fcfa0af93cd686413b43f72cc5b4c088d096f6cc` with a clean worktree. The S-04 tests and this tracker were committed with the earlier unstaged work. The Links tree still holds 57 files and 31 top-level Go tests. The request that opened session D authorizes every remaining slice, so RB-003 is closed. This section replaces the earlier rule that behavior is preserved by default. A slice may remove or simplify a surface when that improves the module, provided no adopted requirement or observable wire contract changes. Adopted specification lines change only on explicit approval of each item, so specification gaps appear here as proposed units.
+
+### 13.1 Gap register
+
+The register covers every open finding in §5, the characterization gaps in §4, RB-003 and RB-004, and two findings recorded in session D: F-019 and SP-1. Areas: S = specification, I = implementation, T = tests, D = documentation, P = boundary or routing policy.
+
+| Gap | Source | Remediation | Area | Rationale | Long-term benefit | Compatibility and migration impact | Risk if unresolved | Validation criteria | Slice |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G-01 | RB-004, §4 reference rows | Add characterization for timestamp ties across pages, exclusions that span several scan windows including a trailing run, a continuation without `limit`, membership revoked between pages, a closed incident, a deployment administrator without membership, cancellation, and the absence of history, revision, collaboration or link writes | T | REQ-01-712 and REQ-04-172 state these rules. Without evidence, S-02 and S-03 could change them unnoticed. | Every normative clause of the read has a named failing-if-broken test | None. Tests only. | Structural changes to the read rest on unverified paging and access behavior | V-REF and a new Links row pass with each case asserted. RB-004 closed. | S-01 |
+| G-02 | F-002 | Move the window statement, its arguments and the row scan into a private file as a package function. `RecordReferences` stops constructing a write `Store` to reach a read. | I | The read needs no write capability. Page eligibility, the transaction and the effective limit belong with `List`, persistence elsewhere. | One reason to change per file. The read cannot acquire write coupling through `Store`. | None. Same SQL, order, limit and plan. | Reviews of paging logic keep tripping over SQL and vice versa. The read holds an unused merged-facts writer. | V-PLAN and V-REF pass. V-BOUND passes. The SQL text is byte-identical. | S-02 |
+| G-03 | F-003 | Unexport the raw window type and function. Retire the unused `RecordReferenceLinkTypes`. Give the plan test its access through `export_test.go`. Add the retired names to the Links retired-declaration guard. | I, P | Only `List` and the plan test call the window. An exported unfiltered read invites a caller to skip eligibility and reauthorization (REQ-04-172). | A non-member cannot be served a raw window through a future caller. The public read surface is exactly `List` and its ports. | Internal Go API only. No external caller exists after a fresh scan. | A future consumer lists hidden counterparts or skips per-page authorization | Fresh caller scan finds no production consumer. V-PLAN, V-REF and V-BOUND pass. | S-03 |
+| G-04 | F-001 | Make `valuecodec` the sole encoder and parser of the `record_tag` history target. Have collection writes, merge repointing, the revision provider and the mutation carrier use it. State each producer's side choice explicitly. Validate the carrier against the canonical grammar. | I, T | REQ-02-268 names Links as the sole owner of one canonical grammar. Today four sites format it, the carrier accepts noncanonical UUIDs, and the collection producer lets the after side win implicitly. | One grammar, one parser. A future target change is made once. Noncanonical targets fail at construction. | No stored history changes. Producers already emit canonical lowercase targets. | Identity drift between producers, validators and rollback. A patch producer would address the wrong record. | S-04 literals and the new carrier cases pass. V-CODEC, V-ITEM, V-MUTATION, V-STORE, V-ROUTE, V-ROLLBACK, V-ENTITY and V-BOUND pass. No other formatter remains in Links. | S-05 |
+| G-05 | F-019, session D | Carry the Links tag history target through Timeline unchanged. Remove Timeline's parse and rebuild step and the silent skip of zero identities. | I | Every other source owner appends `mutation.TargetID()` verbatim. Timeline parses the target with the public item-ref parser and rebuilds it, so it constructs the Links encoding itself, contrary to REQ-02-268. | Timeline no longer depends on the target grammar. The item ref and history target can evolve separately. | None. The same string is stored. | A grammar change silently diverges in Timeline history. A malformed mutation is dropped from history instead of failing. | Timeline tag history and rollback rows pass. No Timeline code formats a history target. | S-07 |
+| G-06 | F-004 | Move merge repointing and projection-dependency reads to a separate `links.Coordinator` type. Remove `NewCoordinatorStore` and its fresh-addition guard. Keep the two writer modes, which differ by legitimate projection ownership. | I, T, P | The coordinator never adds links. Today it is a `Store` whose fresh additions fail at run time. A distinct type removes that hazard at compile time. | Capability is visible in the type. The writer cannot repoint and the coordinator cannot write. | Internal Go API. Three production call sites change constructors. | A misassembled coordinator is caught only at run time, if at all | V-STORE, V-MERGED, V-LOCK, V-ENTITY, V-ROLLBACK, the Revisions projection-scope row and V-BOUND pass. Coordinator methods are absent from `Store`. | S-08 |
+| G-07 | SP-1, session D | Draft a proposed acceptance clause for the read's cancellation, no-effect, per-page authorization, closed-incident and deployment-administrator rules | S | REQ-01-712 and REQ-04-172 state these rules, but AC-630 through AC-632 verify none of them | Acceptance names every normative rule of the read | None until adopted. Adoption adds an acceptance clause, no wire change. | Conformance claims omit normative behavior | The proposed block is present in §13.4, labelled proposed, and no adopted line changed | S-09 |
+| G-08 | F-013, F-015 | Keep V-LOCK, V-MERGED and the cross-owner rows in each affected slice's selection | D | Their evidence sits outside the obvious rows | Future sessions select the right rows | None | Lock or cross-owner regressions pass unnoticed | Each slice record names its rows and results | All |
+| G-09 | F-016 | Recheck the overlap. No frontend or browser change is planned. | D | The overlapping local edits were committed before session D | Browser evidence is not stale | None | None now | `git status` clean at start. No `apps/` path in any slice diff. | S-09 |
+| G-10 | F-018, RB-002 | Run `make lint-markdown` on the now-clean tree and review any rewrite | D | The fixers can only touch files that need fixes. A clean start makes every rewrite attributable. | Documentation lint is no longer skipped | None | Tracker formatting drifts from repository rules | The command passes. Any rewrite outside this tracker is reviewed and reported. | S-09 |
+| G-11 | F-005 | No change | — | Tag SQL and collection orchestration change together. A file split would move code without removing a dependency. | No churn | None | None identified | Recorded decision | — |
+| G-12 | §4 TODO rows | Keep each TODO as a precondition for the change it guards. No slice changes bulk, paste, conflict or save state, anchors, assessment adapters, tag-label integrity or the performance fixture. | D | These TODOs guard work outside this plan | Preconditions stay attached to the work they protect | None | A later session changes them without evidence | Slice diffs do not touch those owners. S-08 selects restore-dependency evidence because it moves `ProjectionDependentsTx`. | S-06 |
+| G-13 | RB-003 | Closed by the session D request | — | Authorization is granted | — | — | — | Recorded | — |
+
+### 13.2 Phases and workstreams
+
+Each slice is one workstream. The tracker is updated after each slice and before the next begins. Two chains are independent until S-06.
+
+| Phase | Slice | Depends on | Sequencing | Risks | Exit criteria |
+| --- | --- | --- | --- | --- | --- |
+| P1 Characterize | S-01 | §8 discovery | First | A case exposes nonconformance. Stop the read chain and record it. | Every G-01 case passes on unchanged production code. RB-004 closed. |
+| P2 Read structure | S-02 | S-01 | After S-01 | Changing SQL or limits when moving code | Byte-identical SQL. V-PLAN, V-REF and V-BOUND pass. |
+| P2 Read structure | S-03 | S-02 and a fresh caller scan | After S-02 | A hidden consumer of the raw window | No exported raw window. Guard updated. V-PLAN, V-REF and V-BOUND pass. |
+| P3 Tag identity | S-05 | S-04 | After S-03, so slices do not interleave | Choosing the wrong side, or rejecting retained history | Single encoder and parser. Tag rows pass. |
+| P3 Tag identity | S-07 | S-05 | After S-05 | Timeline history ordering or rollback | Timeline passes targets verbatim. Timeline tag rows pass. |
+| P4 Capabilities | S-08 | S-05, because both touch merge effects | After S-07 | Missing a coordinator consumer, or losing restore refresh | `Coordinator` type. Store rows, merge rows, rollback rows and V-BOUND pass. |
+| P5 Residue | S-06 | S-03, S-07, S-08 | After every production slice | Orphaned helpers, routing drift | No unused path, import or selector. V-BOUND and V-CATALOG pass when routing changed. |
+| P6 Validation and handoff | S-09 | S-06 | Last | Out-of-scope diffs | §13.3 criteria met. Tracker, handoff and report complete. |
+
+### 13.3 Completion criteria for session D
+
+1. Every G-01 to G-10 row is resolved or explicitly awaiting approval, with evidence in §13.5.
+2. Production changes preserve adopted wire contracts. No migration, generated output or authored contract changes, except routing for a new test row.
+3. Each slice's selected rows pass after its last edit. Any rerun follows a diagnosis.
+4. `make lint-markdown` passes. Every change it makes is reviewed.
+5. The final diff touches only the paths named in §13.5.
+
+### 13.4 Proposed specification unit SP-1
+
+> **Proposed, not adopted: unit SP-1, AC-631 clause.** A further page of the record-reference read after the caller's membership ends receives the concealed not-found response. The read succeeds in a closed incident. A deployment administrator without membership receives the concealed response. A successful page walk and a cancelled read change no link, history, revision or collaboration state, and a cancelled read returns no page.
+
+SP-1 adds a clause to the adopted AC-631, which verifies REQ-04-172, and names the REQ-01-712 cancellation and no-effect rules. Adopting it requires approval of SP-1 by name. Until then it lives only in this tracker. S-01 supplies the evidence it would cite.
+
+### 13.5 Session D slice records
+
+Slice records are appended below as each slice completes.
+
+#### S-01 reference read characterization — `DONE`
+
+S-01 added tests only. No production file changed. Every case passed on the unchanged read.
+
+| Test and entry point | Cases added |
+| --- | --- |
+| `internal/modules/workbook/record_references_integration_test.go` · `TestRecordReferencesMembershipOrderAndPaging` | Five links with one creation time page by descending link identity across four pages. Nine links to soft-deleted counterparts span several two-link scan windows on both pages, the last run trailing, and never count towards a page. A continuation without `limit` keeps the cursor's limit. A page walk changes no link, record, change set, change-set mutation, revision or collaboration intent. |
+| Same file · `TestRecordReferencesConcealmentAndMergedCounterparts` | A deployment administrator without membership receives the byte-identical concealed response. A walk continues after the incident closes. After membership ends, both the continuation and a fresh first page receive the concealed response. |
+| `internal/modules/links/record_references_test.go` · `TestRecordReferenceReadStopsAtCancellation` (new) | A read cancelled before it starts, while it authorizes or before its page commits fails with `context.Canceled`. |
+
+The new test has its own row, `module.links.integration.the_record_reference_read_stops_at_cancellation_7f018fe604`, from `make author-test-row-id`. Its fixture is `postgres_dedicated`, since the test commits its seed data. A first draft used `postgres_transaction`, which `make source-check CHECK=catalog` rejected because that capability needs a transaction-row approval and proven single-connection rollback. `make generate` then refreshed only the `module.links.json` hash in `tools/execution_topology_render_index.json`.
+
+A temporary probe run with the cache off (`links-s01-probe-workbook-20261221-0205`, `links-s01-probe-links-20261221-0205`) showed that each new case runs to its end. The probes were the only failures, and the probe lines were removed before verification. The probe text is absent from the tree.
+
+| Stage | Command | Run ID | Result |
+| --- | --- | --- | --- |
+| Verify | `make test-slice OWNER=module.workbook ROWS=` V-REF rows | `links-s01-verify-workbook-20261221-0150` | PASS, exit 0, cache miss |
+| Verify | `make test-slice OWNER=module.links ROWS=` V-PLAN and the new row | `links-s01-verify-links-20261221-0150` | PASS, exit 0, with the first fixture draft |
+| Routing | `make source-check CHECK=catalog` | `links-s01-catalog-20261221-0215` | FAIL, transaction-row approval missing. Fixed by the fixture change. |
+| Routing | `make source-check CHECK=catalog` | `links-s01-catalog-20261221-0222` | PASS |
+| Generated | `make source-check CHECK=generated` | `links-s01-generated-20261221-0224` | FAIL, render index stale after the catalog edit |
+| Generation | `make generate` | `links-s01-generate-20261221-0226` | PASS, one hash refreshed |
+| Generated | `make source-check CHECK=generated` | `links-s01-generated-20261221-0229` | PASS |
+| Verify | `make test-slice OWNER=module.links ROWS=` V-PLAN and the new row | `links-s01-verify-links-20261221-0229` | PASS, exit 0, final fixture |
+
+Finding F-020: when its commit fails, `RecordReferences.List` returns the filled page together with the error, because `describeTx` commits. Workbook discards the page on error, so no response shows it. S-02 corrects this contract and tightens the cancellation test.
+
+RB-004 is closed. The SP-1 evidence now exists.
+
+#### S-02 window persistence separated from the read — `DONE`
+
+| Change | Detail |
+| --- | --- |
+| `internal/modules/links/record_reference_window.go` (new) | Holds the window type, `recordReferenceWindowSQL`, its arguments and the private `listRecordReferenceWindowTx`. The SQL text is byte-identical to `HEAD`. `(*Store).ListRecordReferencesTx` remains only as a delegate, which S-03 removes. |
+| `internal/modules/links/record_references.go` | `RecordReferences` no longer holds or constructs a `Store`. `List` now opens the transaction, re-derives the subject, calls `pageTx` for the scan loop and `describeTx` for labels, and commits. `describeTx` labels items in place and no longer commits. Any failure returns a zero page, which corrects F-020. |
+| `internal/modules/links/record_references_test.go` | Each cancelled read must also return a zero page. |
+| `internal/modules/workbook/record_references_integration_test.go` | S-01 correction: the no-effect case now reads collaboration intents through `collaborationsupport.SnapshotIntentContent` instead of raw SQL. |
+
+V-BOUND found the S-01 defect. `collaboration-table-sql-is-owner-or-physical-evidence-only` forbids collaboration-table SQL outside its owner and the evidence helpers. S-01 had not selected V-BOUND because it changed tests only. From S-02 onward, every slice that adds SQL text to a test selects V-BOUND.
+
+| Stage | Command | Run ID | Result |
+| --- | --- | --- | --- |
+| Verify | `make test-slice OWNER=module.links ROWS=` V-PLAN and the cancellation row | `links-s02-verify-links-20261221-0240` | PASS, exit 0 |
+| Verify | `make test-slice OWNER=module.workbook ROWS=` V-REF | `links-s02-verify-workbook-20261221-0240` | PASS, exit 0 |
+| Boundary | `make lint CHECK=backend-boundary` | `links-s02-boundary-20261221-0240` | FAIL, two collaboration-table tokens in the S-01 Workbook test |
+| Verify | V-REF after the correction | `links-s02-verify-workbook-20261221-0255` | PASS, exit 0 |
+| Boundary | `make lint CHECK=backend-boundary` | `links-s02-boundary-20261221-0255` | PASS, exit 0 |
+
+#### S-03 raw window narrowed to the package — `DONE`
+
+The fresh caller scan, `git grep` for the three names under `internal/`, found only the read and the plan test. No consumer appeared after S-02.
+
+| Change | Detail |
+| --- | --- |
+| `record_reference_window.go` | `RecordReferenceWindow` became `recordReferenceWindow`. The `(*Store).ListRecordReferencesTx` delegate is gone. The window's documentation states why it is private. |
+| `record_references.go` | The unused `RecordReferenceLinkTypes` accessor is retired. The closed membership stays as the private `recordReferenceLinkTypes`. |
+| `export_test.go` | `RecordReferenceWindowForTest`, `ListRecordReferenceWindowForTest` and `RecordReferenceWindowStatementForTest` give the plan test the production statement and first-window execution. |
+| `record_reference_plan_test.go` | Uses the bridge and no longer constructs a `Store`. |
+| `tools/backend_module_boundaries.json` | `links-retired-production-declarations` gains `ListRecordReferencesTx`, `RecordReferenceLinkTypes` and `RecordReferenceWindow`, so none can be declared again in the Links root. |
+
+The production surface of the read is now `NewRecordReferences`, `RecordReferences.List`, the request and page types, and the access, merged-facts, presentation and counterpart ports. `RecordReferenceFact` stays public because the Artifacts presentation port receives it.
+
+| Stage | Command | Run ID | Result |
+| --- | --- | --- | --- |
+| Verify | `make test-slice OWNER=module.links ROWS=` V-PLAN and the cancellation row | `links-s03-verify-links-20261221-0305` | PASS, exit 0 |
+| Verify | `make test-slice OWNER=module.workbook ROWS=` V-REF | `links-s03-verify-workbook-20261221-0305` | PASS, exit 0 |
+| Boundary | `make lint CHECK=backend-boundary` | `links-s03-boundary-20261221-0305` | PASS, exit 0 |
+
+#### S-05 one codec for the tag history target — `DONE`
+
+| Change | Detail |
+| --- | --- |
+| `internal/valuecodec/valuecodec.go` | The private formatter becomes the exported `RecordTagTargetID`, the sole encoder of `record_tag:<record UUID>:<record tag UUID>`. The new `ParseRecordTagTargetID` is its strict inverse: exact prefix, exactly two segments, and canonical lowercase, non-nil UUIDs. The operation validators call the encoder. |
+| `collection_mutations.go` | `newRecordTagMutation`, which let the after record win implicitly, becomes `newRecordTagCreateMutation(after)` and `newRecordTagDeleteMutation(before, after)`. Each names the record its operation addresses (REQ-02-268): create addresses the after record, delete the before record. |
+| `internal/mergeeffects/merge_effects.go` | Both repoint sites encode through `valuecodec.RecordTagTargetID`, using the losing record before the move. The local formatter is deleted. |
+| `internal/revisionprovider/provider.go` | Currentness compares against `valuecodec.RecordTagTargetID`. The local `matchesRecordTagTargetID` is deleted. |
+| `internal/mutationvalue/mutation.go` | A `record_link` target must be a canonical, non-nil UUID. A `record_tag` target must pass `valuecodec.ParseRecordTagTargetID`. The carrier previously accepted uppercase, braced, URN and nil forms. |
+| `internal/valuecodec/valuecodec_test.go` | Subtest "the tag target grammar is exact" checks the literal encoding, the parse of the destination target and 13 rejected forms. |
+| `internal/mutationvalue/mutation_test.go` | Seven rejected carrier targets: uppercase, braced and nil link IDs, an uppercase record segment, a URN tag segment, an extra segment and a nil tag ID. |
+
+Production Links code now spells the grammar once, in `valuecodec`. The only other `record_tag:` literal in Links is `RecordTagItemRef` in `item_refs.go`. That is the public collection item ref, a separate Core 01 contract that happens to share the shape today, and it stays independent. Timeline still rebuilds the history target from that item ref, which S-07 removes.
+
+The §7 row said to keep the carrier's rejection behavior. G-04 supersedes that: the carrier now rejects more forms and accepts nothing new. No producer emits a form that is newly rejected. Stored history is unchanged, because producers already wrote canonical lowercase targets.
+
+Passing runs keep no subtest output. A direct `go test -v` run of the two pure packages showed the grammar subtest and all seven new carrier cases executing. That is iteration evidence only; the canonical evidence is in the table.
+
+| Stage | Command | Run ID | Result |
+| --- | --- | --- | --- |
+| Verify | `make test-slice OWNER=module.links ROWS=` V-CODEC, V-ITEM, V-MUTATION, V-PROVIDER, V-STORE and V-ROUTE | `links-s05-verify-links-20261221-0320` | PASS, 7 of 7 units, no cache hits |
+| Verify | `make test-slice OWNER=module.revisions ROWS=` V-ROLLBACK | `links-s05-verify-revisions-20261221-0320` | PASS, 3 of 3 units, no cache hits |
+| Verify | `make test-slice OWNER=module.entities ROWS=` V-ENTITY | `links-s05-verify-entities-20261221-0320` | PASS, 3 of 3 units, no cache hits |
+| Boundary | `make lint CHECK=backend-boundary` | `links-s05-boundary-20261221-0320` | PASS, exit 0 |
+
+#### S-07 Timeline carries the tag history target verbatim — `DONE`
+
+| Change | Detail |
+| --- | --- |
+| `internal/modules/timeline/ports.go` | `RecordTagMutation` holds `TargetID` in place of `RecordTagID` and `RecordID`. Its documentation states that the target is the Links-owned history target, which Timeline stores and never parses or builds (REQ-02-268). |
+| `internal/modules/timeline/store.go` | The private `recordTagMutation` mirrors the port type, so the existing conversion still holds. |
+| `internal/modules/timeline/mentions_collections_store.go` | `insertRecordTagMutationEntriesTx` appends `mutation.TargetID` as received. The silent skip of nil identities is gone: a malformed mutation now fails in the Links carrier instead of being dropped from history. |
+| `internal/app/timelineassembly/relationship_adapters.go` | The adapter passes `mutation.TargetID()` through. It no longer parses the history target with the public item-ref parser. |
+
+Every source owner now appends Links targets verbatim. Timeline's remaining `record_tag:` strings build public item refs in conflict values and the workbook projection. That is the Core 01 item-ref contract, not the history target, and G-05 does not cover it.
+
+The S-07 rows cover all three paths that write Timeline tag history. TestCreatePatchReplayAndRollback_Integration asserts ordered tag targets. The Workbook clipboard row drives the batch path through `applyBatchTagActionsTx`. V-ROUTE rolls back a tag mutation that Timeline wrote. The explicit-only Revisions measurement row was not needed.
+
+| Stage | Command | Run ID | Result |
+| --- | --- | --- | --- |
+| Verify | `make test-slice OWNER=module.timeline ROWS=` the create, patch and rollback integration row and the create-and-patch history store row | `links-s07-verify-timeline-20261221-0350` | PASS, 4 of 4 units, no cache hits |
+| Verify | `make test-slice OWNER=module.links ROWS=` V-ROUTE | `links-s07-verify-links-20261221-0350` | PASS, 3 of 3 units, no cache hits |
+| Verify | `make test-slice OWNER=module.workbook ROWS=` the shared-ingest clipboard paste row | `links-s07-verify-workbook-20261221-0350` | PASS, 3 of 3 units, no cache hits |
+| Boundary | `make lint CHECK=backend-boundary` | `links-s07-boundary-20261221-0350` | PASS, exit 0 |
+
+#### S-08 coordinator capability as its own type — `DONE`
+
+| Change | Detail |
+| --- | --- |
+| `coordinator.go` (new) | `Coordinator` and `NewCoordinator`. The type holds no state and has no write method. |
+| `merge_effects.go`, `projection_dependencies.go` | `RepointMergedLinksTx`, `RepointMergedTagsTx` and `ProjectionDependentsTx` move from `*Store` to `Coordinator`. Their bodies are unchanged. |
+| `store.go` | `NewCoordinatorStore` is removed. `NewStore` panics when merged entity facts are absent. The add-time check and `errMergedFactsUnavailable` are deleted, because no `Store` without merged facts can exist. |
+| `internal/app/entitymergeassembly/{links,reference_scope}.go`, `internal/app/revisionassembly/revisions.go` | The three production call sites use `links.NewCoordinator()`. |
+| `merge_test.go` | Three repoint calls use `NewCoordinator()`. |
+| `merged_endpoint_test.go` | The coordinator-store refusal case becomes a check that `NewStore(nil)` panics. |
+| `tools/backend_module_boundaries.json` | `links-retired-production-declarations` gains `NewCoordinatorStore`. |
+
+This revises the T-018 note. T-018 kept the run-time nil check for `NewStore(nil)`. With the coordinator split out, no composition legitimately lacks merged facts: every production `NewStore` call passes `hostidentity.NewSourceFacts()`. The check therefore guarded only a wiring defect. Refusing at construction reports that defect when the assembly is built, which for application assembly is at startup. `NewMutationStore` already refused nil merged facts, so both writer modes now share the invariant. The error-returning form was rejected: it would add a branch that can never run at five production sites, three of them inline expressions. A panic marks a programming defect, as the Reference Data owner already does.
+
+The Coordinator has no fresh-addition path, so the old negative test, which proved that a coordinator's additions failed at run time, has no subject left. The compiler now enforces it: `Coordinator` has no link command. REQ-02-273 admission is unchanged, and V-MERGED proves it for Host and Identity in both endpoint roles.
+
+Besides the planned rows, the selection adds `module.entities.integration.managed_service_assertions_for_merge_protected_s_4cdfe9a9e1`. That row composes the real `entitymergeassembly.NewReferenceScope`.
+
+| Stage | Command | Run ID | Result |
+| --- | --- | --- | --- |
+| Verify | `make test-slice OWNER=module.links ROWS=` V-STORE, V-MERGED and V-LOCK | `links-s08-verify-links-20261221-0420` | PASS, 4 of 4 units, no cache hits |
+| Verify | `make test-slice OWNER=module.entities ROWS=` V-ENTITY and the merge protected-set composition row | `links-s08-verify-entities-20261221-0420` | PASS, 4 of 4 units, no cache hits |
+| Verify | `make test-slice OWNER=module.revisions ROWS=` V-ROLLBACK, `projection_dependencies`, the delete-restore rollback row and `projection_scope` | `links-s08-verify-revisions-20261221-0420` | PASS, 4 of 4 units, no cache hits |
+| Boundary | `make lint CHECK=backend-boundary` | `links-s08-boundary-20261221-0420` | PASS, exit 0 |
+
+Every one of the nine selected rows ended `passed` in its row record. Rows in one Go package share a test unit, so the unit counts are lower than the row counts.
+
+#### S-06 residue and reachability — `DONE`
+
+| Check | Result |
+| --- | --- |
+| Unused code | `make lint CHECK=go` passed. Its staticcheck unit runs U1000 under `staticcheck.conf`, so no unexported helper, field or import is orphaned by S-02 to S-08. |
+| Stale names | `git grep` for `ListRecordReferencesTx`, `RecordReferenceLinkTypes`, `RecordReferenceWindow`, `NewCoordinatorStore`, `matchesRecordTagTargetID`, `recordTagTargetID`, `newRecordTagMutation` and `errMergedFactsUnavailable` finds them only in the retired-declaration guard, this tracker and the archived tar. One stale comment remained: the `TestFreshLinkAdditionRefusesMergedEntities` documentation still described a coordinator store. It now says no store can be composed without merged facts. |
+| Retired-declaration guard | The four session D names form one sorted group at the end of `links-retired-production-declarations`, which follows the list's existing convention of one sorted group per session. |
+| Routing and generated drift | The only catalog change is the S-01 row, which V-CATALOG accepted in S-01. `make source-check CHECK=generated` passed. The boundary policy is not an input of any generated output. |
+| Guarded owners (G-12) | No slice touched bulk, paste, conflict or save state, anchors, assessment adapters, tag-label integrity, the performance fixture, `apps/`, migrations or contracts. |
+| Inventory | §2 now lists `coordinator.go`, `record_reference_window.go` and `record_references_test.go`, the 60-file count, and the changed surfaces of the read, the store, the codec, the carrier and the coordinator. §8 names the cancellation row V-CANCEL and counts 17 active Links rows. |
+
+| Stage | Command | Run ID | Result |
+| --- | --- | --- | --- |
+| Go lint | `make lint CHECK=go` | `links-s06-lint-go-20261221-0450` | PASS, 6 of 6 units, no cache hits |
+| Generated drift | `make source-check CHECK=generated` | `links-s06-generated-20261221-0450` | PASS, exit 0 |
+| Boundary | `make lint CHECK=backend-boundary` before the guard reorder | `links-s06-boundary-20261221-0450` | PASS, exit 0 |
+| Boundary | `make lint CHECK=backend-boundary` after the guard reorder | `links-s06-boundary-20261221-0510` | PASS, exit 0 |
+| Verify | `make test-slice OWNER=module.links ROWS=` V-MERGED after the comment edit | `links-s06-verify-merged-20261221-0515` | PASS, 3 of 3 units, no cache hits |
+
+#### S-09 validation and handoff — `DONE`
+
+| §13.3 criterion | Evidence | Result |
+| --- | --- | --- |
+| 1. G-01 to G-10 resolved or awaiting approval | G-01 S-01, G-02 S-02, G-03 S-03, G-04 S-05, G-05 S-07, G-06 S-08, G-08 every slice record names its rows, G-09 and G-10 below. G-07 is SP-1 in §13.4. G-11 and G-13 need no action. G-12 was checked in S-06. | PASS. G-07 awaits approval. |
+| 2. Wire contracts preserved | No path under `contracts/`, `db/migrations/`, `packages/` or `apps/` changed. `make generate` changed only the render index hash of `module.links.json`. The reference read's SQL is byte-identical, and stored tag targets are unchanged. | PASS |
+| 3. Rows pass after each slice's last edit | Each record's table. V-MERGED was rerun in S-06 after the comment edit, and V-BOUND after the guard reorder. | PASS |
+| 4. Markdown lint | `make lint-markdown`: 159 files checked, no fixes applied. The `git status` list, the binary diff digest and the tracker bytes matched the snapshot taken before the run. | PASS |
+| 5. Final diff only in §13.5 paths | 27 tracked changes and three new files, each named in a slice record. `git diff --check` is clean. | PASS |
+
+G-09: no `apps/` path appears in the final diff, so no browser evidence goes stale. G-10: the Markdown fixers changed nothing.
+
+Session D changed observable behavior only where the plan called for stricter refusal. The mutation carrier rejects noncanonical history targets. Timeline no longer drops a tag mutation without identities, so a malformed one fails. `NewStore` panics without merged facts. `RecordReferences.List` returns no page with an error. No accepted input or produced output changed for well-formed callers.
+
+Handoff state:
+
+1. Nothing is committed. The working tree holds the 30 paths of §13.5 and no other change.
+2. SP-1 (§13.4) awaits approval by name. Until then, no adopted specification line changes.
+3. No `make check`, `ci` or release run was made. The slices' targeted selections cover the changed behavior. No change introduced a risk that only a broader suite would expose.
+4. A later session starts with the §10 restart procedure and the §8 selections, including V-CANCEL.

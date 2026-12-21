@@ -82,8 +82,7 @@ type attachedEvidenceMutation struct {
 }
 
 type recordTagMutation struct {
-	RecordTagID uuid.UUID
-	RecordID    uuid.UUID
+	TargetID    string
 	Operation   string
 	BeforeValue map[string]any
 	AfterValue  map[string]any

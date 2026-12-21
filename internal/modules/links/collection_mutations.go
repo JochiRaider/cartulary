@@ -213,7 +213,7 @@ func (s *Store) ApplyTagCollectionWithMutationValuesTx(ctx context.Context, tx p
 			return CollectionMutationResult{}, err
 		}
 		if inserted {
-			mutation, err := newRecordTagMutation("create", nil, &state)
+			mutation, err := newRecordTagCreateMutation(state)
 			if err != nil {
 				return CollectionMutationResult{}, err
 			}
@@ -238,7 +238,7 @@ func (s *Store) ApplyTagCollectionWithMutationValuesTx(ctx context.Context, tx p
 		if err != nil {
 			return CollectionMutationResult{}, err
 		}
-		mutation, err := newRecordTagMutation("delete", &before, &after)
+		mutation, err := newRecordTagDeleteMutation(before, after)
 		if err != nil {
 			return CollectionMutationResult{}, err
 		}
@@ -385,26 +385,26 @@ func (s recordTagState) mutationValue() valuecodec.RecordTagMutationValue {
 	})
 }
 
-func newRecordTagMutation(operation string, before *recordTagState, after *recordTagState) (Mutation, error) {
-	var recordID uuid.UUID
-	var recordTagID uuid.UUID
-	var beforeValue map[string]any
-	var afterValue map[string]any
-	if before != nil {
-		recordTagID = before.recordTagID
-		recordID = before.recordID
-		beforeValue = before.mutationValue().Map()
-	}
-	if after != nil {
-		recordTagID = after.recordTagID
-		recordID = after.recordID
-		afterValue = after.mutationValue().Map()
-	}
+// newRecordTagCreateMutation addresses the created tag's record (Core 02
+// REQ-02-268).
+func newRecordTagCreateMutation(after recordTagState) (Mutation, error) {
 	return mutationvalue.New(
 		mutationvalue.TargetRecordTag,
-		"record_tag:"+recordID.String()+":"+recordTagID.String(),
-		operation,
-		beforeValue,
-		afterValue,
+		valuecodec.RecordTagTargetID(after.recordID, after.recordTagID),
+		mutationvalue.OperationCreate,
+		nil,
+		after.mutationValue().Map(),
+	)
+}
+
+// newRecordTagDeleteMutation addresses the tag's record before deletion (Core
+// 02 REQ-02-268).
+func newRecordTagDeleteMutation(before recordTagState, after recordTagState) (Mutation, error) {
+	return mutationvalue.New(
+		mutationvalue.TargetRecordTag,
+		valuecodec.RecordTagTargetID(before.recordID, before.recordTagID),
+		mutationvalue.OperationDelete,
+		before.mutationValue().Map(),
+		after.mutationValue().Map(),
 	)
 }

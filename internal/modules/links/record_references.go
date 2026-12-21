@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,20 +38,6 @@ var recordReferenceLinkTypes = []LinkType{
 	LinkTypeSupersedes,
 }
 
-// RecordReferenceLinkTypes returns the closed membership of the read.
-func RecordReferenceLinkTypes() []LinkType { return slices.Clone(recordReferenceLinkTypes) }
-
-// RecordReferenceWindow is one bounded keyset window of the read.
-type RecordReferenceWindow struct {
-	IncidentID uuid.UUID
-	RecordID   uuid.UUID
-	Incoming   bool
-	Outgoing   bool
-	Limit      int
-	BeforeTime *time.Time
-	BeforeID   uuid.UUID
-}
-
 // RecordReferenceFact is one active link of the addressed record that the
 // membership admits, seen from the addressed record.
 type RecordReferenceFact struct {
@@ -62,62 +47,6 @@ type RecordReferenceFact struct {
 	FieldKey      *string
 	CounterpartID uuid.UUID
 	CreatedAt     time.Time
-}
-
-// recordReferenceWindowSQL reads one keyset window. UNION ALL lets each
-// direction use its own endpoint index; endpoints are distinct by constraint,
-// so a link appears in one branch only.
-const recordReferenceWindowSQL = `
-SELECT l.record_link_id, l.direction, l.link_type, l.field_key, l.counterpart_id, l.created_at
-FROM (
- SELECT record_link_id, 'outgoing' AS direction, link_type, field_key, dst_record_id AS counterpart_id, created_at
-   FROM record_links
-  WHERE $3 AND incident_id = $1 AND src_record_id = $2 AND field_key IS NULL
-    AND link_type = ANY($5::text[]) AND deleted_at IS NULL
- UNION ALL
- SELECT record_link_id, 'incoming' AS direction, link_type, field_key, src_record_id AS counterpart_id, created_at
-   FROM record_links
-  WHERE $4 AND incident_id = $1 AND dst_record_id = $2
-    AND link_type = ANY($5::text[]) AND deleted_at IS NULL
-) l
-WHERE ($6::timestamptz IS NULL OR (l.created_at, l.record_link_id) < ($6, $7::uuid))
-ORDER BY l.created_at DESC, l.record_link_id DESC
-LIMIT $8`
-
-func recordReferenceWindowArgs(w RecordReferenceWindow) []any {
-	types := make([]string, 0, len(recordReferenceLinkTypes))
-	for _, linkType := range recordReferenceLinkTypes {
-		types = append(types, linkType.String())
-	}
-	return []any{w.IncidentID, w.RecordID, w.Outgoing, w.Incoming, types, w.BeforeTime, w.BeforeID, w.Limit}
-}
-
-// ListRecordReferencesTx reads one window of member links in link creation
-// time descending, then link identity descending. Counterpart eligibility is
-// decided by RecordReferences.
-func (s *Store) ListRecordReferencesTx(ctx context.Context, tx pgx.Tx, w RecordReferenceWindow) ([]RecordReferenceFact, error) {
-	if w.Limit < 1 || w.Limit > 501 || (!w.Incoming && !w.Outgoing) {
-		return nil, fmt.Errorf("links: invalid record reference window")
-	}
-	rows, err := tx.Query(ctx, recordReferenceWindowSQL, recordReferenceWindowArgs(w)...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	facts := make([]RecordReferenceFact, 0)
-	for rows.Next() {
-		var fact RecordReferenceFact
-		var direction, linkType string
-		if err := rows.Scan(&fact.ID, &direction, &linkType, &fact.FieldKey, &fact.CounterpartID, &fact.CreatedAt); err != nil {
-			return nil, err
-		}
-		fact.Direction = RecordReferenceDirection(direction)
-		if fact.LinkType, err = ParseLinkType(linkType); err != nil {
-			return nil, err
-		}
-		facts = append(facts, fact)
-	}
-	return facts, rows.Err()
 }
 
 // ErrRecordReferenceSubjectNotFound conceals an addressed record that is
@@ -209,7 +138,6 @@ type RecordReferencePage struct {
 // holds, as a derivation of current links (Core 02 REQ-02-273).
 type RecordReferences struct {
 	pool          dbport.DB
-	store         *Store
 	envelopes     recordReferenceEnvelopes
 	access        RecordReferenceAccess
 	merged        MergedEntityFacts
@@ -231,7 +159,6 @@ func NewRecordReferences(pool dbport.DB, deps RecordReferenceDependencies) (*Rec
 	}
 	return &RecordReferences{
 		pool:          pool,
-		store:         NewStore(deps.Merged),
 		envelopes:     recordenvelope.Reader{},
 		access:        deps.Access,
 		merged:        deps.Merged,
@@ -242,7 +169,8 @@ func NewRecordReferences(pool dbport.DB, deps RecordReferenceDependencies) (*Rec
 
 // List reads one page in one transaction. Authorization and the subject are
 // re-derived for every page, and the access check's share locks hold the
-// caller's membership stable until the page is read; it writes nothing.
+// caller's membership stable until the page is read; it writes nothing. Any
+// failure, cancellation included, returns no page.
 func (r *RecordReferences) List(ctx context.Context, request RecordReferenceRead) (RecordReferencePage, error) {
 	if request.Limit < 1 || request.Limit > 500 || (!request.Incoming && !request.Outgoing) {
 		return RecordReferencePage{}, fmt.Errorf("links: invalid record reference read")
@@ -256,17 +184,32 @@ func (r *RecordReferences) List(ctx context.Context, request RecordReferenceRead
 	if err != nil {
 		return RecordReferencePage{}, err
 	}
+	page, err := r.pageTx(ctx, tx, subject, request)
+	if err != nil {
+		return RecordReferencePage{}, err
+	}
+	if err := r.describeTx(ctx, tx, subject.IncidentID, page.Items); err != nil {
+		return RecordReferencePage{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return RecordReferencePage{}, err
+	}
+	return page, nil
+}
+
+// pageTx scans windows until the page is full and an eligible lookahead
+// exists, or the links run out. Only an eligible lookahead establishes another
+// page, so the scan position and the public continuation position differ when
+// excluded links intervene.
+func (r *RecordReferences) pageTx(ctx context.Context, tx pgx.Tx, subject recordenvelope.Envelope, request RecordReferenceRead) (RecordReferencePage, error) {
 	presentation, err := r.presentations.PresentationForTx(ctx, tx, subject)
 	if err != nil {
 		return RecordReferencePage{}, err
 	}
-	window := RecordReferenceWindow{IncidentID: subject.IncidentID, RecordID: subject.RecordID, Incoming: request.Incoming, Outgoing: request.Outgoing, Limit: request.Limit + 1, BeforeTime: request.BeforeTime, BeforeID: request.BeforeID}
+	window := recordReferenceWindow{IncidentID: subject.IncidentID, RecordID: subject.RecordID, Incoming: request.Incoming, Outgoing: request.Outgoing, Limit: request.Limit + 1, BeforeTime: request.BeforeTime, BeforeID: request.BeforeID}
 	page := RecordReferencePage{Items: []RecordReferenceItem{}}
-	// Only an eligible lookahead establishes another page. The scan position
-	// and the public continuation position differ when excluded links
-	// intervene.
 	for {
-		facts, err := r.store.ListRecordReferencesTx(ctx, tx, window)
+		facts, err := listRecordReferenceWindowTx(ctx, tx, window)
 		if err != nil {
 			return RecordReferencePage{}, err
 		}
@@ -277,13 +220,13 @@ func (r *RecordReferences) List(ctx context.Context, request RecordReferenceRead
 		for _, fact := range eligible {
 			if len(page.Items) == request.Limit {
 				page.HasMore = true
-				return r.describeTx(ctx, tx, subject.IncidentID, page)
+				return page, nil
 			}
 			page.Items = append(page.Items, RecordReferenceItem{ItemRef: RecordLinkItemRef(fact.ID), Direction: fact.Direction, LinkType: fact.LinkType, FieldKey: fact.FieldKey, RecordID: fact.CounterpartID})
 			page.LastTime, page.LastID = fact.CreatedAt, fact.ID
 		}
 		if len(facts) < window.Limit {
-			return r.describeTx(ctx, tx, subject.IncidentID, page)
+			return page, nil
 		}
 		last := facts[len(facts)-1]
 		window.BeforeTime, window.BeforeID = &last.CreatedAt, last.ID
@@ -349,21 +292,22 @@ func (r *RecordReferences) eligibleTx(ctx context.Context, tx pgx.Tx, subject re
 	return eligible, nil
 }
 
-func (r *RecordReferences) describeTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, page RecordReferencePage) (RecordReferencePage, error) {
-	ids := make([]uuid.UUID, 0, len(page.Items))
-	for _, item := range page.Items {
+// describeTx labels each listed counterpart in place.
+func (r *RecordReferences) describeTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, items []RecordReferenceItem) error {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, item := range items {
 		ids = append(ids, item.RecordID)
 	}
 	described, err := r.counterparts.DescribeTx(ctx, tx, incidentID, ids)
 	if err != nil {
-		return RecordReferencePage{}, err
+		return err
 	}
-	for i := range page.Items {
-		counterpart, ok := described[page.Items[i].RecordID]
+	for i := range items {
+		counterpart, ok := described[items[i].RecordID]
 		if !ok || counterpart.DisplayText == "" {
-			return RecordReferencePage{}, fmt.Errorf("links: record reference counterpart %s has no description", page.Items[i].RecordID)
+			return fmt.Errorf("links: record reference counterpart %s has no description", items[i].RecordID)
 		}
-		page.Items[i].DisplayText, page.Items[i].ViewSchemaID = counterpart.DisplayText, counterpart.ViewSchemaID
+		items[i].DisplayText, items[i].ViewSchemaID = counterpart.DisplayText, counterpart.ViewSchemaID
 	}
-	return page, tx.Commit(ctx)
+	return nil
 }

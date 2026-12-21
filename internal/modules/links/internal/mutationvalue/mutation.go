@@ -3,9 +3,10 @@ package mutationvalue
 import (
 	"fmt"
 	"reflect"
-	"strings"
 
 	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/modules/links/internal/valuecodec"
 )
 
 const (
@@ -80,19 +81,13 @@ func Copy(values []Value) []Value {
 func validateTarget(kind string, id string) error {
 	switch kind {
 	case TargetRecordLink:
-		if _, err := uuid.Parse(id); err != nil {
+		parsed, err := uuid.Parse(id)
+		if err != nil || parsed == uuid.Nil || parsed.String() != id {
 			return fmt.Errorf("links: invalid record-link mutation target %q", id)
 		}
 	case TargetRecordTag:
-		parts := strings.Split(id, ":")
-		if len(parts) != 3 || parts[0] != TargetRecordTag {
+		if _, _, err := valuecodec.ParseRecordTagTargetID(id); err != nil {
 			return fmt.Errorf("links: invalid record-tag mutation target %q", id)
-		}
-		if _, err := uuid.Parse(parts[1]); err != nil {
-			return fmt.Errorf("links: invalid record-tag mutation record target %q", id)
-		}
-		if _, err := uuid.Parse(parts[2]); err != nil {
-			return fmt.Errorf("links: invalid record-tag mutation row target %q", id)
 		}
 	default:
 		return fmt.Errorf("links: invalid mutation target kind %q", kind)

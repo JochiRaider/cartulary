@@ -206,9 +206,11 @@ type RecordLinkMutation struct {
 	AfterValue   map[string]any
 }
 
+// RecordTagMutation is one Links tag mutation. TargetID is the Links-owned
+// history target, which Timeline stores verbatim and never parses or builds
+// (Core 02 REQ-02-268).
 type RecordTagMutation struct {
-	RecordTagID uuid.UUID
-	RecordID    uuid.UUID
+	TargetID    string
 	Operation   string
 	BeforeValue map[string]any
 	AfterValue  map[string]any

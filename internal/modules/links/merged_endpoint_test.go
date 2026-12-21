@@ -22,8 +22,8 @@ import (
 // Links boundary. Every fresh addition (a link command, a collection
 // validation and a collection addition) refuses a Host or Identity in state
 // merged, in either endpoint role, exactly as it refuses a soft-deleted
-// endpoint. The survivors stay linkable, and a coordinator store, which holds
-// no merged facts, fails closed on any addition.
+// endpoint. The survivors stay linkable, and no store can be composed without
+// merged facts.
 func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 	ctx := context.Background()
 	harness := storesupport.StartStore(t, "merged-link-endpoint")
@@ -126,10 +126,13 @@ func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	coordinator := links.NewCoordinatorStore()
-	err := link(coordinator, source, survivorHost)
-	var unavailable *links.EndpointUnavailableError
-	if err == nil || errors.As(err, &unavailable) {
-		t.Fatalf("coordinator store added a link: %v", err)
-	}
+	// A store that cannot judge merged endpoints is never composed.
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("links.NewStore accepted absent merged entity facts")
+			}
+		}()
+		links.NewStore(nil)
+	}()
 }
