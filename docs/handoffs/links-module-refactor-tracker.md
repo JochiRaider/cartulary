@@ -2,7 +2,9 @@
 
 ## 1. Scope and Source Posture
 
-**Session D complete.** S-04 completed on 2026-12-20. Session D, authorized on 2026-12-21 UTC, executed the remediation plan in §13: S-01 → S-02 → S-03, then S-05 → S-07 → S-08, then S-06 and S-09. §13.5 records each slice. Nothing is committed. SP-1 in §13.4 awaits approval by name and changes no adopted line until then.
+**Session D complete.** S-04 completed on 2026-12-20. Session D, authorized on 2026-12-21 UTC, executed the remediation plan in §13: S-01 → S-02 → S-03, then S-05 → S-07 → S-08, then S-06 and S-09. §13.5 records each slice. Its changes are committed on `main` as `09fb9a40c`. SP-1 in §13.4 awaits approval by name and changes no adopted line until then.
+
+**Session E planned, not authorized.** §14 plans the next iteration: remove legacy and dead surface and bring the module to a production-ready state, in slices S-10 to S-18. RB-005 records the missing authorization.
 
 | Property | Value |
 | --- | --- |
@@ -239,6 +241,17 @@ The canonical retained shapes contain 14 link members and 10 tag members. Link h
 | F-016. Browser evidence overlaps local changes | Inspector region and adjacent Timeline files in starting Git status | M, stale evidence | `defer` | Workbook frontend | Revalidate overlapping sources before claiming frontend readiness |
 | F-017. Framework catalog understates current Links ownership | REQ-01-712, assignment facts, history providers, source and recovery ports | M, unjustified relocation | `intentional/no_action` | Links | Retain semantic contributions. The generic service template alone does not justify another facade. |
 | F-018. Markdown lint can rewrite unrelated files | `tools/task_surface.generated.mk` invokes Biome `--write` over the repository and `spec-trace.mjs --mode fix` | H, scope violation if invoked | `must_fix` | Documentation execution planning | Addressed for this session by skipping the incompatible target and documenting the exception. No tooling change requested. |
+| F-019. Timeline rebuilt the Links tag history target | `timelineassembly` parsed the target with the public item-ref parser and Timeline formatted it again | H, identity drift | `should_fix` | Links and Timeline | Resolved by S-07 in session D |
+| F-020. A failed reference read returned a filled page | `describeTx` committed, so `List` returned the page with the commit error | M, misleading contract | `should_fix` | Links | Resolved by S-02 in session D |
+| F-021. The root restates the vocabulary under a second name | `store.go` re-exports 17 `vocabulary` constants; `commands.go` aliases `LinkType` and `LinkProvenance` and wraps both parsers. Outside Links, 28 references use the root spelling and three assembly files import `vocabulary`. `facts` returns `vocabulary` types, so that package must stay public. | M, two spellings for every token | `should_fix` | Links | §14 G-15 |
+| F-022. Migration-era method names persist | `Apply{RecordRef,PartyRef,Tag}CollectionWithMutationValuesTx` and `SyncFieldReferenceWithMutationValuesTx` are the only variants. The tombstone guards forbid declaring or calling the plain names. | L, misleading API | `should_fix` | Links | §14 G-17 |
+| F-023. Links retirement guards freeze names, not capabilities | Nine Links rules in `tools/backend_module_boundaries.json` list retired identifiers. `links-retired-string-mutators` has no `scan_paths`, so `.Tags(`, `.UpsertLinkTx(` and 20 other method names are forbidden in every backend package. Harness checker tests use four of these rules as fixtures. | M, cross-owner coupling and naming tax | `should_fix` | Links and harness tooling | §14 G-16 |
+| F-024. Private packages export package-local symbols | `valuecodec`: `ParseRecordLinkIdentity`, `ParseRecordTagIdentity`, `RecordLinkIdentity`, `RecordTagIdentity`, `StringFromMap`. `revisionprovider` re-exports three `rollbackcontract` errors that no caller uses. The root exports `RecordLinkItemRef`, used only inside the package. | L, accidental surface | `should_fix` | Links | §14 G-18 |
+| F-025. One type has two construction contracts | `NewStore` panics without merged facts (S-08). `NewMutationStore` and `NewRecordReferences` return errors. Entities builds a Links store on every call at two sites in `hostidentity/party_assignments.go`. | M, inconsistent failure modes and a hidden cross-owner dependency | `should_fix` | Links and Entities | §14 G-19 |
+| F-026. The module documents itself only through this tracker | One package comment exists, in `partyassignment`. 60 of 87 exported root declarations have no doc comment. `MergedEntityFacts`, a `Store` dependency, is declared in `record_references.go`. | M, onboarding and review cost | `should_fix` | Links | §14 G-20 |
+| F-027. Some Links-owned guarantees lack direct evidence | `facts.TimelineTagLabelsAreCanonicalTx` has no direct test; only Recovery calls it. The §4 rows for endpoint-hidden restore refresh and support or attachment links still carry TODOs. | H, silent integrity regression | `must_fix` | Links verification | §14 G-14 |
+| F-028. Empty directories remain in the local tree | `readshape`, `valuecodec`, `reportingprovider`, `revisionprovider` and `internal/incidentbundle` under `internal/modules/links` are empty, untracked and date from August 2026 | L, confusion only | `should_fix` | Local working tree | §14 G-21 |
+| F-029. The tracker hides current state behind history | About 125 KB covering sessions A to D. Current facts are spread across §§1–13. | M, later sessions act on superseded rows | `should_fix` | Documentation | §14 G-22 |
 
 The target scan found no production testutil imports, grid vendor imports, standalone HTTP or socket registration, or second view-schema engine. The framework's generic module catalog omits several current source contributions. Its broad validation examples are optional under local targeted-check guidance. Fixture names and test suffixes are unreliable selectors. For example, `TestTypedLinksAndTags_Unit` runs under a store-backed integration row.
 
@@ -260,7 +273,7 @@ These IDs follow the target-specific planning request. They condense the framewo
 
 ## 7. Proposed Refactor Slice Plan
 
-Every slice is complete: S-04 in session C, the rest in session D (§13.5). Each preserves observable behavior. No owner-document, contract, migration or generated-output changes are expected. The reference sequence can proceed independently. Section 8 gives the commands and the S-04 checkpoint.
+S-01 to S-09 are complete: S-04 in session C, the rest in session D (§13.5). S-10 to S-18 are the session E plan in §14 and require authorization (RB-005). Each preserves observable behavior. No owner-document, contract, migration or generated-output changes are expected. The reference sequence can proceed independently. Section 8 gives the commands and the S-04 checkpoint.
 
 | Slice ID | Depends on | Intended change | Files/packages likely involved | Contract risks | Tests to add or preserve | Validation command | Rollback note | Completion criterion |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -273,6 +286,15 @@ Every slice is complete: S-04 in session C, the rest in session D (§13.5). Each
 | S-08 | S-05 | `DONE` — Move merge repointing and dependency reads to a `Coordinator` type (G-06, F-004) | `store.go`, `merge_effects.go`, `projection_dependencies.go`, entity merge and revision assembly | Lost restore refresh or merge effects | V-STORE, V-MERGED, V-LOCK, V-ENTITY, V-ROLLBACK, Revisions projection scope | Rows named in §13.5 plus V-BOUND | Restore `NewCoordinatorStore` | `Store` has no coordinator methods and the coordinator has no write methods |
 | S-06 | S-03, S-07, S-08 | `DONE` — Check obsolete helpers, consumers, imports and verification reachability | Changed Links files and affected accounting declarations | Orphaned tests, new permissions, generated drift | Reuse compatible evidence. Recheck changed behavior only. | V-BOUND and affected §8 commands. V-CATALOG only on routing changes. | Revert isolated cleanup, retaining verified slices | No unused transitional path, changed public contract, orphan selector or out-of-scope diff |
 | S-09 | S-06 | `DONE` — Validation and handoff: documentation lint, final diff audit, SP-1 draft, tracker and report | This tracker | Out-of-scope diffs | — | `make lint-markdown` and the final diff audit | Not applicable | §13.3 criteria met |
+| S-10 | RB-005 | Add direct evidence for Links-owned guarantees (G-14) | `facts` tests, Revisions or Links restore evidence, §8 | Integrity and restore refresh | New tag-label and restore cases. Map support and attachment rows. | Rows named in §14.6 | Remove the new cases | Each case passes on unchanged code, and a mutation run shows it fails when its guarantee breaks |
+| S-11 | S-10 | One public vocabulary (G-15) | `commands.go`, `store.go`, callers in Timeline, Artifacts, Evidence, Assessments, Tasks/Decisions and assembly, vocabulary guard | Wrong token at a call site | V-VOCAB, V-STORE, V-ROUTE, V-LOCK, V-MERGED and touched owner rows | Rows named in §14.6 plus V-BOUND | Restore the re-exports | No `links.LinkType`, `links.LinkProvenance` or root token constant remains |
+| S-12 | S-11 | Replace name tombstones with structural guards (G-16) | `tools/backend_module_boundaries.json`, `tools/harness/static-analysis/tests/test-backend-boundary-{admission,mechanics}.mjs` | Losing a guard that protects an invariant | Checker tests with synthetic rules | V-BOUND and the `harness.harness_boundary_contract` operation | Restore the rules | No Links tombstone rule remains, and every structural rule still fires on its fixture |
+| S-13 | S-12 | Canonical collection method names (G-17) | `collection_mutations.go`, callers in Timeline, Artifacts, Tasks/Decisions, Entities and Timeline assembly | Missed call site | V-STORE, V-LOCK, V-MERGED, V-ROUTE and touched owner rows | Rows named in §14.6 plus V-BOUND | Restore the suffix | No `WithMutationValues` identifier remains |
+| S-14 | S-10 | Narrow package-local exports (G-18) | `internal/valuecodec`, `internal/revisionprovider`, `item_refs.go` | None outside each package | V-CODEC, V-PROVIDER, V-ITEM, V-STORE, V-ROLLBACK | Rows named in §14.6 plus Go lint | Re-export | The §14.1 scan finds no package-local export outside exported signatures |
+| S-15 | S-13 | One construction contract (G-19) | `store.go`, `merged_endpoint_test.go`, `entities/hostidentity`, import, Timeline and Workbook assembly | Startup composition failure, Entities assignment order | V-MERGED, V-LOCK, V-STORE, Entities assignment and assembly rows | Rows named in §14.6 plus V-BOUND | Restore the panic | Every Links constructor with injected dependencies returns an error, and no `links.NewStore` call remains outside composition |
+| S-16 | S-11, S-13, S-14, S-15 | Package and API documentation (G-20) | Every Links package, `record_references.go`, `store.go` | None | Compile and Go lint | `make lint CHECK=go` | Revert comments | Every package has a package comment, and every exported declaration in the public packages has a doc comment |
+| S-17 | S-16 | Residue, reachability and local cleanup (G-21) | Changed paths, §2, §8, empty local directories | Orphaned helpers, routing drift | Go lint, generated drift, V-CATALOG on routing change | Commands named in §14.6 | Not applicable | No unused path, stale name or empty directory remains |
+| S-18 | S-17 | Validation, tracker consolidation and handoff (G-22) | This tracker | Losing evidence during consolidation | — | `make lint-markdown` and the final diff audit | Restore the pre-consolidation tracker from Git | §14.5 criteria met |
 
 Checkpoint before each risky movement with the current baseline, selected row results and exact expected diff. If characterization exposes a behavioral discrepancy, stop that slice and record the observed outcome, governing clause, migration implications and authorization needed. Do not freeze a known nonconformance into a structural change. Broader store redesign, schema changes, reverse-link materialization, UI changes and test ownership redistribution stay deferred or outside scope.
 
@@ -382,6 +404,15 @@ Session C began with 46 unstaged tracked files, the untracked tracker and the tw
 | T-021 | Carry Timeline tag targets verbatim | WF-05 | `DONE` | T-015 | S-07 | Timeline stores Links targets unchanged |
 | T-022 | Split the coordinator capability | WF-05 | `DONE` | T-015 | S-08, replaces T-018 | Coordinator and writer capabilities are distinct types |
 | T-023 | Validation and handoff | WF-08 | `DONE` | T-020 | S-09 | §13.3 criteria met |
+| T-024 | Plan session E | WF-06 | `DONE` | T-023 | §14 | Gap register, slices, dependencies, risks and exit criteria recorded |
+| T-025 | Direct evidence for Links-owned guarantees | WF-03 | `TODO` | T-024, RB-005 | S-10 | §14.6 S-10 record |
+| T-026 | One public vocabulary | WF-05 | `TODO` | T-025 | S-11 | No root token re-export remains |
+| T-027 | Structural guards replace tombstones | WF-07 | `TODO` | T-026 | S-12 | No Links tombstone rule remains |
+| T-028 | Canonical collection method names | WF-05 | `TODO` | T-027 | S-13 | No `WithMutationValues` identifier remains |
+| T-029 | Narrow package-local exports | WF-05 | `TODO` | T-025 | S-14 | Scan clean |
+| T-030 | One construction contract | WF-05 | `TODO` | T-028 | S-15 | Constructors return errors, and Entities composes its Links store |
+| T-031 | Package and API documentation | WF-05 | `TODO` | T-026, T-028, T-029, T-030 | S-16 | Documentation scan clean |
+| T-032 | Residue, consolidation and handoff | WF-08 | `TODO` | T-031 | S-17, S-18 | §14.5 criteria met |
 
 ## 10. Session Handoff Log
 
@@ -395,6 +426,7 @@ Times are UTC on 2026-12-20, except session D, which ran on 2026-12-21. Its harn
 | 02:33 | Codex B | Documentation authorized | Framework first, guidance, target, tracker path | `pwd`, `date -u`, `git rev-parse`, `git --no-optional-locks status`, `git diff`, `git ls-files`, `sha256sum` | Starting tracked and untracked baseline matched A | None for tracker creation | Preserve unrelated edits |
 | 14:56 | Codex C | S-04 tests and tracker authorized | Framework, tracker, root and backend guidance, test-ops skill, Core 02 §§12 and 15, domain vocabulary | `git --no-optional-locks status`, `git rev-parse HEAD`, `git diff`, `git ls-files`, `find`, `sha256sum` | Starting tracker and Links digests match B. §8 records the pre-existing changes by count and digest. | None for S-04 | Preserve all unrelated changes |
 | 01:30–02:10 | Claude D | §13 remediation authorized and executed | Tracker, AGENTS chain, backend and tooling guidance, test-ops skill, the Core 01, 02 and 04 clauses in §13.1 | `git status`, `git diff`, `git grep`, `make task-guide`, `make author-test-row-id` | Every §13 slice done in order. RB-003 and RB-004 closed. | SP-1 awaits approval | Approve SP-1 or leave it proposed |
+| 02:03–02:16 | Claude, session E planning | Documentation-only planning step | Links tree, boundary policy, checker tests, constructors, package docs, §§3–5 | AST symbol scan, reference counts, `git grep`, `find` | §14 written. No code, policy or test change. | RB-005 | Authorize session E |
 
 ### Backend module boundary
 
@@ -449,6 +481,7 @@ Times are UTC on 2026-12-20, except session D, which ran on 2026-12-21. Its harn
 | 02:41–02:43 | Codex B | WF-00 through WF-08 documented | Wrote only this tracker. Inspected keyset decoder, pagination, item references and row manifests. | Exclusive file creation, `python3 -B` read-only inspection, Git and content comparisons | 57 inventory paths, 23 active row IDs, seven handoff tables and acyclic dependencies checked. No production changes. RB-001 closed by creation, RB-002 disposition documented through F-018. | RB-003 and RB-004 apply to future work | Obtain implementation authority and start T-014, or use T-016 for the independent read sequence |
 | 15:01 | Codex C | S-04 and T-014 complete | Updated this tracker and the three test files in §8 | `git diff --check`, Git and SHA-256 comparisons, read-only table inspection | No product implementation, configuration or harness edits. No S-04 blockers. | RB-003 for production, RB-004 for read movement | S-05 is next for tags after separate authorization and source revalidation |
 | 02:10 | Claude D | Session D complete | This tracker | `make lint-markdown`, `git diff --check`, path audit against §13.5 | §13.3 met. Nothing committed. | SP-1 approval | Review the diff and commit when the owner decides |
+| 02:16 | Claude, session E planning | Session E planned | This tracker | `make lint-markdown` | §14, F-019 to F-029, S-10 to S-18, T-024 to T-032 and RB-005 added | RB-005 | Start S-10 after authorization |
 
 ### Restart procedure
 
@@ -466,10 +499,11 @@ The original creation restriction (RB-001) ended in session B. The broad Markdow
 | RB-003 | Production work remains unauthorized. The S-04 test gate is satisfied. | A future change to the formatter or reference read needs its own scope and compatible baseline | Obtain authorization for the selected slice. Revalidate §8 evidence against the current source, including V-BOUND before structural movement. | `CLOSED` in session D, which authorizes every remaining slice |
 | RB-004 | `BLOCKED: missing characterization` for S-02 and S-03 | A page can cross hidden rows, a membership change or an ordering tie | Resolve the S-01 cases with existing or new evidence, especially revoked access between pages, equal timestamps and excluded tails | `CLOSED` by S-01 in session D, §13.5 |
 | SP-1 | Should AC-631 gain the clause proposed in §13.4? | REQ-01-712 and REQ-04-172 state the read's cancellation, no-effect, closed-incident, deployment-administrator and revoked-membership rules, but no acceptance criterion names them | Approval of SP-1 by name | `OPEN`, proposed only. S-01 supplies the evidence it would cite. |
+| RB-005 | Session E execution is not authorized | S-10 to S-17 change production code, tests and boundary policy across several owners | Authorization of session E, or of named slices | `OPEN` |
 
 ## 12. Binary Completion Criteria
 
-AC-01 through AC-14 record planning completion as of session B. AC-15 records the separate S-04 checkpoint. AC-16 to AC-20 record session D against §13.3. Product acceptance and production authorization remain separate.
+AC-01 through AC-14 record planning completion as of session B. AC-15 records the separate S-04 checkpoint. AC-16 to AC-20 record session D against §13.3. AC-21 records the session E planning step. §14.5 holds its execution criteria. Product acceptance and production authorization remain separate.
 
 | ID | Criterion | Result |
 | --- | --- | --- |
@@ -493,6 +527,7 @@ AC-01 through AC-14 record planning completion as of session B. AC-15 records th
 | AC-18 | Each slice's selected rows pass after its last edit | PASS, §13.5 |
 | AC-19 | `make lint-markdown` passes and every change it makes is reviewed | PASS, no fixes applied |
 | AC-20 | The final diff touches only the paths named in §13.5 | PASS, 30 paths |
+| AC-21 | Session E plan gives every gap a remediation, area, rationale, benefit, compatibility impact, risk and validation, and every slice its dependencies, risks and exit criteria | PASS, §14 |
 
 ## 13. Remediation Plan, Session D
 
@@ -730,3 +765,99 @@ Handoff state:
 2. SP-1 (§13.4) awaits approval by name. Until then, no adopted specification line changes.
 3. No `make check`, `ci` or release run was made. The slices' targeted selections cover the changed behavior. No change introduced a risk that only a broader suite would expose.
 4. A later session starts with the §10 restart procedure and the §8 selections, including V-CANCEL.
+
+## 14. Remediation Plan, Session E
+
+Session E removes legacy and dead surface and brings the Links module to a production-ready state. This section was written on 2026-12-21 UTC as a documentation-only step against `main` at `09fb9a40c`. No code, test, policy or generated file changed. Execution needs authorization (RB-005).
+
+For this plan, production-ready means:
+
+1. Every Links-owned guarantee has named evidence that fails when the guarantee breaks.
+2. Each concept has exactly one public name.
+3. No exported symbol exists only for its own package.
+4. Boundary policy states invariants rather than history.
+5. Construction fails in one documented way.
+6. A reader can learn ownership and invariants from the code and a short handoff.
+
+### 14.1 Survey method and results
+
+| Check | Method | Result |
+| --- | --- | --- |
+| Exported surface | A `go/ast` scan of non-test files listed 225 exported declarations in 12 packages. For each one, it counted references inside the package, outside it in production code, and outside it in tests, considering only files that import the package. | No fully dead symbol. 33 symbols are used only inside their package, most of them types in exported signatures that must stay exported. The rest are in F-021 and F-024. Two symbols are referenced only by tests outside the package: root `LinkTypeObservedOnHost` and `facts.FactReadError`. |
+| Unexported dead code | Staticcheck U1000, which runs under `make lint CHECK=go` (`links-s06-lint-go-20261221-0450`), plus a scan for unexported production functions that only tests reach | None |
+| Legacy markers | `git grep` for legacy, compat, deprecated, transitional, fallback, TODO and similar words in Links production code | None. The `_v1` names are view and digest contract versions. `sourcestate` accepts only bundle version 8. |
+| Vocabulary spellings | References outside Links | 28 through root re-exports, plus three assembly files that import `vocabulary` (F-021) |
+| Boundary policy | Links rules in `tools/backend_module_boundaries.json`, and references to their IDs | Nine tombstone rules (F-023). Four are fixtures in the checker tests. The structural rules are `links-valuecodec-no-postgres-dependency`, `links-source-tables`, `links-retained-field-facts-read-only` and `links-iteration3-no-open-vocabulary-construction`. |
+| Construction | Every Links constructor, and every `links.NewStore` call | Mixed contracts and per-call construction in Entities (F-025) |
+| Documentation | Package comments and doc comments on exported declarations | F-026 |
+| Evidence | Callers of `TimelineTagLabelsAreCanonicalTx`, and the §4 TODO rows | F-027 |
+| Local tree | `find internal/modules/links -type d -empty` | Five directories (F-028) |
+
+Considered and kept, with reasons:
+
+- `facts.FactReadError` hides SQL detail and still unwraps its cause.
+- `EndpointRole` and its constants type a field of the exported `EndpointUnavailableError`.
+- `links.Mutation` is the one public name of the history mutation carrier.
+- The raw literals in `testsupport`, such as `LinkProvenanceAutoMatch`, are independent expectations (the S-04 principle).
+- Tests named "Legacy" assert that legacy shapes are refused.
+- The F-005 file split stays declined (G-11).
+- The `testsupport` panic on an unsupported database type is test support only.
+
+### 14.2 Gap register
+
+Areas: S = specification, I = implementation, T = tests, D = documentation, P = boundary or routing policy, L = local working tree only.
+
+| Gap | Source | Remediation | Area | Rationale | Long-term benefit | Compatibility and migration impact | Risk if unresolved | Validation criteria | Slice |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G-14 | F-027 | Add a direct test that `TimelineTagLabelsAreCanonicalTx` accepts canonical labels and refuses a non-canonical label on an active binding and on a tombstoned one. Locate or add an assertion that restoring a deleted endpoint refreshes the counterpart whose link the deletion hid. Map the assessment-support and evidence-anchor rows into §8. Prefer subtests of registered tests. A new test function needs `make author-test-row-id`. | T, D | Recovery, Revisions and Projections rely on these guarantees, and the later slices change the code around them | Every Links-owned contract has evidence that fails when the contract breaks | Tests only. A new row also needs V-CATALOG and `make generate`. | An integrity check or restore refresh regresses with no failing test | Each case passes on unchanged code, and a mutation run makes it fail. The three §4 TODO rows name their evidence. | S-10 |
+| G-15 | F-021 | Delete the root's 17 token constants, the `LinkType` and `LinkProvenance` aliases, and the `ParseLinkType` and `ParseLinkProvenance` wrappers. Commands and callers use `links/vocabulary`. Retarget `links-iteration3-no-open-vocabulary-construction` to `vocabulary.LinkType(` and `vocabulary.LinkProvenance(`. | I, P | `facts` returns `vocabulary` types, so `vocabulary` must stay public. The root names are therefore a second spelling of every token. Keeping the root names as the only public surface was rejected, because it would need `facts` to stop exposing `vocabulary`, inverting a correct dependency. | One name and one import per token. A new link type is added in one place. | Internal Go API. About 28 references in Timeline, Artifacts, Evidence, Assessments, Tasks/Decisions and assembly change spelling. No wire or stored change. | Every new token widens two surfaces, and the guard covers only one spelling | `git grep` finds no `links.LinkType`, `links.LinkProvenance` or root token constant. The S-11 rows, V-BOUND and Go lint pass. | S-11 |
+| G-16 | F-023 | Delete the Links rules that forbid names: `links-retired-production-declarations`, `links-retired-string-mutators`, `links-iteration3-retired-conflict-calls`, the four `links-iteration3-retired-*-declarations`, `links-iteration3-retired-provider-wrappers` and `links-retired-incidentbundle-package-import`. Keep the four structural rules in §14.1. Rewrite the checker test cases that use deleted rules so they build synthetic policies. | P, T | A tombstone forbids a spelling, not a capability, so any other name bypasses it. Unscoped rules make every backend owner avoid Links' old method names. The compiler already rejects imports of the deleted package. Session D's own additions in S-03 and S-08 go too, because the unexported window, the S-01 tests and the `Coordinator` type now carry those protections. | The policy lists invariants that a reader can check. Names are free for canonical use. The checker tests stop depending on Links history. | Policy and harness test change only. Tooling guidance (`tools/AGENTS.md`) applies. | Naming tax and cross-owner coupling grow with every retirement | No Links rule lists retired identifiers. V-BOUND passes. The `harness.harness_boundary_contract` operation, which runs both checker test files, passes; confirm with `make task-guide` that `make test-slice OPERATION=` accepts it before relying on it. Each kept structural rule still flags its fixture. | S-12 |
+| G-17 | F-022 | Rename `Apply{RecordRef,PartyRef,Tag}CollectionWithMutationValuesTx` to `Apply{…}CollectionTx` and `SyncFieldReferenceWithMutationValuesTx` to `SyncFieldReferenceTx` | I | Only one variant of each remains. The suffix records the string-mutator migration. | Names describe behavior | Internal Go API. Ten production call sites in Timeline, Artifacts, Tasks/Decisions, Entities and Timeline assembly, and 21 test sites in Links. | The suffix suggests a second variant, and the tombstones would make the name permanent | `git grep WithMutationValues` is empty. The S-13 rows and V-BOUND pass. | S-13 |
+| G-18 | F-024 | Unexport the five `valuecodec` identity and map helpers. Delete the `revisionprovider` error aliases and use `rollbackcontract` directly. Unexport `RecordLinkItemRef`. | I | An exported name promises a consumer. These have none outside their package, and the aliases restate another owner's contract. | Each package's surface shows its real consumers | None outside each package | Accidental dependencies accumulate | The §14.1 scan finds no export used only by its own package, apart from types in exported signatures. The S-14 rows and Go lint pass. | S-14 |
+| G-19 | F-025 | `NewStore` returns `(*Store, error)`, like `NewMutationStore` and `NewRecordReferences`. Entities receives its Links store from composition instead of building one per call. Assemblies handle the error once. `TestFreshLinkAdditionRefusesMergedEntities` asserts the error. | I, T | Error-returning constructors are the repository convention. S-08 chose a panic so as not to put dead error branches at five call sites, three of them inline. Two of those sites exist only because Entities constructs per call. Composing the store once removes them. This revises the S-08 decision. | One failure contract per type. Entities' dependency on Links shows in its composition. Construction failures follow the existing startup error path. | Internal Go API in Links, Entities `hostidentity` and three assemblies. No behavior change for well-formed composition. | Two failure modes for one type, and a hidden cross-owner dependency | `git grep 'links.NewStore('` finds calls only in composition code and tests. The S-15 rows and V-BOUND pass. | S-15 |
+| G-20 | F-026 | Add a package comment to every Links package naming its responsibility and governing clauses. Document every exported declaration in `links`, `facts`, `vocabulary` and `partyassignment`. Move `MergedEntityFacts` next to `Store`. | I, D | Core 01 REQ-01-004–005 asks for an independently understandable boundary. Go doc is what other owners read. | Ownership and invariants live with the code, and this tracker can shrink | Comments and one declaration move. No staticcheck configuration change; that would be a repository-wide decision. | Knowledge stays in the tracker and the specification only | A mechanical scan finds no undocumented package or exported public declaration. Go lint passes. | S-16 |
+| G-21 | F-028 and residue | Remove the five empty directories with `rmdir`, which refuses a non-empty directory. Recheck unused code, stale names, routing and generated drift after S-11 to S-16. Refresh §2 and §8. | L, D, P | Moves since August left these directories, and every structural slice can orphan code | The working tree matches the repository, and the inventory matches the code | None. The directories are untracked. | Phantom packages and stale inventory | `find internal/modules/links -type d -empty` is empty. Go lint, generated drift and, on any routing change, V-CATALOG pass. | S-17 |
+| G-22 | F-029 | At session E close, make §1 a one-screen statement of current state and open items. Show only current facts in §§2, 4, 5 and 8. Move the sessions A to D planning tables and slice records into a closing history part without deleting any evidence. | D | Readers must cross four sessions to find current state | Later sessions start from current facts | Documentation only | Later sessions act on superseded rows | Every run ID from sessions C to E still appears. `make lint-markdown` passes. | S-18 |
+| G-23 | SP-1, G-07 | Carried forward unchanged | S | Approval belongs to the owner | — | None until adopted | Acceptance stays silent on the read's normative rules | Recorded as awaiting approval | — |
+
+### 14.3 Phases and workstreams
+
+Each slice is one workstream. The tracker is updated after each slice and before the next begins. The slices run in one chain. S-14 depends only on S-10 and may run earlier if nothing else is in flight.
+
+| Phase | Slice | Depends on | Sequencing | Risks | Exit criteria |
+| --- | --- | --- | --- | --- | --- |
+| P1 Evidence | S-10 | RB-005 | First, so later slices change code under evidence | A case exposes nonconformance. Record it and fix it before S-11 if it is Links-owned. | G-14 validation met |
+| P2 Public surface | S-11 | S-10 | Before S-12, because both edit the vocabulary guard | A call site picks the wrong token. The compiler catches spelling, and the owner rows catch semantics. | No root token surface. Rows, V-BOUND and Go lint pass. |
+| P2 Public surface | S-12 | S-11 | Before S-13, which needs the freed names | Deleting a rule that protects an invariant | Only structural Links rules remain. Checker tests pass with synthetic fixtures. |
+| P2 Public surface | S-13 | S-12 | After the guards | A missed call site, which the compiler catches | No `WithMutationValues`. Rows pass. |
+| P2 Public surface | S-14 | S-10 | Any time after S-10 | None outside the packages | Scan clean. Rows pass. |
+| P3 Construction | S-15 | S-13, because both edit `party_assignments.go` | After the renames | Entities' ordered assignment actions, and startup composition | One contract. No per-call construction. Rows pass. |
+| P4 Documentation | S-16 | S-11, S-13, S-14, S-15 | After every API change | Comments describing superseded names | Documentation scan clean |
+| P5 Residue | S-17 | S-16 | After every code slice | Orphaned helpers and routing drift | G-21 validation met |
+| P6 Validation and handoff | S-18 | S-17 | Last | Losing evidence while consolidating | §14.5 met |
+
+Selection rules for every slice:
+
+- Run the rows that the slice's §14.6 record names. Each slice includes V-BOUND when it adds SQL text, policy or cross-owner calls, and Go lint when it removes or renames code.
+- For a slice that touches several owners (S-11, S-13, S-15), take the rows of each changed package from `make task-guide OWNER=<owner> DETAIL=rows`. Size the selection with `make test-affected` before choosing anything broader.
+- Prove new subtests with a probe or mutation run, because passing runs keep no subtest output.
+- No `make check`, `ci` or release run is planned. Broaden only for a concrete risk that the targeted rows cannot cover, and record the reason first.
+
+### 14.4 Compatibility and migration summary
+
+No slice changes a wire contract, stored data, a migration, an authored contract or a generated output, apart from routing for any new test row. Internal Go API changes reach Timeline, Artifacts, Evidence, Assessments, Tasks/Decisions, Entities and five assembly packages in S-11, S-13 and S-15. Policy changes are confined to Links rules (S-11, S-12) and the two checker test files (S-12). The only behavior change is in S-15, where a store composed without merged facts fails with an error instead of a panic.
+
+### 14.5 Completion criteria for session E
+
+1. G-14 to G-22 are resolved, with evidence in §14.6. G-23 awaits approval.
+2. No wire contract, stored data, migration, authored contract or generated output changes, except routing for new test rows.
+3. Each slice's rows pass after its last edit. Any rerun follows a diagnosis.
+4. The §14.1 scan finds no package-local export outside exported signatures. No `links.LinkType`, `links.LinkProvenance` or `WithMutationValues` identifier remains. U1000 passes.
+5. The boundary policy holds no Links tombstone rule. V-BOUND and the checker tests pass.
+6. Every Links package has a package comment, and every exported declaration in the public packages has a doc comment.
+7. `make lint-markdown` passes, and every change it makes is reviewed.
+8. The final diff touches only the paths named in §14.6.
+
+### 14.6 Session E slice records
+
+Slice records are appended below as each slice completes.
