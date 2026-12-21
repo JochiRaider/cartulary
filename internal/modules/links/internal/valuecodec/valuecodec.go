@@ -89,6 +89,8 @@ var recordTagMembers = []string{
 	"deleted_at", "deleted_by_user_id",
 }
 
+// HistoryRecordReference is one record that a history value names, with the
+// incident the value places it in.
 type HistoryRecordReference struct {
 	IncidentID uuid.UUID
 	RecordID   uuid.UUID
@@ -560,22 +562,16 @@ func canonicalTimestamp(value map[string]any, key string) (time.Time, error) {
 	return parsed.UTC(), nil
 }
 
+// nullableInteger reads an integer member in each form a producer sends: int
+// from Map, float64 from stored history JSON and json.Number from a bundle.
 func nullableInteger(value map[string]any, key string) (*int, error) {
-	raw, ok := value[key]
-	if !ok {
-		return nil, fmt.Errorf("missing %s", key)
-	}
-	if raw == nil {
+	if value[key] == nil {
 		return nil, nil
 	}
 	var parsed int64
-	switch typed := raw.(type) {
+	switch typed := value[key].(type) {
 	case int:
 		parsed = int64(typed)
-	case int32:
-		parsed = int64(typed)
-	case int64:
-		parsed = typed
 	case float64:
 		parsed = int64(typed)
 		if float64(parsed) != typed {

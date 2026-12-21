@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -51,7 +52,13 @@ func validateUpsertLinkCommand(command UpsertLinkCommand) error {
 	if err := validateRecordLinkCommand(command.LinkType, command.Provenance, command.Confidence, command.SrcRecordID, command.DstRecordID); err != nil {
 		return err
 	}
-	if command.IncidentID == uuid.Nil || command.OwnerUserID == uuid.Nil || command.Now.IsZero() {
+	return validateCommandIdentity(command.IncidentID, command.OwnerUserID, command.Now)
+}
+
+// validateCommandIdentity admits what every link command names besides its
+// link: the incident, the acting user and the time.
+func validateCommandIdentity(incidentID, userID uuid.UUID, now time.Time) error {
+	if incidentID == uuid.Nil || userID == uuid.Nil || now.IsZero() {
 		return fmt.Errorf("%w: missing command identity or time", errInvalidRecordLink)
 	}
 	return nil
@@ -60,7 +67,7 @@ func validateUpsertLinkCommand(command UpsertLinkCommand) error {
 // lockRelationshipLinkTx locks and returns the active null-field link the
 // command names.
 func lockRelationshipLinkTx(ctx context.Context, tx pgx.Tx, command UpsertLinkCommand) (valuecodec.RecordLinkMutationValue, error) {
-	return rowstore.GetActiveLinkTx(ctx, tx, rowstore.LinkKey{
+	return rowstore.LockActiveLinkTx(ctx, tx, rowstore.LinkKey{
 		IncidentID:  command.IncidentID,
 		SrcRecordID: command.SrcRecordID,
 		DstRecordID: command.DstRecordID,
@@ -104,11 +111,11 @@ func (s *Store) insertLinkTx(ctx context.Context, tx pgx.Tx, link valuecodec.Rec
 // endpoints may take part in it.
 func (s *Store) InsertSupersedesCommandTx(ctx context.Context, tx pgx.Tx, command InsertSupersedesCommand) (RecordLinkCommandResult, error) {
 	now := command.Now.UTC()
-	if err := validateRecordLinkCommand(vocabulary.LinkTypeSupersedes, vocabulary.LinkProvenanceManual, nil, command.ReplacementRecordID, command.SupersededRecordID); err != nil {
+	if err := validateLinkTuple(vocabulary.LinkTypeSupersedes, command.ReplacementRecordID, command.SupersededRecordID); err != nil {
 		return RecordLinkCommandResult{}, err
 	}
-	if command.IncidentID == uuid.Nil || command.OwnerUserID == uuid.Nil || command.Now.IsZero() {
-		return RecordLinkCommandResult{}, fmt.Errorf("%w: missing command identity or time", errInvalidRecordLink)
+	if err := validateCommandIdentity(command.IncidentID, command.OwnerUserID, command.Now); err != nil {
+		return RecordLinkCommandResult{}, err
 	}
 	if err := validateSupersedesEndpointsTx(ctx, tx, command.IncidentID, command.ReplacementRecordID, command.SupersededRecordID); err != nil {
 		return RecordLinkCommandResult{}, err
@@ -129,13 +136,13 @@ func (s *Store) InsertSupersedesCommandTx(ctx context.Context, tx pgx.Tx, comman
 // TombstoneActiveLinkCommandTx deletes the matching active link. It reports
 // false, with no error, when none is active.
 func (s *Store) TombstoneActiveLinkCommandTx(ctx context.Context, tx pgx.Tx, command TombstoneActiveLinkCommand) (RecordLinkCommandResult, bool, error) {
-	if command.IncidentID == uuid.Nil || command.ActorUserID == uuid.Nil || command.Now.IsZero() {
-		return RecordLinkCommandResult{}, false, fmt.Errorf("%w: missing command identity or time", errInvalidRecordLink)
+	if err := validateLinkTuple(command.LinkType, command.SrcRecordID, command.DstRecordID); err != nil {
+		return RecordLinkCommandResult{}, false, err
 	}
-	if command.LinkType.String() == "" || command.SrcRecordID == uuid.Nil || command.DstRecordID == uuid.Nil || command.SrcRecordID == command.DstRecordID {
-		return RecordLinkCommandResult{}, false, fmt.Errorf("%w: invalid link tuple", errInvalidRecordLink)
+	if err := validateCommandIdentity(command.IncidentID, command.ActorUserID, command.Now); err != nil {
+		return RecordLinkCommandResult{}, false, err
 	}
-	existing, err := rowstore.GetActiveLinkTx(ctx, tx, rowstore.LinkKey{
+	existing, err := rowstore.LockActiveLinkTx(ctx, tx, rowstore.LinkKey{
 		IncidentID:  command.IncidentID,
 		SrcRecordID: command.SrcRecordID,
 		DstRecordID: command.DstRecordID,

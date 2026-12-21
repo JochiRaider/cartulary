@@ -44,8 +44,8 @@ RETURNING`+tagColumns, tag.IncidentID, tag.RecordID, tag.TagName, tag.Normalized
 	return stored, true, nil
 }
 
-// GetActiveTagTx locks and returns an active tag of the record.
-func GetActiveTagTx(ctx context.Context, tx pgx.Tx, incidentID, recordID, recordTagID uuid.UUID) (valuecodec.RecordTagMutationValue, error) {
+// LockActiveTagTx locks and returns an active tag of the record.
+func LockActiveTagTx(ctx context.Context, tx pgx.Tx, incidentID, recordID, recordTagID uuid.UUID) (valuecodec.RecordTagMutationValue, error) {
 	tag, err := scanTag(tx.QueryRow(ctx, `
 SELECT`+tagColumns+`
   FROM record_tags
@@ -92,25 +92,17 @@ SELECT EXISTS (
 }
 
 // LoadTagsTx returns the stored rows of the named tags, deleted ones
-// included. A tag with no row is absent from the result.
+// included, by tag ID. A tag with no row is absent from the result.
 func LoadTagsTx(ctx context.Context, tx pgx.Tx, recordTagIDs []uuid.UUID) (map[uuid.UUID]valuecodec.RecordTagMutationValue, error) {
-	result := make(map[uuid.UUID]valuecodec.RecordTagMutationValue, len(recordTagIDs))
 	if len(recordTagIDs) == 0 {
-		return result, nil
+		return map[uuid.UUID]valuecodec.RecordTagMutationValue{}, nil
 	}
 	rows, err := tx.Query(ctx, `
 SELECT`+tagColumns+`
   FROM record_tags
  WHERE record_tag_id = ANY($1::uuid[])
 `, recordTagIDs)
-	tags, err := collectRows(rows, err, scanTag, "load record tags")
-	if err != nil {
-		return nil, err
-	}
-	for _, tag := range tags {
-		result[tag.RecordTagID] = tag
-	}
-	return result, nil
+	return collectTagsByID(rows, err, "load record tags")
 }
 
 // RepointTagTx moves an active tag to another record of its incident.
@@ -138,64 +130,54 @@ RETURNING`+tagColumns, recordTagID, actorUserID, deletedAt.UTC()))
 	return activeRow(tag, err, "tombstone record tag")
 }
 
-// TombstoneTagsTx deletes the named active tags and returns how many it
-// deleted.
-func TombstoneTagsTx(ctx context.Context, tx pgx.Tx, recordTagIDs []uuid.UUID, actorUserID uuid.UUID, deletedAt time.Time) (int64, error) {
-	tag, err := tx.Exec(ctx, `
+// TombstoneTagsTx deletes the named active tags and returns the stored rows of
+// those it deleted, by tag ID.
+func TombstoneTagsTx(ctx context.Context, tx pgx.Tx, recordTagIDs []uuid.UUID, actorUserID uuid.UUID, deletedAt time.Time) (map[uuid.UUID]valuecodec.RecordTagMutationValue, error) {
+	rows, err := tx.Query(ctx, `
 UPDATE record_tags
    SET deleted_at = $2,
        deleted_by_user_id = $3,
        updated_at = $2
  WHERE record_tag_id = ANY($1::uuid[])
    AND deleted_at IS NULL
-`, recordTagIDs, deletedAt.UTC(), actorUserID)
-	if err != nil {
-		return 0, fmt.Errorf("tombstone record tags: %w", err)
-	}
-	return tag.RowsAffected(), nil
+RETURNING`+tagColumns, recordTagIDs, deletedAt.UTC(), actorUserID)
+	return collectTagsByID(rows, err, "tombstone record tags")
 }
 
-// RestoreTagsTx writes each value over its stored row. It returns
-// ErrNotFound when a value's row does not exist, since nothing deletes one.
-func RestoreTagsTx(ctx context.Context, tx pgx.Tx, tags []valuecodec.RecordTagMutationValue) error {
+// RestoreTagsTx writes each value over its stored row and returns the stored
+// rows by tag ID. It returns ErrNotFound when a value's row does not exist,
+// since nothing deletes one.
+func RestoreTagsTx(ctx context.Context, tx pgx.Tx, tags []valuecodec.RecordTagMutationValue) (map[uuid.UUID]valuecodec.RecordTagMutationValue, error) {
 	if len(tags) == 0 {
-		return nil
+		return map[uuid.UUID]valuecodec.RecordTagMutationValue{}, nil
 	}
 	rows, err := tx.Query(ctx, `
 UPDATE record_tags t
-   SET record_id = v.record_id,
-       tag_name = v.tag_name,
-       normalized_tag_name = v.normalized_tag_name,
-       created_by_user_id = v.created_by_user_id,
-       created_at = v.created_at,
-       updated_at = v.updated_at,
-       deleted_at = v.deleted_at,
-       deleted_by_user_id = v.deleted_by_user_id
+   SET record_id = v.new_record_id,
+       tag_name = v.new_tag_name,
+       normalized_tag_name = v.new_normalized_tag_name,
+       created_by_user_id = v.new_created_by_user_id,
+       created_at = v.new_created_at,
+       updated_at = v.new_updated_at,
+       deleted_at = v.new_deleted_at,
+       deleted_by_user_id = v.new_deleted_by_user_id
   FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::uuid[], $7::timestamptz[], $8::timestamptz[],
               $9::timestamptz[], $10::uuid[])
-       AS v(record_tag_id, incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id, created_at, updated_at,
-            deleted_at, deleted_by_user_id)
- WHERE t.record_tag_id = v.record_tag_id
-   AND t.incident_id = v.incident_id
-RETURNING t.record_tag_id
-`, tagArrays(tags)...)
+       AS v(named_tag_id, named_incident_id, new_record_id, new_tag_name, new_normalized_tag_name, new_created_by_user_id,
+            new_created_at, new_updated_at, new_deleted_at, new_deleted_by_user_id)
+ WHERE t.record_tag_id = v.named_tag_id
+   AND t.incident_id = v.named_incident_id
+RETURNING`+tagColumns, tagArrays(tags)...)
+	stored, err := collectTagsByID(rows, err, "restore record tags")
 	if err != nil {
-		return fmt.Errorf("restore record tags: %w", err)
-	}
-	updated, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
-		return fmt.Errorf("restore record tags: %w", err)
-	}
-	stored := make(map[uuid.UUID]bool, len(updated))
-	for _, id := range updated {
-		stored[id] = true
+		return nil, err
 	}
 	for _, tag := range tags {
-		if !stored[tag.RecordTagID] {
-			return ErrNotFound
+		if _, ok := stored[tag.RecordTagID]; !ok {
+			return nil, ErrNotFound
 		}
 	}
-	return nil
+	return stored, nil
 }
 
 // tagArrays returns one array per record_tags column, in tagColumns order,
@@ -210,6 +192,18 @@ func tagArrays(tags []valuecodec.RecordTagMutationValue) []any {
 		creators[i], created[i], updated[i], deleted[i], deletedBy[i] = tag.CreatedByUserID, tag.CreatedAt, tag.UpdatedAt, tag.DeletedAt, tag.DeletedByUserID
 	}
 	return []any{ids, incidents, records, names, normalized, creators, created, updated, deleted, deletedBy}
+}
+
+func collectTagsByID(rows pgx.Rows, err error, operation string) (map[uuid.UUID]valuecodec.RecordTagMutationValue, error) {
+	tags, err := collectRows(rows, err, scanTag, operation)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[uuid.UUID]valuecodec.RecordTagMutationValue, len(tags))
+	for _, tag := range tags {
+		byID[tag.RecordTagID] = tag
+	}
+	return byID, nil
 }
 
 // scanTag reads one row of tagColumns.

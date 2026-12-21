@@ -3,6 +3,7 @@ package links_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
+	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
@@ -45,9 +47,10 @@ func (p referenceCounterpartProbe) DescribeTx(_ context.Context, _ pgx.Tx, _ uui
 }
 
 // TestRecordReferenceReadStopsAtCancellation verifies that the record-reference
-// read respects cancellation (Core 01 REQ-01-712): a read whose context ends
-// before it starts, while it authorizes, or before its page commits fails with
-// the context's error and returns no page.
+// read respects cancellation (Core 01 REQ-01-712, Core 04 AC-631): a read whose
+// context ends before it starts, while it authorizes, or before its page
+// commits fails with the context's error, returns no page and changes no link,
+// history, revision or collaboration state.
 func TestRecordReferenceReadStopsAtCancellation(t *testing.T) {
 	harness := storesupport.StartStore(t, "record-reference-cancellation")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "reference-cancellation@example.test", DisplayName: "Reference Cancellation"})
@@ -84,6 +87,21 @@ VALUES ($1, $2, $3, 'references_record', 'manual', $4, $4, $5, $5)`, incident.ID
 	if err != nil || len(page.Items) != 2 || !page.HasMore {
 		t.Fatalf("uncancelled read: %d items, has more %t, %v", len(page.Items), page.HasMore, err)
 	}
+	state := func(t *testing.T) string {
+		t.Helper()
+		var stored string
+		if err := harness.DB.QueryRow(ctx, `
+SELECT concat_ws(' ',
+       (SELECT md5(coalesce(string_agg(l::text, ',' ORDER BY record_link_id), '')) FROM record_links l),
+       (SELECT md5(coalesce(string_agg(r::text, ',' ORDER BY record_id), '')) FROM records r),
+       (SELECT count(*) FROM change_sets),
+       (SELECT count(*) FROM change_set_mutations),
+       (SELECT count(*) FROM record_revisions))`).Scan(&stored); err != nil {
+			t.Fatalf("read stored state: %v", err)
+		}
+		return fmt.Sprintf("%s %x", stored, collaborationsupport.SnapshotIntentContent(t, harness.DB, incident.ID))
+	}
+	before := state(t)
 	for _, test := range []struct {
 		name  string
 		stage func(cancel context.CancelFunc) (referenceAccessProbe, referenceCounterpartProbe)
@@ -109,6 +127,9 @@ VALUES ($1, $2, $3, 'references_record', 'manual', $4, $4, $5, $5)`, incident.ID
 			}
 			if page.Items != nil || page.HasMore || page.LastID != uuid.Nil || !page.LastTime.IsZero() {
 				t.Fatalf("cancelled read returned page %#v", page)
+			}
+			if after := state(t); after != before {
+				t.Fatalf("cancelled read changed stored state from %s to %s", before, after)
 			}
 		})
 	}

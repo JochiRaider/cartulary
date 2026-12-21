@@ -24,26 +24,16 @@ SELECT dst_record_id, link_type
  WHERE incident_id=$1 AND src_record_id=$2 AND field_key=$3 AND deleted_at IS NULL
  ORDER BY record_link_id
 `, incidentID, sourceID, fieldKey)
-	if err != nil {
-		return nil, &FactReadError{err: err}
-	}
-	defer rows.Close()
-	facts := make([]FieldReferenceFact, 0)
-	for rows.Next() {
+	return collectFacts(rows, err, func(row pgx.CollectableRow) (FieldReferenceFact, error) {
 		var fact FieldReferenceFact
-		var kind string
-		if err := rows.Scan(&fact.DestinationRecordID, &kind); err != nil {
-			return nil, &FactReadError{err: err}
+		var linkType string
+		if err := row.Scan(&fact.DestinationRecordID, &linkType); err != nil {
+			return FieldReferenceFact{}, err
 		}
-		parsed, err := vocabulary.ParseLinkType(kind)
-		if err != nil {
-			return nil, &FactReadError{err: err}
+		var err error
+		if fact.LinkType, err = vocabulary.ParseLinkType(linkType); err != nil {
+			return FieldReferenceFact{}, err
 		}
-		fact.LinkType = parsed
-		facts = append(facts, fact)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, &FactReadError{err: err}
-	}
-	return facts, nil
+		return fact, nil
+	})
 }

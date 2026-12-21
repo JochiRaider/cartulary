@@ -52,15 +52,15 @@ func (result RepointMergedTagsResult) Mutations() []Mutation {
 }
 
 // RepointMergedLinksTx repoints the loser's links to the survivor in the
-// caller's transaction.
+// caller's transaction, including links whose other endpoint is soft-deleted.
+// The caller holds the locks of the survivor, the loser and their link
+// counterparts.
 func (Coordinator) RepointMergedLinksTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	command RepointMergedLinksCommand,
 ) (RepointMergedLinksResult, error) {
-	result, err := mergeeffects.RepointLinksTx(ctx, tx, command, mergeeffects.LinkDependencies{
-		ValidateEndpoints: validateActiveLinkEndpointsTx,
-	})
+	result, err := mergeeffects.RepointLinksTx(ctx, tx, command)
 	if err != nil {
 		return RepointMergedLinksResult{}, err
 	}

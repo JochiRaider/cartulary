@@ -1,6 +1,9 @@
 package links
 
-import "github.com/JochiRaider/cartulary/internal/modules/revisions/historycontract"
+import (
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/historycontract"
+)
 
 func projectLinkHistory(facts historycontract.Facts) ([]historycontract.Unit, error) {
 	fields := historycontract.Fields("link", "text", "record_link_id src_record_id dst_record_id link_type field_key provenance owner_user_id decided_at deleted_at")
@@ -10,7 +13,7 @@ func projectLinkHistory(facts historycontract.Facts) ([]historycontract.Unit, er
 	if value == nil {
 		value = facts.Before
 	}
-	if value["link_type"] == "attached_evidence" {
+	if value["link_type"] == vocabulary.LinkTypeAttachedEvidence.String() {
 		kind = "evidence_association"
 	}
 	return historycontract.Collection(facts, kind, fields, []string{"record_link_id"}, []string{"src_record_id", "dst_record_id"})

@@ -36,6 +36,7 @@ import (
 func TestExplicitMergeRoute_Integration(t *testing.T) {
 	t.Run("claim preparation drift", exerciseMergeClaimPreparationDrift)
 	t.Run("reference dependency protection", exerciseMergeReferenceScope)
+	t.Run("soft-deleted counterparts", exerciseMergeDeletedCounterparts)
 	t.Run("entity route failures enforce authentication csrf visibility role and body precedence", func(t *testing.T) {
 		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-entity-route-failure-precedence", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)

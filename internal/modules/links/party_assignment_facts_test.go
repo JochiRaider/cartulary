@@ -154,7 +154,13 @@ func testPartyAssignmentFacts(t *testing.T, db dbport.DB, incident, actor uuid.U
 			return nil, err
 		}
 		defer func() { _ = current.Rollback(ctx) }()
-		return reader.LoadPartyAssignmentsTx(ctx, current, incident)
+		facts, err := reader.LoadPartyAssignmentsTx(ctx, current, incident)
+		// A read that stops at a malformed row still closes its cursor, so
+		// the caller's transaction takes another statement.
+		if _, busy := current.Exec(ctx, `SELECT 1`); busy != nil {
+			t.Fatal("assignment read left its cursor open", busy)
+		}
+		return facts, err
 	}
 	first := facts[0]
 	if _, err := db.Exec(ctx, `UPDATE record_links SET provenance='import' WHERE record_link_id=$1`, first.AssignmentID); err != nil {
@@ -185,8 +191,8 @@ func testPartyAssignmentFacts(t *testing.T, db dbport.DB, incident, actor uuid.U
 			if err != nil || len(got) != test.count {
 				t.Fatal("generic link was inferred as assignment", err)
 			}
-		} else if err == nil || got != nil {
-			t.Fatal("malformed assignment produced a partial projection")
+		} else if readFailure := new(linkfacts.FactReadError); !errors.As(err, &readFailure) || got != nil {
+			t.Fatalf("malformed assignment = %d facts, %v; want a FactReadError alone", len(got), err)
 		}
 	}
 	envelopetest.SoftDeleteRecord(t, db, envelopetest.Tombstone{RecordID: party.RecordID, DeletedBy: actor, At: now.Add(time.Hour)})

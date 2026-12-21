@@ -35,6 +35,9 @@ func NewRecordLink(operation string, before, after *valuecodec.RecordLinkMutatio
 	case before != nil:
 		linkID = before.RecordLinkID
 	}
+	if linkID == uuid.Nil {
+		return Value{}, fmt.Errorf("links: record-link mutation holds no link")
+	}
 	return newValue(valuecodec.TargetRecordLink, linkID.String(), operation, sideMap(before), sideMap(after))
 }
 
@@ -42,27 +45,30 @@ func NewRecordLink(operation string, before, after *valuecodec.RecordLinkMutatio
 // producer's choice of side (Core 02 REQ-02-268) and must match the canonical
 // target grammar.
 func NewRecordTag(operation string, targetID string, before, after *valuecodec.RecordTagMutationValue) (Value, error) {
+	if _, _, err := valuecodec.ParseRecordTagTargetID(targetID); err != nil {
+		return Value{}, fmt.Errorf("links: record-tag mutation: %w", err)
+	}
 	return newValue(valuecodec.TargetRecordTag, targetID, operation, sideMap(before), sideMap(after))
 }
 
 func newValue(targetKind string, targetID string, operation string, before, after map[string]any) (Value, error) {
-	if err := validateTarget(targetKind, targetID); err != nil {
-		return Value{}, err
-	}
 	if err := validateSides(operation, before, after); err != nil {
 		return Value{}, err
 	}
 	return Value{targetKind: targetKind, targetID: targetID, operationKind: operation, before: before, after: after}, nil
 }
 
+// TargetKind returns record_link or record_tag.
 func (value Value) TargetKind() string {
 	return value.targetKind
 }
 
+// TargetID returns the canonical history target of the entry.
 func (value Value) TargetID() string {
 	return value.targetID
 }
 
+// OperationKind returns create, patch or delete.
 func (value Value) OperationKind() string {
 	return value.operationKind
 }
@@ -91,23 +97,6 @@ func sideMap[T interface{ Map() map[string]any }](side *T) map[string]any {
 		return nil
 	}
 	return (*side).Map()
-}
-
-func validateTarget(kind string, id string) error {
-	switch kind {
-	case valuecodec.TargetRecordLink:
-		parsed, err := uuid.Parse(id)
-		if err != nil || parsed == uuid.Nil || parsed.String() != id {
-			return fmt.Errorf("links: invalid record-link mutation target %q", id)
-		}
-	case valuecodec.TargetRecordTag:
-		if _, _, err := valuecodec.ParseRecordTagTargetID(id); err != nil {
-			return fmt.Errorf("links: invalid record-tag mutation target %q", id)
-		}
-	default:
-		return fmt.Errorf("links: invalid mutation target kind %q", kind)
-	}
-	return nil
 }
 
 func validateSides(operation string, before, after map[string]any) error {

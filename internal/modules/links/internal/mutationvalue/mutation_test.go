@@ -102,7 +102,8 @@ func TestMutationConstructorRejectsInvalidGrammar(t *testing.T) {
 	recordID := testSource.String()
 	tagID := testTagID.String()
 	validTagID := "record_tag:" + recordID + ":" + tagID
-	link, otherLink := testLink(), testLink()
+	link, otherLink, nilLink := testLink(), testLink(), testLink()
+	nilLink.RecordLinkID = uuid.Nil
 	otherLink.RecordLinkID = uuid.MustParse("77777777-7777-4777-8777-777777777777")
 	tag := testTag()
 	linkCases := []struct {
@@ -111,6 +112,7 @@ func TestMutationConstructorRejectsInvalidGrammar(t *testing.T) {
 		before, after *valuecodec.RecordLinkMutationValue
 	}{
 		{"no sides", valuecodec.OperationCreate, nil, nil},
+		{"nil link id", valuecodec.OperationCreate, nil, &nilLink},
 		{"sides hold different links", valuecodec.OperationPatch, &link, &otherLink},
 		{"unknown operation", valuecodec.OperationRollback, &link, &link},
 		{"create before", valuecodec.OperationCreate, &link, &link},

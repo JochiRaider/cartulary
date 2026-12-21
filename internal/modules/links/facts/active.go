@@ -66,6 +66,19 @@ func (e *FactReadError) Unwrap() error {
 	return e.err
 }
 
+// collectFacts reads every row of a query through scan and closes the cursor.
+// The result is never nil. Any failure is a FactReadError.
+func collectFacts[T any](rows pgx.Rows, err error, scan pgx.RowToFunc[T]) ([]T, error) {
+	if err != nil {
+		return nil, &FactReadError{err: err}
+	}
+	facts, err := pgx.CollectRows(rows, scan)
+	if err != nil {
+		return nil, &FactReadError{err: err}
+	}
+	return facts, nil
+}
+
 // FactReader reads Links source facts in the caller's transaction.
 type FactReader struct{}
 
@@ -103,10 +116,6 @@ func (FactReader) LoadRecordsTx(
 // loadActiveFactsTx reads the incident's active facts, limited to recordIDs
 // when it is non-nil.
 func loadActiveFactsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (ActiveFacts, error) {
-	facts := ActiveFacts{
-		RecordLinks: []RecordLinkFact{},
-		RecordTags:  []RecordTagFact{},
-	}
 	linkQuery := `
 SELECT
     record_link_id,
@@ -134,62 +143,10 @@ SELECT
  ORDER BY src_record_id ASC, dst_record_id ASC, record_link_id ASC
 `
 	rows, err := tx.Query(ctx, linkQuery, linkArgs...)
+	recordLinks, err := collectFacts(rows, err, scanRecordLinkFact)
 	if err != nil {
-		return ActiveFacts{}, &FactReadError{err: err}
+		return ActiveFacts{}, err
 	}
-	for rows.Next() {
-		var (
-			fact       RecordLinkFact
-			fieldKey   pgtype.Text
-			linkType   string
-			provenance string
-			confidence pgtype.Int4
-		)
-		if err := rows.Scan(
-			&fact.RecordLinkID,
-			&fact.SrcRecordID,
-			&fact.DstRecordID,
-			&linkType,
-			&fieldKey,
-			&provenance,
-			&confidence,
-			&fact.OwnerUserID,
-			&fact.CreatedByUserID,
-			&fact.DecidedAt,
-			&fact.CreatedAt,
-		); err != nil {
-			rows.Close()
-			return ActiveFacts{}, &FactReadError{err: err}
-		}
-		parsedLinkType, err := vocabulary.ParseLinkType(linkType)
-		if err != nil {
-			rows.Close()
-			return ActiveFacts{}, &FactReadError{err: err}
-		}
-		parsedProvenance, err := vocabulary.ParseLinkProvenance(provenance)
-		if err != nil {
-			rows.Close()
-			return ActiveFacts{}, &FactReadError{err: err}
-		}
-		fact.LinkType = parsedLinkType
-		fact.Provenance = parsedProvenance
-		if fieldKey.Valid {
-			value := fieldKey.String
-			fact.FieldKey = &value
-		}
-		if confidence.Valid {
-			value := int(confidence.Int32)
-			fact.Confidence = &value
-		}
-		fact.DecidedAt = fact.DecidedAt.UTC()
-		fact.CreatedAt = fact.CreatedAt.UTC()
-		facts.RecordLinks = append(facts.RecordLinks, fact)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return ActiveFacts{}, &FactReadError{err: err}
-	}
-	rows.Close()
 
 	tagQuery := `
 SELECT
@@ -213,32 +170,70 @@ SELECT
 	tagQuery += `
  ORDER BY record_tag_id ASC
 `
-	tagRows, err := tx.Query(ctx, tagQuery, tagArgs...)
+	rows, err = tx.Query(ctx, tagQuery, tagArgs...)
+	recordTags, err := collectFacts(rows, err, scanRecordTagFact)
 	if err != nil {
-		return ActiveFacts{}, &FactReadError{err: err}
+		return ActiveFacts{}, err
 	}
-	for tagRows.Next() {
-		var fact RecordTagFact
-		if err := tagRows.Scan(
-			&fact.RecordTagID,
-			&fact.RecordID,
-			&fact.TagName,
-			&fact.NormalizedTagName,
-			&fact.CreatedByUserID,
-			&fact.CreatedAt,
-			&fact.UpdatedAt,
-		); err != nil {
-			tagRows.Close()
-			return ActiveFacts{}, &FactReadError{err: err}
-		}
-		fact.CreatedAt = fact.CreatedAt.UTC()
-		fact.UpdatedAt = fact.UpdatedAt.UTC()
-		facts.RecordTags = append(facts.RecordTags, fact)
+	return ActiveFacts{RecordLinks: recordLinks, RecordTags: recordTags}, nil
+}
+
+func scanRecordLinkFact(row pgx.CollectableRow) (RecordLinkFact, error) {
+	var (
+		fact       RecordLinkFact
+		fieldKey   pgtype.Text
+		linkType   string
+		provenance string
+		confidence pgtype.Int4
+	)
+	if err := row.Scan(
+		&fact.RecordLinkID,
+		&fact.SrcRecordID,
+		&fact.DstRecordID,
+		&linkType,
+		&fieldKey,
+		&provenance,
+		&confidence,
+		&fact.OwnerUserID,
+		&fact.CreatedByUserID,
+		&fact.DecidedAt,
+		&fact.CreatedAt,
+	); err != nil {
+		return RecordLinkFact{}, err
 	}
-	if err := tagRows.Err(); err != nil {
-		tagRows.Close()
-		return ActiveFacts{}, &FactReadError{err: err}
+	var err error
+	if fact.LinkType, err = vocabulary.ParseLinkType(linkType); err != nil {
+		return RecordLinkFact{}, err
 	}
-	tagRows.Close()
-	return facts, nil
+	if fact.Provenance, err = vocabulary.ParseLinkProvenance(provenance); err != nil {
+		return RecordLinkFact{}, err
+	}
+	if fieldKey.Valid {
+		fact.FieldKey = &fieldKey.String
+	}
+	if confidence.Valid {
+		value := int(confidence.Int32)
+		fact.Confidence = &value
+	}
+	fact.DecidedAt = fact.DecidedAt.UTC()
+	fact.CreatedAt = fact.CreatedAt.UTC()
+	return fact, nil
+}
+
+func scanRecordTagFact(row pgx.CollectableRow) (RecordTagFact, error) {
+	var fact RecordTagFact
+	if err := row.Scan(
+		&fact.RecordTagID,
+		&fact.RecordID,
+		&fact.TagName,
+		&fact.NormalizedTagName,
+		&fact.CreatedByUserID,
+		&fact.CreatedAt,
+		&fact.UpdatedAt,
+	); err != nil {
+		return RecordTagFact{}, err
+	}
+	fact.CreatedAt = fact.CreatedAt.UTC()
+	fact.UpdatedAt = fact.UpdatedAt.UTC()
+	return fact, nil
 }

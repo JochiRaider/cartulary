@@ -58,6 +58,10 @@ type manifest struct {
 	invariants []string
 }
 
+// bundleVersion is the one incident-bundle version whose Links members this
+// port reads and writes.
+const bundleVersion = 8
+
 var safeSQLIdentifier = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 var expectedInvariants = []string{
@@ -98,17 +102,17 @@ func authoredManifestInput() manifestInput {
 		paths: []pathSpec{
 			{
 				kind: pathRecordLinks, logicalPath: "data/record_links.ndjson", contentRole: "source_rows",
-				versions: []int{8}, stableIdentity: []string{"record_link_id"}, relation: relationRecordLinks,
+				versions: []int{bundleVersion}, stableIdentity: []string{"record_link_id"}, relation: relationRecordLinks,
 				requiredColumns: []string{"record_link_id", "incident_id"},
 			},
 			{
 				kind: pathTagCatalog, logicalPath: "data/tags.ndjson", contentRole: "validation_rows",
-				versions: []int{8}, stableIdentity: []string{"normalized_tag_name", "tag_name"},
+				versions: []int{bundleVersion}, stableIdentity: []string{"normalized_tag_name", "tag_name"},
 				allowedColumns: []string{"tag_name", "normalized_tag_name"},
 			},
 			{
 				kind: pathRecordTags, logicalPath: "data/record_tags.ndjson", contentRole: "source_rows",
-				versions: []int{8}, stableIdentity: []string{"record_tag_id"}, relation: relationRecordTags,
+				versions: []int{bundleVersion}, stableIdentity: []string{"record_tag_id"}, relation: relationRecordTags,
 				requiredColumns: []string{"record_tag_id", "record_id", "incident_id"},
 			},
 		},
@@ -139,7 +143,7 @@ func validateManifest(input manifestInput) (manifest, error) {
 	for index, path := range input.paths {
 		if path.kind != expectedPaths[index] || !safeLogicalPath(path.logicalPath) ||
 			(path.contentRole != "source_rows" && path.contentRole != "validation_rows") ||
-			!slices.Equal(path.versions, []int{8}) || !validUniqueIdentifiers(path.stableIdentity) {
+			!slices.Equal(path.versions, []int{bundleVersion}) || !validUniqueIdentifiers(path.stableIdentity) {
 			return manifest{}, errInvalidManifest
 		}
 		if _, duplicate := seenPaths[path.logicalPath]; duplicate {

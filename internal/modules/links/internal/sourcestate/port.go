@@ -20,6 +20,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
+// NewSourcePort returns the port that exports and imports the Links members of
+// an incident bundle.
 func NewSourcePort() (sourceport.Port, error) {
 	stateManifest, err := loadManifest()
 	if err != nil {
@@ -54,6 +56,8 @@ func NewSourcePort() (sourceport.Port, error) {
 	}), nil
 }
 
+// RecoveryStateContribution declares the Links tables that recovery carries, and
+// the scratch tables that hold state only within one transaction.
 func RecoveryStateContribution() (recoverystate.Contribution, error) {
 	stateManifest, err := loadManifest()
 	if err != nil {
@@ -304,7 +308,7 @@ func validatePreparedTx(
 
 func (value preparedImport) matches(importContext sourceport.ImportContext) bool {
 	return value.incidentID != uuid.Nil && value.incidentID == importContext.IncidentID &&
-		value.bundleVersion == importContext.BundleVersion && value.bundleVersion == 8 &&
+		value.bundleVersion == importContext.BundleVersion && value.bundleVersion == bundleVersion &&
 		value.operationID != "" && value.operationID == importContext.OperationID
 }
 
@@ -329,15 +333,20 @@ func validateDatabasePreconditions(ctx context.Context, tx pgx.Tx, prepared prep
 			return "", err
 		}
 	}
-	checks := []struct{ invariant, statement string }{
-		{"links_tags.source_identity_admitted", `SELECT
+	incident := []any{importContext.IncidentID}
+	for _, check := range []struct {
+		invariant string
+		args      []any
+		statement string
+	}{
+		{"links_tags.source_identity_admitted", nil, `SELECT
    EXISTS (SELECT 1 FROM public.links_bundle_validation_links s JOIN public.record_links t USING (record_link_id)) OR
    EXISTS (SELECT 1 FROM public.links_bundle_validation_tags s JOIN public.record_tags t USING (record_tag_id))`},
-		{"links_tags.tag_catalog_exact", `SELECT EXISTS (
+		{"links_tags.tag_catalog_exact", nil, `SELECT EXISTS (
    SELECT 1 FROM public.links_bundle_validation_catalog c FULL JOIN
     (SELECT DISTINCT tag_name COLLATE "C" AS tag_name, normalized_tag_name COLLATE "C" AS normalized_tag_name FROM public.links_bundle_validation_tags) t
    USING (tag_name, normalized_tag_name) WHERE c.tag_name IS NULL OR t.tag_name IS NULL)`},
-		{"links_tags.link_unique", `WITH links AS (
+		{"links_tags.link_unique", incident, `WITH links AS (
    SELECT incident_id, src_record_id, dst_record_id, link_type, field_key FROM public.links_bundle_validation_links WHERE deleted_at IS NULL
    UNION ALL SELECT incident_id, src_record_id, dst_record_id, link_type, field_key FROM public.record_links WHERE deleted_at IS NULL AND incident_id = $1
   ), tags AS (
@@ -346,7 +355,7 @@ func validateDatabasePreconditions(ctx context.Context, tx pgx.Tx, prepared prep
   ) SELECT EXISTS (SELECT 1 FROM links GROUP BY incident_id, src_record_id, dst_record_id, link_type, field_key HAVING count(*) > 1)
    OR EXISTS (SELECT 1 FROM links WHERE link_type = 'supersedes' GROUP BY incident_id, dst_record_id HAVING count(*) > 1)
    OR EXISTS (SELECT 1 FROM tags GROUP BY incident_id, record_id, normalized_tag_name HAVING count(*) > 1)`},
-		{"links_tags.endpoints_same_incident", `SELECT
+		{"links_tags.endpoints_same_incident", incident, `SELECT
    EXISTS (SELECT 1 FROM public.links_bundle_validation_links l
     LEFT JOIN public.records src ON src.record_id = l.src_record_id AND src.incident_id = $1
     LEFT JOIN public.records dst ON dst.record_id = l.dst_record_id AND dst.incident_id = $1
@@ -354,14 +363,9 @@ func validateDatabasePreconditions(ctx context.Context, tx pgx.Tx, prepared prep
    OR EXISTS (SELECT 1 FROM public.links_bundle_validation_tags t
     LEFT JOIN public.records r ON r.record_id = t.record_id AND r.incident_id = $1
     WHERE t.incident_id <> $1 OR r.record_id IS NULL)`},
-	}
-	for index, check := range checks {
+	} {
 		var invalid bool
-		var args []any
-		if index >= 2 {
-			args = []any{importContext.IncidentID}
-		}
-		if err := tx.QueryRow(ctx, check.statement, args...).Scan(&invalid); err != nil {
+		if err := tx.QueryRow(ctx, check.statement, check.args...).Scan(&invalid); err != nil {
 			return "", err
 		}
 		if invalid {

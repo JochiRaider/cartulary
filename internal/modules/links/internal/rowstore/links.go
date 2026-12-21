@@ -5,7 +5,9 @@
 // typed history value, so a stored row and a history side have one shape. The
 // reads in link_reads.go return a narrow projection of a link instead.
 //
-// A lookup or write that finds no row to act on returns ErrNotFound.
+// A write returns the rows it stored. A lookup or write that finds no row to
+// act on returns ErrNotFound, except that a batch tombstone returns only the
+// rows it deleted.
 // Callers hold the locks and run the admission checks their commands need.
 package rowstore
 
@@ -88,7 +90,7 @@ RETURNING`+linkColumns, freshLinkArguments(link)...))
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return valuecodec.RecordLinkMutationValue{}, false, fmt.Errorf("insert field reference: %w", err)
 	}
-	stored, err = GetActiveLinkTx(ctx, tx, LinkKey{
+	stored, err = LockActiveLinkTx(ctx, tx, LinkKey{
 		IncidentID:  link.IncidentID,
 		SrcRecordID: link.SrcRecordID,
 		DstRecordID: link.DstRecordID,
@@ -98,9 +100,9 @@ RETURNING`+linkColumns, freshLinkArguments(link)...))
 	return stored, false, err
 }
 
-// GetActiveLinkTx locks and returns the active link with the key. The active
+// LockActiveLinkTx locks and returns the active link with the key. The active
 // identity index admits at most one.
-func GetActiveLinkTx(ctx context.Context, tx pgx.Tx, key LinkKey) (valuecodec.RecordLinkMutationValue, error) {
+func LockActiveLinkTx(ctx context.Context, tx pgx.Tx, key LinkKey) (valuecodec.RecordLinkMutationValue, error) {
 	var row pgx.Row
 	if key.FieldKey == nil {
 		row = tx.QueryRow(ctx, `
@@ -131,9 +133,9 @@ SELECT`+linkColumns+`
 	return activeRow(link, err, "get active record link")
 }
 
-// ListActiveFieldReferencesTx locks and returns the active bindings of a
+// LockActiveFieldReferencesTx locks and returns the active bindings of a
 // source record's reference field, in link ID order.
-func ListActiveFieldReferencesTx(ctx context.Context, tx pgx.Tx, incidentID, srcRecordID uuid.UUID, fieldKey string, linkType vocabulary.LinkType) ([]valuecodec.RecordLinkMutationValue, error) {
+func LockActiveFieldReferencesTx(ctx context.Context, tx pgx.Tx, incidentID, srcRecordID uuid.UUID, fieldKey string, linkType vocabulary.LinkType) ([]valuecodec.RecordLinkMutationValue, error) {
 	rows, err := tx.Query(ctx, `
 SELECT`+linkColumns+`
   FROM record_links
@@ -164,25 +166,17 @@ SELECT`+linkColumns+`
 }
 
 // LoadLinksTx returns the stored rows of the named links, deleted ones
-// included. A link with no row is absent from the result.
+// included, by link ID. A link with no row is absent from the result.
 func LoadLinksTx(ctx context.Context, tx pgx.Tx, recordLinkIDs []uuid.UUID) (map[uuid.UUID]valuecodec.RecordLinkMutationValue, error) {
-	result := make(map[uuid.UUID]valuecodec.RecordLinkMutationValue, len(recordLinkIDs))
 	if len(recordLinkIDs) == 0 {
-		return result, nil
+		return map[uuid.UUID]valuecodec.RecordLinkMutationValue{}, nil
 	}
 	rows, err := tx.Query(ctx, `
 SELECT`+linkColumns+`
   FROM record_links
  WHERE record_link_id = ANY($1::uuid[])
 `, recordLinkIDs)
-	links, err := collectRows(rows, err, scanLink, "load record links")
-	if err != nil {
-		return nil, err
-	}
-	for _, link := range links {
-		result[link.RecordLinkID] = link
-	}
-	return result, nil
+	return collectLinksByID(rows, err, "load record links")
 }
 
 // UpdateLinkMetadataTx sets an active link's provenance, confidence, owner
@@ -235,68 +229,59 @@ RETURNING`+linkColumns, recordLinkID, actorUserID, deletedAt.UTC(), expectedTarg
 }
 
 // TombstoneLinksTx deletes the active links named by pairs of link and
-// incident IDs, and returns how many it deleted.
-func TombstoneLinksTx(ctx context.Context, tx pgx.Tx, recordLinkIDs, incidentIDs []uuid.UUID, actorUserID uuid.UUID, deletedAt time.Time) (int64, error) {
-	tag, err := tx.Exec(ctx, `
+// incident IDs, and returns the stored rows of those it deleted, by link ID.
+func TombstoneLinksTx(ctx context.Context, tx pgx.Tx, recordLinkIDs, incidentIDs []uuid.UUID, actorUserID uuid.UUID, deletedAt time.Time) (map[uuid.UUID]valuecodec.RecordLinkMutationValue, error) {
+	rows, err := tx.Query(ctx, `
 UPDATE record_links l
    SET deleted_at = $3,
        deleted_by_user_id = $4
-  FROM unnest($1::uuid[], $2::uuid[]) AS t(record_link_id, incident_id)
- WHERE l.record_link_id = t.record_link_id
-   AND l.incident_id = t.incident_id
+  FROM unnest($1::uuid[], $2::uuid[]) AS t(named_link_id, named_incident_id)
+ WHERE l.record_link_id = t.named_link_id
+   AND l.incident_id = t.named_incident_id
    AND l.deleted_at IS NULL
-`, recordLinkIDs, incidentIDs, deletedAt.UTC(), actorUserID)
-	if err != nil {
-		return 0, fmt.Errorf("tombstone record links: %w", err)
-	}
-	return tag.RowsAffected(), nil
+RETURNING`+linkColumns, recordLinkIDs, incidentIDs, deletedAt.UTC(), actorUserID)
+	return collectLinksByID(rows, err, "tombstone record links")
 }
 
-// RestoreLinksTx writes each value over its stored row. It returns
-// ErrNotFound when a value's row does not exist, since nothing deletes one.
-func RestoreLinksTx(ctx context.Context, tx pgx.Tx, links []valuecodec.RecordLinkMutationValue) error {
+// RestoreLinksTx writes each value over its stored row and returns the stored
+// rows by link ID. It returns ErrNotFound when a value's row does not exist,
+// since nothing deletes one.
+func RestoreLinksTx(ctx context.Context, tx pgx.Tx, links []valuecodec.RecordLinkMutationValue) (map[uuid.UUID]valuecodec.RecordLinkMutationValue, error) {
 	if len(links) == 0 {
-		return nil
+		return map[uuid.UUID]valuecodec.RecordLinkMutationValue{}, nil
 	}
 	rows, err := tx.Query(ctx, `
 UPDATE record_links l
-   SET src_record_id = v.src_record_id,
-       dst_record_id = v.dst_record_id,
-       link_type = v.link_type,
-       field_key = v.field_key,
-       provenance = v.provenance,
-       confidence = v.confidence,
-       owner_user_id = v.owner_user_id,
-       created_by_user_id = v.created_by_user_id,
-       decided_at = v.decided_at,
-       created_at = v.created_at,
-       deleted_at = v.deleted_at,
-       deleted_by_user_id = v.deleted_by_user_id
+   SET src_record_id = v.new_src_record_id,
+       dst_record_id = v.new_dst_record_id,
+       link_type = v.new_link_type,
+       field_key = v.new_field_key,
+       provenance = v.new_provenance,
+       confidence = v.new_confidence,
+       owner_user_id = v.new_owner_user_id,
+       created_by_user_id = v.new_created_by_user_id,
+       decided_at = v.new_decided_at,
+       created_at = v.new_created_at,
+       deleted_at = v.new_deleted_at,
+       deleted_by_user_id = v.new_deleted_by_user_id
   FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[], $7::text[], $8::integer[],
               $9::uuid[], $10::uuid[], $11::timestamptz[], $12::timestamptz[], $13::timestamptz[], $14::uuid[])
-       AS v(record_link_id, incident_id, src_record_id, dst_record_id, link_type, field_key, provenance, confidence,
-            owner_user_id, created_by_user_id, decided_at, created_at, deleted_at, deleted_by_user_id)
- WHERE l.record_link_id = v.record_link_id
-   AND l.incident_id = v.incident_id
-RETURNING l.record_link_id
-`, linkArrays(links)...)
+       AS v(named_link_id, named_incident_id, new_src_record_id, new_dst_record_id, new_link_type, new_field_key,
+            new_provenance, new_confidence, new_owner_user_id, new_created_by_user_id, new_decided_at, new_created_at,
+            new_deleted_at, new_deleted_by_user_id)
+ WHERE l.record_link_id = v.named_link_id
+   AND l.incident_id = v.named_incident_id
+RETURNING`+linkColumns, linkArrays(links)...)
+	stored, err := collectLinksByID(rows, err, "restore record links")
 	if err != nil {
-		return fmt.Errorf("restore record links: %w", err)
-	}
-	updated, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
-		return fmt.Errorf("restore record links: %w", err)
-	}
-	stored := make(map[uuid.UUID]bool, len(updated))
-	for _, id := range updated {
-		stored[id] = true
+		return nil, err
 	}
 	for _, link := range links {
-		if !stored[link.RecordLinkID] {
-			return ErrNotFound
+		if _, ok := stored[link.RecordLinkID]; !ok {
+			return nil, ErrNotFound
 		}
 	}
-	return nil
+	return stored, nil
 }
 
 // requireFreshLink refuses a value that names a stored link or a deletion.
@@ -358,6 +343,18 @@ func collectRows[T any](rows pgx.Rows, err error, scan func(pgx.Row) (T, error),
 		return nil, fmt.Errorf("%s: %w", operation, err)
 	}
 	return values, nil
+}
+
+func collectLinksByID(rows pgx.Rows, err error, operation string) (map[uuid.UUID]valuecodec.RecordLinkMutationValue, error) {
+	links, err := collectRows(rows, err, scanLink, operation)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[uuid.UUID]valuecodec.RecordLinkMutationValue, len(links))
+	for _, link := range links {
+		byID[link.RecordLinkID] = link
+	}
+	return byID, nil
 }
 
 // scanLink reads one row of linkColumns.

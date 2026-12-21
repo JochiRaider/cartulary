@@ -2,6 +2,7 @@ package facts
 
 import (
 	"context"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -18,20 +19,9 @@ func (FactReader) LoadRetainedSupersessionTx(ctx context.Context, tx pgx.Tx, inc
 	rows, err := tx.Query(ctx, `SELECT src_record_id,dst_record_id FROM record_links
 WHERE incident_id=$1 AND (src_record_id=$2 OR dst_record_id=$2)
   AND link_type='supersedes' AND deleted_at IS NULL ORDER BY record_link_id`, incidentID, recordID)
-	if err != nil {
-		return nil, &FactReadError{err: err}
-	}
-	defer rows.Close()
-	result := make([]SupersessionFact, 0)
-	for rows.Next() {
+	return collectFacts(rows, err, func(row pgx.CollectableRow) (SupersessionFact, error) {
 		var fact SupersessionFact
-		if err := rows.Scan(&fact.SourceRecordID, &fact.DestinationRecordID); err != nil {
-			return nil, &FactReadError{err: err}
-		}
-		result = append(result, fact)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, &FactReadError{err: err}
-	}
-	return result, nil
+		err := row.Scan(&fact.SourceRecordID, &fact.DestinationRecordID)
+		return fact, err
+	})
 }

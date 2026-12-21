@@ -799,7 +799,9 @@ When two entities are merged:
 Merge transforms admitted retained relationship state; it MUST NOT apply the
 narrower ordinary-create provenance admission to that transformation. Every valid
 retained provenance in §18 MUST remain eligible, subject to the canonical
-provenance/confidence rules and valid resulting same-incident active endpoints.
+provenance/confidence rules and valid resulting same-incident endpoints. A
+soft-deleted counterpart does not make a retained link ineligible and is never a
+reason to refuse a merge.
 Ordinary command admission remains restricted to manual links and the permitted
 automatic entity-observation matches; merge MUST NOT broaden that capability.
 
@@ -2245,7 +2247,10 @@ outgoing active links to a losing entity MUST be repointed or deterministically
 recreated on the survivor in the same `change_set`. Duplicate active full tuples
 created by repointing MUST be deduplicated deterministically without losing
 history; otherwise-identical links with different non-null `field_key` values
-MUST remain distinct.
+MUST remain distinct. A merge also repoints, by the same rules, each link of the
+losing entity that is not itself soft-deleted and whose other endpoint record is
+soft-deleted. That link stays inactive under REQ-02-169, and restoring the
+endpoint makes it active on the survivor.
 Profiles: base
 Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,12 +52,21 @@ INSERT INTO record_links (
 `, incident.ID, survivor, loser, target, actor.ID, now); err != nil {
 		t.Fatalf("seed merge links: %v", err)
 	}
-	result, err := links.NewCoordinator().RepointMergedLinksTx(ctx, tx, links.RepointMergedLinksCommand{
+	linkStatements := &linkStatementRecorder{Tx: tx}
+	endpointLocks := &envelopeLockRecorder{Tx: linkStatements}
+	result, err := links.NewCoordinator().RepointMergedLinksTx(ctx, endpointLocks, links.RepointMergedLinksCommand{
 		IncidentID: incident.ID, SurvivorRecordID: survivor, LoserRecordID: loser,
 		ActorUserID: actor.ID, Now: now.Add(time.Minute),
 	})
 	if err != nil {
 		t.Fatalf("repoint merged links: %v", err)
+	}
+	// One read of the loser's links. Then a lookup and a tombstone for each of
+	// the two duplicates, a lookup, a tombstone and an insert for the moved
+	// link, and a tombstone for the link that would join the survivor to itself.
+	// The merge already holds every endpoint, so none is locked again.
+	if len(linkStatements.statements) != 9 || len(endpointLocks.locked) != 0 {
+		t.Fatalf("repoint sent %d link statements and %d endpoint locks, want 9 and 0", len(linkStatements.statements), len(endpointLocks.locked))
 	}
 	if result.DedupedCount != 3 || result.RepointedCount != 1 || len(result.Mutations()) != 5 {
 		t.Fatalf("merge result = deduped:%d repointed:%d mutations:%d, want 3/1/5", result.DedupedCount, result.RepointedCount, len(result.Mutations()))
@@ -236,16 +246,27 @@ SELECT
 					mutation := mutations[i]
 					targets = append(targets, rollbackcontract.NonRowTarget{IncidentID: incident.ID, TargetKind: mutation.TargetKind(), TargetID: mutation.TargetID(), OperationKind: mutation.OperationKind(), BeforeValue: mutationMap(t, mutation.BeforeValue()), AfterValue: mutationMap(t, mutation.AfterValue())})
 				}
-				results, err := provider.RollbackProvider.ApplyInversesTx(ctx, tx, rollbackcontract.ApplyInversesRequest{
-					Targets: targets, ActorUserID: actor.ID, Now: now.Add(3 * time.Hour),
+				// The production clock carries nanoseconds and the table keeps
+				// microseconds, so each after value must be the stored row.
+				rollbackAt := now.Add(3*time.Hour + 123456789*time.Nanosecond)
+				statements := &linkStatementRecorder{Tx: tx}
+				results, err := provider.RollbackProvider.ApplyInversesTx(ctx, statements, rollbackcontract.ApplyInversesRequest{
+					Targets: targets, ActorUserID: actor.ID, Now: rollbackAt,
 				})
 				if err != nil || len(results) != len(targets) {
 					t.Fatalf("repoint inverses = %d results, %v", len(results), err)
 				}
 				requireMergeLinkValue(t, results[len(results)-1].AfterValue, wantBefore)
 				requireMergeStoredLink(t, tx, wantBefore)
-				wantAfter["deleted_at"], wantAfter["deleted_by_user_id"] = now.Add(3*time.Hour).Format(time.RFC3339Nano), actor.ID.String()
+				wantAfter["deleted_at"], wantAfter["deleted_by_user_id"] = rollbackAt.Truncate(time.Microsecond).Format(time.RFC3339Nano), actor.ID.String()
+				requireMergeLinkValue(t, results[0].AfterValue, wantAfter)
 				requireMergeStoredLink(t, tx, wantAfter)
+				// One read of the current rows, then one tombstone and one
+				// restore, each of which returns the rows it stored.
+				if len(statements.statements) != 3 || strings.Contains(statements.statements[0], "UPDATE") ||
+					!strings.Contains(statements.statements[1], "UPDATE") || !strings.Contains(statements.statements[2], "UPDATE") {
+					t.Fatalf("inverses sent %q, want one read and then two writes", statements.statements)
+				}
 			})
 		}
 	}
@@ -319,11 +340,33 @@ VALUES ($1, $4, $5, 'alpha', 'alpha', $7, $8, $8),
 		if err != nil || len(results) != len(targets) {
 			t.Fatalf("merge tag inverses = %d results, %v", len(results), err)
 		}
-		for _, mutation := range mutations {
-			before := mutationMap(t, mutation.BeforeValue())
-			if got, want := mergeStoredTagJSON(t, tx, before["record_tag_id"]), mergeValueJSON(t, before); got != want {
-				t.Errorf("rolled back tag = %s, want %s", got, want)
+		for index, result := range results {
+			before := mutationMap(t, mutations[len(mutations)-1-index].BeforeValue())
+			stored := mergeStoredTagJSON(t, tx, before["record_tag_id"])
+			if want := mergeValueJSON(t, before); stored != want {
+				t.Errorf("rolled back tag = %s, want %s", stored, want)
 			}
+			if got := mergeValueJSON(t, result.AfterValue); got != stored {
+				t.Errorf("tag inverse after side = %s, stored row = %s", got, stored)
+			}
+		}
+		added, err := newStore(t).ApplyTagCollectionTx(ctx, tx, links.TagCollectionCommand{
+			IncidentID: incident.ID, RecordID: target, ActorUserID: actor.ID, FieldKey: "timeline.tags",
+			Actions: []links.TagAction{links.AddTag(links.TagText{RawText: "Gamma", NormalizedText: "gamma"})}, Now: mergeAt,
+		})
+		if err != nil || len(added.Mutations()) != 1 {
+			t.Fatalf("add tag = %#v, %v", added, err)
+		}
+		create := added.Mutations()[0]
+		results, err = provider.RollbackProvider.ApplyInversesTx(ctx, tx, rollbackcontract.ApplyInversesRequest{
+			Targets:     []rollbackcontract.NonRowTarget{{IncidentID: incident.ID, TargetKind: create.TargetKind(), TargetID: create.TargetID(), OperationKind: create.OperationKind(), AfterValue: mutationMap(t, create.AfterValue())}},
+			ActorUserID: actor.ID, Now: mergeAt.Add(time.Minute),
+		})
+		if err != nil || len(results) != 1 {
+			t.Fatalf("tag create inverse = %d results, %v", len(results), err)
+		}
+		if got, stored := mergeValueJSON(t, results[0].AfterValue), mergeStoredTagJSON(t, tx, results[0].BeforeValue["record_tag_id"]); got != stored || results[0].AfterValue["deleted_at"] == nil {
+			t.Errorf("tag create inverse after side = %s, stored row = %s", got, stored)
 		}
 	})
 }

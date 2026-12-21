@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
@@ -223,6 +224,66 @@ func TestEvidenceAnchoredCreateRejectsUnavailableAnchors(t *testing.T) {
 			t.Fatalf("refused addition advanced the Timeline row to %d from %d", got, version)
 		}
 	})
+
+	// The create admits its anchor before it locks it. A deletion that commits
+	// in between is found under the lock, by Links for an anchor without a
+	// field and by Timeline for its own row.
+	for _, anchor := range []struct {
+		name string
+		id   uuid.UUID
+	}{
+		{"host", host("waiting-host")},
+		{"timeline", f.create(t, timeline.TimelineViewSchemaID, "anchor-waiting-timeline", map[string]any{"timeline.activity_synopsis_text": "Waiting row"})},
+	} {
+		t.Run(anchor.name+" deleted while the create waits", func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			defer cancel()
+			before := f.durable(t)
+			holder, err := f.harness.DB.BeginTx(ctx, pgx.TxOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = holder.Rollback(context.Background()) }()
+			var pid int32
+			if err := holder.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+				t.Fatal(err)
+			}
+			envelopetest.SoftDeleteRecord(t, holder, envelopetest.Tombstone{RecordID: anchor.id, DeletedBy: f.actor.ID})
+			type creation struct {
+				outcome workbook.MutationOutcome
+				err     error
+			}
+			body := mustEncodeAnchorBody(t, "waiting-"+anchor.name, map[string]any{evidence.AnchorInputKey: anchor.id.String()})
+			done := make(chan creation, 1)
+			go func() {
+				outcome, err := workbookroutetest.CreateWorkbookRow(f.store, ctx, workbook.CreateCommand{
+					Actor: f.actor, IncidentID: f.incident, ViewSchemaID: evidence.ViewSchemaID,
+					RequestID: "req-waiting-" + anchor.name, Now: Time(time.Minute),
+				}, bytes.NewReader(body))
+				done <- creation{outcome, err}
+			}()
+			for waiting := false; !waiting; {
+				select {
+				case early := <-done:
+					t.Fatalf("anchored create did not wait for the deletion: %#v", early)
+				case <-ctx.Done():
+					t.Fatal(ctx.Err())
+				case <-time.After(10 * time.Millisecond):
+				}
+				if err := f.harness.DB.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND $1::integer=ANY(pg_blocking_pids(pid)))`, pid).Scan(&waiting); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := holder.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+			late := <-done
+			requireMutationValidation(t, late.outcome, late.err, evidence.AnchorInputKey, "invalid_value")
+			if after := f.durable(t); after != before {
+				t.Fatalf("refused anchor wrote %+v, had %+v", after, before)
+			}
+		})
+	}
 
 	t.Run("survivors stay anchors", func(t *testing.T) {
 		for _, survivor := range []uuid.UUID{survivorHost, survivorIdentity} {

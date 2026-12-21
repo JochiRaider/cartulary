@@ -27,6 +27,8 @@ type RepointLinksCommand struct {
 	Now              time.Time
 }
 
+// RepointLinksResult is what a link repointing did: its history entries, its
+// counts, and the types of the loser's links by source record.
 type RepointLinksResult struct {
 	Mutations                 []mutationvalue.Value
 	RepointedCount            int
@@ -44,22 +46,24 @@ type RepointTagsCommand struct {
 	Now              time.Time
 }
 
+// RepointTagsResult is what a tag repointing did: its history entries and its
+// counts.
 type RepointTagsResult struct {
 	Mutations      []mutationvalue.Value
 	RepointedCount int
 	DedupedCount   int
 }
 
-// LinkDependencies holds the root's endpoint admission, which a repointed
-// link must pass before it is recreated.
-type LinkDependencies struct {
-	ValidateEndpoints func(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, uuid.UUID) error
-}
-
-// RepointLinksTx tombstones each of the loser's active links and recreates it
-// on the survivor, unless the survivor already has the same link or the link
-// would join the survivor to itself. Every history side is a stored row.
-func RepointLinksTx(ctx context.Context, tx pgx.Tx, command RepointLinksCommand, dependencies LinkDependencies) (RepointLinksResult, error) {
+// RepointLinksTx tombstones each of the loser's links that is not itself
+// deleted and recreates it on the survivor, unless the survivor already has the
+// same link or the link would join the survivor to itself. Every history side is
+// a stored row.
+//
+// Repointing is not a fresh addition (Core 02 REQ-02-273), so it admits no
+// endpoint. The merge holds the survivor, the loser and every counterpart, and a
+// soft-deleted counterpart keeps its link, which stays inactive until that
+// record is restored (REQ-02-066, REQ-02-170).
+func RepointLinksTx(ctx context.Context, tx pgx.Tx, command RepointLinksCommand) (RepointLinksResult, error) {
 	links, err := rowstore.LockActiveLinksOfRecordTx(ctx, tx, command.IncidentID, command.LoserRecordID)
 	if err != nil {
 		return RepointLinksResult{}, fmt.Errorf("load merged links: %w", err)
@@ -93,10 +97,7 @@ func RepointLinksTx(ctx context.Context, tx pgx.Tx, command RepointLinksCommand,
 		// survivor.
 		duplicate := nextSrc == nextDst
 		if !duplicate {
-			if err := dependencies.ValidateEndpoints(ctx, tx, command.IncidentID, nextSrc, nextDst); err != nil {
-				return RepointLinksResult{}, err
-			}
-			_, err := rowstore.GetActiveLinkTx(ctx, tx, rowstore.LinkKey{
+			_, err := rowstore.LockActiveLinkTx(ctx, tx, rowstore.LinkKey{
 				IncidentID:  command.IncidentID,
 				SrcRecordID: nextSrc,
 				DstRecordID: nextDst,

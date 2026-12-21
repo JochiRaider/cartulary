@@ -6,6 +6,7 @@ package revisionprovider
 import (
 	"context"
 	"errors"
+	"maps"
 	"sort"
 	"time"
 
@@ -21,10 +22,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
+// Provider describes and applies the inverses of record_link and record_tag
+// history entries.
 type Provider struct{}
 
 var _ rollbackcontract.NonRowTargetProvider = Provider{}
 
+// NewProvider returns the Links rollback provider.
 func NewProvider() Provider {
 	return Provider{}
 }
@@ -209,6 +213,8 @@ func (t *tagTarget) checkCurrent(stored map[uuid.UUID]valuecodec.RecordTagMutati
 	return nil
 }
 
+// DescribeTargetsTx reports, in request order, what the inverse of each target
+// would affect, or why the target cannot be reversed. It writes nothing.
 func (p Provider) DescribeTargetsTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.DescribeTargetsRequest) ([]rollbackcontract.DescribeResult, error) {
 	prepared := make([]preparedTarget, len(request.Targets))
 	for index, target := range request.Targets {
@@ -224,6 +230,9 @@ func (p Provider) DescribeTargetsTx(ctx context.Context, tx pgx.Tx, request roll
 	return results, nil
 }
 
+// ApplyInversesTx applies the inverse of every target and returns each stored row
+// before and after it, in request order. It writes nothing when a target cannot
+// be reversed.
 func (p Provider) ApplyInversesTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.ApplyInversesRequest) ([]rollbackcontract.ApplyInverseResult, error) {
 	prepared := make([]preparedTarget, len(request.Targets))
 	for index, target := range request.Targets {
@@ -247,17 +256,11 @@ func (p Provider) ApplyInversesTx(ctx context.Context, tx pgx.Tx, request rollba
 	// Links and tags live in separate tables that no write of the other
 	// reads, so writing all links before all tags has the effect of the
 	// interleaved order.
-	if err := writeRecordLinksTx(ctx, tx, links, request.ActorUserID, request.Now); err != nil {
-		return nil, err
-	}
-	if err := writeRecordTagsTx(ctx, tx, tags, request.ActorUserID, request.Now); err != nil {
-		return nil, err
-	}
-	afterLinks, err := rowstore.LoadLinksTx(ctx, tx, linkTargetIDs(links))
+	afterLinks, err := writeRecordLinksTx(ctx, tx, links, request.ActorUserID, request.Now)
 	if err != nil {
 		return nil, err
 	}
-	afterTags, err := rowstore.LoadTagsTx(ctx, tx, tagTargetIDs(tags))
+	afterTags, err := writeRecordTagsTx(ctx, tx, tags, request.ActorUserID, request.Now)
 	if err != nil {
 		return nil, err
 	}
@@ -265,37 +268,13 @@ func (p Provider) ApplyInversesTx(ctx context.Context, tx pgx.Tx, request rollba
 	for index, target := range prepared {
 		result := rollbackcontract.ApplyInverseResult{AffectedRecordIDs: target.descriptor.AffectedRecordIDs}
 		if target.link != nil {
-			after, ok := afterLinks[target.link.current.RecordLinkID]
-			if !ok {
-				return nil, rollbackcontract.ErrTargetNotFound
-			}
-			result.BeforeValue, result.AfterValue = target.link.current.Map(), after.Map()
+			result.BeforeValue, result.AfterValue = target.link.current.Map(), afterLinks[target.link.current.RecordLinkID].Map()
 		} else {
-			after, ok := afterTags[target.tag.current.RecordTagID]
-			if !ok {
-				return nil, rollbackcontract.ErrTargetNotFound
-			}
-			result.BeforeValue, result.AfterValue = target.tag.current.Map(), after.Map()
+			result.BeforeValue, result.AfterValue = target.tag.current.Map(), afterTags[target.tag.current.RecordTagID].Map()
 		}
 		results[index] = result
 	}
 	return results, nil
-}
-
-func linkTargetIDs(links []*linkTarget) []uuid.UUID {
-	ids := make([]uuid.UUID, len(links))
-	for index, link := range links {
-		ids[index] = link.current.RecordLinkID
-	}
-	return ids
-}
-
-func tagTargetIDs(tags []*tagTarget) []uuid.UUID {
-	ids := make([]uuid.UUID, len(tags))
-	for index, tag := range tags {
-		ids[index] = tag.current.RecordTagID
-	}
-	return ids
 }
 
 // recordLinkKeys lists the active-link unique-index entries a link value
@@ -319,11 +298,9 @@ func recordLinkKeys(value valuecodec.RecordLinkMutationValue) []string {
 // writeRecordLinksTx reverses link entries: a create by a tombstone, a patch
 // or delete by restoring the entry's before value. Each run of targets whose
 // active entries do not meet is written with one tombstone statement and one
-// restore statement.
-func writeRecordLinksTx(ctx context.Context, tx pgx.Tx, links []*linkTarget, actorUserID uuid.UUID, now time.Time) error {
-	if len(links) == 0 {
-		return nil
-	}
+// restore statement. It returns the stored row of every target, by link ID.
+func writeRecordLinksTx(ctx context.Context, tx pgx.Tx, links []*linkTarget, actorUserID uuid.UUID, now time.Time) (map[uuid.UUID]valuecodec.RecordLinkMutationValue, error) {
+	after := make(map[uuid.UUID]valuecodec.RecordLinkMutationValue, len(links))
 	keys := make([][]string, len(links))
 	for index, link := range links {
 		keys[index] = recordLinkKeys(link.current)
@@ -345,20 +322,24 @@ func writeRecordLinksTx(ctx context.Context, tx pgx.Tx, links []*linkTarget, act
 		if len(tombstoneIDs) > 0 {
 			deleted, err := rowstore.TombstoneLinksTx(ctx, tx, tombstoneIDs, tombstoneIncidents, actorUserID, now)
 			if err != nil {
-				return err
+				return nil, err
 			}
-			if deleted != int64(len(tombstoneIDs)) {
-				return rollbackcontract.ErrStaleTarget
+			if len(deleted) != len(tombstoneIDs) {
+				return nil, rollbackcontract.ErrStaleTarget
 			}
+			maps.Copy(after, deleted)
 		}
 		// prepareTx refused a target with no row, and nothing deletes one.
-		if err := rowstore.RestoreLinksTx(ctx, tx, restore); errors.Is(err, rowstore.ErrNotFound) {
-			return rollbackcontract.ErrTargetNotFound
-		} else if err != nil {
-			return err
+		restored, err := rowstore.RestoreLinksTx(ctx, tx, restore)
+		if errors.Is(err, rowstore.ErrNotFound) {
+			return nil, rollbackcontract.ErrTargetNotFound
 		}
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(after, restored)
 	}
-	return nil
+	return after, nil
 }
 
 // recordTagKeys lists the active-tag unique-index entries a tag value holds:
@@ -371,10 +352,8 @@ func recordTagKeys(value valuecodec.RecordTagMutationValue) []string {
 }
 
 // writeRecordTagsTx reverses tag entries as writeRecordLinksTx does links.
-func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, tags []*tagTarget, actorUserID uuid.UUID, now time.Time) error {
-	if len(tags) == 0 {
-		return nil
-	}
+func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, tags []*tagTarget, actorUserID uuid.UUID, now time.Time) (map[uuid.UUID]valuecodec.RecordTagMutationValue, error) {
+	after := make(map[uuid.UUID]valuecodec.RecordTagMutationValue, len(tags))
 	keys := make([][]string, len(tags))
 	for index, tag := range tags {
 		keys[index] = recordTagKeys(tag.current)
@@ -395,20 +374,24 @@ func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, tags []*tagTarget, actorU
 		if len(tombstoneIDs) > 0 {
 			deleted, err := rowstore.TombstoneTagsTx(ctx, tx, tombstoneIDs, actorUserID, now)
 			if err != nil {
-				return err
+				return nil, err
 			}
-			if deleted != int64(len(tombstoneIDs)) {
-				return rollbackcontract.ErrStaleTarget
+			if len(deleted) != len(tombstoneIDs) {
+				return nil, rollbackcontract.ErrStaleTarget
 			}
+			maps.Copy(after, deleted)
 		}
 		// prepareTx refused a target with no row, and nothing deletes one.
-		if err := rowstore.RestoreTagsTx(ctx, tx, restore); errors.Is(err, rowstore.ErrNotFound) {
-			return rollbackcontract.ErrTargetNotFound
-		} else if err != nil {
-			return err
+		restored, err := rowstore.RestoreTagsTx(ctx, tx, restore)
+		if errors.Is(err, rowstore.ErrNotFound) {
+			return nil, rollbackcontract.ErrTargetNotFound
 		}
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(after, restored)
 	}
-	return nil
+	return after, nil
 }
 
 func canonicalIDs(values ...uuid.UUID) []uuid.UUID {

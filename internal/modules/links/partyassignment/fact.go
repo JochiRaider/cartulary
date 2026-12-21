@@ -9,6 +9,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/google/uuid"
 )
@@ -50,8 +51,12 @@ func NewFact(state State) (Fact, error) {
 	default:
 		return Fact{}, invalid
 	}
-	switch state.Provenance {
-	case "manual", "import", "system", "rollback":
+	provenance, err := vocabulary.ParseLinkProvenance(state.Provenance)
+	if err != nil {
+		return Fact{}, invalid
+	}
+	switch provenance {
+	case vocabulary.LinkProvenanceManual, vocabulary.LinkProvenanceImport, vocabulary.LinkProvenanceSystem, vocabulary.LinkProvenanceRollback:
 	default:
 		return Fact{}, invalid
 	}

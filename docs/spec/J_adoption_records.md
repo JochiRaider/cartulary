@@ -3386,6 +3386,28 @@ dropped: the seeded admin account, an incident admin, already reaches the
 reversal confirmation. No product route, schema, stored data, token or fixture
 changes. At adoption the harness still implements v3.
 
+The maintainer's 2026-12-21 answer "Move and amend" adopts unit SP-2 of the
+[Links refactoring tracker](../handoffs/links-module-refactor-tracker.md). The
+question named both requirements and set the unit against refusing such a merge
+and leaving the link on the merged-away record. Merging a Host or Identity
+failed with an internal error when the losing entity had a link whose other
+endpoint record was soft-deleted: REQ-02-066 kept a retained link eligible only
+with active endpoints, while REQ-02-220 forbids a live link to a merged-away
+record once that endpoint is restored. Core 02 REQ-02-066 now requires valid
+same-incident endpoints and says that a soft-deleted counterpart never refuses a
+merge. REQ-02-170 says that a merge repoints such a link by the same rules, and
+that the link stays inactive until its endpoint is restored. No route, schema,
+stored data, token or fixture changes.
+
+The maintainer's 2026-12-21 answer "Adopt SP-1" adopts unit SP-1 of the same
+tracker, first proposed in its session D. The question named the acceptance
+criterion and the rules to add. Core 01 REQ-01-712 and Core 04 REQ-04-172
+already required that the record-reference read authorizes every page again,
+works in a closed incident, grants nothing to a deployment administrator
+without membership, writes nothing and respects cancellation, but no acceptance
+criterion named those rules. Core 04 AC-631 now does. No requirement, route,
+schema, stored data, token or fixture changes, and the read behaves as before.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3566,6 +3588,8 @@ records are in §J.1 or in the document the row names.
 | Inspector reading position RP-1a, RP-2 and RA-1 | 2026-12-20 | Maintainer answers "Adopt RP-1a, RP-2, RA-1" and "Corrected wording (Recommended)" | Design 0.10.5 §12.7 and §8.3, Core 03 REQ-03-292, Core 04 AC-701. The inspector body keeps its reading position through late layout change; an opener that names no row opens the active cell's row. RP-1b and RP-3 remain proposed. | None |
 | Inspector reading position RP-1b, RP-3 and RP-4 | 2026-12-20 | Maintainer answer "Adopt all three" | Design 0.10.6 §12.7 and §8.3A. The focused control and a reader's scroll position are kept through late layout change, except while an attached field editor holds focus; a scroll the client makes is not newer user intent. | None |
 | UI review interface RT-1 to RT-3 | 2026-12-20 | Maintainer answer "Adopt all three" | Testing Harness TH-HARNESS-REQ-417, §8.5 and TH-HARNESS-AC-229: UI review action request v4 (documented workbook keys, zoom 200, text spacing) and bundle v4 recording text spacing; referring schemas keep their versions. | None |
+| Links unit SP-2 | 2026-12-21 | Maintainer answer "Move and amend" | Core 02 REQ-02-066 and REQ-02-170. A merge repoints a retained link whose other endpoint record is soft-deleted, and such a counterpart never refuses a merge. | None |
+| Links unit SP-1 | 2026-12-21 | Maintainer answer "Adopt SP-1" | Core 04 AC-631. It now also covers authorization of each further page, a closed incident, a deployment administrator without membership, and the absence of effects of a completed or cancelled record-reference read. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

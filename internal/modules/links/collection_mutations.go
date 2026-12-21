@@ -59,7 +59,7 @@ func (s *Store) SyncFieldReferenceTx(ctx context.Context, tx pgx.Tx, command Syn
 		}
 	}
 
-	before, err := rowstore.ListActiveFieldReferencesTx(ctx, tx, command.IncidentID, command.SrcRecordID, command.FieldKey, command.LinkType)
+	before, err := rowstore.LockActiveFieldReferencesTx(ctx, tx, command.IncidentID, command.SrcRecordID, command.FieldKey, command.LinkType)
 	if err != nil {
 		return CollectionMutationResult{}, err
 	}
@@ -182,7 +182,7 @@ func applyReferenceActionTx(ctx context.Context, tx pgx.Tx, collection Reference
 		mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationCreate, nil, &created)
 		return mutation, err == nil, err
 	}
-	before, err := rowstore.GetActiveLinkTx(ctx, tx, rowstore.LinkKey{
+	before, err := rowstore.LockActiveLinkTx(ctx, tx, rowstore.LinkKey{
 		IncidentID:  collection.IncidentID,
 		SrcRecordID: write.SourceRecordID,
 		DstRecordID: action.recordID,
@@ -268,7 +268,7 @@ func applyTagActionTx(ctx context.Context, tx pgx.Tx, command TagCollectionComma
 	if action.ref.RecordID != command.RecordID {
 		return Mutation{}, false, collectionValidationError(command.FieldKey)
 	}
-	before, err := rowstore.GetActiveTagTx(ctx, tx, command.IncidentID, command.RecordID, action.ref.RecordTagID)
+	before, err := rowstore.LockActiveTagTx(ctx, tx, command.IncidentID, command.RecordID, action.ref.RecordTagID)
 	if errors.Is(err, rowstore.ErrNotFound) {
 		return Mutation{}, false, collectionValidationError(command.FieldKey)
 	}

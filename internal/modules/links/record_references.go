@@ -92,11 +92,6 @@ type RecordReferenceCounterparts interface {
 	DescribeTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]RecordReferenceCounterpart, error)
 }
 
-type recordReferenceEnvelopes interface {
-	LoadEnvelopeTx(context.Context, pgx.Tx, uuid.UUID) (recordenvelope.Envelope, error)
-	LoadEnvelopesTx(context.Context, pgx.Tx, []uuid.UUID) (map[uuid.UUID]recordenvelope.Envelope, error)
-}
-
 // RecordReferenceRead requests one page. At least one direction is set.
 type RecordReferenceRead struct {
 	ActorUserID uuid.UUID
@@ -133,7 +128,7 @@ type RecordReferencePage struct {
 // holds, as a derivation of current links (Core 02 REQ-02-273).
 type RecordReferences struct {
 	pool          dbport.DB
-	envelopes     recordReferenceEnvelopes
+	envelopes     recordenvelope.Reader
 	access        RecordReferenceAccess
 	merged        MergedEntityFacts
 	presentations RecordReferencePresentations
@@ -156,7 +151,6 @@ func NewRecordReferences(pool dbport.DB, deps RecordReferenceDependencies) (*Rec
 	}
 	return &RecordReferences{
 		pool:          pool,
-		envelopes:     recordenvelope.Reader{},
 		access:        deps.Access,
 		merged:        deps.Merged,
 		presentations: deps.Presentations,
@@ -235,9 +229,6 @@ func (r *RecordReferences) pageTx(ctx context.Context, tx pgx.Tx, subject record
 // links whose counterparts are not yet checked, so only pageTx reads one: it
 // re-derives authorization and eligibility for every window.
 func listRecordReferenceWindowTx(ctx context.Context, tx pgx.Tx, window rowstore.ReferenceWindow) ([]RecordReferenceFact, error) {
-	if window.Limit < 1 || window.Limit > 501 || (!window.Incoming && !window.Outgoing) {
-		return nil, fmt.Errorf("links: invalid record reference window")
-	}
 	references, err := rowstore.ListReferenceWindowTx(ctx, tx, window)
 	if err != nil {
 		return nil, err

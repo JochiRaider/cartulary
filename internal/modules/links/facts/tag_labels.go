@@ -2,6 +2,7 @@ package facts
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,21 +15,15 @@ import (
 func TimelineTagLabelsAreCanonicalTx(ctx context.Context, tx pgx.Tx) (bool, error) {
 	rows, err := tx.Query(ctx, `
 SELECT tag_name, normalized_tag_name FROM public.links_timeline_tag_labels_v1`)
-	if err != nil {
-		return false, &FactReadError{err: err}
-	}
-	defer rows.Close()
-	for rows.Next() {
+	canonical, err := collectFacts(rows, err, func(row pgx.CollectableRow) (bool, error) {
 		var label, key string
-		if err := rows.Scan(&label, &key); err != nil {
-			return false, &FactReadError{err: err}
+		if err := row.Scan(&label, &key); err != nil {
+			return false, err
 		}
-		if !fieldnorm.IsCanonicalTagLabel(label, key) {
-			return false, nil
-		}
+		return fieldnorm.IsCanonicalTagLabel(label, key), nil
+	})
+	if err != nil {
+		return false, err
 	}
-	if err := rows.Err(); err != nil {
-		return false, &FactReadError{err: err}
-	}
-	return true, nil
+	return !slices.Contains(canonical, false), nil
 }

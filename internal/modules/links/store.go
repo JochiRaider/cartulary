@@ -76,12 +76,22 @@ func (s *Store) HasActiveIncomingSupersedesLinkForUpdateTx(ctx context.Context, 
 	return rowstore.LockActiveIncomingSupersedesTx(ctx, tx, incidentID, recordID)
 }
 
-func validateRecordLinkCommand(linkType vocabulary.LinkType, provenance vocabulary.LinkProvenance, confidence *int, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
+// validateLinkTuple admits a link's type and its two distinct endpoints.
+func validateLinkTuple(linkType vocabulary.LinkType, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
 	if srcRecordID == uuid.Nil || dstRecordID == uuid.Nil || srcRecordID == dstRecordID {
 		return fmt.Errorf("%w: invalid endpoints", errInvalidRecordLink)
 	}
 	if linkType.String() == "" {
 		return fmt.Errorf("%w: unsupported link type", errInvalidRecordLink)
+	}
+	return nil
+}
+
+// validateRecordLinkCommand admits the tuple of a link that a command writes,
+// with its provenance and confidence.
+func validateRecordLinkCommand(linkType vocabulary.LinkType, provenance vocabulary.LinkProvenance, confidence *int, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
+	if err := validateLinkTuple(linkType, srcRecordID, dstRecordID); err != nil {
+		return err
 	}
 	switch provenance {
 	case vocabulary.LinkProvenanceManual:
@@ -113,8 +123,15 @@ const (
 // EndpointUnavailableError reports a link endpoint that is not an active
 // record of the command's incident: absent, soft-deleted, in another incident,
 // or, for a fresh addition, a Host or Identity in state merged (Core 02
-// REQ-02-273). An owner returns for it exactly the error it returns for a
-// soft-deleted endpoint.
+// REQ-02-273). Every command that adds a link returns it, from the check it
+// makes under its own endpoint locks: UpsertLinkCommandTx, EnsureAssociationTx,
+// SyncFieldReferenceTx and InsertSupersedesCommandTx for either endpoint, and
+// a reference collection for its source, whose targets fail with a
+// CollectionValidationError instead.
+//
+// An owner that locks and checks its endpoints before the command cannot
+// receive it. Any other owner returns for it exactly the error it returns for
+// a soft-deleted endpoint.
 type EndpointUnavailableError struct {
 	Role     EndpointRole
 	RecordID uuid.UUID
@@ -147,19 +164,12 @@ func lockActiveLinkEndpointsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.U
 	return src, dst, nil
 }
 
-// validateActiveLinkEndpointsTx is lockActiveLinkEndpointsTx for a caller
-// that needs no envelope. Merge repointing uses it alone.
-func validateActiveLinkEndpointsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
-	_, _, err := lockActiveLinkEndpointsTx(ctx, tx, incidentID, srcRecordID, dstRecordID)
-	return err
-}
-
 // validateFreshLinkEndpointsTx admits the endpoints of a fresh link addition:
 // both active records of the incident, and neither a merged Host or Identity
 // (REQ-02-273). The merged read follows the endpoint locks, so a merge that
 // commits first is seen.
 func (s *Store) validateFreshLinkEndpointsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
-	if err := validateActiveLinkEndpointsTx(ctx, tx, incidentID, srcRecordID, dstRecordID); err != nil {
+	if _, _, err := lockActiveLinkEndpointsTx(ctx, tx, incidentID, srcRecordID, dstRecordID); err != nil {
 		return err
 	}
 	merged, err := s.mergedRecordIDsTx(ctx, tx, incidentID, []uuid.UUID{srcRecordID, dstRecordID})

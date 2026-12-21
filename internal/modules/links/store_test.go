@@ -287,6 +287,50 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 	}); err == nil {
 		t.Fatalf("mixed-type supersedes should be rejected, got %v", err)
 	}
+	// The three link commands admit one link tuple and one command identity.
+	type linkCommand struct {
+		incidentID, src, dst, userID uuid.UUID
+		linkType                     vocabulary.LinkType
+		now                          time.Time
+	}
+	valid := linkCommand{incidentID: incident.ID, src: src, dst: dst, userID: actor.ID, linkType: vocabulary.LinkTypeReferencesRecord, now: time.Now().UTC()}
+	commands := map[string]func(linkCommand) error{
+		"upsert": func(c linkCommand) error {
+			_, err := store.UpsertLinkCommandTx(context.Background(), tx, links.UpsertLinkCommand{IncidentID: c.incidentID, SrcRecordID: c.src, DstRecordID: c.dst, LinkType: c.linkType, Provenance: vocabulary.LinkProvenanceManual, OwnerUserID: c.userID, Now: c.now})
+			return err
+		},
+		"supersede": func(c linkCommand) error {
+			_, err := store.InsertSupersedesCommandTx(context.Background(), tx, links.InsertSupersedesCommand{IncidentID: c.incidentID, ReplacementRecordID: c.src, SupersededRecordID: c.dst, OwnerUserID: c.userID, Now: c.now})
+			return err
+		},
+		"tombstone": func(c linkCommand) error {
+			_, _, err := store.TombstoneActiveLinkCommandTx(context.Background(), tx, links.TombstoneActiveLinkCommand{IncidentID: c.incidentID, SrcRecordID: c.src, DstRecordID: c.dst, LinkType: c.linkType, ActorUserID: c.userID, Now: c.now})
+			return err
+		},
+	}
+	for _, refusal := range []struct {
+		name, want string
+		change     func(*linkCommand)
+	}{
+		{"no incident", "missing command identity or time", func(c *linkCommand) { c.incidentID = uuid.Nil }},
+		{"no user", "missing command identity or time", func(c *linkCommand) { c.userID = uuid.Nil }},
+		{"no time", "missing command identity or time", func(c *linkCommand) { c.now = time.Time{} }},
+		{"no source", "invalid endpoints", func(c *linkCommand) { c.src = uuid.Nil }},
+		{"no target", "invalid endpoints", func(c *linkCommand) { c.dst = uuid.Nil }},
+		{"one endpoint twice", "invalid endpoints", func(c *linkCommand) { c.dst = c.src }},
+		{"no link type", "unsupported link type", func(c *linkCommand) { c.linkType = vocabulary.LinkTypeInvalid }},
+	} {
+		for name, send := range commands {
+			if name == "supersede" && refusal.name == "no link type" {
+				continue // the command fixes its own type
+			}
+			command := valid
+			refusal.change(&command)
+			if err := send(command); err == nil || !strings.Contains(err.Error(), refusal.want) {
+				t.Errorf("%s with %s = %v, want %q", name, refusal.name, err, refusal.want)
+			}
+		}
+	}
 	envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: dst, DeletedBy: actor.ID})
 	if _, err := store.UpsertLinkCommandTx(context.Background(), tx, links.UpsertLinkCommand{
 		IncidentID:  incident.ID,
