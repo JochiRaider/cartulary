@@ -76,8 +76,11 @@ export const shellTopBarValueStyle = {
   whiteSpace: "nowrap" as const,
 };
 
+// The title adds no intrinsic width: it fills only space the identity already
+// has, so a content-sized identity keeps its key and the title yields first.
 export const shellIncidentTitleStyle = {
-  flex: "1 1 auto",
+  flex: "1 1 0",
+  inlineSize: 0,
   minWidth: 0,
   color: "var(--ct-colors-ink-muted)",
   overflow: "hidden",
@@ -92,6 +95,15 @@ export const shellIncidentIdentityStyle = {
   flex: "1 1 0",
   minWidth: 0,
   position: "relative" as const,
+};
+
+// Inside the below-minimum controls scrollport the identity never shrinks
+// below its key and chevron. It takes free space for the title and stays
+// within the scrollport, so only an overlong key truncates.
+export const shellIncidentIdentityUnsupportedStyle = {
+  ...shellIncidentIdentityStyle,
+  flex: "1 0 auto",
+  maxInlineSize: "100%",
 };
 
 export const currentUserSlotStyle = {

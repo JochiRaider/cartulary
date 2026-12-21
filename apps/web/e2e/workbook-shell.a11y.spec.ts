@@ -14,6 +14,7 @@ import {
   workbookFilterPopoverTestId,
   workbookFocusAnchorTestId,
   workbookInspectorToggleTestId,
+  workbookResponsiveBandTestId,
   workbookShellReadyTestId,
   workbookShellSlotLabel,
   workbookShellSlots,
@@ -26,6 +27,7 @@ import {
   requiredBuiltInWorkbookSurfaceIds,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
+import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
 import { expectVisibleSemanticGridCellFocus } from "./support/accessibility/grid";
@@ -51,6 +53,103 @@ import { openFilterPopover } from "./support/workbook/queryControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 import { observeSaveEvents, saveEvents } from "./support/workbook/saveStatus";
 import { expectIncidentHeadingAndHeaders } from "./support/workbook/shellAccessibility";
+
+// Below the supported minimum the identity shares the incident bar's controls
+// scrollport: its key, chevron and focus ring stay inside it, clear of the
+// lifecycle text, and its disclosure is not clipped by it. The title yields
+// first; the key truncates only once the identity fills the scrollport.
+async function expectBelowMinimumIncidentIdentity(
+  identity: Locator,
+  details: Locator,
+) {
+  await expectVisibleFocus(identity);
+  await expect
+    .poll(() =>
+      identity.evaluate((button) => {
+        const key = button.querySelector("strong");
+        const title = button.querySelector("strong + span");
+        const chevron = button.querySelector("svg");
+        const lifecycle = document.querySelector(
+          '[role="status"][aria-label="Incident lifecycle"]',
+        );
+        let port = button.parentElement;
+        while (port && getComputedStyle(port).overflowX === "visible")
+          port = port.parentElement;
+        if (!key || !title || !chevron || !lifecycle || !port) return "missing";
+        const own = button.getBoundingClientRect();
+        const style = getComputedStyle(button);
+        const ring =
+          Number.parseFloat(style.outlineWidth) +
+          Number.parseFloat(style.outlineOffset);
+        const portBox = port.getBoundingClientRect();
+        const portLeft = portBox.left + port.clientLeft;
+        const portTop = portBox.top + port.clientTop;
+        const portStyle = getComputedStyle(port);
+        const portContent =
+          port.clientWidth -
+          Number.parseFloat(portStyle.paddingLeft) -
+          Number.parseFloat(portStyle.paddingRight);
+        const keyBox = key.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          keyBox.left + keyBox.width / 2,
+          keyBox.top + keyBox.height / 2,
+        );
+        return {
+          keyShown: keyBox.width > 0,
+          keyYieldsLast:
+            key.scrollWidth <= key.clientWidth ||
+            (title.getBoundingClientRect().width < 0.5 &&
+              own.width >= portContent - 0.5),
+          keyHit: hit !== null && button.contains(hit),
+          contentInside: [keyBox, chevron.getBoundingClientRect()].every(
+            (box) => box.left >= own.left - 0.5 && box.right <= own.right + 0.5,
+          ),
+          clearOfLifecycle:
+            own.right <= lifecycle.getBoundingClientRect().left + 0.5,
+          ringInside:
+            own.left - ring >= portLeft - 0.5 &&
+            own.right + ring <= portLeft + port.clientWidth + 0.5 &&
+            own.top - ring >= portTop - 0.5 &&
+            own.bottom + ring <= portTop + port.clientHeight + 0.5,
+        };
+      }),
+    )
+    .toEqual({
+      keyShown: true,
+      keyYieldsLast: true,
+      keyHit: true,
+      contentInside: true,
+      clearOfLifecycle: true,
+      ringInside: true,
+    });
+  await identity.press("Enter");
+  await expect(details).toBeVisible();
+  await expect
+    .poll(() =>
+      details.evaluate((region) => {
+        const key = region.querySelector("strong");
+        if (!key) return "missing";
+        const box = region.getBoundingClientRect();
+        const keyBox = key.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          keyBox.left + keyBox.width / 2,
+          keyBox.top + keyBox.height / 2,
+        );
+        return {
+          inViewport:
+            box.left >= 0 &&
+            box.top >= 0 &&
+            box.right <= window.innerWidth &&
+            box.bottom <= window.innerHeight,
+          keyHit: hit !== null && region.contains(hit),
+        };
+      }),
+    )
+    .toEqual({ inViewport: true, keyHit: true });
+  await identity.press("Escape");
+  await expect(details).toHaveCount(0);
+  await expect(identity).toBeFocused();
+}
 
 test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers, shell regions, tabs, switchers, menus, inspector controls, and status strip retain names and keyboard access.", async ({
   page,
@@ -174,6 +273,25 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
       ),
     ).toBe(true);
   }
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(
+    page.getByTestId(workbookResponsiveBandTestId()),
+  ).toHaveAttribute("data-workbook-responsive-band", "below_supported_minimum");
+  await expectBelowMinimumIncidentIdentity(identity, identityDetails);
+  await withPresentation(
+    page,
+    {
+      textSpacing: `
+        #root * {
+          line-height: 1.5 !important;
+          letter-spacing: 0.12em !important;
+          word-spacing: 0.16em !important;
+        }
+        #root p { margin-block-end: 2em !important; }
+      `,
+    },
+    () => expectBelowMinimumIncidentIdentity(identity, identityDetails),
+  );
   await page.setViewportSize({ width: 2048, height: 1440 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await withPresentation(

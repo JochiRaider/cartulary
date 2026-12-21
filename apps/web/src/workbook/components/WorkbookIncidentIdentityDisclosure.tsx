@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import {
   shellIncidentTitleStyle,
   shellTopBarValueStyle,
@@ -18,6 +19,9 @@ export function WorkbookIncidentIdentityDisclosure({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLFieldSetElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  // The top layer escapes the below-minimum incident-bar scrollport.
+  useWorkbookMenuPlacement(open, panel, trigger);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -87,10 +91,14 @@ export function WorkbookIncidentIdentityDisclosure({
       </h1>
       {open ? (
         <section
+          ref={panel}
+          popover="manual"
           id={id}
           aria-label="Incident identity"
           style={{
             ...menuStyle,
+            // Padding stays inside the viewport-bounded inline size.
+            boxSizing: "border-box",
             padding: "var(--ct-spacing-md)",
             overflowWrap: "anywhere",
           }}

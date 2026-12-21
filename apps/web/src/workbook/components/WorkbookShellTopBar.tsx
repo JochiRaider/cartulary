@@ -24,6 +24,7 @@ import {
   currentUserChipStyle,
   currentUserSlotStyle,
   shellIncidentIdentityStyle,
+  shellIncidentIdentityUnsupportedStyle,
   shellTopBarActionsStyle,
   shellTopBarControlsStyle,
   shellTopBarStyle,
@@ -191,7 +192,11 @@ export function WorkbookShellTopBar({
       >
         <div
           data-testid={workbookIncidentIdentityTestId()}
-          style={shellIncidentIdentityStyle}
+          style={
+            layout.chromeMode === "below_supported_minimum"
+              ? shellIncidentIdentityUnsupportedStyle
+              : shellIncidentIdentityStyle
+          }
           title={
             incidentIdentity === null
               ? (incidentIdentityError ?? "Loading incident")
