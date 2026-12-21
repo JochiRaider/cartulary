@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cartulary UI/UX Refactor"
+  short_description: "Critique and refactor Cartulary UI against its design contracts"
+  default_prompt: "Use $cartulary-ui-ux-refactor to critique the selected Cartulary workflow and report any usability gaps with evidence, proposed changes and observable acceptance criteria."

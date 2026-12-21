@@ -510,12 +510,17 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	if err != nil || len(tagCreateMutations) != 1 {
 		t.Fatalf("create tag mutation: result=%#v err=%v", tagCreate, err)
 	}
-	requireCanonicalRecordTagMutationValue(t, mutationMap(t, tagCreateMutations[0].AfterValue()))
+	createdTag := mutationMap(t, tagCreateMutations[0].AfterValue())
+	requireCanonicalRecordTagMutationValue(t, createdTag)
+	wantTagTarget := "record_tag:" + src.String() + ":" + createdTag["record_tag_id"].(string)
+	if got := tagCreateMutations[0].TargetID(); got != wantTagTarget {
+		t.Fatalf("create tag target = %q, want %q", got, wantTagTarget)
+	}
 	_, tagID, err := links.ParseRecordTagItemRef(tagCreateMutations[0].TargetID())
 	if err != nil {
 		t.Fatalf("parse tag mutation target: %v", err)
 	}
-	mutationMap(t, tagCreateMutations[0].AfterValue())["tag_name"] = "caller_corruption"
+	createdTag["tag_name"] = "caller_corruption"
 	tagDelete, err := store.ApplyTagCollectionWithMutationValuesTx(ctx, tx, links.TagCollectionCommand{
 		IncidentID: incident.ID, RecordID: src, ActorUserID: actor.ID, FieldKey: "timeline.tags",
 		RemoveTags: []links.RecordTagRef{{RecordID: src, RecordTagID: tagID}}, Now: now.Add(7 * time.Second),
@@ -526,30 +531,37 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 	requireCanonicalRecordTagMutationValue(t, mutationMap(t, tagDeleteMutations[0].BeforeValue()))
 	requireCanonicalRecordTagMutationValue(t, mutationMap(t, tagDeleteMutations[0].AfterValue()))
+	if got := tagDeleteMutations[0].TargetID(); got != wantTagTarget {
+		t.Fatalf("delete tag target = %q, want %q", got, wantTagTarget)
+	}
 
 	t.Run("retained tag inverse uses exact source and canonical restore values", func(t *testing.T) {
 		m := tagDeleteMutations[0]
 		before, after := mutationMap(t, m.BeforeValue()), mutationMap(t, m.AfterValue())
-		before["tag_name"], after["tag_name"] = "Cafe\u0301", "Cafe\u0301"
 		target := rollbackcontract.NonRowTarget{
 			IncidentID: incident.ID, TargetKind: "record_tag", TargetID: m.TargetID(),
 			OperationKind: "delete", BeforeValue: before, AfterValue: after,
 		}
 		provider := links.RevisionProviderContribution().NonRowTargets[1].RollbackProvider
-		reject := func(reason error) {
+		reject := func(target rollbackcontract.NonRowTarget, reason error) {
 			t.Helper()
 			_, err := provider.ApplyInversesTx(ctx, tx, rollbackcontract.ApplyInversesRequest{Targets: []rollbackcontract.NonRowTarget{target}, ActorUserID: actor.ID, Now: now})
 			if !errors.Is(err, reason) {
 				t.Fatalf("inverse error %v, want %v", err, reason)
 			}
 		}
-		reject(rollbackcontract.ErrStaleTarget)
+		wrongRecord := target
+		wrongRecord.TargetID = "record_tag:" + dst.String() + ":" + tagID.String()
+		reject(wrongRecord, rollbackcontract.ErrTargetNotReversible)
+
+		before["tag_name"], after["tag_name"] = "Cafe\u0301", "Cafe\u0301"
+		reject(target, rollbackcontract.ErrStaleTarget)
 		// Simulate a retained row restored before the repair. Even when the
 		// complete current row matches, its inverse cannot recreate this label.
 		if _, err := tx.Exec(ctx, `UPDATE record_tags SET tag_name=$2 WHERE record_tag_id=$1`, tagID, before["tag_name"]); err != nil {
 			t.Fatal(err)
 		}
-		reject(rollbackcontract.ErrTargetNotReversible)
+		reject(target, rollbackcontract.ErrTargetNotReversible)
 		var stillDeleted bool
 		if err := tx.QueryRow(ctx, `SELECT deleted_at IS NOT NULL FROM record_tags WHERE record_tag_id=$1`, tagID).Scan(&stillDeleted); err != nil || !stillDeleted {
 			t.Fatalf("rejected inverse changed deletion state: %v", err)

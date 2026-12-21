@@ -117,6 +117,9 @@ func TestHistoryMutationOperationMatrix(t *testing.T) {
 	deletedLink["deleted_at"] = testCreatedAt.Add(2 * time.Minute).Format(time.RFC3339Nano)
 	deletedLink["deleted_by_user_id"] = testActorID.String()
 
+	// Keep these addresses independent of the formatter used by the validator.
+	const sourceTagTarget = "record_tag:44444444-4444-4444-8444-444444444444:22222222-2222-4222-8222-222222222222"
+	const destTagTarget = "record_tag:55555555-5555-4555-8555-555555555555:22222222-2222-4222-8222-222222222222"
 	activeTag := canonicalTagValue()
 	patchedTag := maps.Clone(activeTag)
 	patchedTag["record_id"] = testDestID.String()
@@ -125,6 +128,8 @@ func TestHistoryMutationOperationMatrix(t *testing.T) {
 	deletedTag["updated_at"] = testCreatedAt.Add(2 * time.Minute).Format(time.RFC3339Nano)
 	deletedTag["deleted_at"] = deletedTag["updated_at"]
 	deletedTag["deleted_by_user_id"] = testActorID.String()
+	undoneCreate := maps.Clone(deletedTag)
+	undoneCreate["record_id"] = testSourceID.String()
 
 	tests := []struct {
 		name      string
@@ -142,12 +147,18 @@ func TestHistoryMutationOperationMatrix(t *testing.T) {
 		{name: "link rollback delete", kind: "record_link", targetID: testLinkID.String(), operation: "rollback", before: deletedLink, after: patchedLink},
 		{name: "link no-op patch", kind: "record_link", targetID: testLinkID.String(), operation: "patch", before: activeLink, after: maps.Clone(activeLink), wantError: true},
 		{name: "link missing side", kind: "record_link", targetID: testLinkID.String(), operation: "patch", after: patchedLink, wantError: true},
-		{name: "tag create", kind: "record_tag", targetID: recordTagTargetID(testSourceID, testTagID), operation: "create", after: activeTag},
-		{name: "tag patch", kind: "record_tag", targetID: recordTagTargetID(testSourceID, testTagID), operation: "patch", before: activeTag, after: patchedTag},
-		{name: "tag delete", kind: "record_tag", targetID: recordTagTargetID(testDestID, testTagID), operation: "delete", before: patchedTag, after: deletedTag},
-		{name: "tag rollback", kind: "record_tag", targetID: recordTagTargetID(testDestID, testTagID), operation: "rollback", before: deletedTag, after: patchedTag},
+		{name: "tag create", kind: "record_tag", targetID: sourceTagTarget, operation: "create", after: activeTag},
+		{name: "tag patch", kind: "record_tag", targetID: sourceTagTarget, operation: "patch", before: activeTag, after: patchedTag},
+		{name: "tag delete", kind: "record_tag", targetID: destTagTarget, operation: "delete", before: patchedTag, after: deletedTag},
+		{name: "tag rollback create", kind: "record_tag", targetID: sourceTagTarget, operation: "rollback", before: activeTag, after: undoneCreate},
+		{name: "tag rollback patch", kind: "record_tag", targetID: sourceTagTarget, operation: "rollback", before: patchedTag, after: activeTag},
+		{name: "tag rollback delete", kind: "record_tag", targetID: destTagTarget, operation: "rollback", before: deletedTag, after: patchedTag},
 		{name: "tag bare uuid", kind: "record_tag", targetID: testTagID.String(), operation: "patch", before: activeTag, after: patchedTag, wantError: true},
-		{name: "tag after-addressed patch", kind: "record_tag", targetID: recordTagTargetID(testDestID, testTagID), operation: "patch", before: activeTag, after: patchedTag, wantError: true},
+		{name: "tag create wrong record", kind: "record_tag", targetID: destTagTarget, operation: "create", after: activeTag, wantError: true},
+		{name: "tag create wrong tag", kind: "record_tag", targetID: "record_tag:44444444-4444-4444-8444-444444444444:22222222-2222-4222-8222-222222222223", operation: "create", after: activeTag, wantError: true},
+		{name: "tag after-addressed patch", kind: "record_tag", targetID: destTagTarget, operation: "patch", before: activeTag, after: patchedTag, wantError: true},
+		{name: "tag delete wrong record", kind: "record_tag", targetID: sourceTagTarget, operation: "delete", before: patchedTag, after: deletedTag, wantError: true},
+		{name: "tag rollback patch addressed to current record", kind: "record_tag", targetID: destTagTarget, operation: "rollback", before: patchedTag, after: activeTag, wantError: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

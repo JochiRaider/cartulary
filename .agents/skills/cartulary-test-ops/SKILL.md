@@ -20,6 +20,13 @@ Reuse compatible work already running or completed for this task. Consult the
 relevant [command recipes](references/command-recipes.md) when selecting,
 launching, or observing work. Use discovery tools only for open questions.
 
+For a [Cartulary UI/UX refactor](../cartulary-ui-ux-refactor/SKILL.md), report
+which observable criteria the selected checks cover and any gaps. When the
+task calls for inspecting a canonical visual result, pass the exact run root
+and capture ID to [cartulary-ui-review](../cartulary-ui-review/SKILL.md).
+Keep design judgments separate from test outcomes. Routine test work needs
+neither a digest review nor a UI session.
+
 ## Select coverage and freshness
 
 Start with the changed behavior and directly affected dependencies. Use

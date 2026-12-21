@@ -8,6 +8,12 @@ description: Review Cartulary UI behavior, screenshots, accessibility observatio
 Gather and inspect evidence for the user's review question. An inspection request
 does not authorize product edits, golden refreshes, or expanding the review scope.
 
+When the task includes design critique or refactoring, use
+[cartulary-ui-ux-refactor](../cartulary-ui-ux-refactor/SKILL.md) to identify the
+user action and acceptance criteria before choosing captures. Return observations
+and limitations against those criteria. Standalone inspection and image comparison
+need no digest review.
+
 ## Locate and select
 
 Resolve repository paths from the user's current Cartulary checkout or worktree.
@@ -77,9 +83,9 @@ Report concise findings, the reviewed mode/state, and meaningful limitations.
 Distinguish measured observations from inference and unavailable channels. Axe
 findings and image differences are advisory; command success does not establish
 product, accessibility, golden, release, or publication success. Use applicable
-product owners for acceptance criteria. When already using
-`cartulary-ui-ux-refactor`, let it supply those criteria; this skill supplies the
-evidence workflow and does not require loading its digest for artifact-only work.
+product owners for acceptance criteria. For product test selection or diagnosis,
+follow [cartulary-test-ops](../cartulary-test-ops/SKILL.md) within the original
+scope. A capture alone calls for no test run.
 
 Consume images and reports before stopping: their links expire on stop, failure,
 or session expiry. Coordinate any requested live human inspection before cleanup;

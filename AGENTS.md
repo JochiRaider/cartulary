@@ -14,7 +14,8 @@ Before planning or editing a subtree, read its applicable nested `AGENTS.md` fil
 - Backend work in `cmd`, `db`, or `internal`: [backend instructions](internal/AGENTS.md).
 - Harness or verification-routing development anywhere, including `internal/testutil` and `contracts/verification`: [tooling instructions](tools/AGENTS.md).
 - Test selection, execution, observation, or diagnosis: [test-operations skill](.agents/skills/cartulary-test-ops/SKILL.md). Ordinary test execution does not require tooling-development guidance.
-- Domain changes: relevant vocabulary and owner sections in [domain](docs/domain.md). Presentation changes: relevant [design](docs/design.md) sections. Rendered UI inspection: [UI-review skill](.agents/skills/cartulary-ui-review/SKILL.md).
+- Domain changes: relevant vocabulary and owner sections in [domain](docs/domain.md). Presentation changes: relevant [design](docs/design.md) sections.
+- Use the [UI/UX refactor skill](.agents/skills/cartulary-ui-ux-refactor/SKILL.md) for design critique, UX planning, and interface refactors. Use the [UI-review skill](.agents/skills/cartulary-ui-review/SKILL.md) for rendered UI inspection.
 - Browser visual golden changes: [maintenance guide](docs/guides/cartulary_visual_golden_maintenance.md).
 
 ## Workflow by task

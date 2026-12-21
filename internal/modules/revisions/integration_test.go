@@ -604,6 +604,8 @@ SELECT COUNT(*)
 	if countRows(t, harness.DB, `SELECT COUNT(*) FROM record_tags WHERE record_tag_id = $1 AND deleted_at IS NOT NULL`, loserTag) != 1 {
 		t.Fatalf("merge did not dedupe loser tag")
 	}
+	deletedTagTarget := "record_tag:" + loser.String() + ":" + loserTag.String()
+	movedTagTarget := "record_tag:" + loser.String() + ":" + uniqueLoserTag.String()
 	if countRows(t, harness.DB, `
 SELECT COUNT(*)
   FROM change_set_mutations
@@ -611,7 +613,7 @@ SELECT COUNT(*)
    AND target_kind = 'record_tag'
    AND target_id = $2
    AND operation_kind = 'delete'
-`, mergeChangeSetID, "record_tag:"+loser.String()+":"+loserTag.String()) != 1 {
+`, mergeChangeSetID, deletedTagTarget) != 1 {
 		t.Fatalf("merge tag delete did not retain the canonical pre-mutation target")
 	}
 	if countRows(t, harness.DB, `
@@ -623,7 +625,7 @@ SELECT COUNT(*)
    AND operation_kind = 'patch'
    AND before_value ->> 'record_id' = $3
    AND after_value ->> 'record_id' = $4
-`, mergeChangeSetID, "record_tag:"+loser.String()+":"+uniqueLoserTag.String(), loser.String(), survivor.String()) != 1 {
+`, mergeChangeSetID, movedTagTarget, loser.String(), survivor.String()) != 1 {
 		t.Fatalf("merge tag patch did not retain the canonical pre-mutation target")
 	}
 	if got := stringScalar(t, harness.DB, `SELECT subject_record_id::text FROM assessments WHERE record_id = $1`, assessment); got != survivor.String() {
@@ -692,6 +694,25 @@ SELECT COUNT(*)
 	}
 	if countRows(t, harness.DB, `SELECT COUNT(*) FROM change_set_mutations WHERE change_set_id::text = $1 AND operation_kind = 'rollback'`, rollbackChangeSetID) < 8 {
 		t.Fatalf("merge rollback did not record inverse mutation families")
+	}
+	// Both inverses keep the loser's address, even when the current tag is on the survivor.
+	for _, target := range []string{deletedTagTarget, movedTagTarget} {
+		if got := countRows(t, harness.DB, `
+SELECT COUNT(*)
+  FROM change_set_mutations original
+  JOIN change_set_mutations inverse
+    ON inverse.target_kind = original.target_kind
+   AND inverse.target_id = original.target_id
+ WHERE original.change_set_id::text = $1
+   AND original.target_kind = 'record_tag'
+   AND original.target_id = $2
+   AND inverse.change_set_id::text = $3
+   AND inverse.operation_kind = 'rollback'
+   AND inverse.before_value = original.after_value
+   AND inverse.after_value = original.before_value
+`, mergeChangeSetID, target, rollbackChangeSetID); got != 1 {
+			t.Fatalf("merge rollback for %s recorded %d exact inverses, want 1", target, got)
+		}
 	}
 
 	requireHostState(t, harness.DB, survivor, "canonical", nil, 3, "")

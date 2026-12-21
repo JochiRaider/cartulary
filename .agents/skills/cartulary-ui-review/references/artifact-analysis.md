@@ -103,7 +103,9 @@ temporary results. Report structural receipt evidence and concise conclusions;
 do not export private bundle contents or promise durable report links.
 
 Canonical visual imports use capture intent v3, reconciliation v4, golden manifest v2,
-and bundle v4. Browser target v9 identifies reconciliation by its stable artifact
-role. Imports verify the selected catalog row and scenario, exact report file/title/project,
-actual spec and capture-helper source hashes, and the authored normalization binding.
+and bundle v4. For [retained run analysis](../../cartulary-test-ops/references/result-analysis.md),
+identify reconciliation by the browser target's `frontend_visual_reconciliation`
+artifact role. Imports verify the selected catalog row and scenario, exact report
+file/title/project, actual spec and capture-helper source hashes, and the authored
+normalization binding.
 Predecessor formats remain historical diagnostics and are not translated.
