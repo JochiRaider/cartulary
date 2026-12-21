@@ -2,24 +2,17 @@ package links
 
 import (
 	"context"
-	"time"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/mergeeffects"
-	"github.com/JochiRaider/cartulary/internal/modules/links/internal/mutationvalue"
 )
 
 // RepointMergedLinksCommand moves the links of a merged loser record to its
 // survivor.
-type RepointMergedLinksCommand struct {
-	IncidentID       uuid.UUID
-	SurvivorRecordID uuid.UUID
-	LoserRecordID    uuid.UUID
-	ActorUserID      uuid.UUID
-	Now              time.Time
-}
+type RepointMergedLinksCommand = mergeeffects.RepointLinksCommand
 
 // RepointMergedLinksResult reports a link repoint: how many links moved, how
 // many duplicated a survivor link, and the history entries.
@@ -32,7 +25,7 @@ type RepointMergedLinksResult struct {
 
 // Mutations returns a copy of the history entries.
 func (result RepointMergedLinksResult) Mutations() []Mutation {
-	return mutationvalue.Copy(result.mutations)
+	return slices.Clone(result.mutations)
 }
 
 // LinkTypesBySourceRecordID returns, for each source record whose links the
@@ -43,13 +36,7 @@ func (result RepointMergedLinksResult) LinkTypesBySourceRecordID() map[uuid.UUID
 
 // RepointMergedTagsCommand moves the tags of a merged loser record to its
 // survivor.
-type RepointMergedTagsCommand struct {
-	IncidentID       uuid.UUID
-	SurvivorRecordID uuid.UUID
-	LoserRecordID    uuid.UUID
-	ActorUserID      uuid.UUID
-	Now              time.Time
-}
+type RepointMergedTagsCommand = mergeeffects.RepointTagsCommand
 
 // RepointMergedTagsResult reports a tag repoint: how many tags moved, how many
 // duplicated a survivor tag, and the history entries.
@@ -61,7 +48,7 @@ type RepointMergedTagsResult struct {
 
 // Mutations returns a copy of the history entries.
 func (result RepointMergedTagsResult) Mutations() []Mutation {
-	return mutationvalue.Copy(result.mutations)
+	return slices.Clone(result.mutations)
 }
 
 // RepointMergedLinksTx repoints the loser's links to the survivor in the
@@ -71,21 +58,19 @@ func (Coordinator) RepointMergedLinksTx(
 	tx pgx.Tx,
 	command RepointMergedLinksCommand,
 ) (RepointMergedLinksResult, error) {
-	result, err := mergeeffects.RepointLinksTx(ctx, tx, mergeeffects.RepointLinksCommand(command), mergeeffects.LinkDependencies{
+	result, err := mergeeffects.RepointLinksTx(ctx, tx, command, mergeeffects.LinkDependencies{
 		ValidateEndpoints: validateActiveLinkEndpointsTx,
-		Tombstone: func(ctx context.Context, tx pgx.Tx, recordLinkID uuid.UUID, actorUserID uuid.UUID, now time.Time) (*time.Time, error) {
-			state, err := tombstoneRecordLinkStateTx(ctx, tx, recordLinkID, actorUserID, now)
-			return state.deletedAt, err
-		},
 	})
 	if err != nil {
 		return RepointMergedLinksResult{}, err
 	}
+	// The package's result is fresh and not retained, so the facade copies
+	// only on read.
 	return RepointMergedLinksResult{
-		mutations:                 mutationvalue.Copy(result.Mutations),
+		mutations:                 result.Mutations,
 		RepointedCount:            result.RepointedCount,
 		DedupedCount:              result.DedupedCount,
-		linkTypesBySourceRecordID: cloneLinkTypeInvalidations(result.LinkTypesBySourceRecordID),
+		linkTypesBySourceRecordID: result.LinkTypesBySourceRecordID,
 	}, nil
 }
 
@@ -96,12 +81,12 @@ func (Coordinator) RepointMergedTagsTx(
 	tx pgx.Tx,
 	command RepointMergedTagsCommand,
 ) (RepointMergedTagsResult, error) {
-	result, err := mergeeffects.RepointTagsTx(ctx, tx, mergeeffects.RepointTagsCommand(command))
+	result, err := mergeeffects.RepointTagsTx(ctx, tx, command)
 	if err != nil {
 		return RepointMergedTagsResult{}, err
 	}
 	return RepointMergedTagsResult{
-		mutations:      mutationvalue.Copy(result.Mutations),
+		mutations:      result.Mutations,
 		RepointedCount: result.RepointedCount,
 		DedupedCount:   result.DedupedCount,
 	}, nil

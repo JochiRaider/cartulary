@@ -41,6 +41,9 @@ VALUES ($1, $2, 'Synthetic responder', 'person')
 `, partyRecordID, incident.ID); err != nil {
 		t.Fatalf("seed party subtype: %v", err)
 	}
+	t.Run("ordered actions", func(t *testing.T) {
+		exerciseArtifactCollectionActionOrder(t, harness, facade, incident.ID, actor.ID, now.Add(time.Hour))
+	})
 
 	cases := []struct {
 		name         string

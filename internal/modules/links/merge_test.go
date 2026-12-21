@@ -275,6 +275,91 @@ SELECT
 			}
 		})
 	}
+	t.Run("tag history matches stored rows", func(t *testing.T) {
+		tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err := tx.Exec(ctx, `
+INSERT INTO record_tags (record_tag_id, incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id, created_at, updated_at)
+VALUES ($1, $4, $5, 'alpha', 'alpha', $7, $8, $8),
+       ($2, $4, $6, 'alpha', 'alpha', $7, $8, $8),
+       ($3, $4, $6, 'beta', 'beta', $7, $8, $8)
+`, uuid.New(), uuid.New(), uuid.New(), incident.ID, survivor, loser, actor.ID, now); err != nil {
+			t.Fatalf("seed merge tags: %v", err)
+		}
+		// The production clock carries nanoseconds and the table keeps
+		// microseconds, so history must come from the stored rows.
+		mergeAt := now.Add(time.Minute + 123456789*time.Nanosecond)
+		result, err := links.NewCoordinator().RepointMergedTagsTx(ctx, tx, links.RepointMergedTagsCommand{
+			IncidentID: incident.ID, SurvivorRecordID: survivor, LoserRecordID: loser,
+			ActorUserID: actor.ID, Now: mergeAt,
+		})
+		if err != nil {
+			t.Fatalf("repoint merged tags: %v", err)
+		}
+		mutations := result.Mutations()
+		if result.RepointedCount != 1 || result.DedupedCount != 1 || len(mutations) != 2 {
+			t.Fatalf("tag merge result = repointed:%d deduped:%d mutations:%d, want 1/1/2", result.RepointedCount, result.DedupedCount, len(mutations))
+		}
+		var targets []rollbackcontract.NonRowTarget
+		for i := len(mutations) - 1; i >= 0; i-- {
+			mutation := mutations[i]
+			after := mutationMap(t, mutation.AfterValue())
+			if got, want := mergeStoredTagJSON(t, tx, after["record_tag_id"]), mergeValueJSON(t, after); got != want {
+				t.Errorf("%s entry after side = %s, stored row = %s", mutation.OperationKind(), want, got)
+			}
+			targets = append(targets, rollbackcontract.NonRowTarget{IncidentID: incident.ID, TargetKind: mutation.TargetKind(), TargetID: mutation.TargetID(), OperationKind: mutation.OperationKind(), BeforeValue: mutationMap(t, mutation.BeforeValue()), AfterValue: after})
+		}
+		provider := links.RevisionProviderContribution().NonRowTargets[1]
+		results, err := provider.RollbackProvider.ApplyInversesTx(ctx, tx, rollbackcontract.ApplyInversesRequest{
+			Targets: targets, ActorUserID: actor.ID, Now: mergeAt.Add(time.Minute),
+		})
+		if err != nil || len(results) != len(targets) {
+			t.Fatalf("merge tag inverses = %d results, %v", len(results), err)
+		}
+		for _, mutation := range mutations {
+			before := mutationMap(t, mutation.BeforeValue())
+			if got, want := mergeStoredTagJSON(t, tx, before["record_tag_id"]), mergeValueJSON(t, before); got != want {
+				t.Errorf("rolled back tag = %s, want %s", got, want)
+			}
+		}
+	})
+}
+
+// mergeStoredTagJSON returns the stored tag as JSON, with its times in the
+// canonical history form.
+func mergeStoredTagJSON(t testing.TB, tx pgx.Tx, recordTagID any) string {
+	t.Helper()
+	var encoded []byte
+	if err := tx.QueryRow(t.Context(), `SELECT to_jsonb(t) FROM record_tags t WHERE record_tag_id=$1`, recordTagID).Scan(&encoded); err != nil {
+		t.Fatal(err)
+	}
+	var stored map[string]any
+	if err := json.Unmarshal(encoded, &stored); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"created_at", "updated_at", "deleted_at"} {
+		if stored[field] == nil {
+			continue
+		}
+		clock, err := time.Parse(time.RFC3339Nano, stored[field].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stored[field] = clock.UTC().Format(time.RFC3339Nano)
+	}
+	return mergeValueJSON(t, stored)
+}
+
+func mergeValueJSON(t testing.TB, value map[string]any) string {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(encoded)
 }
 
 func requireMergeLinkValue(t testing.TB, got, want map[string]any) {

@@ -11,13 +11,14 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/mutationvalue"
+	"github.com/JochiRaider/cartulary/internal/modules/links/internal/rowstore"
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/valuecodec"
-	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
+// RepointLinksCommand moves the links of a merged loser record to its
+// survivor.
 type RepointLinksCommand struct {
 	IncidentID       uuid.UUID
 	SurvivorRecordID uuid.UUID
@@ -33,6 +34,8 @@ type RepointLinksResult struct {
 	LinkTypesBySourceRecordID map[uuid.UUID][]string
 }
 
+// RepointTagsCommand moves the tags of a merged loser record to its
+// survivor.
 type RepointTagsCommand struct {
 	IncidentID       uuid.UUID
 	SurvivorRecordID uuid.UUID
@@ -47,472 +50,138 @@ type RepointTagsResult struct {
 	DedupedCount   int
 }
 
-type mergeTagRecord struct {
-	RecordTagID       uuid.UUID
-	IncidentID        uuid.UUID
-	RecordID          uuid.UUID
-	TagName           string
-	NormalizedTagName string
-	CreatedByUserID   uuid.UUID
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-	DeletedAt         *time.Time
-	DeletedByUserID   *uuid.UUID
-}
-
-type mergeLinkRecord struct {
-	RecordLinkID    uuid.UUID
-	IncidentID      uuid.UUID
-	SrcRecordID     uuid.UUID
-	DstRecordID     uuid.UUID
-	LinkType        vocabulary.LinkType
-	FieldKey        *string
-	Provenance      vocabulary.LinkProvenance
-	Confidence      *int
-	OwnerUserID     uuid.UUID
-	CreatedByUserID uuid.UUID
-	DecidedAt       time.Time
-	CreatedAt       time.Time
-	DeletedAt       *time.Time
-	DeletedByUserID *uuid.UUID
-}
-
+// LinkDependencies holds the root's endpoint admission, which a repointed
+// link must pass before it is recreated.
 type LinkDependencies struct {
 	ValidateEndpoints func(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, uuid.UUID) error
-	Tombstone         func(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, time.Time) (*time.Time, error)
 }
 
+// RepointLinksTx tombstones each of the loser's active links and recreates it
+// on the survivor, unless the survivor already has the same link or the link
+// would join the survivor to itself. Every history side is a stored row.
 func RepointLinksTx(ctx context.Context, tx pgx.Tx, command RepointLinksCommand, dependencies LinkDependencies) (RepointLinksResult, error) {
-	rows, err := tx.Query(ctx, `
-SELECT
-    record_link_id,
-    incident_id,
-    src_record_id,
-    dst_record_id,
-    link_type,
-    field_key,
-    provenance,
-    confidence,
-    owner_user_id,
-    created_by_user_id,
-    decided_at,
-    created_at,
-    deleted_at,
-    deleted_by_user_id
-  FROM record_links
- WHERE incident_id = $1
-   AND deleted_at IS NULL
-   AND (src_record_id = $2 OR dst_record_id = $2)
- ORDER BY src_record_id ASC, dst_record_id ASC, link_type ASC, COALESCE(field_key, '') ASC, record_link_id ASC
- FOR UPDATE
-`, command.IncidentID, command.LoserRecordID)
+	links, err := rowstore.LockActiveLinksOfRecordTx(ctx, tx, command.IncidentID, command.LoserRecordID)
 	if err != nil {
 		return RepointLinksResult{}, fmt.Errorf("load merged links: %w", err)
 	}
-	defer rows.Close()
-
-	records := make([]mergeLinkRecord, 0)
-	for rows.Next() {
-		record, err := scanMergeLinkRecord(rows)
-		if err != nil {
-			return RepointLinksResult{}, err
-		}
-		records = append(records, record)
-	}
-	if err := rows.Err(); err != nil {
-		return RepointLinksResult{}, fmt.Errorf("iterate merged links: %w", err)
-	}
-	rows.Close()
-
 	result := RepointLinksResult{
 		Mutations:                 make([]mutationvalue.Value, 0),
 		LinkTypesBySourceRecordID: make(map[uuid.UUID][]string),
 	}
-	for _, record := range records {
-		if record.SrcRecordID != command.LoserRecordID && record.DstRecordID != command.LoserRecordID {
-			continue
-		}
-		before := buildMergeLinkValue(record)
+	for _, link := range links {
 		// Transform admitted retained state; ordinary command provenance admission
 		// is intentionally narrower than this canonical retained-value contract.
-		if _, err := valuecodec.DecodeRecordLinkMutationValue(before); err != nil {
+		if _, err := valuecodec.DecodeRecordLinkMutationValue(link.Map()); err != nil {
 			return RepointLinksResult{}, fmt.Errorf("invalid retained merge link: %w", err)
 		}
-		nextSrc := record.SrcRecordID
-		nextDst := record.DstRecordID
+		nextSrc := link.SrcRecordID
+		nextDst := link.DstRecordID
 		if nextSrc == command.LoserRecordID {
 			nextSrc = command.SurvivorRecordID
 		}
 		if nextDst == command.LoserRecordID {
 			nextDst = command.SurvivorRecordID
 		}
-		addMergeLinkInvalidation(&result, record.SrcRecordID, record.LinkType.String())
-		if nextSrc != record.SrcRecordID {
-			addMergeLinkInvalidation(&result, nextSrc, record.LinkType.String())
+		addMergeLinkInvalidation(&result, link.SrcRecordID, link.LinkType.String())
+		if nextSrc != link.SrcRecordID {
+			addMergeLinkInvalidation(&result, nextSrc, link.LinkType.String())
 		}
-		if nextSrc == nextDst {
-			deletedAt, err := dependencies.Tombstone(ctx, tx, record.RecordLinkID, command.ActorUserID, command.Now.UTC())
-			if err != nil {
+		// A link between the loser and the survivor would become a self-link,
+		// and a link the survivor already has would become a duplicate. Both
+		// are tombstoned. Any other link is tombstoned and recreated on the
+		// survivor.
+		duplicate := nextSrc == nextDst
+		if !duplicate {
+			if err := dependencies.ValidateEndpoints(ctx, tx, command.IncidentID, nextSrc, nextDst); err != nil {
 				return RepointLinksResult{}, err
 			}
-			record.DeletedAt = deletedAt
-			record.DeletedByUserID = &command.ActorUserID
-			if err := appendMutation(&result.Mutations, mutationvalue.TargetRecordLink, record.RecordLinkID.String(), mutationvalue.OperationDelete, before, buildMergeLinkValue(record)); err != nil {
-				return RepointLinksResult{}, err
+			_, err := rowstore.GetActiveLinkTx(ctx, tx, rowstore.LinkKey{
+				IncidentID:  command.IncidentID,
+				SrcRecordID: nextSrc,
+				DstRecordID: nextDst,
+				LinkType:    link.LinkType,
+				FieldKey:    link.FieldKey,
+			})
+			if err != nil && !errors.Is(err, rowstore.ErrNotFound) {
+				return RepointLinksResult{}, fmt.Errorf("query active merged link: %w", err)
 			}
+			duplicate = err == nil
+		}
+		deleted, err := rowstore.TombstoneLinkTx(ctx, tx, link.RecordLinkID, command.ActorUserID, command.Now.UTC())
+		if err != nil {
+			return RepointLinksResult{}, fmt.Errorf("tombstone merged link: %w", err)
+		}
+		mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationDelete, &link, &deleted)
+		if err != nil {
+			return RepointLinksResult{}, err
+		}
+		result.Mutations = append(result.Mutations, mutation)
+		if duplicate {
 			result.DedupedCount++
 			continue
 		}
-		if err := dependencies.ValidateEndpoints(ctx, tx, command.IncidentID, nextSrc, nextDst); err != nil {
+		// The recreated link keeps every member but its identity and
+		// endpoints.
+		moved := link
+		moved.RecordLinkID = uuid.Nil
+		moved.SrcRecordID, moved.DstRecordID = nextSrc, nextDst
+		created, err := rowstore.InsertLinkTx(ctx, tx, moved)
+		if err != nil {
+			return RepointLinksResult{}, fmt.Errorf("create repointed merged link: %w", err)
+		}
+		mutation, err = mutationvalue.NewRecordLink(valuecodec.OperationCreate, nil, &created)
+		if err != nil {
 			return RepointLinksResult{}, err
 		}
-		exists, err := activeMergeLinkExistsTx(ctx, tx, command.IncidentID, nextSrc, nextDst, record.LinkType, record.FieldKey)
-		switch {
-		case err == nil && !exists:
-			deletedAt, err := dependencies.Tombstone(ctx, tx, record.RecordLinkID, command.ActorUserID, command.Now.UTC())
-			if err != nil {
-				return RepointLinksResult{}, fmt.Errorf("tombstone merged link before repoint: %w", err)
-			}
-			record.DeletedAt = deletedAt
-			record.DeletedByUserID = &command.ActorUserID
-			if err := appendMutation(&result.Mutations, mutationvalue.TargetRecordLink, record.RecordLinkID.String(), mutationvalue.OperationDelete, before, buildMergeLinkValue(record)); err != nil {
-				return RepointLinksResult{}, err
-			}
-			created, err := insertRepointedMergeLinkTx(ctx, tx, record, nextSrc, nextDst)
-			if err != nil {
-				return RepointLinksResult{}, fmt.Errorf("create repointed merged link: %w", err)
-			}
-			if err := appendMutation(&result.Mutations, mutationvalue.TargetRecordLink, created.RecordLinkID.String(), mutationvalue.OperationCreate, nil, buildMergeLinkValue(created)); err != nil {
-				return RepointLinksResult{}, err
-			}
-			result.RepointedCount++
-		case err != nil:
-			return RepointLinksResult{}, err
-		default:
-			deletedAt, err := dependencies.Tombstone(ctx, tx, record.RecordLinkID, command.ActorUserID, command.Now.UTC())
-			if err != nil {
-				return RepointLinksResult{}, err
-			}
-			deletedRecord := mergeLinkRecordWithDeletedAt(record, deletedAt)
-			deletedRecord.DeletedByUserID = &command.ActorUserID
-			if err := appendMutation(&result.Mutations, mutationvalue.TargetRecordLink, record.RecordLinkID.String(), mutationvalue.OperationDelete, before, buildMergeLinkValue(deletedRecord)); err != nil {
-				return RepointLinksResult{}, err
-			}
-			result.DedupedCount++
-		}
+		result.Mutations = append(result.Mutations, mutation)
+		result.RepointedCount++
 	}
 	return result, nil
-}
-
-func activeMergeLinkExistsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, src uuid.UUID, dst uuid.UUID, linkType vocabulary.LinkType, fieldKey *string) (bool, error) {
-	var linkID uuid.UUID
-	if err := tx.QueryRow(ctx, `
-SELECT record_link_id
-  FROM record_links
- WHERE incident_id = $1
-   AND src_record_id = $2
-   AND dst_record_id = $3
-   AND link_type = $4
-   AND field_key IS NOT DISTINCT FROM $5
-   AND deleted_at IS NULL
- ORDER BY created_at DESC, record_link_id DESC
- LIMIT 1
- FOR UPDATE
-`, incidentID, src, dst, linkType.String(), fieldKey).Scan(&linkID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil
-		}
-		return false, fmt.Errorf("query active merged link: %w", err)
-	}
-	return true, nil
-}
-
-func insertRepointedMergeLinkTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	record mergeLinkRecord,
-	src uuid.UUID,
-	dst uuid.UUID,
-) (mergeLinkRecord, error) {
-	row := tx.QueryRow(ctx, `
-INSERT INTO record_links (
-    incident_id,
-    src_record_id,
-    dst_record_id,
-    link_type,
-    field_key,
-    provenance,
-    confidence,
-    owner_user_id,
-    created_by_user_id,
-    decided_at,
-    created_at
-)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-RETURNING
-    record_link_id,
-    incident_id,
-    src_record_id,
-    dst_record_id,
-    link_type,
-    field_key,
-    provenance,
-    confidence,
-    owner_user_id,
-    created_by_user_id,
-    decided_at,
-    created_at,
-    deleted_at,
-    deleted_by_user_id
-`, record.IncidentID, src, dst, record.LinkType.String(), record.FieldKey, record.Provenance.String(), record.Confidence, record.OwnerUserID, record.CreatedByUserID, record.DecidedAt, record.CreatedAt)
-	created, err := scanMergeLinkRecord(row)
-	if err != nil {
-		return mergeLinkRecord{}, err
-	}
-	return created, nil
 }
 
 func addMergeLinkInvalidation(result *RepointLinksResult, sourceRecordID uuid.UUID, linkType string) {
 	result.LinkTypesBySourceRecordID[sourceRecordID] = append(result.LinkTypesBySourceRecordID[sourceRecordID], linkType)
 }
 
+// RepointTagsTx moves each of the loser's active tags to the survivor, or
+// tombstones it when the survivor already has an active tag with its key.
+// Every history side is a stored row, and each entry addresses the tag's
+// record before the move (Core 02 REQ-02-268).
 func RepointTagsTx(ctx context.Context, tx pgx.Tx, command RepointTagsCommand) (RepointTagsResult, error) {
-	rows, err := tx.Query(ctx, `
-SELECT
-    record_tag_id,
-    incident_id,
-    record_id,
-    tag_name,
-    normalized_tag_name,
-    created_by_user_id,
-    created_at,
-    updated_at,
-    deleted_at,
-    deleted_by_user_id
-  FROM record_tags
- WHERE incident_id = $1
-   AND record_id = $2
-   AND deleted_at IS NULL
- ORDER BY normalized_tag_name ASC, record_tag_id ASC
- FOR UPDATE
-`, command.IncidentID, command.LoserRecordID)
+	tags, err := rowstore.LockActiveTagsTx(ctx, tx, command.IncidentID, command.LoserRecordID)
 	if err != nil {
 		return RepointTagsResult{}, fmt.Errorf("load merged tags: %w", err)
 	}
-	defer rows.Close()
-
-	records := make([]mergeTagRecord, 0)
-	for rows.Next() {
-		record, err := scanMergeTagRecord(rows)
+	result := RepointTagsResult{Mutations: make([]mutationvalue.Value, 0)}
+	for _, tag := range tags {
+		targetID := valuecodec.RecordTagTargetID(tag.RecordID, tag.RecordTagID)
+		collides, err := rowstore.ActiveTagExistsTx(ctx, tx, command.IncidentID, command.SurvivorRecordID, tag.NormalizedTagName)
+		if err != nil {
+			return RepointTagsResult{}, fmt.Errorf("lookup survivor tag collision: %w", err)
+		}
+		if !collides {
+			moved, err := rowstore.RepointTagTx(ctx, tx, tag.RecordTagID, command.SurvivorRecordID, command.Now.UTC())
+			if err != nil {
+				return RepointTagsResult{}, fmt.Errorf("repoint merged tag: %w", err)
+			}
+			mutation, err := mutationvalue.NewRecordTag(valuecodec.OperationPatch, targetID, &tag, &moved)
+			if err != nil {
+				return RepointTagsResult{}, err
+			}
+			result.Mutations = append(result.Mutations, mutation)
+			result.RepointedCount++
+			continue
+		}
+		deleted, err := rowstore.TombstoneTagTx(ctx, tx, tag.RecordTagID, command.ActorUserID, command.Now.UTC())
+		if err != nil {
+			return RepointTagsResult{}, fmt.Errorf("dedupe merged tag: %w", err)
+		}
+		mutation, err := mutationvalue.NewRecordTag(valuecodec.OperationDelete, targetID, &tag, &deleted)
 		if err != nil {
 			return RepointTagsResult{}, err
 		}
-		records = append(records, record)
-	}
-	if err := rows.Err(); err != nil {
-		return RepointTagsResult{}, fmt.Errorf("iterate merged tags: %w", err)
-	}
-	rows.Close()
-
-	result := RepointTagsResult{Mutations: make([]mutationvalue.Value, 0)}
-	for _, record := range records {
-		before := buildMergeTagValue(record)
-		var existingID uuid.UUID
-		err = tx.QueryRow(ctx, `
-SELECT record_tag_id
-  FROM record_tags
- WHERE incident_id = $1
-   AND record_id = $2
-   AND normalized_tag_name = $3
-   AND deleted_at IS NULL
- LIMIT 1
-`, command.IncidentID, command.SurvivorRecordID, record.NormalizedTagName).Scan(&existingID)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			targetID := valuecodec.RecordTagTargetID(record.RecordID, record.RecordTagID)
-			if _, err := tx.Exec(ctx, `
-UPDATE record_tags
-   SET record_id = $2,
-       updated_at = $3
- WHERE record_tag_id = $1
-`, record.RecordTagID, command.SurvivorRecordID, command.Now.UTC()); err != nil {
-				return RepointTagsResult{}, fmt.Errorf("repoint merged tag: %w", err)
-			}
-			record.RecordID = command.SurvivorRecordID
-			record.UpdatedAt = command.Now.UTC()
-			if err := appendMutation(&result.Mutations, mutationvalue.TargetRecordTag, targetID, mutationvalue.OperationPatch, before, buildMergeTagValue(record)); err != nil {
-				return RepointTagsResult{}, err
-			}
-			result.RepointedCount++
-		case err != nil:
-			return RepointTagsResult{}, fmt.Errorf("lookup survivor tag collision: %w", err)
-		default:
-			targetID := valuecodec.RecordTagTargetID(record.RecordID, record.RecordTagID)
-			if _, err := tx.Exec(ctx, `
-UPDATE record_tags
-   SET deleted_at = COALESCE(deleted_at, $2),
-       deleted_by_user_id = COALESCE(deleted_by_user_id, $3),
-       updated_at = $2
- WHERE record_tag_id = $1
-`, record.RecordTagID, command.Now.UTC(), command.ActorUserID); err != nil {
-				return RepointTagsResult{}, fmt.Errorf("dedupe merged tag: %w", err)
-			}
-			record.DeletedAt = timePointer(command.Now.UTC())
-			record.DeletedByUserID = &command.ActorUserID
-			record.UpdatedAt = command.Now.UTC()
-			if err := appendMutation(&result.Mutations, mutationvalue.TargetRecordTag, targetID, mutationvalue.OperationDelete, before, buildMergeTagValue(record)); err != nil {
-				return RepointTagsResult{}, err
-			}
-			result.DedupedCount++
-			_ = existingID
-		}
+		result.Mutations = append(result.Mutations, mutation)
+		result.DedupedCount++
 	}
 	return result, nil
-}
-
-func scanMergeTagRecord(row pgx.Row) (mergeTagRecord, error) {
-	var (
-		record          mergeTagRecord
-		deletedAt       pgtype.Timestamptz
-		deletedByUserID pgtype.UUID
-	)
-	if err := row.Scan(
-		&record.RecordTagID,
-		&record.IncidentID,
-		&record.RecordID,
-		&record.TagName,
-		&record.NormalizedTagName,
-		&record.CreatedByUserID,
-		&record.CreatedAt,
-		&record.UpdatedAt,
-		&deletedAt,
-		&deletedByUserID,
-	); err != nil {
-		return mergeTagRecord{}, fmt.Errorf("scan merge tag record: %w", err)
-	}
-	record.CreatedAt = record.CreatedAt.UTC()
-	record.UpdatedAt = record.UpdatedAt.UTC()
-	if deletedAt.Valid {
-		value := deletedAt.Time.UTC()
-		record.DeletedAt = &value
-	}
-	record.DeletedByUserID = uuidPointerFromPG(deletedByUserID)
-	return record, nil
-}
-
-func scanMergeLinkRecord(row pgx.Row) (mergeLinkRecord, error) {
-	var (
-		record          mergeLinkRecord
-		linkType        string
-		fieldKey        pgtype.Text
-		provenance      string
-		confidence      pgtype.Int4
-		deletedAt       pgtype.Timestamptz
-		deletedByUserID pgtype.UUID
-	)
-	if err := row.Scan(
-		&record.RecordLinkID,
-		&record.IncidentID,
-		&record.SrcRecordID,
-		&record.DstRecordID,
-		&linkType,
-		&fieldKey,
-		&provenance,
-		&confidence,
-		&record.OwnerUserID,
-		&record.CreatedByUserID,
-		&record.DecidedAt,
-		&record.CreatedAt,
-		&deletedAt,
-		&deletedByUserID,
-	); err != nil {
-		return mergeLinkRecord{}, err
-	}
-	parsedLinkType, err := vocabulary.ParseLinkType(linkType)
-	if err != nil {
-		return mergeLinkRecord{}, fmt.Errorf("scan merge link record: %w", err)
-	}
-	parsedProvenance, err := vocabulary.ParseLinkProvenance(provenance)
-	if err != nil {
-		return mergeLinkRecord{}, fmt.Errorf("scan merge link record: %w", err)
-	}
-	record.LinkType = parsedLinkType
-	record.Provenance = parsedProvenance
-	if fieldKey.Valid {
-		value := fieldKey.String
-		record.FieldKey = &value
-	}
-	if confidence.Valid {
-		value := int(confidence.Int32)
-		record.Confidence = &value
-	}
-	record.DecidedAt = record.DecidedAt.UTC()
-	record.CreatedAt = record.CreatedAt.UTC()
-	if deletedAt.Valid {
-		value := deletedAt.Time.UTC()
-		record.DeletedAt = &value
-	}
-	record.DeletedByUserID = uuidPointerFromPG(deletedByUserID)
-	return record, nil
-}
-
-func buildMergeLinkValue(record mergeLinkRecord) map[string]any {
-	return valuecodec.BuildRecordLinkMutationValue(valuecodec.RecordLinkMutationInput{
-		RecordLinkID:    record.RecordLinkID,
-		IncidentID:      record.IncidentID,
-		SrcRecordID:     record.SrcRecordID,
-		DstRecordID:     record.DstRecordID,
-		LinkType:        record.LinkType.String(),
-		FieldKey:        record.FieldKey,
-		Provenance:      record.Provenance.String(),
-		Confidence:      record.Confidence,
-		OwnerUserID:     record.OwnerUserID,
-		CreatedByUserID: record.CreatedByUserID,
-		DecidedAt:       record.DecidedAt,
-		CreatedAt:       record.CreatedAt,
-		DeletedAt:       record.DeletedAt,
-		DeletedByUserID: record.DeletedByUserID,
-	}).Map()
-}
-
-func mergeLinkRecordWithDeletedAt(record mergeLinkRecord, deletedAt *time.Time) mergeLinkRecord {
-	record.DeletedAt = deletedAt
-	return record
-}
-
-func buildMergeTagValue(record mergeTagRecord) map[string]any {
-	return valuecodec.BuildRecordTagMutationValue(valuecodec.RecordTagMutationInput{
-		RecordTagID:       record.RecordTagID,
-		IncidentID:        record.IncidentID,
-		RecordID:          record.RecordID,
-		TagName:           record.TagName,
-		NormalizedTagName: record.NormalizedTagName,
-		CreatedByUserID:   record.CreatedByUserID,
-		CreatedAt:         record.CreatedAt,
-		UpdatedAt:         record.UpdatedAt,
-		DeletedAt:         record.DeletedAt,
-		DeletedByUserID:   record.DeletedByUserID,
-	}).Map()
-}
-
-func timePointer(value time.Time) *time.Time {
-	copy := value.UTC()
-	return &copy
-}
-
-func appendMutation(result *[]mutationvalue.Value, targetKind string, targetID string, operationKind string, beforeValue any, afterValue any) error {
-	mutation, err := mutationvalue.New(targetKind, targetID, operationKind, beforeValue, afterValue)
-	if err != nil {
-		return err
-	}
-	*result = append(*result, mutation)
-	return nil
-}
-
-func uuidPointerFromPG(value pgtype.UUID) *uuid.UUID {
-	if !value.Valid {
-		return nil
-	}
-	parsed := uuid.UUID(value.Bytes)
-	return &parsed
 }

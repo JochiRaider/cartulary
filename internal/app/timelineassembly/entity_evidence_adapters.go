@@ -11,7 +11,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
-	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 )
@@ -67,8 +66,8 @@ func timelineMentionLinkMutations(mutations []mentions.LinkMutation) []timeline.
 		converted = append(converted, timeline.RecordLinkMutation{
 			RecordLinkID: mutation.RecordLinkID,
 			Operation:    mutation.Operation,
-			BeforeValue:  cloneLinkMutationMap(mutation.BeforeValue),
-			AfterValue:   cloneLinkMutationMap(mutation.AfterValue),
+			BeforeValue:  mutation.BeforeValue,
+			AfterValue:   mutation.AfterValue,
 		})
 	}
 	return converted
@@ -122,10 +121,7 @@ type evidenceAdapter struct {
 func (a evidenceAdapter) ValidateTimelineAttachmentsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) error {
 	err := a.attachments.ValidateTimelineAttachmentsTx(ctx, tx, incidentID, recordIDs)
 	if errors.Is(err, evidence.ErrEvidenceNotFound) {
-		return &links.CollectionValidationError{
-			Field:      "timeline.attached_evidence_ids",
-			ReasonCode: "invalid_value",
-		}
+		return &timeline.InvalidCollectionActionError{FieldKey: "timeline.attached_evidence_ids"}
 	}
 	return err
 }

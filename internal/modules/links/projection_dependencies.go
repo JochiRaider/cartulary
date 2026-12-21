@@ -22,14 +22,9 @@ ORDER BY 1`, incidentID, changed)
 	if err != nil {
 		return nil, fmt.Errorf("load relationship projection dependents: %w", err)
 	}
-	defer rows.Close()
-	var result []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		result = append(result, id)
+	result, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("load relationship projection dependents: %w", err)
 	}
-	return result, rows.Err()
+	return result, nil
 }

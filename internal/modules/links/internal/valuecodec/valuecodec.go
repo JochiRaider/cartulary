@@ -5,7 +5,7 @@ package valuecodec
 import (
 	"encoding/json"
 	"fmt"
-	"reflect"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -15,14 +15,28 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
+// The target kinds and operations of Links history entries (Core 02
+// REQ-02-267). Every Links package names them through these constants.
+const (
+	TargetRecordLink = "record_link"
+	TargetRecordTag  = "record_tag"
+
+	OperationCreate   = "create"
+	OperationPatch    = "patch"
+	OperationDelete   = "delete"
+	OperationRollback = "rollback"
+)
+
+// RecordLinkMutationValue is one record_links row as a history value. Map
+// returns its canonical form, the only form history stores.
 type RecordLinkMutationValue struct {
 	RecordLinkID    uuid.UUID
 	IncidentID      uuid.UUID
 	SrcRecordID     uuid.UUID
 	DstRecordID     uuid.UUID
-	LinkType        string
+	LinkType        vocabulary.LinkType
 	FieldKey        *string
-	Provenance      string
+	Provenance      vocabulary.LinkProvenance
 	Confidence      *int
 	OwnerUserID     uuid.UUID
 	CreatedByUserID uuid.UUID
@@ -30,7 +44,6 @@ type RecordLinkMutationValue struct {
 	CreatedAt       time.Time
 	DeletedAt       *time.Time
 	DeletedByUserID *uuid.UUID
-	fields          map[string]any
 }
 
 type recordLinkIdentity struct {
@@ -38,9 +51,11 @@ type recordLinkIdentity struct {
 	IncidentID   uuid.UUID
 	SrcRecordID  uuid.UUID
 	DstRecordID  uuid.UUID
-	LinkType     string
+	LinkType     vocabulary.LinkType
 }
 
+// RecordTagMutationValue is one record_tags row as a history value. Map
+// returns its canonical form, the only form history stores.
 type RecordTagMutationValue struct {
 	RecordTagID       uuid.UUID
 	IncidentID        uuid.UUID
@@ -52,43 +67,12 @@ type RecordTagMutationValue struct {
 	UpdatedAt         time.Time
 	DeletedAt         *time.Time
 	DeletedByUserID   *uuid.UUID
-	fields            map[string]any
 }
 
 type recordTagIdentity struct {
 	RecordTagID uuid.UUID
 	IncidentID  uuid.UUID
 	RecordID    uuid.UUID
-}
-
-type RecordLinkMutationInput struct {
-	RecordLinkID    uuid.UUID
-	IncidentID      uuid.UUID
-	SrcRecordID     uuid.UUID
-	DstRecordID     uuid.UUID
-	LinkType        string
-	FieldKey        *string
-	Provenance      string
-	Confidence      *int
-	OwnerUserID     uuid.UUID
-	CreatedByUserID uuid.UUID
-	DecidedAt       time.Time
-	CreatedAt       time.Time
-	DeletedAt       *time.Time
-	DeletedByUserID *uuid.UUID
-}
-
-type RecordTagMutationInput struct {
-	RecordTagID       uuid.UUID
-	IncidentID        uuid.UUID
-	RecordID          uuid.UUID
-	TagName           string
-	NormalizedTagName string
-	CreatedByUserID   uuid.UUID
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-	DeletedAt         *time.Time
-	DeletedByUserID   *uuid.UUID
 }
 
 var recordLinkMembers = []string{
@@ -114,9 +98,9 @@ type HistoryRecordReference struct {
 func HistoryRecordReferences(targetKind string, beforeValue, afterValue map[string]any) ([]HistoryRecordReference, error) {
 	var fields []string
 	switch targetKind {
-	case "record_link":
+	case TargetRecordLink:
 		fields = []string{"src_record_id", "dst_record_id"}
-	case "record_tag":
+	case TargetRecordTag:
 		fields = []string{"record_id"}
 	default:
 		return nil, fmt.Errorf("unsupported target kind")
@@ -143,9 +127,9 @@ func HistoryRecordReferences(targetKind string, beforeValue, afterValue map[stri
 
 func ValidateHistoryMutation(targetKind string, targetID string, operationKind string, beforeValue map[string]any, afterValue map[string]any) error {
 	switch targetKind {
-	case "record_link":
+	case TargetRecordLink:
 		return validateRecordLinkHistoryMutation(targetID, operationKind, beforeValue, afterValue)
-	case "record_tag":
+	case TargetRecordTag:
 		return validateRecordTagHistoryMutation(targetID, operationKind, beforeValue, afterValue)
 	default:
 		return fmt.Errorf("unsupported target kind")
@@ -153,7 +137,7 @@ func ValidateHistoryMutation(targetKind string, targetID string, operationKind s
 }
 
 func validateRecordLinkHistoryMutation(targetID string, operationKind string, beforeValue map[string]any, afterValue map[string]any) error {
-	if operationKind == "create" {
+	if operationKind == OperationCreate {
 		if beforeValue != nil || afterValue == nil {
 			return fmt.Errorf("invalid create sides")
 		}
@@ -175,21 +159,21 @@ func validateRecordLinkHistoryMutation(targetID string, operationKind string, be
 		return err
 	}
 	if targetID != before.RecordLinkID.String() || targetID != after.RecordLinkID.String() ||
-		!sameRecordLinkIdentity(before, after) || reflect.DeepEqual(before.Map(), after.Map()) {
+		!sameRecordLinkIdentity(before, after) || before.Equal(after) {
 		return fmt.Errorf("unstable link identity")
 	}
 	switch operationKind {
-	case "patch":
+	case OperationPatch:
 		if before.DeletedAt != nil || after.DeletedAt != nil ||
 			before.CreatedByUserID != after.CreatedByUserID || !before.CreatedAt.Equal(after.CreatedAt) {
 			return fmt.Errorf("invalid patch transition")
 		}
-	case "delete":
+	case OperationDelete:
 		if before.DeletedAt != nil || after.DeletedAt == nil ||
 			!equalRecordLinkExceptDeletion(before, after) {
 			return fmt.Errorf("invalid delete transition")
 		}
-	case "rollback":
+	case OperationRollback:
 		if !legalRecordLinkRollbackTransition(before, after) {
 			return fmt.Errorf("invalid rollback transition")
 		}
@@ -200,7 +184,7 @@ func validateRecordLinkHistoryMutation(targetID string, operationKind string, be
 }
 
 func validateRecordTagHistoryMutation(targetID string, operationKind string, beforeValue map[string]any, afterValue map[string]any) error {
-	if operationKind == "create" {
+	if operationKind == OperationCreate {
 		if beforeValue != nil || afterValue == nil {
 			return fmt.Errorf("invalid create sides")
 		}
@@ -224,22 +208,22 @@ func validateRecordTagHistoryMutation(targetID string, operationKind string, bef
 	if before.RecordTagID != after.RecordTagID || before.IncidentID != after.IncidentID ||
 		before.CreatedByUserID != after.CreatedByUserID || !before.CreatedAt.Equal(after.CreatedAt) ||
 		before.TagName != after.TagName || before.NormalizedTagName != after.NormalizedTagName ||
-		reflect.DeepEqual(before.Map(), after.Map()) {
+		before.Equal(after) {
 		return fmt.Errorf("unstable tag identity")
 	}
 	switch operationKind {
-	case "patch":
+	case OperationPatch:
 		if targetID != RecordTagTargetID(before.RecordID, before.RecordTagID) ||
 			before.DeletedAt != nil || after.DeletedAt != nil || !after.UpdatedAt.After(before.UpdatedAt) {
 			return fmt.Errorf("invalid patch transition")
 		}
-	case "delete":
+	case OperationDelete:
 		if targetID != RecordTagTargetID(before.RecordID, before.RecordTagID) ||
 			before.RecordID != after.RecordID || before.DeletedAt != nil || after.DeletedAt == nil ||
 			!after.UpdatedAt.Equal(*after.DeletedAt) || !after.UpdatedAt.After(before.UpdatedAt) {
 			return fmt.Errorf("invalid delete transition")
 		}
-	case "rollback":
+	case OperationRollback:
 		if targetID != RecordTagTargetID(after.RecordID, after.RecordTagID) ||
 			!legalRecordTagRollbackTransition(before, after) {
 			return fmt.Errorf("invalid rollback transition")
@@ -262,19 +246,23 @@ func DecodeRecordLinkMutationValue(value map[string]any) (RecordLinkMutationValu
 	if err != nil {
 		return RecordLinkMutationValue{}, err
 	}
-	provenance, err := requiredString(value, "provenance")
-	if err != nil || !isKnownProvenance(provenance) {
+	provenanceText, err := requiredString(value, "provenance")
+	if err != nil {
+		return RecordLinkMutationValue{}, fmt.Errorf("invalid provenance")
+	}
+	provenance, err := vocabulary.ParseLinkProvenance(provenanceText)
+	if err != nil {
 		return RecordLinkMutationValue{}, fmt.Errorf("invalid provenance")
 	}
 	confidence, err := nullableInteger(value, "confidence")
 	if err != nil || (confidence != nil && (*confidence < 0 || *confidence > 100)) {
 		return RecordLinkMutationValue{}, fmt.Errorf("invalid confidence")
 	}
-	if provenance == "manual" && confidence != nil {
+	if provenance == vocabulary.LinkProvenanceManual && confidence != nil {
 		return RecordLinkMutationValue{}, fmt.Errorf("manual confidence must be null")
 	}
-	if provenance == "auto_match" &&
-		(identity.LinkType != "observed_on_host" && identity.LinkType != "observed_as_identity" || confidence == nil || *confidence != 100) {
+	if provenance == vocabulary.LinkProvenanceAutoMatch &&
+		(identity.LinkType != vocabulary.LinkTypeObservedOnHost && identity.LinkType != vocabulary.LinkTypeObservedAsIdentity || confidence == nil || *confidence != 100) {
 		return RecordLinkMutationValue{}, fmt.Errorf("invalid auto_match metadata")
 	}
 	ownerUserID, err := canonicalUUID(value, "owner_user_id")
@@ -319,7 +307,6 @@ func DecodeRecordLinkMutationValue(value map[string]any) (RecordLinkMutationValu
 		CreatedAt:       createdAt,
 		DeletedAt:       deletedAt,
 		DeletedByUserID: deletedByUserID,
-		fields:          canonicalRecordLinkMap(value, confidence),
 	}, nil
 }
 
@@ -373,83 +360,57 @@ func DecodeRecordTagMutationValue(value map[string]any) (RecordTagMutationValue,
 		UpdatedAt:         updatedAt,
 		DeletedAt:         deletedAt,
 		DeletedByUserID:   deletedByUserID,
-		fields:            cloneMap(value),
 	}, nil
 }
 
-func BuildRecordLinkMutationValue(input RecordLinkMutationInput) RecordLinkMutationValue {
-	value := map[string]any{
-		"record_link_id":     input.RecordLinkID.String(),
-		"incident_id":        input.IncidentID.String(),
-		"src_record_id":      input.SrcRecordID.String(),
-		"dst_record_id":      input.DstRecordID.String(),
-		"link_type":          input.LinkType,
-		"field_key":          nil,
-		"provenance":         input.Provenance,
-		"confidence":         integerPointerValue(input.Confidence),
-		"owner_user_id":      input.OwnerUserID.String(),
-		"created_by_user_id": input.CreatedByUserID.String(),
-		"decided_at":         input.DecidedAt.UTC().Format(time.RFC3339Nano),
-		"created_at":         input.CreatedAt.UTC().Format(time.RFC3339Nano),
-		"deleted_at":         formatTimestampPointer(input.DeletedAt),
-		"deleted_by_user_id": formatUUIDPointer(input.DeletedByUserID),
-	}
-	if input.FieldKey != nil {
-		value["field_key"] = *input.FieldKey
-	}
-	return RecordLinkMutationValue{
-		RecordLinkID:    input.RecordLinkID,
-		IncidentID:      input.IncidentID,
-		SrcRecordID:     input.SrcRecordID,
-		DstRecordID:     input.DstRecordID,
-		LinkType:        input.LinkType,
-		FieldKey:        copyStringPointer(input.FieldKey),
-		Provenance:      input.Provenance,
-		Confidence:      copyIntPointer(input.Confidence),
-		OwnerUserID:     input.OwnerUserID,
-		CreatedByUserID: input.CreatedByUserID,
-		DecidedAt:       input.DecidedAt.UTC(),
-		CreatedAt:       input.CreatedAt.UTC(),
-		DeletedAt:       copyTimePointer(input.DeletedAt),
-		DeletedByUserID: copyUUIDPointer(input.DeletedByUserID),
-		fields:          value,
-	}
-}
-
-func BuildRecordTagMutationValue(input RecordTagMutationInput) RecordTagMutationValue {
-	value := map[string]any{
-		"record_tag_id":       input.RecordTagID.String(),
-		"incident_id":         input.IncidentID.String(),
-		"record_id":           input.RecordID.String(),
-		"tag_name":            input.TagName,
-		"normalized_tag_name": input.NormalizedTagName,
-		"created_by_user_id":  input.CreatedByUserID.String(),
-		"created_at":          input.CreatedAt.UTC().Format(time.RFC3339Nano),
-		"updated_at":          input.UpdatedAt.UTC().Format(time.RFC3339Nano),
-		"deleted_at":          formatTimestampPointer(input.DeletedAt),
-		"deleted_by_user_id":  formatUUIDPointer(input.DeletedByUserID),
-	}
-	return RecordTagMutationValue{
-		RecordTagID:       input.RecordTagID,
-		IncidentID:        input.IncidentID,
-		RecordID:          input.RecordID,
-		TagName:           input.TagName,
-		NormalizedTagName: input.NormalizedTagName,
-		CreatedByUserID:   input.CreatedByUserID,
-		CreatedAt:         input.CreatedAt.UTC(),
-		UpdatedAt:         input.UpdatedAt.UTC(),
-		DeletedAt:         copyTimePointer(input.DeletedAt),
-		DeletedByUserID:   copyUUIDPointer(input.DeletedByUserID),
-		fields:            value,
-	}
-}
-
+// Map returns the canonical history form of the link as a fresh map.
 func (v RecordLinkMutationValue) Map() map[string]any {
-	return cloneMap(v.fields)
+	value := map[string]any{
+		"record_link_id":     v.RecordLinkID.String(),
+		"incident_id":        v.IncidentID.String(),
+		"src_record_id":      v.SrcRecordID.String(),
+		"dst_record_id":      v.DstRecordID.String(),
+		"link_type":          v.LinkType.String(),
+		"field_key":          nil,
+		"provenance":         v.Provenance.String(),
+		"confidence":         integerPointerValue(v.Confidence),
+		"owner_user_id":      v.OwnerUserID.String(),
+		"created_by_user_id": v.CreatedByUserID.String(),
+		"decided_at":         v.DecidedAt.UTC().Format(time.RFC3339Nano),
+		"created_at":         v.CreatedAt.UTC().Format(time.RFC3339Nano),
+		"deleted_at":         formatTimestampPointer(v.DeletedAt),
+		"deleted_by_user_id": formatUUIDPointer(v.DeletedByUserID),
+	}
+	if v.FieldKey != nil {
+		value["field_key"] = *v.FieldKey
+	}
+	return value
 }
 
+// Equal reports whether two links have the same canonical form.
+func (v RecordLinkMutationValue) Equal(other RecordLinkMutationValue) bool {
+	return maps.Equal(v.Map(), other.Map())
+}
+
+// Map returns the canonical history form of the tag as a fresh map.
 func (v RecordTagMutationValue) Map() map[string]any {
-	return cloneMap(v.fields)
+	return map[string]any{
+		"record_tag_id":       v.RecordTagID.String(),
+		"incident_id":         v.IncidentID.String(),
+		"record_id":           v.RecordID.String(),
+		"tag_name":            v.TagName,
+		"normalized_tag_name": v.NormalizedTagName,
+		"created_by_user_id":  v.CreatedByUserID.String(),
+		"created_at":          v.CreatedAt.UTC().Format(time.RFC3339Nano),
+		"updated_at":          v.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		"deleted_at":          formatTimestampPointer(v.DeletedAt),
+		"deleted_by_user_id":  formatUUIDPointer(v.DeletedByUserID),
+	}
+}
+
+// Equal reports whether two tags have the same canonical form.
+func (v RecordTagMutationValue) Equal(other RecordTagMutationValue) bool {
+	return maps.Equal(v.Map(), other.Map())
 }
 
 func parseRecordLinkIdentity(value map[string]any) (recordLinkIdentity, error) {
@@ -470,11 +431,13 @@ func parseRecordLinkIdentity(value map[string]any) (recordLinkIdentity, error) {
 	if identity.SrcRecordID == identity.DstRecordID {
 		return identity, fmt.Errorf("identical endpoints")
 	}
-	linkType, err := requiredString(value, "link_type")
-	if err != nil || !isKnownLinkType(linkType) {
+	linkTypeText, err := requiredString(value, "link_type")
+	if err != nil {
 		return identity, fmt.Errorf("invalid link_type")
 	}
-	identity.LinkType = linkType
+	if identity.LinkType, err = vocabulary.ParseLinkType(linkTypeText); err != nil {
+		return identity, fmt.Errorf("invalid link_type")
+	}
 	return identity, nil
 }
 
@@ -637,16 +600,6 @@ func nullableInteger(value map[string]any, key string) (*int, error) {
 	return &result, nil
 }
 
-func isKnownLinkType(value string) bool {
-	_, err := vocabulary.ParseLinkType(value)
-	return err == nil
-}
-
-func isKnownProvenance(value string) bool {
-	_, err := vocabulary.ParseLinkProvenance(value)
-	return err == nil
-}
-
 const recordTagTargetPrefix = "record_tag:"
 
 // RecordTagTargetID is the sole encoding of a record_tag history target (Core
@@ -715,50 +668,12 @@ func legalRecordTagRollbackTransition(before RecordTagMutationValue, after Recor
 	}
 }
 
-func canonicalRecordLinkMap(value map[string]any, confidence *int) map[string]any {
-	canonical := cloneMap(value)
-	canonical["confidence"] = integerPointerValue(confidence)
-	return canonical
-}
-
 func equalStringPointers(left *string, right *string) bool {
 	return left == nil && right == nil || left != nil && right != nil && *left == *right
 }
 
 func equalIntPointers(left *int, right *int) bool {
 	return left == nil && right == nil || left != nil && right != nil && *left == *right
-}
-
-func copyStringPointer(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	copy := *value
-	return &copy
-}
-
-func copyIntPointer(value *int) *int {
-	if value == nil {
-		return nil
-	}
-	copy := *value
-	return &copy
-}
-
-func copyTimePointer(value *time.Time) *time.Time {
-	if value == nil {
-		return nil
-	}
-	copy := value.UTC()
-	return &copy
-}
-
-func copyUUIDPointer(value *uuid.UUID) *uuid.UUID {
-	if value == nil {
-		return nil
-	}
-	copy := *value
-	return &copy
 }
 
 func formatTimestampPointer(value *time.Time) any {
@@ -780,30 +695,4 @@ func integerPointerValue(value *int) any {
 		return nil
 	}
 	return *value
-}
-
-func cloneMap(source map[string]any) map[string]any {
-	if source == nil {
-		return nil
-	}
-	cloned := make(map[string]any, len(source))
-	for key, value := range source {
-		cloned[key] = cloneJSONValue(value)
-	}
-	return cloned
-}
-
-func cloneJSONValue(value any) any {
-	switch typed := value.(type) {
-	case map[string]any:
-		return cloneMap(typed)
-	case []any:
-		cloned := make([]any, len(typed))
-		for index, item := range typed {
-			cloned[index] = cloneJSONValue(item)
-		}
-		return cloned
-	default:
-		return value
-	}
 }

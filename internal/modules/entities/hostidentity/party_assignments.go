@@ -28,51 +28,38 @@ type PartyReference struct {
 	DisplayText string
 }
 
+// applyPartyAssignmentActionsTx applies one field's assignment actions as a
+// single ordered Links command, so they take effect in request order (Core 01
+// REQ-01-069).
 func applyPartyAssignmentActionsTx(ctx context.Context, tx pgx.Tx, partyLinks *links.Store, incidentID, recordID uuid.UUID, field string, actions []CollectionAction, actorID uuid.UUID, now time.Time) ([]collectionMutation, error) {
-	command := links.PartyRefCollectionCommand{IncidentID: incidentID, SourceRecordID: recordID, ActorUserID: actorID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Now: now}
+	ordered := make([]links.ReferenceAction, 0, len(actions))
 	for _, action := range actions {
 		switch action.Op {
 		case "add_party_ref":
 			if action.PartyID == uuid.Nil {
 				return nil, invalidMutationPayload(field, "invalid_value")
 			}
-			command.AddPartyIDs = append(command.AddPartyIDs, action.PartyID)
+			ordered = append(ordered, links.AddReference(action.PartyID))
 		case "remove_party_ref":
 			id, err := links.ParsePartyRefItemRef(action.ItemRef)
 			if err != nil || id == uuid.Nil {
 				return nil, invalidMutationPayload(field, "invalid_value")
 			}
-			command.RemovePartyIDs = append(command.RemovePartyIDs, id)
+			ordered = append(ordered, links.RemoveReference(id))
 		default:
 			return nil, invalidMutationPayload(field, "invalid_value")
 		}
 	}
-	// Lock the whole addition set before executing the ordered actions. Reusing
-	// the set command for the entire payload would move every add before every
-	// remove and change both membership and retained Link identity.
-	if err := partyLinks.ValidatePartyRefCollectionTx(ctx, tx, links.PartyRefCollectionValidation{
-		IncidentID: incidentID, FieldKey: field, LinkType: command.LinkType,
-		ExpectedTargetType: command.ExpectedTargetType, AddPartyIDs: command.AddPartyIDs,
-	}); err != nil {
+	result, err := partyLinks.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+		IncidentID: incidentID, SourceRecordID: recordID, ActorUserID: actorID, FieldKey: field,
+		LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: ordered, Now: now,
+	})
+	if err != nil {
 		return nil, partyAssignmentMutationError(field, err)
 	}
-	var mutations []collectionMutation
-	for _, action := range actions {
-		step := command
-		step.AddPartyIDs, step.RemovePartyIDs = nil, nil
-		if action.Op == "add_party_ref" {
-			step.AddPartyIDs = []uuid.UUID{action.PartyID}
-		} else {
-			id, _ := links.ParsePartyRefItemRef(action.ItemRef) // Validated above.
-			step.RemovePartyIDs = []uuid.UUID{id}
-		}
-		result, err := partyLinks.ApplyPartyRefCollectionTx(ctx, tx, step)
-		if err != nil {
-			return nil, partyAssignmentMutationError(field, err)
-		}
-		for _, m := range result.Mutations() {
-			mutations = append(mutations, collectionMutation{targetKind: m.TargetKind(), targetID: m.TargetID(), operationKind: m.OperationKind(), beforeValue: m.BeforeValue(), afterValue: m.AfterValue()})
-		}
+	mutations := make([]collectionMutation, 0, len(result.Mutations()))
+	for _, m := range result.Mutations() {
+		mutations = append(mutations, collectionMutation{targetKind: m.TargetKind(), targetID: m.TargetID(), operationKind: m.OperationKind(), beforeValue: m.BeforeValue(), afterValue: m.AfterValue()})
 	}
 	return mutations, nil
 }
@@ -188,7 +175,7 @@ func partyAssignmentConflictLabelsTx(ctx context.Context, tx pgx.Tx, partyLinks 
 	if len(ids) == 0 {
 		return map[uuid.UUID]string{}, nil
 	}
-	if err := partyLinks.ValidatePartyRefCollectionTx(ctx, tx, links.PartyRefCollectionValidation{IncidentID: incidentID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: ids}); err != nil {
+	if err := partyLinks.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{IncidentID: incidentID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddRecordIDs: ids}); err != nil {
 		return nil, partyAssignmentMutationError(field, err)
 	}
 	return partyreferences.LoadLabels(ctx, tx, incidentID, ids)

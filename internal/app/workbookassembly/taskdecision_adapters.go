@@ -220,7 +220,7 @@ func taskDecisionMutationFailure(err error, clientTxnID string) (*workbook.Mutat
 	}
 	var collection *links.CollectionValidationError
 	if errors.As(err, &collection) {
-		return workbook.InvalidPayloadFailure(collection.Field, collection.ReasonCode), true
+		return workbook.InvalidPayloadFailure(collection.Field, "invalid_value"), true
 	}
 	var lifecycle *tasksdecisions.LifecycleValidationError
 	if errors.As(err, &lifecycle) {

@@ -5,14 +5,16 @@ package revisionprovider
 
 import (
 	"context"
-	"reflect"
+	"errors"
 	"sort"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/links/internal/rowstore"
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/valuecodec"
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
@@ -57,15 +59,15 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 		return prepared
 	}
 	value := target.BeforeValue
-	if target.OperationKind == "create" || value == nil {
+	if target.OperationKind == valuecodec.OperationCreate || value == nil {
 		value = target.AfterValue
 	}
-	if target.OperationKind != "create" && target.OperationKind != "patch" && target.OperationKind != "delete" {
+	if target.OperationKind != valuecodec.OperationCreate && target.OperationKind != valuecodec.OperationPatch && target.OperationKind != valuecodec.OperationDelete {
 		prepared.err = rollbackcontract.ErrTargetNotReversible
 		return prepared
 	}
 	switch target.TargetKind {
-	case "record_link":
+	case valuecodec.TargetRecordLink:
 		parsed, err := valuecodec.DecodeRecordLinkMutationValue(value)
 		if err != nil {
 			prepared.err = rollbackcontract.ErrTargetNotReversible
@@ -78,7 +80,7 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 		affected := []uuid.UUID{parsed.SrcRecordID, parsed.DstRecordID}
 		if target.AfterValue != nil {
 			after := parsed
-			if target.OperationKind != "create" {
+			if target.OperationKind != valuecodec.OperationCreate {
 				if after, err = valuecodec.DecodeRecordLinkMutationValue(target.AfterValue); err != nil {
 					prepared.err = rollbackcontract.ErrTargetNotReversible
 					return prepared
@@ -89,14 +91,14 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 		}
 		prepared.id = parsed.RecordLinkID
 		prepared.descriptor = rollbackcontract.TargetDescriptor{AffectedRecordIDs: canonicalIDs(affected...)}
-		if parsed.LinkType == "attached_evidence" && target.ChangeSetID != uuid.Nil {
+		if parsed.LinkType == vocabulary.LinkTypeAttachedEvidence && target.ChangeSetID != uuid.Nil {
 			for _, sibling := range changeSet {
 				if sibling.SequenceNo != target.SequenceNo && sibling.DispatchClass == rollbackcontract.DispatchRow {
 					prepared.descriptor.RequiresWholeChangeSetWith = append(prepared.descriptor.RequiresWholeChangeSetWith, sibling.TargetReference)
 				}
 			}
 		}
-	case "record_tag":
+	case valuecodec.TargetRecordTag:
 		parsed, err := valuecodec.DecodeRecordTagMutationValue(value)
 		if err != nil {
 			prepared.err = rollbackcontract.ErrTargetNotReversible
@@ -136,7 +138,7 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 			continue
 		}
 		recordIDs = append(recordIDs, target.descriptor.AffectedRecordIDs...)
-		if target.target.TargetKind == "record_link" {
+		if target.target.TargetKind == valuecodec.TargetRecordLink {
 			linkIDs = append(linkIDs, target.id)
 		} else {
 			tagIDs = append(tagIDs, target.id)
@@ -149,11 +151,11 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 			return err
 		}
 	}
-	links, err := loadRecordLinkValuesTx(ctx, tx, linkIDs)
+	links, err := loadLinkHistoryTx(ctx, tx, linkIDs)
 	if err != nil {
 		return err
 	}
-	tags, err := loadRecordTagValuesTx(ctx, tx, tagIDs)
+	tags, err := loadTagHistoryTx(ctx, tx, tagIDs)
 	if err != nil {
 		return err
 	}
@@ -172,7 +174,7 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 			continue
 		}
 		var ok bool
-		if target.target.TargetKind == "record_link" {
+		if target.target.TargetKind == valuecodec.TargetRecordLink {
 			if target.current, ok = links[target.id]; !ok {
 				target.err = rollbackcontract.ErrTargetNotFound
 				continue
@@ -187,7 +189,7 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 		if target.err = requireCompleteCurrentTag(target.current, target.target.AfterValue); target.err != nil {
 			continue
 		}
-		if target.target.OperationKind != "create" && envelopes[target.tagRecordID].RecordType == "timeline_event" &&
+		if target.target.OperationKind != valuecodec.OperationCreate && envelopes[target.tagRecordID].RecordType == "timeline_event" &&
 			!fieldnorm.IsCanonicalTagLabel(target.tagName, target.normalizedTagName) {
 			target.err = rollbackcontract.ErrTargetNotReversible
 		}
@@ -223,7 +225,7 @@ func (p Provider) ApplyInversesTx(ctx context.Context, tx pgx.Tx, request rollba
 		if target.err != nil {
 			return nil, target.err
 		}
-		if target.target.TargetKind == "record_link" {
+		if target.target.TargetKind == valuecodec.TargetRecordLink {
 			links = append(links, target)
 		} else {
 			tags = append(tags, target)
@@ -238,18 +240,18 @@ func (p Provider) ApplyInversesTx(ctx context.Context, tx pgx.Tx, request rollba
 	if err := writeRecordTagsTx(ctx, tx, tags, request.ActorUserID, request.Now); err != nil {
 		return nil, err
 	}
-	afterLinks, err := loadRecordLinkValuesTx(ctx, tx, preparedIDs(links))
+	afterLinks, err := loadLinkHistoryTx(ctx, tx, preparedIDs(links))
 	if err != nil {
 		return nil, err
 	}
-	afterTags, err := loadRecordTagValuesTx(ctx, tx, preparedIDs(tags))
+	afterTags, err := loadTagHistoryTx(ctx, tx, preparedIDs(tags))
 	if err != nil {
 		return nil, err
 	}
 	results := make([]rollbackcontract.ApplyInverseResult, len(prepared))
 	for index, target := range prepared {
 		after, ok := afterLinks[target.id]
-		if target.target.TargetKind == "record_tag" {
+		if target.target.TargetKind == valuecodec.TargetRecordTag {
 			after, ok = afterTags[target.id]
 		}
 		if !ok {
@@ -262,6 +264,28 @@ func (p Provider) ApplyInversesTx(ctx context.Context, tx pgx.Tx, request rollba
 		}
 	}
 	return results, nil
+}
+
+// loadLinkHistoryTx returns the canonical history form of each named link's
+// stored row. A link with no row is absent.
+func loadLinkHistoryTx(ctx context.Context, tx pgx.Tx, recordLinkIDs []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
+	links, err := rowstore.LoadLinksTx(ctx, tx, recordLinkIDs)
+	return historyMaps(links), err
+}
+
+// loadTagHistoryTx returns the canonical history form of each named tag's
+// stored row. A tag with no row is absent.
+func loadTagHistoryTx(ctx context.Context, tx pgx.Tx, recordTagIDs []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
+	tags, err := rowstore.LoadTagsTx(ctx, tx, recordTagIDs)
+	return historyMaps(tags), err
+}
+
+func historyMaps[T interface{ Map() map[string]any }](rows map[uuid.UUID]T) map[uuid.UUID]map[string]any {
+	result := make(map[uuid.UUID]map[string]any, len(rows))
+	for id, row := range rows {
+		result[id] = row.Map()
+	}
+	return result
 }
 
 func preparedIDs(prepared []preparedTarget) []uuid.UUID {
@@ -283,8 +307,8 @@ func recordLinkKeys(value valuecodec.RecordLinkMutationValue) []string {
 	if value.FieldKey != nil {
 		fieldKey = "=" + *value.FieldKey
 	}
-	keys := []string{"identity\x00" + value.IncidentID.String() + "\x00" + value.SrcRecordID.String() + "\x00" + value.DstRecordID.String() + "\x00" + value.LinkType + "\x00" + fieldKey}
-	if value.LinkType == "supersedes" {
+	keys := []string{"identity\x00" + value.IncidentID.String() + "\x00" + value.SrcRecordID.String() + "\x00" + value.DstRecordID.String() + "\x00" + value.LinkType.String() + "\x00" + fieldKey}
+	if value.LinkType == vocabulary.LinkTypeSupersedes {
 		keys = append(keys, "supersedes\x00"+value.IncidentID.String()+"\x00"+value.DstRecordID.String())
 	}
 	return keys
@@ -306,7 +330,7 @@ func writeRecordLinksTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarge
 			return rollbackcontract.ErrTargetNotReversible
 		}
 		keys[index] = recordLinkKeys(current)
-		if target.target.OperationKind == "create" {
+		if target.target.OperationKind == valuecodec.OperationCreate {
 			continue
 		}
 		restored[index], err = valuecodec.DecodeRecordLinkMutationValue(target.target.BeforeValue)
@@ -320,103 +344,29 @@ func writeRecordLinksTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarge
 	}
 	for _, run := range rollbackcontract.KeyDisjointRuns(len(prepared), func(index int) []string { return keys[index] }) {
 		var tombstoneIDs, tombstoneIncidents []uuid.UUID
-		var restoreRows [][]any
+		var restore []valuecodec.RecordLinkMutationValue
 		for index := run[0]; index < run[1]; index++ {
 			target := prepared[index]
-			if target.target.OperationKind == "create" {
+			if target.target.OperationKind == valuecodec.OperationCreate {
 				tombstoneIDs = append(tombstoneIDs, target.id)
 				tombstoneIncidents = append(tombstoneIncidents, target.target.IncidentID)
 				continue
 			}
-			value := restored[index]
-			restoreRows = append(restoreRows, []any{value.RecordLinkID, value.IncidentID, value.SrcRecordID, value.DstRecordID, value.LinkType, value.FieldKey,
-				value.Provenance, value.Confidence, value.OwnerUserID, value.CreatedByUserID, value.DecidedAt, value.CreatedAt, value.DeletedAt, value.DeletedByUserID})
+			restore = append(restore, restored[index])
 		}
 		if len(tombstoneIDs) > 0 {
-			tag, err := tx.Exec(ctx, `
-UPDATE record_links l
-   SET deleted_at = $3,
-       deleted_by_user_id = $4
-  FROM unnest($1::uuid[], $2::uuid[]) AS t(record_link_id, incident_id)
- WHERE l.record_link_id = t.record_link_id
-   AND l.incident_id = t.incident_id
-   AND l.deleted_at IS NULL
-`, tombstoneIDs, tombstoneIncidents, now.UTC(), actorUserID)
+			deleted, err := rowstore.TombstoneLinksTx(ctx, tx, tombstoneIDs, tombstoneIncidents, actorUserID, now)
 			if err != nil {
 				return err
 			}
-			if tag.RowsAffected() != int64(len(tombstoneIDs)) {
+			if deleted != int64(len(tombstoneIDs)) {
 				return rollbackcontract.ErrStaleTarget
 			}
 		}
-		if len(restoreRows) == 0 {
-			continue
-		}
-		columns, err := rollbackcontract.RestoreColumns(restoreRows)
-		if err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `
-UPDATE record_links l
-   SET src_record_id = v.src_record_id,
-       dst_record_id = v.dst_record_id,
-       link_type = v.link_type,
-       field_key = v.field_key,
-       provenance = v.provenance,
-       confidence = v.confidence,
-       owner_user_id = v.owner_user_id,
-       created_by_user_id = v.created_by_user_id,
-       decided_at = v.decided_at,
-       created_at = v.created_at,
-       deleted_at = v.deleted_at,
-       deleted_by_user_id = v.deleted_by_user_id
-  FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[], $7::text[], $8::integer[],
-              $9::uuid[], $10::uuid[], $11::timestamptz[], $12::timestamptz[], $13::timestamptz[], $14::uuid[])
-       AS v(record_link_id, incident_id, src_record_id, dst_record_id, link_type, field_key, provenance, confidence,
-            owner_user_id, created_by_user_id, decided_at, created_at, deleted_at, deleted_by_user_id)
- WHERE l.record_link_id = v.record_link_id
-   AND l.incident_id = v.incident_id
-RETURNING l.record_link_id
-`, columns...)
-		if err != nil {
-			return err
-		}
-		updated, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-		if err != nil {
-			return err
-		}
-		// A retained link with no stored row is inserted again.
-		stored := make(map[uuid.UUID]struct{}, len(updated))
-		for _, id := range updated {
-			stored[id] = struct{}{}
-		}
-		var missing [][]any
-		for _, row := range restoreRows {
-			if _, found := stored[row[0].(uuid.UUID)]; !found {
-				missing = append(missing, row)
-			}
-		}
-		if len(missing) == 0 {
-			continue
-		}
-		if columns, err = rollbackcontract.RestoreColumns(missing); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `
-INSERT INTO record_links (
-    record_link_id, incident_id, src_record_id, dst_record_id, link_type, field_key,
-    provenance, confidence, owner_user_id, created_by_user_id, decided_at, created_at,
-    deleted_at, deleted_by_user_id
-)
-SELECT v.record_link_id, v.incident_id, v.src_record_id, v.dst_record_id, v.link_type, v.field_key,
-       v.provenance, v.confidence, v.owner_user_id, v.created_by_user_id, v.decided_at, v.created_at,
-       v.deleted_at, v.deleted_by_user_id
-  FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[], $7::text[], $8::integer[],
-              $9::uuid[], $10::uuid[], $11::timestamptz[], $12::timestamptz[], $13::timestamptz[], $14::uuid[])
-       WITH ORDINALITY AS v(record_link_id, incident_id, src_record_id, dst_record_id, link_type, field_key, provenance, confidence,
-            owner_user_id, created_by_user_id, decided_at, created_at, deleted_at, deleted_by_user_id, ordinal)
- ORDER BY v.ordinal
-`, columns...); err != nil {
+		// prepareTx refused a target with no row, and nothing deletes one.
+		if err := rowstore.RestoreLinksTx(ctx, tx, restore); errors.Is(err, rowstore.ErrNotFound) {
+			return rollbackcontract.ErrTargetNotFound
+		} else if err != nil {
 			return err
 		}
 	}
@@ -445,7 +395,7 @@ func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget
 			return rollbackcontract.ErrTargetNotReversible
 		}
 		keys[index] = recordTagKeys(current)
-		if target.target.OperationKind == "create" {
+		if target.target.OperationKind == valuecodec.OperationCreate {
 			continue
 		}
 		restored[index], err = valuecodec.DecodeRecordTagMutationValue(target.target.BeforeValue)
@@ -459,95 +409,28 @@ func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget
 	}
 	for _, run := range rollbackcontract.KeyDisjointRuns(len(prepared), func(index int) []string { return keys[index] }) {
 		var tombstoneIDs []uuid.UUID
-		var restoreRows [][]any
+		var restore []valuecodec.RecordTagMutationValue
 		for index := run[0]; index < run[1]; index++ {
 			target := prepared[index]
-			if target.target.OperationKind == "create" {
+			if target.target.OperationKind == valuecodec.OperationCreate {
 				tombstoneIDs = append(tombstoneIDs, target.id)
 				continue
 			}
-			value := restored[index]
-			restoreRows = append(restoreRows, []any{value.RecordTagID, value.IncidentID, value.RecordID, value.TagName, value.NormalizedTagName,
-				value.CreatedByUserID, value.CreatedAt, value.UpdatedAt, value.DeletedAt, value.DeletedByUserID})
+			restore = append(restore, restored[index])
 		}
 		if len(tombstoneIDs) > 0 {
-			tag, err := tx.Exec(ctx, `
-UPDATE record_tags
-   SET deleted_at = $2,
-       deleted_by_user_id = $3,
-       updated_at = $2
- WHERE record_tag_id = ANY($1::uuid[])
-   AND deleted_at IS NULL
-`, tombstoneIDs, now.UTC(), actorUserID)
+			deleted, err := rowstore.TombstoneTagsTx(ctx, tx, tombstoneIDs, actorUserID, now)
 			if err != nil {
 				return err
 			}
-			if tag.RowsAffected() != int64(len(tombstoneIDs)) {
+			if deleted != int64(len(tombstoneIDs)) {
 				return rollbackcontract.ErrStaleTarget
 			}
 		}
-		if len(restoreRows) == 0 {
-			continue
-		}
-		columns, err := rollbackcontract.RestoreColumns(restoreRows)
-		if err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `
-UPDATE record_tags t
-   SET record_id = v.record_id,
-       tag_name = v.tag_name,
-       normalized_tag_name = v.normalized_tag_name,
-       created_by_user_id = v.created_by_user_id,
-       created_at = v.created_at,
-       updated_at = v.updated_at,
-       deleted_at = v.deleted_at,
-       deleted_by_user_id = v.deleted_by_user_id
-  FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::uuid[], $7::timestamptz[], $8::timestamptz[],
-              $9::timestamptz[], $10::uuid[])
-       AS v(record_tag_id, incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id, created_at, updated_at,
-            deleted_at, deleted_by_user_id)
- WHERE t.record_tag_id = v.record_tag_id
-   AND t.incident_id = v.incident_id
-RETURNING t.record_tag_id
-`, columns...)
-		if err != nil {
-			return err
-		}
-		updated, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-		if err != nil {
-			return err
-		}
-		// A retained tag with no stored row is inserted again.
-		stored := make(map[uuid.UUID]struct{}, len(updated))
-		for _, id := range updated {
-			stored[id] = struct{}{}
-		}
-		var missing [][]any
-		for _, row := range restoreRows {
-			if _, found := stored[row[0].(uuid.UUID)]; !found {
-				missing = append(missing, row)
-			}
-		}
-		if len(missing) == 0 {
-			continue
-		}
-		if columns, err = rollbackcontract.RestoreColumns(missing); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `
-INSERT INTO record_tags (
-    record_tag_id, incident_id, record_id, tag_name, normalized_tag_name,
-    created_by_user_id, created_at, updated_at, deleted_at, deleted_by_user_id
-)
-SELECT v.record_tag_id, v.incident_id, v.record_id, v.tag_name, v.normalized_tag_name,
-       v.created_by_user_id, v.created_at, v.updated_at, v.deleted_at, v.deleted_by_user_id
-  FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::uuid[], $7::timestamptz[], $8::timestamptz[],
-              $9::timestamptz[], $10::uuid[])
-       WITH ORDINALITY AS v(record_tag_id, incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id, created_at,
-            updated_at, deleted_at, deleted_by_user_id, ordinal)
- ORDER BY v.ordinal
-`, columns...); err != nil {
+		// prepareTx refused a target with no row, and nothing deletes one.
+		if err := rowstore.RestoreTagsTx(ctx, tx, restore); errors.Is(err, rowstore.ErrNotFound) {
+			return rollbackcontract.ErrTargetNotFound
+		} else if err != nil {
 			return err
 		}
 	}
@@ -562,7 +445,7 @@ func requireCompleteCurrentLink(current, after map[string]any, afterValue valuec
 	if currentErr != nil || after == nil {
 		return rollbackcontract.ErrTargetNotReversible
 	}
-	if !reflect.DeepEqual(currentValue, afterValue) {
+	if !currentValue.Equal(afterValue) {
 		return rollbackcontract.ErrStaleTarget
 	}
 	return nil
@@ -574,7 +457,7 @@ func requireCompleteCurrentTag(current, after map[string]any) error {
 	if currentErr != nil || afterErr != nil {
 		return rollbackcontract.ErrTargetNotReversible
 	}
-	if !reflect.DeepEqual(currentValue, afterValue) {
+	if !currentValue.Equal(afterValue) {
 		return rollbackcontract.ErrStaleTarget
 	}
 	return nil

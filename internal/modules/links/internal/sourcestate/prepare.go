@@ -14,25 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type preparedLinkRow struct {
-	raw                      map[string]any
-	incident, source, target uuid.UUID
-	linkType, fieldKey       string
-	deleted                  bool
-	targetKey                string
-}
-type preparedTagCatalogRow struct {
-	raw                 map[string]any
-	tagName, normalized string
-}
-type preparedRecordTagRow struct {
-	raw                 map[string]any
-	incident, recordID  uuid.UUID
-	tagName, normalized string
-	deleted             bool
-	targetKey           string
-}
-
 // preparedImport holds the staged source streams and their historical
 // attribution (Core 01 REQ-01-641); the final transaction reads no bundle
 // member.
@@ -49,7 +30,10 @@ type preparedImport struct {
 	unadmittedActor bool
 	staged          bool
 }
-type sourceStateError struct{ reason string }
+
+// sourceStateError reports a prepared value that this port did not prepare or
+// did not stage. Its message is fixed, so it discloses nothing about the value.
+type sourceStateError struct{}
 
 func (err *sourceStateError) Error() string { return "links: invalid prepared source state" }
 
@@ -70,7 +54,7 @@ func prepareImport(ctx context.Context, descriptor sourceport.Descriptor, stateM
 	// Separate bounded passes preserve invariant precedence across every source row.
 	for _, invariant := range []string{"links_tags.source_identity_admitted", "links_tags.link_tuple_legal", "links_tags.deletion_tuple_legal", "links_tags.tag_normalized"} {
 		for _, path := range stateManifest.pathSpecs() {
-			err := walkMembers(ctx, members, path.kind, func(raw map[string]any) error {
+			err := walkMembers(ctx, members, path, func(raw map[string]any) error {
 				if !rowAdmitted(raw, path, invariant) {
 					return descriptor.DeclaredFailure(invariant)
 				}
@@ -92,12 +76,12 @@ func prepareImport(ctx context.Context, descriptor sourceport.Descriptor, stateM
 func (value *preparedImport) stage(ctx context.Context, members *incidentportability.BoundMembers, importContext sourceport.ImportContext, stateManifest manifest) error {
 	store := importContext.Preparation
 	if store == nil {
-		return &sourceStateError{reason: "preparation staging is required"}
+		return &sourceStateError{}
 	}
 	paths := stateManifest.pathSpecs()
 	for _, path := range paths {
 		staged, err := incidentportability.StagePreparedRows(ctx, store, strings.TrimSuffix(strings.TrimPrefix(path.logicalPath, "data/"), ".ndjson")+".rows", incidentportability.RawRowCodec{}, func(emit func(map[string]any) error) error {
-			return walkMembers(ctx, members, path.kind, emit)
+			return walkMembers(ctx, members, path, emit)
 		})
 		if err != nil {
 			return err
@@ -165,8 +149,6 @@ func (value *preparedImport) stream(kind pathKind) (*incidentportability.Prepare
 	}
 }
 
-// attributedTable names the authoritative relation whose actor columns carry
-// historical attribution.
 // attributedTable names a path's table and its actor columns, in column
 // order: the only columns export resolves, preparation attributes and apply
 // rebinds to the importing actor. A path without actors reports false.
@@ -184,7 +166,7 @@ func attributedTable(kind pathKind) (string, []string, bool) {
 // walk visits one staged stream in order.
 func (value preparedImport) walk(ctx context.Context, importContext sourceport.ImportContext, kind pathKind, visit func(map[string]any) error) error {
 	if !value.staged || importContext.Preparation == nil {
-		return &sourceStateError{reason: "prepared value is not staged"}
+		return &sourceStateError{}
 	}
 	stream, err := value.stream(kind)
 	if err != nil {
@@ -193,19 +175,9 @@ func (value preparedImport) walk(ctx context.Context, importContext sourceport.I
 	return incidentportability.ReadPreparedRows(ctx, importContext.Preparation, *stream, incidentportability.RawRowCodec{}, visit)
 }
 
-func walkMembers(ctx context.Context, members *incidentportability.BoundMembers, kind pathKind, visit func(map[string]any) error) error {
-	var path string
-	switch kind {
-	case pathRecordLinks:
-		path = "data/record_links.ndjson"
-	case pathTagCatalog:
-		path = "data/tags.ndjson"
-	case pathRecordTags:
-		path = "data/record_tags.ndjson"
-	default:
-		return manifestError("unknown path kind")
-	}
-	return incidentportability.WalkPath(ctx, members, path, visit)
+// walkMembers visits the bundle rows of one manifest path in order.
+func walkMembers(ctx context.Context, members *incidentportability.BoundMembers, path pathSpec, visit func(map[string]any) error) error {
+	return incidentportability.WalkPath(ctx, members, path.logicalPath, visit)
 }
 
 func rowAdmitted(raw map[string]any, path pathSpec, invariant string) bool {
@@ -221,14 +193,11 @@ func rowAdmitted(raw map[string]any, path pathSpec, invariant string) bool {
 		}
 		switch path.kind {
 		case pathRecordLinks:
-			_, ok := parseLink(raw)
-			return ok
+			return linkIdentityAdmitted(raw)
 		case pathTagCatalog:
-			_, ok := parseTag(raw)
-			return ok
+			return tagCatalogIdentityAdmitted(raw)
 		case pathRecordTags:
-			_, ok := parseRecordTag(raw)
-			return ok
+			return recordTagIdentityAdmitted(raw)
 		}
 	case "links_tags.link_tuple_legal":
 		if path.kind != pathRecordLinks {
@@ -270,59 +239,40 @@ func rowAdmitted(raw map[string]any, path pathSpec, invariant string) bool {
 	}
 	return false
 }
-func parseLink(raw map[string]any) (preparedLinkRow, bool) {
-	linkID, ok := canonicalUUIDValue(raw["record_link_id"])
-	incident, incidentOK := canonicalUUIDValue(raw["incident_id"])
-	source, sourceOK := canonicalUUIDValue(raw["src_record_id"])
-	target, targetOK := canonicalUUIDValue(raw["dst_record_id"])
-	if !ok || !incidentOK || !sourceOK || !targetOK || !canonicalRequiredUUID(raw["owner_user_id"]) ||
-		!canonicalRequiredUUID(raw["created_by_user_id"]) || !canonicalNullableUUID(raw["deleted_by_user_id"]) {
-		return preparedLinkRow{}, false
+
+// linkIdentityAdmitted reports whether a link row carries canonical
+// identities, actors and a well-formed field key and link type.
+func linkIdentityAdmitted(raw map[string]any) bool {
+	if !canonicalRequiredUUID(raw["record_link_id"]) || !canonicalRequiredUUID(raw["incident_id"]) ||
+		!canonicalRequiredUUID(raw["src_record_id"]) || !canonicalRequiredUUID(raw["dst_record_id"]) ||
+		!canonicalRequiredUUID(raw["owner_user_id"]) || !canonicalRequiredUUID(raw["created_by_user_id"]) ||
+		!canonicalNullableUUID(raw["deleted_by_user_id"]) {
+		return false
 	}
-	fieldKey := ""
 	if raw["field_key"] != nil {
-		var fieldOK bool
-		fieldKey, fieldOK = raw["field_key"].(string)
-		if !fieldOK || strings.TrimSpace(fieldKey) == "" || strings.TrimSpace(fieldKey) != fieldKey {
-			return preparedLinkRow{}, false
+		fieldKey, ok := raw["field_key"].(string)
+		if !ok || strings.TrimSpace(fieldKey) == "" || strings.TrimSpace(fieldKey) != fieldKey {
+			return false
 		}
 	}
-	linkType, typeOK := raw["link_type"].(string)
-	result := preparedLinkRow{
-		raw: cloneRow(raw), incident: incident, source: source, target: target, linkType: linkType,
-		fieldKey: fieldKey, deleted: raw["deleted_at"] != nil, targetKey: linkID.String(),
-	}
-	if !typeOK {
-		return preparedLinkRow{}, false
-	}
-	return result, true
+	_, ok := raw["link_type"].(string)
+	return ok
 }
 
-func parseTag(raw map[string]any) (preparedTagCatalogRow, bool) {
-	tagName, tagOK := raw["tag_name"].(string)
-	normalized, normalizedOK := raw["normalized_tag_name"].(string)
-	if !tagOK || !normalizedOK {
-		return preparedTagCatalogRow{}, false
-	}
-	result := preparedTagCatalogRow{raw: cloneRow(raw), tagName: tagName, normalized: normalized}
-	return result, true
+// tagCatalogIdentityAdmitted reports whether a tag catalog row carries both
+// tag texts.
+func tagCatalogIdentityAdmitted(raw map[string]any) bool {
+	_, tagOK := raw["tag_name"].(string)
+	_, normalizedOK := raw["normalized_tag_name"].(string)
+	return tagOK && normalizedOK
 }
 
-func parseRecordTag(raw map[string]any) (preparedRecordTagRow, bool) {
-	tagID, ok := canonicalUUIDValue(raw["record_tag_id"])
-	incident, incidentOK := canonicalUUIDValue(raw["incident_id"])
-	recordID, recordOK := canonicalUUIDValue(raw["record_id"])
-	tagName, tagOK := raw["tag_name"].(string)
-	normalized, normalizedOK := raw["normalized_tag_name"].(string)
-	if !ok || !incidentOK || !recordOK || !tagOK || !normalizedOK ||
-		!canonicalRequiredUUID(raw["created_by_user_id"]) || !canonicalNullableUUID(raw["deleted_by_user_id"]) {
-		return preparedRecordTagRow{}, false
-	}
-	result := preparedRecordTagRow{
-		raw: cloneRow(raw), incident: incident, recordID: recordID, tagName: tagName, normalized: normalized,
-		deleted: raw["deleted_at"] != nil, targetKey: tagID.String(),
-	}
-	return result, true
+// recordTagIdentityAdmitted reports whether a record tag row carries canonical
+// identities and actors and both tag texts.
+func recordTagIdentityAdmitted(raw map[string]any) bool {
+	return canonicalRequiredUUID(raw["record_tag_id"]) && canonicalRequiredUUID(raw["incident_id"]) &&
+		canonicalRequiredUUID(raw["record_id"]) && tagCatalogIdentityAdmitted(raw) &&
+		canonicalRequiredUUID(raw["created_by_user_id"]) && canonicalNullableUUID(raw["deleted_by_user_id"])
 }
 
 var portableTimestampPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?\+00:00$`)
@@ -346,18 +296,15 @@ func canonicalCodecRow(raw map[string]any, timestampFields ...string) (map[strin
 	return result, true
 }
 
-func canonicalUUIDValue(raw any) (uuid.UUID, bool) {
+// canonicalRequiredUUID reports whether raw is a non-nil UUID in canonical
+// text form.
+func canonicalRequiredUUID(raw any) bool {
 	text, ok := raw.(string)
 	if !ok {
-		return uuid.Nil, false
+		return false
 	}
 	value, err := uuid.Parse(text)
-	return value, err == nil && value != uuid.Nil && value.String() == text
-}
-
-func canonicalRequiredUUID(raw any) bool {
-	_, ok := canonicalUUIDValue(raw)
-	return ok
+	return err == nil && value != uuid.Nil && value.String() == text
 }
 
 func canonicalNullableUUID(raw any) bool {

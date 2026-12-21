@@ -36,11 +36,18 @@ func validateCollectionPayloadTx(ctx context.Context, tx pgx.Tx, linkStore LinkC
 	if !ok || descriptor.ViewSchemaID != viewSchemaID {
 		return &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
 	}
-	command, err := recordRefValidation(incidentID, descriptor, payload)
+	_, additions, err := recordRefActions(descriptor, payload)
 	if err != nil {
 		return err
 	}
-	return linkStore.ValidateRecordRefCollectionTx(ctx, tx, command)
+	linkType, err := vocabulary.ParseLinkType(descriptor.LinkType)
+	if err != nil {
+		return err
+	}
+	return linkStore.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{
+		IncidentID: incidentID, FieldKey: descriptor.FieldKey, LinkType: linkType,
+		ExpectedTargetType: descriptor.ExpectedTargetType, AddRecordIDs: additions,
+	})
 }
 
 func (f *MutationFacade) applyCollectionPayloadTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, fieldKey string, payload CollectionActionPayload, now time.Time) (bool, []links.Mutation, error) {
@@ -48,7 +55,7 @@ func (f *MutationFacade) applyCollectionPayloadTx(ctx context.Context, tx pgx.Tx
 	if !ok || descriptor.ViewSchemaID != viewSchemaID {
 		return false, nil, &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
 	}
-	adds, removes, err := recordRefActions(descriptor, payload)
+	actions, _, err := recordRefActions(descriptor, payload)
 	if err != nil {
 		return false, nil, err
 	}
@@ -56,15 +63,14 @@ func (f *MutationFacade) applyCollectionPayloadTx(ctx context.Context, tx pgx.Tx
 	if err != nil {
 		return false, nil, err
 	}
-	result, err := f.linkStore.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+	result, err := f.linkStore.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 		IncidentID:         incidentID,
 		SourceRecordID:     recordID,
 		ActorUserID:        actorID,
 		FieldKey:           descriptor.FieldKey,
 		LinkType:           linkType,
 		ExpectedTargetType: descriptor.ExpectedTargetType,
-		AddRecordIDs:       adds,
-		RemoveRecordIDs:    removes,
+		Actions:            actions,
 		Now:                now,
 	})
 	if err != nil {
@@ -127,37 +133,29 @@ func lookupCollectionDescriptor(fieldKey string) (collectionDescriptor, bool) {
 	}, true
 }
 
-func recordRefValidation(incidentID uuid.UUID, descriptor collectionDescriptor, payload CollectionActionPayload) (links.RecordRefCollectionValidation, error) {
-	adds, removes, err := recordRefActions(descriptor, payload)
-	if err != nil {
-		return links.RecordRefCollectionValidation{}, err
-	}
-	linkType, err := vocabulary.ParseLinkType(descriptor.LinkType)
-	if err != nil {
-		return links.RecordRefCollectionValidation{}, err
-	}
-	return links.RecordRefCollectionValidation{IncidentID: incidentID, FieldKey: descriptor.FieldKey, LinkType: linkType, ExpectedTargetType: descriptor.ExpectedTargetType, AddRecordIDs: adds, RemoveRecordIDs: removes}, nil
-}
-
-func recordRefActions(descriptor collectionDescriptor, payload CollectionActionPayload) ([]uuid.UUID, []uuid.UUID, error) {
-	adds := make([]uuid.UUID, 0)
-	removes := make([]uuid.UUID, 0)
+// recordRefActions parses a record-reference payload into Links actions in
+// request order (Core 01 REQ-01-069) and lists the records the actions add. Tasks/Decisions reports an action it
+// cannot parse as its own validation error.
+func recordRefActions(descriptor collectionDescriptor, payload CollectionActionPayload) ([]links.ReferenceAction, []uuid.UUID, error) {
+	actions := make([]links.ReferenceAction, 0, len(payload.Actions))
+	additions := make([]uuid.UUID, 0, len(payload.Actions))
 	for _, action := range payload.Actions {
 		switch action.Op {
 		case "add_record_ref":
 			if action.LinkedRecordID == nil {
-				return nil, nil, &links.CollectionValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
+				return nil, nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
 			}
-			adds = append(adds, *action.LinkedRecordID)
+			actions = append(actions, links.AddReference(*action.LinkedRecordID))
+			additions = append(additions, *action.LinkedRecordID)
 		case "remove_record_ref":
 			recordID, err := links.ParseRecordRefItemRef(action.ItemRef)
 			if err != nil {
-				return nil, nil, &links.CollectionValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
+				return nil, nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
 			}
-			removes = append(removes, recordID)
+			actions = append(actions, links.RemoveReference(recordID))
 		default:
-			return nil, nil, &links.CollectionValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
+			return nil, nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
 		}
 	}
-	return adds, removes, nil
+	return actions, additions, nil
 }

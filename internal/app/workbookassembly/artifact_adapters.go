@@ -230,7 +230,7 @@ func artifactMutationFailure(err error, clientTxnID string) (*workbook.MutationF
 	}
 	var collection *links.CollectionValidationError
 	if errors.As(err, &collection) {
-		return workbook.InvalidPayloadFailure(collection.Field, collection.ReasonCode), true
+		return workbook.InvalidPayloadFailure(collection.Field, "invalid_value"), true
 	}
 	var rowConflict *artifacts.RowVersionConflictError
 	if errors.As(err, &rowConflict) {

@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:df4bb580c93456693cc7f0fcb08c34e7bb4f380b55a85c730fe1e517b9128a0d",
+  "input_digest": "sha256:b4d98325b25c47315607509014537b8d28e892906bdd8b2b08cad9b7d2666791",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -1537,7 +1537,7 @@
     {
       "path": "tools/test_families/module.links.json",
       "role": "test_family_manifest",
-      "hash": "sha256:e7d5f91b1f5bd90e0e04f5161d883c9302e0d50301560adb8bc0699fcf4b7c0e"
+      "hash": "sha256:1fa80306b581cfe76c7c844eee224e8f45fbc43ceabe2662e3b562db6ce062be"
     },
     {
       "path": "tools/test_families/module.networkflow.json",

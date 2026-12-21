@@ -305,11 +305,7 @@ func testLinkProjectionWriterOverlap(t *testing.T, db dbport.DB, incident, actor
 			var mutations []links.Mutation
 			var err error
 			if mode != "upsert" {
-				if mode == "record" {
-					err = store.ValidateRecordRefCollectionTx(ctx, txs[i], links.RecordRefCollectionValidation{IncidentID: incident, FieldKey: *field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddRecordIDs: []uuid.UUID{target, target}})
-				} else {
-					err = store.ValidatePartyRefCollectionTx(ctx, txs[i], links.PartyRefCollectionValidation{IncidentID: incident, FieldKey: *field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{target, target}})
-				}
+				err = store.ValidateReferenceCollectionTx(ctx, txs[i], links.ReferenceCollectionValidation{IncidentID: incident, FieldKey: *field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddRecordIDs: []uuid.UUID{target, target}})
 				if err == nil {
 					arrived <- txs[i]
 					select {
@@ -325,11 +321,8 @@ func testLinkProjectionWriterOverlap(t *testing.T, db dbport.DB, incident, actor
 				}
 			}
 			switch mode {
-			case "record":
-				r, e := store.ApplyRecordRefCollectionTx(ctx, txs[i], links.RecordRefCollectionCommand{IncidentID: incident, SourceRecordID: sources[i], ActorUserID: actor, FieldKey: *field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddRecordIDs: []uuid.UUID{target, target}, Now: now})
-				mutations, err = r.Mutations(), e
-			case "party":
-				r, e := store.ApplyPartyRefCollectionTx(ctx, txs[i], links.PartyRefCollectionCommand{IncidentID: incident, SourceRecordID: sources[i], ActorUserID: actor, FieldKey: *field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{target, target}, Now: now})
+			case "collection":
+				r, e := store.ApplyReferenceCollectionTx(ctx, txs[i], links.ReferenceCollectionCommand{IncidentID: incident, SourceRecordID: sources[i], ActorUserID: actor, FieldKey: *field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: []links.ReferenceAction{links.AddReference(target), links.AddReference(target)}, Now: now})
 				mutations, err = r.Mutations(), e
 			default:
 				r, e := store.UpsertLinkCommandTx(ctx, txs[i], links.UpsertLinkCommand{IncidentID: incident, SrcRecordID: sources[i], DstRecordID: target, LinkType: vocabulary.LinkTypeReferencesRecord, Provenance: vocabulary.LinkProvenanceManual, OwnerUserID: actor, Now: now})

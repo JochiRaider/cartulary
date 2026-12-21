@@ -119,10 +119,10 @@ func applyPreparedTx(
 ) error {
 	prepared, ok := value.(preparedImport)
 	if !ok {
-		return &sourceStateError{reason: "wrong prepared value"}
+		return &sourceStateError{}
 	}
 	if tx == nil || !prepared.matches(importContext) || importContext.ActorUserID == uuid.Nil {
-		return &sourceStateError{reason: "prepared value binding mismatch"}
+		return &sourceStateError{}
 	}
 	if invariantID, err := validateDatabasePreconditions(ctx, tx, prepared, importContext); err != nil {
 		return err
@@ -284,10 +284,10 @@ func validatePreparedTx(
 ) error {
 	prepared, ok := value.(preparedImport)
 	if !ok {
-		return &sourceStateError{reason: "wrong prepared value"}
+		return &sourceStateError{}
 	}
 	if tx == nil || !prepared.matches(importContext) {
-		return &sourceStateError{reason: "prepared value binding mismatch"}
+		return &sourceStateError{}
 	}
 	if invariantID, err := validatePersistedState(ctx, tx, prepared, importContext, stateManifest); err != nil {
 		return err

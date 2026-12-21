@@ -250,7 +250,7 @@
           "TestLinksIncidentBundleRejectsUnknownLinkMembersBeforeMutation",
           "TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration",
           "TestMergeDeduplicatesOnlyFullFieldAwareTupleCharacterization",
-          "TestTypedLinksAndTags_Unit"
+          "TestTypedLinksAndTagsPersistAsStructuredRows"
         ]
       },
       "evidence_class": "integration",
@@ -279,12 +279,12 @@
       "selector": {
         "package": "./internal/modules/links/internal/valuecodec",
         "tests": [
-          "TestBuildRecordMutationValuesEmitCanonicalFreshMaps",
           "TestDecodeRecordLinkMutationValueStrictNegativeMatrix",
           "TestDecodeRecordMutationValuesRejectLegacyShapes",
           "TestDecodeRecordTagMutationValueStrictNegativeMatrix",
           "TestDecodedMutationValuesRetainEveryCanonicalField",
-          "TestHistoryMutationOperationMatrix"
+          "TestHistoryMutationOperationMatrix",
+          "TestRecordMutationValuesEmitCanonicalFreshMaps"
         ]
       },
       "evidence_class": "unit",
@@ -336,7 +336,7 @@
         "package": "./internal/modules/links/internal/mutationvalue",
         "tests": [
           "TestMutationConstructorRejectsInvalidGrammar",
-          "TestMutationRecursivelyIsolatesConstructionAndReaders"
+          "TestMutationIsolatesConstructionAndReaders"
         ]
       },
       "evidence_class": "unit",

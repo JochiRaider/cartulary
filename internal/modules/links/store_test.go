@@ -283,17 +283,17 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 			t.Fatalf("invalid endpoint %s admitted", target)
 		}
 		for _, expectedType := range []string{"", "timeline_event"} {
-			err := store.ValidateRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionValidation{
+			err := store.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{
 				IncidentID: incident.ID, FieldKey: "fixture.targets", LinkType: vocabulary.LinkTypeReferencesRecord,
 				ExpectedTargetType: expectedType, AddRecordIDs: []uuid.UUID{target},
 			})
 			var invalid *links.CollectionValidationError
-			if !errors.As(err, &invalid) || invalid.Field != "fixture.targets" || invalid.ReasonCode != "invalid_value" {
+			if !errors.As(err, &invalid) || invalid.Field != "fixture.targets" {
 				t.Fatalf("invalid collection endpoint: %v", err)
 			}
 		}
 	}
-	if err := store.ValidateRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionValidation{
+	if err := store.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{
 		IncidentID: incident.ID, FieldKey: "fixture.targets", LinkType: vocabulary.LinkTypeReferencesRecord,
 		ExpectedTargetType: "party", AddRecordIDs: []uuid.UUID{host},
 	}); err == nil {
@@ -389,27 +389,27 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	store := newStore(t)
 	fieldA := "fixture.links.field_a"
 	fieldB := "fixture.links.field_b"
-	fieldAResult, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+	fieldAResult, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
-		AddRecordIDs: []uuid.UUID{dst}, Now: now,
+		Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now,
 	})
 	if err != nil || len(fieldAResult.Mutations()) != 1 {
 		t.Fatalf("insert field A link: result=%#v err=%v", fieldAResult, err)
 	}
 	linkAID := mutationTargetUUID(t, fieldAResult.Mutations()[0])
-	replayedA, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+	replayedA, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
-		AddRecordIDs: []uuid.UUID{dst}, Now: now.Add(time.Second),
+		Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now.Add(time.Second),
 	})
 	if err != nil || len(replayedA.Mutations()) != 0 {
 		t.Fatalf("same-field replay = (%#v, %v), want no mutation for %s", replayedA, err, linkAID)
 	}
-	fieldBResult, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+	fieldBResult, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: fieldB, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
-		AddRecordIDs: []uuid.UUID{dst}, Now: now,
+		Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now,
 	})
 	if err != nil || len(fieldBResult.Mutations()) != 1 || mutationTargetUUID(t, fieldBResult.Mutations()[0]) == linkAID {
 		t.Fatalf("different-field insert = (%#v, %v), want distinct active binding", fieldBResult, err)
@@ -431,6 +431,16 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	_, replayedUnfieldedChanged := replayedUnfielded.Mutation()
 	if err != nil || replayedUnfieldedChanged || replayedUnfielded.RecordLinkID != unfielded.RecordLinkID {
 		t.Fatalf("null-field replay = (%#v, %v), want original %s without mutation", replayedUnfielded, err, unfielded.RecordLinkID)
+	}
+	// An association is a null-field link: a field reference and an unknown
+	// link are both missing, reported by the Links sentinel.
+	if association, kind, err := store.LoadAssociationTx(ctx, tx, incident.ID, unfielded.RecordLinkID); err != nil || association.ID != unfielded.RecordLinkID || kind != vocabulary.LinkTypeReferencesRecord {
+		t.Fatalf("load association = (%#v, %s, %v), want the null-field link", association, kind, err)
+	}
+	for name, linkID := range map[string]uuid.UUID{"field reference": linkAID, "unknown link": uuid.New()} {
+		if _, _, err := store.LoadAssociationTx(ctx, tx, incident.ID, linkID); !errors.Is(err, links.ErrAssociationNotFound) || errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("load %s association error = %v, want only ErrAssociationNotFound", name, err)
+		}
 	}
 	unfieldedAfter := mutationMap(t, unfieldedMutation.AfterValue())
 	requireCanonicalRecordLinkMutationValue(t, unfieldedAfter)
@@ -491,10 +501,10 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 
 	collectionField := "fixture.links.collection"
-	collectionCreate, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+	collectionCreate, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: collectionField, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
-		AddRecordIDs: []uuid.UUID{dst}, Now: now.Add(4 * time.Second),
+		Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now.Add(4 * time.Second),
 	})
 	collectionCreateMutations := collectionCreate.Mutations()
 	if err != nil || len(collectionCreateMutations) != 1 {
@@ -502,10 +512,10 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 	requireCanonicalRecordLinkMutationValue(t, mutationMap(t, collectionCreateMutations[0].AfterValue()))
 	mutationMap(t, collectionCreateMutations[0].AfterValue())["field_key"] = "caller_corruption"
-	collectionDelete, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+	collectionDelete, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: collectionField, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
-		RemoveRecordIDs: []uuid.UUID{dst}, Now: now.Add(5 * time.Second),
+		Actions: []links.ReferenceAction{links.RemoveReference(dst)}, Now: now.Add(5 * time.Second),
 	})
 	collectionDeleteMutations := collectionDelete.Mutations()
 	if err != nil || len(collectionDeleteMutations) != 1 || mutationMap(t, collectionDeleteMutations[0].BeforeValue())["field_key"] != collectionField {
@@ -516,7 +526,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 
 	tagCreate, err := store.ApplyTagCollectionTx(ctx, tx, links.TagCollectionCommand{
 		IncidentID: incident.ID, RecordID: src, ActorUserID: actor.ID, FieldKey: "timeline.tags",
-		AddTags: []links.TagCollectionAdd{{RawText: "Café", NormalizedText: "café"}}, Now: now.Add(6 * time.Second),
+		Actions: []links.TagAction{links.AddTag(links.TagText{RawText: "Café", NormalizedText: "café"})}, Now: now.Add(6 * time.Second),
 	})
 	tagCreateMutations := tagCreate.Mutations()
 	if err != nil || len(tagCreateMutations) != 1 {
@@ -535,7 +545,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	createdTag["tag_name"] = "caller_corruption"
 	tagDelete, err := store.ApplyTagCollectionTx(ctx, tx, links.TagCollectionCommand{
 		IncidentID: incident.ID, RecordID: src, ActorUserID: actor.ID, FieldKey: "timeline.tags",
-		RemoveTags: []links.RecordTagRef{{RecordID: src, RecordTagID: tagID}}, Now: now.Add(7 * time.Second),
+		Actions: []links.TagAction{links.RemoveTag(links.RecordTagRef{RecordID: src, RecordTagID: tagID})}, Now: now.Add(7 * time.Second),
 	})
 	tagDeleteMutations := tagDelete.Mutations()
 	if err != nil || len(tagDeleteMutations) != 1 || mutationMap(t, tagDeleteMutations[0].BeforeValue())["tag_name"] != "Café" {
@@ -593,18 +603,18 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 			t.Fatalf("record fact lost typed link vocabulary: %#v", fact)
 		}
 	}
-	fieldADelete, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+	fieldADelete, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
-		RemoveRecordIDs: []uuid.UUID{dst}, Now: now.Add(2 * time.Second),
+		Actions: []links.ReferenceAction{links.RemoveReference(dst)}, Now: now.Add(2 * time.Second),
 	})
 	if err != nil || len(fieldADelete.Mutations()) != 1 || mutationTargetUUID(t, fieldADelete.Mutations()[0]) != linkAID {
 		t.Fatalf("tombstone exact field A binding: result=%#v err=%v", fieldADelete, err)
 	}
-	if _, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+	if _, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: "fixture.links.foreign", LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
-		RemoveRecordIDs: []uuid.UUID{dst}, Now: now.Add(3 * time.Second),
+		Actions: []links.ReferenceAction{links.RemoveReference(dst)}, Now: now.Add(3 * time.Second),
 	}); err == nil {
 		t.Fatal("foreign field removal unexpectedly succeeded")
 	}
@@ -629,10 +639,10 @@ SELECT
 		// tombstoned link's active identity. Restoring the first link while
 		// the second is active breaks that identity, so the order of the two
 		// inverses in one request decides the outcome, as if one at a time.
-		readd, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+		readd, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 			IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 			FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
-			AddRecordIDs: []uuid.UUID{dst}, Now: now.Add(8 * time.Second),
+			Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now.Add(8 * time.Second),
 		})
 		if err != nil || len(readd.Mutations()) != 1 || mutationTargetUUID(t, readd.Mutations()[0]) == linkAID {
 			t.Fatalf("re-add field A binding: result=%#v err=%v", readd, err)

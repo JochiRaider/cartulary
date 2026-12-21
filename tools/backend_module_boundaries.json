@@ -2169,8 +2169,7 @@
         "internal/modules/links/*.go",
         "internal/modules/links/facts/*.go",
         "internal/modules/links/internal/sourcestate/*.go",
-        "internal/modules/links/internal/mergeeffects/*.go",
-        "internal/modules/links/internal/revisionprovider/*.go",
+        "internal/modules/links/internal/rowstore/*.go",
         "internal/platform/maintenancequery/*.go"
       ]
     },
@@ -2829,8 +2828,8 @@
         },
         {
           "sql": "UPDATE record_links\n   SET deleted_at = $3,\n       deleted_by_user_id = $2\n WHERE record_link_id = $1\n   AND deleted_at IS NULL\n   AND field_key IS NOT NULL\n   AND EXISTS (\n       SELECT 1\n         FROM records dst\n        WHERE dst.incident_id = record_links.incident_id\n          AND dst.record_id = record_links.dst_record_id\n          AND dst.deleted_at IS NULL\n          AND ($4::text = '' OR dst.record_type = $4)\n   )\nRETURNING\n    record_link_id, incident_id, src_record_id, dst_record_id, link_type,\n    field_key, provenance, confidence, owner_user_id, created_by_user_id,\n    decided_at, created_at, deleted_at, deleted_by_user_id",
-          "package": "internal/modules/links",
-          "declaration": "tombstoneFieldReferenceStateTx"
+          "package": "internal/modules/links/internal/rowstore",
+          "declaration": "TombstoneFieldReferenceTx"
         },
         {
           "sql": "SELECT\n   EXISTS (SELECT 1 FROM public.links_bundle_validation_links l\n    LEFT JOIN public.records src ON src.record_id = l.src_record_id AND src.incident_id = $1\n    LEFT JOIN public.records dst ON dst.record_id = l.dst_record_id AND dst.incident_id = $1\n    WHERE l.incident_id <> $1 OR src.record_id IS NULL OR dst.record_id IS NULL)\n   OR EXISTS (SELECT 1 FROM public.links_bundle_validation_tags t\n    LEFT JOIN public.records r ON r.record_id = t.record_id AND r.incident_id = $1\n    WHERE t.incident_id <> $1 OR r.record_id IS NULL)",

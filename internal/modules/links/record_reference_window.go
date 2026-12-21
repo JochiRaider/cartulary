@@ -62,21 +62,21 @@ func listRecordReferenceWindowTx(ctx context.Context, tx pgx.Tx, w recordReferen
 	}
 	rows, err := tx.Query(ctx, recordReferenceWindowSQL, recordReferenceWindowArgs(w)...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list record references: %w", err)
 	}
-	defer rows.Close()
-	facts := make([]RecordReferenceFact, 0)
-	for rows.Next() {
+	facts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (RecordReferenceFact, error) {
 		var fact RecordReferenceFact
 		var direction, linkType string
-		if err := rows.Scan(&fact.ID, &direction, &linkType, &fact.FieldKey, &fact.CounterpartID, &fact.CreatedAt); err != nil {
-			return nil, err
+		if err := row.Scan(&fact.ID, &direction, &linkType, &fact.FieldKey, &fact.CounterpartID, &fact.CreatedAt); err != nil {
+			return RecordReferenceFact{}, err
 		}
 		fact.Direction = RecordReferenceDirection(direction)
-		if fact.LinkType, err = vocabulary.ParseLinkType(linkType); err != nil {
-			return nil, err
-		}
-		facts = append(facts, fact)
+		var err error
+		fact.LinkType, err = vocabulary.ParseLinkType(linkType)
+		return fact, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list record references: %w", err)
 	}
-	return facts, rows.Err()
+	return facts, nil
 }

@@ -76,22 +76,11 @@ func mentionLinkResult(result links.RecordLinkCommandResult) mentions.LinkComman
 		converted.Mutation = &mentions.LinkMutation{
 			RecordLinkID: result.RecordLinkID,
 			Operation:    mutation.OperationKind(),
-			BeforeValue:  cloneLinkMutationMap(beforeValue),
-			AfterValue:   cloneLinkMutationMap(afterValue),
+			BeforeValue:  beforeValue,
+			AfterValue:   afterValue,
 		}
 	}
 	return converted
-}
-
-func cloneLinkMutationMap(value map[string]any) map[string]any {
-	if value == nil {
-		return nil
-	}
-	cloned := make(map[string]any, len(value))
-	for key, item := range value {
-		cloned[key] = item
-	}
-	return cloned
 }
 
 func (a linkAdapter) InsertSupersedesCommandTx(ctx context.Context, tx pgx.Tx, command timeline.InsertSupersedesCommand) (timeline.RecordLinkCommandResult, error) {
@@ -131,31 +120,27 @@ func (a linkAdapter) HasActiveIncomingSupersedesLinkForUpdateTx(ctx context.Cont
 	return a.store.HasActiveIncomingSupersedesLinkForUpdateTx(ctx, tx, incidentID, recordID)
 }
 
-func (a linkAdapter) ValidateRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, command timeline.RecordRefCollectionValidation) error {
-	linkType, err := vocabulary.ParseLinkType(command.LinkType)
-	if err != nil {
-		return err
-	}
-	return a.store.ValidateRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionValidation{
-		IncidentID: command.IncidentID, FieldKey: command.FieldKey, LinkType: linkType,
-		ExpectedTargetType: command.ExpectedTargetType, AddRecordIDs: command.AddRecordIDs,
-	})
-}
-
 func (a linkAdapter) ApplyRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, command timeline.RecordRefCollectionCommand) (timeline.CollectionMutationResult, error) {
 	linkType, err := vocabulary.ParseLinkType(command.LinkType)
 	if err != nil {
 		return timeline.CollectionMutationResult{}, err
 	}
-	result, err := a.store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{
+	actions := make([]links.ReferenceAction, 0, len(command.Actions))
+	for _, action := range command.Actions {
+		if action.Remove {
+			actions = append(actions, links.RemoveReference(action.RecordID))
+		} else {
+			actions = append(actions, links.AddReference(action.RecordID))
+		}
+	}
+	result, err := a.store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
 		IncidentID:         command.IncidentID,
 		SourceRecordID:     command.SourceRecordID,
 		ActorUserID:        command.ActorUserID,
 		FieldKey:           command.FieldKey,
 		LinkType:           linkType,
 		ExpectedTargetType: command.ExpectedTargetType,
-		AddRecordIDs:       command.AddRecordIDs,
-		RemoveRecordIDs:    command.RemoveRecordIDs,
+		Actions:            actions,
 		Now:                command.Now,
 	})
 	if err != nil {
@@ -177,29 +162,28 @@ func timelineLinkResult(result links.RecordLinkCommandResult) timeline.RecordLin
 		converted.Mutation = &timeline.RecordLinkMutation{
 			RecordLinkID: result.RecordLinkID,
 			Operation:    mutation.OperationKind(),
-			BeforeValue:  cloneLinkMutationMap(beforeValue),
-			AfterValue:   cloneLinkMutationMap(afterValue),
+			BeforeValue:  beforeValue,
+			AfterValue:   afterValue,
 		}
 	}
 	return converted
 }
 
 func (a linkAdapter) ApplyTagCollectionTx(ctx context.Context, tx pgx.Tx, command timeline.TagCollectionCommand) (timeline.CollectionMutationResult, error) {
-	adds := make([]links.TagCollectionAdd, 0, len(command.AddTags))
-	for _, add := range command.AddTags {
-		adds = append(adds, links.TagCollectionAdd(add))
-	}
-	removes := make([]links.RecordTagRef, 0, len(command.RemoveTags))
-	for _, remove := range command.RemoveTags {
-		removes = append(removes, links.RecordTagRef(remove))
+	actions := make([]links.TagAction, 0, len(command.Actions))
+	for _, action := range command.Actions {
+		if action.Remove {
+			actions = append(actions, links.RemoveTag(links.RecordTagRef(action.Ref)))
+		} else {
+			actions = append(actions, links.AddTag(links.TagText(action.Tag)))
+		}
 	}
 	result, err := a.store.ApplyTagCollectionTx(ctx, tx, links.TagCollectionCommand{
 		IncidentID:  command.IncidentID,
 		RecordID:    command.RecordID,
 		ActorUserID: command.ActorUserID,
 		FieldKey:    command.FieldKey,
-		AddTags:     adds,
-		RemoveTags:  removes,
+		Actions:     actions,
 		Now:         command.Now,
 	})
 	if err != nil {
@@ -210,8 +194,9 @@ func (a linkAdapter) ApplyTagCollectionTx(ctx context.Context, tx pgx.Tx, comman
 
 func collectionResult(result links.CollectionMutationResult) (timeline.CollectionMutationResult, error) {
 	converted := timeline.CollectionMutationResult{
-		RecordLinks: make([]timeline.RecordLinkMutation, 0),
-		RecordTags:  make([]timeline.RecordTagMutation, 0),
+		RecordLinks:      make([]timeline.RecordLinkMutation, 0),
+		RecordTags:       make([]timeline.RecordTagMutation, 0),
+		ChangedTargetIDs: result.ChangedTargetIDs(),
 	}
 	for _, mutation := range result.Mutations() {
 		beforeValue, _ := mutation.BeforeValue().(map[string]any)

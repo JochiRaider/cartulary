@@ -58,24 +58,25 @@ func validateArtifactCollectionPayloadTx(ctx context.Context, tx pgx.Tx, linkSto
 		return validateHandoffRiskRefPayload(riskRefPayloadFromWorkbook(payload))
 	}
 	switch {
-	case policy.allowsRecordRefs():
-		command, err := artifactRecordRefValidation(incidentID, policy, payload)
+	case policy.allowsRecordRefs() || policy.allowsPartyRefs():
+		_, additions, err := artifactReferenceActions(policy, payload)
 		if err != nil {
 			return err
 		}
-		return linkStore.ValidateRecordRefCollectionTx(ctx, tx, command)
-	case policy.allowsPartyRefs():
-		command, err := artifactPartyRefValidation(incidentID, policy, payload)
+		linkType, err := vocabulary.ParseLinkType(policy.LinkType)
 		if err != nil {
 			return err
 		}
-		return linkStore.ValidatePartyRefCollectionTx(ctx, tx, command)
+		return linkStore.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{
+			IncidentID: incidentID, FieldKey: policy.FieldKey, LinkType: linkType,
+			ExpectedTargetType: policy.ExpectedTargetType, AddRecordIDs: additions,
+		})
 	case policy.allowsTags():
-		command, err := artifactTagValidation(policy, payload)
+		actions, err := artifactTagActions(policy, payload)
 		if err != nil {
 			return err
 		}
-		return linkStore.ValidateTagCollectionTx(ctx, tx, command)
+		return links.ValidateTagCollection(policy.FieldKey, actions)
 	default:
 		return collectionValidationError(fieldKey)
 	}
@@ -110,26 +111,30 @@ func (f *MutationFacade) applyCollectionTx(ctx context.Context, tx pgx.Tx, incid
 		return changed, nil, err
 	}
 	switch {
-	case policy.allowsRecordRefs():
-		command, err := artifactRecordRefCommand(incidentID, recordID, actorID, policy, payload, now)
+	case policy.allowsRecordRefs() || policy.allowsPartyRefs():
+		actions, _, err := artifactReferenceActions(policy, payload)
 		if err != nil {
 			return false, nil, err
 		}
-		result, err := f.linkStore.ApplyRecordRefCollectionTx(ctx, tx, command)
-		return len(result.Mutations()) > 0, result.Mutations(), err
-	case policy.allowsPartyRefs():
-		command, err := artifactPartyRefCommand(incidentID, recordID, actorID, policy, payload, now)
+		linkType, err := vocabulary.ParseLinkType(policy.LinkType)
 		if err != nil {
 			return false, nil, err
 		}
-		result, err := f.linkStore.ApplyPartyRefCollectionTx(ctx, tx, command)
+		result, err := f.linkStore.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+			IncidentID: incidentID, SourceRecordID: recordID, ActorUserID: actorID,
+			FieldKey: policy.FieldKey, LinkType: linkType, ExpectedTargetType: policy.ExpectedTargetType,
+			Actions: actions, Now: now,
+		})
 		return len(result.Mutations()) > 0, result.Mutations(), err
 	case policy.allowsTags():
-		command, err := artifactTagCommand(incidentID, recordID, actorID, policy, payload, now)
+		actions, err := artifactTagActions(policy, payload)
 		if err != nil {
 			return false, nil, err
 		}
-		result, err := f.linkStore.ApplyTagCollectionTx(ctx, tx, command)
+		result, err := f.linkStore.ApplyTagCollectionTx(ctx, tx, links.TagCollectionCommand{
+			IncidentID: incidentID, RecordID: recordID, ActorUserID: actorID,
+			FieldKey: policy.FieldKey, Actions: actions, Now: now,
+		})
 		return len(result.Mutations()) > 0, result.Mutations(), err
 	default:
 		return false, nil, collectionValidationError(fieldKey)
@@ -151,137 +156,65 @@ func (f *MutationFacade) appendCollectionMutationsTx(ctx context.Context, tx pgx
 	return sequence, nil
 }
 
-func artifactRecordRefValidation(incidentID uuid.UUID, policy collectionPolicy, payload collectionActionPayload) (links.RecordRefCollectionValidation, error) {
-	adds, removes, err := artifactRecordRefActions(policy, payload)
-	if err != nil {
-		return links.RecordRefCollectionValidation{}, err
+// artifactReferenceActions parses a record- or party-reference payload into
+// Links actions in request order (Core 01 REQ-01-069) and lists the records
+// the actions add.
+func artifactReferenceActions(policy collectionPolicy, payload collectionActionPayload) ([]links.ReferenceAction, []uuid.UUID, error) {
+	addOp, removeOp, parseItemRef := "add_record_ref", "remove_record_ref", links.ParseRecordRefItemRef
+	if policy.allowsPartyRefs() {
+		addOp, removeOp, parseItemRef = "add_party_ref", "remove_party_ref", links.ParsePartyRefItemRef
 	}
-	linkType, err := vocabulary.ParseLinkType(policy.LinkType)
-	if err != nil {
-		return links.RecordRefCollectionValidation{}, err
-	}
-	return links.RecordRefCollectionValidation{IncidentID: incidentID, FieldKey: policy.FieldKey, LinkType: linkType, ExpectedTargetType: policy.ExpectedTargetType, AddRecordIDs: adds, RemoveRecordIDs: removes}, nil
-}
-
-func artifactRecordRefCommand(incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, policy collectionPolicy, payload collectionActionPayload, now time.Time) (links.RecordRefCollectionCommand, error) {
-	adds, removes, err := artifactRecordRefActions(policy, payload)
-	if err != nil {
-		return links.RecordRefCollectionCommand{}, err
-	}
-	linkType, err := vocabulary.ParseLinkType(policy.LinkType)
-	if err != nil {
-		return links.RecordRefCollectionCommand{}, err
-	}
-	return links.RecordRefCollectionCommand{IncidentID: incidentID, SourceRecordID: recordID, ActorUserID: actorID, FieldKey: policy.FieldKey, LinkType: linkType, ExpectedTargetType: policy.ExpectedTargetType, AddRecordIDs: adds, RemoveRecordIDs: removes, Now: now}, nil
-}
-
-func artifactRecordRefActions(policy collectionPolicy, payload collectionActionPayload) ([]uuid.UUID, []uuid.UUID, error) {
-	adds := make([]uuid.UUID, 0)
-	removes := make([]uuid.UUID, 0)
+	actions := make([]links.ReferenceAction, 0, len(payload.Actions))
+	additions := make([]uuid.UUID, 0, len(payload.Actions))
 	for _, action := range payload.Actions {
 		if !policy.allowsOp(action.Op) {
 			return nil, nil, collectionValidationError(policy.FieldKey)
 		}
 		switch action.Op {
-		case "add_record_ref":
-			if action.LinkedRecordID == nil {
+		case addOp:
+			target := action.LinkedRecordID
+			if policy.allowsPartyRefs() {
+				target = action.PartyID
+			}
+			if target == nil {
 				return nil, nil, collectionValidationError(policy.FieldKey)
 			}
-			adds = append(adds, *action.LinkedRecordID)
-		case "remove_record_ref":
-			recordID, err := links.ParseRecordRefItemRef(action.ItemRef)
+			actions = append(actions, links.AddReference(*target))
+			additions = append(additions, *target)
+		case removeOp:
+			recordID, err := parseItemRef(action.ItemRef)
 			if err != nil {
 				return nil, nil, collectionValidationError(policy.FieldKey)
 			}
-			removes = append(removes, recordID)
+			actions = append(actions, links.RemoveReference(recordID))
 		default:
 			return nil, nil, collectionValidationError(policy.FieldKey)
 		}
 	}
-	return adds, removes, nil
+	return actions, additions, nil
 }
 
-func artifactPartyRefValidation(incidentID uuid.UUID, policy collectionPolicy, payload collectionActionPayload) (links.PartyRefCollectionValidation, error) {
-	adds, removes, err := artifactPartyRefActions(policy, payload)
-	if err != nil {
-		return links.PartyRefCollectionValidation{}, err
-	}
-	linkType, err := vocabulary.ParseLinkType(policy.LinkType)
-	if err != nil {
-		return links.PartyRefCollectionValidation{}, err
-	}
-	return links.PartyRefCollectionValidation{IncidentID: incidentID, FieldKey: policy.FieldKey, LinkType: linkType, ExpectedTargetType: policy.ExpectedTargetType, AddPartyIDs: adds, RemovePartyIDs: removes}, nil
-}
-
-func artifactPartyRefCommand(incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, policy collectionPolicy, payload collectionActionPayload, now time.Time) (links.PartyRefCollectionCommand, error) {
-	adds, removes, err := artifactPartyRefActions(policy, payload)
-	if err != nil {
-		return links.PartyRefCollectionCommand{}, err
-	}
-	linkType, err := vocabulary.ParseLinkType(policy.LinkType)
-	if err != nil {
-		return links.PartyRefCollectionCommand{}, err
-	}
-	return links.PartyRefCollectionCommand{IncidentID: incidentID, SourceRecordID: recordID, ActorUserID: actorID, FieldKey: policy.FieldKey, LinkType: linkType, ExpectedTargetType: policy.ExpectedTargetType, AddPartyIDs: adds, RemovePartyIDs: removes, Now: now}, nil
-}
-
-func artifactPartyRefActions(policy collectionPolicy, payload collectionActionPayload) ([]uuid.UUID, []uuid.UUID, error) {
-	adds := make([]uuid.UUID, 0)
-	removes := make([]uuid.UUID, 0)
+// artifactTagActions parses a tag payload into Links actions in request order.
+func artifactTagActions(policy collectionPolicy, payload collectionActionPayload) ([]links.TagAction, error) {
+	actions := make([]links.TagAction, 0, len(payload.Actions))
 	for _, action := range payload.Actions {
 		if !policy.allowsOp(action.Op) {
-			return nil, nil, collectionValidationError(policy.FieldKey)
-		}
-		switch action.Op {
-		case "add_party_ref":
-			if action.PartyID == nil {
-				return nil, nil, collectionValidationError(policy.FieldKey)
-			}
-			adds = append(adds, *action.PartyID)
-		case "remove_party_ref":
-			partyID, err := links.ParsePartyRefItemRef(action.ItemRef)
-			if err != nil {
-				return nil, nil, collectionValidationError(policy.FieldKey)
-			}
-			removes = append(removes, partyID)
-		default:
-			return nil, nil, collectionValidationError(policy.FieldKey)
-		}
-	}
-	return adds, removes, nil
-}
-
-func artifactTagValidation(policy collectionPolicy, payload collectionActionPayload) (links.TagCollectionValidation, error) {
-	adds, removes, err := artifactTagActions(policy, payload)
-	return links.TagCollectionValidation{FieldKey: policy.FieldKey, AddTags: adds, RemoveTags: removes}, err
-}
-
-func artifactTagCommand(incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, policy collectionPolicy, payload collectionActionPayload, now time.Time) (links.TagCollectionCommand, error) {
-	adds, removes, err := artifactTagActions(policy, payload)
-	return links.TagCollectionCommand{IncidentID: incidentID, RecordID: recordID, ActorUserID: actorID, FieldKey: policy.FieldKey, AddTags: adds, RemoveTags: removes, Now: now}, err
-}
-
-func artifactTagActions(policy collectionPolicy, payload collectionActionPayload) ([]links.TagCollectionAdd, []links.RecordTagRef, error) {
-	adds := make([]links.TagCollectionAdd, 0)
-	removes := make([]links.RecordTagRef, 0)
-	for _, action := range payload.Actions {
-		if !policy.allowsOp(action.Op) {
-			return nil, nil, collectionValidationError(policy.FieldKey)
+			return nil, collectionValidationError(policy.FieldKey)
 		}
 		switch action.Op {
 		case "add_tag":
-			adds = append(adds, links.TagCollectionAdd{RawText: action.RawText, NormalizedText: action.NormalizedText})
+			actions = append(actions, links.AddTag(links.TagText{RawText: action.RawText, NormalizedText: action.NormalizedText}))
 		case "remove_tag":
 			recordID, tagID, err := links.ParseRecordTagItemRef(action.ItemRef)
 			if err != nil {
-				return nil, nil, collectionValidationError(policy.FieldKey)
+				return nil, collectionValidationError(policy.FieldKey)
 			}
-			removes = append(removes, links.RecordTagRef{RecordID: recordID, RecordTagID: tagID})
+			actions = append(actions, links.RemoveTag(links.RecordTagRef{RecordID: recordID, RecordTagID: tagID}))
 		default:
-			return nil, nil, collectionValidationError(policy.FieldKey)
+			return nil, collectionValidationError(policy.FieldKey)
 		}
 	}
-	return adds, removes, nil
+	return actions, nil
 }
 
 func riskRefPayloadFromWorkbook(payload collectionActionPayload) riskRefActionPayload {
@@ -296,6 +229,8 @@ func riskRefPayloadFromWorkbook(payload collectionActionPayload) riskRefActionPa
 	return riskRefActionPayload{Actions: actions}
 }
 
-func collectionValidationError(fieldKey string) *links.CollectionValidationError {
-	return &links.CollectionValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
+// collectionValidationError reports a collection payload that Artifacts
+// itself refuses: an unknown field or an action it cannot parse.
+func collectionValidationError(fieldKey string) *ValidationError {
+	return &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
 }

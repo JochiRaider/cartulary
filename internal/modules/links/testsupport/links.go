@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"reflect"
 	"testing"
 	"time"
 
@@ -51,9 +50,13 @@ func RequireActiveLink(
 	if link.SourceID != sourceID || link.TargetID != targetID {
 		t.Fatalf("unexpected link endpoints: got %s -> %s want %s -> %s", link.SourceID, link.TargetID, sourceID, targetID)
 	}
-	if link.LinkType != linkType || link.Provenance != provenance || !reflect.DeepEqual(link.Confidence, confidence) {
+	if link.LinkType != linkType || link.Provenance != provenance || !sameConfidence(link.Confidence, confidence) {
 		t.Fatalf("unexpected link attributes: got %#v", link)
 	}
+}
+
+func sameConfidence(left, right *int) bool {
+	return left == nil && right == nil || left != nil && right != nil && *left == *right
 }
 
 func SeedRecordLink(

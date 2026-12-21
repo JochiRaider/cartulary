@@ -73,12 +73,12 @@ func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 	const field = "timeline.related_record_ids"
 	validate := func(target uuid.UUID) error {
 		return attempt(func(tx pgx.Tx) error {
-			return store.ValidateRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionValidation{IncidentID: incident.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{target}})
+			return store.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{IncidentID: incident.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{target}})
 		})
 	}
 	add := func(target uuid.UUID) error {
 		return attempt(func(tx pgx.Tx) error {
-			_, err := store.ApplyRecordRefCollectionTx(ctx, tx, links.RecordRefCollectionCommand{IncidentID: incident.ID, SourceRecordID: source, ActorUserID: actor.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{target}, Now: now})
+			_, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{IncidentID: incident.ID, SourceRecordID: source, ActorUserID: actor.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, Actions: []links.ReferenceAction{links.AddReference(target)}, Now: now})
 			return err
 		})
 	}
@@ -92,7 +92,7 @@ func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 	}
 	deletedValidation, deletedAddition := validate(deletedHost), add(deletedHost)
 	var collection *links.CollectionValidationError
-	if !errors.As(deletedValidation, &collection) || collection.Field != field || collection.ReasonCode != "invalid_value" {
+	if !errors.As(deletedValidation, &collection) || collection.Field != field {
 		t.Fatalf("soft-deleted collection target: %v", deletedValidation)
 	}
 	for _, endpoint := range []uuid.UUID{mergedHost, mergedIdentity, deletedHost} {

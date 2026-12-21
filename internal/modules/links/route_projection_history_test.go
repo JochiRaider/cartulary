@@ -37,7 +37,7 @@ import (
 
 const TimelineView = "cartulary.view.timeline.v2"
 
-func TestTypedLinksAndTags_Unit(t *testing.T) {
+func TestTypedLinksAndTagsPersistAsStructuredRows(t *testing.T) {
 	harness := storesupport.StartStore(t, "saved_view_query-u-8-01-links-tags")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "saved_view_query-u801@example.test", DisplayName: "Workbook query U801", DeploymentAdmin: true})
 	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-saved_view_query-u-8-01-incident", "IR-P8-U801", "Workbook query typed links and tags")

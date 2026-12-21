@@ -55,10 +55,6 @@ func NewMutationStore(rows ProjectionRows, merged MergedEntityFacts) (*Store, er
 	return &Store{projections: rows, merged: merged}, nil
 }
 
-var errRecordLinkNotFound = errors.New("links: record link not found")
-var errFieldReferenceNotFound = errors.New("links: field reference not found")
-var errTagNotFound = errors.New("links: tag not found")
-var errInvalidTag = errors.New("links: invalid tag")
 var errInvalidRecordLink = errors.New("links: invalid record link")
 
 // NewStore composes relationship storage without projection effects, for
@@ -73,7 +69,8 @@ func NewStore(merged MergedEntityFacts) (*Store, error) {
 }
 
 // HasActiveIncomingSupersedesLinkForUpdateTx reports whether an active
-// supersedes link points at the record, locking the newest such link.
+// supersedes link points at the record, locking it. The active supersedes
+// index admits at most one.
 func (s *Store) HasActiveIncomingSupersedesLinkForUpdateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID) (bool, error) {
 	var linkID uuid.UUID
 	if err := tx.QueryRow(ctx, `
@@ -83,8 +80,6 @@ SELECT record_link_id
    AND dst_record_id = $2
    AND link_type = 'supersedes'
    AND deleted_at IS NULL
- ORDER BY created_at DESC, record_link_id DESC
- LIMIT 1
  FOR UPDATE
 `, incidentID, recordID).Scan(&linkID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

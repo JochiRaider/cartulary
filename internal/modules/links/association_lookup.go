@@ -2,6 +2,7 @@ package links
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -10,6 +11,10 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
+
+// ErrAssociationNotFound reports that the incident has no active null-field
+// link with the ID.
+var ErrAssociationNotFound = errors.New("links: association not found")
 
 // AssociationLookup is a bounded keyset read of explicit-route (null-field)
 // links. The source owner decides which relationship semantics to expose.
@@ -54,32 +59,37 @@ FROM (
 WHERE ($6::timestamptz IS NULL OR (l.created_at,l.record_link_id)<($6,$7::uuid))
 ORDER BY l.created_at DESC,l.record_link_id DESC LIMIT $8`, q.IncidentID, q.RecordID, q.LinkType.String(), q.Outgoing, q.Incoming, q.BeforeTime, q.BeforeID, q.Limit)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list associations: %w", err)
 	}
-	defer rows.Close()
-	result := make([]AssociationLink, 0)
-	for rows.Next() {
+	result, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (AssociationLink, error) {
 		var link AssociationLink
-		if err := rows.Scan(&link.ID, &link.SourceID, &link.TargetID, &link.CounterpartID, &link.CreatedAt); err != nil {
-			return nil, err
-		}
-		result = append(result, link)
+		err := row.Scan(&link.ID, &link.SourceID, &link.TargetID, &link.CounterpartID, &link.CreatedAt)
+		return link, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list associations: %w", err)
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // LoadAssociationTx loads one active null-field link of the incident and its
-// type. It returns pgx.ErrNoRows when there is none.
+// type. It returns ErrAssociationNotFound when there is none.
 func (s *Store) LoadAssociationTx(ctx context.Context, tx pgx.Tx, incidentID, linkID uuid.UUID) (AssociationLink, vocabulary.LinkType, error) {
 	var link AssociationLink
 	var kind string
 	err := tx.QueryRow(ctx, `SELECT record_link_id,src_record_id,dst_record_id,created_at,link_type FROM record_links
 WHERE incident_id=$1 AND record_link_id=$2 AND field_key IS NULL AND deleted_at IS NULL`, incidentID, linkID).Scan(&link.ID, &link.SourceID, &link.TargetID, &link.CreatedAt, &kind)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AssociationLink{}, vocabulary.LinkTypeInvalid, ErrAssociationNotFound
+	}
 	if err != nil {
-		return AssociationLink{}, vocabulary.LinkTypeInvalid, err
+		return AssociationLink{}, vocabulary.LinkTypeInvalid, fmt.Errorf("load association: %w", err)
 	}
 	linkType, err := vocabulary.ParseLinkType(kind)
-	return link, linkType, err
+	if err != nil {
+		return AssociationLink{}, vocabulary.LinkTypeInvalid, fmt.Errorf("load association: %w", err)
+	}
+	return link, linkType, nil
 }
 
 // EnsureAssociationTx deliberately preserves an existing link's provenance.
@@ -91,8 +101,8 @@ AND dst_record_id=$3 AND link_type=$4 AND field_key IS NULL AND deleted_at IS NU
 	if err == nil {
 		return RecordLinkCommandResult{RecordLinkID: id, SrcRecordID: command.SrcRecordID, DstRecordID: command.DstRecordID, LinkType: command.LinkType}, nil
 	}
-	if err != pgx.ErrNoRows {
-		return RecordLinkCommandResult{}, err
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return RecordLinkCommandResult{}, fmt.Errorf("look up association: %w", err)
 	}
 	return s.UpsertLinkCommandTx(ctx, tx, command)
 }

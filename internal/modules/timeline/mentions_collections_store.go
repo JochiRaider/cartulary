@@ -211,39 +211,25 @@ func (s *store) applyAttachedEvidenceActionsTx(ctx context.Context, tx pgx.Tx, a
 	if !ok || !policy.AllowsLinksCollectionMutation() {
 		return nil, fmt.Errorf("missing collection policy: timeline.attached_evidence_ids")
 	}
-	command, err := timelineRecordRefCollectionCommand(incidentID, recordID, actorUserID, policy, payload, now)
+	command, additions, err := timelineRecordRefCollectionCommand(incidentID, recordID, actorUserID, policy, payload, now)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.linkStore.ValidateRecordRefCollectionTx(ctx, tx, RecordRefCollectionValidation{
-		IncidentID: command.IncidentID, FieldKey: command.FieldKey, LinkType: command.LinkType,
-		ExpectedTargetType: command.ExpectedTargetType, AddRecordIDs: command.AddRecordIDs,
-	}); err != nil {
+	// Links locks and admits every addition before it applies the actions in
+	// request order. The Evidence check then runs under those locks, and the
+	// transaction rolls back if it refuses.
+	result, err := s.linkStore.ApplyRecordRefCollectionTx(ctx, tx, command)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.evidenceStore.ValidateTimelineAttachmentsTx(ctx, tx, incidentID, command.AddRecordIDs); err != nil {
+	if err := s.evidenceStore.ValidateTimelineAttachmentsTx(ctx, tx, incidentID, additions); err != nil {
 		return nil, err
 	}
-	mutations := make([]attachedEvidenceMutation, 0, len(payload.Actions))
-	affectedRecordIDs := make([]uuid.UUID, 0, len(payload.Actions))
-	for _, action := range payload.Actions {
-		single, err := timelineRecordRefCollectionCommand(incidentID, recordID, actorUserID, policy, &CollectionActionPayload{Actions: []CollectionAction{action}}, now)
-		if err != nil {
-			return nil, err
-		}
-		result, err := s.linkStore.ApplyRecordRefCollectionTx(ctx, tx, single)
-		if err != nil {
-			return nil, err
-		}
-		if len(result.RecordLinks) > 0 {
-			affectedRecordIDs = append(affectedRecordIDs, single.AddRecordIDs...)
-			affectedRecordIDs = append(affectedRecordIDs, single.RemoveRecordIDs...)
-		}
-		for _, mutation := range result.RecordLinks {
-			mutations = append(mutations, attachedEvidenceMutation(mutation))
-		}
+	mutations := make([]attachedEvidenceMutation, 0, len(result.RecordLinks))
+	for _, mutation := range result.RecordLinks {
+		mutations = append(mutations, attachedEvidenceMutation(mutation))
 	}
-	if err := s.evidenceStore.RefreshTimelineAttachmentProjectionsTx(ctx, tx, affectedRecordIDs); err != nil {
+	if err := s.evidenceStore.RefreshTimelineAttachmentProjectionsTx(ctx, tx, result.ChangedTargetIDs); err != nil {
 		return nil, err
 	}
 
@@ -301,19 +287,17 @@ func (s *store) applyTimelineTagActionsTx(ctx context.Context, tx pgx.Tx, actorU
 	if !ok || !policy.AllowsLinksCollectionMutation() {
 		return nil, fmt.Errorf("missing collection policy: timeline.tags")
 	}
-	var mutations []recordTagMutation
-	for _, action := range payload.Actions {
-		command, err := timelineTagCollectionCommand(incidentID, recordID, actorUserID, policy, &CollectionActionPayload{Actions: []CollectionAction{action}}, now)
-		if err != nil {
-			return nil, err
-		}
-		result, err := s.linkStore.ApplyTagCollectionTx(ctx, tx, command)
-		if err != nil {
-			return nil, err
-		}
-		for _, mutation := range result.RecordTags {
-			mutations = append(mutations, recordTagMutation(mutation))
-		}
+	command, err := timelineTagCollectionCommand(incidentID, recordID, actorUserID, policy, payload, now)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.linkStore.ApplyTagCollectionTx(ctx, tx, command)
+	if err != nil {
+		return nil, err
+	}
+	mutations := make([]recordTagMutation, 0, len(result.RecordTags))
+	for _, mutation := range result.RecordTags {
+		mutations = append(mutations, recordTagMutation(mutation))
 	}
 	return mutations, nil
 }
@@ -337,27 +321,30 @@ func (s *store) insertRecordTagMutationEntriesTx(ctx context.Context, tx pgx.Tx,
 	return nil
 }
 
-func timelineRecordRefCollectionCommand(incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, policy CollectionPolicy, payload *CollectionActionPayload, now time.Time) (RecordRefCollectionCommand, error) {
-	adds := make([]uuid.UUID, 0)
-	removes := make([]uuid.UUID, 0)
+// timelineRecordRefCollectionCommand parses a record-reference payload into
+// one ordered command and lists the records it adds.
+func timelineRecordRefCollectionCommand(incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, policy CollectionPolicy, payload *CollectionActionPayload, now time.Time) (RecordRefCollectionCommand, []uuid.UUID, error) {
+	actions := make([]RecordRefAction, 0, len(payload.Actions))
+	additions := make([]uuid.UUID, 0, len(payload.Actions))
 	for _, action := range payload.Actions {
 		if !policy.AllowsOp(action.Op) {
-			return RecordRefCollectionCommand{}, fmt.Errorf("unsupported collection action: %s", action.Op)
+			return RecordRefCollectionCommand{}, nil, fmt.Errorf("unsupported collection action: %s", action.Op)
 		}
 		switch action.Op {
 		case "add_record_ref":
 			if action.LinkedRecordID == nil {
-				return RecordRefCollectionCommand{}, fmt.Errorf("missing linked record id")
+				return RecordRefCollectionCommand{}, nil, fmt.Errorf("missing linked record id")
 			}
-			adds = append(adds, *action.LinkedRecordID)
+			actions = append(actions, RecordRefAction{RecordID: *action.LinkedRecordID})
+			additions = append(additions, *action.LinkedRecordID)
 		case "remove_record_ref":
-			recordID, err := parseRecordRefItemRef(action.ItemRef)
+			itemRecordID, err := parseRecordRefItemRef(action.ItemRef)
 			if err != nil {
-				return RecordRefCollectionCommand{}, err
+				return RecordRefCollectionCommand{}, nil, err
 			}
-			removes = append(removes, recordID)
+			actions = append(actions, RecordRefAction{Remove: true, RecordID: itemRecordID})
 		default:
-			return RecordRefCollectionCommand{}, fmt.Errorf("unsupported collection action: %s", action.Op)
+			return RecordRefCollectionCommand{}, nil, fmt.Errorf("unsupported collection action: %s", action.Op)
 		}
 	}
 	return RecordRefCollectionCommand{
@@ -367,28 +354,27 @@ func timelineRecordRefCollectionCommand(incidentID uuid.UUID, recordID uuid.UUID
 		FieldKey:           policy.FieldKey,
 		LinkType:           policy.LinkType,
 		ExpectedTargetType: policy.ExpectedTargetType,
-		AddRecordIDs:       adds,
-		RemoveRecordIDs:    removes,
+		Actions:            actions,
 		Now:                now,
-	}, nil
+	}, additions, nil
 }
 
+// timelineTagCollectionCommand parses a tag payload into one ordered command.
 func timelineTagCollectionCommand(incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, policy CollectionPolicy, payload *CollectionActionPayload, now time.Time) (TagCollectionCommand, error) {
-	adds := make([]TagCollectionAdd, 0)
-	removes := make([]RecordTagRef, 0)
+	actions := make([]TagAction, 0, len(payload.Actions))
 	for _, action := range payload.Actions {
 		if !policy.AllowsOp(action.Op) {
 			return TagCollectionCommand{}, fmt.Errorf("unsupported collection action: %s", action.Op)
 		}
 		switch action.Op {
 		case "add_tag":
-			adds = append(adds, TagCollectionAdd{RawText: action.RawText, NormalizedText: action.NormalizedText})
+			actions = append(actions, TagAction{Tag: TagText{RawText: action.RawText, NormalizedText: action.NormalizedText}})
 		case "remove_tag":
 			itemRecordID, tagID, err := parseRecordTagItemRef(action.ItemRef)
 			if err != nil {
 				return TagCollectionCommand{}, err
 			}
-			removes = append(removes, RecordTagRef{RecordID: itemRecordID, RecordTagID: tagID})
+			actions = append(actions, TagAction{Remove: true, Ref: RecordTagRef{RecordID: itemRecordID, RecordTagID: tagID}})
 		default:
 			return TagCollectionCommand{}, fmt.Errorf("unsupported collection action: %s", action.Op)
 		}
@@ -398,8 +384,7 @@ func timelineTagCollectionCommand(incidentID uuid.UUID, recordID uuid.UUID, acto
 		RecordID:    recordID,
 		ActorUserID: actorID,
 		FieldKey:    policy.FieldKey,
-		AddTags:     adds,
-		RemoveTags:  removes,
+		Actions:     actions,
 		Now:         now,
 	}, nil
 }

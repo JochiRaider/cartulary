@@ -125,8 +125,8 @@ type RecordEnvelopeCapability interface {
 // LinkCapability groups only the fixed link operations consumed by
 // Task/Decision mutations.
 type LinkCapability interface {
-	ValidateRecordRefCollectionTx(context.Context, pgx.Tx, links.RecordRefCollectionValidation) error
-	ApplyRecordRefCollectionTx(context.Context, pgx.Tx, links.RecordRefCollectionCommand) (links.CollectionMutationResult, error)
+	ValidateReferenceCollectionTx(context.Context, pgx.Tx, links.ReferenceCollectionValidation) error
+	ApplyReferenceCollectionTx(context.Context, pgx.Tx, links.ReferenceCollectionCommand) (links.CollectionMutationResult, error)
 	SyncFieldReferenceTx(context.Context, pgx.Tx, links.SyncFieldReferenceCommand) (links.CollectionMutationResult, error)
 	InsertSupersedesCommandTx(context.Context, pgx.Tx, links.InsertSupersedesCommand) (links.RecordLinkCommandResult, error)
 }

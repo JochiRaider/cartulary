@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
 var (
@@ -206,7 +208,7 @@ func TestDecodedMutationValuesRetainEveryCanonicalField(t *testing.T) {
 		t.Fatalf("decode link restore plan: %v", err)
 	}
 	if link.RecordLinkID != testLinkID || link.OwnerUserID != testActorID || link.CreatedByUserID != testActorID ||
-		!link.DecidedAt.Equal(testCreatedAt) || !link.CreatedAt.Equal(testCreatedAt) || link.Provenance != "manual" ||
+		!link.DecidedAt.Equal(testCreatedAt) || !link.CreatedAt.Equal(testCreatedAt) || link.Provenance != vocabulary.LinkProvenanceManual ||
 		link.FieldKey != nil || link.Confidence != nil || link.DeletedAt != nil || link.DeletedByUserID != nil {
 		t.Fatalf("decoded link value lost canonical state: %#v", link)
 	}
@@ -222,50 +224,116 @@ func TestDecodedMutationValuesRetainEveryCanonicalField(t *testing.T) {
 	}
 }
 
-func TestBuildRecordMutationValuesEmitCanonicalFreshMaps(t *testing.T) {
-	link := BuildRecordLinkMutationValue(RecordLinkMutationInput{
-		RecordLinkID: testLinkID, IncidentID: testIncidentID, SrcRecordID: testSourceID,
-		DstRecordID: testDestID, LinkType: "references_record", Provenance: "manual",
-		OwnerUserID: testActorID, CreatedByUserID: testActorID, DecidedAt: testCreatedAt, CreatedAt: testCreatedAt,
-	})
-	first := link.Map()
-	first["record_link_id"] = "mutated"
-	second := link.Map()
-	if second["record_link_id"] != testLinkID.String() || len(second) != len(recordLinkMembers) {
-		t.Fatalf("link map was not canonical and fresh: %#v", second)
-	}
-	if _, err := DecodeRecordLinkMutationValue(second); err != nil {
-		t.Fatalf("decode built link value: %v", err)
+// Each typed row value has exactly one canonical map form: the fixed member
+// set of the history shape, built fresh on every call, and the decoder
+// reproduces it byte for byte.
+func TestRecordMutationValuesEmitCanonicalFreshMaps(t *testing.T) {
+	fieldKey, confidence := "fixture.links.field", 100
+	deletedAt, deletedBy := testCreatedAt.Add(time.Minute), testActorID
+	for name, test := range map[string]struct {
+		value RecordLinkMutationValue
+		want  map[string]any
+	}{
+		"active manual": {canonicalLink(), map[string]any{
+			"record_link_id": testLinkID.String(), "incident_id": testIncidentID.String(),
+			"src_record_id": testSourceID.String(), "dst_record_id": testDestID.String(),
+			"link_type": "references_record", "field_key": nil, "provenance": "manual", "confidence": nil,
+			"owner_user_id": testActorID.String(), "created_by_user_id": testActorID.String(),
+			"decided_at": "2026-07-09T20:00:00.000000123Z", "created_at": "2026-07-09T20:00:00.000000123Z",
+			"deleted_at": nil, "deleted_by_user_id": nil,
+		}},
+		"deleted auto match with field": {RecordLinkMutationValue{
+			RecordLinkID: testLinkID, IncidentID: testIncidentID, SrcRecordID: testSourceID, DstRecordID: testDestID,
+			LinkType: vocabulary.LinkTypeObservedOnHost, FieldKey: &fieldKey, Provenance: vocabulary.LinkProvenanceAutoMatch,
+			Confidence: &confidence, OwnerUserID: testActorID, CreatedByUserID: testActorID, DecidedAt: testCreatedAt,
+			CreatedAt: testCreatedAt, DeletedAt: &deletedAt, DeletedByUserID: &deletedBy,
+		}, map[string]any{
+			"record_link_id": testLinkID.String(), "incident_id": testIncidentID.String(),
+			"src_record_id": testSourceID.String(), "dst_record_id": testDestID.String(),
+			"link_type": "observed_on_host", "field_key": "fixture.links.field", "provenance": "auto_match", "confidence": 100,
+			"owner_user_id": testActorID.String(), "created_by_user_id": testActorID.String(),
+			"decided_at": "2026-07-09T20:00:00.000000123Z", "created_at": "2026-07-09T20:00:00.000000123Z",
+			"deleted_at": "2026-07-09T20:01:00.000000123Z", "deleted_by_user_id": testActorID.String(),
+		}},
+	} {
+		t.Run("link "+name, func(t *testing.T) {
+			first := test.value.Map()
+			if !maps.Equal(first, test.want) || len(first) != len(recordLinkMembers) {
+				t.Fatalf("link map = %#v, want %#v", first, test.want)
+			}
+			first["record_link_id"] = "mutated"
+			if second := test.value.Map(); !maps.Equal(second, test.want) {
+				t.Fatalf("link map was not fresh: %#v", second)
+			}
+			decoded, err := DecodeRecordLinkMutationValue(test.want)
+			if err != nil {
+				t.Fatalf("decode link value: %v", err)
+			}
+			if !maps.Equal(decoded.Map(), test.want) || !decoded.Equal(test.value) {
+				t.Fatalf("decoded link map = %#v, want %#v", decoded.Map(), test.want)
+			}
+		})
 	}
 
-	tag := BuildRecordTagMutationValue(RecordTagMutationInput{
+	deletedTag := canonicalTag()
+	deletedTag.UpdatedAt, deletedTag.DeletedAt, deletedTag.DeletedByUserID = deletedAt, &deletedAt, &deletedBy
+	for name, test := range map[string]struct {
+		value RecordTagMutationValue
+		want  map[string]any
+	}{
+		"active": {canonicalTag(), map[string]any{
+			"record_tag_id": testTagID.String(), "incident_id": testIncidentID.String(), "record_id": testSourceID.String(),
+			"tag_name": "Urgent", "normalized_tag_name": "urgent", "created_by_user_id": testActorID.String(),
+			"created_at": "2026-07-09T20:00:00.000000123Z", "updated_at": "2026-07-09T20:00:00.000000123Z",
+			"deleted_at": nil, "deleted_by_user_id": nil,
+		}},
+		"deleted": {deletedTag, map[string]any{
+			"record_tag_id": testTagID.String(), "incident_id": testIncidentID.String(), "record_id": testSourceID.String(),
+			"tag_name": "Urgent", "normalized_tag_name": "urgent", "created_by_user_id": testActorID.String(),
+			"created_at": "2026-07-09T20:00:00.000000123Z", "updated_at": "2026-07-09T20:01:00.000000123Z",
+			"deleted_at": "2026-07-09T20:01:00.000000123Z", "deleted_by_user_id": testActorID.String(),
+		}},
+	} {
+		t.Run("tag "+name, func(t *testing.T) {
+			first := test.value.Map()
+			if !maps.Equal(first, test.want) || len(first) != len(recordTagMembers) {
+				t.Fatalf("tag map = %#v, want %#v", first, test.want)
+			}
+			first["tag_name"] = "mutated"
+			if second := test.value.Map(); !maps.Equal(second, test.want) {
+				t.Fatalf("tag map was not fresh: %#v", second)
+			}
+			decoded, err := DecodeRecordTagMutationValue(test.want)
+			if err != nil {
+				t.Fatalf("decode tag value: %v", err)
+			}
+			if !maps.Equal(decoded.Map(), test.want) || !decoded.Equal(test.value) {
+				t.Fatalf("decoded tag map = %#v, want %#v", decoded.Map(), test.want)
+			}
+		})
+	}
+}
+
+func canonicalLink() RecordLinkMutationValue {
+	return RecordLinkMutationValue{
+		RecordLinkID: testLinkID, IncidentID: testIncidentID, SrcRecordID: testSourceID,
+		DstRecordID: testDestID, LinkType: vocabulary.LinkTypeReferencesRecord, Provenance: vocabulary.LinkProvenanceManual,
+		OwnerUserID: testActorID, CreatedByUserID: testActorID, DecidedAt: testCreatedAt, CreatedAt: testCreatedAt,
+	}
+}
+
+func canonicalTag() RecordTagMutationValue {
+	return RecordTagMutationValue{
 		RecordTagID: testTagID, IncidentID: testIncidentID, RecordID: testSourceID,
 		TagName: "Urgent", NormalizedTagName: "urgent", CreatedByUserID: testActorID,
 		CreatedAt: testCreatedAt, UpdatedAt: testCreatedAt,
-	})
-	firstTag := tag.Map()
-	firstTag["tag_name"] = "mutated"
-	secondTag := tag.Map()
-	if secondTag["tag_name"] != "Urgent" || len(secondTag) != len(recordTagMembers) {
-		t.Fatalf("tag map was not canonical and fresh: %#v", secondTag)
-	}
-	if _, err := DecodeRecordTagMutationValue(secondTag); err != nil {
-		t.Fatalf("decode built tag value: %v", err)
 	}
 }
 
 func canonicalLinkValue() map[string]any {
-	return BuildRecordLinkMutationValue(RecordLinkMutationInput{
-		RecordLinkID: testLinkID, IncidentID: testIncidentID, SrcRecordID: testSourceID,
-		DstRecordID: testDestID, LinkType: "references_record", Provenance: "manual",
-		OwnerUserID: testActorID, CreatedByUserID: testActorID, DecidedAt: testCreatedAt, CreatedAt: testCreatedAt,
-	}).Map()
+	return canonicalLink().Map()
 }
 
 func canonicalTagValue() map[string]any {
-	return BuildRecordTagMutationValue(RecordTagMutationInput{
-		RecordTagID: testTagID, IncidentID: testIncidentID, RecordID: testSourceID,
-		TagName: "Urgent", NormalizedTagName: "urgent", CreatedByUserID: testActorID,
-		CreatedAt: testCreatedAt, UpdatedAt: testCreatedAt,
-	}).Map()
+	return canonicalTag().Map()
 }

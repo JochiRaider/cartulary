@@ -3,16 +3,16 @@ package links
 import (
 	"context"
 	"errors"
-	"fmt"
-	"github.com/JochiRaider/cartulary/internal/modules/links/partyassignment"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/mutationvalue"
+	"github.com/JochiRaider/cartulary/internal/modules/links/internal/rowstore"
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/valuecodec"
+	"github.com/JochiRaider/cartulary/internal/modules/links/partyassignment"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
@@ -20,11 +20,19 @@ import (
 // field-reference write.
 type CollectionMutationResult struct {
 	mutations []Mutation
+	targets   []uuid.UUID
 }
 
 // Mutations returns a copy of the history entries in write order.
 func (result CollectionMutationResult) Mutations() []Mutation {
-	return mutationvalue.Copy(result.mutations)
+	return slices.Clone(result.mutations)
+}
+
+// ChangedTargetIDs returns the distinct records whose reference a reference
+// collection command created or deleted, in the order first written. A tag
+// command changes no reference and returns none.
+func (result CollectionMutationResult) ChangedTargetIDs() []uuid.UUID {
+	return slices.Clone(result.targets)
 }
 
 // SyncFieldReferenceTx makes a scalar reference field hold exactly TargetID:
@@ -51,373 +59,265 @@ func (s *Store) SyncFieldReferenceTx(ctx context.Context, tx pgx.Tx, command Syn
 		}
 	}
 
-	before, err := listActiveFieldReferenceStatesTx(ctx, tx, command.IncidentID, command.SrcRecordID, command.FieldKey, command.LinkType)
+	before, err := rowstore.ListActiveFieldReferencesTx(ctx, tx, command.IncidentID, command.SrcRecordID, command.FieldKey, command.LinkType)
 	if err != nil {
 		return CollectionMutationResult{}, err
 	}
 	result := newCollectionMutationResult()
+	var changed []uuid.UUID
 	retainedTarget := false
-	for _, state := range before {
-		if command.TargetID != nil && state.dstRecordID == *command.TargetID {
+	for _, binding := range before {
+		if command.TargetID != nil && binding.DstRecordID == *command.TargetID {
 			retainedTarget = true
 			continue
 		}
-		after, err := tombstoneRecordLinkStateTx(ctx, tx, state.recordLinkID, command.ActorUserID, command.Now.UTC())
+		after, err := rowstore.TombstoneLinkTx(ctx, tx, binding.RecordLinkID, command.ActorUserID, command.Now.UTC())
 		if err != nil {
 			return CollectionMutationResult{}, err
 		}
-		mutation, err := newRecordLinkMutation("delete", &state, &after)
+		mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationDelete, &binding, &after)
 		if err != nil {
 			return CollectionMutationResult{}, err
 		}
 		result.mutations = append(result.mutations, mutation)
+		changed = append(changed, linkEndpoints(binding)...)
 	}
 	if command.TargetID == nil || retainedTarget {
-		return result, s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, result.mutations)
+		return result, s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, changed)
 	}
-	created, inserted, err := s.upsertFieldReferenceStateTx(ctx, tx, command.IncidentID, command.SrcRecordID, *command.TargetID, command.FieldKey, command.LinkType, command.ActorUserID, command.Now.UTC())
+	created, inserted, err := rowstore.InsertFieldReferenceTx(ctx, tx, newFieldReference(command.IncidentID, command.SrcRecordID, *command.TargetID, command.FieldKey, command.LinkType, command.ActorUserID, command.Now.UTC()))
 	if err != nil {
 		return CollectionMutationResult{}, err
 	}
 	if inserted {
-		mutation, err := newRecordLinkMutation("create", nil, &created)
+		mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationCreate, nil, &created)
 		if err != nil {
 			return CollectionMutationResult{}, err
 		}
 		result.mutations = append(result.mutations, mutation)
+		changed = append(changed, linkEndpoints(created)...)
 	}
-	return result, s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, result.mutations)
+	return result, s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, changed)
 }
 
-// ApplyRecordRefCollectionTx validates the command, then adds and removes the
-// record references and publishes their projection effects.
-func (s *Store) ApplyRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, command RecordRefCollectionCommand) (CollectionMutationResult, error) {
-	if err := s.ValidateRecordRefCollectionTx(ctx, tx, RecordRefCollectionValidation{
-		IncidentID:         command.IncidentID,
-		FieldKey:           command.FieldKey,
-		LinkType:           command.LinkType,
-		ExpectedTargetType: command.ExpectedTargetType,
-		AddRecordIDs:       command.AddRecordIDs,
-		RemoveRecordIDs:    command.RemoveRecordIDs,
-	}); err != nil {
+// ApplyReferenceCollectionTx applies the command's actions atomically and in
+// request order (Core 01 REQ-01-069), then publishes their projection effects.
+// It first locks the source and every added record in one statement and
+// admits them once; the actions then write without further admission.
+func (s *Store) ApplyReferenceCollectionTx(ctx context.Context, tx pgx.Tx, command ReferenceCollectionCommand) (CollectionMutationResult, error) {
+	if err := validateLinkCollectionPolicy(command.FieldKey, command.LinkType); err != nil {
 		return CollectionMutationResult{}, err
 	}
-	return s.applyReferenceCollectionTx(ctx, tx, referenceCollectionCommand{
-		incidentID:         command.IncidentID,
-		sourceRecordID:     command.SourceRecordID,
-		actorUserID:        command.ActorUserID,
-		fieldKey:           command.FieldKey,
-		linkType:           command.LinkType,
-		expectedTargetType: command.ExpectedTargetType,
-		addRecordIDs:       command.AddRecordIDs,
-		removeRecordIDs:    command.RemoveRecordIDs,
-		now:                command.Now,
-	})
-}
-
-// ApplyPartyRefCollectionTx validates the command, then adds and removes the
-// party references and publishes their projection effects.
-func (s *Store) ApplyPartyRefCollectionTx(ctx context.Context, tx pgx.Tx, command PartyRefCollectionCommand) (CollectionMutationResult, error) {
-	if err := s.ValidatePartyRefCollectionTx(ctx, tx, PartyRefCollectionValidation{
-		IncidentID:         command.IncidentID,
-		FieldKey:           command.FieldKey,
-		LinkType:           command.LinkType,
-		ExpectedTargetType: command.ExpectedTargetType,
-		AddPartyIDs:        command.AddPartyIDs,
-		RemovePartyIDs:     command.RemovePartyIDs,
-	}); err != nil {
+	if command.IncidentID == uuid.Nil || command.SourceRecordID == uuid.Nil || command.ActorUserID == uuid.Nil || command.Now.IsZero() {
+		return CollectionMutationResult{}, collectionValidationError(command.FieldKey)
+	}
+	if err := s.admitReferenceCollectionTx(ctx, tx, command); err != nil {
 		return CollectionMutationResult{}, err
 	}
-	return s.applyReferenceCollectionTx(ctx, tx, referenceCollectionCommand{
-		incidentID:         command.IncidentID,
-		sourceRecordID:     command.SourceRecordID,
-		actorUserID:        command.ActorUserID,
-		fieldKey:           command.FieldKey,
-		linkType:           command.LinkType,
-		expectedTargetType: command.ExpectedTargetType,
-		addRecordIDs:       command.AddPartyIDs,
-		removeRecordIDs:    command.RemovePartyIDs,
-		now:                command.Now,
-	})
-}
-
-type referenceCollectionCommand struct {
-	incidentID         uuid.UUID
-	sourceRecordID     uuid.UUID
-	actorUserID        uuid.UUID
-	fieldKey           string
-	linkType           vocabulary.LinkType
-	expectedTargetType string
-	addRecordIDs       []uuid.UUID
-	removeRecordIDs    []uuid.UUID
-	now                time.Time
-}
-
-func (s *Store) applyReferenceCollectionTx(ctx context.Context, tx pgx.Tx, command referenceCollectionCommand) (CollectionMutationResult, error) {
-	if command.incidentID == uuid.Nil || command.sourceRecordID == uuid.Nil || command.actorUserID == uuid.Nil || command.now.IsZero() {
-		return CollectionMutationResult{}, collectionValidationError(command.fieldKey)
-	}
-	if family, _, assignment := partyassignment.Field(command.fieldKey); assignment {
-		if command.linkType != vocabulary.LinkTypeReferencesRecord || command.expectedTargetType != "party" {
-			return CollectionMutationResult{}, collectionValidationError(command.fieldKey)
-		}
-		if err := s.validateCollectionTargetRecordsTx(ctx, tx, command.incidentID, []uuid.UUID{command.sourceRecordID}, family, command.fieldKey); err != nil {
-			return CollectionMutationResult{}, err
-		}
-	}
+	now := command.Now.UTC()
 	result := newCollectionMutationResult()
-	for _, recordID := range command.addRecordIDs {
-		state, inserted, err := s.upsertFieldReferenceStateTx(ctx, tx, command.incidentID, command.sourceRecordID, recordID, command.fieldKey, command.linkType, command.actorUserID, command.now.UTC())
+	for _, action := range command.Actions {
+		mutation, changed, err := applyReferenceActionTx(ctx, tx, command, action, now)
 		if err != nil {
 			return CollectionMutationResult{}, err
 		}
-		if inserted {
-			mutation, err := newRecordLinkMutation("create", nil, &state)
-			if err != nil {
-				return CollectionMutationResult{}, err
-			}
+		if changed {
 			result.mutations = append(result.mutations, mutation)
+			if !slices.Contains(result.targets, action.recordID) {
+				result.targets = append(result.targets, action.recordID)
+			}
 		}
 	}
-	for _, recordID := range command.removeRecordIDs {
-		before, err := getActiveFieldReferenceStateTx(ctx, tx, command.incidentID, command.sourceRecordID, recordID, command.fieldKey, command.linkType)
-		if errors.Is(err, errFieldReferenceNotFound) {
-			return CollectionMutationResult{}, collectionValidationError(command.fieldKey)
-		}
-		if err != nil {
-			return CollectionMutationResult{}, err
-		}
-		after, err := tombstoneFieldReferenceStateTx(ctx, tx, before.recordLinkID, command.expectedTargetType, command.actorUserID, command.now.UTC())
-		if errors.Is(err, errFieldReferenceNotFound) {
-			return CollectionMutationResult{}, collectionValidationError(command.fieldKey)
-		}
-		if err != nil {
-			return CollectionMutationResult{}, err
-		}
-		mutation, err := newRecordLinkMutation("delete", &before, &after)
-		if err != nil {
-			return CollectionMutationResult{}, err
-		}
-		result.mutations = append(result.mutations, mutation)
+	// Every link the actions wrote joins the source to a changed target.
+	var changed []uuid.UUID
+	if len(result.targets) > 0 {
+		changed = append([]uuid.UUID{command.SourceRecordID}, result.targets...)
 	}
-	return result, s.publishProjectionEffectsTx(ctx, tx, command.incidentID, result.mutations)
+	return result, s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, changed)
 }
 
-// ApplyTagCollectionTx validates the command, then adds and removes the
-// record's tags.
+// admitReferenceCollectionTx locks the source and the added records in one
+// statement, in canonical UUID order, and admits them: every added record as
+// a collection target, the source of an assignment field as a record of the
+// field's family, and the source of any addition as a fresh link endpoint.
+// A command that only removes references locks no records unless it targets
+// an assignment field.
+func (s *Store) admitReferenceCollectionTx(ctx context.Context, tx pgx.Tx, command ReferenceCollectionCommand) error {
+	family, _, assignment := partyassignment.Field(command.FieldKey)
+	if assignment && (command.LinkType != vocabulary.LinkTypeReferencesRecord || command.ExpectedTargetType != "party") {
+		return collectionValidationError(command.FieldKey)
+	}
+	additions := referenceAdditions(command.Actions)
+	if len(additions) == 0 && !assignment {
+		return nil
+	}
+	envelopes, merged, err := s.lockCollectionRecordsTx(ctx, tx, command.IncidentID, append([]uuid.UUID{command.SourceRecordID}, additions...))
+	if err != nil {
+		return err
+	}
+	if err := admitCollectionTargets(envelopes, merged, command.IncidentID, additions, command.ExpectedTargetType, command.FieldKey); err != nil {
+		return err
+	}
+	if assignment {
+		if err := admitCollectionTargets(envelopes, merged, command.IncidentID, []uuid.UUID{command.SourceRecordID}, family, command.FieldKey); err != nil {
+			return err
+		}
+	}
+	if len(additions) == 0 {
+		return nil
+	}
+	for _, recordID := range additions {
+		if err := validateRecordLinkCommand(command.LinkType, vocabulary.LinkProvenanceManual, nil, command.SourceRecordID, recordID); err != nil {
+			return err
+		}
+	}
+	if !activeIncidentEnvelope(envelopes[command.SourceRecordID], command.IncidentID) || merged[command.SourceRecordID] {
+		return &EndpointUnavailableError{Role: EndpointSource, RecordID: command.SourceRecordID}
+	}
+	return nil
+}
+
+// referenceAdditions returns the distinct records the actions add, in the
+// order they first appear.
+func referenceAdditions(actions []ReferenceAction) []uuid.UUID {
+	seen := make(map[uuid.UUID]bool, len(actions))
+	additions := make([]uuid.UUID, 0, len(actions))
+	for _, action := range actions {
+		if !action.remove && !seen[action.recordID] {
+			seen[action.recordID] = true
+			additions = append(additions, action.recordID)
+		}
+	}
+	return additions
+}
+
+// applyReferenceActionTx applies one admitted action to the collection as the
+// earlier actions left it. It reports whether the action changed it.
+func applyReferenceActionTx(ctx context.Context, tx pgx.Tx, command ReferenceCollectionCommand, action ReferenceAction, now time.Time) (Mutation, bool, error) {
+	if !action.remove {
+		created, inserted, err := rowstore.InsertFieldReferenceTx(ctx, tx, newFieldReference(command.IncidentID, command.SourceRecordID, action.recordID, command.FieldKey, command.LinkType, command.ActorUserID, now))
+		if err != nil || !inserted {
+			return Mutation{}, false, err
+		}
+		mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationCreate, nil, &created)
+		return mutation, err == nil, err
+	}
+	before, err := rowstore.GetActiveLinkTx(ctx, tx, rowstore.LinkKey{
+		IncidentID:  command.IncidentID,
+		SrcRecordID: command.SourceRecordID,
+		DstRecordID: action.recordID,
+		LinkType:    command.LinkType,
+		FieldKey:    &command.FieldKey,
+	})
+	if errors.Is(err, rowstore.ErrNotFound) {
+		return Mutation{}, false, collectionValidationError(command.FieldKey)
+	}
+	if err != nil {
+		return Mutation{}, false, err
+	}
+	after, err := rowstore.TombstoneFieldReferenceTx(ctx, tx, before.RecordLinkID, command.ExpectedTargetType, command.ActorUserID, now)
+	if errors.Is(err, rowstore.ErrNotFound) {
+		return Mutation{}, false, collectionValidationError(command.FieldKey)
+	}
+	if err != nil {
+		return Mutation{}, false, err
+	}
+	mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationDelete, &before, &after)
+	return mutation, err == nil, err
+}
+
+// newFieldReference returns a fresh manual binding of a reference field,
+// owned and created by the actor.
+func newFieldReference(incidentID, srcRecordID, dstRecordID uuid.UUID, fieldKey string, linkType vocabulary.LinkType, actorUserID uuid.UUID, now time.Time) valuecodec.RecordLinkMutationValue {
+	return valuecodec.RecordLinkMutationValue{
+		IncidentID:      incidentID,
+		SrcRecordID:     srcRecordID,
+		DstRecordID:     dstRecordID,
+		LinkType:        linkType,
+		FieldKey:        &fieldKey,
+		Provenance:      vocabulary.LinkProvenanceManual,
+		OwnerUserID:     actorUserID,
+		CreatedByUserID: actorUserID,
+		DecidedAt:       now,
+		CreatedAt:       now,
+	}
+}
+
+// ApplyTagCollectionTx applies the command's actions to the record's tags
+// atomically and in request order (Core 01 REQ-01-069).
 func (s *Store) ApplyTagCollectionTx(ctx context.Context, tx pgx.Tx, command TagCollectionCommand) (CollectionMutationResult, error) {
-	if err := s.ValidateTagCollectionTx(ctx, tx, TagCollectionValidation{
-		FieldKey:   command.FieldKey,
-		AddTags:    command.AddTags,
-		RemoveTags: command.RemoveTags,
-	}); err != nil {
+	if err := ValidateTagCollection(command.FieldKey, command.Actions); err != nil {
 		return CollectionMutationResult{}, err
 	}
 	if command.IncidentID == uuid.Nil || command.RecordID == uuid.Nil || command.ActorUserID == uuid.Nil || command.Now.IsZero() {
 		return CollectionMutationResult{}, collectionValidationError(command.FieldKey)
 	}
+	now := command.Now.UTC()
 	result := newCollectionMutationResult()
-	for _, tag := range command.AddTags {
-		state, inserted, err := upsertRecordTagStateTx(ctx, tx, command.IncidentID, command.RecordID, tag.RawText, tag.NormalizedText, command.ActorUserID, command.Now.UTC())
-		if errors.Is(err, errInvalidTag) {
-			return CollectionMutationResult{}, collectionValidationError(command.FieldKey)
-		}
+	for _, action := range command.Actions {
+		mutation, changed, err := applyTagActionTx(ctx, tx, command, action, now)
 		if err != nil {
 			return CollectionMutationResult{}, err
 		}
-		if inserted {
-			mutation, err := newRecordTagCreateMutation(state)
-			if err != nil {
-				return CollectionMutationResult{}, err
-			}
+		if changed {
 			result.mutations = append(result.mutations, mutation)
 		}
 	}
-	for _, tag := range command.RemoveTags {
-		if tag.RecordID != command.RecordID {
-			return CollectionMutationResult{}, collectionValidationError(command.FieldKey)
-		}
-		before, err := getActiveRecordTagStateTx(ctx, tx, command.IncidentID, command.RecordID, tag.RecordTagID)
-		if errors.Is(err, errTagNotFound) {
-			return CollectionMutationResult{}, collectionValidationError(command.FieldKey)
-		}
-		if err != nil {
-			return CollectionMutationResult{}, err
-		}
-		after, err := tombstoneRecordTagStateTx(ctx, tx, tag.RecordTagID, command.ActorUserID, command.Now.UTC())
-		if errors.Is(err, errTagNotFound) {
-			return CollectionMutationResult{}, collectionValidationError(command.FieldKey)
-		}
-		if err != nil {
-			return CollectionMutationResult{}, err
-		}
-		mutation, err := newRecordTagDeleteMutation(before, after)
-		if err != nil {
-			return CollectionMutationResult{}, err
-		}
-		result.mutations = append(result.mutations, mutation)
-	}
 	return result, nil
+}
+
+// applyTagActionTx applies one action to the tags as the earlier actions left
+// them. It reports whether the action changed them.
+func applyTagActionTx(ctx context.Context, tx pgx.Tx, command TagCollectionCommand, action TagAction, now time.Time) (Mutation, bool, error) {
+	if !action.remove {
+		created, inserted, err := rowstore.InsertTagTx(ctx, tx, valuecodec.RecordTagMutationValue{
+			IncidentID:        command.IncidentID,
+			RecordID:          command.RecordID,
+			TagName:           action.add.RawText,
+			NormalizedTagName: action.add.NormalizedText,
+			CreatedByUserID:   command.ActorUserID,
+			CreatedAt:         now,
+			UpdatedAt:         now,
+		})
+		if err != nil || !inserted {
+			return Mutation{}, false, err
+		}
+		mutation, err := newRecordTagCreateMutation(created)
+		return mutation, err == nil, err
+	}
+	if action.ref.RecordID != command.RecordID {
+		return Mutation{}, false, collectionValidationError(command.FieldKey)
+	}
+	before, err := rowstore.GetActiveTagTx(ctx, tx, command.IncidentID, command.RecordID, action.ref.RecordTagID)
+	if errors.Is(err, rowstore.ErrNotFound) {
+		return Mutation{}, false, collectionValidationError(command.FieldKey)
+	}
+	if err != nil {
+		return Mutation{}, false, err
+	}
+	after, err := rowstore.TombstoneTagTx(ctx, tx, action.ref.RecordTagID, command.ActorUserID, now)
+	if errors.Is(err, rowstore.ErrNotFound) {
+		return Mutation{}, false, collectionValidationError(command.FieldKey)
+	}
+	if err != nil {
+		return Mutation{}, false, err
+	}
+	mutation, err := newRecordTagDeleteMutation(before, after)
+	return mutation, err == nil, err
 }
 
 func newCollectionMutationResult() CollectionMutationResult {
 	return CollectionMutationResult{mutations: make([]Mutation, 0)}
 }
 
-type recordTagState struct {
-	recordTagID       uuid.UUID
-	incidentID        uuid.UUID
-	recordID          uuid.UUID
-	tagName           string
-	normalizedTagName string
-	createdByUserID   uuid.UUID
-	createdAt         time.Time
-	updatedAt         time.Time
-	deletedAt         *time.Time
-	deletedByUserID   *uuid.UUID
-}
-
-func upsertRecordTagStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID, tagName string, normalizedTagName string, actorUserID uuid.UUID, now time.Time) (recordTagState, bool, error) {
-	if tagName == "" || normalizedTagName == "" {
-		return recordTagState{}, false, errInvalidTag
-	}
-	row := tx.QueryRow(ctx, `
-INSERT INTO record_tags (
-    incident_id, record_id, tag_name, normalized_tag_name,
-    created_by_user_id, created_at, updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $6)
-ON CONFLICT (incident_id, record_id, normalized_tag_name)
-WHERE deleted_at IS NULL
-DO NOTHING
-RETURNING
-    record_tag_id, incident_id, record_id, tag_name, normalized_tag_name,
-    created_by_user_id, created_at, updated_at, deleted_at,
-    deleted_by_user_id
-`, incidentID, recordID, tagName, normalizedTagName, actorUserID, now.UTC())
-	state, err := scanRecordTagState(row)
-	if err == nil {
-		return state, true, nil
-	}
-	if errors.Is(err, pgx.ErrNoRows) {
-		return recordTagState{}, false, nil
-	}
-	return recordTagState{}, false, fmt.Errorf("upsert record tag state: %w", err)
-}
-
-func getActiveRecordTagStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID, recordTagID uuid.UUID) (recordTagState, error) {
-	row := tx.QueryRow(ctx, `
-SELECT
-    record_tag_id, incident_id, record_id, tag_name, normalized_tag_name,
-    created_by_user_id, created_at, updated_at, deleted_at,
-    deleted_by_user_id
-  FROM record_tags
- WHERE incident_id = $1
-   AND record_id = $2
-   AND record_tag_id = $3
-   AND deleted_at IS NULL
- FOR UPDATE
-`, incidentID, recordID, recordTagID)
-	state, err := scanRecordTagState(row)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return recordTagState{}, errTagNotFound
-	}
-	if err != nil {
-		return recordTagState{}, fmt.Errorf("get active record tag state: %w", err)
-	}
-	return state, nil
-}
-
-func tombstoneRecordTagStateTx(ctx context.Context, tx pgx.Tx, recordTagID uuid.UUID, actorUserID uuid.UUID, now time.Time) (recordTagState, error) {
-	row := tx.QueryRow(ctx, `
-UPDATE record_tags
-   SET deleted_at = $3,
-       deleted_by_user_id = $2,
-       updated_at = $3
- WHERE record_tag_id = $1
-   AND deleted_at IS NULL
-RETURNING
-    record_tag_id, incident_id, record_id, tag_name, normalized_tag_name,
-    created_by_user_id, created_at, updated_at, deleted_at,
-    deleted_by_user_id
-`, recordTagID, actorUserID, now.UTC())
-	state, err := scanRecordTagState(row)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return recordTagState{}, errTagNotFound
-	}
-	if err != nil {
-		return recordTagState{}, fmt.Errorf("tombstone record tag state: %w", err)
-	}
-	return state, nil
-}
-
-func scanRecordTagState(row pgx.Row) (recordTagState, error) {
-	var (
-		state           recordTagState
-		deletedAt       pgtype.Timestamptz
-		deletedByUserID pgtype.UUID
-	)
-	if err := row.Scan(
-		&state.recordTagID,
-		&state.incidentID,
-		&state.recordID,
-		&state.tagName,
-		&state.normalizedTagName,
-		&state.createdByUserID,
-		&state.createdAt,
-		&state.updatedAt,
-		&deletedAt,
-		&deletedByUserID,
-	); err != nil {
-		return recordTagState{}, err
-	}
-	state.createdAt = state.createdAt.UTC()
-	state.updatedAt = state.updatedAt.UTC()
-	if deletedAt.Valid {
-		value := deletedAt.Time.UTC()
-		state.deletedAt = &value
-	}
-	if deletedByUserID.Valid {
-		value := uuid.UUID(deletedByUserID.Bytes)
-		state.deletedByUserID = &value
-	}
-	return state, nil
-}
-
-func (s recordTagState) mutationValue() valuecodec.RecordTagMutationValue {
-	return valuecodec.BuildRecordTagMutationValue(valuecodec.RecordTagMutationInput{
-		RecordTagID:       s.recordTagID,
-		IncidentID:        s.incidentID,
-		RecordID:          s.recordID,
-		TagName:           s.tagName,
-		NormalizedTagName: s.normalizedTagName,
-		CreatedByUserID:   s.createdByUserID,
-		CreatedAt:         s.createdAt,
-		UpdatedAt:         s.updatedAt,
-		DeletedAt:         copyTimePointer(s.deletedAt),
-		DeletedByUserID:   copyUUIDPointer(s.deletedByUserID),
-	})
-}
-
 // newRecordTagCreateMutation addresses the created tag's record (Core 02
 // REQ-02-268).
-func newRecordTagCreateMutation(after recordTagState) (Mutation, error) {
-	return mutationvalue.New(
-		mutationvalue.TargetRecordTag,
-		valuecodec.RecordTagTargetID(after.recordID, after.recordTagID),
-		mutationvalue.OperationCreate,
-		nil,
-		after.mutationValue().Map(),
-	)
+func newRecordTagCreateMutation(after valuecodec.RecordTagMutationValue) (Mutation, error) {
+	return mutationvalue.NewRecordTag(valuecodec.OperationCreate, valuecodec.RecordTagTargetID(after.RecordID, after.RecordTagID), nil, &after)
 }
 
 // newRecordTagDeleteMutation addresses the tag's record before deletion (Core
 // 02 REQ-02-268).
-func newRecordTagDeleteMutation(before recordTagState, after recordTagState) (Mutation, error) {
-	return mutationvalue.New(
-		mutationvalue.TargetRecordTag,
-		valuecodec.RecordTagTargetID(before.recordID, before.recordTagID),
-		mutationvalue.OperationDelete,
-		before.mutationValue().Map(),
-		after.mutationValue().Map(),
-	)
+func newRecordTagDeleteMutation(before, after valuecodec.RecordTagMutationValue) (Mutation, error) {
+	return mutationvalue.NewRecordTag(valuecodec.OperationDelete, valuecodec.RecordTagTargetID(before.RecordID, before.RecordTagID), &before, &after)
 }

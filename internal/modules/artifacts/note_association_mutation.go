@@ -70,7 +70,7 @@ func (o *NoteAssociations) Apply(ctx context.Context, command NoteAssociationCom
 		action := &actions[i]
 		if action.Op == "remove" {
 			fact, kind, err := o.links.LoadAssociationTx(ctx, tx, command.IncidentID, action.LinkID)
-			if errors.Is(err, pgx.ErrNoRows) {
+			if errors.Is(err, links.ErrAssociationNotFound) {
 				return MutationResult{}, invalidAssociationAction()
 			}
 			if err != nil {
@@ -141,7 +141,7 @@ func (o *NoteAssociations) Apply(ctx context.Context, command NoteAssociationCom
 			result, err = o.links.EnsureAssociationTx(ctx, tx, links.UpsertLinkCommand{IncidentID: note.IncidentID, SrcRecordID: src, DstRecordID: dst, LinkType: linkType, Provenance: vocabulary.LinkProvenanceManual, OwnerUserID: command.ActorUserID, Now: command.Now})
 		} else {
 			fact, kind, loadErr := o.links.LoadAssociationTx(ctx, tx, note.IncidentID, action.LinkID)
-			if errors.Is(loadErr, pgx.ErrNoRows) {
+			if errors.Is(loadErr, links.ErrAssociationNotFound) {
 				return MutationResult{}, invalidAssociationAction()
 			}
 			if loadErr != nil {

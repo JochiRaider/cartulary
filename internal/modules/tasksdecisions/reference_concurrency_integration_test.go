@@ -29,6 +29,9 @@ func TestTaskDirectReferenceConcurrency_Integration(t *testing.T) {
 	options := []func(*http.Request){httptestx.WithCookies(login.Session, login.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value)}
 	const view = "cartulary.view.task_requests.v1"
 	createURL := h.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/views/" + view + "/rows"
+	t.Run("ordered collection actions", func(t *testing.T) {
+		exerciseTaskCollectionActionOrder(t, h, incidentID, createURL, options)
+	})
 	for _, mode := range []string{"create", "patch"} {
 		t.Run("overlapping Decision references/"+mode, func(t *testing.T) {
 			exerciseTaskDecisionWriterOverlap(t, h, incidentID, actor, createURL, mode, options)

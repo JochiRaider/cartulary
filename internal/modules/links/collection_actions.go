@@ -3,87 +3,96 @@ package links
 import (
 	"context"
 	"fmt"
-	"github.com/JochiRaider/cartulary/internal/modules/links/partyassignment"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/links/partyassignment"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
+	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 )
 
-// RecordRefCollectionValidation is the input of ValidateRecordRefCollectionTx.
-type RecordRefCollectionValidation struct {
-	IncidentID         uuid.UUID
-	FieldKey           string
-	LinkType           vocabulary.LinkType
-	ExpectedTargetType string
-	AddRecordIDs       []uuid.UUID
-	RemoveRecordIDs    []uuid.UUID
+// ReferenceAction is one action of a reference collection command: it adds or
+// removes the reference to one record. AddReference and RemoveReference build
+// it.
+type ReferenceAction struct {
+	remove   bool
+	recordID uuid.UUID
 }
 
-// RecordRefCollectionCommand adds and removes record references in one
-// collection field of a source record.
-type RecordRefCollectionCommand struct {
-	IncidentID         uuid.UUID
-	SourceRecordID     uuid.UUID
-	ActorUserID        uuid.UUID
-	FieldKey           string
-	LinkType           vocabulary.LinkType
-	ExpectedTargetType string
-	AddRecordIDs       []uuid.UUID
-	RemoveRecordIDs    []uuid.UUID
-	Now                time.Time
+// AddReference returns the action that references recordID. Adding a record
+// the field already references changes nothing (Core 01 REQ-01-063).
+func AddReference(recordID uuid.UUID) ReferenceAction {
+	return ReferenceAction{recordID: recordID}
 }
 
-// PartyRefCollectionValidation is the input of ValidatePartyRefCollectionTx.
-type PartyRefCollectionValidation struct {
-	IncidentID         uuid.UUID
-	FieldKey           string
-	LinkType           vocabulary.LinkType
-	ExpectedTargetType string
-	AddPartyIDs        []uuid.UUID
-	RemovePartyIDs     []uuid.UUID
+// RemoveReference returns the action that removes the field's active
+// reference to recordID. The command fails if no such reference is active
+// when the action runs.
+func RemoveReference(recordID uuid.UUID) ReferenceAction {
+	return ReferenceAction{remove: true, recordID: recordID}
 }
 
-// PartyRefCollectionCommand adds and removes party references in one
-// collection field of a source record.
-type PartyRefCollectionCommand struct {
+// ReferenceCollectionCommand applies ordered actions to one record- or
+// party-reference collection field of a source record. ExpectedTargetType,
+// when set, is the record type every referenced record must have.
+type ReferenceCollectionCommand struct {
 	IncidentID         uuid.UUID
 	SourceRecordID     uuid.UUID
 	ActorUserID        uuid.UUID
 	FieldKey           string
 	LinkType           vocabulary.LinkType
 	ExpectedTargetType string
-	AddPartyIDs        []uuid.UUID
-	RemovePartyIDs     []uuid.UUID
+	Actions            []ReferenceAction
 	Now                time.Time
 }
 
-// TagCollectionValidation is the input of ValidateTagCollectionTx.
-type TagCollectionValidation struct {
-	FieldKey   string
-	AddTags    []TagCollectionAdd
-	RemoveTags []RecordTagRef
+// ReferenceCollectionValidation names the records that a reference collection
+// command would add.
+type ReferenceCollectionValidation struct {
+	IncidentID         uuid.UUID
+	FieldKey           string
+	LinkType           vocabulary.LinkType
+	ExpectedTargetType string
+	AddRecordIDs       []uuid.UUID
 }
 
-// TagCollectionCommand adds and removes tags of one record.
+// TagAction is one action of a tag collection command: it adds a tag or
+// removes one existing tag. AddTag and RemoveTag build it.
+type TagAction struct {
+	remove bool
+	add    TagText
+	ref    RecordTagRef
+}
+
+// AddTag returns the action that adds a tag. Adding a tag whose normalized
+// text the record already carries changes nothing (Core 01 REQ-01-063).
+func AddTag(tag TagText) TagAction {
+	return TagAction{add: tag}
+}
+
+// RemoveTag returns the action that removes one active tag of the record. The
+// command fails if the tag is not active when the action runs.
+func RemoveTag(ref RecordTagRef) TagAction {
+	return TagAction{remove: true, ref: ref}
+}
+
+// TagText is the text of a tag as entered and its normalized key.
+type TagText struct {
+	RawText        string
+	NormalizedText string
+}
+
+// TagCollectionCommand applies ordered actions to the tags of one record.
 type TagCollectionCommand struct {
 	IncidentID  uuid.UUID
 	RecordID    uuid.UUID
 	ActorUserID uuid.UUID
 	FieldKey    string
-	AddTags     []TagCollectionAdd
-	RemoveTags  []RecordTagRef
+	Actions     []TagAction
 	Now         time.Time
-}
-
-// TagCollectionAdd is one tag to add: the text as entered and its normalized
-// key.
-type TagCollectionAdd struct {
-	RawText        string
-	NormalizedText string
 }
 
 // RecordTagRef identifies one existing tag of a record.
@@ -93,53 +102,41 @@ type RecordTagRef struct {
 }
 
 // CollectionValidationError reports a collection action that the field's
-// policy or its targets refuse. Field names the field; ReasonCode is the
-// owner-facing reason.
+// policy, its targets or the collection's current state refuse. Field names
+// the field. Owners report it as an invalid value of that field.
 type CollectionValidationError struct {
-	Field      string
-	ReasonCode string
+	Field string
 }
 
-// Error returns a fixed message; Field and ReasonCode carry the detail.
+// Error returns a fixed message; Field carries the detail.
 func (e *CollectionValidationError) Error() string {
 	return "links: invalid collection action"
 }
 
-// ValidateRecordRefCollectionTx checks the field's link policy, then locks each
-// added record and refuses one that is not an active, unmerged record of the
-// expected type in the incident. It writes nothing.
-func (s *Store) ValidateRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, command RecordRefCollectionValidation) error {
+// ValidateReferenceCollectionTx checks the field's link policy, then locks
+// each added record and refuses one that is not an active, unmerged record of
+// the expected type in the incident. It writes nothing.
+func (s *Store) ValidateReferenceCollectionTx(ctx context.Context, tx pgx.Tx, command ReferenceCollectionValidation) error {
 	if err := validateLinkCollectionPolicy(command.FieldKey, command.LinkType); err != nil {
 		return err
 	}
-	return s.validateCollectionTargetRecordsTx(ctx, tx, command.IncidentID, command.AddRecordIDs, command.ExpectedTargetType, command.FieldKey)
-}
-
-// ValidatePartyRefCollectionTx applies the checks of
-// ValidateRecordRefCollectionTx to added party records.
-func (s *Store) ValidatePartyRefCollectionTx(ctx context.Context, tx pgx.Tx, command PartyRefCollectionValidation) error {
-	if err := validateLinkCollectionPolicy(command.FieldKey, command.LinkType); err != nil {
+	envelopes, merged, err := s.lockCollectionRecordsTx(ctx, tx, command.IncidentID, command.AddRecordIDs)
+	if err != nil {
 		return err
 	}
-	return s.validateCollectionTargetRecordsTx(ctx, tx, command.IncidentID, command.AddPartyIDs, command.ExpectedTargetType, command.FieldKey)
+	return admitCollectionTargets(envelopes, merged, command.IncidentID, command.AddRecordIDs, command.ExpectedTargetType, command.FieldKey)
 }
 
-// ValidateTagCollectionTx checks the field's tag policy and that every
-// addition and removal is complete. It reads no state.
-func (s *Store) ValidateTagCollectionTx(ctx context.Context, tx pgx.Tx, command TagCollectionValidation) error {
-	_ = ctx
-	_ = tx
-	if err := validateTagCollectionPolicy(command.FieldKey); err != nil {
-		return err
+// ValidateTagCollection checks the field's tag policy and that every action is
+// complete. It reads no state.
+func ValidateTagCollection(fieldKey string, actions []TagAction) error {
+	if fieldKey == "" {
+		return collectionValidationError("field_key")
 	}
-	for _, tag := range command.AddTags {
-		if tag.RawText == "" || tag.NormalizedText == "" {
-			return collectionValidationError(command.FieldKey)
-		}
-	}
-	for _, tag := range command.RemoveTags {
-		if tag.RecordID == uuid.Nil || tag.RecordTagID == uuid.Nil {
-			return collectionValidationError(command.FieldKey)
+	for _, action := range actions {
+		if action.remove && (action.ref.RecordID == uuid.Nil || action.ref.RecordTagID == uuid.Nil) ||
+			!action.remove && (action.add.RawText == "" || action.add.NormalizedText == "") {
+			return collectionValidationError(fieldKey)
 		}
 	}
 	return nil
@@ -158,34 +155,34 @@ func validateLinkCollectionPolicy(fieldKey string, linkType vocabulary.LinkType)
 	return nil
 }
 
-func validateTagCollectionPolicy(fieldKey string) error {
-	if fieldKey == "" {
-		return collectionValidationError("field_key")
+// lockCollectionRecordsTx locks the records in one statement, in canonical
+// UUID order, and then reads which of them are merged Hosts or Identities.
+// The merged read follows the locks, so a merge that commits first is seen.
+func (s *Store) lockCollectionRecordsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]recordenvelope.Envelope, map[uuid.UUID]bool, error) {
+	if len(recordIDs) == 0 {
+		return map[uuid.UUID]recordenvelope.Envelope{}, map[uuid.UUID]bool{}, nil
 	}
-	return nil
-}
-
-// validateCollectionTargetRecordsTx admits records a collection action adds:
-// active records of the incident of the expected type, none a merged Host or
-// Identity (Core 02 REQ-02-273). A merged record fails exactly as a
-// soft-deleted one does.
-func (s *Store) validateCollectionTargetRecordsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID, expectedType string, field string) error {
 	envelopes, err := records.NewStore().LoadEnvelopesForNoKeyUpdateTx(ctx, tx, recordIDs)
 	if err != nil {
-		return fmt.Errorf("validate collection target: %w", err)
+		return nil, nil, fmt.Errorf("lock collection records: %w", err)
 	}
+	merged, err := s.mergedRecordIDsTx(ctx, tx, incidentID, recordIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+	return envelopes, merged, nil
+}
+
+// admitCollectionTargets admits records a collection action adds: active
+// records of the incident of the expected type, none a merged Host or
+// Identity (Core 02 REQ-02-273). A merged record fails exactly as a
+// soft-deleted one does.
+func admitCollectionTargets(envelopes map[uuid.UUID]recordenvelope.Envelope, merged map[uuid.UUID]bool, incidentID uuid.UUID, recordIDs []uuid.UUID, expectedType string, field string) error {
 	for _, recordID := range recordIDs {
 		envelope := envelopes[recordID]
 		if !activeIncidentEnvelope(envelope, incidentID) || (expectedType != "" && envelope.RecordType != expectedType) {
 			return collectionValidationError(field)
 		}
-	}
-	if len(recordIDs) == 0 {
-		return nil
-	}
-	merged, err := s.mergedRecordIDsTx(ctx, tx, incidentID, recordIDs)
-	if err != nil {
-		return err
 	}
 	for _, recordID := range recordIDs {
 		if merged[recordID] {
@@ -196,5 +193,5 @@ func (s *Store) validateCollectionTargetRecordsTx(ctx context.Context, tx pgx.Tx
 }
 
 func collectionValidationError(field string) *CollectionValidationError {
-	return &CollectionValidationError{Field: field, ReasonCode: "invalid_value"}
+	return &CollectionValidationError{Field: field}
 }

@@ -3,6 +3,7 @@ package artifacts_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -176,8 +177,18 @@ func TestNoteAssociationResource(t *testing.T) {
 		t.Fatalf("paged %d associations", len(seen))
 	}
 	before := result.RowVersion
-	if _, err = o.Apply(ctx, command(artifacts.NoteAssociationSource, before, "atomic-invalid", remove(originalRef), remove(originalRef))); err == nil {
-		t.Fatal("duplicate removal accepted")
+	unknownLink := uuid.New()
+	// A removal whose association is missing, when the actions are checked
+	// or when the second of two removals runs, is invalid input rather than
+	// a failed read.
+	for name, actions := range map[string][]map[string]any{
+		"unknown association": {remove(base64.RawURLEncoding.EncodeToString(unknownLink[:]))},
+		"duplicate removal":   {remove(originalRef), remove(originalRef)},
+	} {
+		var invalid *artifacts.ValidationError
+		if _, err = o.Apply(ctx, command(artifacts.NoteAssociationSource, before, "atomic-invalid", actions...)); !errors.As(err, &invalid) || invalid.Field != "actions" {
+			t.Fatalf("%s error = %v, want an actions validation error", name, err)
+		}
 	}
 	page = list(artifacts.NoteAssociationSource, note.RecordID, 100, nil, uuid.Nil)
 	if page.RowVersion != before || len(page.Items) != 3 {

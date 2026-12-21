@@ -42,7 +42,7 @@ func RevisionProviderContribution() revisions.ProviderContribution {
 		NonRowTargets: []revisions.NonRowProviderContribution{
 			{
 				SourceOwnerModule: revisions.SourceOwnerLinks,
-				TargetKind:        "record_link",
+				TargetKind:        valuecodec.TargetRecordLink,
 				HistoryProjector:  projectLinkHistory,
 				HistoryFacet:      revisions.NewFieldAssociationHistoryFacet([]string{"src_record_id", "dst_record_id"}, revisions.HistorySingleEntry),
 				HistoryValidator:  validator,
@@ -51,7 +51,7 @@ func RevisionProviderContribution() revisions.ProviderContribution {
 			},
 			{
 				SourceOwnerModule: revisions.SourceOwnerLinks,
-				TargetKind:        "record_tag",
+				TargetKind:        valuecodec.TargetRecordTag,
 				HistoryProjector:  projectTagHistory,
 				HistoryFacet:      revisions.NewFieldAssociationHistoryFacet([]string{"record_id"}, revisions.HistorySingleEntry),
 				HistoryValidator:  validator,

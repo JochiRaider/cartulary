@@ -74,6 +74,5 @@ func (result RecordLinkCommandResult) Mutation() (Mutation, bool) {
 	if result.mutation == nil {
 		return Mutation{}, false
 	}
-	copy := mutationvalue.Copy([]Mutation{*result.mutation})
-	return copy[0], true
+	return *result.mutation, true
 }

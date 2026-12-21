@@ -119,7 +119,6 @@ type EntityProjectionPort interface {
 }
 
 type LinkPort interface {
-	ValidateRecordRefCollectionTx(context.Context, pgx.Tx, RecordRefCollectionValidation) error
 	InsertSupersedesCommandTx(context.Context, pgx.Tx, InsertSupersedesCommand) (RecordLinkCommandResult, error)
 	UpsertLinkCommandTx(context.Context, pgx.Tx, UpsertLinkCommand) (RecordLinkCommandResult, error)
 	HasActiveIncomingSupersedesLinkForUpdateTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (bool, error)
@@ -154,14 +153,8 @@ type RecordLinkCommandResult struct {
 	Mutation     *RecordLinkMutation
 }
 
-type RecordRefCollectionValidation struct {
-	IncidentID         uuid.UUID
-	FieldKey           string
-	LinkType           string
-	ExpectedTargetType string
-	AddRecordIDs       []uuid.UUID
-}
-
+// RecordRefCollectionCommand applies Actions, in request order, to one
+// record-reference collection field (Core 01 REQ-01-069).
 type RecordRefCollectionCommand struct {
 	IncidentID         uuid.UUID
 	SourceRecordID     uuid.UUID
@@ -169,22 +162,37 @@ type RecordRefCollectionCommand struct {
 	FieldKey           string
 	LinkType           string
 	ExpectedTargetType string
-	AddRecordIDs       []uuid.UUID
-	RemoveRecordIDs    []uuid.UUID
+	Actions            []RecordRefAction
 	Now                time.Time
 }
 
+// RecordRefAction adds the reference to RecordID, or removes it when Remove
+// is set.
+type RecordRefAction struct {
+	Remove   bool
+	RecordID uuid.UUID
+}
+
+// TagCollectionCommand applies Actions, in request order, to the tags of one
+// record (Core 01 REQ-01-069).
 type TagCollectionCommand struct {
 	IncidentID  uuid.UUID
 	RecordID    uuid.UUID
 	ActorUserID uuid.UUID
 	FieldKey    string
-	AddTags     []TagCollectionAdd
-	RemoveTags  []RecordTagRef
+	Actions     []TagAction
 	Now         time.Time
 }
 
-type TagCollectionAdd struct {
+// TagAction adds Tag, or removes the tag Ref names when Remove is set.
+type TagAction struct {
+	Remove bool
+	Tag    TagText
+	Ref    RecordTagRef
+}
+
+// TagText is the text of a tag as entered and its normalized key.
+type TagText struct {
 	RawText        string
 	NormalizedText string
 }
@@ -194,9 +202,13 @@ type RecordTagRef struct {
 	RecordTagID uuid.UUID
 }
 
+// CollectionMutationResult carries a collection command's history entries.
+// ChangedTargetIDs names the distinct records whose reference the command
+// created or deleted.
 type CollectionMutationResult struct {
-	RecordLinks []RecordLinkMutation
-	RecordTags  []RecordTagMutation
+	RecordLinks      []RecordLinkMutation
+	RecordTags       []RecordTagMutation
+	ChangedTargetIDs []uuid.UUID
 }
 
 type RecordLinkMutation struct {
