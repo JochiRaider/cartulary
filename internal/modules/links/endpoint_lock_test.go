@@ -303,9 +303,10 @@ func testLinkProjectionWriterOverlap(t *testing.T, db dbport.DB, incident, actor
 		started++
 		go func() {
 			var mutations []links.Mutation
+			var prepared *links.PreparedReferenceCollection
 			var err error
 			if mode != "upsert" {
-				err = store.ValidateReferenceCollectionTx(ctx, txs[i], links.ReferenceCollectionValidation{IncidentID: incident, FieldKey: *field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddRecordIDs: []uuid.UUID{target, target}})
+				prepared, err = store.PrepareReferenceCollectionTx(ctx, txs[i], links.ReferenceCollection{IncidentID: incident, SourceRecordID: sources[i], FieldKey: *field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: []links.ReferenceAction{links.AddReference(target), links.AddReference(target)}})
 				if err == nil {
 					arrived <- txs[i]
 					select {
@@ -322,7 +323,7 @@ func testLinkProjectionWriterOverlap(t *testing.T, db dbport.DB, incident, actor
 			}
 			switch mode {
 			case "collection":
-				r, e := store.ApplyReferenceCollectionTx(ctx, txs[i], links.ReferenceCollectionCommand{IncidentID: incident, SourceRecordID: sources[i], ActorUserID: actor, FieldKey: *field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: []links.ReferenceAction{links.AddReference(target), links.AddReference(target)}, Now: now})
+				r, e := prepared.ApplyTx(ctx, links.ReferenceCollectionWrite{SourceRecordID: sources[i], ActorUserID: actor, Now: now})
 				mutations, err = r.Mutations(), e
 			default:
 				r, e := store.UpsertLinkCommandTx(ctx, txs[i], links.UpsertLinkCommand{IncidentID: incident, SrcRecordID: sources[i], DstRecordID: target, LinkType: vocabulary.LinkTypeReferencesRecord, Provenance: vocabulary.LinkProvenanceManual, OwnerUserID: actor, Now: now})

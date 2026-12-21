@@ -151,7 +151,7 @@ func (f *MutationFacade) executeCreateTx(
 			return artifactCreateTxResult{}, err
 		}
 	}
-	if err := validateArtifactReferencesTx(
+	collections, err := prepareArtifactReferencesTx(
 		ctx,
 		tx,
 		f.memberReferences,
@@ -160,7 +160,8 @@ func (f *MutationFacade) executeCreateTx(
 		request.ViewSchemaID,
 		request.Values,
 		request.Collections,
-	); err != nil {
+	)
+	if err != nil {
 		return artifactCreateTxResult{}, err
 	}
 	now := command.Now.UTC()
@@ -175,16 +176,7 @@ func (f *MutationFacade) executeCreateTx(
 	if err != nil {
 		return artifactCreateTxResult{}, err
 	}
-	collectionMutations, err := f.applyCollectionsTx(
-		ctx,
-		tx,
-		incidentID,
-		recordID,
-		command.ActorUserID,
-		request.ViewSchemaID,
-		request.Collections,
-		now,
-	)
+	collectionMutations, err := f.applyCollectionsTx(ctx, tx, incidentID, recordID, command.ActorUserID, collections, now)
 	if err != nil {
 		return artifactCreateTxResult{}, err
 	}

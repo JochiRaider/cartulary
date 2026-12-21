@@ -347,28 +347,45 @@ export function registerBoundariesTests() {
     }
   });
 
-  test("backend policy: retained Links field facts are an exact read-only capability", () => {
+  test("backend policy: Links table statements stay in their owning packages", () => {
     const manifest = repositoryPolicy();
     const sourceTableAccess = manifest.sourceTableAccess.filter((rule) => rule.id === "links-source-tables");
-    const sqlTableAccess = manifest.sqlTableAccess.filter((rule) => rule.id === "links-retained-field-facts-read-only");
+    const sqlTableAccess = manifest.sqlTableAccess.filter((rule) => ["links-record-links-owner-access", "links-record-tags-owner-access"].includes(rule.id));
     assert.equal(sourceTableAccess.length, 1);
-    assert.equal(sqlTableAccess.length, 1);
-    const evaluate = (relative, query) => {
-      const files = [{ relative, content: `package facts\nconst query = ${JSON.stringify(query)}` }];
-      return inspect(files, { sourceTableAccess, sqlTableAccess });
+    assert.equal(sqlTableAccess.length, 2);
+    const codes = (relative, query) => {
+      const files = [{ relative, content: `package fixture\nconst query = ${JSON.stringify(query)}` }];
+      return inspect(files, { sourceTableAccess, sqlTableAccess }).map((entry) => entry.code);
     };
-    for (const name of ["renamed.go", "split.go"]) {
-      const file = `internal/modules/links/facts/${name}`;
-      assert.deepEqual(evaluate(file, "SELECT dst_record_id FROM record_links"), []);
-      for (const query of ["INSERT INTO record_links (record_link_id) VALUES ($1)", "UPDATE record_links SET deleted_at = now()", "DELETE FROM record_links"]) {
-        assert.ok(evaluate(file, query).some((entry) => entry.code === "sql_table_write_access"), query);
+    for (const table of ["record_links", "record_tags"]) {
+      const read = `SELECT * FROM ${table}`;
+      const writes = [`INSERT INTO ${table} (incident_id) VALUES ($1)`, `UPDATE ${table} SET deleted_at = now()`, `DELETE FROM ${table}`];
+      const lock = `SELECT * FROM ${table} FOR UPDATE`;
+      for (const name of ["renamed.go", "split.go"]) {
+        // rowstore holds every kind of statement on both tables.
+        const rowstore = `internal/modules/links/internal/rowstore/${name}`;
+        for (const query of [read, ...writes, lock]) assert.deepEqual(codes(rowstore, query), [], `${rowstore}: ${query}`);
+        // The source-state port reads and writes but never locks.
+        const sourcestate = `internal/modules/links/internal/sourcestate/${name}`;
+        for (const query of [read, ...writes]) assert.deepEqual(codes(sourcestate, query), [], `${sourcestate}: ${query}`);
+        assert.ok(codes(sourcestate, lock).includes("sql_table_lock_access"), `${sourcestate}: ${lock}`);
+        // Facts read record_links, and only read.
+        const facts = `internal/modules/links/facts/${name}`;
+        if (table === "record_links") assert.deepEqual(codes(facts, read), [], `${facts}: ${read}`);
+        else assert.ok(codes(facts, read).includes("sql_table_read_access"), `${facts}: ${read}`);
+        for (const query of writes) assert.ok(codes(facts, query).includes("sql_table_write_access"), `${facts}: ${query}`);
+        assert.ok(codes(facts, lock).includes("sql_table_lock_access"), `${facts}: ${lock}`);
       }
-      assert.ok(evaluate(file, "SELECT * FROM record_links FOR UPDATE").some((entry) => entry.code === "sql_table_lock_access"));
+      // The package root, descendants of the granted packages and every other
+      // package hold no statement on the tables.
+      for (const file of ["internal/modules/links/renamed.go", "internal/modules/links/facts/child/read.go", "internal/modules/links/facts/testsupport/read.go", "internal/modules/links/internal/rowstore/child/read.go", "internal/modules/links/peer/read.go", "internal/modules/peer/read.go"]) {
+        assert.ok(codes(file, read).includes("source_table_access"), `${file}: ${read}`);
+      }
+      const root = "internal/modules/links/renamed.go";
+      assert.ok(codes(root, read).includes("sql_table_read_access"), `${root}: ${read}`);
+      for (const query of writes) assert.ok(codes(root, query).includes("sql_table_write_access"), `${root}: ${query}`);
+      assert.ok(codes(root, lock).includes("sql_table_lock_access"), `${root}: ${lock}`);
     }
-    for (const file of ["internal/modules/links/facts/child/read.go", "internal/modules/links/facts/testsupport/read.go", "internal/modules/links/peer/read.go", "internal/modules/peer/read.go"]) {
-      assert.ok(evaluate(file, "SELECT * FROM record_links").some((entry) => entry.code === "source_table_access"), file);
-    }
-    assert.deepEqual(evaluate("internal/modules/links/renamed.go", "UPDATE record_links SET deleted_at = now()"), []);
   });
 
   test("backend policy: package capabilities survive rename and split without granting descendants", () => {

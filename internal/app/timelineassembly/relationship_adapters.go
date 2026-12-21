@@ -133,16 +133,18 @@ func (a linkAdapter) ApplyRecordRefCollectionTx(ctx context.Context, tx pgx.Tx, 
 			actions = append(actions, links.AddReference(action.RecordID))
 		}
 	}
-	result, err := a.store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+	prepared, err := a.store.PrepareReferenceCollectionTx(ctx, tx, links.ReferenceCollection{
 		IncidentID:         command.IncidentID,
 		SourceRecordID:     command.SourceRecordID,
-		ActorUserID:        command.ActorUserID,
 		FieldKey:           command.FieldKey,
 		LinkType:           linkType,
 		ExpectedTargetType: command.ExpectedTargetType,
 		Actions:            actions,
-		Now:                command.Now,
 	})
+	if err != nil {
+		return timeline.CollectionMutationResult{}, err
+	}
+	result, err := prepared.ApplyTx(ctx, links.ReferenceCollectionWrite{SourceRecordID: command.SourceRecordID, ActorUserID: command.ActorUserID, Now: command.Now})
 	if err != nil {
 		return timeline.CollectionMutationResult{}, err
 	}

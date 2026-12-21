@@ -69,9 +69,10 @@ func RepointLinksTx(ctx context.Context, tx pgx.Tx, command RepointLinksCommand,
 		LinkTypesBySourceRecordID: make(map[uuid.UUID][]string),
 	}
 	for _, link := range links {
-		// Transform admitted retained state; ordinary command provenance admission
-		// is intentionally narrower than this canonical retained-value contract.
-		if _, err := valuecodec.DecodeRecordLinkMutationValue(link.Map()); err != nil {
+		// The table admits rows that history cannot hold, such as a manual
+		// link with a confidence. Such a row stops the merge before anything
+		// is written.
+		if err := link.Validate(); err != nil {
 			return RepointLinksResult{}, fmt.Errorf("invalid retained merge link: %w", err)
 		}
 		nextSrc := link.SrcRecordID

@@ -70,15 +70,23 @@ func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 			return err
 		})
 	}
+	// Ensure admits the endpoints of a link it creates as the upsert does.
+	ensure := func(src, dst uuid.UUID) error {
+		return attempt(func(tx pgx.Tx) error {
+			_, err := store.EnsureAssociationTx(ctx, tx, links.UpsertLinkCommand{IncidentID: incident.ID, SrcRecordID: src, DstRecordID: dst, LinkType: vocabulary.LinkTypeReferencesRecord, Provenance: vocabulary.LinkProvenanceManual, OwnerUserID: actor.ID, Now: now})
+			return err
+		})
+	}
 	const field = "timeline.related_record_ids"
 	validate := func(target uuid.UUID) error {
 		return attempt(func(tx pgx.Tx) error {
-			return store.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{IncidentID: incident.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, AddRecordIDs: []uuid.UUID{target}})
+			_, err := store.PrepareReferenceCollectionTx(ctx, tx, links.ReferenceCollection{IncidentID: incident.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, Actions: []links.ReferenceAction{links.AddReference(target)}})
+			return err
 		})
 	}
 	add := func(target uuid.UUID) error {
 		return attempt(func(tx pgx.Tx) error {
-			_, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{IncidentID: incident.ID, SourceRecordID: source, ActorUserID: actor.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, Actions: []links.ReferenceAction{links.AddReference(target)}, Now: now})
+			_, err := applyReferences(ctx, store, tx, referenceCommand{IncidentID: incident.ID, SourceRecordID: source, ActorUserID: actor.ID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, Actions: []links.ReferenceAction{links.AddReference(target)}, Now: now})
 			return err
 		})
 	}
@@ -98,6 +106,8 @@ func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 	for _, endpoint := range []uuid.UUID{mergedHost, mergedIdentity, deletedHost} {
 		requireUnavailable(link(store, source, endpoint), links.EndpointDestination, endpoint)
 		requireUnavailable(link(store, endpoint, source), links.EndpointSource, endpoint)
+		requireUnavailable(ensure(source, endpoint), links.EndpointDestination, endpoint)
+		requireUnavailable(ensure(endpoint, source), links.EndpointSource, endpoint)
 		if err := validate(endpoint); !reflect.DeepEqual(err, deletedValidation) {
 			t.Fatalf("collection validation of %s: %v, want the soft-deleted error %v", endpoint, err, deletedValidation)
 		}
@@ -108,6 +118,9 @@ func TestFreshLinkAdditionRefusesMergedEntities(t *testing.T) {
 	for _, survivor := range []uuid.UUID{survivorHost, survivorIdentity} {
 		if err := link(store, source, survivor); err != nil {
 			t.Fatalf("link to survivor %s: %v", survivor, err)
+		}
+		if err := ensure(survivor, source); err != nil {
+			t.Fatalf("ensure from survivor %s: %v", survivor, err)
 		}
 		if err := add(survivor); err != nil {
 			t.Fatalf("collection addition of survivor %s: %v", survivor, err)

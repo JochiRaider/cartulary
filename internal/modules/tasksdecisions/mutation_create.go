@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -53,7 +54,8 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	if err := f.incidentAccess.RequireOpenTx(ctx, tx, command.IncidentID); err != nil {
 		return MutationResult{}, err
 	}
-	if err := validateCreateReferencesTx(ctx, tx, f.referenceTargets, f.catalog, f.linkStore, command.IncidentID, request); err != nil {
+	collections, err := prepareCreateReferencesTx(ctx, tx, f.referenceTargets, f.catalog, f.linkStore, command.IncidentID, request)
+	if err != nil {
 		return MutationResult{}, err
 	}
 	now := command.Now.UTC()
@@ -92,7 +94,7 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	default:
 		return MutationResult{}, &ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
 	}
-	collectionMutations, err := f.applyCollectionPayloadsTx(ctx, tx, request.ViewSchemaID, command.IncidentID, recordID, command.ActorUserID, request.Collections, now)
+	collectionMutations, err := applyPreparedCollectionsTx(ctx, collections, recordID, command.ActorUserID, now)
 	if err != nil {
 		return MutationResult{}, err
 	}
@@ -187,7 +189,11 @@ func validateCreateRequest(request CreateRequest) error {
 	}
 }
 
-func validateCreateReferencesTx(
+// prepareCreateReferencesTx checks a create's member and direct references and
+// prepares its collections, one field at a time in field-key order, as a
+// patch does. The collections name no source, because the record does not
+// exist yet.
+func prepareCreateReferencesTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	targets ReferenceTargetCapability,
@@ -195,23 +201,34 @@ func validateCreateReferencesTx(
 	linkStore LinkCapability,
 	incidentID uuid.UUID,
 	request CreateRequest,
-) error {
-	for fieldKey, value := range request.Values {
-		if value.UUID != nil && isMemberUserReferenceField(catalog, fieldKey) {
-			if err := validateIncidentMemberUserTx(ctx, tx, incidentID, *value.UUID, fieldKey); err != nil {
-				return err
+) (map[string]*links.PreparedReferenceCollection, error) {
+	fieldKeys := make([]string, 0, len(request.Values)+len(request.Collections))
+	for fieldKey := range request.Values {
+		fieldKeys = append(fieldKeys, fieldKey)
+	}
+	for fieldKey := range request.Collections {
+		fieldKeys = append(fieldKeys, fieldKey)
+	}
+	slices.Sort(fieldKeys)
+	prepared := make(map[string]*links.PreparedReferenceCollection, len(request.Collections))
+	for _, fieldKey := range slices.Compact(fieldKeys) {
+		if value, ok := request.Values[fieldKey]; ok && value.UUID != nil {
+			if isMemberUserReferenceField(catalog, fieldKey) {
+				if err := validateIncidentMemberUserTx(ctx, tx, incidentID, *value.UUID, fieldKey); err != nil {
+					return nil, err
+				}
 			}
-		}
-		if value.UUID != nil {
 			if err := validateDirectReferenceTx(ctx, tx, targets, catalog, incidentID, fieldKey, *value.UUID); err != nil {
-				return err
+				return nil, err
 			}
 		}
-	}
-	for fieldKey, payload := range request.Collections {
-		if err := validateCollectionPayloadTx(ctx, tx, linkStore, request.ViewSchemaID, incidentID, fieldKey, payload); err != nil {
-			return err
+		if payload, ok := request.Collections[fieldKey]; ok {
+			collection, err := prepareCollectionTx(ctx, tx, linkStore, request.ViewSchemaID, incidentID, uuid.Nil, fieldKey, payload)
+			if err != nil {
+				return nil, err
+			}
+			prepared[fieldKey] = collection
 		}
 	}
-	return nil
+	return prepared, nil
 }

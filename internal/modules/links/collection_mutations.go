@@ -100,24 +100,39 @@ func (s *Store) SyncFieldReferenceTx(ctx context.Context, tx pgx.Tx, command Syn
 	return result, s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, changed)
 }
 
-// ApplyReferenceCollectionTx applies the command's actions atomically and in
-// request order (Core 01 REQ-01-069), then publishes their projection effects.
-// It first locks the source and every added record in one statement and
-// admits them once; the actions then write without further admission.
-func (s *Store) ApplyReferenceCollectionTx(ctx context.Context, tx pgx.Tx, command ReferenceCollectionCommand) (CollectionMutationResult, error) {
-	if err := validateLinkCollectionPolicy(command.FieldKey, command.LinkType); err != nil {
-		return CollectionMutationResult{}, err
+// ApplyTx writes the prepared actions to the source atomically and in request
+// order (Core 01 REQ-01-069), in the transaction that prepared them, then
+// publishes their projection effects. A collection prepared without a source
+// locks and admits the write's source first, as preparation admits a named
+// one. The actions then write without further admission.
+func (p *PreparedReferenceCollection) ApplyTx(ctx context.Context, write ReferenceCollectionWrite) (CollectionMutationResult, error) {
+	if p == nil || p.store == nil {
+		return CollectionMutationResult{}, errReferenceCollectionNotPrepared
 	}
-	if command.IncidentID == uuid.Nil || command.SourceRecordID == uuid.Nil || command.ActorUserID == uuid.Nil || command.Now.IsZero() {
-		return CollectionMutationResult{}, collectionValidationError(command.FieldKey)
+	if p.applied {
+		return CollectionMutationResult{}, errReferenceCollectionApplied
 	}
-	if err := s.admitReferenceCollectionTx(ctx, tx, command); err != nil {
-		return CollectionMutationResult{}, err
+	collection := p.collection
+	if write.SourceRecordID == uuid.Nil || write.ActorUserID == uuid.Nil || write.Now.IsZero() {
+		return CollectionMutationResult{}, collectionValidationError(collection.FieldKey)
 	}
-	now := command.Now.UTC()
+	if collection.SourceRecordID != uuid.Nil && collection.SourceRecordID != write.SourceRecordID {
+		return CollectionMutationResult{}, errReferenceCollectionSource
+	}
+	p.applied = true
+	if !p.sourceAdmitted && p.locksSource() {
+		envelopes, merged, err := p.store.lockCollectionRecordsTx(ctx, p.tx, collection.IncidentID, []uuid.UUID{write.SourceRecordID})
+		if err != nil {
+			return CollectionMutationResult{}, err
+		}
+		if err := p.admitSource(envelopes, merged, write.SourceRecordID); err != nil {
+			return CollectionMutationResult{}, err
+		}
+	}
+	write.Now = write.Now.UTC()
 	result := newCollectionMutationResult()
-	for _, action := range command.Actions {
-		mutation, changed, err := applyReferenceActionTx(ctx, tx, command, action, now)
+	for _, action := range collection.Actions {
+		mutation, changed, err := applyReferenceActionTx(ctx, p.tx, collection, write, action)
 		if err != nil {
 			return CollectionMutationResult{}, err
 		}
@@ -131,51 +146,16 @@ func (s *Store) ApplyReferenceCollectionTx(ctx context.Context, tx pgx.Tx, comma
 	// Every link the actions wrote joins the source to a changed target.
 	var changed []uuid.UUID
 	if len(result.targets) > 0 {
-		changed = append([]uuid.UUID{command.SourceRecordID}, result.targets...)
+		changed = append([]uuid.UUID{write.SourceRecordID}, result.targets...)
 	}
-	return result, s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, changed)
+	return result, p.store.publishProjectionEffectsTx(ctx, p.tx, collection.IncidentID, changed)
 }
 
-// admitReferenceCollectionTx locks the source and the added records in one
-// statement, in canonical UUID order, and admits them: every added record as
-// a collection target, the source of an assignment field as a record of the
-// field's family, and the source of any addition as a fresh link endpoint.
-// A command that only removes references locks no records unless it targets
-// an assignment field.
-func (s *Store) admitReferenceCollectionTx(ctx context.Context, tx pgx.Tx, command ReferenceCollectionCommand) error {
-	family, _, assignment := partyassignment.Field(command.FieldKey)
-	if assignment && (command.LinkType != vocabulary.LinkTypeReferencesRecord || command.ExpectedTargetType != "party") {
-		return collectionValidationError(command.FieldKey)
-	}
-	additions := referenceAdditions(command.Actions)
-	if len(additions) == 0 && !assignment {
-		return nil
-	}
-	envelopes, merged, err := s.lockCollectionRecordsTx(ctx, tx, command.IncidentID, append([]uuid.UUID{command.SourceRecordID}, additions...))
-	if err != nil {
-		return err
-	}
-	if err := admitCollectionTargets(envelopes, merged, command.IncidentID, additions, command.ExpectedTargetType, command.FieldKey); err != nil {
-		return err
-	}
-	if assignment {
-		if err := admitCollectionTargets(envelopes, merged, command.IncidentID, []uuid.UUID{command.SourceRecordID}, family, command.FieldKey); err != nil {
-			return err
-		}
-	}
-	if len(additions) == 0 {
-		return nil
-	}
-	for _, recordID := range additions {
-		if err := validateRecordLinkCommand(command.LinkType, vocabulary.LinkProvenanceManual, nil, command.SourceRecordID, recordID); err != nil {
-			return err
-		}
-	}
-	if !activeIncidentEnvelope(envelopes[command.SourceRecordID], command.IncidentID) || merged[command.SourceRecordID] {
-		return &EndpointUnavailableError{Role: EndpointSource, RecordID: command.SourceRecordID}
-	}
-	return nil
-}
+var (
+	errReferenceCollectionNotPrepared = errors.New("links: reference collection was not prepared")
+	errReferenceCollectionApplied     = errors.New("links: prepared reference collection applied twice")
+	errReferenceCollectionSource      = errors.New("links: prepared reference collection applied to another source")
+)
 
 // referenceAdditions returns the distinct records the actions add, in the
 // order they first appear.
@@ -193,9 +173,9 @@ func referenceAdditions(actions []ReferenceAction) []uuid.UUID {
 
 // applyReferenceActionTx applies one admitted action to the collection as the
 // earlier actions left it. It reports whether the action changed it.
-func applyReferenceActionTx(ctx context.Context, tx pgx.Tx, command ReferenceCollectionCommand, action ReferenceAction, now time.Time) (Mutation, bool, error) {
+func applyReferenceActionTx(ctx context.Context, tx pgx.Tx, collection ReferenceCollection, write ReferenceCollectionWrite, action ReferenceAction) (Mutation, bool, error) {
 	if !action.remove {
-		created, inserted, err := rowstore.InsertFieldReferenceTx(ctx, tx, newFieldReference(command.IncidentID, command.SourceRecordID, action.recordID, command.FieldKey, command.LinkType, command.ActorUserID, now))
+		created, inserted, err := rowstore.InsertFieldReferenceTx(ctx, tx, newFieldReference(collection.IncidentID, write.SourceRecordID, action.recordID, collection.FieldKey, collection.LinkType, write.ActorUserID, write.Now))
 		if err != nil || !inserted {
 			return Mutation{}, false, err
 		}
@@ -203,21 +183,21 @@ func applyReferenceActionTx(ctx context.Context, tx pgx.Tx, command ReferenceCol
 		return mutation, err == nil, err
 	}
 	before, err := rowstore.GetActiveLinkTx(ctx, tx, rowstore.LinkKey{
-		IncidentID:  command.IncidentID,
-		SrcRecordID: command.SourceRecordID,
+		IncidentID:  collection.IncidentID,
+		SrcRecordID: write.SourceRecordID,
 		DstRecordID: action.recordID,
-		LinkType:    command.LinkType,
-		FieldKey:    &command.FieldKey,
+		LinkType:    collection.LinkType,
+		FieldKey:    &collection.FieldKey,
 	})
 	if errors.Is(err, rowstore.ErrNotFound) {
-		return Mutation{}, false, collectionValidationError(command.FieldKey)
+		return Mutation{}, false, collectionValidationError(collection.FieldKey)
 	}
 	if err != nil {
 		return Mutation{}, false, err
 	}
-	after, err := rowstore.TombstoneFieldReferenceTx(ctx, tx, before.RecordLinkID, command.ExpectedTargetType, command.ActorUserID, now)
+	after, err := rowstore.TombstoneFieldReferenceTx(ctx, tx, before.RecordLinkID, collection.ExpectedTargetType, write.ActorUserID, write.Now)
 	if errors.Is(err, rowstore.ErrNotFound) {
-		return Mutation{}, false, collectionValidationError(command.FieldKey)
+		return Mutation{}, false, collectionValidationError(collection.FieldKey)
 	}
 	if err != nil {
 		return Mutation{}, false, err

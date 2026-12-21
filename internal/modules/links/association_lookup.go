@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/links/internal/rowstore"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 )
 
@@ -46,28 +47,22 @@ func (s *Store) ListAssociationsTx(ctx context.Context, tx pgx.Tx, q Association
 	if q.Limit < 1 || q.Limit > 501 || (!q.Incoming && !q.Outgoing) || q.LinkType == vocabulary.LinkTypeInvalid {
 		return nil, fmt.Errorf("links: invalid association window")
 	}
-	// UNION ALL allows each direction to use its own bounded lookup index.
-	rows, err := tx.Query(ctx, `
-SELECT l.record_link_id, l.src_record_id, l.dst_record_id, CASE WHEN l.src_record_id=$2 THEN l.dst_record_id ELSE l.src_record_id END, l.created_at
-FROM (
- SELECT * FROM record_links WHERE $4 AND incident_id=$1 AND src_record_id=$2 AND link_type=$3
-   AND field_key IS NULL AND deleted_at IS NULL
- UNION ALL
- SELECT * FROM record_links WHERE $5 AND incident_id=$1 AND dst_record_id=$2 AND link_type=$3
-   AND field_key IS NULL AND deleted_at IS NULL
-) l
-WHERE ($6::timestamptz IS NULL OR (l.created_at,l.record_link_id)<($6,$7::uuid))
-ORDER BY l.created_at DESC,l.record_link_id DESC LIMIT $8`, q.IncidentID, q.RecordID, q.LinkType.String(), q.Outgoing, q.Incoming, q.BeforeTime, q.BeforeID, q.Limit)
-	if err != nil {
-		return nil, fmt.Errorf("list associations: %w", err)
-	}
-	result, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (AssociationLink, error) {
-		var link AssociationLink
-		err := row.Scan(&link.ID, &link.SourceID, &link.TargetID, &link.CounterpartID, &link.CreatedAt)
-		return link, err
+	associations, err := rowstore.ListAssociationsTx(ctx, tx, rowstore.AssociationWindow{
+		IncidentID: q.IncidentID, RecordID: q.RecordID, LinkType: q.LinkType,
+		Outgoing: q.Outgoing, Incoming: q.Incoming,
+		BeforeTime: q.BeforeTime, BeforeID: q.BeforeID, Limit: q.Limit,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("list associations: %w", err)
+		return nil, err
+	}
+	result := make([]AssociationLink, len(associations))
+	for index, association := range associations {
+		result[index] = associationLink(association)
+		// A link's endpoints differ, so the counterpart is the other one.
+		result[index].CounterpartID = association.SrcRecordID
+		if association.SrcRecordID == q.RecordID {
+			result[index].CounterpartID = association.DstRecordID
+		}
 	}
 	return result, nil
 }
@@ -75,34 +70,45 @@ ORDER BY l.created_at DESC,l.record_link_id DESC LIMIT $8`, q.IncidentID, q.Reco
 // LoadAssociationTx loads one active null-field link of the incident and its
 // type. It returns ErrAssociationNotFound when there is none.
 func (s *Store) LoadAssociationTx(ctx context.Context, tx pgx.Tx, incidentID, linkID uuid.UUID) (AssociationLink, vocabulary.LinkType, error) {
-	var link AssociationLink
-	var kind string
-	err := tx.QueryRow(ctx, `SELECT record_link_id,src_record_id,dst_record_id,created_at,link_type FROM record_links
-WHERE incident_id=$1 AND record_link_id=$2 AND field_key IS NULL AND deleted_at IS NULL`, incidentID, linkID).Scan(&link.ID, &link.SourceID, &link.TargetID, &link.CreatedAt, &kind)
-	if errors.Is(err, pgx.ErrNoRows) {
+	association, err := rowstore.LoadAssociationTx(ctx, tx, incidentID, linkID)
+	if errors.Is(err, rowstore.ErrNotFound) {
 		return AssociationLink{}, vocabulary.LinkTypeInvalid, ErrAssociationNotFound
 	}
 	if err != nil {
-		return AssociationLink{}, vocabulary.LinkTypeInvalid, fmt.Errorf("load association: %w", err)
+		return AssociationLink{}, vocabulary.LinkTypeInvalid, err
 	}
-	linkType, err := vocabulary.ParseLinkType(kind)
-	if err != nil {
-		return AssociationLink{}, vocabulary.LinkTypeInvalid, fmt.Errorf("load association: %w", err)
-	}
-	return link, linkType, nil
+	return associationLink(association), association.LinkType, nil
 }
 
-// EnsureAssociationTx deliberately preserves an existing link's provenance.
-// Callers hold endpoint locks in deterministic order for the entire operation.
+func associationLink(association rowstore.Association) AssociationLink {
+	return AssociationLink{
+		ID:        association.RecordLinkID,
+		SourceID:  association.SrcRecordID,
+		TargetID:  association.DstRecordID,
+		CreatedAt: association.CreatedAt,
+	}
+}
+
+// EnsureAssociationTx makes the null-field link the command names active. An
+// active link is returned unchanged, with no history entry, whatever its
+// provenance and confidence: ensure never changes a link the incident already
+// has. Otherwise ensure admits the endpoints and creates the link, as
+// UpsertLinkCommandTx does. Its one lookup locks the link it finds. Callers
+// hold the endpoint locks in canonical order for the entire operation, so the
+// link lock is always taken after them.
 func (s *Store) EnsureAssociationTx(ctx context.Context, tx pgx.Tx, command UpsertLinkCommand) (RecordLinkCommandResult, error) {
-	var id uuid.UUID
-	err := tx.QueryRow(ctx, `SELECT record_link_id FROM record_links WHERE incident_id=$1 AND src_record_id=$2
-AND dst_record_id=$3 AND link_type=$4 AND field_key IS NULL AND deleted_at IS NULL`, command.IncidentID, command.SrcRecordID, command.DstRecordID, command.LinkType.String()).Scan(&id)
+	if err := validateUpsertLinkCommand(command); err != nil {
+		return RecordLinkCommandResult{}, err
+	}
+	existing, err := lockRelationshipLinkTx(ctx, tx, command)
 	if err == nil {
-		return RecordLinkCommandResult{RecordLinkID: id, SrcRecordID: command.SrcRecordID, DstRecordID: command.DstRecordID, LinkType: command.LinkType}, nil
+		return newRecordLinkCommandResult(existing, nil), nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return RecordLinkCommandResult{}, fmt.Errorf("look up association: %w", err)
+	if !errors.Is(err, rowstore.ErrNotFound) {
+		return RecordLinkCommandResult{}, err
 	}
-	return s.UpsertLinkCommandTx(ctx, tx, command)
+	if err := s.validateFreshLinkEndpointsTx(ctx, tx, command.IncidentID, command.SrcRecordID, command.DstRecordID); err != nil {
+		return RecordLinkCommandResult{}, err
+	}
+	return s.insertLinkTx(ctx, tx, freshRelationshipLink(command))
 }

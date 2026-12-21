@@ -56,7 +56,7 @@ func testCollectionTargetLocking(t *testing.T, db dbport.DB, incident, actor uui
 			now := time.Date(2026, 11, 14, 1, 0, 0, 0, time.UTC)
 			store := newStore(t)
 			apply := func(tx pgx.Tx) (links.CollectionMutationResult, error) {
-				return store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{IncidentID: commandIncident, SourceRecordID: source, ActorUserID: actor, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: []links.ReferenceAction{links.AddReference(target)}, Now: now})
+				return applyReferences(ctx, store, tx, referenceCommand{IncidentID: commandIncident, SourceRecordID: source, ActorUserID: actor, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: []links.ReferenceAction{links.AddReference(target)}, Now: now})
 			}
 			snapshot := func(tx pgx.Tx) string {
 				t.Helper()

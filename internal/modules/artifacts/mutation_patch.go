@@ -122,10 +122,11 @@ func (f *MutationFacade) patch(ctx context.Context, command PatchCommand, operat
 	if err != nil {
 		return MutationResult{}, err
 	}
-	if err := validateArtifactPatchReferencesTx(ctx, tx, f.memberReferences, f.linkStore, meta.IncidentID, request); err != nil {
+	collections, err := prepareArtifactPatchReferencesTx(ctx, tx, f.memberReferences, f.linkStore, meta.IncidentID, command.RecordID, request)
+	if err != nil {
 		return MutationResult{}, err
 	}
-	changed, collectionMutations, err := f.applyPatchTx(ctx, tx, meta.IncidentID, command.RecordID, command.ActorUserID, request, command.Now.UTC())
+	changed, collectionMutations, err := f.applyPatchTx(ctx, tx, meta.IncidentID, command.RecordID, command.ActorUserID, request, collections, command.Now.UTC())
 	if err != nil {
 		return MutationResult{}, err
 	}
@@ -223,7 +224,7 @@ func (f *MutationFacade) patch(ctx context.Context, command PatchCommand, operat
 	}, nil
 }
 
-func (f *MutationFacade) applyPatchTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, request patchRequest, now time.Time) (bool, []links.Mutation, error) {
+func (f *MutationFacade) applyPatchTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, request patchRequest, collections map[string]preparedCollection, now time.Time) (bool, []links.Mutation, error) {
 	changed := false
 	mutations := make([]links.Mutation, 0)
 	for _, change := range request.Changes {
@@ -247,7 +248,7 @@ func (f *MutationFacade) applyPatchTx(ctx context.Context, tx pgx.Tx, incidentID
 			continue
 		}
 		if change.Collection != nil {
-			applied, collectionResult, err := f.applyCollectionTx(ctx, tx, incidentID, recordID, actorID, request.ViewSchemaID, change.FieldKey, *change.Collection, now)
+			applied, collectionResult, err := f.applyCollectionTx(ctx, tx, incidentID, recordID, actorID, collections[change.FieldKey], now)
 			if err != nil {
 				return false, nil, err
 			}

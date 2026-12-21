@@ -44,6 +44,9 @@ VALUES ($1, $2, 'Synthetic responder', 'person')
 	t.Run("ordered actions", func(t *testing.T) {
 		exerciseArtifactCollectionActionOrder(t, harness, facade, incident.ID, actor.ID, now.Add(time.Hour))
 	})
+	t.Run("refusal precedence", func(t *testing.T) {
+		exerciseArtifactRefusalPrecedence(t, harness, facade, incident.ID, actor.ID, now.Add(2*time.Hour))
+	})
 
 	cases := []struct {
 		name         string

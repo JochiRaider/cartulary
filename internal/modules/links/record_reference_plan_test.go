@@ -12,6 +12,7 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/links/internal/rowstore"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
@@ -87,7 +88,7 @@ SELECT $1, ids[i], ids[1 + (i + k - 1) % cardinality(ids)], 'references_record',
   FROM (SELECT $3::uuid[] AS ids) s, generate_series(1, cardinality($3::uuid[])) AS i, generate_series(1, 3) AS k`,
 		incident.ID, actor.ID, backgroundIDs, start)
 
-	window := links.RecordReferenceWindowForTest{IncidentID: incident.ID, RecordID: subject, Incoming: true, Outgoing: true, Limit: 101}
+	window := rowstore.ReferenceWindow{IncidentID: incident.ID, RecordID: subject, LinkTypes: links.RecordReferenceLinkTypesForTest(), Incoming: true, Outgoing: true, Limit: 101}
 	tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		t.Fatalf("begin plan probe: %v", err)
@@ -96,15 +97,25 @@ SELECT $1, ids[i], ids[1 + (i + k - 1) % cardinality(ids)], 'references_record',
 	if _, err := tx.Exec(ctx, "ANALYZE record_links"); err != nil {
 		t.Fatalf("analyze: %v", err)
 	}
-	first, err := links.ListRecordReferenceWindowForTest(ctx, tx, window)
+	first, err := rowstore.ListReferenceWindowTx(ctx, tx, window)
 	if err != nil || len(first) != window.Limit {
 		t.Fatalf("first window: %d facts, %v", len(first), err)
 	}
 	last := first[len(first)-1]
 	continued := window
-	continued.BeforeTime, continued.BeforeID = &last.CreatedAt, last.ID
-	for name, probe := range map[string]links.RecordReferenceWindowForTest{"first window": window, "continuation": continued} {
-		statement, args := links.RecordReferenceWindowStatementForTest(probe)
+	continued.BeforeTime, continued.BeforeID = &last.CreatedAt, last.RecordLinkID
+	// Each plan is the plan of the statement and arguments that the window
+	// read itself sends.
+	sent := func(probe rowstore.ReferenceWindow) (string, []any) {
+		t.Helper()
+		recorder := &linkStatementRecorder{Tx: tx}
+		if _, err := rowstore.ListReferenceWindowTx(ctx, recorder, probe); err != nil || len(recorder.statements) != 1 {
+			t.Fatalf("window read sent %d statements: %v", len(recorder.statements), err)
+		}
+		return recorder.statements[0], recorder.arguments[0]
+	}
+	for name, probe := range map[string]rowstore.ReferenceWindow{"first window": window, "continuation": continued} {
+		statement, args := sent(probe)
 		natural := explainReferencePlan(t, ctx, tx, statement, args, false)
 		t.Logf("%s, planner's own choice:\n%s", name, natural)
 		t.Logf("%s, measured:\n%s", name, explainReferencePlan(t, ctx, tx, statement, args, true))
@@ -116,7 +127,7 @@ SELECT $1, ids[i], ids[1 + (i + k - 1) % cardinality(ids)], 'references_record',
 	if _, err := tx.Exec(ctx, "SET LOCAL enable_seqscan = off"); err != nil {
 		t.Fatalf("withhold sequential scans: %v", err)
 	}
-	statement, args := links.RecordReferenceWindowStatementForTest(window)
+	statement, args := sent(window)
 	indexed := explainReferencePlan(t, ctx, tx, statement, args, false)
 	t.Logf("with sequential scans withheld:\n%s", indexed)
 	for _, line := range strings.Split(indexed, "\n") {

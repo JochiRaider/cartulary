@@ -350,6 +350,12 @@
       "filename": "00058_links_tag_label_key.sql",
       "sha256": "460e109fad8186cb1dcc94a7feca9a6c4df9a09e3004b129523ef378064c49f2",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 59,
+      "filename": "00059_links_runtime_delete_grants.sql",
+      "sha256": "dea95066974225f0b6e1f7d7999453a7a85a93bae4ab33df3d58af21a03ee784",
+      "historical_phase_shaped": false
     }
   ]
 }

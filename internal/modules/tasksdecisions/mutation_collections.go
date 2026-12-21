@@ -14,7 +14,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 )
 
-func (f *MutationFacade) applyCollectionPayloadsTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, collections map[string]CollectionActionPayload, now time.Time) ([]links.Mutation, error) {
+// applyPreparedCollectionsTx writes a create's prepared collections in
+// field-key order.
+func applyPreparedCollectionsTx(ctx context.Context, collections map[string]*links.PreparedReferenceCollection, recordID uuid.UUID, actorID uuid.UUID, now time.Time) ([]links.Mutation, error) {
 	fieldKeys := make([]string, 0, len(collections))
 	for fieldKey := range collections {
 		fieldKeys = append(fieldKeys, fieldKey)
@@ -22,7 +24,7 @@ func (f *MutationFacade) applyCollectionPayloadsTx(ctx context.Context, tx pgx.T
 	slices.Sort(fieldKeys)
 	mutations := make([]links.Mutation, 0)
 	for _, fieldKey := range fieldKeys {
-		_, applied, err := f.applyCollectionPayloadTx(ctx, tx, viewSchemaID, incidentID, recordID, actorID, fieldKey, collections[fieldKey], now)
+		_, applied, err := applyPreparedCollectionTx(ctx, collections[fieldKey], recordID, actorID, now)
 		if err != nil {
 			return nil, err
 		}
@@ -31,48 +33,32 @@ func (f *MutationFacade) applyCollectionPayloadsTx(ctx context.Context, tx pgx.T
 	return mutations, nil
 }
 
-func validateCollectionPayloadTx(ctx context.Context, tx pgx.Tx, linkStore LinkCapability, viewSchemaID string, incidentID uuid.UUID, fieldKey string, payload CollectionActionPayload) error {
+// prepareCollectionTx parses one record-reference payload under the field's
+// descriptor and has Links admit it. sourceRecordID is the record being
+// patched, or uuid.Nil for a create.
+func prepareCollectionTx(ctx context.Context, tx pgx.Tx, linkStore LinkCapability, viewSchemaID string, incidentID uuid.UUID, sourceRecordID uuid.UUID, fieldKey string, payload CollectionActionPayload) (*links.PreparedReferenceCollection, error) {
 	descriptor, ok := lookupCollectionDescriptor(fieldKey)
 	if !ok || descriptor.ViewSchemaID != viewSchemaID {
-		return &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
+		return nil, &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
 	}
-	_, additions, err := recordRefActions(descriptor, payload)
+	actions, err := recordRefActions(descriptor, payload)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	linkType, err := vocabulary.ParseLinkType(descriptor.LinkType)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return linkStore.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{
-		IncidentID: incidentID, FieldKey: descriptor.FieldKey, LinkType: linkType,
-		ExpectedTargetType: descriptor.ExpectedTargetType, AddRecordIDs: additions,
+	return linkStore.PrepareReferenceCollectionTx(ctx, tx, links.ReferenceCollection{
+		IncidentID: incidentID, SourceRecordID: sourceRecordID, FieldKey: descriptor.FieldKey,
+		LinkType: linkType, ExpectedTargetType: descriptor.ExpectedTargetType, Actions: actions,
 	})
 }
 
-func (f *MutationFacade) applyCollectionPayloadTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, fieldKey string, payload CollectionActionPayload, now time.Time) (bool, []links.Mutation, error) {
-	descriptor, ok := lookupCollectionDescriptor(fieldKey)
-	if !ok || descriptor.ViewSchemaID != viewSchemaID {
-		return false, nil, &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
-	}
-	actions, _, err := recordRefActions(descriptor, payload)
-	if err != nil {
-		return false, nil, err
-	}
-	linkType, err := vocabulary.ParseLinkType(descriptor.LinkType)
-	if err != nil {
-		return false, nil, err
-	}
-	result, err := f.linkStore.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
-		IncidentID:         incidentID,
-		SourceRecordID:     recordID,
-		ActorUserID:        actorID,
-		FieldKey:           descriptor.FieldKey,
-		LinkType:           linkType,
-		ExpectedTargetType: descriptor.ExpectedTargetType,
-		Actions:            actions,
-		Now:                now,
-	})
+// applyPreparedCollectionTx writes one prepared collection to the record and
+// reports whether it changed anything.
+func applyPreparedCollectionTx(ctx context.Context, collection *links.PreparedReferenceCollection, recordID uuid.UUID, actorID uuid.UUID, now time.Time) (bool, []links.Mutation, error) {
+	result, err := collection.ApplyTx(ctx, links.ReferenceCollectionWrite{SourceRecordID: recordID, ActorUserID: actorID, Now: now})
 	if err != nil {
 		return false, nil, err
 	}
@@ -134,28 +120,26 @@ func lookupCollectionDescriptor(fieldKey string) (collectionDescriptor, bool) {
 }
 
 // recordRefActions parses a record-reference payload into Links actions in
-// request order (Core 01 REQ-01-069) and lists the records the actions add. Tasks/Decisions reports an action it
+// request order (Core 01 REQ-01-069). Tasks/Decisions reports an action it
 // cannot parse as its own validation error.
-func recordRefActions(descriptor collectionDescriptor, payload CollectionActionPayload) ([]links.ReferenceAction, []uuid.UUID, error) {
+func recordRefActions(descriptor collectionDescriptor, payload CollectionActionPayload) ([]links.ReferenceAction, error) {
 	actions := make([]links.ReferenceAction, 0, len(payload.Actions))
-	additions := make([]uuid.UUID, 0, len(payload.Actions))
 	for _, action := range payload.Actions {
 		switch action.Op {
 		case "add_record_ref":
 			if action.LinkedRecordID == nil {
-				return nil, nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
+				return nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
 			}
 			actions = append(actions, links.AddReference(*action.LinkedRecordID))
-			additions = append(additions, *action.LinkedRecordID)
 		case "remove_record_ref":
 			recordID, err := links.ParseRecordRefItemRef(action.ItemRef)
 			if err != nil {
-				return nil, nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
+				return nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
 			}
 			actions = append(actions, links.RemoveReference(recordID))
 		default:
-			return nil, nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
+			return nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
 		}
 	}
-	return actions, additions, nil
+	return actions, nil
 }

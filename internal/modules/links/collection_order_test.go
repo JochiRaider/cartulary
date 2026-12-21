@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
+	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/testdeadline"
@@ -24,7 +26,10 @@ import (
 // atomically and in request order, and REQ-01-063 lets a duplicate addition
 // change nothing. The probes then show that a command locks its records in
 // canonical UUID order whatever its action order, and that removal-only work
-// locks no target.
+// locks no target. The prepared cases show that preparation locks the
+// additions, and a named source, in one statement that applying does not
+// repeat, that applying admits a source that preparation could not name, and
+// that a prepared collection applies once and only to its source.
 func testOrderedCollectionCommands(t *testing.T, db dbport.DB, incident, actor uuid.UUID) {
 	const field = "fixture.ordered_refs"
 	now := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
@@ -36,8 +41,8 @@ func testOrderedCollectionCommands(t *testing.T, db dbport.DB, incident, actor u
 			t.Fatal(err)
 		}
 	}
-	command := func(source uuid.UUID, actions ...links.ReferenceAction) links.ReferenceCollectionCommand {
-		return links.ReferenceCollectionCommand{IncidentID: incident, SourceRecordID: source, ActorUserID: actor, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: actions, Now: now}
+	command := func(source uuid.UUID, actions ...links.ReferenceAction) referenceCommand {
+		return referenceCommand{IncidentID: incident, SourceRecordID: source, ActorUserID: actor, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: actions, Now: now}
 	}
 	activeLinks := func(t *testing.T, q pgx.Tx, source uuid.UUID) map[uuid.UUID]string {
 		t.Helper()
@@ -94,12 +99,12 @@ func testOrderedCollectionCommands(t *testing.T, db dbport.DB, incident, actor u
 			defer func() { _ = tx.Rollback(context.Background()) }()
 			initial := ""
 			if tc.seeded {
-				if _, err := store.ApplyReferenceCollectionTx(ctx, tx, command(source, add(x))); err != nil {
+				if _, err := applyReferences(ctx, store, tx, command(source, add(x))); err != nil {
 					t.Fatal(err)
 				}
 				initial = activeLinks(t, tx, source)[x]
 			}
-			result, err := store.ApplyReferenceCollectionTx(ctx, tx, command(source, tc.actions...))
+			result, err := applyReferences(ctx, store, tx, command(source, tc.actions...))
 			if tc.refused {
 				var invalid *links.CollectionValidationError
 				if !errors.As(err, &invalid) || invalid.Field != field || len(result.Mutations()) != 0 {
@@ -216,7 +221,7 @@ func testOrderedCollectionCommands(t *testing.T, db dbport.DB, incident, actor u
 		}
 		done := make(chan outcome, 1)
 		go func() {
-			r, e := store.ApplyReferenceCollectionTx(ctx, writer, command(source, add(high), add(low)))
+			r, e := applyReferences(ctx, store, writer, command(source, add(high), add(low)))
 			done <- outcome{r, e}
 		}()
 		consumed := false
@@ -272,7 +277,7 @@ func testOrderedCollectionCommands(t *testing.T, db dbport.DB, incident, actor u
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.ApplyReferenceCollectionTx(ctx, seed, command(source, add(target))); err != nil {
+		if _, err := applyReferences(ctx, store, seed, command(source, add(target))); err != nil {
 			t.Fatal(err)
 		}
 		if err := seed.Commit(ctx); err != nil {
@@ -286,7 +291,7 @@ func testOrderedCollectionCommands(t *testing.T, db dbport.DB, incident, actor u
 		defer func() { _ = writer.Rollback(context.Background()) }()
 		bounded, stop := context.WithTimeout(ctx, 5*time.Second)
 		defer stop()
-		result, err := store.ApplyReferenceCollectionTx(bounded, writer, command(source, remove(target)))
+		result, err := applyReferences(bounded, store, writer, command(source, remove(target)))
 		var postgresError *pgconn.PgError
 		if errors.As(err, &postgresError) || errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("removal waited for a record lock: %v", err)
@@ -295,4 +300,128 @@ func testOrderedCollectionCommands(t *testing.T, db dbport.DB, incident, actor u
 			t.Fatalf("removal-only command: result=%#v error=%v", result, err)
 		}
 	})
+
+	t.Run("prepared collection", func(t *testing.T) {
+		ctx, cancel := testdeadline.Context(t)
+		defer cancel()
+		target, source, deleted := uuid.New(), uuid.New(), uuid.New()
+		seedParty(t, target)
+		entitytest.SeedHostRecord(t, db, incident, actor, source, "Prepared source", source.String(), "", "")
+		entitytest.SeedHostRecord(t, db, incident, actor, deleted, "Deleted source", deleted.String(), "", "")
+		envelopetest.SoftDeleteRecord(t, db, envelopetest.Tombstone{RecordID: deleted, DeletedBy: actor, AtLastUpdate: true})
+		begin := func(t *testing.T) *envelopeLockRecorder {
+			t.Helper()
+			tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+			return &envelopeLockRecorder{Tx: tx}
+		}
+		collection := func(source uuid.UUID) links.ReferenceCollection {
+			return links.ReferenceCollection{IncidentID: incident, SourceRecordID: source, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: []links.ReferenceAction{add(target)}}
+		}
+		write := func(source uuid.UUID) links.ReferenceCollectionWrite {
+			return links.ReferenceCollectionWrite{SourceRecordID: source, ActorUserID: actor, Now: now}
+		}
+		requireLocks := func(t *testing.T, tx *envelopeLockRecorder, want ...[]uuid.UUID) {
+			t.Helper()
+			sortIDs := func(ids []uuid.UUID) []uuid.UUID {
+				ids = slices.Clone(ids)
+				slices.SortFunc(ids, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+				return ids
+			}
+			if len(tx.locked) != len(want) {
+				t.Fatalf("envelope lock statements = %v, want %v", tx.locked, want)
+			}
+			for i := range want {
+				if !slices.Equal(sortIDs(tx.locked[i]), sortIDs(want[i])) {
+					t.Fatalf("envelope lock statement %d locked %v, want %v", i, tx.locked[i], want[i])
+				}
+			}
+		}
+		requireMisuse := func(t *testing.T, err error) {
+			t.Helper()
+			var invalid *links.CollectionValidationError
+			if err == nil || errors.As(err, &invalid) {
+				t.Fatalf("misuse error = %v, want an internal error", err)
+			}
+		}
+		prepare := func(t *testing.T, tx pgx.Tx, source uuid.UUID) *links.PreparedReferenceCollection {
+			t.Helper()
+			prepared, err := store.PrepareReferenceCollectionTx(ctx, tx, collection(source))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return prepared
+		}
+
+		t.Run("a named source is locked with the additions, once", func(t *testing.T) {
+			tx := begin(t)
+			prepared := prepare(t, tx, source)
+			result, err := prepared.ApplyTx(ctx, write(source))
+			if err != nil || len(result.Mutations()) != 1 {
+				t.Fatalf("apply: result=%#v error=%v", result, err)
+			}
+			requireLocks(t, tx, []uuid.UUID{target, source})
+			_, err = prepared.ApplyTx(ctx, write(source))
+			requireMisuse(t, err)
+			if active := activeLinks(t, tx, source); len(active) != 1 {
+				t.Fatalf("active links after a second apply = %v", active)
+			}
+		})
+		t.Run("a new source is locked and admitted when applying", func(t *testing.T) {
+			tx := begin(t)
+			prepared := prepare(t, tx, uuid.Nil)
+			requireLocks(t, tx, []uuid.UUID{target})
+			result, err := prepared.ApplyTx(ctx, write(source))
+			if err != nil || len(result.Mutations()) != 1 {
+				t.Fatalf("apply: result=%#v error=%v", result, err)
+			}
+			requireLocks(t, tx, []uuid.UUID{target}, []uuid.UUID{source})
+		})
+		t.Run("a new source must be an available endpoint", func(t *testing.T) {
+			tx := begin(t)
+			_, err := prepare(t, tx, uuid.Nil).ApplyTx(ctx, write(deleted))
+			var unavailable *links.EndpointUnavailableError
+			if !errors.As(err, &unavailable) || unavailable.Role != links.EndpointSource || unavailable.RecordID != deleted {
+				t.Fatalf("apply to a deleted source = %v", err)
+			}
+			if active := activeLinks(t, tx, deleted); len(active) != 0 {
+				t.Fatalf("refused apply wrote %v", active)
+			}
+		})
+		t.Run("a named source is the only source", func(t *testing.T) {
+			tx := begin(t)
+			_, err := prepare(t, tx, source).ApplyTx(ctx, write(deleted))
+			requireMisuse(t, err)
+			if len(activeLinks(t, tx, deleted)) != 0 || len(activeLinks(t, tx, source)) != 0 {
+				t.Fatal("misapplied collection wrote a link")
+			}
+		})
+		t.Run("only preparation makes one", func(t *testing.T) {
+			var zero links.PreparedReferenceCollection
+			_, err := zero.ApplyTx(ctx, write(source))
+			requireMisuse(t, err)
+			var none *links.PreparedReferenceCollection
+			_, err = none.ApplyTx(ctx, write(source))
+			requireMisuse(t, err)
+		})
+	})
+}
+
+// envelopeLockRecorder records the records each envelope lock statement run
+// through the transaction locks.
+type envelopeLockRecorder struct {
+	pgx.Tx
+	locked [][]uuid.UUID
+}
+
+func (r *envelopeLockRecorder) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	if strings.HasPrefix(sql, recordenvelope.SelectSQL) && strings.HasSuffix(sql, "FOR NO KEY UPDATE") && len(args) == 1 {
+		if ids, ok := args[0].([]uuid.UUID); ok {
+			r.locked = append(r.locked, slices.Clone(ids))
+		}
+	}
+	return r.Tx.Query(ctx, sql, args...)
 }

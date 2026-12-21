@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +33,32 @@ func newStore(t testing.TB) *links.Store {
 		t.Fatal(err)
 	}
 	return store
+}
+
+// referenceCommand is a whole reference collection command, for tests that
+// prepare and apply one in a single step.
+type referenceCommand struct {
+	IncidentID         uuid.UUID
+	SourceRecordID     uuid.UUID
+	ActorUserID        uuid.UUID
+	FieldKey           string
+	LinkType           vocabulary.LinkType
+	ExpectedTargetType string
+	Actions            []links.ReferenceAction
+	Now                time.Time
+}
+
+// applyReferences prepares a collection that names its source, as an owner
+// that already holds the source does, and applies it.
+func applyReferences(ctx context.Context, store *links.Store, tx pgx.Tx, command referenceCommand) (links.CollectionMutationResult, error) {
+	prepared, err := store.PrepareReferenceCollectionTx(ctx, tx, links.ReferenceCollection{
+		IncidentID: command.IncidentID, SourceRecordID: command.SourceRecordID, FieldKey: command.FieldKey,
+		LinkType: command.LinkType, ExpectedTargetType: command.ExpectedTargetType, Actions: command.Actions,
+	})
+	if err != nil {
+		return links.CollectionMutationResult{}, err
+	}
+	return prepared.ApplyTx(ctx, links.ReferenceCollectionWrite{SourceRecordID: command.SourceRecordID, ActorUserID: command.ActorUserID, Now: command.Now})
 }
 
 func TestActiveLinksAndTagsViewsV1Contract(t *testing.T) {
@@ -283,9 +310,9 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 			t.Fatalf("invalid endpoint %s admitted", target)
 		}
 		for _, expectedType := range []string{"", "timeline_event"} {
-			err := store.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{
+			_, err := store.PrepareReferenceCollectionTx(ctx, tx, links.ReferenceCollection{
 				IncidentID: incident.ID, FieldKey: "fixture.targets", LinkType: vocabulary.LinkTypeReferencesRecord,
-				ExpectedTargetType: expectedType, AddRecordIDs: []uuid.UUID{target},
+				ExpectedTargetType: expectedType, Actions: []links.ReferenceAction{links.AddReference(target)},
 			})
 			var invalid *links.CollectionValidationError
 			if !errors.As(err, &invalid) || invalid.Field != "fixture.targets" {
@@ -293,9 +320,9 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 			}
 		}
 	}
-	if err := store.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{
+	if _, err := store.PrepareReferenceCollectionTx(ctx, tx, links.ReferenceCollection{
 		IncidentID: incident.ID, FieldKey: "fixture.targets", LinkType: vocabulary.LinkTypeReferencesRecord,
-		ExpectedTargetType: "party", AddRecordIDs: []uuid.UUID{host},
+		ExpectedTargetType: "party", Actions: []links.ReferenceAction{links.AddReference(host)},
 	}); err == nil {
 		t.Fatal("wrong collection endpoint type admitted")
 	}
@@ -350,6 +377,36 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 	}
 }
 
+// linkStatementRecorder records the text and arguments of each statement on
+// record_links that a command sends through the transaction.
+type linkStatementRecorder struct {
+	pgx.Tx
+	statements []string
+	arguments  [][]any
+}
+
+func (r *linkStatementRecorder) record(sql string, args []any) {
+	if strings.Contains(sql, "record_links") {
+		r.statements = append(r.statements, sql)
+		r.arguments = append(r.arguments, args)
+	}
+}
+
+func (r *linkStatementRecorder) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	r.record(sql, args)
+	return r.Tx.Exec(ctx, sql, args...)
+}
+
+func (r *linkStatementRecorder) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	r.record(sql, args)
+	return r.Tx.Query(ctx, sql, args...)
+}
+
+func (r *linkStatementRecorder) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	r.record(sql, args)
+	return r.Tx.QueryRow(ctx, sql, args...)
+}
+
 type linksReadFailureTx struct {
 	pgx.Tx
 	err error
@@ -389,7 +446,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	store := newStore(t)
 	fieldA := "fixture.links.field_a"
 	fieldB := "fixture.links.field_b"
-	fieldAResult, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+	fieldAResult, err := applyReferences(ctx, store, tx, referenceCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now,
@@ -398,7 +455,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 		t.Fatalf("insert field A link: result=%#v err=%v", fieldAResult, err)
 	}
 	linkAID := mutationTargetUUID(t, fieldAResult.Mutations()[0])
-	replayedA, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+	replayedA, err := applyReferences(ctx, store, tx, referenceCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now.Add(time.Second),
@@ -406,7 +463,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	if err != nil || len(replayedA.Mutations()) != 0 {
 		t.Fatalf("same-field replay = (%#v, %v), want no mutation for %s", replayedA, err, linkAID)
 	}
-	fieldBResult, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+	fieldBResult, err := applyReferences(ctx, store, tx, referenceCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: fieldB, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now,
@@ -501,7 +558,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 
 	collectionField := "fixture.links.collection"
-	collectionCreate, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+	collectionCreate, err := applyReferences(ctx, store, tx, referenceCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: collectionField, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now.Add(4 * time.Second),
@@ -512,7 +569,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 	requireCanonicalRecordLinkMutationValue(t, mutationMap(t, collectionCreateMutations[0].AfterValue()))
 	mutationMap(t, collectionCreateMutations[0].AfterValue())["field_key"] = "caller_corruption"
-	collectionDelete, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+	collectionDelete, err := applyReferences(ctx, store, tx, referenceCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: collectionField, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		Actions: []links.ReferenceAction{links.RemoveReference(dst)}, Now: now.Add(5 * time.Second),
@@ -603,7 +660,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 			t.Fatalf("record fact lost typed link vocabulary: %#v", fact)
 		}
 	}
-	fieldADelete, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+	fieldADelete, err := applyReferences(ctx, store, tx, referenceCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		Actions: []links.ReferenceAction{links.RemoveReference(dst)}, Now: now.Add(2 * time.Second),
@@ -611,7 +668,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	if err != nil || len(fieldADelete.Mutations()) != 1 || mutationTargetUUID(t, fieldADelete.Mutations()[0]) != linkAID {
 		t.Fatalf("tombstone exact field A binding: result=%#v err=%v", fieldADelete, err)
 	}
-	if _, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+	if _, err := applyReferences(ctx, store, tx, referenceCommand{
 		IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 		FieldKey: "fixture.links.foreign", LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 		Actions: []links.ReferenceAction{links.RemoveReference(dst)}, Now: now.Add(3 * time.Second),
@@ -639,7 +696,7 @@ SELECT
 		// tombstoned link's active identity. Restoring the first link while
 		// the second is active breaks that identity, so the order of the two
 		// inverses in one request decides the outcome, as if one at a time.
-		readd, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
+		readd, err := applyReferences(ctx, store, tx, referenceCommand{
 			IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
 			FieldKey: fieldA, LinkType: vocabulary.LinkType(vocabulary.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
 			Actions: []links.ReferenceAction{links.AddReference(dst)}, Now: now.Add(8 * time.Second),
@@ -682,6 +739,149 @@ SELECT record_link_id FROM record_links
    AND link_type = 'references_record' AND field_key = $4 AND deleted_at IS NULL
 `, incident.ID, src, dst, fieldA).Scan(&activeID); err != nil || activeID != linkAID {
 			t.Fatalf("active field A binding = %s, %v; want the restored %s", activeID, err, linkAID)
+		}
+	})
+
+	t.Run("retained refusals keep their precedence", func(t *testing.T) {
+		// The provider decodes each entry once. An entry whose target names
+		// another link is refused by that decode as not reversible, and an
+		// entry of another incident is not found. A stored row that history
+		// cannot hold is not reversible, even when it also differs from the
+		// entry's after value.
+		linkCreate := fieldBResult.Mutations()[0]
+		linkID := mutationTargetUUID(t, linkCreate)
+		link := rollbackcontract.NonRowTarget{
+			IncidentID: incident.ID, TargetKind: linkCreate.TargetKind(), TargetID: linkCreate.TargetID(),
+			OperationKind: linkCreate.OperationKind(), AfterValue: mutationMap(t, linkCreate.AfterValue()),
+		}
+		otherLink, otherIncident := link, link
+		otherLink.TargetID = linkAID.String()
+		otherIncident.IncidentID = uuid.New()
+		tagged, err := store.ApplyTagCollectionTx(ctx, tx, links.TagCollectionCommand{
+			IncidentID: incident.ID, RecordID: dst, ActorUserID: actor.ID, FieldKey: "timeline.tags",
+			Actions: []links.TagAction{links.AddTag(links.TagText{RawText: "Precedence", NormalizedText: "precedence"})}, Now: now.Add(10 * time.Second),
+		})
+		if err != nil || len(tagged.Mutations()) != 1 {
+			t.Fatalf("add precedence tag: result=%#v err=%v", tagged, err)
+		}
+		tagCreate := tagged.Mutations()[0]
+		tagAfter := mutationMap(t, tagCreate.AfterValue())
+		tag := rollbackcontract.NonRowTarget{
+			IncidentID: incident.ID, TargetKind: tagCreate.TargetKind(), TargetID: tagCreate.TargetID(),
+			OperationKind: tagCreate.OperationKind(), AfterValue: tagAfter,
+		}
+		otherTagIncident := tag
+		otherTagIncident.IncidentID = uuid.New()
+		tagID := uuid.MustParse(tagAfter["record_tag_id"].(string))
+		tagUpdatedAt, err := time.Parse(time.RFC3339Nano, tagAfter["updated_at"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		contribution := links.RevisionProviderContribution()
+		requireDescribed := func(linkWant, tagWant []error) {
+			t.Helper()
+			for kind, check := range []struct {
+				targets []rollbackcontract.NonRowTarget
+				want    []error
+			}{{[]rollbackcontract.NonRowTarget{link, otherLink, otherIncident}, linkWant}, {[]rollbackcontract.NonRowTarget{tag, otherTagIncident}, tagWant}} {
+				provider := contribution.NonRowTargets[kind]
+				results, err := provider.RollbackProvider.DescribeTargetsTx(ctx, tx, rollbackcontract.DescribeTargetsRequest{Targets: check.targets})
+				if err != nil || len(results) != len(check.targets) {
+					t.Fatalf("describe %s targets = %#v, %v", provider.TargetKind, results, err)
+				}
+				for index, result := range results {
+					if !errors.Is(result.Err, check.want[index]) {
+						t.Fatalf("%s target %d refusal = %v, want %v", provider.TargetKind, index, result.Err, check.want[index])
+					}
+				}
+			}
+		}
+		notReversible, notFound := rollbackcontract.ErrTargetNotReversible, rollbackcontract.ErrTargetNotFound
+		requireDescribed([]error{nil, notReversible, notFound}, []error{nil, notFound})
+		// The table admits both values: a manual link with a confidence and a
+		// tag updated before it was created.
+		if _, err := tx.Exec(ctx, `UPDATE record_links SET confidence = 50 WHERE record_link_id = $1`, linkID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE record_tags SET updated_at = created_at - interval '1 second' WHERE record_tag_id = $1`, tagID); err != nil {
+			t.Fatal(err)
+		}
+		requireDescribed([]error{notReversible, notReversible, notFound}, []error{notReversible, notFound})
+		if _, err := tx.Exec(ctx, `UPDATE record_links SET confidence = NULL WHERE record_link_id = $1`, linkID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE record_tags SET updated_at = $2 WHERE record_tag_id = $1`, tagID, tagUpdatedAt); err != nil {
+			t.Fatal(err)
+		}
+		requireDescribed([]error{nil, notReversible, notFound}, []error{nil, notFound})
+	})
+
+	t.Run("ensure looks a link up once", func(t *testing.T) {
+		// Ensure locks the link the command names with the statement the
+		// upsert locks it with, and sends no other statement when it finds
+		// one. A link it finds is returned unchanged, with no entry, whatever
+		// its provenance and confidence. Only a missing link is admitted and
+		// inserted. A malformed command is refused before any read.
+		note, other, observed := uuid.New(), uuid.New(), uuid.New()
+		for _, recordID := range []uuid.UUID{note, other} {
+			timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, recordID)
+		}
+		entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, observed, "Links ensure host", "links-ensure-host", "", "")
+		manual := links.UpsertLinkCommand{
+			IncidentID: incident.ID, SrcRecordID: note, DstRecordID: other,
+			LinkType: vocabulary.LinkTypeReferencesRecord, Provenance: vocabulary.LinkProvenanceManual,
+			OwnerUserID: actor.ID, Now: now.Add(20 * time.Second),
+		}
+		recorded := func(run func(*links.Store, context.Context, pgx.Tx, links.UpsertLinkCommand) (links.RecordLinkCommandResult, error), command links.UpsertLinkCommand) (links.RecordLinkCommandResult, []string, error) {
+			t.Helper()
+			recorder := &linkStatementRecorder{Tx: tx}
+			result, err := run(store, ctx, recorder, command)
+			return result, recorder.statements, err
+		}
+		ensure, upsert := (*links.Store).EnsureAssociationTx, (*links.Store).UpsertLinkCommandTx
+
+		created, createStatements, err := recorded(ensure, manual)
+		mutation, changed := created.Mutation()
+		if err != nil || !changed || mutation.OperationKind() != "create" || len(createStatements) != 2 ||
+			!strings.HasSuffix(strings.TrimSpace(createStatements[0]), "FOR UPDATE") || !strings.HasPrefix(strings.TrimSpace(createStatements[1]), "INSERT INTO record_links") {
+			t.Fatalf("ensure a missing link = (%#v, %v), statements %q; want one locked lookup and one insert", created, err, createStatements)
+		}
+		lookup := createStatements[:1]
+		replay := manual
+		replay.Now = manual.Now.Add(time.Second)
+		for name, run := range map[string]func(*links.Store, context.Context, pgx.Tx, links.UpsertLinkCommand) (links.RecordLinkCommandResult, error){"ensure": ensure, "upsert": upsert} {
+			kept, statements, err := recorded(run, replay)
+			if _, changed := kept.Mutation(); err != nil || changed || kept.RecordLinkID != created.RecordLinkID || !slices.Equal(statements, lookup) {
+				t.Fatalf("%s an existing link = (%#v, %v), statements %q; want it unchanged after the lookup %q", name, kept, err, statements, lookup)
+			}
+		}
+
+		confidence := 100
+		matched, err := store.UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{
+			IncidentID: incident.ID, SrcRecordID: note, DstRecordID: observed,
+			LinkType: vocabulary.LinkTypeObservedOnHost, Provenance: vocabulary.LinkProvenanceAutoMatch, Confidence: &confidence,
+			OwnerUserID: actor.ID, Now: manual.Now,
+		})
+		if _, changed := matched.Mutation(); err != nil || !changed {
+			t.Fatalf("auto-match an observation = (%#v, %v)", matched, err)
+		}
+		observation := manual
+		observation.DstRecordID, observation.LinkType = observed, vocabulary.LinkTypeObservedOnHost
+		kept, statements, err := recorded(ensure, observation)
+		if _, changed := kept.Mutation(); err != nil || changed || kept.RecordLinkID != matched.RecordLinkID || !slices.Equal(statements, lookup) {
+			t.Fatalf("ensure a manual observation over an auto-match = (%#v, %v), statements %q; want the auto-match unchanged", kept, err, statements)
+		}
+		var provenance string
+		var stored *int
+		if err := tx.QueryRow(ctx, `SELECT provenance, confidence FROM record_links WHERE record_link_id = $1`, matched.RecordLinkID).Scan(&provenance, &stored); err != nil ||
+			provenance != "auto_match" || stored == nil || *stored != 100 {
+			t.Fatalf("ensured observation = %s, %v, %v; want auto_match with confidence 100", provenance, stored, err)
+		}
+
+		malformed := manual
+		malformed.OwnerUserID = uuid.Nil
+		if refused, statements, err := recorded(ensure, malformed); err == nil || len(statements) != 0 {
+			t.Fatalf("ensure without an owner = (%#v, %v), statements %q; want a refusal before any read", refused, err, statements)
 		}
 	})
 }

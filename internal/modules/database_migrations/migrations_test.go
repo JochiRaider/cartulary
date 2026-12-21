@@ -322,7 +322,7 @@ func TestCatalogRollbackAndForwardTraversal_Integration(t *testing.T) {
 		assertMigrationHead(t, database.SQL(), version)
 	}
 	for version := int64(1); version <= head; version++ {
-		if version == 57 || version == 58 {
+		if version == 57 || version == 58 || version == 59 {
 			before := semanticCatalogState(t, database.SQL())
 			if err := database.ApplyThrough(t.Context(), version); err != nil {
 				t.Fatal(err)

@@ -117,10 +117,11 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	if err != nil {
 		return MutationResult{}, err
 	}
-	if err := validatePatchReferencesTx(ctx, tx, f.referenceTargets, f.catalog, f.linkStore, meta.IncidentID, request); err != nil {
+	collections, err := preparePatchReferencesTx(ctx, tx, f.referenceTargets, f.catalog, f.linkStore, meta.IncidentID, command.RecordID, request)
+	if err != nil {
 		return MutationResult{}, err
 	}
-	changed, collectionMutations, err := f.applyPatchTx(ctx, tx, meta.IncidentID, command.RecordID, command.ActorUserID, request, command.Now.UTC())
+	changed, collectionMutations, err := f.applyPatchTx(ctx, tx, meta.IncidentID, command.RecordID, command.ActorUserID, request, collections, command.Now.UTC())
 	if err != nil {
 		return MutationResult{}, err
 	}
@@ -223,36 +224,43 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	}, nil
 }
 
-func validatePatchReferencesTx(
+// preparePatchReferencesTx checks a patch's member and direct references and
+// prepares its collections for the record, in the field-key order that
+// admission gives the changes.
+func preparePatchReferencesTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	targets ReferenceTargetCapability,
 	catalog *sourcecatalog.Catalog,
 	linkStore LinkCapability,
 	incidentID uuid.UUID,
+	recordID uuid.UUID,
 	request PatchRequest,
-) error {
+) (map[string]*links.PreparedReferenceCollection, error) {
+	prepared := make(map[string]*links.PreparedReferenceCollection)
 	for _, change := range request.Changes {
 		if change.Value != nil && change.Value.UUID != nil && isMemberUserReferenceField(catalog, change.FieldKey) {
 			if err := validateIncidentMemberUserTx(ctx, tx, incidentID, *change.Value.UUID, change.FieldKey); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		if change.Value != nil && change.Value.UUID != nil {
 			if err := validateDirectReferenceTx(ctx, tx, targets, catalog, incidentID, change.FieldKey, *change.Value.UUID); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		if change.Collection != nil {
-			if err := validateCollectionPayloadTx(ctx, tx, linkStore, request.ViewSchemaID, incidentID, change.FieldKey, *change.Collection); err != nil {
-				return err
+			collection, err := prepareCollectionTx(ctx, tx, linkStore, request.ViewSchemaID, incidentID, recordID, change.FieldKey, *change.Collection)
+			if err != nil {
+				return nil, err
 			}
+			prepared[change.FieldKey] = collection
 		}
 	}
-	return nil
+	return prepared, nil
 }
 
-func (f *MutationFacade) applyPatchTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, request PatchRequest, now time.Time) (bool, []links.Mutation, error) {
+func (f *MutationFacade) applyPatchTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, request PatchRequest, collections map[string]*links.PreparedReferenceCollection, now time.Time) (bool, []links.Mutation, error) {
 	changed := false
 	collectionMutations := make([]links.Mutation, 0)
 	var beforeTask policy.TaskLifecycleState
@@ -288,7 +296,7 @@ func (f *MutationFacade) applyPatchTx(ctx context.Context, tx pgx.Tx, incidentID
 			continue
 		}
 		if change.Collection != nil {
-			applied, mutations, err := f.applyCollectionPayloadTx(ctx, tx, request.ViewSchemaID, incidentID, recordID, actorID, change.FieldKey, *change.Collection, now)
+			applied, mutations, err := applyPreparedCollectionTx(ctx, collections[change.FieldKey], recordID, actorID, now)
 			if err != nil {
 				return false, nil, err
 			}

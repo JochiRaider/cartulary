@@ -2,9 +2,11 @@
 
 ## 1. Current State
 
-**Session F complete, 2026-12-21 UTC, not committed.** Sessions A to E are committed on `main`: session D as `09fb9a40c`, the session E plan as `15b509d94` and session E as `2f25c8cdc`. Session F ran S-19 to S-26 under the request of 2026-12-21. Its 55 changed paths are in the working tree, and §15.7 records each slice. SP-1 awaits approval by name.
+**Session G complete, 2026-12-21 UTC.** Sessions A to F are committed on `main`: session D as `09fb9a40c`, the session E plan as `15b509d94`, session E as `2f25c8cdc` and session F as `a7ded35b4`. Session G, S-27 to S-34, ran on 2026-12-21, each slice under the owner's authorization of that slice, and the owner granted RB-009 for migration 00059. Its plan and slice records are §16, now in the History part. Nothing in session G is committed. SP-1 awaits approval by name.
 
 **Session F.** Every owner that writes a Links collection applies `actions[]` in request order, through one ordered reference command and one ordered tag command (S-19, S-20). Bundle preparation and merge repointing build nothing they discard (S-21). The history entry has one typed path and no reflection (S-22). Each stored row has one shape, one scanner and one statement home, `internal/rowstore`, and merge tag history comes from the stored rows (S-23, F-039). A missing Note association is a Links sentinel, and every read that crosses the boundary names itself in its error (S-24). Names, inventory and routing match the code (S-25). S-26 checked §15.5 and consolidated this tracker. The plan and slice records are §15, in the History part.
+
+**Session G.** Session G removes redundant work and unused authority. S-27 characterizes first. Then session G admits each collection addition once per request (S-28), decodes each retained value once (S-29) and gives ensure a single lookup (S-30). It moves every root statement on the two tables into `rowstore` under a checked rule (S-31) and narrows the runtime grant (S-32). S-27 to S-34 are done. S-27 found that a create checked its fields in map order (F-047), and S-28 gave creates the field-key order that patches use. S-29 found that the merge recheck can fail on rows the table admits, so it stays, on the typed row. S-30 gave ensure one locked lookup and moved the association reads into `rowstore`. Ensure now checks its command before it reads. S-31 moved the root's last three statements on the two tables into `rowstore`. One policy rule per table now admits writes only in `rowstore` and `sourcestate`, and locks only in `rowstore`. S-31 also deleted a rule that restated Go's `internal/` rule. S-32 added migration 00059, which revokes the runtime `DELETE` on both tables, and the registered rollback test now round-trips it. S-33 folded the two duplicates and removed a production export that only the plan test used. S-34 checked §16.5 and consolidated this tracker. The plan and the slice records are §16.
 
 **Module.** `internal/modules/links` owns record links and record tags. The public packages are:
 
@@ -13,7 +15,7 @@
 - `vocabulary`: the closed link type and provenance vocabularies;
 - `partyassignment`: assignment fields and facts.
 
-Private packages under `internal/` hold the canonical history codec (`valuecodec`), the history entry (`mutationvalue`), merge repointing (`mergeeffects`), rollback (`revisionprovider`), bundle and recovery state (`sourcestate`) and every full-row statement of the two tables (`rowstore`). Every package has a package comment that states its ownership.
+Private packages under `internal/` hold the canonical history codec (`valuecodec`), the history entry (`mutationvalue`), merge repointing (`mergeeffects`), rollback (`revisionprovider`), bundle and recovery state (`sourcestate`) and every statement on the two tables outside `facts` and `sourcestate` (`rowstore`). Every package has a package comment that states its ownership.
 
 **Production readiness, as §14 defines it.**
 
@@ -22,7 +24,7 @@ Private packages under `internal/` hold the canonical history codec (`valuecodec
 | Every Links-owned guarantee has evidence that fails when the guarantee breaks | Met for the mapped guarantees. §4 lists the characterization a change to an untouched contract needs first. | S-10; §8 V-RESTORE, V-TAGLABEL, V-SUPPORT, V-ANCHOR |
 | One public name per concept | Met | S-11, S-13 |
 | No exported symbol exists only for its own package | Met | S-14 and S-18 export scans |
-| Boundary policy states invariants, not history | Met. Four structural Links rules remain. | S-12; §8 V-BOUND, V-CHECKER |
+| Boundary policy states invariants, not history | Met. Five structural Links rules remain since S-31, which replaced the `facts` read-only rule with one rule per table. | S-12; §8 V-BOUND, V-CHECKER |
 | Construction fails in one documented way | Met. Every constructor returns an error. | S-15 |
 | Ownership and invariants are readable from the code | Met. Package and API doc comments are in place. | S-16 |
 
@@ -36,43 +38,50 @@ Private packages under `internal/` hold the canonical history codec (`valuecodec
 | Each stored row has one shape, one scanner and one home for its statements | Met. One typed value, one scanner and one statement package per table (S-23). | S-23 |
 | An error that crosses the Links boundary is a Links error with context | Met. No Links contract returns a driver sentinel, and each boundary read names itself (S-24). | S-24 |
 
+**Production readiness, as §16 extends it.** Session G met all five properties. Each names the slice that met it.
+
+| Property | State | Planned slice |
+| --- | --- | --- |
+| Each addition is locked and admitted once per request, and only an admitted collection can be applied | Met. Owners prepare each collection once and apply the prepared value, which only preparation makes and which applies once (F-041). | S-28 |
+| Each operation decodes each retained value once and reads each row once | Met. Since S-29 the rollback provider decodes each target once and `mergeeffects` checks the typed row (F-042). Since S-30 ensure reads the link once, with the lock the upsert takes (F-043). | S-29, S-30 |
+| Outside `facts` and `sourcestate`, every statement on the two tables is in `rowstore`, and the checker enforces where writes and locks may appear | Met. Since S-31 the root holds no statement on the two tables. `links-record-links-owner-access` and `links-record-tags-owner-access` admit writes only in `rowstore` and `sourcestate`, and locks only in `rowstore` (F-044). | S-30, S-31 |
+| Boundary policy states only what the Go toolchain does not already enforce | Met. S-31 deleted `link-revision-provider-import`, which restated Go's `internal/` rule (F-045). | S-31 |
+| On the two tables, the runtime role holds only the privileges that their owner uses | Met. Since S-32, migration 00059 revokes the runtime `DELETE`, and both tables have runtime class `table_read_insert_update` (F-038). | S-32, after RB-009 |
+
 **Open items.**
 
 | Item | State | Where |
 | --- | --- | --- |
-| Session F: F-031 to F-040 and G-24 to G-30 | Complete and not committed. F-038 stays recorded. | §15.5, §15.7 |
-| F-038: the runtime `DELETE` grant on the two Links tables has no Links statement that uses it | Recorded, not planned. Needs evidence about the maintenance role, then a schema authorization. | §5, §15.2 G-31 |
 | SP-1, the proposed AC-631 clause (G-23) | Awaits approval by name. No adopted line changes until then. | §11, §13.4 |
 | Characterization preconditions, including bulk, paste, conflicts and save state | Required before a change to the named contracts. S-19 covered the collection-order part: §8 V-ORDER-*, V-CONFLICT and V-PASTE. | §4 |
 | Owners next to Links that no session reviewed in depth | Generic bulk and paste execution, pending-save replay, the grid adapter, the generic import lifecycle and full recovery orchestration. Open them and their selectors before widening a slice to them. | §1A |
 
-**Reading order.** Read §2 for the inventory, §4 for contracts, §5 for standing findings, §8 for validation selections, §11 for open questions, blockers and the restart procedure, and §11 also for the restart procedure. The part after the History heading records sessions A to F, with session F's plan and slice records in §15. Its sections keep their numbers, so references such as §13.5, §14.6 and §15.7 still resolve.
+**Reading order.** Read §2 for the inventory, §4 for contracts, §5 for standing findings, §8 for validation selections, and §11 for open questions and the restart procedure. The part after the History heading records sessions A to G, with session F's plan and slice records in §15 and session G's in §16. Its sections keep their numbers, so references such as §13.5, §14.6, §15.7 and §16.7 still resolve.
 
 ## 2. Current-State Repository Inventory
 
-Paths are relative to `internal/modules/links/`. After S-23, the 62 files comprise 34 production files, 24 test files and four test-support files. There are 32 top-level Go test functions. Session D added `coordinator.go`, `record_reference_window.go` and `record_references_test.go`. Session E added no file and removed five empty, untracked directories. S-20 added `collection_order_test.go` and S-22 added `projection_refresh_test.go`. S-23 replaced `field_refs.go` and `internal/revisionprovider/repository.go` with `internal/rowstore/links.go` and `tags.go`. Every Links package now has a package comment. No files are excluded. H indicates changes could affect authority, storage, authorization or atomicity. M indicates consumer or verification risk. L indicates isolated fixture support. A dash means no direct generated dependency or distinct contract was identified. Named contracts include indirect effects.
+Paths are relative to `internal/modules/links/`. After S-23, the 62 files comprise 34 production files, 24 test files and four test-support files. There are 32 top-level Go test functions. Session D added `coordinator.go`, `record_reference_window.go` and `record_references_test.go`. Session E added no file and removed five empty, untracked directories. S-20 added `collection_order_test.go` and S-22 added `projection_refresh_test.go`. S-23 replaced `field_refs.go` and `internal/revisionprovider/repository.go` with `internal/rowstore/links.go` and `tags.go`. S-31 replaced `record_reference_window.go` with `internal/rowstore/link_reads.go`, so the counts hold. Every Links package now has a package comment. No files are excluded. H indicates changes could affect authority, storage, authorization or atomicity. M indicates consumer or verification risk. L indicates isolated fixture support. A dash means no direct generated dependency or distinct contract was identified. Named contracts include indirect effects.
 
 ### Root production files
 
 | Path | Current responsibility | Exported/public symbols or package surface | Inbound callers | Outbound dependencies | Tests touching it | Generated artifacts or contracts touched | Suspected target owner module | Risk level | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `association_lookup.go` | Bounded explicit associations and ensure | `ErrAssociationNotFound`, `AssociationLookup`, `AssociationLink`, `ListAssociationsTx`, `LoadAssociationTx`, `EnsureAssociationTx` | Artifacts Note owner | pgx, link commands | `TestNoteAssociationResource`, V-STORE | Note association API | Links | H | Null field only. Ensure preserves existing provenance. A missing association is the Links sentinel, and other failures name the read (S-24). |
-| `collection_actions.go` | Ordered collection commands, validation and target admission | `ReferenceCollectionCommand`, `ReferenceAction` with `AddReference` and `RemoveReference`, `ReferenceCollectionValidation`, `ValidateReferenceCollectionTx`, `TagCollectionCommand`, `TagAction` with `AddTag` and `RemoveTag`, `TagText`, `RecordTagRef`, `ValidateTagCollection`, `CollectionValidationError` | Timeline assembly, Artifacts, Tasks/Decisions, Entities | Records, merged facts, partyassignment | Collection order and locks, assignments, merged endpoints | Collection actions | Links | H | One lock statement per command in canonical UUID order. Borrowed transaction and field-scoped errors. |
-| `collection_mutations.go` | Scalar sync and ordered reference and tag collection writes | `CollectionMutationResult` with `Mutations` and `ChangedTargetIDs`, `SyncFieldReferenceTx`, `ApplyReferenceCollectionTx`, `ApplyTagCollectionTx` | Source facades and adapters | pgx, rowstore, mutationvalue, valuecodec | Store, route, assignment, locks, order | Mutations and collection payloads | Links | H | A command admits once, then applies its actions in request order. Reference and tag writes have different projection paths. The tag create and delete constructors each name the record their operation addresses. No SQL since S-23. |
+| `association_lookup.go` | Bounded explicit associations and ensure | `ErrAssociationNotFound`, `AssociationLookup`, `AssociationLink`, `ListAssociationsTx`, `LoadAssociationTx`, `EnsureAssociationTx` | Artifacts Note owner | pgx, rowstore, link commands | `TestNoteAssociationResource`, V-STORE, V-MERGED | Note association API | Links | H | Null field only. Ensure preserves existing provenance. A missing association is the Links sentinel, and other failures name the read (S-24). Since S-30 it holds no SQL: ensure looks the link up once, locked, and admits the endpoints only to create it. |
+| `collection_actions.go` | Ordered collection commands, their preparation and admission | `ReferenceCollection`, `ReferenceAction` with `AddReference` and `RemoveReference`, `PrepareReferenceCollectionTx`, `PreparedReferenceCollection`, `ReferenceCollectionWrite`, `TagCollectionCommand`, `TagAction` with `AddTag` and `RemoveTag`, `TagText`, `RecordTagRef`, `ValidateTagCollection`, `CollectionValidationError` | Timeline assembly, Artifacts, Tasks/Decisions, Entities | Records, merged facts, partyassignment | Collection order and locks, assignments, merged endpoints | Collection actions | Links | H | Preparation locks the additions, and a named source, in one statement in canonical UUID order. A prepared collection is bound to its transaction and applies once. Borrowed transaction and field-scoped errors. |
+| `collection_mutations.go` | Scalar sync and ordered reference and tag collection writes | `CollectionMutationResult` with `Mutations` and `ChangedTargetIDs`, `SyncFieldReferenceTx`, `PreparedReferenceCollection.ApplyTx`, `ApplyTagCollectionTx` | Source facades and adapters | pgx, rowstore, mutationvalue, valuecodec | Store, route, assignment, locks, order | Mutations and collection payloads | Links | H | Applying a prepared collection admits only a source that preparation could not name, then applies the actions in request order. Reference and tag writes have different projection paths. The tag create and delete constructors each name the record their operation addresses. No SQL since S-23. |
 | `commands.go` | Typed commands and result access | `Mutation`, four commands typed with `vocabulary.LinkType` and `vocabulary.LinkProvenance`, `RecordLinkCommandResult.Mutation` | Source owners and assembly | vocabulary, mutationvalue | Store, merge, route | Relationship vocabulary | Links | M | Entries are immutable, so results return them without copying (S-22) |
 | `coordinator.go` | Merge repointing and projection-dependency capability | `Coordinator`, `NewCoordinator` | Entity merge and Revisions assembly | None; its methods live in `merge_effects.go` and `projection_dependencies.go` | Merge, Entities and Revisions tests | Merge history and projection dependencies | Links | H | Holds no merged facts and has no write method |
 | `history_projection.go` | Semantic history units | `projectLinkHistory`, `projectTagHistory` (private) | Revision contribution | historycontract | Contribution and route history | History units | Links | H | Distinct evidence-association kind |
 | `incident_bundle_source_port.go` | Bundle contribution | `NewIncidentBundleSourcePort` | Incident portability assembly, test support | sourceport, sourcestate | Portability and contribution tests | Bundle v8 | Links | H | Thin owner entrypoint |
 | `item_refs.go` | Format and parse opaque references | Record, Party and Tag item refs and parsers; private `recordLinkItemRef` | Source owners, Timeline adapter, reference read | UUID, strings | Item refs, Workbook integration | Item identity | Links | M | Keep item parsing independent of history admission |
 | `merge_effects.go` | Merge effect facade | `Coordinator.RepointMergedLinksTx`, `Coordinator.RepointMergedTagsTx`, command aliases and results | Entity merge assembly | mergeeffects, mutationvalue | Merge, entity and Revisions tests | Merge history | Links | H | The commands alias the package's types (S-21). Copies mutations and invalidations on read. Passes only endpoint admission (S-23). |
-| `projection_dependencies.go` | Bidirectional invalidation scope | `Coordinator.ProjectionDependentsTx` | Entity merge and Revisions assembly | pgx, retained links | Merge and rollback evidence | Projection dependencies | Links | H | Endpoint deletion can hide an existing dependency. Every failure names the read (S-24). |
+| `projection_dependencies.go` | Bidirectional invalidation scope | `Coordinator.ProjectionDependentsTx` | Entity merge and Revisions assembly | pgx, rowstore | Merge and rollback evidence | Projection dependencies | Links | H | Endpoint deletion can hide an existing dependency. Every failure names the read (S-24). Since S-31 the statement is `rowstore.ListLinkedRecordIDsTx`. |
 | `projection_mutations.go` | Refresh the records a write's links join | Private `publishProjectionEffectsTx` | Link and collection commands | `ProjectionRows` | `projection_refresh_test.go`, writer overlap, route integration | Projection refresh | Links | H | Each write passes the endpoints of the links it changed; sorted and deduplicated (S-22) |
-| `record_link_commands.go` | Upsert, supersede and tombstone | `UpsertLinkCommandTx`, `InsertSupersedesCommandTx`, `TombstoneActiveLinkCommandTx` | Timeline, Evidence, Assessments, Artifacts | pgx, rowstore, valuecodec, mutationvalue | Store, endpoint locks, merged endpoints | Canonical mutations | Links | H | Preserve no-op and metadata patch semantics |
-| `record_reference_window.go` | One bounded keyset window: SQL, arguments and row scan | Private `recordReferenceWindow`, `listRecordReferenceWindowTx` | `RecordReferences.List`, plan test through `export_test.go` | pgx | Reference plan, cancellation, Workbook integration | `listRecordReferences` | Links | H | Unfiltered by design, so only `List` reads a window. Failures name the read and keep their cause (S-24). |
-| `record_references.go` | Authorization, eligibility, window loop and page assembly | `RecordReferences.List`, `NewRecordReferences`, DTOs, ports, `RecordReferenceFact` | Workbook assembly, Artifacts and Projections adapters | dbport, pgx, envelopes, injected access and owner facts | Reference plan, cancellation, Workbook integration | `listRecordReferences` | Links | H | Each page re-derives authorization and eligibility. A failed read returns a zero page. |
+| `record_link_commands.go` | Upsert, supersede and tombstone | `UpsertLinkCommandTx`, `InsertSupersedesCommandTx`, `TombstoneActiveLinkCommandTx` | Timeline, Evidence, Assessments, Artifacts | pgx, rowstore, valuecodec, mutationvalue | Store, endpoint locks, merged endpoints | Canonical mutations | Links | H | Preserve no-op and metadata patch semantics. Since S-30 upsert, ensure and supersede share the command check, the locked lookup and the insert step. Since S-33 the no-op test is the codec's `HasProvenanceAndConfidence`. |
+| `record_references.go` | Authorization, eligibility, the window check and loop, and page assembly | `RecordReferences.List`, `NewRecordReferences`, DTOs, ports, `RecordReferenceFact` | Workbook assembly, Artifacts and Projections adapters | dbport, pgx, rowstore, envelopes, injected access and owner facts | Reference plan, cancellation, Workbook integration | `listRecordReferences` | Links | H | Each page re-derives authorization and eligibility. A failed read returns a zero page. Since S-31 `listRecordReferenceWindowTx` checks each window, reads it through `rowstore` and maps it to facts. No other production code reads a window. |
 | `recovery_state.go` | Recovery contribution | `RecoveryStateContribution` | Recovery assembly | sourcestate, recoverystate | Source state contribution test | Recovery catalog | Links | H | Authoritative and transient inventory |
 | `revision_provider_contribution.go` | Register both non-row targets | `RevisionProviderContribution` | Revision assembly | Revisions, revisionprovider, valuecodec | Contribution, history, rollback | Target catalog | Links | H | Validator, references, facets and inverses |
-| `store.go` | Construction, endpoint locks, metadata policy and supersession checks | `Store`, `MergedEntityFacts`, `NewStore` and `NewMutationStore` (both return errors), `ProjectionRows`, `EndpointRole` and its constants, `EndpointUnavailableError`, `IsMergedEndpointTx`, `HasActiveIncomingSupersedesLinkForUpdateTx` | Application assembly, Entities | Records, enveloperead, vocabulary, pgx | Store, locks, merged endpoint | Admission and storage | Links | H | Both writer modes refuse absent merged facts with an error. The supersedes lookup relies on its unique index (S-23). |
+| `store.go` | Construction, endpoint locks, metadata policy and supersession checks | `Store`, `MergedEntityFacts`, `NewStore` and `NewMutationStore` (both return errors), `ProjectionRows`, `EndpointRole` and its constants, `EndpointUnavailableError`, `IsMergedEndpointTx`, `HasActiveIncomingSupersedesLinkForUpdateTx` | Application assembly, Entities | Records, enveloperead, rowstore, vocabulary, pgx | Store, locks, merged endpoint | Admission and storage | Links | H | Both writer modes refuse absent merged facts with an error. The supersedes lookup relies on its unique index (S-23). Since S-31 the lookup is `rowstore.LockActiveIncomingSupersedesTx`, and the file holds no SQL. Since S-33 one endpoint lock returns both envelopes. The active, fresh and supersedes checks build on it. |
 
 ### Facts, assignment and vocabulary
 
@@ -91,15 +100,16 @@ Paths are relative to `internal/modules/links/`. After S-23, the 62 files compri
 
 | Path | Current responsibility | Exported/public symbols or package surface | Inbound callers | Outbound dependencies | Tests touching it | Generated artifacts or contracts touched | Suspected target owner module | Risk level | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `internal/mergeeffects/merge_effects.go` | Repoint and deduplicate | Internal `RepointLinksTx`, `RepointTagsTx`, `LinkDependencies` (endpoint admission only), commands and results | Root merge facade | pgx, rowstore, mutationvalue, valuecodec | Merge, Entities and rollback | Merge mutations | Links | H | Retained attribution and pre-move tag targets. One tombstone path for every link (S-21). No SQL, and every history side is a stored row (S-23). |
+| `internal/mergeeffects/merge_effects.go` | Repoint and deduplicate | Internal `RepointLinksTx`, `RepointTagsTx`, `LinkDependencies` (endpoint admission only), commands and results | Root merge facade | pgx, rowstore, mutationvalue, valuecodec | Merge, Entities and rollback | Merge mutations | Links | H | Retained attribution and pre-move tag targets. One tombstone path for every link (S-21). No SQL, and every history side is a stored row (S-23). A stored link that history cannot hold stops the merge, checked on the typed row (S-29). |
 | `internal/mutationvalue/mutation.go` | Mutation grammar | `Value`, `NewRecordLink`, `NewRecordTag`, accessors | Commands, collections, merge | UUID, valuecodec | Mutation tests | Mutation carrier | Links | H | Sides are codec row values, kept as their canonical maps. Accessors return copies, and an absent side is an untyped nil. Targets must match the canonical grammar. |
-| `internal/revisionprovider/provider.go` | Currentness and inverse planning/application | `NewProvider`, `Provider.DescribeTargetsTx`, `ApplyInversesTx`; returns the `rollbackcontract` errors directly | Revision contribution | Records, rollbackcontract, rowstore, valuecodec, fieldnorm, pgx | Store, Revisions integration | Non-row rollback | Links | H | Preserve affected records, evidence coupling and write order. No SQL since S-23: it plans runs and the row package writes them. |
-| `internal/rowstore/links.go` | Every full-row `record_links` statement and its one scanner | Internal `LinkKey`, `ErrNotFound`, `InsertLinkTx`, `InsertFieldReferenceTx`, `GetActiveLinkTx`, `ListActiveFieldReferencesTx`, `LockActiveLinksOfRecordTx`, `LoadLinksTx`, `UpdateLinkMetadataTx`, `TombstoneLinkTx`, `TombstoneFieldReferenceTx`, `TombstoneLinksTx`, `RestoreLinksTx` | Root writers, mergeeffects, revisionprovider | pgx, pgtype, valuecodec, vocabulary | Store, locks, merge, route, rollback | Stored link rows | Links | H | One column list. Holds the field-reference tombstone's exact `records` read grant. Statements are literals or constant concatenations, which V-BOUND resolves. |
+| `internal/revisionprovider/provider.go` | Currentness and inverse planning/application | `NewProvider`, `Provider.DescribeTargetsTx`, `ApplyInversesTx`; returns the `rollbackcontract` errors directly | Revision contribution | Records, rollbackcontract, rowstore, valuecodec, fieldnorm, pgx | Store, Revisions integration | Non-row rollback | Links | H | Preserve affected records, evidence coupling and write order. No SQL since S-23: it plans runs and the row package writes them. Since S-29 each target is decoded once into a typed link or tag target, the stored row stays typed, and maps are built only for the results. |
+| `internal/rowstore/links.go` | Every full-row `record_links` statement and its one scanner | Internal `LinkKey`, `ErrNotFound`, `InsertLinkTx`, `InsertFieldReferenceTx`, `GetActiveLinkTx`, `ListActiveFieldReferencesTx`, `LockActiveLinksOfRecordTx`, `LoadLinksTx`, `UpdateLinkMetadataTx`, `TombstoneLinkTx`, `TombstoneFieldReferenceTx`, `TombstoneLinksTx`, `RestoreLinksTx` | Root writers, mergeeffects, revisionprovider | pgx, pgtype, valuecodec, vocabulary | Store, locks, merge, route, rollback | Stored link rows | Links | H | One column list. Holds the field-reference tombstone's exact `records` read grant. Statements are literals or constant concatenations, which V-BOUND resolves. The package comment states the S-31 write and lock rules. |
+| `internal/rowstore/link_reads.go` | The `record_links` reads that return a narrow projection | Internal `Association`, `AssociationWindow`, `ListAssociationsTx`, `LoadAssociationTx`, `ReferenceWindow`, `Reference`, `ListReferenceWindowTx`, `ListLinkedRecordIDsTx`, `LockActiveIncomingSupersedesTx` | The root's association, record-reference, projection-dependents and supersedes reads | pgx, vocabulary | V-STORE, V-ASSOC, V-PLAN, V-CANCEL, V-REF, V-RESTORE, V-ORDER-TIMELINE | Association, reference window and dependents reads | Links | H | The association reads since S-30, the rest since S-31. Each statement moved unchanged. S-33 removed `ReferenceWindowStatement`, which only the plan test used. |
 | `internal/rowstore/tags.go` | Every full-row `record_tags` statement and its one scanner | Internal `InsertTagTx`, `GetActiveTagTx`, `LockActiveTagsTx`, `ActiveTagExistsTx`, `LoadTagsTx`, `RepointTagTx`, `TombstoneTagTx`, `TombstoneTagsTx`, `RestoreTagsTx` | Root tag collection, mergeeffects, revisionprovider | pgx, pgtype, valuecodec | Store, route, merge, rollback | Stored tag rows | Links | H | One column list. Every write returns the stored row. |
 | `internal/sourcestate/manifest.go` | Relations, paths and invariant declarations | Private authored manifest and descriptor | Source port and preparation | sourceport | Manifest and contribution tests | v8 descriptor | Links | H | Two relations and three paths |
 | `internal/sourcestate/port.go` | Export, staged application, validation and recovery | `NewSourcePort`, `RecoveryStateContribution` | Root contribution functions | sourceport, incidentportability, recoverystate, sqlshape, pgx | Round-trip and isolation tests | Bundle and recovery | Links | H | Actor rebinding and transient validation state |
 | `internal/sourcestate/prepare.go` | Strict decoding and staged preparation | Private `prepareImport`, admission predicates and row helpers | Source port | valuecodec, fieldnorm, incidentportability | Preparation and portability tests | NDJSON, attribution and failures | Links | H | Multi-defect precedence. Admission builds no row value (S-21). |
-| `internal/valuecodec/valuecodec.go` | Pure encoding, decoding, identity and transition validation | Target and operation constants; typed row values `RecordLinkMutationValue` and `RecordTagMutationValue` with `Map` and `Equal`; decoders, `RecordTagTargetID`, `ParseRecordTagTargetID`, `HistoryRecordReferences`, `ValidateHistoryMutation`; private identity parsers | Writes, merge, rollback, portability, mutation carrier | vocabulary, standard libraries, UUID | Codec, history, merge and portability | Canonical retained values | Links | H | PostgreSQL dependency forbidden. Sole encoder and parser of the tag history target. One typed value per table (S-22). |
+| `internal/valuecodec/valuecodec.go` | Pure encoding, decoding, identity and transition validation | Target and operation constants; typed row values `RecordLinkMutationValue` and `RecordTagMutationValue` with `Map`, typed `Equal` and `Validate`, and the link's `HasProvenanceAndConfidence` (S-33); typed entries `RecordLinkMutation` and `RecordTagMutation` and their decoders; value decoders, `RecordTagTargetID`, `ParseRecordTagTargetID`, `HistoryRecordReferences`, `ValidateHistoryMutation`; a private member reader | Writes, merge, rollback, portability, mutation carrier | vocabulary, standard libraries, UUID | Codec, history, merge and portability | Canonical retained values | Links | H | PostgreSQL dependency forbidden. Sole encoder and parser of the tag history target. One typed value per table (S-22). A value decode reads members, then calls `Validate`, and validation is the entry decode (S-29). |
 
 ### Tests
 
@@ -112,23 +122,23 @@ The named tests are evidence entrypoints. Section 8 maps them to Make selections
 | `projection_refresh_test.go` | Records each write refreshes | Private `testProjectionRefreshEndpoints` and a recording projection | `testCollectionTargetLocking` | Entities, envelopes, decisions, parties, pgx | V-LOCK | Projection refresh | Links tests | H | Upsert, tombstone, supersedes, field reference and collection writes, and the writes that change nothing (S-22) |
 | `collection_order_test.go` | Ordered collection commands and their locks | Private `testOrderedCollectionCommands` | `testCollectionTargetLocking` | Entities, envelopes, pgx, deadlines | V-LOCK | Action order, canonical lock order, removal-only locks | Links tests | H | Added in S-20 |
 | `endpoint_lock_test.go` | Endpoint serialization and overlapping writers | Private `testFreshLinkEndpointLocks`, `testLinkProjectionWriterOverlap` and projection probe | Assignment and collection tests | Records, Entities, pgx | V-LOCK | Lock ordering | Links tests | H | Wait and revalidate |
-| `export_test.go` | Expose the private window to the external test package | `RecordReferenceWindowForTest`, `ListRecordReferenceWindowForTest`, `RecordReferenceWindowStatementForTest` | Reference plan test | Root window SQL, arguments and execution | V-PLAN | Query plan | Links tests | M | Test-only access |
+| `export_test.go` | Expose the record-reference membership to the external test package | `RecordReferenceLinkTypesForTest` | Reference plan test | Root membership | V-PLAN | Query plan | Links tests | M | Test-only access. Since S-31 the plan test reads the window statement from `rowstore`. |
 | `internal/mutationvalue/mutation_test.go` | Grammar and isolation | `TestMutationIsolatesConstructionAndReaders`, `TestMutationConstructorRejectsInvalidGrammar` | Go harness | mutationvalue | V-MUTATION | Mutation carrier | Links tests | M | Producer changes after construction, reader copies, copied entries and untyped-nil absent sides. S-25 dropped "Recursively" from the first test's name. |
 | `internal/sourcestate/manifest_test.go` | Manifest exactness and copying | `TestManifestProjectsExactSourceStateSurfaceAndDefensiveCopies`, `TestManifestRejectsMalformedAuthoringMatrix` | Go harness | sourcestate | V-MANIFEST | Descriptor | Links tests | H | Reject malformed authoring |
 | `internal/sourcestate/prepare_test.go` | Strict import, error order, opacity | `TestPrepareImportEnforcesStrictNDJSONAndExactMembers`, `TestValidationPriorityIsFixedAcrossMultipleDefects`, `TestPreparedValueIsOpaqueCopiedAndWrongTypesDoNotPanic` | Go harness | portabilitysupport, sourceport, incidentportability | V-PREPARE | Bundle validation | Links tests | H | Multiple simultaneous defects |
-| `internal/valuecodec/valuecodec_test.go` | Shape, negative cases and operation matrix; the literal canonical maps of each typed value (S-22) | `TestDecodeRecordMutationValuesRejectLegacyShapes`, `TestDecodeRecordLinkMutationValueStrictNegativeMatrix`, `TestDecodeRecordTagMutationValueStrictNegativeMatrix`, `TestDecodedMutationValuesRetainEveryCanonicalField`, `TestRecordMutationValuesEmitCanonicalFreshMaps`, `TestHistoryMutationOperationMatrix` | Go harness | valuecodec | V-CODEC | History serialization | Links tests | H | S-04 uses literal tag targets for forward and inverse operations |
+| `internal/valuecodec/valuecodec_test.go` | Shape, negative cases and operation matrix; the literal canonical maps of each typed value (S-22) | `TestDecodeRecordMutationValuesRejectLegacyShapes`, `TestDecodeRecordLinkMutationValueStrictNegativeMatrix`, `TestDecodeRecordTagMutationValueStrictNegativeMatrix`, `TestDecodedMutationValuesRetainEveryCanonicalField`, `TestRecordMutationValuesEmitCanonicalFreshMaps`, `TestHistoryMutationOperationMatrix` | Go harness | valuecodec | V-CODEC | History serialization | Links tests | H | S-04 uses literal tag targets for forward and inverse operations. Since S-29 the matrix also decodes each entry, and typed `Validate` and `Equal` cases agree with the canonical form. Since S-33, `HasProvenanceAndConfidence` compares only those two members, by value. |
 | `item_refs_test.go` | Literal refs and strict parsing | `TestLinksItemRefsAreCanonical`, `TestLinksItemRefParsingIsStrict` | Go harness | Root item refs | V-ITEM | Item references | Links tests | M | Independent literal expectations |
 | `merge_test.go` | Full-tuple deduplication and provenance; tag history against stored rows | `TestMergeDeduplicatesOnlyFullFieldAwareTupleCharacterization` | Go harness | PostgreSQL, fixtures, rollbackcontract | V-STORE | Repoint and inverse | Links tests | H | Retained creator and owner. Since S-23, a tag repoint under a nanosecond clock and its rollback. |
 | `merged_endpoint_test.go` | Refuse fresh additions and stores without merged facts | `TestFreshLinkAdditionRefusesMergedEntities` | Go harness | Entities, Records, store fixtures | V-MERGED | Admission | Links tests | H | Host and Identity |
 | `party_assignment_facts_test.go` | Assignment state, snapshot and lock entrypoint | `TestPartyAssignmentSnapshotSource` | Go harness | Entities, Parties, facts, workbooksupport | V-LOCK | Assignment source | Links tests | H | Runs both lock helper suites |
 | `portability_test.go` | Reject unknown link members | `TestLinksIncidentBundleRejectsUnknownLinkMembersBeforeMutation` | Go harness | Source port, PostgreSQL, fixtures | V-STORE | Bundle shape | Links tests | H | Refuse before writes |
-| `record_reference_plan_test.go` | Inspect actual SQL plans | `TestRecordReferenceWindowPlanIsSubjectDriven` | Go harness | PostgreSQL, test SQL bridge | V-PLAN | Reference keyset | Links tests | H | Initial and continuation probes |
+| `record_reference_plan_test.go` | Inspect actual SQL plans | `TestRecordReferenceWindowPlanIsSubjectDriven` | Go harness | PostgreSQL, the `rowstore` window read, the root membership, the store test's statement recorder | V-PLAN | Reference keyset | Links tests | H | Initial and continuation probes. Since S-33 it explains the statement and arguments that `rowstore.ListReferenceWindowTx` sends, captured by a recording transaction. |
 | `record_references_test.go` | Cancellation of the reference read | `TestRecordReferenceReadStopsAtCancellation` | Go harness | PostgreSQL, storesupport, access and counterpart probes | V-CANCEL | Reference read | Links tests | H | Three cancellation points, each returning a zero page |
 | `revision_provider_contribution_test.go` | Provider registration and reference projection | `TestRevisionProviderContributionOwnsLinkAndTagHistoryFacet_Unit` | Go harness | Revisions, owner contribution | V-PROVIDER | Association facets | Links tests | H | Both non-row targets |
 | `route_projection_history_test.go` | Structured writes and cross-owner route effects | `TestTypedLinksAndTagsPersistAsStructuredRows`, `TestLinkTagProjectionHistoryQuery_Integration` | Go harness | Timeline, Workbook, server, socket, fixtures | V-STORE, V-ROUTE | HTTP, projection, history and events | Links tests | H | Both selections use services |
 | `source_state_contributions_test.go` | Exact source and recovery inventory | `TestSourceStateContributionsRemainExact_Unit` | Go harness | Source and recovery ports | V-STATE | Bundle paths and recovery classes | Links tests | H | Asserts descriptor order |
 | `source_state_portability_integration_test.go` | Strict import and validation isolation | `TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration`, `TestLinksBundleValidationCommitIsolation_Integration` | Go harness | pgx, portabilitysupport | V-STORE, V-BUNDLE | Bundle v8 | Links tests | H | Failure ordering and atomicity |
-| `store_test.go` | Active views, validation and inverses | `TestActiveLinksAndTagsViewsV1Contract`, `TestRecordLinkOwnerValidation`, `TestFieldAwareLinkIdentityAndMergeCharacterization` | Go harness | Store fixtures, facts, rollbackcontract | V-ACTIVE, V-STORE | SQL views and mutations | Links tests | H | Includes target identity, wrong-record refusal, inverse order and stale state. Since S-24, the association sentinel for a field reference and an unknown link. |
+| `store_test.go` | Active views, validation and inverses | `TestActiveLinksAndTagsViewsV1Contract`, `TestRecordLinkOwnerValidation`, `TestFieldAwareLinkIdentityAndMergeCharacterization` | Go harness | Store fixtures, facts, rollbackcontract | V-ACTIVE, V-STORE | SQL views and mutations | Links tests | H | Includes target identity, wrong-record refusal, inverse order and stale state. Since S-24, the association sentinel for a field reference and an unknown link. Since S-30, the statements ensure sends. Since S-33, the recorder also keeps each statement's arguments, for the plan test. |
 | `test_helpers_test.go` | Collection, SQL, history and canonical assertions | Private row, history and value checks | Root external tests | dbport, SQL, UUID | V-STORE, V-ROUTE, V-ACTIVE | Expected row and history shapes | Links tests | M | Keep expectations independent |
 | `vocabulary/vocabulary_test.go` | Exact token round-trips and refusal | `TestLinkVocabularyExactRoundTrips`, `TestLinkVocabularyRejectsNonExactTokens` | Go harness | vocabulary | V-VOCAB | Closed tokens | Links tests | M | Reject malformed spellings |
 
@@ -152,10 +162,10 @@ Route shorthand uses `R` for `/api/v1/records/{record_id}` and `V` for `/api/v1/
 | Reference success envelope | Workbook, Links | `RecordReferenceItem`, `RecordReferencesEnvelope`, generated HTTP bindings | V-REF wire items and paging | No count, total, row or version. Check missing base surface and empty items. | H | `data.record_id`, `data.items`, `meta.paging.{limit,has_more,next_cursor}`. Each item has `item_ref`, `direction`, `link_type`, nullable `field_key`, `record_id`, `display_text` and optional `view_schema_id`. |
 | Reference admission and errors | Workbook, Incidents, Links | REQ-04-172, `CanReadIncidentTx`, `subjectTx`, keyset decoder | V-REF, server-process nonmember cases | Covered by S-01: membership lost after page one, a closed incident, and a deployment administrator without membership | H | Check visibility before decoding the query and reauthorize each page. Preserve 401 `session_required`, concealed 404 `incident_not_found`, 400 `invalid_list_query` or `invalid_pagination_request` with reason ordering. |
 | Cursor and effects | Workbook, Links | `decodeRecordReferenceListRequest`, `List`, `describeTx` | V-REF mismatched actor, record, direction and limit | Covered by S-01: a successful page walk changes no link, record, change set, change-set mutation, revision or collaboration intent. Required before a change: the cursor's incident and order binding, and no effect after cancellation. | H | Last emitted `created_at` and `link_id` anchor the cursor even if the scan advances farther. Preserve session sliding on success. |
-| Note associations and creation | Artifacts, Workbook, Links | REQ-01-675, `EnsureAssociationTx`, Note presentation | `TestNoteAssociationResource`, V-REF, V-NOTES | Preserve existing provenance, no-op ensure, replay and removal identity | H | GET/POST `/api/v1/records/{note_record_id}/note-associations`, POST `R/linked-notes`. Merged or deleted linked-note source yields the same 409 `record_deleted_use_restore` in the inspected test. A missing association is `links.ErrAssociationNotFound`, which Artifacts reports as the `actions` validation error (S-24). |
+| Note associations and creation | Artifacts, Workbook, Links | REQ-01-675, `EnsureAssociationTx`, Note presentation | `TestNoteAssociationResource`, V-REF, V-NOTES | Preserve existing provenance, no-op ensure, replay and removal identity | H | GET/POST `/api/v1/records/{note_record_id}/note-associations`, POST `R/linked-notes`. Merged or deleted linked-note source yields the same 409 `record_deleted_use_restore` in the inspected test. A missing association is `links.ErrAssociationNotFound`, which Artifacts reports as the `actions` validation error (S-24). S-27: an add naming an existing association is a no-op whatever the provenance, with outcome `updated`, no change set and no history entry. A counterpart deleted since is refused as the `actions` validation error, and its link stays as it was. |
 | View creation, query and patch | Workbook, Timeline and source owners | `routes.go`, test helpers, timeline relationship adapter | V-ROUTE, `TestEntityPartyAssignmentWrites_Integration` | Check item identity, row version, action order, replay and field validation | H | POST `V/rows`, POST `V/query`, PATCH `R`. Preserve `client_txn_id`, `view_schema_id`, `base_row_version`, `changes`, `data.row`, `data.change_set_id` and query `data.rows` where applicable. |
 | Bulk, paste, conflicts and save state | Workbook, source owners, Revisions, browser | Operation catalog, Artifacts and Tasks/Decisions conflict adapters | Related collection tests only | TODO: establish exact cross-owner selectors before touching replay, conflict resolution, pending state or batch atomicity | H | POST `V/bulk-mutations`, `V/clipboard-paste`, `R/conflicts/{conflict_token}/resolve`. No Links-owned save controller identified. |
-| Collection action order | Source owners, Links | Core 01 REQ-01-069 and Table 3.3.5-E, `ApplyReferenceCollectionTx`, `ApplyTagCollectionTx`, the owners' action adapters | V-ORDER-ARTIFACTS, V-ORDER-TASKS, V-ORDER-ENTITIES, V-ORDER-TIMELINE, V-CONFLICT, V-PASTE, V-LOCK | Covered by S-19 and S-20: every owner that writes a Links collection runs one case matrix of actions that name an item twice, and V-LOCK runs it against the Links command | H | `actions[]` order is semantic and applies atomically (REQ-01-069). Every owner sends one ordered command per field, and the command cannot regroup. Conflict previews apply request order too. |
+| Collection action order | Source owners, Links | Core 01 REQ-01-069 and Table 3.3.5-E, `PrepareReferenceCollectionTx` and `ApplyTx`, `ApplyTagCollectionTx`, the owners' action adapters | V-ORDER-ARTIFACTS, V-ORDER-TASKS, V-ORDER-ENTITIES, V-ORDER-TIMELINE, V-CONFLICT, V-PASTE, V-LOCK | Covered by S-19 and S-20: every owner that writes a Links collection runs one case matrix of actions that name an item twice, and V-LOCK runs it against the Links command | H | `actions[]` order is semantic and applies atomically (REQ-01-069). Every owner sends one ordered command per field, and the command cannot regroup. Conflict previews apply request order too. S-27 recorded which refusal a request names when several changes are refused. A request names the refused field whose key sorts first: a patch because admission sorts its changes, and a create since S-28 (F-047). |
 | Supersession | Timeline, Tasks/Decisions, Links | `InsertSupersedesCommandTx`, retained supersession facts, REQ-02-168 | V-STORE, V-LOCK, assembly tests | Preserve same-family admission and superseded destination uniqueness | H | POST `R/supersede`. Timeline and Decision endpoints have owner-specific lifecycle rules. |
 | Entity resolution, merge, row and query consequences | Entities, Timeline, Links | REQ-02-066, REQ-02-170, merge adapters and assignment actions | `TestEntityRelationshipContracts_Integration`, V-ENTITY, V-ROLLBACK | Assert repoint, dedupe, survivor identity, version, history, current row facts and rejected replay | H | POST `/api/v1/entity-mentions/{entity_mention_id}/resolve` and `/api/v1/records/{survivor_record_id}/merge`. Preserve Host and Identity assignment ordering. |
 | Fresh endpoints and concurrency | Links, Records and Entities | REQ-02-169, REQ-02-273, `validateFreshLinkEndpointsTx` | V-LOCK, V-MERGED | Preserve canonical UUID lock order, post-wait validation and no partial effects | H | Borrowed `FOR NO KEY UPDATE` locks. Merged Host/Identity errors match deleted endpoints. Removal-only work acquires no add-target lock. Since S-20, V-LOCK probes the canonical order whatever the action order, and removal-only work against a held target. |
@@ -188,7 +198,7 @@ This table holds the standing and open findings. Resolved findings are in §5A, 
 
 | Finding | Evidence | Risk | Classification | Proposed owner | Required planning action |
 | --- | --- | --- | --- | --- | --- |
-| F-006. Source owners use direct PostgreSQL | `links-source-tables` policy, root, facts, rowstore and sourcestate (since S-23) | H, accidental permission expansion | `intentional/no_action` | Links | Keep exact SQL grants and Records-owned envelope admission. Moving to a child package confers no implicit grant. |
+| F-006. Source owners use direct PostgreSQL | `links-source-tables` policy over facts, rowstore and sourcestate (since S-23; the root left in S-31), and since S-31 one access rule per table | H, accidental permission expansion | `intentional/no_action` | Links | Keep exact SQL grants and Records-owned envelope admission. Moving to a child package confers no implicit grant. |
 | F-007. Production platform imports | dbport, fieldnorm, canonicaljson, recoverystate, sqlshape | M, infrastructure coupling | `intentional/no_action` | Existing platform owners | Keep business decisions in Links. The `links-valuecodec-no-postgres-dependency` rule keeps valuecodec free of pgx. Session E retired the name-based guards (S-12). |
 | F-008. Writes can synchronously refresh linked rows | `publishProjectionEffectsTx` and injected `ProjectionRows` | H, partial effects | `intentional/no_action` | Links and Projections | Preserve transaction boundaries and error propagation. Do not introduce a second refresh for caller-composed writes. |
 | F-009. Active and retained reads differ | `facts/active.go`, `field_references.go`, `supersession.go`, `projection_dependencies.go` | H, lost inverse dependencies | `intentional/no_action` | Links | Preserve each read's tombstone and endpoint predicates |
@@ -198,9 +208,8 @@ This table holds the standing and open findings. Resolved findings are in §5A, 
 | F-014. SQL fixtures and testutil imports exist in test support | `tools/test_support_inventory.json` excludes `links/testsupport` from runtime | M, leakage | `intentional/no_action` | Links test support | Keep runtime exclusion, local SQL fixtures and shared composition separate |
 | F-015. Relevant tests span owner manifests | V-REF, V-ROLLBACK and V-BROWSER live outside `module.links` | H, missing evidence | `should_fix` | Verification planning | Preserve the cross-owner selections in §8. Standing selection rule (G-08). |
 | F-017. Framework catalog understates current Links ownership | REQ-01-712, assignment facts, history providers, source and recovery ports | M, unjustified relocation | `intentional/no_action` | Links | Retain semantic contributions. The generic service template alone does not justify another facade. |
-| F-038. A runtime grant has no Links statement behind it | Migration 00014 grants `cartulary_runtime` `DELETE` on `record_links` and `record_tags`, and no later migration changes it. No Links runtime statement deletes from either table; rows are tombstoned. The other `DELETE` statements are in `testsupport/portability/roundtrip.go` and in two generated whole-table statements in `internal/platform/maintenancequery/catalog_generated.go`, whose role this survey did not determine. | M, a wider grant than the owner's writes need | `defer` | Links and the schema owner | Recorded, not planned (§15 G-31). Needs the maintenance role identified, the Core 04 access class checked, and a schema authorization. |
 
-The target scan found no production testutil imports, grid vendor imports, standalone HTTP or socket registration, or second view-schema engine. The framework's generic module catalog omits several current source contributions. Its broad validation examples are optional under local targeted-check guidance. Fixture names and test suffixes are unreliable selectors. For example, `TestTypedLinksAndTags_Unit` runs under a store-backed integration row.
+The target scan found no production testutil imports, grid vendor imports, standalone HTTP or socket registration, or second view-schema engine. The framework's generic module catalog omits several current source contributions. Its broad validation examples are optional under local targeted-check guidance. Fixture names and test suffixes are unreliable selectors. For example, the store-backed test that S-25 renamed `TestTypedLinksAndTagsPersistAsStructuredRows` was named `TestTypedLinksAndTags_Unit`.
 
 ## 8. Validation Plan
 
@@ -209,7 +218,7 @@ Run selections from the repository root. “Yes” marks the recommended baselin
 | Validation layer | Command | Scope | Required before implementation? | Notes |
 | --- | --- | --- | --- | --- |
 | Discovery | `make task-guide OWNER=module.links DETAIL=rows` | Recheck current row identities | Yes, at implementation restart | Repeat discovery for affected peer owners |
-| Unit V-CODEC | `make test-slice OWNER=module.links ROWS=module.links.unit.canonical_valuecodec_is_pure_and_exact_9181a7cf12` | Canonical shapes and operation matrix | Yes, tags | Preserve negative cases |
+| Unit V-CODEC | `make test-slice OWNER=module.links ROWS=module.links.unit.canonical_valuecodec_is_pure_and_exact_9181a7cf12` | Canonical shapes and operation matrix | Yes, tags | Preserve negative cases. Since S-29, typed `Validate` and `Equal` cases. Since S-33, `HasProvenanceAndConfidence` cases. |
 | Unit V-ITEM | `make test-slice OWNER=module.links ROWS=module.links.unit.links_item_refs_are_canonical_ade3870b93` | Item identity | Yes, tags | Independent literals |
 | Unit V-MUTATION | `make test-slice OWNER=module.links ROWS=module.links.unit.immutable_mutation_value_isolated_96e35c81c9` | Entry grammar and isolation | No | If mutation carrier changes. Since S-22, producer changes, reader copies, copied entries and untyped-nil absent sides. |
 | Unit V-VOCAB | `make test-slice OWNER=module.links ROWS=module.links.unit.closed_vocabulary_exact_round_trips_3b5f179c21` | Exact tokens | No | If vocabulary changes |
@@ -217,12 +226,12 @@ Run selections from the repository root. “Yes” marks the recommended baselin
 | Unit V-STATE | `make test-slice OWNER=module.links ROWS=module.links.unit.source_state_contributions_remain_exact_8d3f67c521` | Descriptor and recovery | No | If state inventory changes |
 | Unit V-MANIFEST | `make test-slice OWNER=module.links ROWS=module.links.unit.source_state_manifest_is_immutable_and_exact_2e516fd3a4` | Manifest | No | If authored source declaration changes |
 | Unit V-PREPARE | `make test-slice OWNER=module.links ROWS=module.links.unit.strict_portability_preparation_fails_closed_8617ab9352` | Strict preparation | No | If admission changes |
-| Integration V-STORE | `make test-slice OWNER=module.links ROWS=module.links.store.typed_links_and_tags_persist_as_structured_rows_8daeea1ad1` | Field identity, merge, portability and writes | Yes, tags | Includes `TestTypedLinksAndTagsPersistAsStructuredRows`, named `TestTypedLinksAndTags_Unit` before S-25. Since S-23, the merge characterization's tag history and rollback under a nanosecond clock. |
+| Integration V-STORE | `make test-slice OWNER=module.links ROWS=module.links.store.typed_links_and_tags_persist_as_structured_rows_8daeea1ad1` | Field identity, merge, portability and writes | Yes, tags | Includes `TestTypedLinksAndTagsPersistAsStructuredRows`, named `TestTypedLinksAndTags_Unit` before S-25. Since S-23, the merge characterization's tag history and rollback under a nanosecond clock. Since S-29, subtest "retained refusals keep their precedence". Since S-30, subtest "ensure looks a link up once". |
 | Integration V-ACTIVE | `make test-slice OWNER=module.links ROWS=module.links.integration.active_links_and_tags_views_v1_contract_eaf4aac3b7` | Active views and admission | No | `relationships.tags` evidence |
-| Integration V-LOCK | `make test-slice OWNER=module.links ROWS=module.links.integration.party_assignment_source_facts_preserve_snapshot_963c86bbbb` | Assignment facts and locks | No | Includes collection and endpoint writer tests, since S-20 the ordered-command matrix and two lock probes, and since S-22 the projection refresh endpoints of every link write |
-| Integration V-MERGED | `make test-slice OWNER=module.links ROWS=module.links.integration.a_fresh_link_addition_refuses_a_merged_host_or_i_1c16e39c8d` | Merged endpoints | No | If fresh admission changes |
+| Integration V-LOCK | `make test-slice OWNER=module.links ROWS=module.links.integration.party_assignment_source_facts_preserve_snapshot_963c86bbbb` | Assignment facts and locks | No | Includes collection and endpoint writer tests, since S-20 the ordered-command matrix and two lock probes, since S-22 the projection refresh endpoints of every link write, and since S-28 the prepared-collection cases |
+| Integration V-MERGED | `make test-slice OWNER=module.links ROWS=module.links.integration.a_fresh_link_addition_refuses_a_merged_host_or_i_1c16e39c8d` | Merged endpoints | No | If fresh admission changes. Since S-30 it checks ensure as well as the upsert. |
 | Integration V-ROUTE | `make test-slice OWNER=module.links ROWS=module.links.integration.link_and_tag_mutations_atomically_update_project_03f8283906` | Query, projection, history, rollback and socket | Yes, tags | `relationships.tags` evidence |
-| Integration V-PLAN | `make test-slice OWNER=module.links ROWS=module.links.integration.the_record_reference_window_is_answered_from_sub_b44ac64863` | Subject-index plan | Yes, references | PostgreSQL initial and continuation plans |
+| Integration V-PLAN | `make test-slice OWNER=module.links ROWS=module.links.integration.the_record_reference_window_is_answered_from_sub_b44ac64863` | Subject-index plan | Yes, references | PostgreSQL initial and continuation plans. Since S-33 the test explains what `rowstore.ListReferenceWindowTx` sends, captured by a recording transaction. |
 | Integration V-CANCEL | `make test-slice OWNER=module.links ROWS=module.links.integration.the_record_reference_read_stops_at_cancellation_7f018fe604` | Reference read cancellation | Yes, references | Added in session D |
 | Integration V-REF | `make test-slice OWNER=module.workbook ROWS=module.workbook.integration.the_record_reference_read_conceals_every_unreada_6f161ff921,module.workbook.integration.the_record_reference_read_lists_exactly_its_memb_902cc4e76d` | Workbook reference route | Yes, references | `TestRecordReferencesConcealmentAndMergedCounterparts` and `TestRecordReferencesMembershipOrderAndPaging` |
 | Integration V-ROLLBACK | `make test-slice OWNER=module.revisions ROWS=module.revisions.integration.merge_aware_change_set_rollback_restores_survivo_130bd55b07` | Merge tag targets and inverse | Yes, tags | `TestMergeChangeSetRollback_Integration` checks original addresses and exact inverse pairs |
@@ -232,17 +241,20 @@ Run selections from the repository root. “Yes” marks the recommended baselin
 | Integration V-TAGLABEL | `make test-slice OWNER=module.recovery ROWS=module.recovery.integration.reset_preserves_crypto_format_identity` | `TimelineTagLabelsAreCanonicalTx` through the restore integrity check | No | Canonical, non-canonical active and non-canonical tombstoned labels. Mapped in S-10. |
 | Integration V-SUPPORT | `make test-slice OWNER=module.assessments ROWS=module.assessments.store.http_create_replay_projection_publication_characterization` | Assessment `supported_by` links | No | If the support applier changes. Mapped in S-10. |
 | Integration V-ANCHOR | `make test-slice OWNER=module.workbook ROWS=module.workbook.catalog.anchored_evidence_create_attaches_its_anchor_and_dfcabae866` | Evidence anchor relationships | No | If the anchor adapter changes. Mapped in S-10. |
-| Integration V-ORDER-ARTIFACTS | `make test-slice OWNER=module.artifacts ROWS=module.artifacts.collection_semantics.artifact_collection_mutations_preserve_typed_col_ab3546b03e` | Ordered actions on Artifact record-reference, party-reference and tag fields | Yes, collection commands | Subtest "ordered actions" of `TestArtifactCollectionMutationContractMatrix`. Added in S-19. The full matrix since S-20. |
-| Integration V-ORDER-TASKS | `make test-slice OWNER=module.tasksdecisions ROWS=module.tasksdecisions.integration.direct_reference_concurrency` | Ordered actions on Task linked records over HTTP | Yes, collection commands | Subtest "ordered collection actions" of `TestTaskDirectReferenceConcurrency_Integration`. Added in S-19. The full matrix since S-20. |
+| Integration V-ORDER-ARTIFACTS | `make test-slice OWNER=module.artifacts ROWS=module.artifacts.collection_semantics.artifact_collection_mutations_preserve_typed_col_ab3546b03e` | Ordered actions on Artifact record-reference, party-reference and tag fields | Yes, collection commands | Subtest "ordered actions" of `TestArtifactCollectionMutationContractMatrix`. Added in S-19. The full matrix since S-20. Subtest "refusal precedence" since S-27, with field-key order for creates since S-28. |
+| Integration V-ORDER-TASKS | `make test-slice OWNER=module.tasksdecisions ROWS=module.tasksdecisions.integration.direct_reference_concurrency` | Ordered actions on Task linked records over HTTP | Yes, collection commands | Subtest "ordered collection actions" of `TestTaskDirectReferenceConcurrency_Integration`. Added in S-19. The full matrix since S-20. Subtest "request refusal precedence" since S-27, with field-key order for creates since S-28. |
 | Integration V-ORDER-ENTITIES | `make test-slice OWNER=module.entities ROWS=module.entities.integration.entity_party_assignment_writes_preserve_authorit_9fb842a70d` | Ordered Host and Identity assignment actions over HTTP | Yes, collection commands | `exerciseEntityPartyActionOrder` in `party_assignment_order_test.go`. Mapped in S-19. |
 | Integration V-ORDER-TIMELINE | `make test-slice OWNER=module.timeline ROWS=module.timeline.integration.real_http_create_patch_review_supersede_replay_m_37e5c78ca1` | Ordered Timeline tag and attachment actions, and collection previews | Yes, collection commands | `exerciseTimelineTagActionOrder`, `exerciseTimelineAttachmentActionOrder` and `exerciseTimelineCollectionPreviews`. Mapped in S-19. |
 | Integration V-CONFLICT | `make test-slice OWNER=module.workbook ROWS=module.workbook.catalog.collection_review_fields_use_collection_value_v1_4efe5fcdae` | Same-field collection conflicts and their resolution for Artifacts, Tasks/Decisions and Entities fields | No | If a collection command, its validator or a conflict preview changes. Mapped in S-19. |
 | Integration V-PASTE | `make test-slice OWNER=module.workbook ROWS=module.workbook.integration.shared_ingest_workbook_clipboard_paste_persists_5ae6dc0770` | Timeline and Entities clipboard paste and bulk mutation | No | Paste and bulk reach only Timeline and Entities. Mapped in S-19. |
+| Integration V-ASSOC | `make test-slice OWNER=module.artifacts ROWS=module.artifacts.linked_notes.note_association_resource` | Note association resource over HTTP, including the S-24 missing-association cases | Yes, association path | Session G names it V-ASSOC. Subtest "an add keeps an existing association" since S-27. |
+| Migration V-DDL | `make test-slice OWNER=module.database_migrations ROWS=module.database_migrations.unit.production_ddl_recurrence,module.database_migrations.integration.production_ddl_recurrence,module.database_migrations.integration.production_preflight_state_matrix` | Migration objects and their parity with the ownership manifest | Yes, migration or grant change | Above 29, registered tests run only the Downs that `TestCatalogRollbackAndForwardTraversal_Integration` round-trips, in the preflight row: 57, 58 and, since S-32, 59. The preflight row joined V-DDL in S-32. The `production_ddl_recurrence` integration row's `TestImportSourceIndexPreservesAssociationsAndPrivileges_Integration` shows that a cascade removes child rows that the deleting role cannot delete (S-27). |
+| Integration V-ACL | `make test-slice OWNER=platform.postgres ROWS=platform.postgres.integration.purpose_identity_roles_and_acl` | Fixed roles, ownership and privileges against the manifest classes | Yes, grant change | Since S-32 it checks both Links tables against `table_read_insert_update`. |
 | E2E/browser V-NOTES | `make test-slice OWNER=module.links ROWS=module.links.browser.the_notes_tab_supports_browser_visible_creation_ae6bdcc2da` | Linked Note creation | No | Notes exposure |
 | E2E/browser V-BROWSER | `make test-slice OWNER=module.workbook ROWS=module.workbook.browser.referenced_by_is_reached_by_keyboard_and_its_ins_9e38f0b32d,module.workbook.browser.referenced_by_reads_nothing_while_collapsed_acro_aa78c687f5` | Reference request discipline, keyboard and focus | No | For browser-visible risk |
 | Frontend unit V-WEB | `make test-slice OWNER=web.workbook ROWS=web.workbook.regression.the_referenced_by_region_reads_only_when_expande_947340fce6` | Reference component and controller | No | Recheck concurrent edits |
-| Import-boundary/static V-BOUND | `make lint CHECK=backend-boundary` | Imports, capabilities, SQL and the four structural Links rules | Yes, structural movement | Same checker operation as `module.records.architecture.boundary` |
-| Checker self-test V-CHECKER | `make test-slice OWNER=harness.command_surface ROWS=harness.command_surface.behavior.owner_boundaries` | Boundary checker tests, including the synthetic package-root declaration case | No | When boundary policy or checker fixtures change. Added in S-12. |
+| Import-boundary/static V-BOUND | `make lint CHECK=backend-boundary` | Imports, capabilities, SQL and the five structural Links rules | Yes, structural movement | Same checker operation as `module.records.architecture.boundary` |
+| Checker self-test V-CHECKER | `make test-slice OWNER=harness.command_surface ROWS=harness.command_surface.behavior.owner_boundaries` | Boundary checker tests, including the synthetic package-root declaration case | No | When boundary policy or checker fixtures change. Added in S-12. Since S-31 the Links policy test pins both per-table rules and the root's exclusion. |
 | Generated drift | `make source-check CHECK=generated` | Affected projections | No | If generated inputs change, update authored inputs and use `make generate` under separate authority |
 | Schema | `make source-check CHECK=schema` | Structured contracts | No | Only when relevant |
 | Accounting V-CATALOG | `make source-check CHECK=catalog` | Test routing | No | Only on catalog changes |
@@ -258,7 +270,7 @@ For an authorized test invocation, use a fresh explicit `CARTULARY_TEST_RUN_ID` 
 
 ## 11. Open Questions and Blockers
 
-SP-1 is the open question. Closed blockers RB-003 to RB-007 are in §11A.
+SP-1 is the open question. No blocker is open. Closed blockers RB-003 to RB-009 are in §11A.
 
 | ID | Question or blocker | Why it matters | Needed authority or evidence | Current status |
 | --- | --- | --- | --- | --- |
@@ -273,9 +285,9 @@ This procedure moved here from §10 at session E close.
 3. Confirm authorization for the specific slice. Use §8 discovery and select its minimum sufficient checks. Record exact runs and artifacts, then append new workstream entries without replacing earlier sessions.
 4. Compare final content and index state with that session's baseline. Report unexpected changes without reverting other work.
 
-## History, Sessions A to F
+## History, Sessions A to G
 
-The sections below are the record of sessions A to F. They moved here at the close of sessions E and F, and every run ID and evidence row is kept. Each keeps its section number, so references from slice records still resolve. Inside the sections of sessions A to E, a reference to §1 means §1A, and a reference to the §10 restart procedure means §11. §5A, §8A and §11A hold the parts of §§5, 8 and 11 that are no longer current, so a finding or blocker that §15 cites as in §5 or §11 is in §5A or §11A once resolved or closed. §15, the session F plan and its slice records, is last.
+The sections below are the record of sessions A to G. They moved here at the close of sessions E, F and G, and every run ID and evidence row is kept. Each keeps its section number, so references from slice records still resolve. Inside the sections of sessions A to E, a reference to §1 means §1A, and a reference to the §10 restart procedure means §11. §5A, §8A and §11A hold the parts of §§5, 8 and 11 that are no longer current, so a finding or blocker that §15 or §16 cites as in §5 or §11 is in §5A or §11A once resolved or closed. §15 and §16, the session F and session G plans and their slice records, are last.
 
 ## 1A. Scope and Source Posture, Sessions A to E
 
@@ -367,7 +379,7 @@ Adjacent implementation outside the selected paths remains unreviewed in depth, 
 
 ## 5A. Resolved Findings
 
-These rows moved from §5 at session E close, unchanged except F-029. The rows after F-029 moved at session F close, unchanged. Rows from F-019 onwards, and every row after F-029, name their resolving slice. The earlier ones were resolved as follows:
+These rows moved from §5 at session E close, unchanged except F-029. The rows after F-029 moved at session F close, unchanged, and the rows after F-040 at session G close, unchanged. Rows from F-019 onwards, and every row after F-029, name their resolving slice. The earlier ones were resolved as follows:
 
 - F-001 by S-05 (G-04)
 - F-002 by S-02 (G-02)
@@ -407,6 +419,14 @@ These rows moved from §5 at session E close, unchanged except F-029. The rows a
 | F-037. Merge repointing carries unreachable and duplicate code | In `mergeeffects`, a guard skips links that touch neither merged record, though the query selects only links that do. `existingID` is scanned and then blanked. One tombstone statement applies `COALESCE(deleted_at, …)` to rows it selected as active under a row lock. Two of the three tombstone branches are the same code, and `mergeLinkRecordWithDeletedAt` has one caller. The root's `RepointMergedLinksCommand` and `RepointMergedTagsCommand` repeat the package's command structs field for field. | L, misleading branches in the highest-risk Links write | `should_fix` | Links | Resolved by S-21: one tombstone path, no dead statement members, aliased commands (§15.7) |
 | F-039. Merge repointing records tag history from the command clock | `RepointTagsTx` writes `updated_at`, and on a collision `deleted_at`, from `command.Now`, then builds the entry's after side from `command.Now` too, not from the stored row. Production passes `time.Now().UTC()`, which carries nanoseconds, and pgx stores microseconds. Rollback compares the stored tag with the entry's after side exactly, so it would refuse the merge's tag targets as stale. Merged links are not affected: their history comes from `RETURNING`. V-ROLLBACK and V-ENTITY use microsecond clocks, so no test reaches this. | H, merge rollback refused in production for tags | `must_fix` | Links | Found in S-22. Resolved by S-23: both tag writes return the stored row, and the entries use it. Reproduced on the old code and passing on the new (§15.7). |
 | F-040. Rollback restore reinserts a row that preparation already required | `revisionprovider` restored each run with an `UPDATE` and then inserted every value whose row the update missed. `prepareTx` refuses a target with no row as `ErrTargetNotFound` in the same transaction, and no Links statement deletes a row (F-038), so the insert ran only after a concurrent hard delete by another role. It would then resurrect a row that the rollback never checked. The per-target code before the batching in `0f44dc697` had the same order. | M, an unreachable fallback with an unsafe effect | `should_fix` | Links | Found and resolved in S-23: the restore reports a vanished row, which the provider returns as `ErrTargetNotFound` (§15.7) |
+| F-038. A runtime grant has no Links statement behind it | Migration 00014 grants `cartulary_runtime` `DELETE` on `record_links` and `record_tags`, and no later migration changes it. No Links runtime statement deletes from either table; rows are tombstoned. The two generated whole-table statements in `internal/platform/maintenancequery/catalog_generated.go` run only in the harness reset, and three test files delete rows as fixture setup. Otherwise, rows are removed physically only by the `ON DELETE CASCADE` from `records` and `incidents`, and no runtime statement deletes either. Core 04 REQ-04-153 defines `table_read_insert_update` for this state (§16.1). | M, a wider grant than the owner's writes need | `should_fix` | Links and the schema owner | Resolved by S-32: migration 00059 revokes the grant, and the runtime class is `table_read_insert_update` (§16.7) |
+| F-041. A collection addition is admitted twice in one request | Artifacts (`mutation_collections.go:70`) and Tasks/Decisions (`mutation_collections.go:47`) call `ValidateReferenceCollectionTx` before their first write. `ApplyReferenceCollectionTx` then locks and admits the same additions again in `admitReferenceCollectionTx`. Each owner parses the payload twice. The Entities conflict preview calls the validation entry only to lock and admit. | M, a second lock pass and two shapes for one command | `should_fix` | Links | Resolved by S-28: one prepared collection per field, applied once, and one lock pass for patches (§16.7) |
+| F-042. Retained values are decoded more than once | In `revisionprovider/provider.go`, `validateRetainedTarget` decodes both sides and `parseTarget` decodes them again. `prepareTx` turns typed rows into maps, which `requireCompleteCurrentLink`, `requireCompleteCurrentTag`, `writeRecordLinksTx` and `writeRecordTagsTx` decode again. The identity checks at lines 340 and 405 repeat checks that `parseTarget` made. `mergeeffects/merge_effects.go:74` decodes `link.Map()` of a typed row. | M, unreachable branches and several decode sites for each shape | `should_fix` | Links | Resolved by S-29: one typed decode per target, typed stored rows, and the merge recheck on the typed row (§16.7) |
+| F-043. Ensure looks a link up twice | `EnsureAssociationTx` reads the null-field link, and on a miss `UpsertLinkCommandTx` reads it again with a lock. `ListAssociationsTx` selects `*` in both branches. | L, a redundant read | `should_fix` | Links | Resolved by S-30: one locked lookup per ensure, and the association reads in `rowstore` with named columns (§16.7) |
+| F-044. The root holds statements on the two tables | Six statements in `association_lookup.go`, `store.go`, `projection_dependencies.go` and `record_reference_window.go`, one of them with `FOR UPDATE`. `links-source-tables` admits `internal/modules/links/*.go`, and no rule restricts where writes and locks may appear. | M, an unchecked property | `should_fix` | Links and boundary policy | Resolved by S-30 and S-31: no root statement on the two tables, and one rule per table for reads, writes and locks (§16.7) |
+| F-045. A policy rule restates Go's visibility rule | `link-revision-provider-import` allows `internal/modules/links/**`, which is exactly what Go's `internal/` rule allows | L, policy noise | `should_fix` | Boundary policy | Resolved by S-31: the rule is deleted (§16.7) |
+| F-046. Two small duplicates | `intPointersEqual` in `store.go` repeats the codec's `equalIntPointers`. `validateSupersedesEndpointsTx` repeats the admission in `validateActiveLinkEndpointsTx`. | L, drift | `should_fix` | Links | Resolved by S-33: one endpoint lock serves all three checks, and the codec's `HasProvenanceAndConfidence` replaces the copy (§16.7) |
+| F-047. A create checks its fields in map order | Artifacts `validateArtifactReferencesTx` (`mutation_collections.go:18`) and Tasks/Decisions `validateCreateReferencesTx` (`mutation_create.go:190`) range over the value map and then the collection map. Patch admission sorts changes by field key, and patch validation walks that order. So a create names a refused member or direct reference before any collection. Among several refused values or collections, both the field named and the order in which additions are locked follow Go's randomized map iteration. S-27 recorded each outcome. | L, a refusal that is not reproducible, and a lock order that differs between identical requests | `should_fix` | Artifacts and Tasks/Decisions | Resolved by S-28: a create checks its fields in field-key order (§16.7) |
 
 ## 6. Refactor Workstreams
 
@@ -535,10 +555,18 @@ Session C began with 46 unstaged tracked files, the untracked tracker and the tw
 | T-038 | One row shape and row package | WF-05, WF-07 | `DONE` | T-037 | S-23 | Row-shape count clean |
 | T-039 | Links-owned error contract | WF-05 | `DONE` | T-038 | S-24 | No driver sentinel in a Links contract |
 | T-040 | Residue, validation and handoff | WF-08 | `DONE` | T-036, T-039 | S-25, S-26 | §15.5 criteria met |
+| T-041 | Plan session G | WF-06 | `DONE` | T-040 | §16 | Findings, gap register, slices, dependencies, risks and exit criteria recorded |
+| T-042 | Characterize request precedence, ensure and grant use | WF-03 | `DONE` | T-041, RB-008 | S-27 | Every G-32 case has a recorded outcome |
+| T-043 | Prepared collection admission | WF-05 | `DONE` | T-042 | S-28 | One admission per request, and `ReferenceCollectionValidation` gone |
+| T-044 | Decode each retained value once | WF-05 | `DONE` | T-041, RB-008 | S-29 | No repeated decode or map round trip |
+| T-045 | One ensure path, with association reads in `rowstore` | WF-05 | `DONE` | T-042 | S-30 | No SQL in `association_lookup.go` |
+| T-046 | Root statements in `rowstore`, plus write and lock rules | WF-04, WF-05 | `DONE` | T-045 | S-31 | The root holds no statement on the two tables, and V-BOUND refuses a probe |
+| T-047 | Narrow the runtime grant | WF-05, WF-07 | `DONE` | T-042, RB-009 | S-32 | Runtime class `table_read_insert_update` on both tables, and V-ACL passes |
+| T-048 | Residue, validation and handoff | WF-08 | `DONE` | T-043 to T-047 | S-33, S-34 | §16.5 criteria met |
 
 ## 10. Session Handoff Log
 
-Times are UTC on 2026-12-20, except sessions D to F, which ran on 2026-12-21. Its harness runs published between 01:39 and 02:02. The time suffixes in session D run IDs are labels, not timestamps. Session A was the read-only planning pass. Session B created this tracker. The only file written in B was `docs/handoffs/links-module-refactor-tracker.md`. Paths in the tables identify inspected sources unless explicitly marked written. Sessions A and B ran no product tests, generation, migrations, service operations or release workflows. Session C ran the targeted checks in §8 and edited only the three tests listed there and this tracker.
+Times are UTC on 2026-12-20, except sessions D to G, which ran on 2026-12-21. Its harness runs published between 01:39 and 02:02. The time suffixes in session D run IDs are labels, not timestamps. Session A was the read-only planning pass. Session B created this tracker. The only file written in B was `docs/handoffs/links-module-refactor-tracker.md`. Paths in the tables identify inspected sources unless explicitly marked written. Sessions A and B ran no product tests, generation, migrations, service operations or release workflows. Session C ran the targeted checks in §8 and edited only the three tests listed there and this tracker.
 
 ### Scope and authority
 
@@ -623,6 +651,17 @@ Times are UTC on 2026-12-20, except sessions D to F, which ran on 2026-12-21. It
 | 15:56–16:03 | Claude, session F | S-24 executed | `association_lookup.go`, `record_reference_window.go`, `projection_dependencies.go`, `facts/tag_labels.go`, `store_test.go`; Artifacts `note_association_mutation.go` and its integration test | `make test-slice` verification and mutation runs, `make lint CHECK=backend-boundary`, `make lint CHECK=go` | Links-owned error contract. F-035 resolved. | None | S-25 |
 | 16:04–16:08 | Claude, session F | S-25 executed | Three Links test files, `tools/test_families/module.links.json`, regenerated `tools/execution_topology_render_index.json`, tracker §2, §4 and §8 | `make generate`, `make source-check CHECK=catalog`, `make source-check CHECK=generated`, `make lint CHECK=go`, `make test-slice`, a pinned `deadcode` survey | Names, inventory and routing match the code. T-040 stays `TODO` until S-26. | None | S-26 |
 | 16:09–16:14 | Claude, session F | S-26 complete; session F closed | This tracker | §15.5 scans, the diff audit, a final `make lint CHECK=backend-boundary`, `make lint-markdown` | §15.5 met. Tracker consolidated. Nothing committed. | SP-1 approval | Commit when the owner decides |
+| 16:25–16:51 | Claude, session G planning | Documentation-only planning step on `main` at `a7ded35b4`, with a clean tree | The Links write, history, association and row paths; their callers in Artifacts, Tasks/Decisions, Entities, Timeline and the assemblies; `tools/backend_module_boundaries.json`; migration 00014; `tools/schema_object_ownership_manifest.json` and its generator; Core 01 §3.3.5 and REQ-01-705; Core 04 §12.3.1A | `git grep`, export and field scans, catalog row lookups | §16 written. No code, policy, test, migration or generated change. | RB-008, RB-009 | `make lint-markdown` |
+| 16:51–16:51 | Claude, session G planning | Session G planned | This tracker | `make lint-markdown`, a diff audit | Passed with no fixes. §16, F-041 to F-046, G-32 to G-38, S-27 to S-34, T-041 to T-048, RB-008, RB-009, AC-25, AC-26 and the §8 rows V-ASSOC, V-DDL and V-ACL added. §§1, 5, 8, 11 and 12 updated. Nothing committed. | RB-008, RB-009 | Start S-27 after authorization |
+| 16:57–17:17 | Claude, S-27 | S-27 authorized alone. `main` at `a7ded35b4`, with the session G plan uncommitted. | Artifacts and Tasks/Decisions create and patch admission and validation; the Note association mutation; the pgtest, pgservice and harness reset roles; migrations 00014 and 00019 and the cascade test; this tracker | Three probe runs, `make test-slice` for V-ORDER-ARTIFACTS, V-ORDER-TASKS, V-ASSOC and the V-DDL integration row, V-BOUND, `make lint CHECK=go` | Every G-32 case recorded in §16.7. F-047 added and folded into G-33. G-31's validation now includes the cascade on the Links tables. Two planning-log times corrected. All checks passed. Nothing committed. | RB-008 for S-28 to S-34; RB-009 | `make lint-markdown` |
+| 17:17–17:17 | Claude, S-27 | S-27 recorded | This tracker | `make lint-markdown`, a diff audit | Passed with no fixes. The audit found only the intended 23 lines replaced and each new ID in one row. | RB-008 for S-28 to S-34; RB-009 | Start S-28 after authorization |
+| 17:20–17:39 | Claude, S-28 | S-28 authorized. S-27 and the session G plan uncommitted. | The Links collection code and every caller in Artifacts, Tasks/Decisions, Entities and the Timeline assembly; the Links lock and order tests; the test catalog; this tracker | `make test-affected TARGET=check`, `make test-slice` for six owners, V-BOUND, `make lint CHECK=go`, three mutation runs | Prepared collection admission in place, and the old API gone. F-041 and F-047 resolved. All 52 rows and both lints passed, and each mutation failed only its target cases. Nothing committed. | RB-008 for S-29 to S-34; RB-009 | `make lint-markdown` |
+| 18:36–18:54 | Claude, S-29 | S-29 authorized. The session G plan, S-27 and S-28 uncommitted. | The codec, the rollback provider, merge effects, the `record_links` and `record_tags` constraints, the history appender, the Links and Revisions tests and catalog rows; this tracker | `make test-slice` for Links, Revisions and Entities, V-BOUND, `make lint CHECK=go`, three mutation runs | Each retained value decoded once, typed stored rows, the merge recheck kept on the typed row. F-042 resolved. 31 rows and both lints passed, and each mutation failed only its target cases. Nothing committed. | RB-008 for S-30 to S-34; RB-009 | `make lint-markdown` |
+| 18:55–19:11 | Claude, S-30 | S-30 authorized. The session G plan and S-27 to S-29 uncommitted. | The ensure, upsert and supersede commands, the association reads, `rowstore`, the Note association mutation, merge repointing and the destructive lock; the Links tests and the catalog rows of every caller; this tracker | `make test-slice` for seven owners and V-NOTES, V-BOUND, `make lint CHECK=go`, three mutation runs | One locked lookup per ensure, the association reads in `rowstore`, and no SQL in `association_lookup.go`. F-043 resolved. 33 rows and both lints passed, and each mutation failed only its target cases. Nothing committed. | RB-008 for S-31 to S-34; RB-009 | `make lint-markdown` |
+| 19:21–19:37 | Claude, S-31 | S-31 authorized. The session G plan and S-27 to S-30 uncommitted. | The three root statements and their callers; the boundary policy, the checker's table rules and the policy test; this tracker | `make test-slice` for seven owners, V-BOUND, a probe run, `make lint CHECK=go`, `make lint CHECK=scripts`, two policy mutation runs | No root statement on the two tables, and one rule per table for reads, writes and locks. F-044 and F-045 resolved. 25 rows and the three lints passed. The probe raised exactly its four violations, and each mutation failed only the new policy test. Nothing committed. | RB-008 for S-32 to S-34; RB-009 | `make lint-markdown` |
+| 19:38–19:49 | Claude, S-32 | S-32 authorized, then RB-009 for 00059 at 19:40. The session G plan and S-27 to S-31 uncommitted. | The next migration number, grant-only precedents, the generator's class lists and owner allocation, the rollback test, the cascade path; this tracker | `make generate`, three source checks, a probe run, a Down mutation run, `make test-slice` for five owners, `make lint CHECK=go`, `make lint CHECK=scripts` | Migration 00059 revokes the runtime `DELETE` on both tables, and the rollback test round-trips it. F-038 resolved and RB-009 closed. The probe showed the refusals and both cascades. The mutation failed only the round trip. 23 rows, the generation, the source checks and the lints passed. Nothing committed. | RB-008 for S-33 and S-34 | `make lint-markdown` |
+| 20:13–20:25 | Claude, S-33 | S-33 authorized. The session G plan and S-27 to S-32 uncommitted. | The two duplicates, `deadcode` over the S-25 scopes, removed names, legacy markers, doc comments, §§2, 4, 5 and 8 | `make test-slice` for eight owners, two mutation runs, `make source-check CHECK=generated`, V-BOUND, `make lint CHECK=go` | F-046 resolved. One endpoint lock serves all three endpoint checks, and the codec owns the provenance and confidence test. The plan test captures the statement the read sends, so `ReferenceWindowStatement` is gone. 33 rows and the checks passed. Each mutation failed only the cases that depend on it. Nothing committed. | RB-008 for S-34 | `make lint-markdown` |
+| 20:26–20:30 | Claude, S-34 | S-34 authorized. The session G plan and S-27 to S-33 uncommitted. | This tracker | §16.5 scans, the diff audit, `make lint-markdown` | §16.5 met. Tracker consolidated. Nothing committed. | SP-1 approval | Commit when the owner decides |
 
 ## 11A. Closed Blockers
 
@@ -635,10 +674,12 @@ The original creation restriction (RB-001) ended in session B. The broad Markdow
 | RB-005 | Session E execution is not authorized | S-10 to S-17 change production code, tests and boundary policy across several owners | Authorization of session E, or of named slices | `CLOSED` on 2026-12-21 by the request to execute the session E plan |
 | RB-006 | Session F execution is not authorized | S-19 to S-25 change production code, tests, boundary policy and the test catalog across several owners | Authorization of session F, or of named slices | `CLOSED` on 2026-12-21 by the request to execute the session F plan |
 | RB-007 | `BLOCKED: missing characterization` for the behavior change in S-20 | Step two of S-20 makes Artifacts and Tasks/Decisions apply `actions[]` in request order. The current outcomes, and the reading of Core 01 Table 3.3.5-E that calls them nonconforming, rest on code reading only (F-031). | S-19's observed outcomes for each owner. If preview, paste, conflict or replay paths depend on the current outcome, the owner's decision on the change. | `CLOSED` by S-19: the outcomes are observed, and no preview, paste, conflict or replay path depends on them (§15.7) |
+| RB-008 | Session G execution is not authorized | S-27 to S-33 change production code, tests and boundary policy across several owners | Authorization of session G, or of named slices | `CLOSED` on 2026-12-21: the owner authorized S-27 to S-34 one at a time, and all eight are done (§16.7). |
+| RB-009 | S-32 needs a schema authorization | Revoking the runtime `DELETE` on `record_links` and `record_tags` is a migration, and each migration needs the owner's authorization by number | Authorization of one grant-only migration by number, 00059 if that is still the next, revoking `DELETE` on both tables from `cartulary_runtime` | `CLOSED` on 2026-12-21: asked by number, the owner authorized migration 00059. S-32 spent it (§16.7). |
 
 ## 12. Binary Completion Criteria
 
-AC-01 through AC-14 record planning completion as of session B. AC-15 records the separate S-04 checkpoint. AC-16 to AC-20 record session D against §13.3. AC-21 records the session E planning step. AC-22 records its execution against §14.5. AC-23 records the session F planning step, and AC-24 its execution against §15.5. Product acceptance and production authorization remain separate.
+AC-01 through AC-14 record planning completion as of session B. AC-15 records the separate S-04 checkpoint. AC-16 to AC-20 record session D against §13.3. AC-21 records the session E planning step. AC-22 records its execution against §14.5. AC-23 records the session F planning step, and AC-24 its execution against §15.5. AC-25 records the session G planning step, and AC-26 its execution against §16.5. Product acceptance and production authorization remain separate.
 
 | ID | Criterion | Result |
 | --- | --- | --- |
@@ -666,6 +707,8 @@ AC-01 through AC-14 record planning completion as of session B. AC-15 records th
 | AC-22 | Session E meets every §14.5 criterion | PASS, §14.6 S-18 record. G-23 (SP-1) awaits approval. |
 | AC-23 | Session F plan gives every gap a remediation, area, rationale, benefit, compatibility impact, risk and validation, and every slice its dependencies, risks and exit criteria | PASS, §15 |
 | AC-24 | Session F meets every §15.5 criterion | PASS, §15.7 S-26 record. G-23 (SP-1) awaits approval. G-31 (F-038) stays recorded. |
+| AC-25 | Session G plan gives every gap a remediation, area, rationale, benefit, compatibility impact, risk and validation, and every slice its dependencies, risks and exit criteria | PASS, §16 |
+| AC-26 | Session G meets every §16.5 criterion | PASS, §16.7 S-34 record. G-23 (SP-1) awaits approval. |
 
 ## 13. Remediation Plan, Session D
 
@@ -1808,6 +1851,734 @@ No wire shape and no stored data changed.
 1. Nothing in session F is committed. The working tree holds the 55 paths above and no other change. Two deletions, `internal/modules/links/field_refs.go` and `internal/modules/links/internal/revisionprovider/repository.go`, are not staged. The six new files are untracked.
 2. SP-1 (§13.4) awaits approval by name.
 3. F-038 (G-31) is the next Links candidate. It needs evidence about the maintenance role and then a schema authorization.
+4. No `make check`, `ci` or release run was made. Each slice's targeted rows covered its changes, and no change introduced a risk that only a broader suite would expose.
+5. A later session starts with the §11 restart procedure and the §8 selections.
+
+Final Markdown lint, after the last edit to this tracker: `make lint-markdown` passed, with 159 files checked, no fixes applied and the `git status` list unchanged.
+
+**Paths changed.** This tracker.
+
+## 16. Remediation Plan, Session G
+
+Session G removes the work that Links still does twice and the authority it holds without using, and moves the module further toward a production-ready state. This section was written on 2026-12-21 UTC as a documentation-only step against `main` at `a7ded35b4`. No code, test, policy, migration or generated file changed. Execution needs authorization (RB-008). S-32 also needs a schema authorization by number (RB-009). The owner authorized each slice on 2026-12-21 and granted RB-009 for migration 00059, and the section moved into the History part when session G closed.
+
+Session F left no unreachable function, no legacy marker, no unread member and no second row shape. What remains is redundant work and unused authority:
+
+- a collection addition is locked and admitted twice in one request;
+- a retained history value is decoded up to four times;
+- the ensure path looks a link up twice;
+- six statements on the two tables sit outside the row package, where no rule checks them;
+- one policy rule repeats what the compiler enforces;
+- the runtime role holds a grant that no Links statement uses.
+
+Session G keeps the properties in §§14 and 15 and adds five:
+
+1. Each addition is locked and admitted once per request, and only an admitted collection can be applied.
+2. Each operation decodes each retained value once and reads each row once. No Links code converts a typed value back to a map in order to check it.
+3. Outside `facts` and `sourcestate`, every statement on `record_links` and `record_tags` is in `rowstore`, and the boundary checker enforces where writes and locks may appear.
+4. Boundary policy states only what the Go toolchain does not already enforce.
+5. On the two tables, the runtime role holds only the privileges that their owner uses.
+
+### 16.1 Survey method and results
+
+The scans are survey aids. `make lint CHECK=go`, V-BOUND and the §8 rows remain the canonical checks.
+
+| Check | Method | Result |
+| --- | --- | --- |
+| Unreachable functions and legacy markers | The S-25 `deadcode` survey of this tree, and `git grep` for legacy, compat, deprecated, transitional, fallback, TODO and similar words in Links production code | None in Links |
+| Discarded results | Blank assignments in Links production code | One, `_, columns, _ := attributedTable(kind)` in `sourcestate/port.go`, which needs only the column list. Kept. |
+| Exported symbols and fields | The S-25 export scan, rerun, and a scan of every exported struct field in the four public packages for a reader | Every export is used, or is a signature type or an enum member. Every exported field has a reader. |
+| Full read of the write, history and association paths | `collection_actions.go`, `collection_mutations.go`, `record_link_commands.go`, `association_lookup.go`, `store.go`, `projection_dependencies.go`, `record_reference_window.go`, `internal/revisionprovider`, `internal/mergeeffects`, `internal/valuecodec` and `internal/rowstore`, with their callers in Artifacts, Tasks/Decisions, Entities, Timeline and the assemblies | F-041 to F-044 and F-046 |
+| Collection admission per request | Every call of `ValidateReferenceCollectionTx` and `ApplyReferenceCollectionTx` outside Links | Artifacts and Tasks/Decisions validate each collection change before their first write and then apply it, so each addition is locked and admitted twice and each payload is parsed twice. The Entities conflict preview calls the validation entry only to lock and admit additions before reading their labels. Timeline, the Entities writes and the Timeline assembly apply once. (F-041) |
+| Decodes per retained value | Calls of the codec decoders and of `ValidateHistoryMutation` | The rollback provider decodes a side up to four times and converts typed current rows to maps and back. `mergeeffects` decodes `link.Map()` to recheck a row it already holds as a typed value. Bundle preparation decodes each external row once, which is input admission. (F-042) |
+| Statements by package | `tx.Query`, `tx.QueryRow` and `tx.Exec` on the two tables | The root holds six statements in four files, and one takes `FOR UPDATE`. Every write is already in `rowstore` or `sourcestate`. (F-044) |
+| Policy against the compiler | Each Links rule in `tools/backend_module_boundaries.json`, compared with what Go's `internal/` rule enforces | `link-revision-provider-import` admits exactly the importers that Go admits. (F-045) |
+| Runtime grants | Migration 00014, `tools/schema_object_ownership_manifest.json` and its generator, Core 04 §12.3.1A REQ-04-153, and every `DELETE` on the two tables | Runtime holds `DELETE` on both tables, as class `table_read_write`. No runtime statement deletes a row. The generated `maintenancequery.Delete` runs only in the harness reset (`internal/platform/harnessruntime/reset.go`). Three test files delete rows as fixture setup. Otherwise, rows are removed physically only by the `ON DELETE CASCADE` from `records` and `incidents`, and no runtime statement deletes either. REQ-04-153 defines `table_read_insert_update` for exactly this state, and ten tables use it. The class is set in the generator's authored table lists, and the manifest is generated from them. (F-038) |
+
+Considered and kept, with reasons:
+
+- The link commands keep wrapping the unexported `errInvalidRecordLink`. Their callers are owner code that has already admitted the input, so an invalid tuple is a programming error. `EndpointUnavailableError` is the one outcome a user can reach, and it is exported. `CollectionValidationError` stays the error for user-supplied collection actions.
+- `facts` keeps its own SQL. It is a read-only public package, and `links-retained-field-facts-read-only` already enforces that. Moving its five purpose-built reads into `rowstore` would couple them to the row package and add no check.
+- `sourcestate` keeps its bundle statements, which the bundle manifest binds.
+- The test fixtures that delete rows keep doing so. They run inside rolled-back test transactions. S-27 found that they connect as the cluster superuser or as the table owner, so S-32 does not affect them.
+- `UpsertLinkCommand.OwnerUserID` keeps its name. The owner is a stored link field, unlike the actor that other commands name.
+- `InsertFieldReferenceTx` keeps returning the locked existing row, because the lock is part of the field-reference contract.
+- Everything that §15.1 kept stays kept, for the reasons given there.
+
+### 16.2 Gap register
+
+Areas: S = specification, I = implementation, T = tests, D = documentation, P = boundary or routing policy.
+
+| Gap | Source | Remediation | Area | Rationale | Long-term benefit | Compatibility and migration impact | Risk if unresolved | Validation criteria | Slice |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G-32 | F-041, F-043, F-038 | Before any change, characterize what S-28, S-30 and S-32 must preserve. (1) In Artifacts and Tasks/Decisions create and patch, send a request where a collection addition is refused alongside another refused change, in both orders. Record which error wins, and that the refused request leaves no record, link, tag, history entry or allocated identifier. (2) For Note association ensure: an existing association keeps its provenance and records no history entry. Record the outcome when the counterpart is soft-deleted and when the association is absent. (3) Gather the F-038 role evidence: the role that the store harness and the portability fixtures run as, the role of the harness reset, and that a cascade from `records` or `incidents` removes Links rows when the deleting role holds no `DELETE` on them. Prefer subtests of registered tests, and prove each with a probe run. | T | S-28 keeps validation ahead of the first write and must not change which error wins. Core 01 REQ-01-705 orders only the classification of the addressed record, and the survey found no clause that orders refusals among the changes of one request, so only evidence pins the current order. S-32 removes a privilege that no test exercises as the runtime role. | Each structural slice changes code under evidence that fails if behavior changes | Test additions only | A structural slice silently changes error precedence, or the revoke breaks a cascade or a fixture | Every case has a recorded outcome in §16.7. A nonconformance is recorded, never asserted as correct. | S-27 |
+| G-33 | F-041, F-047 | Replace the validation entry and its input shape with prepare and apply. `PrepareReferenceCollectionTx` takes the incident, field, link type, expected target type and actions. It checks the field's link policy, locks the additions in one statement in canonical UUID order, admits them, and returns a prepared collection bound to that transaction. Applying the prepared collection takes only the source, actor and time. It locks and admits the source: as a member of the field's family for an assignment field, and as a fresh endpoint when there are additions. It then applies the actions in request order and publishes their effects. A prepared collection applies once. Artifacts and Tasks/Decisions prepare during their validation pass, keep the prepared collection for each field, and apply it during their write pass, so each payload is parsed once. Both owners check and prepare a request's fields in field-key order, in a create as a patch already does, so a request names the same refused field on every run and locks its additions in the same order (F-047). The Entities conflict preview prepares and does not apply. Timeline and the Entities writes prepare, then apply. Delete `ReferenceCollectionValidation` and `ValidateReferenceCollectionTx`. | I, T | Two shapes describe one command. The second admission repeats a lock statement and a merged-facts read whose answer cannot change, because the additions stay locked from the first. A value that only admission can produce makes "apply only what was admitted" a property of the types instead of a convention. Dropping the early validation was considered and rejected: it moves the refusal after the first write and can change which error wins. Checking a create's values before its collections, each in key order, was considered too. It keeps today's create outcomes but leaves creates and patches with two precedence rules. | One admission path, one lock pass and one parse per request. A caller cannot apply unadmitted additions. | Internal Go API in Links, Artifacts, Tasks/Decisions, Entities and the Timeline assembly. No wire or stored change. A create refused in more than one field can name a different field: a Task create refused in `task.owner_user_id` and `task.linked_record_ids` will name `task.linked_record_ids`, as a patch already does. In every patch path the owner already locks the source before validation. S-28 checks the create paths, where the source is new. | Every request pays a second lock statement and merged read, and two shapes must be kept in step | The §15.3 collection evidence rows, V-CONFLICT, V-PASTE, V-LOCK, V-MERGED, V-STORE, V-ENTITY and the S-27 cases pass, with the two create cases updated as F-047 plans: the Task create names `task.linked_record_ids`, and the two-collection Finding create names `finding.contradictory_refs` on every run. `git grep` finds no `ReferenceCollectionValidation`. V-BOUND and Go lint pass. | S-28 |
+| G-34 | F-042 | The codec decodes a retained mutation once, into a typed value per kind that holds the operation and the typed before and after sides. `ValidateHistoryMutation` becomes that decode with its result discarded. The provider parses each target once into a prepared target for its kind, keeps the current row as the typed value from `rowstore`, and compares typed values. Delete `historyMaps`, the map-typed current value, the kind-only fields of the shared struct, the repeated decodes, and the identity checks and decode-error branches in `writeRecordLinksTx` and `writeRecordTagsTx` that `parseTarget` already decided. For `mergeeffects`, decide from the table's constraints whether the recheck of a stored row can fail. If it cannot, delete it. If it can, check the typed value directly. Before deleting each branch, confirm that an earlier check refuses every input that would reach it. | I, T | The decode is the admission, so repeating it adds no check. A branch that cannot run reads like a guarantee it does not give. Map round trips hide the typed values that S-22 and S-23 introduced. | Rollback reads like its rules: parse once, read current state once, compare, write. A change to a value's shape is made in one decode. | Private packages only. Describe results, refusal precedence and target order are unchanged. | Every shape change must be repeated in several decode sites, and the dead branches invite wrong fixes | V-CODEC, V-PROVIDER, V-ROLLBACK, V-ROUTE, V-STORE, V-ENTITY and Go lint pass. The provider and `mergeeffects` call no decoder on a value they hold as a typed value. | S-29 |
+| G-35 | F-043 | Give the link commands one ensure path. Ensure looks up the null-field link once, through `rowstore`, with the lock that the upsert takes. An existing link is returned unchanged, with no history entry. Otherwise ensure admits the endpoints and inserts, through the insert step it shares with the upsert. The two association reads move into `rowstore` with their narrow projections. The list read names its columns in each branch instead of selecting `*`. | I, T | On the absent path the link is read twice. The second, locked read cannot find a row that the first missed, because callers hold both endpoint locks. `SELECT *` ties the read to the table's full column list. Taking the lock keeps the returned association active until commit. | One lookup per ensure, and Note association reads that name what they read | Internal to Links. The existing-link path now holds the link's row lock until commit. | A redundant read on the Note creation path, and a read whose meaning shifts with each new column | The S-27 ensure cases, V-ASSOC, V-NOTES, V-STORE, V-LOCK, V-ENTITY, V-BOUND and Go lint pass. `association_lookup.go` holds no SQL. | S-30 |
+| G-36 | F-044 | Move the root's remaining statements into `rowstore`: the incoming-supersedes lock read, the projection-dependents read and the reference window. Each keeps its projection and its query plan, and the plan test reads the statement from `rowstore`. Then remove `internal/modules/links/*.go` from `links-source-tables`. Add one `sql_table_access` rule per table, scanning `internal/modules/links/**`. Each rule allows writes only in `rowstore` and `sourcestate`, locks only where the move leaves them (expected: `rowstore` alone), and reads in `rowstore`, `facts` and `sourcestate`. | I, P, T | Since S-23 every write lives in `rowstore` or `sourcestate`, but nothing checks it, and a new statement in the root would pass V-BOUND today. A checked rule turns that property into an invariant. | A reviewer finds every write and lock on the two tables in one package, and the checker refuses a stray one | Internal to Links and the boundary policy. Statement text and plans are unchanged. | The property holds only as long as every author remembers it | V-REF, V-PLAN, V-CANCEL, V-RESTORE, V-ROUTE, V-ORDER-TIMELINE (supersede), V-STORE, V-BOUND and Go lint pass. A probe statement added to the root fails V-BOUND and is removed. | S-31 |
+| G-37 | F-045 | Delete the `link-revision-provider-import` rule. | P | It admits exactly the importers that Go's `internal/` rule admits, so it cannot fail on code that compiles. Rules that restate the compiler go unread and hide the rules that matter. | The boundary policy lists only invariants that Go cannot express | Policy data only. The policy schema and its generated validator are unaffected. | Noise in the policy | V-BOUND and V-CHECKER pass. `git grep` finds no reference to the rule ID. | S-31 |
+| G-31 | F-038 | Narrow the runtime grant. In `tools/database-migrations/generate-catalog-projections.mjs`, add `record_links` and `record_tags` to `runtimeReadInsertUpdateTables`. Write a migration, 00059 if that is still the next number, that revokes `DELETE` on both tables from `cartulary_runtime`, with a Down that restores it. Regenerate the ownership manifest and its projections with `make generate`. Recovery keeps `table_restore`. The S-27 role evidence must first show that no runtime path or cascade depends on the grant. | I, T | Links tombstones rows and never deletes them, and REQ-04-153 defines `table_read_insert_update` for state that its owner changes in place and never deletes. An unused grant is attack surface, and it misstates the design. The specification needs no change: the class exists, and the generated manifest records each object's class. | The database refuses a runtime hard delete of authoritative relationship state, so the tombstone design is enforced, not merely followed | One grant-only migration, plus the regenerated manifest and catalog projections. No row changes. Restore runs as Recovery and is unaffected. | The runtime role keeps a privilege that could erase rows without a tombstone or a history entry | RB-009 is granted for the named number. `make generate`, `make source-check CHECK=schema`, `make source-check CHECK=generated`, V-DDL and V-ACL pass. A one-off Up and Down proof runs inside a registered migration test. After the revoke, a `DELETE` of a record by the runtime role still removes its rows from both tables (S-27). V-STORE, V-ROUTE, V-ROLLBACK, V-ENTITY, V-BUNDLE and V-RESTORE pass. | S-32 |
+| G-38 | F-046, residue | After S-28 to S-32, fold `validateSupersedesEndpointsTx` into the shared endpoint admission plus its record-type rule. Replace `intPointersEqual` with the codec's comparison or a typed equality. Recheck unused code, legacy markers, doc comments, names, routing and generated drift. Refresh §2, §4 and §8. | I, D, P | Each structural slice can orphan a helper or a comment, and two copies of one rule drift apart | Inventory, names and routing match the code | Internal only | Stale inventory, and small duplicates that diverge | Go lint and the S-25 scans pass. `make source-check CHECK=generated` passes, and V-CATALOG passes if routing changed. | S-33 |
+| G-23 | SP-1, G-07 | Carried forward unchanged | S | Approval belongs to the owner | — | None until adopted | Acceptance stays silent on the read's normative rules | Recorded as awaiting approval | — |
+
+### 16.3 Slices and sequence
+
+Each slice is one workstream. The tracker is updated after each slice and before the next begins.
+
+| Slice ID | Depends on | Intended change | Files/packages likely involved | Contract risks | Tests to add or preserve | Validation command | Rollback note | Completion criterion |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S-27 | RB-008 | Characterize request precedence, ensure and grant use (G-32) | Artifacts and Tasks/Decisions mutation tests, the Artifacts Note association tests, Links store tests, a migration test for the cascade case, and a probe of the harness roles | A case shows nonconformance. Record it and do not assert it as correct. | The G-32 cases, as subtests of registered tests | V-ORDER-ARTIFACTS, V-ORDER-TASKS, V-ASSOC, V-STORE and V-DDL, each with a probe run | Remove the new cases | Every case has a recorded outcome, and S-28, S-30 and S-32 have their entry evidence |
+| S-28 | S-27 | Prepared collection admission (G-33) | `collection_actions.go`, `collection_mutations.go`; Artifacts `mutation_collections.go`, `mutation_create.go`, `mutation_patch.go` and `mutation_shared.go`; Tasks/Decisions `mutation_collections.go`, `mutation_create.go`, `mutation_patch.go` and `mutation_capabilities.go`; Entities `hostidentity/party_assignments.go`; `timelineassembly/relationship_adapters.go` | Error precedence, lock order, action order, replay | The S-19 and S-27 cases; one lock pass per request under V-LOCK | The §15.3 collection evidence rows, V-CONFLICT, V-PASTE, V-STORE, V-LOCK, V-MERGED, V-ENTITY, V-BOUND, Go lint | Revert | No `ReferenceCollectionValidation`, and one admission per request |
+| S-29 | RB-008 | Decode each retained value once (G-34) | `internal/valuecodec`, `internal/revisionprovider/provider.go`, `internal/mergeeffects/merge_effects.go`, `revision_provider_contribution.go` | Refusal precedence (not reversible, then not found, then stale), describe order, history shape | V-CODEC and V-PROVIDER cases preserved. A case for the check that covers each deleted branch, where none exists yet. | V-CODEC, V-PROVIDER, V-ROLLBACK, V-ROUTE, V-STORE, V-ENTITY, Go lint | Revert | No repeated decode, no map round trip and no unreachable branch in the two packages |
+| S-30 | S-27 | One ensure path, with the association reads in `rowstore` (G-35) | `association_lookup.go`, `record_link_commands.go`, `internal/rowstore/links.go` | Existing provenance, no-op ensure, lock order against merge repointing | The S-27 ensure cases | V-ASSOC, V-NOTES, V-REF, V-STORE, V-LOCK, V-ENTITY, V-BOUND, Go lint | Revert | One lookup per ensure, and no SQL in `association_lookup.go` |
+| S-31 | S-30 | Root statements in `rowstore`, write and lock rules, and the redundant rule removed (G-36, G-37) | `store.go`, `projection_dependencies.go`, `record_reference_window.go`, `export_test.go`, `record_reference_plan_test.go`, `internal/rowstore`, `tools/backend_module_boundaries.json` | Statement text and plans, cancellation, policy scope | V-PLAN against the moved statement; a probe statement that V-BOUND must refuse | V-REF, V-PLAN, V-CANCEL, V-RESTORE, V-ROUTE, V-ORDER-TIMELINE, V-STORE, V-BOUND, V-CHECKER, Go lint | Revert, including the policy | The root holds no statement on the two tables, and the new rules pass and refuse the probe |
+| S-32 | S-27; RB-009 | Narrow the runtime grant (G-31) | A new migration in `db/migrations`, `tools/database-migrations/generate-catalog-projections.mjs`, and the outputs `make generate` rewrites, including `tools/schema_object_ownership_manifest.json` | A runtime path or cascade that deletes, generated drift, a wrong Down | The one-off Up and Down proof | `make generate`, `make source-check CHECK=schema`, `make source-check CHECK=generated`, V-DDL, V-ACL, V-STORE, V-ROUTE, V-ROLLBACK, V-ENTITY, V-BUNDLE, V-RESTORE | Remove the migration, revert the generator edit, and regenerate | Both tables have runtime class `table_read_insert_update`, and V-ACL passes |
+| S-33 | S-28 to S-32 | Residue (G-38) | Changed paths; §2, §4 and §8 | Routing drift | — | Go lint, the S-25 scans, `make source-check CHECK=generated`, and V-CATALOG if routing changed | Revert | No unused path or stale name, and the inventory matches the code |
+| S-34 | S-33 | Validation and handoff | This tracker | Losing evidence when session G moves into the History part | — | `make lint-markdown` and the final diff audit | Restore the tracker from Git | §16.5 met |
+
+Sequence:
+
+1. S-27 runs first, so that S-28, S-30 and S-32 change code under evidence.
+2. S-28 follows S-27. It is the largest slice and the only one that crosses owners.
+3. S-29 shares no file with the other slices. It may run at any point after authorization.
+4. S-30 precedes S-31. Both move root statements into `rowstore`, and the S-31 policy change needs the root free of statements.
+5. S-32 needs only S-27 and RB-009. Without RB-009 it is skipped, G-31 stays planned, and S-27's evidence stays recorded for later.
+6. S-33 and S-34 close the session.
+
+Risks that cross slices:
+
+- **Error precedence in S-28.** If S-27 shows an outcome that the prepared form cannot keep, keep preparation where validation runs today. That position is the reason to prepare early. Record any outcome that still differs, and stop before changing it. S-27 found no such outcome. The only planned change of precedence is F-047's, field-key order for creates. Any other changed outcome stops the slice.
+- **Lock order in S-28 and S-30.** The additions are locked in canonical UUID order, and in every patch path the owner locks the source first. S-28 checks the create paths. S-30 checks ensure's new link lock against merge repointing, which locks the loser's envelope, then its links, then their endpoints. V-LOCK, V-MERGED and V-ENTITY run after each slice.
+- **Static SQL resolution in S-30 and S-31.** Keep each moved statement a literal or a resolvable template in `rowstore`. Do not weaken the checker.
+- **Rule semantics in S-31.** If `sql_table_access` cannot express a write and lock rule scoped to one module's paths, stop and record it. A checker change needs its own checker tests (V-CHECKER), so it does not belong in this slice.
+- **The migration in S-32.** A deployed migration is undone only by another migration. RB-009 names the number. The Down is written and proven once, because registered tests do not run Downs above 29. Edit only the generator's authored list. The manifest itself is generated. *Outcome:* the registered rollback test already round-tripped 57 and 58, so S-32 added 59 to it, and the Down proof is permanent. Generation also needed version 59 in the authored owner allocation (§16.7 S-32).
+
+Selection rules for every slice:
+
+- Run the rows that the slice names. Include V-BOUND when the slice adds or moves SQL text, policy or cross-owner calls, and Go lint when it removes or renames code.
+- For a slice that touches several owners (S-27, S-28, S-32), take the rows of each changed package from `make task-guide OWNER=<owner> DETAIL=rows`. Size the selection with `make test-affected` before choosing anything broader.
+- Prove new subtests with a probe or mutation run, because passing runs keep no subtest output.
+- No `make check`, `ci` or release run is planned. Broaden only for a concrete risk that the targeted rows cannot cover, and record the reason first. For S-32, check first that V-DDL and V-ACL cover the migration.
+
+### 16.4 Compatibility and migration summary
+
+No slice changes a wire shape, stored data or an authored contract. S-28 changes internal Go APIs used by Artifacts, Tasks/Decisions, Entities and the Timeline assembly. S-31 changes the boundary policy: one path leaves `links-source-tables`, two rules are added and one is removed. If authorized, S-32 adds one grant-only migration and regenerates the ownership manifest and the outputs derived from it. It changes no row and no Recovery privilege. Backups are unaffected, because they restore data as Recovery, and the migrations recreate the grants.
+
+No response changes. Two internal behaviors change. In S-30, ensure holds an existing association's row lock until commit. In S-32, the runtime role loses the ability to delete rows from the two tables, which no runtime statement does.
+
+No compatibility layer is planned. `ReferenceCollectionValidation`, `ValidateReferenceCollectionTx`, the repeated decodes, the unreachable branches and the redundant rule are removed, not kept alongside their replacements.
+
+*Outcome.* The plan held, with four differences:
+
+- S-28 also changed which refusal a create names when several of its fields are refused: the field whose key sorts first, as for a patch (F-047, found in S-27). The response shape is unchanged.
+- S-31 removed two rules, not one. The new `record_links` rule also states what `links-retained-field-facts-read-only` stated. `facts` gained no `record_tags` read grant, because it reads tags only through the active view.
+- S-32 also allocated version 59 in `tools/database-migrations/owner-allocation.mjs`, which the plan did not name, and added 59 to the registered rollback test.
+- S-33 removed `rowstore.ReferenceWindowStatement`, which S-31 had added for the plan test, and changed the wrapping text of a database failure on supersedes endpoints.
+
+### 16.5 Completion criteria for session G
+
+1. G-32 to G-38 are resolved, with evidence in §16.7. If RB-009 is granted, G-31 is resolved too. Otherwise it stays planned, with the S-27 evidence recorded. G-23 stays recorded.
+2. No wire shape, stored data or authored contract changes. Generated outputs change only through `make generate` after the authored edits of S-32, and catalog routing changes only where a slice record names the change.
+3. Each slice's rows pass after its last edit. Any rerun follows a diagnosis.
+4. No caller locks or admits a collection addition twice in one request, and `ReferenceCollectionValidation` is gone.
+5. No Links operation decodes a retained value twice or decodes a value that it holds as a typed value.
+6. The root package holds no statement on `record_links` or `record_tags`, and V-BOUND refuses a probe statement placed there.
+7. Each Links rule in the boundary policy states something that Go does not enforce.
+8. If S-32 ran, both tables have runtime class `table_read_insert_update`, and V-DDL and V-ACL pass.
+9. `make lint CHECK=go` and V-BOUND pass.
+10. `make lint-markdown` passes, and every change it makes is reviewed.
+11. The final diff touches only the paths named in §16.7.
+
+AC-25 records the planning step: the session G plan gives every gap a remediation, area, rationale, benefit, compatibility impact, risk and validation, and every slice its dependencies, risks and exit criteria. Result: PASS, §16. AC-26 will record execution against this list. Result: pending.
+
+### 16.6 Work items and planning log
+
+The work items T-041 to T-048 moved to §9, and the planning log to §10, when session G closed.
+
+### 16.7 Session G slice records
+
+Each slice's record follows, in the order the slices ran.
+
+#### S-27 record: request precedence, ensure and grant use characterized (G-32)
+
+**Authority.** The owner authorized S-27 alone on 2026-12-21 ("Start S-27"). S-28 to S-34 stay under RB-008. Production code did not change.
+
+**Governing text.** Core 01 REQ-01-705 orders only the classification of the addressed record, and no clause orders the refusals among the changes of one request, so the precedence cases below record behavior and do not test conformance. For Note associations, the Core 01 route text says that a duplicate existing add is a successful no-op that preserves existing provenance, and that deleted counterparts are refused.
+
+**Evidence added.** All of it is in subtests of registered tests:
+- `internal/modules/artifacts/artifact_refusal_precedence_test.go`, run by `TestArtifactCollectionMutationContractMatrix` as "refusal precedence", through the Findings mutation facade;
+- `internal/modules/tasksdecisions/request_refusal_precedence_test.go`, run by `TestTaskDirectReferenceConcurrency_Integration` as "request refusal precedence", over HTTP;
+- the subtest "an add keeps an existing association" in `TestNoteAssociationResource` (`note_associations_integration_test.go`), with its own Note, so the parent test's later counts are unchanged.
+
+In each precedence case, one change names a stranger as the owner, a member reference that does not resolve. The other adds a record that does not exist. Every refused request is checked against a snapshot of the incident's records, links, tags, change sets, mutations, revisions and publication, as in S-19. The snapshot now also takes `record_revisions_revision_id_seq`, the only sequence these writes draw from. A rolled-back write would still advance it. Record identifiers come from `gen_random_uuid()`.
+
+**Outcomes: request precedence.**
+
+| Owner | Request | Changes, in the order listed | Refusal named |
+| --- | --- | --- | --- |
+| Artifacts (Finding) | Patch | owner, then a `finding.supporting_refs` addition | `finding.owner_user_id` |
+| Artifacts (Finding) | Patch | the same two, reversed | `finding.owner_user_id` |
+| Artifacts (Finding) | Create | owner and a `finding.supporting_refs` addition | `finding.owner_user_id` |
+| Artifacts (Finding) | Create | additions to `finding.supporting_refs` and `finding.contradictory_refs` | One of the two. The field follows map order. |
+| Tasks/Decisions (Task) | Patch | owner, then a `task.linked_record_ids` addition | `task.linked_record_ids` |
+| Tasks/Decisions (Task) | Patch | the same two, reversed | `task.linked_record_ids` |
+| Tasks/Decisions (Task) | Create | owner and a `task.linked_record_ids` addition | `task.owner_user_id` |
+
+Every refusal is a 400 `invalid_mutation_payload` with reason `invalid_value` over HTTP, or the matching typed error at the facade (`artifacts.ValidationError` for a member, `links.CollectionValidationError` for a collection). No refused request left an effect, and none advanced the revision sequence.
+
+The order in which a patch lists its changes does not matter. Patch admission sorts them by field key (Artifacts `mutation_admission_patch.go:52`, Tasks/Decisions `admission_patch.go:62`), and validation walks the sorted list, so a patch names the refused field that sorts first. The plan had assumed request order, and the first probe showed otherwise. A create checks its values, and then its collections, by ranging over Go maps (Artifacts `validateArtifactReferencesTx`, `mutation_collections.go:18`; Tasks/Decisions `validateCreateReferencesTx`, `mutation_create.go:190`). So a member or direct reference beats any collection, which the Task create case shows against key order. Among several refused values, or several refused collections, the field named varies from run to run, and so does the order in which the additions of different fields are locked. This is F-047. G-33 now plans field-key order for creates too, and the cases assert only what is deterministic today: the two-collection case accepts either field.
+
+**Outcomes: Note association ensure.** The existing link was seeded with provenance `import`, which an add never sets.
+
+| Case | Outcome |
+| --- | --- |
+| Add naming a counterpart whose association exists | Success: outcome `updated`, no change set, row version unchanged. The link row is unchanged, provenance included, and no history entry is written. The Artifacts outcome set has no separate no-op value. |
+| The same add after the counterpart is soft-deleted | Refused: the `actions` validation error, from the counterpart check, which runs before any link command. The association's link is unchanged. Deleting a counterpart does not tombstone its association. |
+| Add naming a counterpart with no association | Success: row version 2 and a change set with one `record_link` create entry. The new link has provenance `manual`, and its owner is the actor. |
+
+Removing a missing association is covered since S-24, and the parent test's add-source loop covers adds of absent associations. S-30's entry evidence is complete: ensure must keep the existing link unchanged and write no history entry.
+
+**Outcomes: role and cascade evidence for F-038.** The evidence comes from reading the code, plus the passing V-DDL run below.
+
+| Path | Role | Effect of revoking runtime `DELETE` on the two tables |
+| --- | --- | --- |
+| The store harness, `BeginRollbackDBT` and `PrepareIsolatedDatabaseT`, including the fixture deletes in `links/source_state_portability_integration_test.go:60,63` and `links/testsupport/portability/roundtrip.go:52` (`AdminDSN`) | The admin login `cartulary`, the cluster superuser (`pgcontract.AdminLogin`, `pgservice/owned_cluster.go`) | None. A superuser bypasses grants. |
+| Migration databases (`MigrationDatabaseThroughT`), including the fixture deletes in `database_migrations/timeline_tag_repair_test.go:61,78` | `cartulary_schema_owner`, which owns the tables | None. The owner keeps its privileges. |
+| The harness reset (`harnessruntime.ResetDatabase`, through `maintenancequery.Delete` with `session_replication_role = replica`) | Recovery | None. Recovery keeps `table_restore`. |
+| Product runtime code | `cartulary_runtime` | None. No runtime statement deletes from the two tables, from `records` or from `incidents` (§16.1). |
+| `ON DELETE CASCADE` from `records` and `incidents` | PostgreSQL runs a referential action with the privileges of the referencing table's owner | None. `TestImportSourceIndexPreservesAssociationsAndPrivileges_Integration`, in the V-DDL integration row, shows the mechanism: runtime holds only `SELECT` and `INSERT` on `import_committed_source_records` (`00019_imports.sql:134`) and is refused a direct delete there (42501), yet its `DELETE` on `import_committed_sources` cascades the child rows away. |
+
+Three test files delete Links rows, not the four that §16.1 counted, and §§5 and 16.1 now say three. S-32's entry evidence is complete. G-31 now also asks S-32 to show the cascade on the two Links tables themselves after the revoke.
+
+**Probe runs.** Each probe ran with the cache off, with a temporary `t.Errorf` after the last assertion of each new case, so a case that failed only at that line had passed every assertion before it. The scratchpad script that added the probe lines also removed them, and `git grep` found none afterwards. In these run IDs, the date `20261222` is a typo for 2026-12-21.
+- `links-s27-probe-artifacts-20261222-1215` ran the two Artifacts rows. The ensure cases and three precedence cases reached the probe. The Artifacts patch with the collection listed first named `finding.owner_user_id` instead of the expected collection.
+- `links-s27-probe2-artifacts-20261222-1222` printed that refusal in full, after which the reading of `mutation_admission_patch.go` explained it.
+- `links-s27-probe-tasksdecisions-20261222-1226` showed the Task patch naming `task.linked_record_ids` in both orders, and the create naming `task.owner_user_id`.
+
+The patch cases were then corrected to the observed outcomes, and the probe lines were removed.
+
+**Checks.** All passed on the final test files:
+- `links-s27-verify-artifacts-20261222-1230`: V-ORDER-ARTIFACTS and V-ASSOC, both executed;
+- `links-s27-verify-tasksdecisions-20261222-1232`: V-ORDER-TASKS, executed;
+- `links-s27-verify-ddl-20261222-1236`: the V-DDL integration row, which holds the cascade evidence;
+- `make lint CHECK=backend-boundary` (`20261221T171012Z-p971243`), because the tests add SQL text;
+- `make lint CHECK=go` (`20261221T171027Z-p972026`).
+
+Not run:
+- V-STORE, because no Links code or Links test changed;
+- the V-DDL unit row, because no migration or manifest changed.
+
+The new files appear in no manifest, as with the S-19 files, and `make generate` was not needed.
+
+**Paths changed.** `internal/modules/artifacts/{artifact_refusal_precedence_test,artifact_collection_integration_test,note_associations_integration_test}.go`, `internal/modules/tasksdecisions/{request_refusal_precedence_test,reference_concurrency_integration_test}.go`, this tracker.
+
+#### S-28 record: prepared collection admission (G-33)
+
+**Authority.** The owner authorized S-28 on 2026-12-21 ("Start S-28"). S-29 to S-34 stay under RB-008.
+
+**Links API.** `ReferenceCollectionCommand`, `ReferenceCollectionValidation`, `ValidateReferenceCollectionTx` and `Store.ApplyReferenceCollectionTx` are gone. In their place:
+- `ReferenceCollection` holds one field's ordered actions as a request states them: the incident, the source, the field, the link type, the expected target type and the actions. The source is zero only when the same request creates the record and prepares before creating it.
+- `Store.PrepareReferenceCollectionTx` checks the field's link policy and the assignment rule. It then locks the additions, and the source when one is named, in one statement in canonical UUID order. It admits each addition as a target. A named source is admitted as a record of the field's family for an assignment field, and as an available endpoint when there are additions. The result is a `*PreparedReferenceCollection` bound to that transaction.
+- `PreparedReferenceCollection.ApplyTx` takes a `ReferenceCollectionWrite`, which names the source, the actor and the time. A collection prepared without a source locks and admits the write's source first, by the same rules. The actions then write in request order, and their projection effects are published.
+- Three misuses are refused as internal errors, never as a collection validation error: applying twice, applying to another source than the one prepared, and applying a value that preparation did not make.
+
+Binding the transaction into the value means that a caller cannot apply in another transaction. Naming the source at preparation keeps S-20's lock property for patches and single-shot callers: the source and its additions are locked in one canonical statement, and nothing is locked again. Only a create takes a second lock statement, for its new record, which no other transaction can see yet.
+
+Lock statements per collection field with additions:
+
+| Path | Before | After |
+| --- | --- | --- |
+| Artifacts and Tasks/Decisions patch | Two: the additions during validation, then the source and additions again when applying | One |
+| Artifacts and Tasks/Decisions create | Two: the additions, then the new source and the additions again | Two, and each record is locked once |
+| Entities writes and Timeline | One | One |
+
+Each lock statement is followed by one merged-facts read, so a patch also makes one read fewer.
+
+**Owners.**
+- Artifacts and Tasks/Decisions prepare each collection during their validation pass and keep the prepared value for each field. A patch names its record as the source, and a create names none. The write pass applies the kept value, so each payload is parsed once. In Artifacts this covers every collection kind. Reference collections are prepared by Links. Tag and risk-reference payloads are parsed once into the prepared value.
+- Both owners now check a create's fields in one field-key order, values and collections together, as a patch already did (F-047). Their additions are therefore locked in the same order on every run. The functions are named for what they do: `prepareArtifactReferencesTx`, `prepareArtifactPatchReferencesTx`, `prepareCreateReferencesTx` and `preparePatchReferencesTx`.
+- Each owner's `LinkCapability` names `PrepareReferenceCollectionTx` in place of the two removed methods.
+- The Entities assignment write and the Timeline assembly prepare with the source, then apply. The Entities conflict preview prepares the additions without a source and never applies them.
+- `ApplyTagCollectionTx` still checks its actions after Artifacts has checked them. The check is stateless, and every caller of the command gets it.
+
+**Tests.**
+- The Links tests use one helper, `applyReferences` in `store_test.go`, which prepares a collection naming its source and applies it. The endpoint lock test prepares, holds at the same point as before, then applies the prepared value, as an owner does.
+- `testOrderedCollectionCommands` gains the subtest "prepared collection", which runs under V-LOCK. A transaction wrapper records which records each envelope lock statement locks. The subtest shows four things:
+  - A named source is locked with its addition in one statement, and applying locks nothing more.
+  - A collection prepared for a create locks only its addition, and applying locks only the source.
+  - A deleted new source is refused as `EndpointUnavailableError`.
+  - Each misuse is an internal error and writes nothing.
+- The S-27 create cases now pin field-key order. The Task create names `task.linked_record_ids`, and the two-collection Finding create names `finding.contradictory_refs`. The Finding create with an owner and a collection still names `finding.owner_user_id`, whose key sorts first.
+
+**Selection.** Over the changed Go files, `make test-affected TARGET=check` found 186 units and 922 rows across 34 owners, about 71 minutes of estimated work. Links is imported widely, and owner-file edits pull in browser cohorts. The slice ran instead every active row of the four changed packages that have rows (`timelineassembly` has none), plus the cross-owner rows that §16.3 names.
+
+**Checks.** All passed on the final code. The cache was in normal mode, and every row executed:
+- `links-s28-verify-links-20261221-1733`: all 11 rows of `./internal/modules/links`, including V-STORE, V-LOCK and V-MERGED;
+- `links-s28-verify-artifacts-20261221-1733`: all 18 rows of `./internal/modules/artifacts`, including V-ORDER-ARTIFACTS and V-ASSOC;
+- `links-s28-verify-tasksdecisions-20261221-1733`: all 13 rows of `./internal/modules/tasksdecisions`, including V-ORDER-TASKS and the composition row;
+- `links-s28-verify-entities-20261221-1733`: the four rows of `./internal/modules/entities/hostidentity`, V-ORDER-ENTITIES and V-ENTITY;
+- `links-s28-verify-timeline-20261221-1733`: the Timeline store row and V-ORDER-TIMELINE;
+- `links-s28-verify-workbook-20261221-1733`: V-CONFLICT, which runs the Entities conflict preview, and V-PASTE;
+- `make lint CHECK=backend-boundary` (`20261221T173528Z-p1000478`) and `make lint CHECK=go` (`20261221T173628Z-p1012773`).
+
+No `check`, `ci` or release run was needed. No generated file, manifest or catalog row changed.
+
+**Mutation proof.** The cache was off. A scratchpad script recorded each file's digest, applied the mutations, and restored the files afterwards, checking that each digest matched. `git grep` finds no mutation marker.
+
+| Mutation | Run | Failed cases |
+| --- | --- | --- |
+| M1. `ApplyTx` locks and admits the source again after preparation admitted it | `links-s28-mut-links-20261221-1737` | "a named source is locked with the additions, once": a second statement locked the source |
+| M2. A Task/Decision create checks values before collections | `links-s28-mut-tasksdecisions-20261221-1737` | The Task create case, which named `task.owner_user_id` |
+| M3. An Artifact create checks its fields in reverse key order | `links-s28-mut-artifacts-20261221-1737` | Both Finding create cases |
+
+No other case failed under any of the mutations.
+
+**Compatibility.** No wire shape, stored data or authored contract changed. There is one deliberate change, the one F-047 and G-33 plan: a create refused in more than one field names the field whose key sorts first. A Task create refused in `task.owner_user_id` and `task.linked_record_ids` now names `task.linked_record_ids`.
+
+**Paths changed.**
+- Links: `internal/modules/links/{collection_actions,collection_mutations}.go` and `internal/modules/links/{collection_lock,collection_order,endpoint_lock,merged_endpoint,party_assignment_facts,projection_refresh,store}_test.go`.
+- Artifacts: `internal/modules/artifacts/{mutation_collections,mutation_create,mutation_patch,mutation_shared}.go` and `artifact_refusal_precedence_test.go`.
+- Tasks/Decisions: `internal/modules/tasksdecisions/{mutation_capabilities,mutation_collections,mutation_create,mutation_patch}.go` and `request_refusal_precedence_test.go`.
+- Entities: `internal/modules/entities/hostidentity/party_assignments.go`.
+- Timeline assembly: `internal/app/timelineassembly/relationship_adapters.go`.
+- This tracker.
+
+#### S-29 record: decode each retained value once (G-34)
+
+**Authority.** The owner authorized S-29 on 2026-12-21 ("Start S-29"). S-30 to S-34 stay under RB-008.
+
+**Codec.**
+- `DecodeRecordLinkMutation` and `DecodeRecordTagMutation` decode each side of a retained entry once. They return the typed entry, `RecordLinkMutation` or `RecordTagMutation`, which holds the operation, the after value and, except for a create, the before value. They admit what `ValidateHistoryMutation` admitted. One comparison of the link's target with its after value is gone, since both sides must hold the same link. `ValidateHistoryMutation` is now that decode with the result discarded.
+- A value decoder now reads each member in its canonical text into the typed value, then calls the value's new `Validate`. `Validate` holds the rules beyond member types:
+  - non-nil identifiers, and two different link endpoints;
+  - a known link type and provenance;
+  - a trimmed, non-empty field key, and a confidence from 0 to 100;
+  - the manual and auto-match rules;
+  - a four-digit year, so that each time has a canonical text;
+  - the deletion pair, and the deletion time.
+- `Validate` admits exactly the values whose map the decoder admits, so a stored row is checked without a map. The private identity parsers and their structs are gone, and so is the second read of each tag name.
+- `Equal` compares the typed members, each time as an instant. It no longer builds and compares two maps.
+
+**Provider.**
+- `parseTarget` decodes each target once. A prepared target holds a `linkTarget` or a `tagTarget`. That holds the typed entry and, after `prepareTx`, the stored row as `rowstore` returned it.
+- Gone from the shared struct: the kind-only fields `id`, `tagRecordID`, the two tag names and `expectedLink`, and the map-typed `current`.
+- Gone from the package: `historyMaps`, `loadLinkHistoryTx`, `loadTagHistoryTx`, `preparedIDs`, `validateRetainedTarget`, `requireCompleteCurrentLink` and `requireCompleteCurrentTag`.
+- `prepareTx` checks each stored row with `Validate` and compares it with the entry's after value with `Equal`.
+- The write functions take the typed targets. A create is reversed by tombstoning the stored row, and a patch or delete by restoring the entry's before value. The inverse result turns the stored rows into maps once, where the contract needs them.
+- The provider calls a decoder once per target and calls `Map` only to build its results. `provider.go` went from 492 lines to 427.
+
+**Deleted branches.** Each deleted branch had an earlier check that refuses the same input with the same error or one that takes precedence.
+
+| Deleted branch | Earlier check | Case |
+| --- | --- | --- |
+| `parseTarget`: a link whose ID is not the target, refused as not found | The entry decode requires the target to name the link on both sides; not reversible | New subtest, below, second link target |
+| `parseTarget`: a tag whose record and tag do not form the target | The entry decode requires the target to name the record the operation addresses | Existing wrong-record target in the tag inverse subtest (V-STORE); V-CODEC operation matrix |
+| `parseTarget`: the second decode of the after value | The entry decode | V-CODEC operation matrix |
+| `requireCompleteCurrentLink`: a missing after value | The entry decode requires an after value for every operation | V-CODEC "link missing side" |
+| `requireCompleteCurrentTag`: the second decode of the after value | The entry decode | V-CODEC |
+| `writeRecordLinksTx`, `writeRecordTagsTx`: the decode of the stored row | `prepareTx` refuses a stored row that `Validate` refuses, before any write | New subtest, corrupted rows |
+| `writeRecordLinksTx`, `writeRecordTagsTx`: the decode of the before value | The entry decode | V-CODEC |
+| `writeRecordLinksTx`: a before value of another incident or link, refused as not found | `parseTarget` refuses an entry of another incident as not found; the decode requires one link on both sides | New subtest, third link target |
+| `writeRecordTagsTx`: a before value of another tag | The decode requires one tag on both sides | V-CODEC |
+
+**Merge recheck.** `record_links` constrains the confidence range, distinct endpoints, link type and provenance. It does not constrain the manual and auto-match rules, the field key text or the deletion pair. So a stored link can fail the recheck, and the recheck stays as `link.Validate()` on the typed row. The existing subtests "reject manual references_record 37" and the three auto-match cases in `TestMergeDeduplicatesOnlyFullFieldAwareTupleCharacterization` (V-STORE) seed such rows. They require the merge to refuse with no history entry. `RepointTagsTx` makes no such check: the history appender validates every entry it stores, so an invalid stored tag stops the merge there.
+
+**Precedence.** Unchanged: not reversible, then not found, then stale. Every target is refused at the same point and with the same error as before.
+
+**Tests.**
+- V-CODEC:
+  - Each case of the operation matrix is also decoded. The decode must refuse exactly the entries that validation refuses, and an admitted entry's typed sides must be its own.
+  - Both strict negative matrices gain "typed values meet the decoder's rules": 17 link and 10 tag values, each checked with `Validate` and by decoding its map.
+  - `TestRecordMutationValuesEmitCanonicalFreshMaps` gains "equality agrees with the canonical form": one changed member makes values unequal, and the same instant in another zone does not.
+- V-STORE: `TestFieldAwareLinkIdentityAndMergeCharacterization` gains "retained refusals keep their precedence". It describes a link create, the same entry with another link's target, the same entry for another incident, and a tag create and its other-incident copy. It then makes both stored rows values the table admits but history cannot hold: a manual link with a confidence, and a tag updated before it was created. Each target is then not reversible rather than stale. After the rows are restored, the targets are admitted again.
+
+**Selection.** The changed packages are private to Links, so the slice ran every active Go row of `module.links` except the explicit-only ones. It also ran the 14 non-explicit `module.revisions` rows whose tests write or roll back Links history entries, found by searching the Revisions tests for the two target kinds and the Links contribution. Last, it ran V-ENTITY.
+
+**Checks.** All passed, with the cache in normal mode:
+- `links-s29-verify-links-20261221-1849`: 16 rows. 15 executed. The vocabulary row replayed an exact cache record, because nothing it reads changed.
+- `links-s29-verify-revisions-20261221-1849`: 14 rows executed, including V-ROLLBACK.
+- `links-s29-verify-entities-20261221-1849`: V-ENTITY executed.
+- `make lint CHECK=backend-boundary` (`20261221T185052Z-p1065852`) and `make lint CHECK=go` (`20261221T185151Z-p1077975`).
+
+No `check`, `ci` or release run was needed, and no generated file, manifest or catalog row changed. `revision_provider_contribution.go`, which the plan listed, needed no change: its validator calls `ValidateHistoryMutation`, which is now the decode.
+
+**Mutation proof.** The cache was off. A scratchpad script recorded each file's digest, applied the mutations and then restored the files, checking that each digest matched. `git grep` finds no mutation marker.
+
+| Mutation | Run | Failed cases |
+| --- | --- | --- |
+| M1. The provider compares a stored link that history cannot hold instead of refusing it | `links-s29-mut-store-20261221-1852` | "retained refusals keep their precedence": the link was stale instead of not reversible |
+| M2. The same for a stored tag, applied alone | `links-s29-mut-tag-20261221-1853` | The same subtest: the tag was stale instead of not reversible |
+| M3. The merge moves a stored link without the recheck | `links-s29-mut-store-20261221-1852` | The four "reject" merge subtests |
+| M4. `Validate` admits a padded field key | `links-s29-mut-codec-20261221-1852` | "typed values meet the decoder's rules", padded field key |
+| M5. Link equality ignores the deleting user | `links-s29-mut-codec-20261221-1852` | "equality agrees with the canonical form", deleting user |
+
+M1, M3, M4 and M5 ran together. No other case failed. M1 stops the precedence subtest at the link check, so M2 ran alone.
+
+**Compatibility.** No wire shape, stored value, history entry, describe result or refusal changed. The new names are in a private package.
+
+**Paths changed.**
+- Codec: `internal/modules/links/internal/valuecodec/{valuecodec,valuecodec_test}.go`.
+- Provider: `internal/modules/links/internal/revisionprovider/provider.go`.
+- Merge: `internal/modules/links/internal/mergeeffects/merge_effects.go`.
+- Test: `internal/modules/links/store_test.go`.
+- This tracker.
+
+#### S-30 record: one ensure path, with the association reads in `rowstore` (G-35)
+
+**Authority.** The owner authorized S-30 on 2026-12-21 ("Start S-30"). S-31 to S-34 stay under RB-008.
+
+**Ensure.**
+- `EnsureAssociationTx` checks its command, then locks and reads the null-field link once. It does this through `rowstore.GetActiveLinkTx`, the statement the upsert locks the link with.
+- A link it finds is returned unchanged, with no history entry, whatever its provenance and confidence.
+- A missing link is admitted as the upsert admits it, then inserted through the insert step the upsert and the supersede command share.
+- Before, ensure read the link without a lock. On a miss it called `UpsertLinkCommandTx`, which admitted the endpoints and read the link again, with the lock. That second read could not find a link the first had missed, because the caller holds both endpoint locks.
+- `record_link_commands.go` now holds the steps the commands share:
+  - `validateUpsertLinkCommand`, the command check, which reads nothing;
+  - `lockRelationshipLinkTx`, the locked lookup;
+  - `freshRelationshipLink`, the link a command creates;
+  - `insertLinkTx`, which stores a fresh link with its create entry and publishes its projection effects.
+- `UpsertLinkCommandTx` and `InsertSupersedesCommandTx` use these steps, and their behaviour is unchanged.
+
+**Association reads.**
+- `rowstore` gains `Association`, `AssociationWindow`, `ListAssociationsTx` and `LoadAssociationTx`. Both reads return the five columns that `associationColumns` names, through one scanner that also parses the link type.
+- The list keeps one `UNION ALL` branch per direction, with the same predicates, keyset bound, order and limit. Each branch now names its columns instead of selecting `*`.
+- The counterpart is now worked out in Go from the two endpoints, not in SQL.
+- `association_lookup.go` keeps the public types, the window check and the sentinel, and holds no SQL.
+- In the Links root, three statements on the two tables remain, in `store.go`, `projection_dependencies.go` and `record_reference_window.go`. S-31 moves them.
+
+**Lock order.** On the existing-link path, ensure now holds the link's row lock until commit. It takes that lock only while its transaction holds both endpoint envelopes `FOR UPDATE`. The Note association mutation, the only caller, locks them in key order before any action.
+
+Merge repointing locks its records' envelopes, the survivor's and the loser's among them, `FOR UPDATE SKIP LOCKED` before it locks any link. If one is held, the merge fails at once instead of waiting. It locks a survivor link only after locking that link's endpoints `FOR NO KEY UPDATE`.
+
+So either transaction locks a link only while it holds an envelope lock on one of that link's endpoints, and the two transactions' envelope locks conflict. The new lock adds no wait cycle.
+
+**Behaviour.** One change, inside Links: ensure now checks its command before reading, so a malformed command is refused even when the link exists. Before, the lookup came first, and such a command could return the existing link. The only caller always sends a well-formed command, so no response changes.
+
+Three error wrappers are gone: "look up association", "insert link" and "insert supersedes link". The `rowstore` operation names remain. The Timeline and Tasks/Decisions supersede commands still recognize the unique violation, because they test for it with `errors.As`.
+
+**Tests.**
+- V-STORE: `TestFieldAwareLinkIdentityAndMergeCharacterization` gains the subtest "ensure looks a link up once". A transaction wrapper records each statement sent on `record_links`. The subtest checks the following:
+  - Ensuring a missing link sends one locked lookup and one insert.
+  - Ensuring it again sends only that lookup and returns the link with no entry. The upsert sends the same single statement for an existing link.
+  - Ensuring a manual observation over an auto-matched one leaves the row `auto_match`, with confidence 100.
+  - A command without an owner is refused before any statement.
+- V-MERGED: `TestFreshLinkAdditionRefusesMergedEntities` also ensures links to and from the merged Host, the merged Identity and the soft-deleted Host. Each must fail with the same unavailable endpoint as the upsert. Ensuring a link from each survivor succeeds.
+- The S-27 Artifacts subtest "an add keeps an existing association" passes unchanged.
+
+**Selection.** The slice ran the rows of every caller of a changed function:
+- Links: the 16 non-browser rows, and V-NOTES in the browser.
+- Artifacts: V-ASSOC, the merged-entity Note row, linked Note atomicity and Note association admission.
+- Workbook: V-REF, the Note association public contract, the two Note unit rows, and V-ANCHOR.
+- Entities: V-ENTITY.
+- Timeline: V-ORDER-TIMELINE and the two supersede rows.
+- Tasks/Decisions: the decision supersession row.
+- Assessments: V-SUPPORT.
+
+**Checks.** All passed, with the cache in normal mode:
+- `links-s30-verify-links-20261221-1903`: 16 rows. 11 ran. The five rows in `valuecodec`, `sourcestate`, `vocabulary` and `mutationvalue`, which S-30 does not touch, replayed exact cache records.
+- In the seven other runs, every unit ran:
+  - `links-s30-verify-artifacts-20261221-1903`: 4 rows;
+  - `links-s30-verify-workbook-20261221-1903`: 6 rows;
+  - `links-s30-verify-entities-20261221-1903`: 1 row;
+  - `links-s30-verify-timeline-20261221-1903`: 3 rows;
+  - `links-s30-verify-tasks-20261221-1903`: 1 row;
+  - `links-s30-verify-assessments-20261221-1903`: 1 row;
+  - `links-s30-verify-notes-20261221-1903`: 1 row.
+- `make lint CHECK=backend-boundary` (`20261221T190713Z-p1123793`) and `make lint CHECK=go` (`20261221T190809Z-p1135881`).
+
+No `check`, `ci` or release run was needed: the selection covers every caller, and no generated file, manifest or catalog row changed.
+
+**Mutation proof.** The cache was off. A scratchpad script recorded the file's digest, applied one set, ran its rows and restored the file, checking that the digest matched, before the next set. `git grep` finds no mutation marker.
+
+| Mutation | Run | Failed cases |
+| --- | --- | --- |
+| M1. A missing link goes to the upsert, which looks it up again | `links-s30-mut-a-links-20261221-1908` | "ensure looks a link up once": the missing link took three statements. V-ASSOC, in `links-s30-mut-a-assoc-20261221-1908`, passed, since the behaviour does not change. |
+| M2. Ensure inserts a missing link without admitting its endpoints | `links-s30-mut-bd-links-20261221-1908` | V-MERGED: the link to the merged Host was created |
+| M3. Ensure is the upsert, so it rewrites an existing link's provenance | `links-s30-mut-c-links-20261221-1908`, `links-s30-mut-c-assoc-20261221-1908` | "ensure looks a link up once": the auto-matched observation was patched. V-ASSOC: "an add keeps an existing association". |
+| M4. Ensure reads before it checks the command | `links-s30-mut-bd-links-20261221-1908` | "ensure looks a link up once": a command without an owner sent the lookup |
+
+M2 and M4 ran together, and they fail in different tests. No other case failed.
+
+**Compatibility.** No wire shape, stored value, history entry or response changed. As planned, the existing-link path holds the link's row lock until commit. The new `rowstore` names are in a private package.
+
+**Paths changed.**
+- Links: `internal/modules/links/{association_lookup,record_link_commands}.go` and `internal/modules/links/internal/rowstore/links.go`.
+- Tests: `internal/modules/links/{store_test,merged_endpoint_test}.go`.
+- This tracker.
+
+#### S-31 record: root statements in `rowstore`, one rule per table, and the redundant rule removed (G-36, G-37)
+
+**Authority.** The owner authorized S-31 on 2026-12-21 ("Start S-31"). S-32 to S-34 stay under RB-008, and S-32 also needs RB-009.
+
+**Statements.** The root's last three statements on the two tables moved into the new `internal/rowstore/link_reads.go`. Each moved byte for byte, so its text and plan are unchanged.
+- The incoming-supersedes lock read is now `LockActiveIncomingSupersedesTx`, which `HasActiveIncomingSupersedesLinkForUpdateTx` calls.
+- The projection-dependents read is now `ListLinkedRecordIDsTx`, which `Coordinator.ProjectionDependentsTx` calls.
+- The record-reference window is now `ListReferenceWindowTx`, over `ReferenceWindow` and `Reference`.
+  - The root keeps the membership, which it passes in the window as `LinkTypes`.
+  - The root also keeps the window check, and it maps each reference to a `RecordReferenceFact`.
+  - `record_reference_window.go` is gone. Its read is now `listRecordReferenceWindowTx` in `record_references.go`.
+- The S-30 association reads moved unchanged from `rowstore/links.go` to `link_reads.go`, so that `links.go` holds only full-row statements.
+
+A script compared each moved statement, and the association block, with the files before the edit, and found them identical. The root package now holds no statement on, and no mention of, either table.
+
+**Plan test.** `ReferenceWindowStatement` returns the statement and arguments that `ListReferenceWindowTx` runs. The plan test now runs and explains the window through `rowstore`, with the membership from `RecordReferenceLinkTypesForTest`. That is the only export left in `export_test.go`; its three window exports are gone.
+
+**Policy.**
+- `links-source-tables` no longer admits `internal/modules/links/*.go`.
+- Two new rules scan `internal/modules/links/**`, `links-record-links-owner-access` and `links-record-tags-owner-access`:
+
+| Table | Reads in | Writes in | Locks in |
+| --- | --- | --- | --- |
+| `record_links` | `facts`, `rowstore`, `sourcestate` | `rowstore`, `sourcestate` | `rowstore` |
+| `record_tags` | `rowstore`, `sourcestate` | `rowstore`, `sourcestate` | `rowstore` |
+
+- `link-revision-provider-import` is deleted (G-37). Go's `internal/` rule admits the same importers.
+- The checker could express both rules, so it is unchanged.
+- The `rowstore` package comment states the rules.
+
+**Changes from the plan.**
+- `links-retained-field-facts-read-only` is deleted too. It scanned `facts` for `record_links` and allowed only reads, which the new `record_links` rule also states. Keeping it would state one property twice. The §16.1 survey line that names it records the plan.
+- The plan gave each table the same three readers. `facts` reads `record_tags` only through `active_record_tags_v1`, so the `record_tags` rule grants `facts` no read.
+- The policy test named the two old rules by ID, and it required that a root file may write `record_links`. That is the property S-31 removes, so the test changed with the policy.
+
+**Policy test.** "backend policy: retained Links field facts are an exact read-only capability" is now "backend policy: Links table statements stay in their owning packages". The operation runs the whole file, so the new title needs no catalog change. For each table, and for both a renamed and a split file, the test requires:
+- in `rowstore`, a read, three writes and a lock are admitted;
+- in `sourcestate`, the read and the writes are admitted, and the lock is refused;
+- in `facts`, a `record_links` read is admitted, and a `record_tags` read, every write and the lock are refused;
+- `links-source-tables` refuses a read in the root, under `facts` or `rowstore`, in another Links package and in another module;
+- in the root, the table rule also refuses each kind of statement.
+
+**Probe.** Three temporary files, each holding one stray statement, made V-BOUND fail with exactly these four violations (run root `20261221T192910Z-p1183996`). Then they were deleted.
+
+| Probe | Violations |
+| --- | --- |
+| A root write of `record_links` | `source_table_access`, `sql_table_write_access` |
+| A `record_tags` lock in `sourcestate` | `sql_table_lock_access` |
+| A `record_tags` read in `facts` | `sql_table_read_access` |
+
+**Selection.** The rows of every caller of a moved statement:
+- Links: the 16 non-browser rows, which include V-PLAN, V-CANCEL, V-STORE, V-ROUTE and V-LOCK;
+- Workbook: V-REF;
+- Revisions: V-RESTORE;
+- Entities: V-ENTITY, since the merge assembly reads projection dependents;
+- Timeline: V-ORDER-TIMELINE and the two supersede rows;
+- Artifacts: V-ASSOC, for the association reads that moved file;
+- Harness: V-CHECKER.
+
+**Checks.** All passed, with the cache in normal mode:
+- `links-s31-verify-links-20261221-1930`: 16 rows. 11 ran. The five rows in `valuecodec`, `sourcestate`, `vocabulary` and `mutationvalue`, which S-31 does not touch, replayed exact cache records.
+- In the six other runs, every unit ran:
+  - `links-s31-verify-workbook-20261221-1930`: 2 rows;
+  - `links-s31-verify-revisions-20261221-1930`: 1 row;
+  - `links-s31-verify-entities-20261221-1930`: 1 row;
+  - `links-s31-verify-timeline-20261221-1930`: 3 rows;
+  - `links-s31-verify-artifacts-20261221-1930`: 1 row;
+  - `links-s31-verify-checker-20261221-1930`: 1 row.
+- `make lint CHECK=backend-boundary` (`20261221T192758Z-p1171491`), `make lint CHECK=go` (`20261221T193323Z-p1215474`) and, for the changed `.mjs` test, `make lint CHECK=scripts` (`20261221T193345Z-p1233573`).
+
+No `check`, `ci` or release run was needed. No generated file, schema or catalog row changed, and the policy file is authored input.
+
+**Mutation proof.** The cache was off. A scratchpad script recorded the policy file's digest, applied one mutation, ran V-CHECKER and restored the file, checking that the digest matched, before the next mutation. The restored file is byte-identical to the S-31 policy.
+
+| Mutation | Run | Failed cases |
+| --- | --- | --- |
+| M1. `links-source-tables` admits the root again | `links-s31-mut-M1-checker-20261221-1934` | The new policy test: a root read of `record_links` was admitted |
+| M2. The `record_tags` rule admits a lock in `sourcestate` | `links-s31-mut-M2-checker-20261221-1934` | The new policy test: a `sourcestate` lock of `record_tags` was admitted |
+
+Each run had one failing test. The real tree holds no root statement, so only the policy test can catch a reversal like M1.
+
+**Compatibility.** No wire shape, stored value, statement text, plan or error text changed. The change is internal to Links, its boundary policy and the policy test.
+
+**Paths changed.**
+- Links: `internal/modules/links/{store,projection_dependencies,record_references}.go`, and `internal/modules/links/internal/rowstore/links.go` and the new `link_reads.go`. `internal/modules/links/record_reference_window.go` is deleted.
+- Tests: `internal/modules/links/{export_test,record_reference_plan_test}.go` and `tools/harness/static-analysis/tests/test-backend-boundary-policy.mjs`.
+- Policy: `tools/backend_module_boundaries.json`.
+- This tracker.
+
+#### S-32 record: the runtime grant narrowed (G-31)
+
+**Authority.** The owner authorized S-32 on 2026-12-21 ("Start S-32"). Asked by number, the owner then granted RB-009 for migration 00059 ("Authorize 00059"). S-33 and S-34 stay under RB-008.
+
+**Entry check.** 00059 was the next free number. `db/migrations` ended at 00058, and no worktree or branch held a 00059. A fresh `git grep` found no statement outside tests that deletes from either table, apart from the two generated harness-reset statements, which run as Recovery (S-27).
+
+**Migration.** `db/migrations/00059_links_runtime_delete_grants.sql` revokes `DELETE` on `record_links` and `record_tags` from `cartulary_runtime`, and its Down grants it back in reverse order. It follows 00034, which narrowed nine Reference Data tables the same way. Recovery keeps `table_restore`, and no row changes.
+
+**Generation.**
+- `tools/database-migrations/generate-catalog-projections.mjs` adds both tables to `runtimeReadInsertUpdateTables`.
+- `tools/database-migrations/owner-allocation.mjs` allocates version 59 to `links`. The plan missed this authored list. The first `make generate` stopped with "The authored migration owner allocation requires exactly 58 migrations; found 59".
+- `make generate` then rewrote two outputs, and nothing else:
+  - `tools/migration_history_manifest.json` gained the 00059 entry and its digest;
+  - `tools/schema_object_ownership_manifest.json` changed both tables' `runtime_access_class` from `table_read_write` to `table_read_insert_update`.
+- Core 04 REQ-04-153 defines the class but assigns it no table, so the specification needs no change.
+
+**Down proof, a change from the plan.** The plan expected a one-off proof, because it said registered tests run no Down above 29. That was out of date.
+- Since `ffcc13d71` (2026-12-19), the forward pass of `TestCatalogRollbackAndForwardTraversal_Integration` applies and rolls back 57 and 58. It compares `semanticCatalogState` before and after, and that state includes each table's ACL.
+- S-32 adds 59 to that list, so the Down proof is permanent. The test is in row `module.database_migrations.integration.production_preflight_state_matrix`.
+- A mutation run dropped the `record_links` grant from the Down, with the cache off. Only that test failed, with "migration 59 left catalog residue" (`links-s32-mut-down-ddl-20261221-1946`). The migration was then restored, and its digest matched.
+
+**Probe.** A temporary subtest inside the same registered test seeded one link and one tag at 00058. It ended in a marked failure, so its output was kept (`links-s32-probe-ddl-20261221-1945`).
+
+| Step | Result |
+| --- | --- |
+| Privileges at 00058 | Runtime holds `SELECT`, `INSERT`, `UPDATE` and `DELETE` on both tables. Recovery holds those and `TRUNCATE`. |
+| Privileges at 00059 | Runtime loses only `DELETE`, on both tables. Recovery is unchanged. |
+| A runtime `DELETE` on each table | Refused with 42501. Both rows remain. |
+| A runtime `DELETE` of the link's source record | Succeeds. The link and the tag are gone. |
+| A runtime tag insert, then a runtime `DELETE` of the incident | Both succeed. The tag and the remaining record are gone. |
+| Privileges after the Down | Equal to those at 00058 |
+
+The probe file was deleted. `migrations_test.go` was restored from a scratchpad copy and compared byte for byte.
+
+**Selection.**
+- V-DDL, plus the preflight row, which now holds the round trip of 59;
+- V-ACL;
+- Links: the 16 non-browser rows, which include V-STORE, V-ROUTE and V-BUNDLE;
+- Revisions: V-ROLLBACK and V-RESTORE;
+- Entities: V-ENTITY.
+
+**Checks.** All passed, with the cache in normal mode:
+- `make generate` (`20261221T194139Z-p1267484`);
+- `make source-check` with `CHECK=schema` (`20261221T194208Z-p1270375`), `CHECK=generated` (`20261221T194221Z-p1271095`) and `CHECK=migration-input` (`20261221T194805Z-p1281797`);
+- `links-s32-verify-ddl-20261221-1947`: 3 rows, and all 4 units ran;
+- `links-s32-verify-acl-20261221-1947`: 1 row, and all 3 units ran;
+- `links-s32-verify-links-20261221-1947`: 16 rows. 11 ran. The five rows in `valuecodec`, `sourcestate`, `vocabulary` and `mutationvalue`, which read no schema, replayed exact cache records;
+- `links-s32-verify-revisions-20261221-1947`: 2 rows, and all 3 units ran;
+- `links-s32-verify-entities-20261221-1947`: 1 row, and all 3 units ran;
+- `make lint CHECK=go` (`20261221T194806Z-p1282059`) for the changed test, and `make lint CHECK=scripts` (`20261221T194818Z-p1285119`) for the two `.mjs` files.
+
+No `check`, `ci` or release run was needed. No runtime statement depends on the grant, and the rows above cover the migration, the manifest classes, the privileges and every Links caller of the tables.
+
+**Compatibility.** A deployment applies 00059 like any other migration. No wire shape, stored value or Recovery privilege changes, and backups still restore as Recovery. The runtime role can no longer delete a link or tag row directly. A record or incident delete still removes them through the cascade.
+
+**Paths changed.**
+- Migration: `db/migrations/00059_links_runtime_delete_grants.sql`.
+- Authored generator inputs: `tools/database-migrations/{generate-catalog-projections,owner-allocation}.mjs`.
+- Generated: `tools/{migration_history_manifest,schema_object_ownership_manifest}.json`.
+- Tests: `internal/modules/database_migrations/migrations_test.go`.
+- This tracker.
+
+#### S-33 record: residue (G-38)
+
+**Authority.** The owner authorized S-33 on 2026-12-21 ("Start S-33"). S-34 stays under RB-008.
+
+**F-046, two duplicates.**
+- **Supersedes endpoints.** `lockActiveLinkEndpointsTx` now locks both endpoints, requires each to be an active record of the incident, and returns their envelopes.
+  - `validateActiveLinkEndpointsTx`, which merge repointing and fresh additions use, discards the envelopes.
+  - `validateSupersedesEndpointsTx` takes them and applies only its record-type rule. It no longer loads and checks the envelopes itself.
+  - A supersedes link joins two timeline events or two decisions, never a Host or Identity, so it needs no merged read.
+  - The order of refusals is unchanged: source, then destination, then record type. A database failure is now wrapped as "validate link endpoints" instead of "validate supersedes endpoints".
+- **Provenance and confidence.** The plan named the codec's `equalIntPointers`, but S-29 had already replaced it with a generic `equalPointers`, which is private to the codec.
+  - So `intPointersEqual` gave way to `RecordLinkMutationValue.HasProvenanceAndConfidence`, a typed method on the codec's link value.
+  - `UpsertLinkCommandTx` uses it to find an unchanged link, and the codec's own link equality reuses it, so the comparison has one definition.
+
+**A test-only export removed.** A `deadcode` run found one unreachable Links function: `rowstore.ReferenceWindowStatement`. S-31 had added it only so that the plan test could read the window statement.
+- The plan test now runs `rowstore.ListReferenceWindowTx` through a recording transaction. It explains the one statement and arguments that the read sends, so the plan is still the production statement's, and no production code exists for the test.
+- The recorder is the S-30 `linkStatementRecorder`, which now also keeps each statement's arguments.
+
+**Residue sweep.**
+
+| Check | Method | Result |
+| --- | --- | --- |
+| Unused code | `deadcode`, the S-25 build, over the S-25 scopes: `./cmd/...`, `./cmd/... ./tools/...`, and test mode over those, Links and the packages that call it. The test scope adds Artifacts, Tasks/Decisions and Timeline, whose Links calls session G changed. | `ReferenceWindowStatement` before the fix, which is removed. After the fix, nothing in Links. The S-25 lists hold nothing else in Links. |
+| Removed identifiers | `git grep --untracked` outside `docs/` for every type, function, error text, rule ID and file name that S-28 to S-33 removed | None remain. One Tasks/Decisions test message reads "insert supersedes link", for its own call. |
+| Legacy markers | `git grep` in Links for legacy, deprecated, TODO, FIXME, compatibility and similar words | Only the codec tests that refuse legacy value shapes. They pin the strict decoder, so they stay. |
+| Doc comments | The comments in the 39 Go files session G changed, against the removed concepts | They match the code. |
+| A second validate-then-apply pair | `ValidateTagCollection` and `ApplyTagCollectionTx` | Not the F-041 pattern. The validation reads no state, so `ApplyTagCollectionTx` repeating it as its own guard locks and reads nothing twice. It stays. |
+| §2 inventory | Every Links Go file against the §2 rows, by path | 62 rows and 62 files: 34 production, 24 test and 4 test-support files. None missing or uninventoried, and still 32 top-level test functions. The rows for the seven files S-33 changed are refreshed. |
+| §4 and §8 | Every `.go` path and test name in both sections | They resolve. §8 names `TestTypedLinksAndTags_Unit` only as the name before S-25. §5 still cited it as current, and is corrected. |
+| Routing | `tools/test_families` and the catalog | No session G slice changed routing, so V-CATALOG was not needed. |
+
+**Selection.** The S-30 rows, without the browser row, cover every caller of upsert, ensure, supersede and the endpoint check. V-ROLLBACK is added for merge repointing.
+- Links: the 16 non-browser rows, including V-STORE, V-PLAN, V-CODEC and V-MERGED;
+- Artifacts: 4 Note association rows;
+- Workbook: 6 rows;
+- Entities: V-ENTITY;
+- Timeline: V-ORDER-TIMELINE and the two supersede rows;
+- Tasks/Decisions: the decision supersession row;
+- Assessments: the create and replay row;
+- Revisions: V-ROLLBACK.
+
+**Checks.** All passed, with the cache in normal mode:
+- `links-s33-verify-links-20261221-2018`: 16 rows. 9 of 10 units ran, and the `vocabulary` unit, which S-33 does not touch, replayed an exact cache record;
+- in the seven other runs, every unit ran:
+  - `links-s33-verify-artifacts-20261221-2018`: 4 rows;
+  - `links-s33-verify-workbook-20261221-2018`: 6 rows;
+  - `links-s33-verify-entities-20261221-2018`: 1 row;
+  - `links-s33-verify-timeline-20261221-2018`: 3 rows;
+  - `links-s33-verify-tasks-20261221-2018`: 1 row;
+  - `links-s33-verify-assessments-20261221-2018`: 1 row;
+  - `links-s33-verify-revisions-20261221-2018`: 1 row;
+- `make source-check CHECK=generated` (`20261221T202105Z-p1308568`);
+- `make lint CHECK=backend-boundary` (`20261221T202122Z-p1311404`) and `make lint CHECK=go` (`20261221T202218Z-p1322987`).
+
+No `check`, `ci` or release run was needed. The rows above cover every caller of the changed functions.
+
+**Mutation proof.** The cache was off. A scratchpad script recorded each file's digest, applied one mutation, ran the rows and restored the file before the next one. Both files match their digests.
+
+| Mutation | Run | Failed cases |
+| --- | --- | --- |
+| M1. `HasProvenanceAndConfidence` compares confidence pointers, not values | `links-s33-mut-M1-links-20261221-2023` | The new codec check. Also the codec's decoded `Equal` case and ten merge deduplication cases with a confidence, because link equality reuses the method. |
+| M2. The supersedes check drops its record-type rule | `links-s33-mut-M2-links-20261221-2023`; Timeline `links-s33-mut-M2-timeline-20261221-2023` | In Links, only the mixed-type case of `TestRecordLinkOwnerValidation`. The Timeline row passed, because Timeline checks the record type before it calls Links. |
+
+**Compatibility.** No wire shape, stored value or error code changed. Only the wrapping text of a database failure on supersedes endpoints changed.
+
+**Paths changed.**
+- Links: `internal/modules/links/{store,record_link_commands}.go`, `internal/modules/links/internal/valuecodec/valuecodec.go` and `internal/modules/links/internal/rowstore/link_reads.go`.
+- Tests: `internal/modules/links/{store_test,record_reference_plan_test}.go` and `internal/modules/links/internal/valuecodec/valuecodec_test.go`.
+- This tracker.
+
+#### S-34 record: validation, consolidation and handoff
+
+**Authority.** The owner authorized S-34 on 2026-12-21 ("Start S-34"). RB-008 closed with it.
+
+**Consolidation.** The tracker leads with current state again:
+
+- §1 states that session G is complete and not committed. It describes `rowstore` as the home of every statement on the two tables outside `facts` and `sourcestate`. The open items drop session G and F-038.
+- §5 keeps the standing findings. The eight findings session G resolved moved to §5A unchanged: F-038 and F-041 to F-047. Each names its resolving slice.
+- §11 keeps SP-1 and the restart procedure. RB-008 and RB-009 moved to §11A, both closed.
+- T-041 to T-048 moved to §9, and the session G planning log to §10. T-048 is `DONE`.
+- §16 moved into the History part after §15, with its number unchanged. Its plan text is kept. Outcome notes now follow the two places where the result differs from the plan: the S-32 migration risk in §16.3, and the compatibility summary in §16.4.
+- The History heading now covers sessions A to G, and §10's date note covers sessions D to G. §12's AC-26 is PASS.
+
+A scratchpad script made the move. It compared the source and the result before writing:
+
+- each finding, work item, blocker and criterion row appears exactly once, and every gap and slice row keeps its count;
+- every run ID present before is still present;
+- every source line survives, apart from the edits this record lists.
+
+**§16.5 criteria.**
+
+| Criterion | Evidence | Result |
+| --- | --- | --- |
+| 1. G-32 to G-38 resolved; G-31 resolved if RB-009 was granted; G-23 recorded | G-32 S-27, G-33 S-28, G-34 S-29, G-35 S-30, G-36 and G-37 S-31, G-38 S-33. RB-009 was granted, and G-31 is resolved by S-32. G-23 is SP-1, which awaits approval. | PASS |
+| 2. No wire shape, stored data or authored contract change; generated outputs change only through `make generate` after S-32's authored edits; routing changes only where a record names them | No changed path under `contracts/`, `packages/`, `apps/`, `web/` or `internal/gen/`. The one SQL file is migration 00059, which changes grants and no row. Outside `internal/` and this tracker, the changes are the boundary policy and its test (S-31), and the migration, the two authored generator inputs and the two generated manifests (S-32). The manifests changed only in `make generate` run `20261221T194139Z-p1267484`, and `make source-check CHECK=generated` passed after the last code edit (S-33). No `tools/test_families` file changed. F-047 changes which refusal a create names, not the response shape. Error texts inside the server changed in S-30 and S-33, and no response carries them. | PASS |
+| 3. Each slice's rows pass after its last edit, and any rerun follows a diagnosis | Each record's checks. The probe and mutation runs failed by design. The one unplanned failure was S-32's first `make generate`, which stopped on the owner allocation. It was diagnosed and fixed before the rerun. | PASS |
+| 4. No caller locks or admits a collection addition twice in one request, and `ReferenceCollectionValidation` is gone | The S-28 record and its lock-recording test. `git grep --untracked` on the final tree finds none of the three removed names outside `docs/`. | PASS |
+| 5. No Links operation decodes a retained value twice or decodes a value that it holds as a typed value | The S-29 record. S-33's `HasProvenanceAndConfidence` compares typed values. | PASS |
+| 6. The root package holds no statement on `record_links` or `record_tags`, and V-BOUND refuses a probe statement there | `git grep --untracked` on the final tree finds neither table named in a root production file. The S-31 probe raised the expected violations (`20261221T192910Z-p1183996`), and policy mutation M1 failed V-CHECKER. | PASS |
+| 7. Each Links rule in the boundary policy states something that Go does not enforce | Five Links rules remain: `links-valuecodec-no-postgres-dependency`, a forbidden import; `links-source-tables`, `links-record-links-owner-access` and `links-record-tags-owner-access`, which govern SQL table access; and `links-no-open-vocabulary-construction`, a forbidden call. Go expresses none of them. S-31 deleted the rule that restated the `internal/` rule. | PASS |
+| 8. If S-32 ran, both tables have runtime class `table_read_insert_update`, and V-DDL and V-ACL pass | The regenerated ownership manifest, `links-s32-verify-ddl-20261221-1947` and `links-s32-verify-acl-20261221-1947` | PASS |
+| 9. `make lint CHECK=go` and V-BOUND pass | Go lint `20261221T202218Z-p1322987` and V-BOUND `20261221T202122Z-p1311404` ran after the last code edit, in S-33. | PASS |
+| 10. `make lint-markdown` passes, and every change it makes is reviewed | Run after the consolidation: 159 files checked and no fixes applied. Spec-trace found nothing. | PASS |
+| 11. The final diff touches only the paths named in §16.7 | A scratchpad audit expanded every **Paths changed** entry in §16.7 and compared the result with `git status --porcelain --untracked-files=all`. It found 47 paths named and 47 changed, this tracker included: 42 modified, four new and one deleted. No change is unnamed, and no named path is unchanged. `git diff --check HEAD` is clean, and the four new files have no trailing whitespace. | PASS |
+
+**Behavior.** Session G changed observable behavior in four places:
+
+- A create with more than one refused field names the field whose key sorts first, as a patch already did (S-28, F-047). Before, Go's map order chose.
+- When Note association ensure finds the link, it holds the link's row lock until commit (S-30).
+- Ensure refuses a malformed command before it reads (S-30). The only caller sends valid commands.
+- The runtime role can no longer delete a link or tag row directly (S-32). A record or incident delete still removes them through the cascade.
+
+No wire shape and no stored data changed.
+
+**Handoff state.**
+
+1. Nothing in session G is committed. The working tree holds the 47 paths above and no other change, and the index is empty.
+   - One deletion, `internal/modules/links/record_reference_window.go`, is not staged.
+   - Four new files are untracked: `db/migrations/00059_links_runtime_delete_grants.sql`, `internal/modules/links/internal/rowstore/link_reads.go`, `internal/modules/artifacts/artifact_refusal_precedence_test.go` and `internal/modules/tasksdecisions/request_refusal_precedence_test.go`.
+   - Migration 00059, the owner allocation and the two regenerated manifests belong in one commit. `make source-check CHECK=generated` fails on a tree that holds only some of them.
+2. SP-1 (§13.4) awaits approval by name.
+3. No Links finding is open apart from the standing ones in §5. A later session starts with a new survey.
 4. No `make check`, `ci` or release run was made. Each slice's targeted rows covered its changes, and no change introduced a risk that only a broader suite would expose.
 5. A later session starts with the §11 restart procedure and the §8 selections.
 

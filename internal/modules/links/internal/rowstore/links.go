@@ -1,6 +1,9 @@
-// Package rowstore owns the full-row statements of record_links and
-// record_tags and the one scanner of each table. A row is the codec's typed
-// history value, so a stored row and a history side have one shape.
+// Package rowstore owns the Links statements on record_links and record_tags,
+// apart from the reads in facts and the source-state port. Boundary policy
+// admits writes to the two tables only here and in sourcestate, and locks only
+// here. Each table has one full-row scanner, and a full row is the codec's
+// typed history value, so a stored row and a history side have one shape. The
+// reads in link_reads.go return a narrow projection of a link instead.
 //
 // A lookup or write that finds no row to act on returns ErrNotFound.
 // Callers hold the locks and run the admission checks their commands need.

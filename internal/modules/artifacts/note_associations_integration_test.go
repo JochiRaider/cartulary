@@ -21,6 +21,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -298,6 +299,66 @@ func TestNoteAssociationResource(t *testing.T) {
 	if first.err != nil || secondResult.err != nil || first.result.RowVersion != secondResult.result.RowVersion || first.result.Outcome == secondResult.result.Outcome {
 		t.Fatalf("concurrent exact replay: %#v %#v", first, secondResult)
 	}
+	// Core 01: a duplicate add is a successful no-op that preserves the
+	// existing provenance, which an add itself never sets. A counterpart that
+	// is deleted since is refused before any link command runs, and an absent
+	// association is created as a manual link with one history entry.
+	t.Run("an add keeps an existing association", func(t *testing.T) {
+		host := seedLinkedNoteSource(t, h, incident.ID, actor.ID, "host", now)
+		kept, err := f.CreateContextualNote(ctx, artifacts.ContextualNoteCreateCommand{ActorUserID: actor.ID, SourceRecordID: host, Admission: mustArtifactContextualNoteAdmission(t, "association-kept-note", map[string]any{"note.title": "Kept associations"}, nil), RequestID: "create-kept-note", Now: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		imported, fresh := seedLinkedNoteSource(t, h, incident.ID, actor.ID, "identity", now), seedLinkedNoteSource(t, h, incident.ID, actor.ID, "host", now)
+		importedLink := uuid.New()
+		linktest.SeedRecordLink(t, h.DB, incident.ID, actor.ID, importedLink, imported, kept.RecordID, vocabulary.LinkTypeReferencesArtifact.String(), vocabulary.LinkProvenanceImport.String(), nil)
+		state := func() string {
+			t.Helper()
+			var linkRows, history string
+			if err := h.DB.QueryRow(ctx, `SELECT coalesce(jsonb_agg(to_jsonb(l) ORDER BY record_link_id),'[]')::text FROM record_links l WHERE dst_record_id=$1`, kept.RecordID).Scan(&linkRows); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.DB.QueryRow(ctx, `SELECT count(*)::text FROM change_set_mutations m JOIN change_sets c USING (change_set_id) WHERE c.incident_id=$1`, incident.ID).Scan(&history); err != nil {
+				t.Fatal(err)
+			}
+			return linkRows + history
+		}
+		apply := func(txn string, version int64, counterpart uuid.UUID) (artifacts.MutationResult, error) {
+			c := command(artifacts.NoteAssociationSource, version, txn, add(counterpart))
+			c.NoteID = kept.RecordID
+			return o.Apply(ctx, c)
+		}
+		before := state()
+		unchanged, err := apply("keep-imported", 1, imported)
+		if err != nil || unchanged.ChangeSetID != nil || unchanged.RowVersion != 1 {
+			t.Fatalf("add of an existing association = %#v, %v; want a no-op", unchanged, err)
+		}
+		if state() != before {
+			t.Fatal("add of an existing association changed its link or wrote history")
+		}
+		if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, imported, now, actor.ID); err != nil {
+			t.Fatal(err)
+		}
+		var invalid *artifacts.ValidationError
+		if _, err := apply("keep-deleted", 1, imported); !errors.As(err, &invalid) || invalid.Field != "actions" || invalid.ReasonCode != "invalid_value" {
+			t.Fatalf("add naming a deleted counterpart = %v, want an actions validation error", err)
+		}
+		if state() != before {
+			t.Fatal("refused add changed an association")
+		}
+		created, err := apply("keep-fresh", 1, fresh)
+		if err != nil || created.ChangeSetID == nil || created.RowVersion != 2 {
+			t.Fatalf("add of an absent association = %#v, %v", created, err)
+		}
+		var provenance, owner string
+		var entries int
+		if err := h.DB.QueryRow(ctx, `SELECT l.provenance, l.owner_user_id::text, (SELECT count(*) FROM change_set_mutations m WHERE m.change_set_id=$3 AND m.target_kind='record_link' AND m.target_id=l.record_link_id::text AND m.operation_kind='create') FROM record_links l WHERE l.src_record_id=$1 AND l.dst_record_id=$2 AND l.field_key IS NULL AND l.deleted_at IS NULL`, fresh, kept.RecordID, *created.ChangeSetID).Scan(&provenance, &owner, &entries); err != nil {
+			t.Fatal(err)
+		}
+		if provenance != vocabulary.LinkProvenanceManual.String() || owner != actor.ID.String() || entries != 1 {
+			t.Fatalf("created association provenance=%s owner=%s create entries=%d", provenance, owner, entries)
+		}
+	})
 	if _, err := h.DB.Exec(ctx, `UPDATE incident_memberships SET role='viewer' WHERE incident_id=$1 AND user_id=$2`, incident.ID, actor.ID); err != nil {
 		t.Fatal(err)
 	}

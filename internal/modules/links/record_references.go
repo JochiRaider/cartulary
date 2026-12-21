@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/links/internal/rowstore"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -202,7 +203,7 @@ func (r *RecordReferences) pageTx(ctx context.Context, tx pgx.Tx, subject record
 	if err != nil {
 		return RecordReferencePage{}, err
 	}
-	window := recordReferenceWindow{IncidentID: subject.IncidentID, RecordID: subject.RecordID, Incoming: request.Incoming, Outgoing: request.Outgoing, Limit: request.Limit + 1, BeforeTime: request.BeforeTime, BeforeID: request.BeforeID}
+	window := rowstore.ReferenceWindow{IncidentID: subject.IncidentID, RecordID: subject.RecordID, LinkTypes: recordReferenceLinkTypes, Incoming: request.Incoming, Outgoing: request.Outgoing, Limit: request.Limit + 1, BeforeTime: request.BeforeTime, BeforeID: request.BeforeID}
 	page := RecordReferencePage{Items: []RecordReferenceItem{}}
 	for {
 		facts, err := listRecordReferenceWindowTx(ctx, tx, window)
@@ -227,6 +228,32 @@ func (r *RecordReferences) pageTx(ctx context.Context, tx pgx.Tx, subject record
 		last := facts[len(facts)-1]
 		window.BeforeTime, window.BeforeID = &last.CreatedAt, last.ID
 	}
+}
+
+// listRecordReferenceWindowTx reads one window of member links in link
+// creation time descending, then link identity descending. A window holds
+// links whose counterparts are not yet checked, so only pageTx reads one: it
+// re-derives authorization and eligibility for every window.
+func listRecordReferenceWindowTx(ctx context.Context, tx pgx.Tx, window rowstore.ReferenceWindow) ([]RecordReferenceFact, error) {
+	if window.Limit < 1 || window.Limit > 501 || (!window.Incoming && !window.Outgoing) {
+		return nil, fmt.Errorf("links: invalid record reference window")
+	}
+	references, err := rowstore.ListReferenceWindowTx(ctx, tx, window)
+	if err != nil {
+		return nil, err
+	}
+	facts := make([]RecordReferenceFact, len(references))
+	for index, reference := range references {
+		direction := RecordReferenceOutgoing
+		if reference.Incoming {
+			direction = RecordReferenceIncoming
+		}
+		facts[index] = RecordReferenceFact{
+			ID: reference.RecordLinkID, Direction: direction, LinkType: reference.LinkType,
+			FieldKey: reference.FieldKey, CounterpartID: reference.CounterpartID, CreatedAt: reference.CreatedAt,
+		}
+	}
+	return facts, nil
 }
 
 func (r *RecordReferences) subjectTx(ctx context.Context, tx pgx.Tx, request RecordReferenceRead) (recordenvelope.Envelope, error) {

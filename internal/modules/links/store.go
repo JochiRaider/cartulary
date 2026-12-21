@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/links/internal/rowstore"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
@@ -72,22 +73,7 @@ func NewStore(merged MergedEntityFacts) (*Store, error) {
 // supersedes link points at the record, locking it. The active supersedes
 // index admits at most one.
 func (s *Store) HasActiveIncomingSupersedesLinkForUpdateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID) (bool, error) {
-	var linkID uuid.UUID
-	if err := tx.QueryRow(ctx, `
-SELECT record_link_id
-  FROM record_links
- WHERE incident_id = $1
-   AND dst_record_id = $2
-   AND link_type = 'supersedes'
-   AND deleted_at IS NULL
- FOR UPDATE
-`, incidentID, recordID).Scan(&linkID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil
-		}
-		return false, fmt.Errorf("query active incoming supersedes link: %w", err)
-	}
-	return true, nil
+	return rowstore.LockActiveIncomingSupersedesTx(ctx, tx, incidentID, recordID)
 }
 
 func validateRecordLinkCommand(linkType vocabulary.LinkType, provenance vocabulary.LinkProvenance, confidence *int, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
@@ -144,20 +130,28 @@ func (e *EndpointUnavailableError) Unwrap() error {
 	return errInvalidRecordLink
 }
 
-// validateActiveLinkEndpointsTx locks both endpoints and requires each to be
-// an active record of the incident. Merge repointing uses it alone.
-func validateActiveLinkEndpointsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
+// lockActiveLinkEndpointsTx locks both endpoints, requires each to be an
+// active record of the incident, and returns their envelopes.
+func lockActiveLinkEndpointsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID) (recordenvelope.Envelope, recordenvelope.Envelope, error) {
 	envelopes, err := records.NewStore().LoadEnvelopesForNoKeyUpdateTx(ctx, tx, []uuid.UUID{srcRecordID, dstRecordID})
 	if err != nil {
-		return fmt.Errorf("validate link endpoints: %w", err)
+		return recordenvelope.Envelope{}, recordenvelope.Envelope{}, fmt.Errorf("validate link endpoints: %w", err)
 	}
-	if !activeIncidentEnvelope(envelopes[srcRecordID], incidentID) {
-		return &EndpointUnavailableError{Role: EndpointSource, RecordID: srcRecordID}
+	src, dst := envelopes[srcRecordID], envelopes[dstRecordID]
+	if !activeIncidentEnvelope(src, incidentID) {
+		return recordenvelope.Envelope{}, recordenvelope.Envelope{}, &EndpointUnavailableError{Role: EndpointSource, RecordID: srcRecordID}
 	}
-	if !activeIncidentEnvelope(envelopes[dstRecordID], incidentID) {
-		return &EndpointUnavailableError{Role: EndpointDestination, RecordID: dstRecordID}
+	if !activeIncidentEnvelope(dst, incidentID) {
+		return recordenvelope.Envelope{}, recordenvelope.Envelope{}, &EndpointUnavailableError{Role: EndpointDestination, RecordID: dstRecordID}
 	}
-	return nil
+	return src, dst, nil
+}
+
+// validateActiveLinkEndpointsTx is lockActiveLinkEndpointsTx for a caller
+// that needs no envelope. Merge repointing uses it alone.
+func validateActiveLinkEndpointsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID) error {
+	_, _, err := lockActiveLinkEndpointsTx(ctx, tx, incidentID, srcRecordID, dstRecordID)
+	return err
 }
 
 // validateFreshLinkEndpointsTx admits the endpoints of a fresh link addition:
@@ -206,31 +200,16 @@ func activeIncidentEnvelope(envelope recordenvelope.Envelope, incidentID uuid.UU
 	return envelope.RecordID != uuid.Nil && envelope.IncidentID == incidentID && envelope.DeletedAt == nil
 }
 
+// validateSupersedesEndpointsTx admits the endpoints of a supersedes link:
+// both active records of the incident, and both timeline events or both
+// decisions. Neither can be a Host or Identity, so no merged read follows.
 func validateSupersedesEndpointsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, replacementRecordID uuid.UUID, supersededRecordID uuid.UUID) error {
-	envelopes, err := records.NewStore().LoadEnvelopesForNoKeyUpdateTx(ctx, tx, []uuid.UUID{replacementRecordID, supersededRecordID})
+	replacement, superseded, err := lockActiveLinkEndpointsTx(ctx, tx, incidentID, replacementRecordID, supersededRecordID)
 	if err != nil {
-		return fmt.Errorf("validate supersedes endpoints: %w", err)
+		return err
 	}
-	src, dst := envelopes[replacementRecordID], envelopes[supersededRecordID]
-	if !activeIncidentEnvelope(src, incidentID) {
-		return &EndpointUnavailableError{Role: EndpointSource, RecordID: replacementRecordID}
-	}
-	if !activeIncidentEnvelope(dst, incidentID) {
-		return &EndpointUnavailableError{Role: EndpointDestination, RecordID: supersededRecordID}
-	}
-	if src.RecordType != dst.RecordType || (src.RecordType != "timeline_event" && src.RecordType != "decision") {
+	if replacement.RecordType != superseded.RecordType || (replacement.RecordType != "timeline_event" && replacement.RecordType != "decision") {
 		return fmt.Errorf("%w: supersedes endpoints must both be timeline events or both be decisions", errInvalidRecordLink)
 	}
 	return nil
-}
-
-func intPointersEqual(left *int, right *int) bool {
-	switch {
-	case left == nil && right == nil:
-		return true
-	case left == nil || right == nil:
-		return false
-	default:
-		return *left == *right
-	}
 }

@@ -107,7 +107,7 @@ func testProjectionRefreshEndpoints(t *testing.T, db dbport.DB, incident, actor 
 	expect(t, "field reference already clear", sync(nil))
 
 	collection := func(actions ...links.ReferenceAction) error {
-		_, err := store.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{IncidentID: incident, SourceRecordID: source, ActorUserID: actor, FieldKey: "fixture.refresh_refs", LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: actions, Now: now})
+		_, err := applyReferences(ctx, store, tx, referenceCommand{IncidentID: incident, SourceRecordID: source, ActorUserID: actor, FieldKey: "fixture.refresh_refs", LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: actions, Now: now})
 		return err
 	}
 	expect(t, "collection additions", collection(links.AddReference(y), links.AddReference(x), links.AddReference(y)), source, x, y)

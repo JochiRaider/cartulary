@@ -656,13 +656,6 @@
       ]
     },
     {
-      "id": "link-revision-provider-import",
-      "import": "github.com/JochiRaider/cartulary/internal/modules/links/internal/revisionprovider",
-      "allowed_importers": [
-        "internal/modules/links/**"
-      ]
-    },
-    {
       "id": "party-delete-restore-provider-import",
       "import": "github.com/JochiRaider/cartulary/internal/modules/parties/internal/providers/deleterestore",
       "allowed_importers": [
@@ -2166,7 +2159,6 @@
         "record_tags"
       ],
       "allowed_paths": [
-        "internal/modules/links/*.go",
         "internal/modules/links/facts/*.go",
         "internal/modules/links/internal/sourcestate/*.go",
         "internal/modules/links/internal/rowstore/*.go",
@@ -2999,16 +2991,41 @@
       ]
     },
     {
-      "id": "links-retained-field-facts-read-only",
+      "id": "links-record-links-owner-access",
       "table": "record_links",
       "scan_paths": [
-        "internal/modules/links/facts/**"
+        "internal/modules/links/**"
       ],
       "read_allowed_paths": [
-        "internal/modules/links/facts/*.go"
+        "internal/modules/links/facts/*.go",
+        "internal/modules/links/internal/rowstore/*.go",
+        "internal/modules/links/internal/sourcestate/*.go"
       ],
-      "write_allowed_paths": [],
-      "lock_allowed_paths": []
+      "write_allowed_paths": [
+        "internal/modules/links/internal/rowstore/*.go",
+        "internal/modules/links/internal/sourcestate/*.go"
+      ],
+      "lock_allowed_paths": [
+        "internal/modules/links/internal/rowstore/*.go"
+      ]
+    },
+    {
+      "id": "links-record-tags-owner-access",
+      "table": "record_tags",
+      "scan_paths": [
+        "internal/modules/links/**"
+      ],
+      "read_allowed_paths": [
+        "internal/modules/links/internal/rowstore/*.go",
+        "internal/modules/links/internal/sourcestate/*.go"
+      ],
+      "write_allowed_paths": [
+        "internal/modules/links/internal/rowstore/*.go",
+        "internal/modules/links/internal/sourcestate/*.go"
+      ],
+      "lock_allowed_paths": [
+        "internal/modules/links/internal/rowstore/*.go"
+      ]
     },
     {
       "id": "tasksdecisions-inverse-link-facts-port",

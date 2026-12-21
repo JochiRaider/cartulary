@@ -1,6 +1,6 @@
 // Package revisionprovider rolls back record_link and record_tag history
-// entries for Revisions. It parses each target from the history value alone and
-// checks it against current state before reversing it.
+// entries for Revisions. It decodes each target's history entry once, from the
+// entry alone, and checks it against current state before reversing it.
 package revisionprovider
 
 import (
@@ -33,98 +33,88 @@ func NewProvider() Provider {
 type preparedTarget struct {
 	target     rollbackcontract.NonRowTarget
 	descriptor rollbackcontract.TargetDescriptor
-	// err is the precondition the target meets; once set, later checks skip
+	// err is the precondition the target fails; once set, later checks skip
 	// the target.
 	err error
-	// id is the record link or record tag the target names.
-	id uuid.UUID
-	// tagRecordID and tag labels feed the Timeline canonical-label check.
-	tagRecordID       uuid.UUID
-	tagName           string
-	normalizedTagName string
-	// current is the target's stored value, read by prepareTx.
-	current map[string]any
-	// expectedLink is a record_link target's decoded after value, which its
-	// stored value must equal.
-	expectedLink valuecodec.RecordLinkMutationValue
+	// Once the target's history entry is admitted, exactly one of link and
+	// tag holds it.
+	link *linkTarget
+	tag  *tagTarget
+}
+
+// linkTarget is an admitted record_link entry and, once prepareTx has checked
+// it, the link's stored row, which equals the entry's after value.
+type linkTarget struct {
+	mutation valuecodec.RecordLinkMutation
+	current  valuecodec.RecordLinkMutationValue
+}
+
+// tagTarget is an admitted record_tag entry and its stored row, as linkTarget
+// is for links.
+type tagTarget struct {
+	mutation valuecodec.RecordTagMutation
+	current  valuecodec.RecordTagMutationValue
 }
 
 // parseTarget runs a target's checks that read nothing, in the order a
-// description runs them. changeSet lists the mutations of the target's
-// change set; only an attached-evidence link reads it.
+// description runs them: the entry must be admitted and reversible here, and
+// then belong to the target's incident. changeSet lists the mutations of the
+// target's change set; only an attached-evidence link reads it.
 func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontract.SiblingTarget) preparedTarget {
 	prepared := preparedTarget{target: target}
-	if err := validateRetainedTarget(target); err != nil {
-		prepared.err = err
-		return prepared
-	}
-	value := target.BeforeValue
-	if target.OperationKind == valuecodec.OperationCreate || value == nil {
-		value = target.AfterValue
-	}
-	if target.OperationKind != valuecodec.OperationCreate && target.OperationKind != valuecodec.OperationPatch && target.OperationKind != valuecodec.OperationDelete {
-		prepared.err = rollbackcontract.ErrTargetNotReversible
-		return prepared
-	}
 	switch target.TargetKind {
 	case valuecodec.TargetRecordLink:
-		parsed, err := valuecodec.DecodeRecordLinkMutationValue(value)
-		if err != nil {
+		mutation, err := valuecodec.DecodeRecordLinkMutation(target.TargetID, target.OperationKind, target.BeforeValue, target.AfterValue)
+		switch {
+		case err != nil || !reversible(mutation.Operation):
 			prepared.err = rollbackcontract.ErrTargetNotReversible
-			return prepared
-		}
-		if parsed.IncidentID != target.IncidentID || parsed.RecordLinkID.String() != target.TargetID {
+		case mutation.After.IncidentID != target.IncidentID:
 			prepared.err = rollbackcontract.ErrTargetNotFound
-			return prepared
-		}
-		affected := []uuid.UUID{parsed.SrcRecordID, parsed.DstRecordID}
-		if target.AfterValue != nil {
-			after := parsed
-			if target.OperationKind != valuecodec.OperationCreate {
-				if after, err = valuecodec.DecodeRecordLinkMutationValue(target.AfterValue); err != nil {
-					prepared.err = rollbackcontract.ErrTargetNotReversible
-					return prepared
-				}
-			}
-			prepared.expectedLink = after
-			affected = append(affected, after.SrcRecordID, after.DstRecordID)
-		}
-		prepared.id = parsed.RecordLinkID
-		prepared.descriptor = rollbackcontract.TargetDescriptor{AffectedRecordIDs: canonicalIDs(affected...)}
-		if parsed.LinkType == vocabulary.LinkTypeAttachedEvidence && target.ChangeSetID != uuid.Nil {
-			for _, sibling := range changeSet {
-				if sibling.SequenceNo != target.SequenceNo && sibling.DispatchClass == rollbackcontract.DispatchRow {
-					prepared.descriptor.RequiresWholeChangeSetWith = append(prepared.descriptor.RequiresWholeChangeSetWith, sibling.TargetReference)
-				}
-			}
+		default:
+			prepared.link = &linkTarget{mutation: mutation}
+			prepared.descriptor = linkDescriptor(target, mutation.After, changeSet)
 		}
 	case valuecodec.TargetRecordTag:
-		parsed, err := valuecodec.DecodeRecordTagMutationValue(value)
-		if err != nil {
+		mutation, err := valuecodec.DecodeRecordTagMutation(target.TargetID, target.OperationKind, target.BeforeValue, target.AfterValue)
+		switch {
+		case err != nil || !reversible(mutation.Operation):
 			prepared.err = rollbackcontract.ErrTargetNotReversible
-			return prepared
-		}
-		if parsed.IncidentID != target.IncidentID || target.TargetID != valuecodec.RecordTagTargetID(parsed.RecordID, parsed.RecordTagID) {
+		case mutation.After.IncidentID != target.IncidentID:
 			prepared.err = rollbackcontract.ErrTargetNotFound
-			return prepared
-		}
-		affected := []uuid.UUID{parsed.RecordID}
-		if target.AfterValue != nil {
-			after, err := valuecodec.DecodeRecordTagMutationValue(target.AfterValue)
-			if err != nil {
-				prepared.err = rollbackcontract.ErrTargetNotReversible
-				return prepared
+		default:
+			prepared.tag = &tagTarget{mutation: mutation}
+			affected := []uuid.UUID{mutation.After.RecordID}
+			if mutation.Before != nil {
+				affected = append(affected, mutation.Before.RecordID)
 			}
-			affected = append(affected, after.RecordID)
+			prepared.descriptor = rollbackcontract.TargetDescriptor{AffectedRecordIDs: canonicalIDs(affected...)}
 		}
-		prepared.id = parsed.RecordTagID
-		prepared.tagRecordID = parsed.RecordID
-		prepared.tagName, prepared.normalizedTagName = parsed.TagName, parsed.NormalizedTagName
-		prepared.descriptor = rollbackcontract.TargetDescriptor{AffectedRecordIDs: canonicalIDs(affected...)}
 	default:
 		prepared.err = rollbackcontract.ErrTargetNotReversible
 	}
 	return prepared
+}
+
+// reversible reports whether the provider reverses entries of the operation:
+// creates, patches and deletes. An entry that a rollback wrote is not
+// reversible here.
+func reversible(operation string) bool {
+	return operation == valuecodec.OperationCreate || operation == valuecodec.OperationPatch || operation == valuecodec.OperationDelete
+}
+
+// linkDescriptor names the link's endpoints, which are part of its identity
+// and so the same on both sides of the entry. An attached-evidence link in a
+// change set also names the change set's row targets.
+func linkDescriptor(target rollbackcontract.NonRowTarget, link valuecodec.RecordLinkMutationValue, changeSet []rollbackcontract.SiblingTarget) rollbackcontract.TargetDescriptor {
+	descriptor := rollbackcontract.TargetDescriptor{AffectedRecordIDs: canonicalIDs(link.SrcRecordID, link.DstRecordID)}
+	if link.LinkType == vocabulary.LinkTypeAttachedEvidence && target.ChangeSetID != uuid.Nil {
+		for _, sibling := range changeSet {
+			if sibling.SequenceNo != target.SequenceNo && sibling.DispatchClass == rollbackcontract.DispatchRow {
+				descriptor.RequiresWholeChangeSetWith = append(descriptor.RequiresWholeChangeSetWith, sibling.TargetReference)
+			}
+		}
+	}
+	return descriptor
 }
 
 // prepareTx runs the checks that read current state for every target not
@@ -138,10 +128,10 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 			continue
 		}
 		recordIDs = append(recordIDs, target.descriptor.AffectedRecordIDs...)
-		if target.target.TargetKind == valuecodec.TargetRecordLink {
-			linkIDs = append(linkIDs, target.id)
+		if target.link != nil {
+			linkIDs = append(linkIDs, target.link.mutation.After.RecordLinkID)
 		} else {
-			tagIDs = append(tagIDs, target.id)
+			tagIDs = append(tagIDs, target.tag.mutation.After.RecordTagID)
 		}
 	}
 	envelopes := map[uuid.UUID]enveloperead.Envelope{}
@@ -151,11 +141,11 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 			return err
 		}
 	}
-	links, err := loadLinkHistoryTx(ctx, tx, linkIDs)
+	links, err := rowstore.LoadLinksTx(ctx, tx, linkIDs)
 	if err != nil {
 		return err
 	}
-	tags, err := loadTagHistoryTx(ctx, tx, tagIDs)
+	tags, err := rowstore.LoadTagsTx(ctx, tx, tagIDs)
 	if err != nil {
 		return err
 	}
@@ -173,26 +163,48 @@ func prepareTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget) error 
 		if target.err != nil {
 			continue
 		}
-		var ok bool
-		if target.target.TargetKind == valuecodec.TargetRecordLink {
-			if target.current, ok = links[target.id]; !ok {
-				target.err = rollbackcontract.ErrTargetNotFound
-				continue
-			}
-			target.err = requireCompleteCurrentLink(target.current, target.target.AfterValue, target.expectedLink)
-			continue
+		if target.link != nil {
+			target.err = target.link.checkCurrent(links)
+		} else {
+			target.err = target.tag.checkCurrent(tags, envelopes)
 		}
-		if target.current, ok = tags[target.id]; !ok {
-			target.err = rollbackcontract.ErrTargetNotFound
-			continue
-		}
-		if target.err = requireCompleteCurrentTag(target.current, target.target.AfterValue); target.err != nil {
-			continue
-		}
-		if target.target.OperationKind != valuecodec.OperationCreate && envelopes[target.tagRecordID].RecordType == "timeline_event" &&
-			!fieldnorm.IsCanonicalTagLabel(target.tagName, target.normalizedTagName) {
-			target.err = rollbackcontract.ErrTargetNotReversible
-		}
+	}
+	return nil
+}
+
+// checkCurrent compares the link's stored row with the entry's after value.
+// A stored row that history cannot hold is not reversible, whatever it holds.
+func (l *linkTarget) checkCurrent(stored map[uuid.UUID]valuecodec.RecordLinkMutationValue) error {
+	current, ok := stored[l.mutation.After.RecordLinkID]
+	switch {
+	case !ok:
+		return rollbackcontract.ErrTargetNotFound
+	case current.Validate() != nil:
+		return rollbackcontract.ErrTargetNotReversible
+	case !current.Equal(l.mutation.After):
+		return rollbackcontract.ErrStaleTarget
+	}
+	l.current = current
+	return nil
+}
+
+// checkCurrent compares the tag's stored row with the entry's after value, as
+// the link check does. Reversing a patch or delete of a Timeline event's tag
+// restores its label, so the label must be canonical.
+func (t *tagTarget) checkCurrent(stored map[uuid.UUID]valuecodec.RecordTagMutationValue, envelopes map[uuid.UUID]enveloperead.Envelope) error {
+	current, ok := stored[t.mutation.After.RecordTagID]
+	switch {
+	case !ok:
+		return rollbackcontract.ErrTargetNotFound
+	case current.Validate() != nil:
+		return rollbackcontract.ErrTargetNotReversible
+	case !current.Equal(t.mutation.After):
+		return rollbackcontract.ErrStaleTarget
+	}
+	t.current = current
+	if before := t.mutation.Before; before != nil && envelopes[before.RecordID].RecordType == "timeline_event" &&
+		!fieldnorm.IsCanonicalTagLabel(before.TagName, before.NormalizedTagName) {
+		return rollbackcontract.ErrTargetNotReversible
 	}
 	return nil
 }
@@ -220,15 +232,16 @@ func (p Provider) ApplyInversesTx(ctx context.Context, tx pgx.Tx, request rollba
 	if err := prepareTx(ctx, tx, prepared); err != nil {
 		return nil, err
 	}
-	var links, tags []preparedTarget
+	var links []*linkTarget
+	var tags []*tagTarget
 	for _, target := range prepared {
 		if target.err != nil {
 			return nil, target.err
 		}
-		if target.target.TargetKind == valuecodec.TargetRecordLink {
-			links = append(links, target)
+		if target.link != nil {
+			links = append(links, target.link)
 		} else {
-			tags = append(tags, target)
+			tags = append(tags, target.tag)
 		}
 	}
 	// Links and tags live in separate tables that no write of the other
@@ -240,58 +253,47 @@ func (p Provider) ApplyInversesTx(ctx context.Context, tx pgx.Tx, request rollba
 	if err := writeRecordTagsTx(ctx, tx, tags, request.ActorUserID, request.Now); err != nil {
 		return nil, err
 	}
-	afterLinks, err := loadLinkHistoryTx(ctx, tx, preparedIDs(links))
+	afterLinks, err := rowstore.LoadLinksTx(ctx, tx, linkTargetIDs(links))
 	if err != nil {
 		return nil, err
 	}
-	afterTags, err := loadTagHistoryTx(ctx, tx, preparedIDs(tags))
+	afterTags, err := rowstore.LoadTagsTx(ctx, tx, tagTargetIDs(tags))
 	if err != nil {
 		return nil, err
 	}
 	results := make([]rollbackcontract.ApplyInverseResult, len(prepared))
 	for index, target := range prepared {
-		after, ok := afterLinks[target.id]
-		if target.target.TargetKind == valuecodec.TargetRecordTag {
-			after, ok = afterTags[target.id]
+		result := rollbackcontract.ApplyInverseResult{AffectedRecordIDs: target.descriptor.AffectedRecordIDs}
+		if target.link != nil {
+			after, ok := afterLinks[target.link.current.RecordLinkID]
+			if !ok {
+				return nil, rollbackcontract.ErrTargetNotFound
+			}
+			result.BeforeValue, result.AfterValue = target.link.current.Map(), after.Map()
+		} else {
+			after, ok := afterTags[target.tag.current.RecordTagID]
+			if !ok {
+				return nil, rollbackcontract.ErrTargetNotFound
+			}
+			result.BeforeValue, result.AfterValue = target.tag.current.Map(), after.Map()
 		}
-		if !ok {
-			return nil, rollbackcontract.ErrTargetNotFound
-		}
-		results[index] = rollbackcontract.ApplyInverseResult{
-			AffectedRecordIDs: target.descriptor.AffectedRecordIDs,
-			BeforeValue:       target.current,
-			AfterValue:        after,
-		}
+		results[index] = result
 	}
 	return results, nil
 }
 
-// loadLinkHistoryTx returns the canonical history form of each named link's
-// stored row. A link with no row is absent.
-func loadLinkHistoryTx(ctx context.Context, tx pgx.Tx, recordLinkIDs []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
-	links, err := rowstore.LoadLinksTx(ctx, tx, recordLinkIDs)
-	return historyMaps(links), err
-}
-
-// loadTagHistoryTx returns the canonical history form of each named tag's
-// stored row. A tag with no row is absent.
-func loadTagHistoryTx(ctx context.Context, tx pgx.Tx, recordTagIDs []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
-	tags, err := rowstore.LoadTagsTx(ctx, tx, recordTagIDs)
-	return historyMaps(tags), err
-}
-
-func historyMaps[T interface{ Map() map[string]any }](rows map[uuid.UUID]T) map[uuid.UUID]map[string]any {
-	result := make(map[uuid.UUID]map[string]any, len(rows))
-	for id, row := range rows {
-		result[id] = row.Map()
+func linkTargetIDs(links []*linkTarget) []uuid.UUID {
+	ids := make([]uuid.UUID, len(links))
+	for index, link := range links {
+		ids[index] = link.current.RecordLinkID
 	}
-	return result
+	return ids
 }
 
-func preparedIDs(prepared []preparedTarget) []uuid.UUID {
-	ids := make([]uuid.UUID, len(prepared))
-	for index, target := range prepared {
-		ids[index] = target.id
+func tagTargetIDs(tags []*tagTarget) []uuid.UUID {
+	ids := make([]uuid.UUID, len(tags))
+	for index, tag := range tags {
+		ids[index] = tag.current.RecordTagID
 	}
 	return ids
 }
@@ -314,45 +316,31 @@ func recordLinkKeys(value valuecodec.RecordLinkMutationValue) []string {
 	return keys
 }
 
-// writeRecordLinksTx reverses link mutations: a create by a tombstone, a
-// patch or delete by restoring the retained before value. Each run of
-// targets whose active entries do not meet is written with one tombstone
-// statement and one restore statement.
-func writeRecordLinksTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget, actorUserID uuid.UUID, now time.Time) error {
-	if len(prepared) == 0 {
+// writeRecordLinksTx reverses link entries: a create by a tombstone, a patch
+// or delete by restoring the entry's before value. Each run of targets whose
+// active entries do not meet is written with one tombstone statement and one
+// restore statement.
+func writeRecordLinksTx(ctx context.Context, tx pgx.Tx, links []*linkTarget, actorUserID uuid.UUID, now time.Time) error {
+	if len(links) == 0 {
 		return nil
 	}
-	restored := make([]valuecodec.RecordLinkMutationValue, len(prepared))
-	keys := make([][]string, len(prepared))
-	for index, target := range prepared {
-		current, err := valuecodec.DecodeRecordLinkMutationValue(target.current)
-		if err != nil {
-			return rollbackcontract.ErrTargetNotReversible
+	keys := make([][]string, len(links))
+	for index, link := range links {
+		keys[index] = recordLinkKeys(link.current)
+		if link.mutation.Before != nil {
+			keys[index] = append(keys[index], recordLinkKeys(*link.mutation.Before)...)
 		}
-		keys[index] = recordLinkKeys(current)
-		if target.target.OperationKind == valuecodec.OperationCreate {
-			continue
-		}
-		restored[index], err = valuecodec.DecodeRecordLinkMutationValue(target.target.BeforeValue)
-		if err != nil {
-			return rollbackcontract.ErrTargetNotReversible
-		}
-		if restored[index].IncidentID != target.target.IncidentID || restored[index].RecordLinkID != target.id {
-			return rollbackcontract.ErrTargetNotFound
-		}
-		keys[index] = append(keys[index], recordLinkKeys(restored[index])...)
 	}
-	for _, run := range rollbackcontract.KeyDisjointRuns(len(prepared), func(index int) []string { return keys[index] }) {
+	for _, run := range rollbackcontract.KeyDisjointRuns(len(links), func(index int) []string { return keys[index] }) {
 		var tombstoneIDs, tombstoneIncidents []uuid.UUID
 		var restore []valuecodec.RecordLinkMutationValue
-		for index := run[0]; index < run[1]; index++ {
-			target := prepared[index]
-			if target.target.OperationKind == valuecodec.OperationCreate {
-				tombstoneIDs = append(tombstoneIDs, target.id)
-				tombstoneIncidents = append(tombstoneIncidents, target.target.IncidentID)
+		for _, link := range links[run[0]:run[1]] {
+			if link.mutation.Operation == valuecodec.OperationCreate {
+				tombstoneIDs = append(tombstoneIDs, link.current.RecordLinkID)
+				tombstoneIncidents = append(tombstoneIncidents, link.current.IncidentID)
 				continue
 			}
-			restore = append(restore, restored[index])
+			restore = append(restore, *link.mutation.Before)
 		}
 		if len(tombstoneIDs) > 0 {
 			deleted, err := rowstore.TombstoneLinksTx(ctx, tx, tombstoneIDs, tombstoneIncidents, actorUserID, now)
@@ -382,41 +370,27 @@ func recordTagKeys(value valuecodec.RecordTagMutationValue) []string {
 	return []string{value.IncidentID.String() + "\x00" + value.RecordID.String() + "\x00" + value.NormalizedTagName}
 }
 
-// writeRecordTagsTx reverses tag mutations as writeRecordLinksTx does links.
-func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget, actorUserID uuid.UUID, now time.Time) error {
-	if len(prepared) == 0 {
+// writeRecordTagsTx reverses tag entries as writeRecordLinksTx does links.
+func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, tags []*tagTarget, actorUserID uuid.UUID, now time.Time) error {
+	if len(tags) == 0 {
 		return nil
 	}
-	restored := make([]valuecodec.RecordTagMutationValue, len(prepared))
-	keys := make([][]string, len(prepared))
-	for index, target := range prepared {
-		current, err := valuecodec.DecodeRecordTagMutationValue(target.current)
-		if err != nil {
-			return rollbackcontract.ErrTargetNotReversible
+	keys := make([][]string, len(tags))
+	for index, tag := range tags {
+		keys[index] = recordTagKeys(tag.current)
+		if tag.mutation.Before != nil {
+			keys[index] = append(keys[index], recordTagKeys(*tag.mutation.Before)...)
 		}
-		keys[index] = recordTagKeys(current)
-		if target.target.OperationKind == valuecodec.OperationCreate {
-			continue
-		}
-		restored[index], err = valuecodec.DecodeRecordTagMutationValue(target.target.BeforeValue)
-		if err != nil {
-			return rollbackcontract.ErrTargetNotReversible
-		}
-		if restored[index].RecordTagID != target.id {
-			return rollbackcontract.ErrTargetNotFound
-		}
-		keys[index] = append(keys[index], recordTagKeys(restored[index])...)
 	}
-	for _, run := range rollbackcontract.KeyDisjointRuns(len(prepared), func(index int) []string { return keys[index] }) {
+	for _, run := range rollbackcontract.KeyDisjointRuns(len(tags), func(index int) []string { return keys[index] }) {
 		var tombstoneIDs []uuid.UUID
 		var restore []valuecodec.RecordTagMutationValue
-		for index := run[0]; index < run[1]; index++ {
-			target := prepared[index]
-			if target.target.OperationKind == valuecodec.OperationCreate {
-				tombstoneIDs = append(tombstoneIDs, target.id)
+		for _, tag := range tags[run[0]:run[1]] {
+			if tag.mutation.Operation == valuecodec.OperationCreate {
+				tombstoneIDs = append(tombstoneIDs, tag.current.RecordTagID)
 				continue
 			}
-			restore = append(restore, restored[index])
+			restore = append(restore, *tag.mutation.Before)
 		}
 		if len(tombstoneIDs) > 0 {
 			deleted, err := rowstore.TombstoneTagsTx(ctx, tx, tombstoneIDs, actorUserID, now)
@@ -433,45 +407,6 @@ func writeRecordTagsTx(ctx context.Context, tx pgx.Tx, prepared []preparedTarget
 		} else if err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// requireCompleteCurrentLink compares a record link's stored value with the
-// target's after value, which parseTarget decoded as afterValue; a target
-// without an after value is not reversible here.
-func requireCompleteCurrentLink(current, after map[string]any, afterValue valuecodec.RecordLinkMutationValue) error {
-	currentValue, currentErr := valuecodec.DecodeRecordLinkMutationValue(current)
-	if currentErr != nil || after == nil {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	if !currentValue.Equal(afterValue) {
-		return rollbackcontract.ErrStaleTarget
-	}
-	return nil
-}
-
-func requireCompleteCurrentTag(current, after map[string]any) error {
-	currentValue, currentErr := valuecodec.DecodeRecordTagMutationValue(current)
-	afterValue, afterErr := valuecodec.DecodeRecordTagMutationValue(after)
-	if currentErr != nil || afterErr != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	if !currentValue.Equal(afterValue) {
-		return rollbackcontract.ErrStaleTarget
-	}
-	return nil
-}
-
-func validateRetainedTarget(target rollbackcontract.NonRowTarget) error {
-	if err := valuecodec.ValidateHistoryMutation(
-		target.TargetKind,
-		target.TargetID,
-		target.OperationKind,
-		target.BeforeValue,
-		target.AfterValue,
-	); err != nil {
-		return rollbackcontract.ErrTargetNotReversible
 	}
 	return nil
 }

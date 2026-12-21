@@ -3,6 +3,7 @@ package links
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,28 +36,44 @@ func RemoveReference(recordID uuid.UUID) ReferenceAction {
 	return ReferenceAction{remove: true, recordID: recordID}
 }
 
-// ReferenceCollectionCommand applies ordered actions to one record- or
-// party-reference collection field of a source record. ExpectedTargetType,
-// when set, is the record type every referenced record must have.
-type ReferenceCollectionCommand struct {
+// ReferenceCollection is the ordered actions of one record- or
+// party-reference collection field, as a request states them.
+// ExpectedTargetType, when set, is the record type every referenced record
+// must have. SourceRecordID names the record whose field the actions change.
+// Leave it zero only when the same request creates that record and prepares
+// the collection before creating it.
+type ReferenceCollection struct {
 	IncidentID         uuid.UUID
 	SourceRecordID     uuid.UUID
-	ActorUserID        uuid.UUID
 	FieldKey           string
 	LinkType           vocabulary.LinkType
 	ExpectedTargetType string
 	Actions            []ReferenceAction
-	Now                time.Time
 }
 
-// ReferenceCollectionValidation names the records that a reference collection
-// command would add.
-type ReferenceCollectionValidation struct {
-	IncidentID         uuid.UUID
-	FieldKey           string
-	LinkType           vocabulary.LinkType
-	ExpectedTargetType string
-	AddRecordIDs       []uuid.UUID
+// PreparedReferenceCollection is a reference collection that
+// PrepareReferenceCollectionTx admitted. Its additions, and its source when
+// the collection names one, stay locked in the preparing transaction until it
+// ends. Only PrepareReferenceCollectionTx makes one, and it applies once, in
+// that transaction.
+type PreparedReferenceCollection struct {
+	store          *Store
+	tx             pgx.Tx
+	collection     ReferenceCollection
+	additions      []uuid.UUID
+	family         string
+	assignment     bool
+	sourceAdmitted bool
+	applied        bool
+}
+
+// ReferenceCollectionWrite names the source record a prepared collection
+// writes to, the actor and the time. A collection prepared with a source
+// applies only to that source.
+type ReferenceCollectionWrite struct {
+	SourceRecordID uuid.UUID
+	ActorUserID    uuid.UUID
+	Now            time.Time
 }
 
 // TagAction is one action of a tag collection command: it adds a tag or
@@ -113,18 +130,80 @@ func (e *CollectionValidationError) Error() string {
 	return "links: invalid collection action"
 }
 
-// ValidateReferenceCollectionTx checks the field's link policy, then locks
-// each added record and refuses one that is not an active, unmerged record of
-// the expected type in the incident. It writes nothing.
-func (s *Store) ValidateReferenceCollectionTx(ctx context.Context, tx pgx.Tx, command ReferenceCollectionValidation) error {
-	if err := validateLinkCollectionPolicy(command.FieldKey, command.LinkType); err != nil {
-		return err
+// PrepareReferenceCollectionTx admits a reference collection without writing
+// it. It checks the field's link policy, then locks the added records, and the
+// source when the collection names one, in one statement in canonical UUID
+// order. It refuses an addition that is not an active, unmerged record of the
+// expected type in the incident. A named source is admitted as well: as a
+// record of the field's family for an assignment field, and as an available
+// link endpoint when there are additions. A collection that only removes
+// references from a field that is not an assignment field locks nothing.
+// Applying the result writes the actions without admitting them again.
+func (s *Store) PrepareReferenceCollectionTx(ctx context.Context, tx pgx.Tx, collection ReferenceCollection) (*PreparedReferenceCollection, error) {
+	if err := validateLinkCollectionPolicy(collection.FieldKey, collection.LinkType); err != nil {
+		return nil, err
 	}
-	envelopes, merged, err := s.lockCollectionRecordsTx(ctx, tx, command.IncidentID, command.AddRecordIDs)
+	if collection.IncidentID == uuid.Nil {
+		return nil, collectionValidationError(collection.FieldKey)
+	}
+	family, _, assignment := partyassignment.Field(collection.FieldKey)
+	if assignment && (collection.LinkType != vocabulary.LinkTypeReferencesRecord || collection.ExpectedTargetType != "party") {
+		return nil, collectionValidationError(collection.FieldKey)
+	}
+	collection.Actions = slices.Clone(collection.Actions)
+	prepared := &PreparedReferenceCollection{
+		store: s, tx: tx, collection: collection,
+		additions: referenceAdditions(collection.Actions), family: family, assignment: assignment,
+	}
+	locked := slices.Clone(prepared.additions)
+	if collection.SourceRecordID != uuid.Nil && prepared.locksSource() {
+		locked = append(locked, collection.SourceRecordID)
+	}
+	envelopes, merged, err := s.lockCollectionRecordsTx(ctx, tx, collection.IncidentID, locked)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return admitCollectionTargets(envelopes, merged, command.IncidentID, command.AddRecordIDs, command.ExpectedTargetType, command.FieldKey)
+	if err := admitCollectionTargets(envelopes, merged, collection.IncidentID, prepared.additions, collection.ExpectedTargetType, collection.FieldKey); err != nil {
+		return nil, err
+	}
+	if collection.SourceRecordID != uuid.Nil {
+		if err := prepared.admitSource(envelopes, merged, collection.SourceRecordID); err != nil {
+			return nil, err
+		}
+		prepared.sourceAdmitted = true
+	}
+	return prepared, nil
+}
+
+// locksSource reports whether writing the collection needs its source locked
+// and admitted: an assignment field always does, and any field with additions
+// does.
+func (p *PreparedReferenceCollection) locksSource() bool {
+	return p.assignment || len(p.additions) > 0
+}
+
+// admitSource admits the locked source: as a record of the field's family for
+// an assignment field, and, when there are additions, as an available endpoint
+// of a link to each of them.
+func (p *PreparedReferenceCollection) admitSource(envelopes map[uuid.UUID]recordenvelope.Envelope, merged map[uuid.UUID]bool, sourceRecordID uuid.UUID) error {
+	collection := p.collection
+	if p.assignment {
+		if err := admitCollectionTargets(envelopes, merged, collection.IncidentID, []uuid.UUID{sourceRecordID}, p.family, collection.FieldKey); err != nil {
+			return err
+		}
+	}
+	if len(p.additions) == 0 {
+		return nil
+	}
+	for _, recordID := range p.additions {
+		if err := validateRecordLinkCommand(collection.LinkType, vocabulary.LinkProvenanceManual, nil, sourceRecordID, recordID); err != nil {
+			return err
+		}
+	}
+	if !activeIncidentEnvelope(envelopes[sourceRecordID], collection.IncidentID) || merged[sourceRecordID] {
+		return &EndpointUnavailableError{Role: EndpointSource, RecordID: sourceRecordID}
+	}
+	return nil
 }
 
 // ValidateTagCollection checks the field's tag policy and that every action is

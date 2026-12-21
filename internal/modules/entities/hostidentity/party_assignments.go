@@ -50,10 +50,14 @@ func applyPartyAssignmentActionsTx(ctx context.Context, tx pgx.Tx, partyLinks *l
 			return nil, invalidMutationPayload(field, "invalid_value")
 		}
 	}
-	result, err := partyLinks.ApplyReferenceCollectionTx(ctx, tx, links.ReferenceCollectionCommand{
-		IncidentID: incidentID, SourceRecordID: recordID, ActorUserID: actorID, FieldKey: field,
-		LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: ordered, Now: now,
+	prepared, err := partyLinks.PrepareReferenceCollectionTx(ctx, tx, links.ReferenceCollection{
+		IncidentID: incidentID, SourceRecordID: recordID, FieldKey: field,
+		LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: ordered,
 	})
+	if err != nil {
+		return nil, partyAssignmentMutationError(field, err)
+	}
+	result, err := prepared.ApplyTx(ctx, links.ReferenceCollectionWrite{SourceRecordID: recordID, ActorUserID: actorID, Now: now})
 	if err != nil {
 		return nil, partyAssignmentMutationError(field, err)
 	}
@@ -163,19 +167,21 @@ func (s *mutationCore) appendCollectionMutationsTx(ctx context.Context, tx pgx.T
 	return nil
 }
 
-// Conflict previews borrow the ordinary Links admission capability, including
-// its complete, canonical addition-target protection before labels are read.
+// Conflict previews prepare the additions as a write would, so they are locked
+// and admitted before their labels are read, and never apply them.
 func partyAssignmentConflictLabelsTx(ctx context.Context, tx pgx.Tx, partyLinks *links.Store, incidentID uuid.UUID, field string, actions []CollectionAction) (map[uuid.UUID]string, error) {
 	var ids []uuid.UUID
+	var additions []links.ReferenceAction
 	for _, action := range actions {
 		if action.Op == "add_party_ref" {
 			ids = append(ids, action.PartyID)
+			additions = append(additions, links.AddReference(action.PartyID))
 		}
 	}
 	if len(ids) == 0 {
 		return map[uuid.UUID]string{}, nil
 	}
-	if err := partyLinks.ValidateReferenceCollectionTx(ctx, tx, links.ReferenceCollectionValidation{IncidentID: incidentID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddRecordIDs: ids}); err != nil {
+	if _, err := partyLinks.PrepareReferenceCollectionTx(ctx, tx, links.ReferenceCollection{IncidentID: incidentID, FieldKey: field, LinkType: vocabulary.LinkTypeReferencesRecord, ExpectedTargetType: "party", Actions: additions}); err != nil {
 		return nil, partyAssignmentMutationError(field, err)
 	}
 	return partyreferences.LoadLabels(ctx, tx, incidentID, ids)

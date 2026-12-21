@@ -18,42 +18,61 @@ import (
 // endpoints. An active link with the same provenance and confidence is returned
 // unchanged, with no history entry.
 func (s *Store) UpsertLinkCommandTx(ctx context.Context, tx pgx.Tx, command UpsertLinkCommand) (RecordLinkCommandResult, error) {
-	now := command.Now.UTC()
-	if err := validateRecordLinkCommand(command.LinkType, command.Provenance, command.Confidence, command.SrcRecordID, command.DstRecordID); err != nil {
+	if err := validateUpsertLinkCommand(command); err != nil {
 		return RecordLinkCommandResult{}, err
-	}
-	if command.IncidentID == uuid.Nil || command.OwnerUserID == uuid.Nil || command.Now.IsZero() {
-		return RecordLinkCommandResult{}, fmt.Errorf("%w: missing command identity or time", errInvalidRecordLink)
 	}
 	if err := s.validateFreshLinkEndpointsTx(ctx, tx, command.IncidentID, command.SrcRecordID, command.DstRecordID); err != nil {
 		return RecordLinkCommandResult{}, err
 	}
+	existing, err := lockRelationshipLinkTx(ctx, tx, command)
+	if errors.Is(err, rowstore.ErrNotFound) {
+		return s.insertLinkTx(ctx, tx, freshRelationshipLink(command))
+	}
+	if err != nil {
+		return RecordLinkCommandResult{}, err
+	}
+	if existing.HasProvenanceAndConfidence(command.Provenance, command.Confidence) {
+		return newRecordLinkCommandResult(existing, nil), nil
+	}
+	updated, err := rowstore.UpdateLinkMetadataTx(ctx, tx, existing.RecordLinkID, command.Provenance, command.Confidence, command.OwnerUserID, command.Now.UTC())
+	if err != nil {
+		return RecordLinkCommandResult{}, err
+	}
+	mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationPatch, &existing, &updated)
+	if err != nil {
+		return RecordLinkCommandResult{}, err
+	}
+	return newRecordLinkCommandResult(updated, &mutation), s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, linkEndpoints(updated))
+}
 
-	existing, err := rowstore.GetActiveLinkTx(ctx, tx, rowstore.LinkKey{
+// validateUpsertLinkCommand admits an upsert or ensure command without
+// reading: its link tuple, provenance and confidence, identity and time.
+func validateUpsertLinkCommand(command UpsertLinkCommand) error {
+	if err := validateRecordLinkCommand(command.LinkType, command.Provenance, command.Confidence, command.SrcRecordID, command.DstRecordID); err != nil {
+		return err
+	}
+	if command.IncidentID == uuid.Nil || command.OwnerUserID == uuid.Nil || command.Now.IsZero() {
+		return fmt.Errorf("%w: missing command identity or time", errInvalidRecordLink)
+	}
+	return nil
+}
+
+// lockRelationshipLinkTx locks and returns the active null-field link the
+// command names.
+func lockRelationshipLinkTx(ctx context.Context, tx pgx.Tx, command UpsertLinkCommand) (valuecodec.RecordLinkMutationValue, error) {
+	return rowstore.GetActiveLinkTx(ctx, tx, rowstore.LinkKey{
 		IncidentID:  command.IncidentID,
 		SrcRecordID: command.SrcRecordID,
 		DstRecordID: command.DstRecordID,
 		LinkType:    command.LinkType,
 	})
-	if err == nil {
-		if existing.Provenance == command.Provenance && intPointersEqual(existing.Confidence, command.Confidence) {
-			return newRecordLinkCommandResult(existing, nil), nil
-		}
-		updated, err := rowstore.UpdateLinkMetadataTx(ctx, tx, existing.RecordLinkID, command.Provenance, command.Confidence, command.OwnerUserID, now)
-		if err != nil {
-			return RecordLinkCommandResult{}, err
-		}
-		mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationPatch, &existing, &updated)
-		if err != nil {
-			return RecordLinkCommandResult{}, err
-		}
-		return newRecordLinkCommandResult(updated, &mutation), s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, linkEndpoints(updated))
-	}
-	if !errors.Is(err, rowstore.ErrNotFound) {
-		return RecordLinkCommandResult{}, err
-	}
+}
 
-	created, err := rowstore.InsertLinkTx(ctx, tx, valuecodec.RecordLinkMutationValue{
+// freshRelationshipLink is the null-field link an upsert or ensure command
+// creates. Its owner is also its creator.
+func freshRelationshipLink(command UpsertLinkCommand) valuecodec.RecordLinkMutationValue {
+	now := command.Now.UTC()
+	return valuecodec.RecordLinkMutationValue{
 		IncidentID:      command.IncidentID,
 		SrcRecordID:     command.SrcRecordID,
 		DstRecordID:     command.DstRecordID,
@@ -64,15 +83,21 @@ func (s *Store) UpsertLinkCommandTx(ctx context.Context, tx pgx.Tx, command Upse
 		CreatedByUserID: command.OwnerUserID,
 		DecidedAt:       now,
 		CreatedAt:       now,
-	})
+	}
+}
+
+// insertLinkTx stores a fresh link with its create entry and publishes its
+// projection effects. The caller has admitted its endpoints.
+func (s *Store) insertLinkTx(ctx context.Context, tx pgx.Tx, link valuecodec.RecordLinkMutationValue) (RecordLinkCommandResult, error) {
+	created, err := rowstore.InsertLinkTx(ctx, tx, link)
 	if err != nil {
-		return RecordLinkCommandResult{}, fmt.Errorf("insert link: %w", err)
+		return RecordLinkCommandResult{}, err
 	}
 	mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationCreate, nil, &created)
 	if err != nil {
 		return RecordLinkCommandResult{}, err
 	}
-	return newRecordLinkCommandResult(created, &mutation), s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, linkEndpoints(created))
+	return newRecordLinkCommandResult(created, &mutation), s.publishProjectionEffectsTx(ctx, tx, created.IncidentID, linkEndpoints(created))
 }
 
 // InsertSupersedesCommandTx records a supersedes link after checking that both
@@ -88,7 +113,7 @@ func (s *Store) InsertSupersedesCommandTx(ctx context.Context, tx pgx.Tx, comman
 	if err := validateSupersedesEndpointsTx(ctx, tx, command.IncidentID, command.ReplacementRecordID, command.SupersededRecordID); err != nil {
 		return RecordLinkCommandResult{}, err
 	}
-	created, err := rowstore.InsertLinkTx(ctx, tx, valuecodec.RecordLinkMutationValue{
+	return s.insertLinkTx(ctx, tx, valuecodec.RecordLinkMutationValue{
 		IncidentID:      command.IncidentID,
 		SrcRecordID:     command.ReplacementRecordID,
 		DstRecordID:     command.SupersededRecordID,
@@ -99,14 +124,6 @@ func (s *Store) InsertSupersedesCommandTx(ctx context.Context, tx pgx.Tx, comman
 		DecidedAt:       now,
 		CreatedAt:       now,
 	})
-	if err != nil {
-		return RecordLinkCommandResult{}, fmt.Errorf("insert supersedes link: %w", err)
-	}
-	mutation, err := mutationvalue.NewRecordLink(valuecodec.OperationCreate, nil, &created)
-	if err != nil {
-		return RecordLinkCommandResult{}, err
-	}
-	return newRecordLinkCommandResult(created, &mutation), s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, linkEndpoints(created))
 }
 
 // TombstoneActiveLinkCommandTx deletes the matching active link. It reports

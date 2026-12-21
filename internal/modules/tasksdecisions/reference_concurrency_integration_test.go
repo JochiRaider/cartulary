@@ -32,6 +32,9 @@ func TestTaskDirectReferenceConcurrency_Integration(t *testing.T) {
 	t.Run("ordered collection actions", func(t *testing.T) {
 		exerciseTaskCollectionActionOrder(t, h, incidentID, createURL, options)
 	})
+	t.Run("request refusal precedence", func(t *testing.T) {
+		exerciseTaskRefusalPrecedence(t, h, incidentID, createURL, options)
+	})
 	for _, mode := range []string{"create", "patch"} {
 		t.Run("overlapping Decision references/"+mode, func(t *testing.T) {
 			exerciseTaskDecisionWriterOverlap(t, h, incidentID, actor, createURL, mode, options)
