@@ -154,13 +154,16 @@ navigation and the body's reading position are separate units in
 position (Design §12.7) is the body top, a target navigation or an owner
 placed, the control focus last moved to, or the element a reader scroll left
 at the usable top, and the latest of these decides. Content that loads,
-expands or collapses elsewhere in the body does not move it. Details shown
-from the top of the body keeps the top, so unfinished work arriving above it
-stays in view. Only the reading position, and the field-reveal helper it
-calls, move the body. Reference, Party and collection controls reveal focus
-in the body through it, so their scrolls are not taken for a reader's. An
-attached field editor keeps its own caret and context reveal, and while one
-holds focus the body has no reading position.
+expands or collapses elsewhere in the body does not move it. The body is put
+back in the turn of the content change, before the next frame, so a pointer
+released in between still meets the control it pressed. Focus is the later
+event when the body moved first and that movement's scroll event has yet to
+arrive. Details shown from the top of the body keeps the top, so unfinished
+work arriving above it stays in view. Only the reading position, and the
+field-reveal helper it calls, move the body. Reference, Party and collection
+controls reveal focus in the body through it, so their scrolls are not taken
+for a reader's. An attached field editor keeps its own caret and context
+reveal, and while one holds focus the body has no reading position.
 
 The remediation iteration adds quiet shared commands, a navigation-only direct
 attention shortcut for one admitted item, and a single `Sections: current`

@@ -94,6 +94,90 @@ export async function installHeldRequests(
   };
 }
 
+const pressTurnPath = "/__e2e/inspector-press-turn";
+
+/**
+ * Presses `control` and releases it in the turn in which the inspector body
+ * first holds `settledText`, before a frame can pass. `settle` starts that
+ * change once the press is down. Returns whether the release was queued
+ * behind that turn; a caller expects true before judging the click.
+ *
+ * The turn stays open on synchronous requests until the release is queued,
+ * because a held turn reports itself only through the network. The press and
+ * the release go through the protocol: Playwright's mouse actions first
+ * evaluate in the page, which would wait for the turn to end.
+ */
+export async function releasePressAsBodySettles(
+  page: Page,
+  control: Locator,
+  settledText: string,
+  settle: () => void,
+) {
+  await control.hover();
+  const box = await control.boundingBox();
+  if (!box) throw new Error("The pressed control has no box");
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const protocol = await page.context().newCDPSession(page);
+  const mouse = (type: "mousePressed" | "mouseReleased") =>
+    protocol.send("Input.dispatchMouseEvent", {
+      type,
+      ...point,
+      button: "left",
+      buttons: type === "mousePressed" ? 1 : 0,
+      clickCount: 1,
+    });
+  let released = false;
+  const route = await installOwnedRoute(
+    page,
+    (url) => url.pathname === pressTurnPath,
+    async (held) => {
+      if (!released) {
+        released = true;
+        // The page acknowledges the release only after its turn ends.
+        void mouse("mouseReleased").catch(() => undefined);
+      }
+      await held.fulfill({ status: 204 });
+    },
+  );
+  const turn = await control.evaluateHandle(
+    (element, { path, text }) => {
+      const body = element.closest("[data-inspector-scroll-body]");
+      if (!body) throw new Error("The control is outside the inspector body");
+      const state = { ended: false, queued: false };
+      const scheduling = (
+        navigator as Navigator & {
+          scheduling?: { isInputPending(): boolean };
+        }
+      ).scheduling;
+      const observer = new MutationObserver(() => {
+        if (!body.textContent?.includes(text)) return;
+        observer.disconnect();
+        for (let attempt = 0; attempt < 50 && !state.queued; attempt += 1) {
+          const request = new XMLHttpRequest();
+          request.open("GET", path, false);
+          request.send();
+          state.queued = scheduling?.isInputPending() === true;
+        }
+        state.ended = true;
+      });
+      observer.observe(body, {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+      return state;
+    },
+    { path: pressTurnPath, text: settledText },
+  );
+  await mouse("mousePressed");
+  settle();
+  await expect.poll(() => turn.evaluate((state) => state.ended)).toBe(true);
+  const queued = await turn.evaluate((state) => state.queued);
+  await route.dispose();
+  await protocol.detach();
+  return queued;
+}
+
 /** The section the chooser label or the current section button names. */
 async function indicatedSection(inspector: Locator) {
   const chooser = inspector.getByRole("button", { name: /^Sections: /u });

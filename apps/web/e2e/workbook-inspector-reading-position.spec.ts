@@ -8,6 +8,7 @@ import {
   timelineInspectorTestId,
   timelineMutationSubstrateReadyTestId,
   timelineScalarEditorTestId,
+  workbookInspectorFeatureActionTestId,
   workbookInspectorToggleTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -34,6 +35,7 @@ import {
   expectFocusedPlaceKept,
   expectSectionIndicatorMatchesBody,
   installHeldRequests,
+  releasePressAsBodySettles,
 } from "./support/workbook/inspectorReadingPosition";
 import { createViewRow, patchRecord } from "./support/workbook/query";
 import {
@@ -483,4 +485,32 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
     await expectSectionIndicatorMatchesBody(inspector);
     await closeInspector(inspector);
   }
+
+  // A command pressed while the preview loads above it receives its click
+  // even when the preview arrives before the release and no frame has passed.
+  await page.setViewportSize(adjacent);
+  preview.hold();
+  await page
+    .getByTestId(workbookInspectorToggleTestId(hostsViewSchemaId))
+    .click();
+  await expect(inspector).toBeVisible();
+  await expect(dependent).toHaveCount(0);
+  expect(
+    await releasePressAsBodySettles(
+      page,
+      inspector.getByTestId(
+        workbookInspectorFeatureActionTestId(
+          hostsViewSchemaId,
+          "create_related.evidence",
+        ),
+      ),
+      "Dependent Timeline",
+      preview.release,
+    ),
+    "the release was queued in the turn the preview arrived in",
+  ).toBe(true);
+  await expect(dependent).toBeVisible();
+  await expect(
+    page.getByRole("region", { exact: true, name: "New evidence" }),
+  ).toBeVisible();
 });

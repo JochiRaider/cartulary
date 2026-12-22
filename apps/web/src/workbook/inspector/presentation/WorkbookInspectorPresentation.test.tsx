@@ -1505,7 +1505,7 @@ describe("Workbook Inspector presentation", () => {
       navigation,
     };
   }
-  it("holds the reading position while content above settles", () => {
+  it("holds the reading position while content above settles", async () => {
     const reading = mountReadingPosition();
     const { body, openHistory } = reading;
     const disclosure = screen
@@ -1547,6 +1547,31 @@ describe("Workbook Inspector presentation", () => {
     expect(body.scrollTop).toBe(250);
     expect(reading.current()).toBe("History");
     expect(disclosure.open).toBe(false);
+    // Content committed above the position is met in the same turn, before
+    // its resize notification: a pointer released before the next frame
+    // still finds the control where it was pressed.
+    const commitAbove = async (history: number) => {
+      reading.content.history = history;
+      reading.detailsSection.append(document.createElement("p"));
+      await Promise.resolve();
+    };
+    await commitAbove(300);
+    expect(body.scrollTop).toBe(310);
+    // Focus is more recent than a body movement whose scroll event is still
+    // to come, so the focused control is held and that event changes nothing.
+    body.scrollTop = 290;
+    act(() => openHistory.focus());
+    await commitAbove(340);
+    expect(body.scrollTop).toBe(330);
+    fireEvent.scroll(body);
+    expect(reading.cancelPending).toHaveBeenCalledTimes(1);
+    reading.settleAbove(380);
+    expect(body.scrollTop).toBe(370);
+    // A movement not yet reported and not followed by focus may be the
+    // reader's: the change waits for its scroll event to decide.
+    body.scrollTop = 350;
+    await commitAbove(420);
+    expect(body.scrollTop).toBe(350);
   });
   it("ends a reading-position placement when the reader, focus, a reveal, navigation, retargeting or concealment takes over", async () => {
     const user = userEvent.setup();

@@ -51,11 +51,18 @@ export class WorkbookInspectorReadingPosition {
     // Content growth moves the reading position without resizing the body.
     for (const child of body.children) resize.observe(child);
     const content = new MutationObserver((records) => {
-      for (const { addedNodes } of records)
-        for (const node of addedNodes)
-          if (node instanceof Element) resize.observe(node);
+      for (const { target, addedNodes } of records)
+        if (target === body)
+          for (const node of addedNodes)
+            if (node instanceof Element) resize.observe(node);
+      this.changed();
     });
-    content.observe(body, { childList: true });
+    content.observe(body, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
     return () => {
       resize.disconnect();
       content.disconnect();
@@ -149,6 +156,12 @@ export class WorkbookInspectorReadingPosition {
       !body.contains(target)
     )
       return;
+    // Focus is the more recent of the two when the body moved and that
+    // movement's scroll event is still to come, so the event does not decide.
+    if (body.scrollTop !== this.seen) {
+      this.expected = body.scrollTop;
+      this.seen = body.scrollTop;
+    }
     this.current = editorFocused(body)
       ? { kind: "none" }
       : { kind: "focused", element: target, offset: offset(body, target) };
@@ -189,6 +202,18 @@ export class WorkbookInspectorReadingPosition {
   settle() {
     const body = this.bodyRef.current;
     if (body?.isConnected) this.keep(body);
+  }
+
+  // A content change moves what follows it as soon as it commits, and its
+  // resize notification waits for the next frame. A pointer released in
+  // between meets another control where the reader pressed one, so the
+  // position is restored in the turn of the change. A body movement not yet
+  // reported may be the reader's; its scroll event decides first.
+  private changed() {
+    const body = this.bodyRef.current;
+    const held = this.current.kind !== "none" && this.current.kind !== "top";
+    if (held && body?.isConnected && body.scrollTop === this.seen)
+      this.keep(body);
   }
 
   private resized(bodyResized: boolean) {
