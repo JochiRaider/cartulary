@@ -14,6 +14,7 @@ import {
   useId,
   useState,
 } from "react";
+import { MenuItem } from "../../../shared/controls/controls";
 import {
   WorkbookRelationshipChip,
   WorkbookRelationshipChipDetails,
@@ -162,8 +163,7 @@ export function TimelineMentionsPanel({
             <p>Observed here; use History for durable changes.</p>
           </div>
         ) : null}
-        <button
-          type="button"
+        <MenuItem
           data-testid={mentionItemTestId(item.itemRef)}
           aria-label={relationshipChipAccessibleName(presentation)}
           aria-pressed={presentation.selected}
@@ -176,10 +176,7 @@ export function TimelineMentionsPanel({
               element,
             );
           }}
-          style={{
-            ...mentionListButtonStyle,
-            ...(presentation.selected ? mentionListButtonSelectedStyle : null),
-          }}
+          style={mentionEntryLayoutStyle}
           onClick={() => onSelectMention(item.rowRecordId, item.itemRef)}
           onKeyDown={(event) => {
             if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -209,7 +206,7 @@ export function TimelineMentionsPanel({
                     : "Unresolved"}
             </span>
           </span>
-        </button>
+        </MenuItem>
         {selectedMention?.rowRecordId === item.rowRecordId &&
         selectedMention.fieldKey === item.fieldKey &&
         selectedMention.itemRef === item.itemRef
@@ -296,16 +293,11 @@ const mentionGroupColumnStyle = {
   gap: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 
-const mentionListButtonStyle = {
-  ...workbookTypography("ui"),
+// Layout only: an entry stacks the source text over its chip and status.
+const mentionEntryLayoutStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xxs)",
-  border: "none",
-  background: "transparent",
-  color: "var(--ct-colors-ink)",
   padding: "var(--ct-spacing-xs)",
-  textAlign: "left",
-  cursor: "pointer",
 } satisfies CSSProperties;
 
 const mentionRawStyle = {
@@ -322,10 +314,4 @@ const mentionSummaryStyle = {
   gap: "var(--ct-spacing-xs)",
   alignItems: "baseline",
   minWidth: 0,
-} satisfies CSSProperties;
-
-const mentionListButtonSelectedStyle = {
-  boxShadow: "0 0 0 2px var(--ct-colors-accent)",
-  outline: "2px solid transparent",
-  outlineOffset: "2px",
 } satisfies CSSProperties;

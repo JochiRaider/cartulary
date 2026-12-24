@@ -44,6 +44,7 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import { showTimelineCollectionColumns } from "./support/workbook/collections";
 import { fetchRecordHistoryCount } from "./support/workbook/history";
 import {
@@ -921,13 +922,13 @@ test("Timeline bulk selection follows accepted query windows without expansion a
     occurredAtStart: "2026-04-02T00:00:00Z",
   });
   await browsing.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(browsing).toContainText("100 records loaded");
+  await expectBrowsingStatus(browsing, { rows: 100 });
   await expect(form).toContainText("2 selected");
   for (const count of [200, 300]) {
     await browsing
       .getByRole("button", { name: "Load more", exact: true })
       .click();
-    await expect(browsing).toContainText(`${count} records loaded`);
+    await expectBrowsingStatus(browsing, { rows: count });
     await expect(form).toContainText("2 selected");
   }
   await browsing
@@ -961,7 +962,7 @@ test("Timeline bulk selection follows accepted query windows without expansion a
     "timeline.tags",
     "membership",
   );
-  await expect(browsing).toContainText("1 records loaded");
+  await expectBrowsingStatus(browsing, { rows: 1 });
   await expect(form).toContainText("1 selected");
   await expect(checkbox(page, second.record_id)).toBeChecked();
   await removeFilterChip(page, timelineViewSchemaId, "timeline.tags");

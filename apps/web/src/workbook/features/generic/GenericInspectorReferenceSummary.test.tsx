@@ -72,7 +72,7 @@ describe("Generic inspector reference summary", () => {
     const collector = screen.getByRole("button", {
       name: "Edit Collector Party",
     });
-    expect(collector.getAttribute("data-inspector-action-tone")).toBe("quiet");
+    expect(collector.getAttribute("data-ct-tone")).toBe("quiet");
     fireEvent.click(collector);
     expect(onEdit).toHaveBeenCalledExactlyOnceWith(
       "evidence.collector_party_id",

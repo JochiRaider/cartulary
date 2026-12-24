@@ -32,5 +32,5 @@ export async function closeReviewBrowserFixture({ browser, viewer, admission, se
   const failures = outcomes.filter(result => result.status === "rejected").map(result => result.reason);
   if (failures.length) throw new AggregateError(failures, "browser fixture cleanup failed");
 }
-// The workbook keys that UI review action request v4 admits.
+// The workbook keys that the UI review action request admits.
 export const reviewKeys = Object.freeze(["Tab", "Shift+Tab", "Enter", "Shift+Enter", "Escape", "Space", "F2", "Shift+F10", "ContextMenu", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Shift+ArrowUp", "Shift+ArrowDown", "Shift+ArrowLeft", "Shift+ArrowRight", "Alt+ArrowDown", "Alt+H", "Home", "End", "PageUp", "PageDown", "Backspace", "Delete", "Control+A", "Control+C", "Control+D", "Control+F", "Control+K", "Control+V", "Control+Enter", "Control+Home", "Control+End", "Control+ArrowLeft", "Control+ArrowRight"]);

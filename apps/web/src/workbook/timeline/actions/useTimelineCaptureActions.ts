@@ -37,6 +37,8 @@ export function useTimelineCaptureActions(options: {
   readonly records: TimelineRetainedRecordPort;
   readonly pending: TimelinePendingSavesRefs;
   readonly openHistory: (id: string) => void;
+  /** Moves focus to the History section of the inspected record. */
+  readonly focusHistory: (id: string) => void;
   readonly acceptReceipt: (
     receipt: import("../adapters/timelineCaptureProtocol").TimelineCaptureReceipt,
     baseVersion: number,
@@ -213,6 +215,17 @@ export function useTimelineCaptureActions(options: {
       originKey: `${options.originKey}:${row.recordId}:true`,
     });
   }
+  // The Inspector control that submits is disabled until its action settles,
+  // and success leaves it disabled or removes it. Focus moves to the record's
+  // History, where the outcome appears (Core 03 REQ-03-283).
+  function submitFromInspector(
+    review: TimelineCaptureReview,
+    bound: TimelineCaptureBinding,
+  ) {
+    const admitted = owner.submit(review, bound);
+    if (admitted) options.focusHistory(review.target.recordId);
+    return admitted;
+  }
   function activate(action: TimelineCaptureAction) {
     if (!options.selectedRow || reason(options.selectedRow, action)) return;
     if (action === "supersede") {
@@ -221,24 +234,26 @@ export function useTimelineCaptureActions(options: {
     }
     const review = makeReview(options.selectedRow, action);
     if (review)
-      owner.submit(
+      submitFromInspector(
         review,
         binding(review, () => true),
       );
   }
+  /** Whether the action opened History for its row. */
   function start(rowKey: string, action: TimelineCaptureAction) {
-    if (shortcut.current) return;
+    if (shortcut.current) return false;
     const row = current.current.rowsRef.current.find(
       (candidate) => candidate.key === rowKey,
     );
-    if (!row?.recordId || reason(row, action)) return;
+    if (!row?.recordId || reason(row, action)) return false;
     const review = makeReview(row, action);
-    if (!review) return;
+    if (!review) return false;
     shortcut.current = {
       review,
       earlier: current.current.pending.saveQueueRef.current,
     };
     current.current.openHistory(row.recordId);
+    return true;
   }
   useLayoutEffect(() => {
     const pending = shortcut.current;
@@ -308,7 +323,7 @@ export function useTimelineCaptureActions(options: {
             onConfirm: (
               review: TimelineCaptureReview,
               matches: () => boolean,
-            ) => owner.submit(review, binding(review, matches)),
+            ) => submitFromInspector(review, binding(review, matches)),
             onCancel: () => setEditing(null),
           }
         : null,

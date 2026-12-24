@@ -1057,12 +1057,20 @@ async function verifyDisclosurePresentation(
     const disclosureRegion = page.getByRole("complementary", {
       name: "Auto-resolution disclosures",
     });
+    // The region sits under the grid, at the lower edge of the work area,
+    // where its arrival moves no row; the tag control stays above the grid.
     const bounds = await disclosureRegion.boundingBox();
     const gridBounds = await page
       .getByTestId(gridShellTestId(timelineViewSchemaId))
       .boundingBox();
-    expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual(
-      gridBounds?.y ?? 0,
+    const tagBounds = await bulkTag.boundingBox();
+    if (!bounds || !gridBounds || !tagBounds)
+      throw new Error("Expected the disclosure region, grid and tag control");
+    expect(bounds.y).toBeGreaterThanOrEqual(
+      gridBounds.y + gridBounds.height - 0.5,
+    );
+    expect(tagBounds.y + tagBounds.height).toBeLessThanOrEqual(
+      gridBounds.y + 0.5,
     );
     for (const notice of await notices.all()) {
       const review = notice.getByRole("button", {

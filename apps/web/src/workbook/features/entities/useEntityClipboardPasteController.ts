@@ -1,6 +1,6 @@
 import type {
   GridCellPasteIntent,
-  GridEditCommitOutcome,
+  GridEditCommitResult,
 } from "@cartulary/grid-adapter";
 import { useCallback } from "react";
 import type { WorkbookClipboardPastePort } from "../../adapters/WorkbookClipboardPastePort";
@@ -22,7 +22,7 @@ type CommitEntityGridEdit = (
     EntityClipboardPastePlan,
     { readonly kind: "scalar" }
   >["target"],
-) => Promise<GridEditCommitOutcome>;
+) => GridEditCommitResult;
 
 export function useEntityClipboardPasteController({
   canCreateRows,
@@ -55,16 +55,10 @@ export function useEntityClipboardPasteController({
   );
 
   const executeScalarPlan = useCallback(
-    async (plan: Extract<EntityClipboardPastePlan, { kind: "scalar" }>) => {
-      const outcome = await commitGridEdit(
-        plan.fieldKey,
-        plan.value,
-        plan.target,
-      );
-      if (outcome.kind !== "accepted") {
-        rejectLocally(outcome.message ?? "Paste could not be applied.");
-      }
-      return outcome.kind === "accepted";
+    (plan: Extract<EntityClipboardPastePlan, { kind: "scalar" }>) => {
+      const outcome = commitGridEdit(plan.fieldKey, plan.value, plan.target);
+      if (outcome.kind !== "admitted") rejectLocally(outcome.message);
+      return outcome.kind === "admitted";
     },
     [commitGridEdit, rejectLocally],
   );

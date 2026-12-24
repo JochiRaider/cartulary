@@ -11,6 +11,7 @@ const expectedFamilies = Object.freeze([
   "local_validation",
   "same_field_conflict",
   "client_txn_conflict",
+  "terminal_replay_failure",
   "queue_overflow",
   "stale_refresh",
   "initial_load_failure",

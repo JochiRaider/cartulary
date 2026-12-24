@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   workbookFormFieldsStyle as observationStack,
   workbookFormPreservedTextStyle as observationText,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { IndicatorObservation } from "../../mutations/workbookMutationCommandPorts";
 import { IndicatorCreateFromObservation } from "./IndicatorCreateFromObservation";
 import type { ObservationDraftStore } from "./ObservationDraftStore";
@@ -102,14 +102,15 @@ export function ObservationDetails({
       {manage ? (
         item.resolution_status === "dismissed" ? (
           <div>
-            <WorkbookInspectorActionButton
+            <Button
+              tone="secondary"
               disabled={disabled}
               onClick={() =>
                 onSubmit({ action: "restore", observation: item }, draft)
               }
             >
               Restore observation
-            </WorkbookInspectorActionButton>
+            </Button>
             <p>
               Restore returns this observation to unresolved without its former
               target.
@@ -118,21 +119,23 @@ export function ObservationDetails({
         ) : (
           <>
             <div>
-              <WorkbookInspectorActionButton
+              <Button
+                tone="secondary"
                 disabled={disabled}
                 onClick={() => setResolving((value) => !value)}
                 aria-expanded={resolving}
               >
                 {item.resolution_status === "resolved" ? "Reassign" : "Resolve"}
-              </WorkbookInspectorActionButton>{" "}
-              <WorkbookInspectorActionButton
+              </Button>{" "}
+              <Button
+                tone="secondary"
                 disabled={disabled}
                 onClick={() =>
                   onSubmit({ action: "dismiss", observation: item }, draft)
                 }
               >
                 Dismiss observation
-              </WorkbookInspectorActionButton>
+              </Button>
             </div>
             {resolving ? (
               <div style={observationStack}>
@@ -150,7 +153,8 @@ export function ObservationDetails({
                     Select a different Indicator to reassign this observation.
                   </p>
                 ) : null}
-                <WorkbookInspectorActionButton
+                <Button
+                  tone="secondary"
                   disabled={
                     disabled ||
                     !observationCanTransition(
@@ -174,7 +178,7 @@ export function ObservationDetails({
                   {item.resolution_status === "resolved"
                     ? "Reassign observation"
                     : "Resolve observation"}
-                </WorkbookInspectorActionButton>
+                </Button>
               </div>
             ) : null}
           </>

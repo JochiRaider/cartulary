@@ -617,6 +617,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "web.design.browser.control_layer_pointer_states",
+      "owner_id": "web.design",
+      "family_id": "web.design.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "package.ui"
+      ],
+      "verification_ids": [
+        "web.design.verification.readiness_direction"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/control-states.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_control_layer_pointer_states"
+        ],
+        "titles": [
+          "Every control family and tone takes its hover and pressed paint from the tokens under real pointer input, and blocked controls take neither"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "web.design.browser.incident_import_action_access_hardening",
       "owner_id": "web.design",
       "family_id": "web.design.browser",

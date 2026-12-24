@@ -4,7 +4,7 @@ import {
   type GridColumn,
   type GridDataRow,
   type GridDraftRow,
-  type GridEditCommitOutcome,
+  type GridEditCommitResult,
   type GridGroupingDescriptor,
   type GridHandle,
   GridViewport,
@@ -29,6 +29,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { type SheetRef, sheetRefKey } from "../../shared/sheetRef";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import { useWorkbookCollaborationCoordinator } from "../collaboration/useWorkbookCollaborationCoordinator";
@@ -53,6 +55,10 @@ import { useGenericWorkbookInspectorComposition } from "../features/generic/useG
 import { OrdinaryCreateControl } from "../features/ordinary/OrdinaryCreateControl";
 import { OrdinaryCreateNotice } from "../features/ordinary/OrdinaryCreateNotice";
 import { useGenericSurfaceMutationController } from "../hooks/useGenericSurfaceMutationController";
+import {
+  useWorkbookCellWriteState,
+  workbookCellWriteGridState,
+} from "../hooks/useWorkbookCellWriteState";
 import { useWorkbookSemanticGridFocus } from "../hooks/useWorkbookSemanticGridFocus";
 import { WorkbookExplicitPatchRecovery } from "../inspector/WorkbookExplicitPatchRecovery";
 import { useWorkbookColumnSizingBinding } from "../layout/useWorkbookColumnSizingBinding";
@@ -110,6 +116,7 @@ import {
   WorkbookViewBar,
   type WorkbookViewBarWorkingSetBinding,
 } from "./WorkbookViewBar";
+import { workbookGridActionLayoutStyle } from "./workbookFormStyles";
 
 export type ContractWorkbookSurfaceProps = {
   readonly navigation: WorkbookNavigationActions;
@@ -219,15 +226,21 @@ export function ContractWorkbookSurface({
       }),
     [contract, surface],
   );
+  const cellWriteState = useWorkbookCellWriteState(
+    mutationRuntime.cellWrites,
+    contract.viewSchemaId,
+  );
+  // Answers at once: the queue took the write, or the reason it did not. The
+  // server's later answer reaches the cell through `cellWriteState`.
   const commitGridEdit = useCallback(
-    async (
+    (
       fieldKey: string,
       draftValue: string | null,
       target: {
         readonly baseRowVersion: number;
         readonly recordId: string;
       },
-    ): Promise<GridEditCommitOutcome> => {
+    ): GridEditCommitResult => {
       const field = contract.fieldMap[fieldKey];
       if (field?.gridEditable !== true) {
         return {
@@ -294,7 +307,7 @@ export function ContractWorkbookSurface({
         surfaceLabel: contract.title,
         viewSchemaId: contract.viewSchemaId,
       });
-      return admission.kind === "admitted" ? admission.completion : admission;
+      return admission.kind === "admitted" ? { kind: "admitted" } : admission;
     },
     [contract, mutationRuntime, rows, sheetRef],
   );
@@ -303,7 +316,7 @@ export function ContractWorkbookSurface({
     [anchorColumns, contract, layoutState],
   );
   const handleGridPaste = useCallback(
-    async (intent: GridCellPasteIntent) => {
+    (intent: GridCellPasteIntent) => {
       const values =
         intent.input.kind === "scalar"
           ? [[intent.input.value]]
@@ -322,7 +335,7 @@ export function ContractWorkbookSurface({
         );
         return false;
       }
-      const outcome = await commitGridEdit(
+      const outcome = commitGridEdit(
         resolution.columns[0] ?? intent.target.fieldKey,
         values[0]?.[0] ?? "",
         {
@@ -330,8 +343,8 @@ export function ContractWorkbookSurface({
           recordId: rowTarget.rowIdentity.recordId,
         },
       );
-      if (outcome.kind !== "accepted") setValidationError(outcome.message);
-      return outcome.kind === "accepted";
+      if (outcome.kind !== "admitted") setValidationError(outcome.message);
+      return outcome.kind === "admitted";
     },
     [commitGridEdit, setValidationError],
   );
@@ -424,6 +437,9 @@ export function ContractWorkbookSurface({
       }),
     [rows, surface, collaboration.presence],
   );
+  const creationInFlight = mutationRuntime.ordinaryCreate.busy(
+    contract.viewSchemaId,
+  );
   const gridDraftRow = useMemo<GridDraftRow<WorkbookQueryRow> | undefined>(
     () =>
       !showOrdinaryDraft
@@ -431,11 +447,11 @@ export function ContractWorkbookSurface({
         : {
             kind: "draft",
             data: draftApiRow,
-            gutterContent: "+",
-            gutterLabel: "Draft row",
+            gutterContent: <Icon id="add_row" size={14} />,
+            pending: creationInFlight,
             testId: workbookInlineDraftRowTestId(surface),
           },
-    [showOrdinaryDraft, draftApiRow, surface],
+    [creationInFlight, showOrdinaryDraft, draftApiRow, surface],
   );
   const compareValues = useGroupComparison(contract, queryState.groupBy);
   const grouping =
@@ -507,6 +523,8 @@ export function ContractWorkbookSurface({
         editor:
           field?.gridEditable === true
             ? workbookGridEditorAdapter({
+                discardRejectedWrite: (cell) =>
+                  mutationRuntime.discardRejectedCellWrite(cell),
                 drafts: mutationRuntime.gridDrafts,
                 viewSchemaId: contract.viewSchemaId,
                 readRow: (row: WorkbookQueryRow) => row,
@@ -542,6 +560,7 @@ export function ContractWorkbookSurface({
               collectionMode="add"
               field={writableField}
               focusTargetRef={focusTargetRef}
+              prompt={writableField.label}
               surface="grid"
               testId={genericCreateFieldTestId(writableField.fieldKey)}
               value={createDraft[writableField.fieldKey] ?? ""}
@@ -615,7 +634,8 @@ export function ContractWorkbookSurface({
       label: "",
       width: genericInspector.ownerRecordActions.actionsWidth,
       renderDraftCell: () => (
-        <button
+        <Button
+          tone="secondary"
           data-testid={
             genericInspector.isOpen
               ? undefined
@@ -625,14 +645,13 @@ export function ContractWorkbookSurface({
             draftDisabled ||
             mutationRuntime.ordinaryCreate.busy(contract.viewSchemaId)
           }
-          style={secondaryActionButtonStyle}
-          type="button"
+          style={workbookGridActionLayoutStyle}
           onClick={() => {
             void genericInspector.submitCreate();
           }}
         >
           Commit
-        </button>
+        </Button>
       ),
       renderCell: ({ data: row }) => {
         return genericInspector.ownerRecordActions.renderRowActions(row);
@@ -777,6 +796,16 @@ export function ContractWorkbookSurface({
               dataState={dataState}
               density={density}
               draftRow={gridDraftRow}
+              getCellState={({ anchor }) =>
+                anchor.rowIdentity.kind === "core_record"
+                  ? workbookCellWriteGridState(
+                      cellWriteState(
+                        anchor.rowIdentity.recordId,
+                        anchor.fieldKey,
+                      ),
+                    )
+                  : {}
+              }
               grouping={grouping}
               interactionMode={interactionMode}
               onActiveCellChange={(anchor) => {
@@ -844,21 +873,6 @@ export function ContractWorkbookSurface({
 const gridShellStyle = {
   ...workbookSurfaceGridShellStyle,
 } satisfies CSSProperties;
-
-const actionButtonStyle = {
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  border: "var(--ct-component-button-secondary-border)",
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  padding: "0.55rem 0.9rem",
-  font: "inherit",
-  cursor: "pointer",
-};
-
-const secondaryActionButtonStyle = {
-  ...actionButtonStyle,
-  background: "var(--ct-colors-surface-3)",
-};
 
 const draftCellPlaceholderStyle = {
   color: "var(--ct-colors-ink-subtle)",

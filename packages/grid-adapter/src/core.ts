@@ -185,11 +185,19 @@ export type GridInteractionMode =
   | { readonly kind: "editable" }
   | { readonly kind: "read_only"; readonly label: string };
 
+/** Accessible name of the new row's gutter cell, which names the row. */
+export const gridNewRowGutterName = "New row";
+
 export type GridDraftRow<Row> = {
   readonly kind: "draft";
   readonly data: Row;
+  /**
+   * What the gutter shows: the `add_row` icon, alone or on the owner's create
+   * control. The adapter names the cell.
+   */
   readonly gutterContent?: ReactNode | undefined;
-  readonly gutterLabel?: string | undefined;
+  /** The row's creation is in flight: its gutter carries the pending marker. */
+  readonly pending?: boolean | undefined;
   readonly testId?: string | undefined;
 };
 
@@ -372,13 +380,22 @@ export type GridEditCommitIntent<Row> = {
   readonly target: GridCellTarget;
 };
 
-export type GridEditCommitOutcome =
-  | { readonly kind: "accepted" }
-  | { readonly kind: "superseded"; readonly message: string }
+/** Why a commit request was refused before its owner took the write. */
+export type GridEditCommitRefusal =
   | { readonly kind: "validation_error"; readonly message: string }
   | { readonly kind: "conflict"; readonly message: string }
   | { readonly kind: "stale_target"; readonly message: string }
   | { readonly kind: "rejected_mutation"; readonly message: string };
+
+/**
+ * A commit request's answer, given at once. `admitted` means the owner took
+ * the write: the editor closes and departure proceeds without waiting for a
+ * server. A refusal keeps the editor, its draft and its focus. What happens to
+ * an admitted write afterwards belongs to its cell, through `getCellState`.
+ */
+export type GridEditCommitResult =
+  | { readonly kind: "admitted" }
+  | GridEditCommitRefusal;
 
 export type GridEditorActivation = {
   readonly selectionRange?:
@@ -403,10 +420,10 @@ export type GridEditorFocusTarget =
 export type GridEditorRenderContext<Row> = {
   readonly activation: GridEditorActivation;
   readonly cancel: () => void;
-  readonly commit: (draftValueOverride?: unknown) => Promise<void>;
+  readonly commit: (draftValueOverride?: unknown) => void;
   readonly draftValue: unknown;
-  readonly outcome: GridEditCommitOutcome | null;
-  readonly pending: boolean;
+  /** The refusal of the last commit request, or of the cell's rejected write. */
+  readonly outcome: GridEditCommitRefusal | null;
   readonly row: Row;
   /** Native edits can advance authoring even when their resulting value is equal. */
   readonly setDraftValue: (
@@ -431,9 +448,7 @@ export type GridEditorAdapter<Row> = {
   readonly discardDraft?: ((row: Row) => void) | undefined;
   /** Draft value used by Backspace/Delete entry when this field permits clear. */
   readonly clearDraftValue?: unknown;
-  readonly commit: (
-    intent: GridEditCommitIntent<Row>,
-  ) => Promise<GridEditCommitOutcome>;
+  readonly commit: (intent: GridEditCommitIntent<Row>) => GridEditCommitResult;
   readonly initialDraftValue: (row: Row) => unknown;
   readonly renderEditor: (context: GridEditorRenderContext<Row>) => ReactNode;
 };
@@ -536,6 +551,11 @@ export type GridHandle = {
       readonly signal?: AbortSignal;
       /** Overlay focus return does not replace an independently owned range. */
       readonly preserveSelection?: boolean;
+      /**
+       * A focus return leaves the scrollport where it is: the cell takes focus
+       * in place, in view or not. Every other request reveals its target.
+       */
+      readonly preserveViewport?: boolean;
     },
   ) => Promise<GridFocusResult>;
   readonly focusAdjacentRegion?: (backwards: boolean) => boolean;

@@ -33,10 +33,7 @@ import type { WorkbookSavedViewController } from "../savedviews/WorkbookSavedVie
 import { visuallyHiddenStyle } from "../utils/workbookStyles";
 import { SavedViewActionPanel } from "./SavedViewActionPanel";
 import { SavedViewBrowser } from "./SavedViewBrowser";
-import {
-  workbookQuietCommandStyle,
-  workbookTypography,
-} from "./workbookFormStyles";
+import { workbookTypography } from "./workbookFormStyles";
 
 export type ActiveSurfaceSavedViewSelectorProps = {
   readonly presets?: ReactNode;
@@ -274,22 +271,13 @@ function SavedViewSelectionField({
   readonly controller: WorkbookSavedViewController;
 }) {
   return (
-    <div
-      style={{
-        ...savedViewSelectorFrameStyle,
-        ...(condensedControls || projection.selectedSavedView
-          ? condensedSavedViewSelectorFrameStyle
-          : null),
-      }}
-    >
-      {condensedControls || projection.selectedSavedView ? null : (
-        <span style={savedViewSelectorLabelStyle}>View:</span>
-      )}
+    <div style={savedViewSelectorFrameStyle}>
       <SavedViewBrowser
         presets={presets}
         controller={controller}
         schema={activeViewSchemaId}
         projection={projection}
+        showIcon={!condensedControls}
         triggerRef={selectorRef}
         triggerStyle={savedViewSelectStyle}
         navigation={navigation}
@@ -343,8 +331,7 @@ function SavedViewStatus({
       data-testid={savedViewStatusTestId(activeViewSchemaId)}
       style={{
         ...savedViewStatusStyle,
-        ...(compact ? condensedSavedViewStatusStyle : null),
-        ...(status === "" ? emptySavedViewStatusStyle : null),
+        ...(compact || status === "" ? visuallyHiddenStyle : null),
       }}
       title={status || undefined}
     >
@@ -353,13 +340,24 @@ function SavedViewStatus({
   );
 }
 
+// The group is one row of tracks, and the tracks say what gives way when the
+// View bar is short of room. The selector's track is the only flexible one:
+// it takes what the other parts leave, so the view's name is cut first, down
+// to the room the selector keeps for it, and then the selector's scope
+// label. The Modified mark and a status message take their own width while
+// the group has it and are cut after that. The actions control is never
+// cut. The group's least size is therefore the selector's own least size
+// and the actions control, whatever the view is named and whatever state it
+// is in, and the bar lets the group give way down to it and no further.
 const savedViewControlGroupStyle = {
-  display: "flex",
+  display: "grid",
+  gridAutoFlow: "column",
+  gridTemplateColumns: "minmax(min-content, 1fr)",
+  gridAutoColumns: "auto",
   alignItems: "center",
   gap: "0.4rem",
   flex: "1 1 auto",
   inlineSize: "100%",
-  minWidth: 0,
   overflow: "visible",
 };
 
@@ -369,56 +367,40 @@ const condensedSavedViewControlGroupStyle = {
   maxInlineSize: "100%",
 };
 
+// The selector fills the group's flexible track.
 const savedViewSelectorFrameStyle = {
   display: "flex",
   alignItems: "center",
-  gap: "0.4rem",
-  flex: "1 1 auto",
-  minWidth: 0,
-};
-
-const condensedSavedViewSelectorFrameStyle = {
-  flex: "1 1 6.5rem",
-  minInlineSize: "6.5rem",
-  maxInlineSize: "100%",
 };
 
 const compactSavedViewControlGroupStyle = { gap: "0.15rem" };
 
-const savedViewSelectorLabelStyle = {
-  margin: 0,
-  color: "var(--ct-colors-ink-muted)",
-  fontSize: "0.82rem",
-  whiteSpace: "nowrap" as const,
-};
-
+// Layout only: the selected view's name is set as the surface title.
 const savedViewSelectStyle = {
-  ...workbookQuietCommandStyle,
   ...workbookTypography("surface-title"),
-  boxSizing: "border-box" as const,
   inlineSize: "100%",
   minInlineSize: 0,
-  justifyContent: "flex-start",
-  color: "var(--ct-colors-ink)",
 };
+// Subordinate metadata (Design §7.1): whole while the group has room for it,
+// cut once the name is at its floor. Its tooltip keeps the full statement.
 const modifiedBadgeStyle = {
   ...workbookTypography("metadata"),
   color: "var(--ct-colors-ink-subtle)",
-  whiteSpace: "nowrap" as const,
-};
-
-const savedViewStatusStyle = {
-  color: "var(--ct-colors-ink-muted)",
-  fontSize: "0.78rem",
-  maxWidth: "12rem",
+  minInlineSize: 0,
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap" as const,
 };
 
-const condensedSavedViewStatusStyle = visuallyHiddenStyle;
-
-const emptySavedViewStatusStyle = {
-  flex: "0 0 0",
-  maxInlineSize: 0,
+// A message shares the group's allocation with the selector. With nothing to
+// say the live region leaves the layout, so it takes no gap and the actions
+// control stays at the group's end.
+const savedViewStatusStyle = {
+  color: "var(--ct-colors-ink-muted)",
+  fontSize: "0.78rem",
+  minInlineSize: 0,
+  maxWidth: "12rem",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap" as const,
 };

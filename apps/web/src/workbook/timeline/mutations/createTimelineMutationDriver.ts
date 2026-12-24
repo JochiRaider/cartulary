@@ -1,11 +1,12 @@
-import type { GridEditCommitOutcome } from "@cartulary/grid-adapter";
 import type { SheetRef } from "../../../shared/sheetRef";
+import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import { authorityDenialReport } from "../../mutations/workbookMutationAuthority";
 import type { TimelineMutationIdentityPort } from "../../mutations/workbookMutationCommandPorts";
 import type {
   WorkbookOperationFailure,
   WorkbookOperationOutcome,
 } from "../../mutations/workbookOperationOutcome";
+import type { WorkbookWriteSettlement } from "../../mutations/workbookWriteSettlement";
 import type { WorkbookPendingMutationAccepted } from "../../ports/WorkbookPendingMutationPort";
 import type {
   PendingReplaySettlement,
@@ -49,7 +50,10 @@ import {
   buildCreatePayload,
   buildFollowOnCapturePatch,
 } from "../models/timelineMutationIntents";
-import type { TimelinePendingSavesRefs } from "../models/timelinePendingSaves";
+import type {
+  TimelineFreshDraftDeparture,
+  TimelinePendingSavesRefs,
+} from "../models/timelinePendingSaves";
 import {
   normalizeTimelineFullRow,
   rowFromApi,
@@ -65,9 +69,9 @@ type TimelineConflictSettlement = Extract<
   { readonly outcome: "same_field_conflict" }
 >;
 
-function gridOutcomeForFailure(
+function settlementForFailure(
   failure: WorkbookOperationFailure,
-): GridEditCommitOutcome {
+): WorkbookWriteSettlement {
   const message = failure.message;
   if (failure.kind === "validation") {
     return { kind: "validation_error", message };
@@ -108,6 +112,7 @@ export type TimelineMutationDriverPorts = {
     accepted: WorkbookPendingMutationAccepted,
     options?: {
       continueOnFreshDraft?: boolean;
+      freshDraftDeparture?: TimelineFreshDraftDeparture;
       detectAutoResolution?: boolean;
       previousRow?: WorkbookRow;
       operationId?: string;
@@ -192,7 +197,7 @@ export function createTimelineMutationDriver(
     current: new Map<
       string,
       Array<{
-        run: (outcome: GridEditCommitOutcome) => void;
+        run: (outcome: WorkbookWriteSettlement) => void;
         values: Partial<RowValues>;
         superseded: boolean;
       }>
@@ -200,7 +205,7 @@ export function createTimelineMutationDriver(
   };
   const settleCompletionCallbacks = (
     unitId: string,
-    outcome: GridEditCommitOutcome,
+    outcome: WorkbookWriteSettlement,
   ) => {
     const callbacks = completionCallbacksRef.current.get(unitId) ?? [];
     completionCallbacksRef.current.delete(unitId);
@@ -260,11 +265,11 @@ export function createTimelineMutationDriver(
     mutationRuntime.requestDrain();
   };
 
+  /** Returns whether the queue took the unit; admission is decided here. */
   const enqueuePendingReplayUnit = (
     unit: TimelinePendingReplayAdmission,
-    onSettled?: ((outcome: GridEditCommitOutcome) => void) | undefined,
-    onAdmissionRefused?: (() => void) | undefined,
-  ) => {
+    onSettled?: ((outcome: WorkbookWriteSettlement) => void) | undefined,
+  ): boolean => {
     const pending = pendingSavesRefs.pendingQueueRef.current;
     const {
       focusField,
@@ -326,18 +331,13 @@ export function createTimelineMutationDriver(
       }
       clearViewportContinuity(unit.viewportContinuityToken);
       publishPendingQueueState();
-      return;
+      return true;
     }
     if (admission.status === "refused") {
-      onAdmissionRefused?.();
-      onSettled?.({
-        kind: "rejected_mutation",
-        message: "The pending edit queue rejected this mutation.",
-      });
       clearPendingSignatureForUnit(unit);
       clearViewportContinuity(unit.viewportContinuityToken);
       publishPendingQueueState();
-      return;
+      return false;
     }
 
     const previous = contextByUnitId.get(admission.unit.id);
@@ -414,6 +414,7 @@ export function createTimelineMutationDriver(
     requestPendingReplay(
       admission.status === "coalesced" ? "coalesced_unit" : "admitted_unit",
     );
+    return true;
   };
 
   const retryBlockedEdit = (unitId: string): boolean => {
@@ -472,6 +473,68 @@ export function createTimelineMutationDriver(
     setMutationError(null);
     publishPendingQueueState();
     requestPendingReplay("blocked_edit_discarded");
+    return true;
+  };
+
+  /**
+   * Takes one cell's rejected value out of the halted unit: its analyst
+   * corrected or discarded it at the cell. The unit's other fields, if any,
+   * go on under a new request identity.
+   */
+  const withdrawRejectedCellWrite = (
+    recordId: string,
+    fieldKey: string,
+  ): boolean => {
+    const pending = pendingSavesRefs.pendingQueueRef.current;
+    let replacementClientTxnId: string;
+    try {
+      replacementClientTxnId = mutationCommands.createConflictRecoveryId();
+    } catch {
+      return false;
+    }
+    const withdrawal = pending.model.withdrawRejectedChange(
+      { viewSchemaId: timelineViewSchemaId, recordId, fieldKey },
+      replacementClientTxnId,
+    );
+    if (!withdrawal.withdrawn) return false;
+    const { remaining, unit } = withdrawal;
+    const meta = contextByUnitId.get(unit.id);
+    if (remaining === null) {
+      contextByUnitId.delete(unit.id);
+      mutationRuntime.releaseMutationUnit(unit.id);
+      clearPendingSignatureForUnit(unit);
+      if (meta) clearViewportContinuity(meta.viewportContinuityToken);
+    } else {
+      const signatures = pendingSavesRefs.pendingSignaturesRef.current;
+      if (signatures.get(unit.rowKey) === unit.mutationSignature)
+        signatures.set(unit.rowKey, remaining.mutationSignature);
+      const nextRows = rowsRef.current.map((row) =>
+        row.key === unit.rowKey &&
+        row.pendingSignature === unit.mutationSignature
+          ? { ...row, pendingSignature: remaining.mutationSignature }
+          : row,
+      );
+      rowsRef.current = nextRows;
+      replaceRows(nextRows);
+      const binding = timelineScalarBindings.find(
+        (candidate) => candidate.fieldKey === fieldKey,
+      );
+      // The unit no longer authors the withdrawn field.
+      if (meta && binding)
+        contextByUnitId.set(unit.id, {
+          ...meta,
+          rowSnapshot: {
+            ...meta.rowSnapshot,
+            values: {
+              ...meta.rowSnapshot.values,
+              [binding.key]: meta.rowSnapshot.committedValues[binding.key],
+            },
+          },
+        });
+    }
+    if (!withdrawal.halted) setMutationError(null);
+    publishPendingQueueState();
+    requestPendingReplay("rejected_cell_write_withdrawn");
     return true;
   };
 
@@ -631,8 +694,8 @@ export function createTimelineMutationDriver(
     });
     const plan = planTimelineRejectedSettlement(settlement, failure);
     if (plan.kind === "request_authorization") {
+      // The unit stays queued through reauthentication: nothing has settled.
       publishPendingQueueState();
-      settleCompletionCallbacks(unit.id, { kind: "accepted" });
       denied();
       return;
     }
@@ -661,7 +724,7 @@ export function createTimelineMutationDriver(
     // resolving its Promise now would lose the eventual Retry outcome. Other
     // terminal halts must settle immediately so editing/navigation can recover.
     if (plan.kind !== "halt" || failure.kind !== "client_txn_conflict")
-      settleCompletionCallbacks(unit.id, gridOutcomeForFailure(failure));
+      settleCompletionCallbacks(unit.id, settlementForFailure(failure));
     publishPendingQueueState();
   };
 
@@ -718,12 +781,21 @@ export function createTimelineMutationDriver(
         });
       }
     }
+    const freshDraftDeparture = pendingSavesRefs.freshDraftDepartures.get(
+      unit.rowKey,
+    );
+    pendingSavesRefs.freshDraftDepartures.delete(unit.rowKey);
+
     try {
       ports.batchAuthoring(() => {
         settleEditorRevisions(unit.rowKey, meta.draftRevisions);
         applyAcceptedRowMutation(unit.rowKey, accepted, {
           continueOnFreshDraft:
             meta.continueOnFreshDraft && meta.rowSnapshot.recordId === null,
+          ...(freshDraftDeparture === undefined ||
+          meta.rowSnapshot.recordId !== null
+            ? {}
+            : { freshDraftDeparture }),
           detectAutoResolution: meta.detectAutoResolution,
           previousRow: meta.rowSnapshot,
           operationId: unit.clientTxnId,
@@ -1130,5 +1202,6 @@ export function createTimelineMutationDriver(
     discardBlockedEdit,
     enqueuePendingReplayUnit,
     retryBlockedEdit,
+    withdrawRejectedCellWrite,
   };
 }

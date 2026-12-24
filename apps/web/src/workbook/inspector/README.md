@@ -25,8 +25,8 @@ Source-specific composition belongs in [features](../features/README.md) and
 | [useWorkbookInspectorCoordinator.test.tsx](useWorkbookInspectorCoordinator.test.tsx) | Direct tests for retargeting, lifecycle invalidation, action completion, idempotent close, and focus restoration. |
 | [useWorkbookInspectorCoordinator.ts](useWorkbookInspectorCoordinator.ts) | Schema-bound inspector lifecycle coordinator for explicit open/close, stable row subjects, ordered feature invalidation, action completion, and focus restoration ports. |
 | [WorkbookInspectorContextualActions.tsx](WorkbookInspectorContextualActions.tsx) | Renders admitted contextual inspector actions from canonical feature declarations, and the Workflow section in its four groups. |
-| [WorkbookInspectorDetails.tsx](WorkbookInspectorDetails.tsx) | Explicit editor attachments, focus and commands supplied by source owners. |
-| [WorkbookInspectorSavedDetails.tsx](WorkbookInspectorSavedDetails.tsx) | Independent saved-value reading in declared order with optional presentation slots. |
+| [WorkbookInspectorDetails.tsx](WorkbookInspectorDetails.tsx) | The attached field editor in its value's place: its group, key rule, unsaved-change region, focus and commands supplied by source owners. |
+| [WorkbookInspectorSavedDetails.tsx](WorkbookInspectorSavedDetails.tsx) | Independent saved-value reading in declared order with optional presentation slots, and the one rule that lays a field out as a compact property row or a narrative. |
 | [WorkbookInspectorDeclaredPanelList.tsx](WorkbookInspectorDeclaredPanelList.tsx) | Renders declared inspector panels in their owner-defined order. |
 | [WorkbookInspectorReferencedByRegion.test.tsx](WorkbookInspectorReferencedByRegion.test.tsx) | Tests that Referenced by reads only when expanded, aborts on retarget, pages on request, marks itself stale without reading, and keeps focus on its disclosure row. |
 | [WorkbookInspectorReferencedByRegion.tsx](WorkbookInspectorReferencedByRegion.tsx) | The Referenced by disclosure at the end of Relationships: incoming and outgoing links, text states, Retry, Refresh, Show more and the scope sentence. |
@@ -79,7 +79,7 @@ Source-specific composition belongs in [features](../features/README.md) and
 | --- | --- |
 | [WorkbookInspectorDraftStore.ts](WorkbookInspectorDraftStore.ts) | Account/incident-scoped raw drafts, explicit attachment, dependency review and revision-fenced retirement. |
 | [useWorkbookInspectorEditDraft.ts](useWorkbookInspectorEditDraft.ts) | Canonical field/action binding and presentation detachment, independent from query object identity. |
-| [WorkbookInspectorEditControl.tsx](WorkbookInspectorEditControl.tsx) | Accessible ordinary value control with retained reference identity and explicit clear intent. |
+| [WorkbookInspectorEditControl.tsx](WorkbookInspectorEditControl.tsx) | Accessible ordinary value control with retained reference identity and explicit clear intent. A compact property row gets the field's one-line control. |
 | [WorkbookInspectorDraftFeedback.tsx](WorkbookInspectorDraftFeedback.tsx) | Local Resume/Discard and changed saved-value review. |
 | [prepareWorkbookInspectorChange.ts](prepareWorkbookInspectorChange.ts) | Patch capability and scalar/action serialization; creation remains separately admitted. |
 | [workbookInspectorOrdinaryAttention.ts](workbookInspectorOrdinaryAttention.ts) | Immutable draft/PATCH attention projection; preserves distinct newer authoring and captured operations. |
@@ -130,9 +130,34 @@ uncertain-operation and saved-refresh recovery retain their own status semantics
 ## Saved values and region delivery
 
 `WorkbookInspectorDetails.tsx` presents accepted fields in contract order and one
-explicit editor attachment. Update and Ctrl/Cmd+Enter submit. Blur retains the
-attached editor; field switching, closing and Escape detach without submitting. Draft and PATCH owners retain
-work and receipts independently. `useWorkbookInspectorNotice.ts` asks the retained
+explicit editor attachment. The editor takes the value's place in its row: the
+label stays, the field's read actions give way to the editor's commands, and the
+rows below move only when the control itself grows. Its boundary is an outline,
+which takes no room. `inspectorFieldLayout` in `WorkbookInspectorSavedDetails.tsx`
+decides the row's layout for the saved value and the editor alike. A compact
+property row holds the field's control in a one-line box, with the close
+command as an icon so the control keeps its width; a narrative row holds a
+multiline control that grows with its text. Source-preserving text gets a
+multiline control in both, so a line break in a compact value survives an edit. Update and Ctrl/Cmd+Enter submit
+everywhere. Enter submits in a compact row, where Shift+Enter inserts a line
+break; a narrative row keeps Enter for its text. Blur retains the attached
+editor; field switching, closing and Escape detach without submitting.
+
+A saved field's read actions sit in the row's last column. Copy and Edit are
+icon buttons named `Copy <field>` and `Edit <field>`, with the name as their
+tooltip, so the column is two dense targets wide and the value keeps the room.
+Every other field action keeps its label: `Manage` on a collection, and
+`Resume draft` or `Review draft` for retained work.
+
+The editor attaches without a title. Once the draft store holds a draft, the
+group is named `Unsaved change: <field>` and shows the accepted value, the
+explanation of explicit submission and `Discard draft`, until the draft is
+submitted or discarded. A first value equal to the accepted one makes no draft.
+An editor that cannot edit and holds no draft is not attached, so a read-only
+row shows its saved value. A saved value is drawn anew when its editor attaches
+or detaches, so `WorkbookInspectorSavedDetails.tsx` keeps which value each field
+was expanded for.
+Draft and PATCH owners retain work and receipts independently. `useWorkbookInspectorNotice.ts` asks the retained
 operation owner's notice ledger to admit one announcement for an attempt and
 transition. A remounted view does not own or reset that ledger.
 

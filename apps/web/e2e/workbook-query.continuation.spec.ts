@@ -11,6 +11,10 @@ import { createIncident } from "./support/incidents/fixtures";
 
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { observePageRequests } from "./support/runtime/observations";
+import {
+  browsingRowCount,
+  expectBrowsingStatus,
+} from "./support/workbook/browsingStatus";
 import { switchOrdinarySheet } from "./support/workbook/ordinaryCreate";
 import { observeQuery, seed } from "./support/workbook/queryBrowsing";
 import { activateCommittedGridCell } from "./support/workbook/rowMutations";
@@ -35,7 +39,7 @@ test("Workbook browsing retains off-window drafts and sheet anchors through four
   });
   await page.goto(`/?incident_id=${incident}&view_schema_id=${view}`);
   const controls = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   const original = reads.at(-1)?.response.data.rows[0];
   if (!original) throw new Error("Missing original source");
   const originalCell = page.getByTestId(
@@ -56,9 +60,7 @@ test("Workbook browsing retains off-window drafts and sheet anchors through four
       "aria-disabled",
       index === 2 ? "true" : "false",
     );
-    const loaded = Number(
-      (await controls.innerText()).match(/(\d+) records loaded/u)?.[1],
-    );
+    const loaded = await browsingRowCount(controls);
     expect(loaded).toBeLessThanOrEqual(300);
   }
   expect(writes).toBe(0);
@@ -69,7 +71,7 @@ test("Workbook browsing retains off-window drafts and sheet anchors through four
     controls.getByRole("button", { name: "Earlier rows" }),
   ).toHaveAttribute("aria-disabled", "false");
   await controls.getByRole("button", { name: "Earlier rows" }).click();
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   await expect(
     page
       .getByTestId(gridRowTestId(view, original.record_id))
@@ -86,14 +88,10 @@ test("Workbook browsing retains off-window drafts and sheet anchors through four
     await expect.poll(() => reads.length).toBe(previous + 1);
     await expect(controls).not.toContainText("Loading");
     await expect(more).toBeFocused();
-    const loaded = Number(
-      (await controls.innerText()).match(/(\d+) records loaded/u)?.[1],
-    );
+    const loaded = await browsingRowCount(controls);
     expect(loaded).toBeLessThanOrEqual(300);
   }
-  await expect(controls).toContainText(
-    "201 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(controls, { rows: 201, continuation: "end" });
   await expect(more).toHaveAttribute("aria-disabled", "true");
   const last = reads.at(-1)?.response.data.rows.at(-1);
   if (!last) throw new Error("Missing terminal record");
@@ -112,9 +110,7 @@ test("Workbook browsing retains off-window drafts and sheet anchors through four
   await switchOrdinarySheet(page, timelineViewSchemaId);
   const beforeReturn = reads.length;
   await switchOrdinarySheet(page, view);
-  await expect(controls).toContainText(
-    "1 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(controls, { rows: 1, continuation: "end" });
   expect(reads.length).toBe(beforeReturn + 1);
   expect(reads.at(-1)?.request.cursor_token).toBe(
     reads[beforeReturn - 1]?.request.cursor_token,
@@ -123,7 +119,7 @@ test("Workbook browsing retains off-window drafts and sheet anchors through four
   const earlier = controls.getByRole("button", { name: "Earlier rows" });
   await earlier.focus();
   await earlier.press("Enter");
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   await expect(earlier).toBeFocused();
   const refresh = controls.getByRole("button", {
     name: "Refresh",
@@ -131,7 +127,7 @@ test("Workbook browsing retains off-window drafts and sheet anchors through four
   });
   await refresh.focus();
   await refresh.press("Enter");
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   expect(reads.at(-1)?.request.cursor_token).toBeUndefined();
   await expect(refresh).toBeFocused();
 });

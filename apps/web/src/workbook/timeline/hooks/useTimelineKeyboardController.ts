@@ -1,6 +1,5 @@
 import type {
   GridCellAnchor,
-  GridEditCommitOutcome,
   GridNavigationIntent,
 } from "@cartulary/grid-adapter";
 import {
@@ -11,7 +10,6 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useLayoutEffect,
-  useRef,
 } from "react";
 import type { WorkbookContinuityAnchor } from "../../continuity/workbookContinuityPort";
 import {
@@ -20,14 +18,16 @@ import {
 } from "../../inspector/workbookInspectorErrorModel";
 import type { WorkbookRecordHistoryState } from "../../inspector/workbookRecordHistoryModel";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
-import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import type { TimelineInspectorElementRegistry } from "../focus/timelineInspectorElementRegistry";
-import type { TimelineScalarSaveOptions } from "../models/timelineControllerPorts";
+import type {
+  TimelineDiscardRejectedCollectionEdit,
+  TimelineQueueCollectionSave,
+  TimelineQueueScalarSave,
+} from "../models/timelineControllerPorts";
 import {
   type CollectionDraftKey,
   type CollectionFieldKey,
   hasCollectionDraft,
-  inputFocusKey,
   type RowValues,
   type TimelineScalarEditorSurface,
   timelineScalarBindings,
@@ -39,22 +39,8 @@ import {
 } from "../models/timelineKeyboardIntentModel";
 import type { WorkbookRow } from "../models/timelineRowModel";
 
-type QueueScalarSave = (
-  rowKey: string,
-  focusField: keyof RowValues,
-  options: TimelineScalarSaveOptions,
-  currentValue?: string,
-  onSettled?: (outcome: GridEditCommitOutcome) => void,
-) => void;
-
-type QueueCollectionSave = (
-  rowKey: string,
-  fieldKey: CollectionFieldKey,
-  draftKey: CollectionDraftKey,
-  currentValue?: string,
-  surface?: TimelineScalarEditorSurface,
-  onSettled?: (outcome: GridEditCommitOutcome) => void,
-) => void;
+type QueueScalarSave = TimelineQueueScalarSave;
+type QueueCollectionSave = TimelineQueueCollectionSave;
 
 function executeScalarEditorIntent({
   anchor,
@@ -150,7 +136,8 @@ function executeScalarSaveIntent({
       surface,
     });
   }
-  queueSave(
+  // Departure is gated on local admission, never on the server's answer.
+  const admission = queueSave(
     rowKey,
     focusField,
     {
@@ -159,20 +146,16 @@ function executeScalarSaveIntent({
       surface,
     },
     value,
-    (outcome) => {
-      if (
-        outcome.kind === "accepted" &&
-        intent.navigateAfterSave !== null &&
-        anchor !== null
-      ) {
-        navigate(anchor, intent.navigateAfterSave);
-      }
-    },
   );
+  if (
+    admission.kind === "admitted" &&
+    intent.navigateAfterSave !== null &&
+    anchor !== null
+  )
+    navigate(anchor, intent.navigateAfterSave);
 }
 
 export function useTimelineKeyboardController({
-  editorDraftRegistry,
   prepareTimelineCollectionNavigation,
   navigateTimelineDraftFocus,
   clearRowHistory,
@@ -181,6 +164,7 @@ export function useTimelineKeyboardController({
   onSpaceEvidence,
   handleTimelineGridContextKeyDown,
   navigateTimelineFocusAnchor,
+  discardRejectedCollectionEdit,
   queueCollectionSave,
   queueScalarSave,
   recordTiming,
@@ -194,7 +178,6 @@ export function useTimelineKeyboardController({
   timelineRowForEventTarget,
   workbookFocusAnchorRef,
 }: {
-  readonly editorDraftRegistry: TimelineEditorDraftRegistry;
   readonly prepareTimelineCollectionNavigation: (
     rowKey: string,
     fieldKey: string,
@@ -222,6 +205,7 @@ export function useTimelineKeyboardController({
     anchor: GridCellAnchor,
     intent: GridNavigationIntent,
   ) => void;
+  readonly discardRejectedCollectionEdit: TimelineDiscardRejectedCollectionEdit;
   readonly queueCollectionSave: QueueCollectionSave;
   readonly queueScalarSave: QueueScalarSave;
   readonly recordTiming: (
@@ -245,10 +229,8 @@ export function useTimelineKeyboardController({
     readonly current: WorkbookContinuityAnchor | null;
   };
 }) {
-  const interactionSequence = useRef(0);
   useLayoutEffect(() => {
     const advance = () => {
-      interactionSequence.current += 1;
       elementRegistry.cancelPendingFocus();
     };
     document.addEventListener("keydown", advance, true);
@@ -286,6 +268,7 @@ export function useTimelineKeyboardController({
       rowKey: string,
       focusField: keyof RowValues,
       surface: TimelineScalarEditorSurface,
+      value: string,
     ) => {
       if (event.defaultPrevented) return;
       if (
@@ -310,21 +293,29 @@ export function useTimelineKeyboardController({
           key: departure,
           shiftKey: event.shiftKey,
         };
-        const original = event.currentTarget;
-        const sequence = interactionSequence.current;
-        queueScalarSave(
+        // Enter from the creation row has no row below it yet: its
+        // destination is the creation row's own field, which the accepted
+        // create hands to the next new row. Every other departure has its
+        // destination now.
+        const departsToNextCreationRow =
+          departure === "Enter" &&
+          !event.shiftKey &&
+          currentTimelineAnchorFor(rowKey, fieldKey) === null;
+        // Departure is gated on local admission; a refused commit keeps the
+        // input, its draft and its focus (Core 03 REQ-03-300).
+        const admission = queueScalarSave(
           rowKey,
           focusField,
-          { continueOnFreshDraft: false, preserveInputFocus: false, surface },
-          original.value,
-          (outcome) => {
-            if (sequence !== interactionSequence.current) return;
-            if (outcome.kind === "accepted")
-              navigateTimelineDraftFocus(rowKey, fieldKey, navigation);
-            else if (original.isConnected)
-              original.focus({ preventScroll: true });
+          {
+            continueOnFreshDraft: false,
+            departsToNextCreationRow,
+            preserveInputFocus: false,
+            surface,
           },
+          value,
         );
+        if (admission.kind === "admitted" && !departsToNextCreationRow)
+          navigateTimelineDraftFocus(rowKey, fieldKey, navigation);
         return;
       }
       const anchor = currentTimelineAnchorFor(rowKey, fieldKey);
@@ -344,32 +335,14 @@ export function useTimelineKeyboardController({
       if (intent.preventDefault) event.preventDefault();
       if (intent.stopPropagation) event.stopPropagation();
       const original = event.currentTarget;
-      const sequence = interactionSequence.current;
-      const revision = editorDraftRegistry.revisionForFocusKey(
-        inputFocusKey(rowKey, focusField, surface),
-      );
       executeScalarEditorIntent({
         anchor,
         closeInspector: closeInspectorFromEditor,
         focusField,
         intent,
         navigate: (target, navigation) => {
-          const currentRevision = editorDraftRegistry.revisionForFocusKey(
-            inputFocusKey(
-              editorDraftRegistry.resolveRowKey(rowKey),
-              focusField,
-              surface,
-            ),
-          );
-          if (
-            sequence !== interactionSequence.current ||
-            (currentRevision !== 0 && currentRevision !== revision) ||
-            !original.isConnected ||
-            original.readOnly ||
-            document.activeElement !== original
-          )
-            return;
-          navigateTimelineFocusAnchor(target, navigation);
+          if (!original.readOnly)
+            navigateTimelineFocusAnchor(target, navigation);
         },
         priorGridAnchor,
         queueSave: queueScalarSave,
@@ -377,12 +350,11 @@ export function useTimelineKeyboardController({
         restoreFocus: restoreTimelineFocusAnchor,
         rowKey,
         surface,
-        value: event.currentTarget.value,
+        value,
       });
     },
     [
       closeInspectorFromEditor,
-      editorDraftRegistry,
       currentTimelineAnchorFor,
       navigateTimelineFocusAnchor,
       navigateTimelineDraftFocus,
@@ -416,6 +388,8 @@ export function useTimelineKeyboardController({
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
+        // The input's text is already cleared: a rejected action goes too.
+        if (surface === "grid") discardRejectedCollectionEdit(rowKey, fieldKey);
         const anchor = currentTimelineAnchorFor(rowKey, fieldKey);
         if (surface === "grid" && anchor)
           restoreTimelineFocusAnchor(anchor, { presentation: "cell" });
@@ -431,9 +405,6 @@ export function useTimelineKeyboardController({
       event.preventDefault();
       event.stopPropagation();
       const original = event.currentTarget;
-      const sequence = interactionSequence.current;
-      const authoringKey = inputFocusKey(rowKey, draftKey, surface);
-      const revision = editorDraftRegistry.revisionForFocusKey(authoringKey);
       const destination =
         surface === "inspector" && event.key === "Tab"
           ? adjacentTabStop(original, event.shiftKey)
@@ -444,63 +415,50 @@ export function useTimelineKeyboardController({
         hasCollectionDraft(fieldKey, original.value)
           ? currentTimelineAnchorFor(rowKey, "timeline.activity_synopsis_text")
           : null;
+      // As for a scalar, Enter from the creation row has no row below it
+      // yet: the accepted create hands this field to the next new row.
+      const departsToNextCreationRow =
+        surface === "grid" &&
+        event.key === "Enter" &&
+        !event.shiftKey &&
+        currentTimelineAnchorFor(rowKey, fieldKey) === null;
       const navigate =
-        surface === "grid"
+        surface === "grid" && !departsToNextCreationRow
           ? prepareTimelineCollectionNavigation(rowKey, fieldKey, {
               key: event.key,
               shiftKey: event.shiftKey,
             })
           : null;
-      queueCollectionSave(
+      // Departure is gated on local admission; a refused commit keeps the
+      // input, its draft and its focus (Core 03 REQ-03-300).
+      const admission = queueCollectionSave(
         rowKey,
         fieldKey,
         draftKey,
         original.value,
         surface,
-        (outcome) => {
-          const currentRevision = editorDraftRegistry.revisionForFocusKey(
-            inputFocusKey(
-              editorDraftRegistry.resolveRowKey(rowKey),
-              draftKey,
-              surface,
-            ),
-          );
-          if (currentRevision !== 0 && currentRevision !== revision) return;
-          const eligible = original.isConnected
-            ? original
-            : editorDraftRegistry.inputElementForFocusKey(
-                inputFocusKey(rowKey, draftKey, surface),
-              );
-          const acceptedPromotion =
-            outcome.kind === "accepted" &&
-            editorDraftRegistry.resolveRowKey(rowKey) !== rowKey;
-          if (
-            sequence !== interactionSequence.current ||
-            (!eligible && !acceptedPromotion) ||
-            eligible?.readOnly ||
-            eligible?.disabled
-          )
-            return;
-          if (outcome.kind === "accepted") {
-            navigate?.();
-            if (inspectorEnterAnchor)
-              restoreTimelineFocusAnchor(inspectorEnterAnchor, {
-                presentation: "cell",
-              });
-            if (
-              destination?.isConnected &&
-              !destination.hasAttribute("disabled") &&
-              !destination.closest('[hidden], [inert], [aria-hidden="true"]')
-            )
-              destination.focus({ preventScroll: true });
-          } else eligible?.focus({ preventScroll: true });
-        },
+        { callerDeparts: true, departsToNextCreationRow },
       );
+      if (admission.kind !== "admitted") {
+        original.focus({ preventScroll: true });
+        return;
+      }
+      navigate?.();
+      if (inspectorEnterAnchor)
+        restoreTimelineFocusAnchor(inspectorEnterAnchor, {
+          presentation: "cell",
+        });
+      if (
+        destination?.isConnected &&
+        !destination.hasAttribute("disabled") &&
+        !destination.closest('[hidden], [inert], [aria-hidden="true"]')
+      )
+        destination.focus({ preventScroll: true });
     },
     [
       currentTimelineAnchorFor,
-      editorDraftRegistry,
       prepareTimelineCollectionNavigation,
+      discardRejectedCollectionEdit,
       queueCollectionSave,
       restoreTimelineFocusAnchor,
     ],

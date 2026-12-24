@@ -10,6 +10,7 @@ import {
   reportBuilderTestId,
   type StableTestId,
 } from "@cartulary/ui-contracts";
+import { Tab } from "../../shared/controls/controls";
 
 import { MenuButton, type MenuItem } from "../MenuButton";
 import {
@@ -72,10 +73,9 @@ export function ImageTools({
   return (
     <fieldset aria-label="Marks and covers" className="rb-ribbon-group">
       {tools.map((each) => (
-        <button
+        <Tab
           aria-disabled={available ? undefined : true}
           aria-pressed={tool === each}
-          className="rb-button rb-button--quiet"
           data-testid={toolTestIds[each]}
           key={each}
           onClick={(event) => {
@@ -89,10 +89,9 @@ export function ImageTools({
             event.stopPropagation();
             onTool(null);
           }}
-          type="button"
         >
           {toolNames[each]}
-        </button>
+        </Tab>
       ))}
       <MenuButton
         enabled={mark !== undefined}

@@ -75,11 +75,9 @@ export function ChangedMenu({
   return (
     <MenuButton
       {...(marker ? { ariaLabel: changedName } : {})}
-      className={
-        marker
-          ? "rb-changed-marker"
-          : "rb-button rb-button--quiet rb-menu-button rb-changed-button"
-      }
+      {...(marker
+        ? { markerClassName: "rb-changed-marker" }
+        : { className: "rb-changed-button" })}
       items={changeItems(changes, onChoose)}
       label={marker ? "!" : changedName}
       menuLabel={changedName}

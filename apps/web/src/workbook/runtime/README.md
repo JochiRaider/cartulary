@@ -74,9 +74,10 @@ queued microtasks and mounted surface registrations.
 | [WorkbookClientTransactionLedger.ts](WorkbookClientTransactionLedger.ts) | Bounded client-transaction identity retention and pending-queue settlement lookup. |
 | [workbookConflictModel.ts](workbookConflictModel.ts) | Same-field conflict parsing and common envelope types. |
 | [WorkbookConflictStore.ts](WorkbookConflictStore.ts) | Conflict registration, compatible draft preservation, refresh commands, and panel state. |
-| [WorkbookExplicitPatchOwner.ts](WorkbookExplicitPatchOwner.ts) | Neutral retained record PATCH admission, immutable capture, exact replay and read-only reconciliation; source owners contribute review and effects. |
+| [WorkbookExplicitPatchOwner.ts](WorkbookExplicitPatchOwner.ts) | Neutral retained record PATCH admission, immutable capture, exact replay and read-only reconciliation; source owners contribute review and effects. Reports the cells an unsettled patch will write (`pendingCells`). |
 | [WorkbookIncidentAuthority.ts](WorkbookIncidentAuthority.ts) | The incident's authorization observation: one authoritative read in flight, incident-wide suspension while uncertain, bounded retry and spacing of successive uncertainty reads, the explicit `Retry` after a failed check, freshness checks (`observeCurrent`) that join the shared read without suspending, recovery answers (`recover`) for feature controllers, and loss events; it outlives presentation. Reports carry the revision their work was dispatched under, and a report from an older revision is obsolete. |
 | [workbookLifecycleModel.ts](workbookLifecycleModel.ts) | Shared load, refresh, save, conflict, and recovery lifecycle reducer. |
+| [workbookCellWriteProjection.ts](workbookCellWriteProjection.ts) | Unsaved work by committed cell: `pending`, `rejected` with its message, or `conflicted`. It reads the pending queue's cell facts, the unresolved same-field conflicts, and the cells of unsettled batches and explicit patches. A queued editor write shows the value it submitted; a batch or explicit patch marks its cells pending over the saved value. One projection serves every surface and every write owner. |
 | [WorkbookManagedPatchDriver.ts](WorkbookManagedPatchDriver.ts) | Managed-patch admission, transport dispatch, settlement, local projection, conflict registration, and refresh. |
 | [WorkbookMutationDriverRegistry.ts](WorkbookMutationDriverRegistry.ts) | Closed managed-patch/Timeline-row owner envelopes, exact driver registration, duplicate rejection, and absence-safe dispatch. |
 | [createWorkbookMutationRuntime.ts](createWorkbookMutationRuntime.ts) | Fixed construction entry with injectable clock, scheduler and transport. |
@@ -109,8 +110,8 @@ queued microtasks and mounted surface registrations.
 
 | File | Responsibility |
 | --- | --- |
-| [workbookBatchOperation.ts](workbookBatchOperation.ts) | Gesture admission, prepared plan, immutable attempt, complete receipt and presentation-independent lifecycle contracts. |
-| [WorkbookBatchOperationOwner.ts](WorkbookBatchOperationOwner.ts) | Incident/account retention, delivery deduplication, record/type reservations, prerequisite autosaves, explicit exact retry and reads-only acknowledged recovery. |
+| [workbookBatchOperation.ts](workbookBatchOperation.ts) | Gesture admission, prepared plan, immutable attempt, complete receipt and presentation-independent lifecycle contracts; names the fields a plan writes (`workbookBatchFieldKeys`). |
+| [WorkbookBatchOperationOwner.ts](WorkbookBatchOperationOwner.ts) | Incident/account retention, delivery deduplication, record/type reservations, prerequisite autosaves, explicit exact retry and reads-only acknowledged recovery. Reports the cells an unsettled batch will write (`pendingCells`). |
 | [WorkbookBatchOperationOwner.node.test.ts](WorkbookBatchOperationOwner.node.test.ts) | Exact capture/replay, overlap, conflicts-only acceptance, read debt, role/closure/session changes and obsolete callbacks. |
 | [WorkbookSurfaceRegistry.node.test.ts](WorkbookSurfaceRegistry.node.test.ts) | Registration, authorization and debt generation fencing plus failed-read/remount recovery. |
 

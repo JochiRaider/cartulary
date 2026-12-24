@@ -6,11 +6,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   workbookFormFieldsStyle as observationStack,
   workbookFormPreservedTextStyle as observationText,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { IndicatorObservation } from "../../mutations/workbookMutationCommandPorts";
 import { IndicatorCanonicalAuthoring } from "./IndicatorCanonicalAuthoring";
 import { IndicatorCreateContext } from "./IndicatorCreateContext";
@@ -135,7 +135,8 @@ function CanonicalWorkflow({
           {latest.resolution_status === "dismissed" ? (
             <p>Restore the observation explicitly before resolving it.</p>
           ) : !linked ? (
-            <WorkbookInspectorActionButton
+            <Button
+              tone="secondary"
               disabled={
                 disabled ||
                 !observations.canSubmit() ||
@@ -159,7 +160,7 @@ function CanonicalWorkflow({
               {elsewhere
                 ? "Reassign observation to this Indicator"
                 : "Resolve observation to this Indicator"}
-            </WorkbookInspectorActionButton>
+            </Button>
           ) : null}
           {!linked && !linkPending && !linkUnknown ? (
             <p style={observationText}>
@@ -170,13 +171,14 @@ function CanonicalWorkflow({
         </>
       ) : (
         <>
-          <WorkbookInspectorActionButton
+          <Button
+            tone="secondary"
             disabled={disabled || pending || !owner.canSubmit()}
             aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
           >
             {open ? "Close canonical proposal" : "Create canonical Indicator…"}
-          </WorkbookInspectorActionButton>
+          </Button>
           {open ? (
             <IndicatorCanonicalAuthoring
               observation={observation}

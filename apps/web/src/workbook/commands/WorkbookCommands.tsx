@@ -10,10 +10,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  workbookFormInputStyle,
-  workbookQuietCommandStyle,
-} from "../components/workbookFormStyles";
+import { Button } from "../../shared/controls/controls";
+import { workbookFormInputStyle } from "../components/workbookFormStyles";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import {
   searchWorkbookCommands,
@@ -235,10 +233,9 @@ export function WorkbookCommandsControl() {
       style={{ position: "relative" }}
       data-grid-editor-external-action="true"
     >
-      <button
-        style={workbookQuietCommandStyle}
+      <Button
+        tone="quiet"
         ref={trigger}
-        type="button"
         disabled={!context.readable}
         aria-expanded={open}
         onPointerDown={capture}
@@ -258,7 +255,7 @@ export function WorkbookCommandsControl() {
         }}
       >
         Commands
-      </button>
+      </Button>
       {open ? (
         <section
           ref={panel}
@@ -322,9 +319,8 @@ export function WorkbookCommandsControl() {
               .slice(currentPage * size, (currentPage + 1) * size)
               .map((command) => (
                 <li key={command.id}>
-                  <button
-                    style={workbookQuietCommandStyle}
-                    type="button"
+                  <Button
+                    tone="quiet"
                     aria-disabled={!!availability(command)}
                     onClick={() => {
                       const target = targetFor(command);
@@ -342,7 +338,7 @@ export function WorkbookCommandsControl() {
                     }}
                   >
                     {command.family} · {command.label}
-                  </button>
+                  </Button>
                   {availability(command) ? (
                     <small style={{ display: "block" }}>
                       {availability(command)}
@@ -354,32 +350,32 @@ export function WorkbookCommandsControl() {
           <p role="status">
             {message ??
               (commands.length
-                ? `${commands.length} commands. Page ${currentPage + 1} of ${pages}.`
+                ? `${commands.length === 1 ? "1 command" : `${commands.length} commands`}.${pages > 1 ? ` Page ${currentPage + 1} of ${pages}.` : ""}`
                 : "No matching commands.")}
           </p>
-          <button
-            style={workbookQuietCommandStyle}
-            type="button"
-            disabled={currentPage === 0}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            Previous commands
-          </button>
-          <button
-            style={workbookQuietCommandStyle}
-            type="button"
-            disabled={currentPage + 1 >= pages}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            Next commands
-          </button>
-          <button
-            style={workbookQuietCommandStyle}
-            type="button"
-            onClick={cancel}
-          >
+          {/* Paging and its position show only when results exceed one page
+              (Design §8.3A). */}
+          {pages > 1 ? (
+            <>
+              <Button
+                tone="quiet"
+                disabled={currentPage === 0}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                Previous commands
+              </Button>
+              <Button
+                tone="quiet"
+                disabled={currentPage + 1 >= pages}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                Next commands
+              </Button>
+            </>
+          ) : null}
+          <Button tone="quiet" onClick={cancel}>
             Cancel
-          </button>
+          </Button>
         </section>
       ) : null}
     </div>

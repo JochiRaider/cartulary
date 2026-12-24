@@ -6,9 +6,9 @@ import {
   evidencePreviewButtonTestId,
 } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
-  workbookFormButtonStyle,
-  workbookGridActionButtonStyle,
+  workbookGridActionLayoutStyle,
   workbookTypography,
 } from "../../components/workbookFormStyles";
 import type {
@@ -58,16 +58,16 @@ export function EvidenceAccessActions({
         onIssue={onIssue}
       />
       {compact ? (
-        <button
+        <Button
+          tone="quiet"
           id={messageId}
           data-testid={messageId}
-          type="button"
           style={stateButtonStyle}
           aria-label={`${title}: ${access.message} Inspect evidence details.`}
           onClick={onInspect}
         >
           {access.label}
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -100,17 +100,15 @@ export function EvidenceHandleButtons({
     invoker: HTMLButtonElement,
   ) => void;
 }) {
-  const controlStyle =
-    context === "row" ? workbookGridActionButtonStyle : evidenceButtonStyle;
   return (
     <div style={context === "row" ? rowStyle : buttonRowStyle}>
       {(["preview", "download"] as const).map((kind) => {
         const allowed = kind === "preview" ? canPreview : canDownload;
         const label = `${retryKind === kind ? "Retry " : ""}${kind === "preview" ? "Preview" : "Download"}`;
         return (
-          <button
+          <Button
+            tone="secondary"
             key={kind}
-            type="button"
             data-testid={
               kind === "preview"
                 ? evidencePreviewButtonTestId(recordId, context)
@@ -121,31 +119,24 @@ export function EvidenceHandleButtons({
             aria-busy={busyKind === kind ? true : undefined}
             aria-describedby={descriptionId}
             aria-label={labelSuffix ? `${label} ${labelSuffix}` : undefined}
-            style={{
-              ...controlStyle,
-              ...(!allowed ? unavailableControlStyle : {}),
-            }}
+            style={
+              context === "row" ? workbookGridActionLayoutStyle : undefined
+            }
             onClick={(event) => {
               if (canRead && allowed) onIssue(kind, event.currentTarget);
             }}
           >
             {label}
-          </button>
+          </Button>
         );
       })}
     </div>
   );
 }
 
-export const evidenceButtonStyle = {
-  ...workbookFormButtonStyle,
-  cursor: "pointer",
-} satisfies CSSProperties;
+// Layout only: the state reads as a link in the row's line of text.
 const stateButtonStyle = {
-  ...workbookGridActionButtonStyle,
-  background: "transparent",
-  borderColor: "transparent",
-  color: "var(--ct-colors-ink-muted)",
+  ...workbookGridActionLayoutStyle,
   textDecoration: "underline",
 } satisfies CSSProperties;
 const rowStyle = {
@@ -174,8 +165,4 @@ export const evidenceMessageStyle = {
   margin: 0,
   color: "var(--ct-colors-ink-muted)",
   overflowWrap: "anywhere",
-} satisfies CSSProperties;
-const unavailableControlStyle = {
-  color: "var(--ct-colors-ink-muted)",
-  cursor: "default",
 } satisfies CSSProperties;

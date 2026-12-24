@@ -17,7 +17,6 @@ it("navigation details retain keyboard access and stable status controls across 
   session.setReadable(true);
   const value: WorkbookWorkbench = {
     session,
-    navigationReady: false,
     inspectValue: null,
     requestInspectValue: () => false,
     acknowledgeInspectValue: vi.fn(),

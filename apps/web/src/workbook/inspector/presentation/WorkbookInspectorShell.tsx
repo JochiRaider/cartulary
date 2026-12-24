@@ -7,7 +7,6 @@ import type {
   InspectorConfig,
   InspectorPanel,
 } from "@cartulary/view-contracts";
-import { X } from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -15,6 +14,8 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { Button, MenuItem, Tab } from "../../../shared/controls/controls";
+import { Icon } from "../../../shared/controls/icons";
 import { workbookTypography } from "../../components/workbookFormStyles";
 import { workbookSurfaceInspectorPanelStyle } from "../../layout/WorkbookSurfaceLayout";
 import { useWorkbookInspectorCapacity } from "../../layout/workbookInspectorCapacity";
@@ -28,7 +29,6 @@ import {
 } from "../../layout/workbookInspectorReadingPosition";
 import { useWorkbookWorkbench } from "../../navigation/WorkbookWorkbenchContext";
 import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
-import { WorkbookInspectorActionButton } from "./WorkbookInspectorActions";
 import {
   WorkbookInspectorCommandSubject,
   WorkbookInspectorSectionReveal,
@@ -251,17 +251,13 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
           outline: var(--ct-component-focus-ring-border);
           outline-offset: var(--ct-component-focus-ring-offset);
         }
-        [data-inspector-state] :is(button:not([data-inspector-action-tone="quiet"]),input,select,textarea):disabled {
+        [data-inspector-state] :is(input,select,textarea):disabled {
           color: var(--ct-colors-ink-subtle) !important;
           background: var(--ct-colors-surface-3) !important;
           cursor: not-allowed;
         }
-        [data-inspector-state] button:hover:not(:disabled):not([aria-busy="true"]) {
-          border-color: var(--ct-colors-ink-muted);
-        }
-        [data-inspector-state] button[aria-current="location"] {
-          --ct-command-background: var(--ct-colors-surface-3);
-          text-decoration: underline;
+        [data-inspector-state] [data-ct-control="button"] {
+          white-space: normal;
         }
       `}</style>
         <header style={headerStyle}>
@@ -272,10 +268,10 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
               </h2>
             </div>
             {presented && workbench ? (
-              <button
-                type="button"
+              <Button
+                tone="quiet"
                 aria-label="Pin record to Work"
-                style={closeButtonStyle}
+                style={headerCommandLayoutStyle}
                 onClick={() =>
                   workbench.pinRecord(
                     presented.viewSchemaId,
@@ -285,22 +281,22 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                 }
               >
                 Pin
-              </button>
+              </Button>
             ) : null}
-            <button
+            <Button
+              tone="quiet"
               aria-label="Close inspector"
               data-inspector-overlay-entry=""
               ref={closeRef}
               data-testid={workbookInspectorCloseButtonTestId(
                 config.viewSchemaId,
               )}
-              style={closeButtonStyle}
-              type="button"
+              style={headerCommandLayoutStyle}
               onClick={onClose}
             >
-              <X aria-hidden="true" size={16} />
+              <Icon id="inspector_close" />
               <span>Close</span>
-            </button>
+            </Button>
           </div>
           {subject === null ? (
             mode === "empty" ? (
@@ -362,8 +358,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                   style={directNavigationStyle}
                 >
                   {sections.map((section) => (
-                    <button
-                      type="button"
+                    <Tab
                       key={section.panel.panelId}
                       style={navigationButtonStyle}
                       data-inspector-navigation-panel={section.panel.panelId}
@@ -375,12 +370,12 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                       onClick={() => chooseDeliberately(section)}
                     >
                       {section.panel.label}
-                    </button>
+                    </Tab>
                   ))}
                 </nav>
               ) : (
                 <>
-                  <WorkbookInspectorActionButton
+                  <Button
                     tone="quiet"
                     ref={triggerRef}
                     aria-controls={navigationId}
@@ -388,7 +383,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                     onClick={toggleMenu}
                   >
                     Sections: {active.panel.label}
-                  </WorkbookInspectorActionButton>
+                  </Button>
                   {menuOpen ? (
                     <nav
                       id={navigationId}
@@ -396,7 +391,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                       style={navigationMenuStyle}
                     >
                       {sections.map((section) => (
-                        <WorkbookInspectorActionButton
+                        <MenuItem
                           key={section.panel.panelId}
                           aria-current={
                             section.panel.panelId === active.panel.panelId
@@ -406,7 +401,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                           onClick={() => chooseDeliberately(section)}
                         >
                           {section.panel.label}
-                        </WorkbookInspectorActionButton>
+                        </MenuItem>
                       ))}
                     </nav>
                   ) : null}
@@ -415,14 +410,9 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
             </fieldset>
           ) : null}
           {attention.length ? (
-            <button
-              type="button"
-              style={{
-                ...attentionButtonStyle,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
+            <Button
+              tone="quiet"
+              style={attentionSummaryLayoutStyle}
               onClick={() => {
                 const single =
                   attention.length === 1 ? attention[0] : undefined;
@@ -441,7 +431,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
               {attention.length === 1
                 ? `View: ${attention[0]?.entry.label}`
                 : `Unfinished work (${attention.length})`}
-            </button>
+            </Button>
           ) : null}
         </header>
         <WorkbookInspectorReadingPositionContext value={reading}>
@@ -482,8 +472,8 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                     key={entry.workId}
                     data-inspector-attention={entry.category}
                   >
-                    <button
-                      type="button"
+                    <Button
+                      tone="quiet"
                       style={attentionButtonStyle}
                       onClick={() => {
                         if (admitsAttention(entry))
@@ -491,16 +481,17 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                       }}
                     >
                       {entry.label}
-                    </button>
+                    </Button>
                     {entry.actions?.map((action) => (
-                      <WorkbookInspectorActionButton
+                      <Button
+                        tone="secondary"
                         key={action.label}
                         onClick={() => {
                           if (admitsAttention(entry)) action.invoke();
                         }}
                       >
                         {action.label}
-                      </WorkbookInspectorActionButton>
+                      </Button>
                     ))}
                   </div>
                 ))}
@@ -639,15 +630,10 @@ const titleStyle = {
   margin: 0,
   overflowWrap: "anywhere" as const,
 } satisfies CSSProperties;
-const closeButtonStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "var(--ct-spacing-xs)",
+// Layout only.
+// Pin and Close keep the dock's 32-pixel control height.
+const headerCommandLayoutStyle = {
   flexShrink: 0,
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-sm)",
-  background: "transparent",
-  color: "inherit",
   minInlineSize: "var(--ct-density-default-rowHeight)",
   minBlockSize: "var(--ct-density-default-rowHeight)",
 } satisfies CSSProperties;
@@ -657,20 +643,12 @@ const directNavigationStyle = {
   whiteSpace: "nowrap",
   padding: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
+// Layout only: the control layer paints a section and marks the current one.
 const navigationButtonStyle = {
   ...workbookTypography("button"),
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
   padding: "var(--ct-spacing-xs)",
   minBlockSize: cartularyDesignPresentation.inspector.fieldActionMinSizePx,
-  boxSizing: "border-box",
   flexShrink: 0,
-  color: "var(--ct-colors-ink)",
-  background: "var(--ct-command-background, transparent)",
-  border: "1px solid transparent",
-  borderRadius: "var(--ct-rounded-sm)",
-  cursor: "pointer",
 } satisfies CSSProperties;
 const measurementStyle = {
   ...directNavigationStyle,
@@ -679,15 +657,21 @@ const measurementStyle = {
   inlineSize: "max-content",
   pointerEvents: "none",
 } satisfies CSSProperties;
+// Layout only: unfinished work reads as a line of metadata.
 const attentionButtonStyle = {
   ...workbookTypography("metadata"),
   minBlockSize: cartularyDesignPresentation.inspector.fieldActionMinSizePx,
-  color: "var(--ct-colors-ink)",
-  background: "transparent",
-  border: 0,
   padding: 0,
+  justifyContent: "flex-start",
   textAlign: "start",
-  cursor: "pointer",
+} satisfies CSSProperties;
+// An ellipsis needs a block box, not the button's flex box.
+const attentionSummaryLayoutStyle = {
+  ...attentionButtonStyle,
+  display: "block",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
 } satisfies CSSProperties;
 const recordContextStyle = {
   display: "grid",
@@ -728,7 +712,7 @@ const navigationMenuStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
   padding: "var(--ct-spacing-sm)",
-  background: "var(--ct-colors-surface-2)",
+  background: "var(--ct-colors-surface-1)",
   border: "var(--ct-border-hairline)",
   boxShadow: "var(--ct-elevation-popover)",
 } satisfies CSSProperties;

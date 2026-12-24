@@ -52,6 +52,13 @@ export function useTimelineInspectorStateComposition({
   const inspectorContinuityTokenRef = useRef<WorkbookContinuityToken | null>(
     null,
   );
+  // Whether that token holds an active cell. One that does is the whole
+  // return path: its restore can give way to the analyst, so nothing follows.
+  const returnsToActiveCellRef = useRef(false);
+  // An invoker that is gone once the Inspector is open, such as a row-menu
+  // item, leaves its own way back for a close with no active cell (design
+  // §8.5).
+  const invokerReturnFocusRef = useRef<(() => void) | null>(null);
   const selection = useTimelineInspectorSelection({
     ...(committedRecords ? { committedRecords } : {}),
     readScope,
@@ -72,11 +79,17 @@ export function useTimelineInspectorStateComposition({
     rowHistory: history.snapshot.rowHistory,
     selectedRow,
   });
-  const restoreFocus = () => {
+  const restoreFocus = async () => {
     const token = inspectorContinuityTokenRef.current;
+    const toActiveCell = token !== null && returnsToActiveCellRef.current;
+    const invokerReturnFocus = invokerReturnFocusRef.current;
     inspectorContinuityTokenRef.current = null;
+    invokerReturnFocusRef.current = null;
     if (elementRegistry.restoreCollectionReturnFocus()) return true;
-    return token !== null && continuity.restore(token);
+    if (token !== null && (await continuity.restore(token))) return true;
+    if (toActiveCell || invokerReturnFocus === null) return false;
+    invokerReturnFocus();
+    return true;
   };
   const coordinator = useWorkbookInspectorCoordinator({
     actionPorts: {
@@ -105,11 +118,13 @@ export function useTimelineInspectorStateComposition({
       if (!nextOpen) elementRegistry.cancelPendingFocus();
       if (nextOpen && !isOpen) {
         performance.mark("cartulary.workbook.timeline_inspector_open_accepted");
+        returnsToActiveCellRef.current = continuity.snapshot().anchor !== null;
         inspectorContinuityTokenRef.current = continuity.capture();
+        invokerReturnFocusRef.current = null;
       } else if (!nextOpen && isOpen) {
-        inspectorContinuityTokenRef.current = continuity.capture(
-          workbookFocusAnchorRef.current,
-        );
+        const anchor = workbookFocusAnchorRef.current;
+        returnsToActiveCellRef.current = anchor !== null;
+        inspectorContinuityTokenRef.current = continuity.capture(anchor);
       }
       setCoordinatorOpen(next);
     },
@@ -121,10 +136,14 @@ export function useTimelineInspectorStateComposition({
       workbookFocusAnchorRef,
     ],
   );
+  const rememberInvokerReturnFocus = useCallback((returnFocus: () => void) => {
+    invokerReturnFocusRef.current = returnFocus;
+  }, []);
   return {
     commands: {
       history: history.commands,
       publishFeedback: selection.commands.setInspectorMessage,
+      rememberInvokerReturnFocus,
       selectRow: selection.commands.setSelectedRowId,
       setOpen,
     },

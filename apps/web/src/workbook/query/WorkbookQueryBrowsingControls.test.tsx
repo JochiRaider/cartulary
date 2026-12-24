@@ -31,7 +31,10 @@ import {
   useWorkbookQueryBrowser,
   WorkbookQueryBrowsingProvider,
 } from "./WorkbookQueryBrowsingContext";
-import { WorkbookQueryBrowsingControls } from "./WorkbookQueryBrowsingControls";
+import {
+  WorkbookQueryBrowsingControls,
+  workbookBrowsingStatus,
+} from "./WorkbookQueryBrowsingControls";
 import type {
   WorkbookViewQueryPort,
   WorkbookViewQueryResult,
@@ -141,6 +144,31 @@ function fixture(total = 405) {
   );
   return query;
 }
+/**
+ * The strip's status once it reports these facts. Tests wait on the facts;
+ * the sentence beside them is asserted once, in the last test of this file.
+ */
+function browsingStatusNow(
+  rows: number,
+  continuation: "more" | "refresh" | "end",
+): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    `[data-browsing-rows="${rows}"][data-browsing-continuation="${continuation}"]`,
+  );
+}
+
+function browsingStatus(
+  rows: number,
+  continuation: "more" | "refresh" | "end",
+): Promise<HTMLElement> {
+  return waitFor(() => {
+    const status = browsingStatusNow(rows, continuation);
+    if (status === null)
+      throw new Error(`No browsing status: ${rows}, ${continuation}`);
+    return status;
+  });
+}
+
 afterEach(cleanup);
 
 async function expectCancelledRefresh(read: Promise<void> | undefined) {
@@ -210,7 +238,7 @@ it("reestablishes committed ownership in Strict Mode and rejects the retired res
   await act(async () =>
     second.resolve(await source(requireObserved(query.mock.calls[1])[0])),
   );
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   await act(() =>
     first.resolve({
       kind: "rejected",
@@ -218,7 +246,7 @@ it("reestablishes committed ownership in Strict Mode and rejects the retired res
     }),
   );
   expect(screen.queryByText("Retired authority")).toBeNull();
-  expect(screen.getByText("100 records loaded; more available.")).toBeTruthy();
+  expect(browsingStatusNow(100, "more")).not.toBeNull();
 });
 
 it("retires a replaced query port before reading its successor and refuses its late result", async () => {
@@ -327,7 +355,7 @@ it("retains bounded return state on detachment and clears it on authority retire
     </WorkbookQueryBrowsingProvider>
   );
   const mounted = render(subject(true));
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   for (let index = 0; index < 3; index++)
     await act(() =>
       requireObserved(registry).activate(notesViewSchemaId, "more"),
@@ -344,7 +372,7 @@ it("retains bounded return state on detachment and clears it on authority retire
     hasEarlier: true,
   });
   mounted.rerender(subject(true));
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   expect(query.mock.calls.at(-1)?.[0].cursorToken).toBe(" token+/200= ");
   const pending = deferred<WorkbookViewQueryResult>();
   query.mockReturnValueOnce(pending.promise);
@@ -353,7 +381,7 @@ it("retains bounded return state on detachment and clears it on authority retire
     late = requireObserved(registry).activate(notesViewSchemaId, "more");
   });
   mounted.rerender(subject(true, "two"));
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   expect(detached.getSnapshot()).toMatchObject({
     accepted: null,
     pageCount: 0,
@@ -402,7 +430,7 @@ it("preserves committed browsing when a replacement render is suspended and aban
       <Subject />
     </WorkbookQueryBrowsingProvider>,
   );
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   const original = requireObserved(
     requireObserved(registry).find(notesViewSchemaId),
   );
@@ -419,22 +447,22 @@ it("preserves committed browsing when a replacement render is suspended and aban
   await userEvent
     .setup()
     .click(screen.getByRole("button", { name: "Load more" }));
-  await screen.findByText("200 records loaded; more available.");
+  await browsingStatus(200, "more");
   expect(query.mock.calls.at(-1)?.[0].cursorToken).toBe(" token+/100= ");
 });
 
 it("reaches later records and returns by keyboard while preserving continuation control focus", async () => {
   const query = fixture();
   const user = userEvent.setup();
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   expect(screen.queryByRole("button", { name: "Earlier rows" })).toBeNull();
   const more = screen.getByRole("button", { name: "Load more" });
   more.focus();
   await user.keyboard("{Enter}");
-  await screen.findByText("200 records loaded; more available.");
+  await browsingStatus(200, "more");
   expect(document.activeElement).toBe(more);
   await user.keyboard("{Enter}");
-  await screen.findByText("300 records loaded; more available.");
+  await browsingStatus(300, "more");
   await user.keyboard("{Enter}");
   await waitFor(() =>
     expect(screen.getByLabelText("Visible rows").textContent).toContain(
@@ -467,7 +495,7 @@ it("reaches later records and returns by keyboard while preserving continuation 
       ),
     );
   }
-  await screen.findByText("205 records loaded; end of current results.");
+  await browsingStatus(205, "end");
   expect(document.activeElement).toBe(more);
   const reads = query.mock.calls.length;
   await user.keyboard("{Enter}");
@@ -480,7 +508,7 @@ it("reaches later records and returns by keyboard while preserving continuation 
 it("retains accepted presentation on a failed replacement and offers local retry and revert", async () => {
   const query = fixture();
   const user = userEvent.setup();
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   const pending = deferred<WorkbookViewQueryResult>();
   query.mockImplementationOnce(() => pending.promise);
   await user.click(
@@ -527,7 +555,7 @@ it("retains accepted presentation on a failed replacement and offers local retry
 it("keeps keyboard Retry focused through held reads, repeated failure and success", async () => {
   const query = fixture();
   const user = userEvent.setup();
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   query.mockResolvedValueOnce({
     kind: "rejected",
     failure: { kind: "retryable", message: "Offline" },
@@ -545,9 +573,11 @@ it("keeps keyboard Retry focused through held reads, repeated failure and succes
   expect(document.activeElement).toBe(retry);
   expect(retry.getAttribute("aria-busy")).toBe("true");
   expect(
-    screen
-      .getByText("100 records loaded. Retrying records…")
-      .getAttribute("aria-live"),
+    document
+      .querySelector(
+        '[data-browsing-rows="100"][data-browsing-pending="retry"]',
+      )
+      ?.getAttribute("aria-live"),
   ).toBe("off");
   expect(screen.queryByText("Query changes are unapplied.")).toBeNull();
   await user.keyboard("{Enter}");
@@ -569,14 +599,12 @@ it("keeps keyboard Retry focused through held reads, repeated failure and succes
   expect(document.activeElement).toBe(retry);
   const request = requireObserved(query.mock.calls[3])[0];
   await act(async () => success.resolve(await source(request)));
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   expect(document.activeElement).toBe(retry);
   expect(retry.getAttribute("aria-disabled")).toBe("true");
-  expect(
-    screen
-      .getByText("100 records loaded; more available.")
-      .getAttribute("aria-live"),
-  ).toBe("polite");
+  expect(browsingStatusNow(100, "more")?.getAttribute("aria-live")).toBe(
+    "polite",
+  );
   await user.tab();
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 });
@@ -584,7 +612,7 @@ it("keeps keyboard Retry focused through held reads, repeated failure and succes
 it("keeps keyboard Revert locally focused after restoring the accepted query", async () => {
   const query = fixture();
   const user = userEvent.setup();
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   query.mockResolvedValueOnce({
     kind: "rejected",
     failure: { kind: "retryable", message: "Offline" },
@@ -619,7 +647,7 @@ it("retires focused recovery after surface and authority changes", async () => {
   );
   const mounted = render(subject(notesViewSchemaId));
   const user = userEvent.setup();
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   query.mockResolvedValueOnce({
     kind: "rejected",
     failure: { kind: "retryable", message: "Offline" },
@@ -655,7 +683,7 @@ it("explains exhausted history and preserves keyboard focus until refresh resets
   // integration reaches exhaustion through a cheap in-memory query port.
   const query = fixture(2505);
   const user = userEvent.setup();
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   const more = screen.getByRole("button", { name: "Load more" });
   more.focus();
   for (
@@ -665,7 +693,7 @@ it("explains exhausted history and preserves keyboard focus until refresh resets
   ) {
     await user.keyboard("{Enter}");
   }
-  await screen.findByText("205 records loaded; end of current results.");
+  await browsingStatus(205, "end");
   const earlier = screen.getByRole("button", { name: "Earlier rows" });
   earlier.focus();
   for (
@@ -688,9 +716,52 @@ it("explains exhausted history and preserves keyboard focus until refresh resets
   const refresh = screen.getByRole("button", { name: "Refresh" });
   refresh.focus();
   await user.keyboard("{Enter}");
-  await screen.findByText("100 records loaded; more available.");
+  await browsingStatus(100, "more");
   expect(query.mock.calls.at(-1)?.[0].cursorToken).toBeUndefined();
   expect(screen.queryByText(/Earlier history limit reached/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Earlier rows" })).toBeNull();
   expect(document.activeElement).toBe(refresh);
+});
+
+it("states the row count and what the analyst can do next", () => {
+  const settled = { canLoadMore: false, hasMore: false, pending: null };
+  const text = (input: Parameters<typeof workbookBrowsingStatus>[0]) =>
+    workbookBrowsingStatus(input).text;
+  expect(text({ ...settled, rows: 66 })).toBe("66 rows.");
+  expect(text({ ...settled, rows: 1 })).toBe("1 row.");
+  expect(text({ ...settled, rows: 0 })).toBe("0 rows.");
+  expect(text({ ...settled, rows: 40, canLoadMore: true, hasMore: true })).toBe(
+    "40 rows shown. More available.",
+  );
+  expect(text({ ...settled, rows: 40, hasMore: true })).toBe(
+    "40 rows shown. Refresh to see the rest.",
+  );
+  expect(text({ ...settled, rows: null })).toBe("No rows shown.");
+  expect(text({ ...settled, rows: null, pending: "load" })).toBe(
+    "Loading rows…",
+  );
+  expect(text({ ...settled, rows: 40, pending: "more" })).toBe(
+    "40 rows shown. Loading more rows…",
+  );
+  expect(text({ ...settled, rows: 40, pending: "earlier" })).toBe(
+    "40 rows shown. Loading earlier rows…",
+  );
+  expect(text({ ...settled, rows: 40, pending: "refresh" })).toBe(
+    "40 rows shown. Refreshing rows…",
+  );
+  expect(text({ ...settled, rows: 1, pending: "retry" })).toBe(
+    "1 row shown. Retrying…",
+  );
+  expect(
+    workbookBrowsingStatus({ ...settled, rows: 40, hasMore: true }),
+  ).toMatchObject({ rows: 40, continuation: "refresh", pending: null });
+  // A read in flight is stated in place of the continuation.
+  expect(
+    workbookBrowsingStatus({
+      rows: 40,
+      canLoadMore: true,
+      hasMore: true,
+      pending: "more",
+    }),
+  ).toMatchObject({ rows: 40, continuation: null, pending: "more" });
 });

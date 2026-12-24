@@ -443,6 +443,22 @@ export function genericInspectorRowLabel(
   );
 }
 
+/**
+ * A row's name inside a sentence about it: its own text, shortened, or its
+ * sheet when the row is unknown or blank. Never an identifier.
+ */
+export function workbookRowName(
+  contract: ViewContract,
+  row: WorkbookQueryRow | null,
+): string {
+  const label = row === null ? null : genericPreferredRowLabel(contract, row);
+  if (label === null) return `${contract.title} row`;
+  const characters = Array.from(label);
+  return characters.length <= 80
+    ? label
+    : `${characters.slice(0, 79).join("")}…`;
+}
+
 function genericPreferredRowLabel(
   contract: ViewContract,
   row: WorkbookQueryRow,

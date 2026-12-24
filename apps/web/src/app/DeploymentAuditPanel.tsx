@@ -2,9 +2,11 @@ import {
   administrativeAuditDetailTestId,
   administrativeAuditEventTestId,
 } from "@cartulary/ui-contracts";
-import { ChevronRight, RefreshCw } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { formatAuditJSON } from "../shared/auditReadValues";
+import { Button } from "../shared/controls/controls";
+import { Icon } from "../shared/controls/icons";
+import { ListTimestamp, listTimestamp } from "../shared/listTimestamp";
 import type { AdministrativeAuditController } from "./administrativeAuditController";
 import {
   type AuditEvent,
@@ -38,11 +40,9 @@ import {
   labelBlockStyle,
   metadataTextStyle,
   redactedBadgeStyle,
-  secondaryButtonStyle,
   sectionEyebrowStyle,
   sectionTitleStyle,
   statusTextStyle,
-  tableLinkButtonStyle,
   tableRowStyle,
   tableShellStyle,
 } from "./landingAdminStyles";
@@ -194,16 +194,15 @@ export function AdministrativeAuditPanel({
           <p style={sectionEyebrowStyle}>Administrative audit</p>
           <h2 style={sectionTitleStyle}>Deployment events</h2>
         </div>
-        <button
+        <Button
+          tone="secondary"
           ref={refresh}
-          style={secondaryButtonStyle}
-          type="button"
           aria-disabled={state.activity === "refresh" || !state.authority}
           onClick={controller.refresh}
         >
-          <RefreshCw size={15} aria-hidden="true" />
+          <Icon id="refresh" size={15} />
           Refresh
-        </button>
+        </Button>
       </div>
       {state.authority ? (
         <>
@@ -235,16 +234,12 @@ export function AdministrativeAuditPanel({
               shown in UTC.
             </p>
             <div style={auditActionsStyle}>
-              <button type="submit" style={secondaryButtonStyle}>
+              <Button tone="secondary" type="submit">
                 Apply filters
-              </button>
-              <button
-                type="button"
-                style={secondaryButtonStyle}
-                onClick={controller.clearFilters}
-              >
+              </Button>
+              <Button tone="secondary" onClick={controller.clearFilters}>
                 Clear filters
-              </button>
+              </Button>
               {unapplied ? (
                 <span style={metadataTextStyle}>
                   Unapplied filter edits. Displayed results use the applied
@@ -293,30 +288,22 @@ export function AdministrativeAuditPanel({
                   </span>
                 ) : null}
                 {state.problem.kind === "cursor" ? (
-                  <button
-                    type="button"
-                    style={secondaryButtonStyle}
-                    onClick={controller.refresh}
-                  >
+                  <Button tone="secondary" onClick={controller.refresh}>
                     Reload first page
-                  </button>
+                  </Button>
                 ) : state.problem.kind === "query" ? (
                   <span style={metadataTextStyle}>
                     Review the applied filters and use Apply filters.
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    style={secondaryButtonStyle}
-                    onClick={controller.retry}
-                  >
+                  <Button tone="secondary" onClick={controller.retry}>
                     Retry{" "}
                     {state.problem.kind === "page"
                       ? "page"
                       : state.problem.kind === "refresh"
                         ? "refresh"
                         : "read"}
-                  </button>
+                  </Button>
                 )}
               </div>
             ) : null}
@@ -395,9 +382,7 @@ export function AdministrativeAuditPanel({
                             >
                               <td style={auditCellStyle}>
                                 {auditCellLabel("Occurred (UTC)")}
-                                <time dateTime={event.occurred_at}>
-                                  {event.occurred_at}
-                                </time>
+                                <ListTimestamp value={event.occurred_at} />
                                 <p style={metadataTextStyle}>{event.source}</p>
                               </td>
                               <td style={auditCellStyle}>
@@ -422,12 +407,11 @@ export function AdministrativeAuditPanel({
                               </td>
                               <td style={auditCellStyle}>
                                 {auditCellLabel("Details")}
-                                <button
+                                <Button
+                                  tone="quiet"
                                   aria-expanded={expanded}
                                   aria-controls={detailsId}
-                                  aria-label={`${expanded ? "Hide" : "Inspect"} ${label} event at ${event.occurred_at}`}
-                                  style={tableLinkButtonStyle}
-                                  type="button"
+                                  aria-label={`${expanded ? "Hide" : "Inspect"} ${label} event at ${listTimestamp(event.occurred_at)}`}
                                   onClick={() =>
                                     controller.toggleExpanded(
                                       event.audit_event_id,
@@ -435,8 +419,8 @@ export function AdministrativeAuditPanel({
                                   }
                                 >
                                   {expanded ? "Hide" : "Inspect"}
-                                  <ChevronRight size={15} aria-hidden="true" />
-                                </button>
+                                  <Icon id="go" size={15} />
+                                </Button>
                               </td>
                             </tr>
                             {expanded ? (
@@ -445,11 +429,12 @@ export function AdministrativeAuditPanel({
                                   <section
                                     id={detailsId}
                                     data-testid={detailsId}
-                                    aria-label={`Details for ${label} at ${event.occurred_at}`}
+                                    aria-label={`Details for ${label} at ${listTimestamp(event.occurred_at)}`}
                                     style={auditDetailsStyle}
                                   >
                                     <dl style={auditMetadataGridStyle}>
                                       {[
+                                        ["Occurred", event.occurred_at],
                                         [
                                           "Audit event ID",
                                           event.audit_event_id,
@@ -533,34 +518,28 @@ export function AdministrativeAuditPanel({
                 </section>
               )}
               <nav aria-label="Audit pagination" style={auditActionsStyle}>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
+                <Button
+                  tone="secondary"
                   aria-disabled={!canPrevious}
                   onClick={() => {
                     if (canPrevious) controller.previous();
                   }}
                 >
                   Previous page
-                </button>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
+                </Button>
+                <Button
+                  tone="secondary"
                   aria-disabled={!canNext}
                   onClick={() => {
                     if (canNext) controller.next();
                   }}
                 >
                   Next page
-                </button>
+                </Button>
                 {showFirst ? (
-                  <button
-                    type="button"
-                    style={secondaryButtonStyle}
-                    onClick={controller.refresh}
-                  >
+                  <Button tone="secondary" onClick={controller.refresh}>
                     First page
-                  </button>
+                  </Button>
                 ) : null}
                 {page.descriptor.number > 1 &&
                 state.history.length === 0 &&

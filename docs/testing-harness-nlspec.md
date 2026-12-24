@@ -5854,7 +5854,7 @@ captures. Its keys and `golden_artifacts` MUST match exactly. The owning shell's
 resolved density is the declared property, including inherited Timeline compact
 density when no account override exists. No theme is inapplicable in the current
 application profile.
-Capture intent v3, reconciliation v4, golden manifest v2, UI-review bundle v4,
+Capture intent v3, reconciliation v4, golden manifest v2, UI-review bundle v5,
 and browser target result v10 replace their current predecessors atomically.
 The target result identifies the visual reconciliation artifact by the stable
 role `frontend_visual_reconciliation`; the referenced artifact's validated
@@ -6603,12 +6603,12 @@ rules; schema files are projections.
 | Schema ID | Role and lifetime |
 | --- | --- |
 | `cartulary.ui_review_session.v1` | Retained mutable locator from Section 6. |
-| `cartulary.ui_review_action.v4` | Private caller request from Section 11.11. |
+| `cartulary.ui_review_action.v5` | Private caller request from Section 11.11. |
 | `cartulary.ui_review_capture_request.v1` | Private caller request from Section 8.4. |
 | `cartulary.ui_review_analysis_request.v1` | Private caller request from Section 8.6. |
 | `cartulary.ui_review_command_result.v2` | Transient finite-command stdout/result; contains local private references. |
 | `cartulary.ui_review_receipt.v2` | Immutable retained structural operation or terminal receipt. |
-| `cartulary.ui_review_bundle.v4` | Private immutable observations, analyses, and artifact references. |
+| `cartulary.ui_review_bundle.v5` | Private immutable observations, analyses, and artifact references. |
 | `cartulary.ui_review_observations.v1` | Private DOM, accessibility, axe, console, and network component. |
 
 The schema path for each is `tools/schemas/<schema_id>.schema.json` and the schema
@@ -6657,10 +6657,11 @@ unknown, partial, and mismatched context is invalid. A preparation failure with
 an unclassified cause uses `preparation_failed`, preserving its known phase.
 Result and receipt v1 have no compatibility reader. Drain active sessions with
 the old implementation before a coordinated v2 upgrade or rollback. Existing
-receipts remain immutable; locator, capture/analysis request and bundle versions are unchanged. The action
-request uses v4, which keeps bounded diagnostics and adds text spacing, zoom 200
-and the documented workbook keys; there is no action-v1, v2 or v3 compatibility
-reader. Bundle v3 has no compatibility reader; drain active sessions before an
+receipts remain immutable; locator, capture/analysis request and bundle
+versions are unchanged. The action request uses v5, which keeps bounded
+diagnostics, text spacing, zoom 200 and the documented workbook keys and adds
+hover and held writes; there is no action-v1, v2, v3 or v4 compatibility
+reader. Bundle v4 has no compatibility reader; drain active sessions before an
 upgrade or rollback, as for result and receipt v2.
 `PrivateRef` is `{kind, absolute_path}` with kind `bundle`, `image`, `observations`,
 or `report`; the path is validated beneath this session's private root.
@@ -6765,7 +6766,8 @@ mutable source root. Import refs never enter structural receipts.
 
 The observation context has exactly `epoch`, `started_at`, `finished_at`,
 `duration_ms`, `viewport`, `image_dimensions`, `device_scale_factor`,
-`visual_viewport_scale`, `css_zoom`, `text_spacing`, `theme`, `density`,
+`visual_viewport_scale`, `css_zoom`, `text_spacing`, `pointer`, `writes_held`,
+`theme`, `density`,
 `document_generation`, `scope`,
 and `coordinate_transform`. Viewport and image dimensions are `{width,height}`;
 all dimensions are positive integers. Browser scale and CSS zoom are finite
@@ -6773,7 +6775,10 @@ positive numbers; unavailable CSS zoom is null, never inferred from image size.
 Text spacing (amended 2026-12-20, RT-2) is `wcag` when the adapter's
 text-spacing stylesheet is present in the observed document and `default`
 otherwise. It is null for an imported capture and is never inferred from
-rendered text.
+rendered text. Pointer (amended 2026-12-21, IF-14) is `hovering` when the last
+pointer action was `hover` and nothing has moved it since, and `parked`
+otherwise. `writes_held` is true while a hold is in force. Both are null for an
+imported capture.
 Theme and density are observed owner values or null when unavailable; null makes
 an unbound review incomplete for that property but fails a binding that requires
 it. Document generation is a session-local nonnegative integer advanced on each
@@ -11190,7 +11195,7 @@ Verified by: TH-HARNESS-AC-108, TH-HARNESS-AC-110, TH-HARNESS-AC-111, TH-HARNESS
 
 **TH-HARNESS-REQ-417**
 The request is a closed object with exactly
-`schema_id="cartulary.ui_review_action.v4"`, `expected_epoch`, `action`, and
+`schema_id="cartulary.ui_review_action.v5"`, `expected_epoch`, `action`, and
 `parameters`. `expected_epoch` is a nonnegative integer. A mismatch fails with
 `configuration_error` before admission; callers MUST take a new snapshot after
 another actor changes the session. `parameters` is the closed variant selected
@@ -11204,6 +11209,8 @@ MUST NOT expose arbitrary-code or arbitrary-endpoint entry points.
 | `diagnostic_snapshot` | `{}` | Snapshot the exact current page through the bundled CLI; preserve epoch, actionable references, focus, scroll, viewport, authentication and application state. |
 | `navigate` | `path: string` | Navigate within the selected origin to a path starting with one `/`; reject `//`, backslash, fragment, credentials, and origin changes. Length 1–2048 UTF-8 bytes. Query text remains private. |
 | `click` | `target: Target` | Perform one primary-button click after Playwright actionability checks. No force option. |
+| `hover` | `target: Target` | Move the pointer to the centre of the uniquely resolved target after Playwright actionability checks, pressing nothing. The pointer stays there until the next pointer action, navigation or resize. |
+| `hold_writes` | `held: boolean` | While `true`, withhold the response of every same-origin request whose method is not `GET`, `HEAD` or `OPTIONS`; `false` delivers the withheld responses in arrival order. |
 | `fill` | `target: Target`, `text: string` | Fill one editable target; allow empty text; maximum 16384 UTF-8 bytes. The text is never retained. |
 | `press` | `target: Target` or null, `key: Key` | Send one supported key/chord to the target, or current focused element when null. |
 | `select` | `target: Target`, `values: string[]` | Select 1–32 exact option values, each at most 1024 UTF-8 bytes, no duplicates. |
@@ -11229,8 +11236,20 @@ and arbitrary script input are rejected before page mutation. This supports the
 workbook's required responsive focus qualification and its text-enlargement and
 text-spacing checks.
 
-The v3 request added `diagnostic_snapshot`; v4 adds `text_spacing`, zoom 200 and
-the keys below. Superseded action requests have no compatibility reader. This
+The v5 action request (amended 2026-12-21, IF-14, and 2026-12-24) adds `hover`
+and `hold_writes`. `hover` changes no focus and sends no button event, and a
+capture taken afterwards shows the hovered state. `hold_writes` delays delivery
+only: the adapter never fabricates, alters, drops or reorders a request or
+response, takes no URL or pattern from the caller, and holds at most 64
+responses for at most 120 seconds, after which it delivers them; a capture
+taken afterwards reports `writes_held` false. A hold ends at `authenticate`, at
+a main-frame navigation and at session stop. Observations report whether writes
+are held and whether the pointer rests on a target. Each action advances the
+epoch as other page mutations do.
+
+The v3 request added `diagnostic_snapshot`; v4 added `text_spacing`, zoom 200
+and further keys; v5 adds `hover` and `hold_writes`. Superseded action requests
+have no compatibility reader. This
 operation uses the existing session lock, expected
 epoch, origin restrictions and operation deadline. Artifact mode rejects it. The
 API adapter remains the sole owner of actions, authentication, actionable element
@@ -11286,7 +11305,8 @@ exactly its named modifiers, and its letter is sent as the unshifted lowercase
 key of the US layout. Clipboard content remains private. The set covers the keys
 Core and Design assign to workbook interaction; a key newly assigned there takes
 a later interface revision. Uploads, downloads,
-new tabs, popup control, network mocking, browser storage mutation, and direct API
+new tabs, popup control, network mocking other than `hold_writes`, browser
+storage mutation, and direct API
 seeding are not supported actions. An unexpected dialog or new tab fails the action;
 the adapter does not accept a dialog, switch tab, or retry implicitly.
 
@@ -11296,7 +11316,7 @@ ambient cookies. Seeded authentication is fixture preparation only. It advances
 the epoch and clears the prior private context before establishing the requested
 actor, so roles never share storage accidentally.
 
-Verified by: TH-HARNESS-AC-109, TH-HARNESS-AC-113, TH-HARNESS-AC-129, TH-HARNESS-AC-133, TH-HARNESS-AC-229
+Verified by: TH-HARNESS-AC-109, TH-HARNESS-AC-113, TH-HARNESS-AC-129, TH-HARNESS-AC-133, TH-HARNESS-AC-229, TH-HARNESS-AC-230
 
 ## 12. Test-Only Harness Routes
 
@@ -14031,6 +14051,7 @@ expected behavior. Failure codes below are normalized wrapper codes.
 | TH-HARNESS-AC-227 | REQ-885 | A list of recorded images with a fourth built and with one built again; an archive store of six archives, files of other names, a retained run that names the oldest, a run whose receipt cannot be read and a run with none; each container removal of the package producer and qualifications; a unit cache with a used and an unused record a month old, an old staging directory and a recent quarantine, collected twice within a day and once after it | The fourth image drops the oldest and the repeated one moves to the front; the store keeps the published archive, the newest three and the named one, and leaves other files; every container removal names its volumes; the cache removes the unused record and the old staging directory, keeps the used record and the recent quarantine, and does not look again within the day | A collector that removes a borrowed tag, an archive a retained run names or a file of another name, a container removed without its volumes, or a cache that removes a record a lookup just used fails. |
 | TH-HARNESS-AC-228 | REQ-886 | A pin of two packages built in a scratch directory, one holding a library behind a link and a link that leaves the tree; the same pin with an archive missing, an archive of another digest and a package nothing is copied from; a library name no package holds; the producer with an archive present, absent, altered and of a wrong digest at its source | The library resolves inside the extracted tree and the leaving link is refused; a missing or altered archive stops the build before anything is extracted; the unprovided library and the unused package are named; the producer requests nothing for the present archive, downloads the absent one, replaces the altered one and keeps nothing of the wrong digest | A file taken from the build host, an archive extracted without its digest, or an installation holding a library the pin does not provide fails. |
 | TH-HARNESS-AC-229 | TH-HARNESS-REQ-417 | Each v4 key on a focused control; zoom 200; text spacing `wcag`, then `default`; `wcag` followed by a main-frame navigation; a v3 request | Each key reaches the focused control with exactly its named modifiers and a lowercase letter; zoom 200 is observed as CSS zoom 2; observed text spacing follows each action and returns to `default` after navigation; focus is unchanged by zoom and spacing. | The v3 request fails `invalid_request` before admission; no page mutation. |
+| TH-HARNESS-AC-230 | TH-HARNESS-REQ-417 | `hover` on a button, then a capture; `hold_writes` true, a cell edit, a snapshot, then `hold_writes` false; a hold left for 120 seconds; a hold followed by `authenticate`; a v4 request | The capture's context reports `hovering` and the button's computed style is its hover state; no write response reaches the page while held and each arrives unchanged and in order on release; the expired hold delivers and is reported; `authenticate` ends the hold; focus is unchanged by `hover`. | The v4 request fails `invalid_request` before admission; no page mutation. |
 
 The numerical image cases MUST include transparent pixels, alpha-only differences,
 one-pixel boundaries, and zero/full changed area. Interface fixtures MUST include

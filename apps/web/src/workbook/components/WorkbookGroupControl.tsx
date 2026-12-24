@@ -1,5 +1,6 @@
 import { gridGroupingSelectTestId } from "@cartulary/ui-contracts";
 import { type RefObject, useEffect, useRef } from "react";
+import { Icon } from "../../shared/controls/icons";
 import {
   parseDeclaredGroupField,
   type WorkbookGridQueryCommand,
@@ -53,6 +54,7 @@ export function WorkbookGroupControl({
   const statusId = `${gridGroupingSelectTestId(surface)}-unapplied`;
   return (
     <label style={groupControlStyle}>
+      <Icon id="group" style={{ flex: "0 0 auto" }} />
       <span style={immutableControlLabelStyle}>Group:</span>
       <select
         ref={triggerRef}
@@ -107,19 +109,29 @@ export function WorkbookGroupControl({
   );
 }
 
+// The icon, the label and the picker are three grid tracks. The picker's
+// track is 7rem whatever the surface's options are, so the controls after it
+// keep their positions from surface to surface (Design §7.1), and it may
+// narrow to 3.5rem: the control's least size is its content with the picker
+// at 3.5rem. That makes the picker the first part of the leading group to
+// give way when the bar is short of room, and it stops the control from
+// being squeezed until its parts lie over the next control. A flex basis or
+// a set width cannot say both sizes: a basis takes the options' own width
+// where that is smaller, and a width is also the least size.
 const groupSelectStyle = {
   ...selectStyle,
-  minInlineSize: "5.75rem",
-  maxInlineSize: "7rem",
+  inlineSize: "100%",
+  minInlineSize: 0,
 };
 const groupControlStyle = {
-  display: "inline-flex",
-  gap: "0.25rem",
+  display: "inline-grid",
+  gridAutoFlow: "column",
+  gridTemplateColumns: "auto auto minmax(3.5rem, 7rem)",
+  columnGap: "0.25rem",
   alignItems: "center",
   color: "var(--ct-colors-ink-muted)",
   fontSize: "0.78rem",
   whiteSpace: "nowrap" as const,
-  minWidth: 0,
 };
 const groupUnappliedStyle = {
   flex: "0 0 auto",

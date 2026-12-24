@@ -5,13 +5,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
 } from "../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryItem } from "../../shared/workbookRecoveryNavigation";
 import type { InspectorRecordHistoryAction } from "../inspector/inspectorCapabilityResolver";
-import { WorkbookInspectorActionButton } from "../inspector/presentation/WorkbookInspectorActions";
 import { WorkbookInspectorConfirmation } from "../inspector/presentation/WorkbookInspectorFeedback";
 import { useWorkbookRecordHistoryController } from "../inspector/useWorkbookRecordHistoryController";
 import { useWorkbookRecordHistoryState } from "../inspector/useWorkbookRecordHistoryState";
@@ -161,7 +161,8 @@ function HistoryRecoveryEntry({
         </p>
       ) : null}
       {entry.phase === "uncertain" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={!allowed || pending}
           onClick={() => {
             bind();
@@ -169,7 +170,7 @@ function HistoryRecoveryEntry({
           }}
         >
           Replay exact action
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {entry.phase === "acknowledged" && entry.reconciliation !== "complete" ? (
         <>
@@ -177,15 +178,17 @@ function HistoryRecoveryEntry({
             Refresh requires the {entry.attempt.subject.surfaceLabel} surface to
             be open.
           </p>
-          <WorkbookInspectorActionButton
+          <Button
+            tone="secondary"
             disabled={pending || entry.reconciliation === "refreshing"}
             onClick={() => void owner.refresh(entry.attempt.id)}
           >
             Refresh completed action
-          </WorkbookInspectorActionButton>
+          </Button>
         </>
       ) : null}
-      <WorkbookInspectorActionButton
+      <Button
+        tone="secondary"
         disabled={pending}
         onClick={() => {
           setReview(true);
@@ -193,15 +196,16 @@ function HistoryRecoveryEntry({
         }}
       >
         Review current history
-      </WorkbookInspectorActionButton>
+      </Button>
       {entry.failure?.kind === "client_txn_conflict" &&
       owner.canReplace(entry.attempt.id) ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={pending || !allowed}
           onClick={() => setReplacement(true)}
         >
           Prepare replacement action
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {replacement && owner.canReplace(entry.attempt.id) ? (
         <WorkbookInspectorConfirmation
@@ -231,12 +235,12 @@ function HistoryRecoveryEntry({
       (entry.phase === "rejected" ||
         (entry.phase === "acknowledged" &&
           entry.reconciliation === "complete")) ? (
-        <WorkbookInspectorActionButton
+        <Button
           tone="secondary"
           onClick={() => owner.dismiss(entry.attempt.id)}
         >
           Dismiss completed review
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </article>
   );

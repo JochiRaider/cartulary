@@ -83,30 +83,15 @@ ${root} button.rb-picker-item[draggable="true"] {
   cursor: grab;
 }
 
+/* Layout only: the control layer paints an entry that is a button. */
 ${root} .rb-picker-item {
   display: flex;
   align-items: center;
   gap: ${cssToken("--ct-spacing-sm")};
   inline-size: 100%;
   padding: ${cssToken("--ct-spacing-xxs")} 0;
-  border: 0;
-  background: none;
-  color: inherit;
   font: inherit;
   text-align: start;
-}
-
-${root} button.rb-picker-item {
-  cursor: pointer;
-}
-
-${root} button.rb-picker-item:hover .rb-picker-title {
-  text-decoration: underline;
-}
-
-${root} button.rb-picker-item:focus-visible {
-  outline: ${cssToken("--ct-component-focus-ring-border")};
-  outline-offset: ${cssToken("--ct-component-focus-ring-offset")};
 }
 
 ${root} .rb-picker-preview {
@@ -153,7 +138,6 @@ ${root} .rb-export-choice label {
 
 ${root} .rb-export progress {
   inline-size: 100%;
-  accent-color: ${cssToken("--ct-colors-accent")};
 }
 
 ${root} .rb-export-item {

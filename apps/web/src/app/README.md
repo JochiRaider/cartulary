@@ -51,7 +51,7 @@ Workbook internals are documented in the [workbook guide](../workbook/README.md)
 | [AppRoot.tsx](AppRoot.tsx) | Root React wrapper that connects app-level providers and the rendered `App`. |
 | [fontBundle.node.test.ts](fontBundle.node.test.ts) | Font bundle availability and packaging boundary tests. |
 | [fontRoles.test.tsx](fontRoles.test.tsx) | Font-role presentation tests for app and workbook surfaces. |
-| [IncidentLanding.tsx](IncidentLanding.tsx) | Incident directory landing panel, search/filter controls, and create-incident dialog. |
+| [IncidentLanding.tsx](IncidentLanding.tsx) | Incident directory landing panel, search/filter controls, and create-incident dialog. A row's title and its Open control both open the incident. |
 | [LandingAdminDisplay.tsx](LandingAdminDisplay.tsx) | Shared display helpers for landing/admin panels. |
 | [LandingAdminLayout.tsx](LandingAdminLayout.tsx) | Landing and deployment-administration shell layout plus the account/application menu. |
 | [landingAdminStyles.ts](landingAdminStyles.ts) | Shared style constants for landing/admin panels. |

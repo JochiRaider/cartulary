@@ -71,7 +71,13 @@ export function useTimelineRowActionMenu({
       const controller = new AbortController();
       pendingFocus.current = { controller, scopeKey: state.scopeKey };
       const grid = gridHandleRef.current;
-      const options = { signal: controller.signal, preserveSelection: true };
+      // A return to the invoking cell changes neither the analyst's range nor
+      // the grid's scroll position.
+      const options = {
+        signal: controller.signal,
+        preserveSelection: true,
+        preserveViewport: true,
+      };
       let destination: GridFocusTarget | null = null;
       // Own the entire chain, including the gaps between adapter requests.
       const cancel = () => controller.abort();
@@ -260,25 +266,20 @@ export function useTimelineRowActionMenu({
   const onExternalScroll = useCallback(
     (event: Event) => {
       const grid = gridHandleRef.current?.getScrollElement();
-      // Native inputs can reset their own text offset when focus is borrowed
-      // from grid or Inspector authoring. Neither moves the invoking cell.
+      // Only the grid and the containers around it move the invoking cell. A
+      // grid editor, a native input's text offset and the Inspector body
+      // keeping its reading position scroll without moving it.
       if (
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement
-      )
-        return;
-      // Scrolling inside the grid's editors does not move the invoking cell.
-      if (
-        event.target instanceof Node &&
-        event.target !== grid &&
-        grid?.contains(event.target)
+        !grid ||
+        !(event.target instanceof Node) ||
+        !event.target.contains(grid)
       )
         return;
       // A cell can be revealed before contextmenu but deliver scroll afterward.
       if (
         invocation &&
         event.target === grid &&
-        grid?.scrollTop === invocation.scroll.top &&
+        grid.scrollTop === invocation.scroll.top &&
         grid.scrollLeft === invocation.scroll.left
       )
         return;

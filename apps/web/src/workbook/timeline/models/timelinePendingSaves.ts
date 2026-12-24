@@ -1,17 +1,28 @@
-import type { GridEditCommitOutcome } from "@cartulary/grid-adapter";
+import type { WorkbookWriteSettlement } from "../../mutations/workbookWriteSettlement";
 import type { WorkbookPendingQueueRuntime } from "../../runtime/workbookPendingReplayRuntime";
 import type {
   TimelineMutableRef,
   TimelineReplayContext,
 } from "./timelineControllerPorts";
+import type { FocusFieldKey } from "./timelineFieldRegistry";
+
+export type TimelineFreshDraftDeparture = {
+  /** The field that keeps focus in the next creation row. */
+  readonly field: FocusFieldKey;
+  /**
+   * The departure's own continuity request. The create is usually admitted
+   * while the row is typed, under a request the departing key interrupts.
+   */
+  readonly viewportContinuityToken: number;
+};
 
 export type TimelinePendingSavesRefs = {
   readonly scalarCommits: Map<
     string,
     {
       readonly revisions: string;
-      outcome?: GridEditCommitOutcome;
-      readonly listeners: Set<(outcome: GridEditCommitOutcome) => void>;
+      /** Absent while the write waits in the queue. */
+      outcome?: WorkbookWriteSettlement;
     }
   >;
   readonly collectionCommits: Map<
@@ -19,10 +30,15 @@ export type TimelinePendingSavesRefs = {
     {
       readonly revision: number;
       readonly value: string;
-      outcome?: GridEditCommitOutcome;
-      readonly listeners: Set<(outcome: GridEditCommitOutcome) => void>;
+      outcome?: WorkbookWriteSettlement;
     }
   >;
+  /**
+   * Creation rows whose latest authoring was a departure to the next new
+   * row. That row exists only once the create is accepted, so the accepted
+   * create reads this; any newer authoring on the row removes its entry.
+   */
+  readonly freshDraftDepartures: Map<string, TimelineFreshDraftDeparture>;
   readonly pendingQueueRef: TimelineMutableRef<WorkbookPendingQueueRuntime>;
   readonly pendingReplayOrderRef: TimelineMutableRef<number>;
   readonly replayContextByUnitId: Map<string, TimelineReplayContext>;
@@ -45,6 +61,7 @@ export function timelinePendingSavesRefsFor(
   const refs: TimelinePendingSavesRefs = {
     scalarCommits: new Map(),
     collectionCommits: new Map(),
+    freshDraftDepartures: new Map(),
     pendingQueueRef: { current: pendingQueue },
     pendingReplayOrderRef: { current: 1 },
     replayContextByUnitId: new Map(),

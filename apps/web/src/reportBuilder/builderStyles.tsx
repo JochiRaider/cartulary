@@ -18,7 +18,6 @@ const root = `.${reportBuilderRootClassName}`;
 
 const reportBuilderCssText = `
 ${root} {
-  color-scheme: dark;
   color: ${cssToken("--ct-colors-ink")};
   font-family: ${cssToken("--ct-typography-ui-fontFamily")};
   font-size: ${cssToken("--ct-typography-ui-fontSize")};
@@ -40,78 +39,14 @@ ${root} *::after {
   box-sizing: border-box;
 }
 
-${root} .rb-button {
-  min-block-size: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: ${cssToken("--ct-spacing-xs")};
-  border: ${cssToken("--ct-component-button-secondary-border")};
-  border-radius: ${cssToken("--ct-component-button-secondary-rounded")};
-  padding: ${cssToken("--ct-component-button-secondary-padding")};
-  background: ${cssToken("--ct-component-button-secondary-backgroundColor")};
-  color: ${cssToken("--ct-component-button-secondary-textColor")};
-  font-family: ${cssToken("--ct-typography-button-fontFamily")};
-  font-size: ${cssToken("--ct-typography-button-fontSize")};
-  font-weight: ${cssToken("--ct-typography-button-fontWeight")};
-  line-height: ${cssToken("--ct-typography-button-lineHeight")};
-  letter-spacing: ${cssToken("--ct-typography-button-letterSpacing")};
+/* The control layer paints buttons. These rules are layout only: no button
+   wraps, and one that is not quiet is as tall as the 32 px inputs beside it. */
+${root} :is([data-ct-control="button"], [data-ct-control="tab"]) {
   white-space: nowrap;
-  cursor: pointer;
 }
 
-${root} .rb-button:hover:not(:disabled) {
-  border-color: ${cssToken("--ct-colors-hairline-strong")};
-  background: ${cssToken("--ct-colors-surface-3")};
-}
-
-${root} .rb-button--primary {
-  border-color: transparent;
-  border-radius: ${cssToken("--ct-component-button-primary-rounded")};
-  padding: ${cssToken("--ct-component-button-primary-padding")};
-  background: ${cssToken("--ct-component-button-primary-backgroundColor")};
-  color: ${cssToken("--ct-component-button-primary-textColor")};
-}
-
-${root} .rb-button--primary:hover:not(:disabled) {
-  border-color: transparent;
-  background: ${cssToken("--ct-colors-accent-hover")};
-}
-
-${root} .rb-button--danger {
-  border-color: transparent;
-  border-radius: ${cssToken("--ct-component-button-danger-rounded")};
-  padding: ${cssToken("--ct-component-button-danger-padding")};
-  background: ${cssToken("--ct-component-button-danger-backgroundColor")};
-  color: ${cssToken("--ct-component-button-danger-textColor")};
-}
-
-${root} .rb-button--quiet {
-  min-block-size: ${cssToken("--ct-component-button-quiet-minBlockSize")};
-  border-color: transparent;
-  border-radius: ${cssToken("--ct-component-button-quiet-rounded")};
-  padding: ${cssToken("--ct-component-button-quiet-padding")};
-  background: ${cssToken("--ct-component-button-quiet-backgroundColor")};
-  color: ${cssToken("--ct-component-button-quiet-textColor")};
-}
-
-${root} .rb-button--quiet:hover:not(:disabled) {
-  border-color: transparent;
-  background: ${cssToken("--ct-component-button-quiet-hoverBackgroundColor")};
-}
-
-${root} .rb-button:disabled,
-${root} .rb-button[aria-disabled="true"] {
-  cursor: default;
-  border-color: ${cssToken("--ct-colors-hairline")};
-  background: ${cssToken("--ct-colors-surface-2")};
-  color: ${cssToken("--ct-colors-ink-tertiary")};
-}
-
-${root} .rb-button--quiet:disabled,
-${root} .rb-button--quiet[aria-disabled="true"] {
-  border-color: transparent;
-  background: transparent;
+${root} [data-ct-control="button"]:not([data-ct-tone="quiet"]) {
+  min-block-size: 32px;
 }
 
 ${root} .rb-input,
@@ -131,7 +66,6 @@ ${root} .rb-textarea {
   font-family: ${cssToken("--ct-typography-ui-fontFamily")};
 }
 
-${root} .rb-button:focus-visible,
 ${root} .rb-input:focus-visible,
 ${root} .rb-textarea:focus-visible,
 ${root} .rb-select:focus-visible,

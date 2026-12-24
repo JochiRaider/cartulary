@@ -13,6 +13,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../shared/controls/controls";
 import { notAppliedText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type {
@@ -31,7 +32,6 @@ import {
   metadataLabels,
   metadataTLPs,
 } from "./incidentMetadataModel";
-import { primaryButtonStyle, secondaryButtonStyle } from "./landingAdminStyles";
 
 export function IncidentMetadataFeature({
   controller,
@@ -90,9 +90,8 @@ const inputIDs: Record<
 };
 const css = `
 [data-incident-metadata] :is(input,select,textarea,button):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); }
-[data-incident-metadata] :is(input,select,textarea,button) { font: inherit; max-inline-size: 100%; }
+[data-incident-metadata] :is(input,select,textarea) { font: inherit; max-inline-size: 100%; }
 [data-incident-metadata] :is(input,select,textarea) { box-sizing: border-box; min-inline-size: 0; inline-size: 100%; }
-[data-incident-metadata] button[aria-disabled="true"] { cursor: not-allowed; color: var(--ct-colors-ink-muted) !important; background: var(--ct-colors-surface-2) !important; border: var(--ct-border-hairline) !important; }
 [data-incident-metadata] [data-metadata-field] { padding: var(--metadata-cell-padding); }
 `;
 export function IncidentMetadataPanel({
@@ -211,9 +210,8 @@ export function IncidentMetadataPanel({
       <style>{css}</style>
       <header style={actions}>
         <h3 style={text}>Promoted fields</h3>
-        <button
-          type="button"
-          style={secondaryButtonStyle}
+        <Button
+          tone="secondary"
           ref={refreshFocus}
           aria-disabled={
             busy || operation.kind === "pending" || !state.authority
@@ -223,7 +221,7 @@ export function IncidentMetadataPanel({
           }}
         >
           Refresh
-        </button>
+        </Button>
       </header>
       <div
         role={assertion ? "alert" : "status"}
@@ -241,13 +239,9 @@ export function IncidentMetadataPanel({
         ) : null}
       </div>
       {state.read === "failed" ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
-          onClick={controller.refresh}
-        >
+        <Button tone="secondary" onClick={controller.refresh}>
           Check access and refresh
-        </button>
+        </Button>
       ) : null}
       {state.transportPending &&
       operation.kind !== "pending" &&
@@ -352,25 +346,24 @@ export function IncidentMetadataPanel({
                 );
               })}
               <div style={actions}>
-                <button
+                <Button
+                  tone="primary"
                   type="submit"
                   ref={saveFocus}
                   data-testid={incidentAdministrationTestId("patch-button")}
-                  style={primaryButtonStyle}
                   aria-disabled={!controller.canSave()}
                 >
                   Save promoted fields
-                </button>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
+                </Button>
+                <Button
+                  tone="secondary"
                   aria-disabled={!metadataDirty(draft)}
                   onClick={() => {
                     if (metadataDirty(draft)) controller.discard();
                   }}
                 >
                   Discard changes
-                </button>
+                </Button>
               </div>
             </form>
           ) : (
@@ -389,13 +382,9 @@ export function IncidentMetadataPanel({
                 Your local changes are retained. Editing eligibility and current
                 values must be reviewed before saving.
               </p>
-              <button
-                type="button"
-                style={secondaryButtonStyle}
-                onClick={controller.discard}
-              >
+              <Button tone="secondary" onClick={controller.discard}>
                 Discard changes
-              </button>
+              </Button>
             </div>
           ) : null}
           {needsReview ? (
@@ -448,17 +437,15 @@ export function IncidentMetadataPanel({
                 </p>
               ) : null}
               <div style={actions}>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
+                <Button
+                  tone="secondary"
                   onClick={controller.refresh}
                   aria-disabled={busy || operation.kind === "pending"}
                 >
                   Observe current values
-                </button>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
+                </Button>
+                <Button
+                  tone="secondary"
                   onClick={() => {
                     if (controller.canReview()) {
                       controller.review();
@@ -468,7 +455,7 @@ export function IncidentMetadataPanel({
                   aria-disabled={!controller.canReview()}
                 >
                   Use this version
-                </button>
+                </Button>
               </div>
             </section>
           ) : null}
@@ -514,20 +501,15 @@ export function IncidentMetadataDepartureDialog({
             whether an uncertain save succeeded.
           </p>
           <div style={actions}>
-            <button
-              type="button"
-              style={secondaryButtonStyle}
-              onClick={dismiss}
-            >
+            <Button tone="secondary" onClick={dismiss}>
               Stay
-            </button>
-            <button
-              type="button"
-              style={secondaryButtonStyle}
+            </Button>
+            <Button
+              tone="secondary"
               onClick={() => controller.resolveDeparture("discard")}
             >
               Leave and forget recovery
-            </button>
+            </Button>
           </div>
         </>
       )}

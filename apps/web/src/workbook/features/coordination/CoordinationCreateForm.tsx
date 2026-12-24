@@ -4,6 +4,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { getReferencePickerTarget } from "@cartulary/view-contracts";
 import { useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { WorkbookAuthoringReferenceControl } from "../../components/WorkbookAuthoringReferenceControl";
 import {
   workbookFormInputStyle as fieldStyle,
@@ -13,7 +14,6 @@ import {
   workbookFormHeadingStyle,
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import {
   coordinationIds,

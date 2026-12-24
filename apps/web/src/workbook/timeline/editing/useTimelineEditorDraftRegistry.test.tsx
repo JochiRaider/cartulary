@@ -56,7 +56,7 @@ describe("Timeline editor draft registry", () => {
     );
   });
 
-  it("settles repeated collection callers once per surface revision and admits later identical tokens", () => {
+  it("admits one collection write per surface revision and refuses a rejected draft until it changes", () => {
     const row = committedRow();
     const registry = createTimelineEditorDraftRegistry();
     const runtime = createWorkbookMutationRuntime(
@@ -64,12 +64,13 @@ describe("Timeline editor draft registry", () => {
       { create: () => "id" },
       { execute: vi.fn() },
     );
-    const enqueue =
-      vi.fn<
+    const enqueue = vi
+      .fn<
         Parameters<
           typeof useTimelineMutationCommands
         >[0]["enqueuePendingReplayUnit"]
-      >();
+      >()
+      .mockReturnValue(true);
     const rowsRef = { current: [row] };
     let txn = 0;
     const hook = renderHook(() =>
@@ -81,6 +82,7 @@ describe("Timeline editor draft registry", () => {
         conflictQueueRef: { current: {} },
         editorDraftRegistry: registry,
         enqueuePendingReplayUnit: enqueue,
+        withdrawRejectedCellWrite: () => false,
         incidentId: "incident",
         latestCommittedTimelineRow: (id) => (id === row.recordId ? row : null),
         nextClientTxnId: () => String(++txn),
@@ -105,42 +107,27 @@ describe("Timeline editor draft registry", () => {
       surface: "grid" as const,
     };
     const inspector = { ...grid, surface: "inspector" as const };
-    const first = vi.fn(),
-      second = vi.fn(),
-      other = vi.fn();
+    const save = (value: string, surface: "grid" | "inspector" = "grid") =>
+      hook.result.current.commands.queueCollectionSave(
+        row.key,
+        "timeline.host_refs",
+        "hostRefs",
+        value,
+        surface,
+      );
     registry.setDraft(grid, "raw Ω");
     const captured = registry.captureRow(
       row.key,
       "grid",
       new Set(["timeline.host_refs"]),
     );
-    hook.result.current.commands.queueCollectionSave(
-      row.key,
-      "timeline.host_refs",
-      "hostRefs",
-      "raw Ω",
-      "grid",
-      first,
-    );
-    hook.result.current.commands.queueCollectionSave(
-      row.key,
-      "timeline.host_refs",
-      "hostRefs",
-      "raw Ω",
-      "grid",
-      second,
-    );
+    // The answer is local admission. A repeated caller for the same authoring
+    // revision is already in the queue and adds nothing to it.
+    expect(save("raw Ω")).toEqual({ kind: "admitted" });
+    expect(save("raw Ω")).toEqual({ kind: "admitted" });
     expect(enqueue).toHaveBeenCalledTimes(1);
-    expect(first).not.toHaveBeenCalled();
     registry.setDraft(inspector, "raw Ω");
-    hook.result.current.commands.queueCollectionSave(
-      row.key,
-      "timeline.host_refs",
-      "hostRefs",
-      "raw Ω",
-      "inspector",
-      other,
-    );
+    expect(save("raw Ω", "inspector")).toEqual({ kind: "admitted" });
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue.mock.calls[0]?.[0].mutationSignature).not.toBe(
       enqueue.mock.calls[1]?.[0].mutationSignature,
@@ -148,41 +135,24 @@ describe("Timeline editor draft registry", () => {
     registry.setDraft(grid, "newer text");
     registry.settleRevisions(row.key, captured ?? new Map());
     enqueue.mock.calls[0]?.[1]?.({ kind: "accepted" });
-    expect(first).toHaveBeenCalledExactlyOnceWith({ kind: "accepted" });
-    expect(second).toHaveBeenCalledExactlyOnceWith({ kind: "accepted" });
-    expect(other).not.toHaveBeenCalled();
     expect(registry.draftValue(grid)).toBe("newer text");
     expect(registry.draftValue(inspector)).toBe("raw Ω");
     registry.setDraft(grid, "raw Ω");
-    hook.result.current.commands.queueCollectionSave(
-      row.key,
-      "timeline.host_refs",
-      "hostRefs",
-      "raw Ω",
-      "grid",
-      first,
-    );
+    expect(save("raw Ω")).toEqual({ kind: "admitted" });
     expect(enqueue).toHaveBeenCalledTimes(3);
     expect(enqueue.mock.calls[0]?.[0].mutationSignature).not.toBe(
       enqueue.mock.calls[2]?.[0].mutationSignature,
     );
+    // A rejected write refuses the same unchanged draft, with its reason.
     enqueue.mock.calls[2]?.[1]?.({
       kind: "validation_error",
       message: "Rejected",
     });
-    hook.result.current.commands.queueCollectionSave(
-      row.key,
-      "timeline.host_refs",
-      "hostRefs",
-      "raw Ω",
-      "grid",
-      second,
-    );
-    expect(enqueue).toHaveBeenCalledTimes(3);
-    expect(second).toHaveBeenLastCalledWith({
+    expect(save("raw Ω")).toEqual({
       kind: "validation_error",
       message: "Rejected",
     });
+    expect(enqueue).toHaveBeenCalledTimes(3);
     expect(registry.draftValue(grid)).toBe("raw Ω");
     const stale = {
       rowKey: "draft-retired",
@@ -190,42 +160,30 @@ describe("Timeline editor draft registry", () => {
       surface: "grid" as const,
     };
     registry.setDraft(stale, "Unknown retained work");
-    const staleOutcome = vi.fn();
-    hook.result.current.commands.queueScalarSave(
-      stale.rowKey,
-      stale.field,
-      {
-        surface: "grid",
-        continueOnFreshDraft: false,
-        preserveInputFocus: false,
-      },
-      "Unknown retained work",
-      staleOutcome,
-    );
-    expect(staleOutcome).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "stale_target" }),
-    );
+    expect(
+      hook.result.current.commands.queueScalarSave(
+        stale.rowKey,
+        stale.field,
+        {
+          surface: "grid",
+          continueOnFreshDraft: false,
+          preserveInputFocus: false,
+        },
+        "Unknown retained work",
+      ),
+    ).toEqual(expect.objectContaining({ kind: "stale_target" }));
     expect(enqueue).toHaveBeenCalledTimes(3);
     expect(registry.draftValue(stale)).toBe("Unknown retained work");
+    // A queue refusal is answered at once and leaves the revision free to retry.
     registry.setDraft(grid, "refused tokens");
-    const retryCollection = () =>
-      hook.result.current.commands.queueCollectionSave(
-        row.key,
-        "timeline.host_refs",
-        "hostRefs",
-        "refused tokens",
-        "grid",
-        first,
-      );
-    retryCollection();
-    expect(enqueue).toHaveBeenCalledTimes(4);
-    enqueue.mock.calls[3]?.[2]?.();
-    enqueue.mock.calls[3]?.[1]?.({
+    enqueue.mockReturnValueOnce(false);
+    expect(save("refused tokens")).toEqual({
       kind: "rejected_mutation",
-      message: "Queue capacity",
+      message: "The pending edit queue rejected this mutation.",
     });
+    expect(enqueue).toHaveBeenCalledTimes(4);
     expect(registry.draftValue(grid)).toBe("refused tokens");
-    retryCollection();
+    expect(save("refused tokens")).toEqual({ kind: "admitted" });
     expect(enqueue).toHaveBeenCalledTimes(5);
     expect(enqueue.mock.calls[4]?.[0].clientTxnId).not.toBe(
       enqueue.mock.calls[3]?.[0].clientTxnId,
@@ -233,7 +191,7 @@ describe("Timeline editor draft registry", () => {
     hook.unmount();
   });
 
-  it("joins scalar paste and departure by authoring revision while fencing identical newer edits", () => {
+  it("never resends a rejected value and withdraws it on correction or cancel", () => {
     const row = committedRow();
     const registry = createTimelineEditorDraftRegistry();
     const runtime = createWorkbookMutationRuntime(
@@ -241,12 +199,16 @@ describe("Timeline editor draft registry", () => {
       { create: () => "id" },
       { execute: vi.fn() },
     );
-    const enqueue =
-      vi.fn<
+    const enqueue = vi
+      .fn<
         Parameters<
           typeof useTimelineMutationCommands
         >[0]["enqueuePendingReplayUnit"]
-      >();
+      >()
+      .mockReturnValue(true);
+    const withdraw = vi.fn<(recordId: string, fieldKey: string) => boolean>(
+      () => true,
+    );
     const rowsRef = { current: [row] };
     let txn = 0;
     const hook = renderHook(() =>
@@ -258,6 +220,199 @@ describe("Timeline editor draft registry", () => {
         conflictQueueRef: { current: {} },
         editorDraftRegistry: registry,
         enqueuePendingReplayUnit: enqueue,
+        withdrawRejectedCellWrite: withdraw,
+        incidentId: "incident",
+        latestCommittedTimelineRow: (id) => (id === row.recordId ? row : null),
+        nextClientTxnId: () => String(++txn),
+        pendingSavesRefs: timelinePendingSavesRefsFor(
+          runtime,
+          runtime.pendingQueue(),
+        ),
+        rowsRef,
+        rowStoreCommands: {
+          replaceRows: (rows) => {
+            rowsRef.current = rows;
+          },
+          updateRows: (update) => {
+            rowsRef.current = update(rowsRef.current);
+          },
+        },
+      }),
+    );
+    const synopsisField = "timeline.activity_synopsis_text";
+    const synopsis = {
+      rowKey: row.key,
+      field: "activitySynopsisText" as const,
+      surface: "grid" as const,
+    };
+    const save = (
+      value: string,
+      field: "activitySynopsisText" | "analystText" = "activitySynopsisText",
+    ) =>
+      hook.result.current.commands.queueScalarSave(
+        row.key,
+        field,
+        {
+          continueOnFreshDraft: false,
+          preserveInputFocus: false,
+          surface: "grid",
+        },
+        value,
+      );
+    // Replay is halted on a synopsis the server refused; the cell keeps it.
+    const model = runtime.pendingQueue().model;
+    model.admit({
+      id: "refused",
+      kind: "patch",
+      source: "autosave",
+      incidentId: "incident",
+      clientInstanceId: "test",
+      viewSchemaId: timelineViewSchemaId,
+      rowKey: row.key,
+      recordId,
+      payloadIntent: {
+        base_row_version: 3,
+        changes: [{ field_key: synopsisField, value: "too long" }],
+      },
+      clientTxnId: "refused",
+      coalesceKey: `record:${recordId}`,
+      enqueueOrder: 1,
+    });
+    model.dispatchNext();
+    model.settleDispatched({
+      ok: false,
+      status: 400,
+      error: {
+        code: "validation",
+        publicCode: "invalid_mutation_payload",
+        message: "Enter a shorter value.",
+        details: { record_id: recordId, field_key: synopsisField },
+      },
+    });
+    registry.setDraft(synopsis, "too long");
+
+    // The refused value is refused again at its cell, and nothing is queued.
+    expect(save("too long")).toEqual({
+      kind: "validation_error",
+      message: "Enter a shorter value.",
+    });
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(withdraw).not.toHaveBeenCalled();
+
+    // Restoring the saved value discards the refused one without a write.
+    expect(save("authoritative value")).toEqual({ kind: "admitted" });
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(withdraw).toHaveBeenLastCalledWith(recordId, synopsisField);
+    expect(registry.draftValue(synopsis)).toBeUndefined();
+
+    // A write to another field of the row leaves the refused value out, and
+    // leaves it on its cell.
+    registry.setDraft(synopsis, "too long");
+    expect(save("Analyst", "analystText")).toEqual({ kind: "admitted" });
+    expect(enqueue.mock.calls[0]?.[0].payloadIntent.changes).toEqual([
+      { field_key: "timeline.analyst_text", value: "Analyst" },
+    ]);
+    expect(withdraw).toHaveBeenCalledTimes(1);
+    expect(registry.draftValue(synopsis)).toBe("too long");
+
+    // A correction is queued, and the refused value it replaces is withdrawn.
+    expect(save("short")).toEqual({ kind: "admitted" });
+    expect(enqueue).toHaveBeenCalledTimes(2);
+    expect(
+      JSON.stringify(enqueue.mock.calls[1]?.[0].payloadIntent),
+    ).not.toContain("too long");
+    expect(withdraw).toHaveBeenCalledTimes(2);
+
+    // Cancelling the cell's editor discards the draft and the refused value.
+    registry.setDraft(synopsis, "too long");
+    hook.result.current.commands.discardScalarGridEdit(
+      row.key,
+      "activitySynopsisText",
+    );
+    expect(registry.draftValue(synopsis)).toBeUndefined();
+    expect(withdraw).toHaveBeenCalledTimes(3);
+    expect(withdraw).toHaveBeenLastCalledWith(recordId, synopsisField);
+
+    // A collection action follows the same rule: a new action on the cell,
+    // or Escape in its input, withdraws the action its rejection refused.
+    model.discardHaltedUnit("refused");
+    model.admit({
+      id: "refused-hosts",
+      kind: "patch",
+      source: "autosave",
+      incidentId: "incident",
+      clientInstanceId: "test",
+      viewSchemaId: timelineViewSchemaId,
+      rowKey: row.key,
+      recordId,
+      payloadIntent: {
+        base_row_version: 3,
+        changes: [
+          {
+            field_key: "timeline.host_refs",
+            action_payload: { kind: "collection_actions_v1", actions: [] },
+          },
+        ],
+      },
+      clientTxnId: "refused-hosts",
+      coalesceKey: `record:${recordId}`,
+      enqueueOrder: 2,
+    });
+    model.dispatchNext();
+    model.settleDispatched({
+      ok: false,
+      status: 422,
+      error: { code: "terminal", message: "refused" },
+    });
+    hook.result.current.commands.discardRejectedCollectionEdit(
+      row.key,
+      "timeline.activity_tags" as never,
+    );
+    expect(withdraw).toHaveBeenCalledTimes(3);
+    expect(
+      hook.result.current.commands.queueCollectionSave(
+        row.key,
+        "timeline.host_refs",
+        "hostRefs",
+        "host-b",
+      ),
+    ).toEqual({ kind: "admitted" });
+    expect(withdraw).toHaveBeenLastCalledWith(recordId, "timeline.host_refs");
+    hook.result.current.commands.discardRejectedCollectionEdit(
+      row.key,
+      "timeline.host_refs",
+    );
+    expect(withdraw).toHaveBeenCalledTimes(5);
+    hook.unmount();
+  });
+
+  it("joins scalar paste and departure by authoring revision while fencing identical newer edits", () => {
+    const row = committedRow();
+    const registry = createTimelineEditorDraftRegistry();
+    const runtime = createWorkbookMutationRuntime(
+      { incidentId: "incident", clientInstanceId: "test" },
+      { create: () => "id" },
+      { execute: vi.fn() },
+    );
+    const enqueue = vi
+      .fn<
+        Parameters<
+          typeof useTimelineMutationCommands
+        >[0]["enqueuePendingReplayUnit"]
+      >()
+      .mockReturnValue(true);
+    const rowsRef = { current: [row] };
+    let txn = 0;
+    const hook = renderHook(() =>
+      useTimelineMutationCommands({
+        captureActionBlocksRecord: () => false,
+        beginViewportContinuity: () => 1,
+        clearViewportContinuity: vi.fn(),
+        clientInstanceId: "test",
+        conflictQueueRef: { current: {} },
+        editorDraftRegistry: registry,
+        enqueuePendingReplayUnit: enqueue,
+        withdrawRejectedCellWrite: () => false,
         incidentId: "incident",
         latestCommittedTimelineRow: (id) => (id === row.recordId ? row : null),
         nextClientTxnId: () => String(++txn),
@@ -282,56 +437,30 @@ describe("Timeline editor draft registry", () => {
       surface: "grid" as const,
     };
     const inspector = { ...grid, surface: "inspector" as const };
-    const first = vi.fn(),
-      second = vi.fn(),
-      other = vi.fn();
+    const save = (value: string, surface: "grid" | "inspector" = "grid") =>
+      hook.result.current.commands.queueScalarSave(
+        row.key,
+        "activitySynopsisText",
+        { continueOnFreshDraft: false, preserveInputFocus: false, surface },
+        value,
+      );
     registry.setDraft(grid, "raw Ω");
     const captured = registry.captureRow(
       row.key,
       "grid",
       new Set(["timeline.activity_synopsis_text"]),
     );
-    hook.result.current.commands.queueScalarSave(
-      row.key,
-      "activitySynopsisText",
-      {
-        continueOnFreshDraft: false,
-        preserveInputFocus: false,
-        surface: "grid",
-      },
-      "raw Ω",
-      first,
-    );
+    expect(save("raw Ω")).toEqual({ kind: "admitted" });
     // An unsubmitted collection draft is not part of this scalar operation.
     registry.setDraft(
       { ...grid, field: "hostRefs" },
       "separate collection input",
     );
-    hook.result.current.commands.queueScalarSave(
-      row.key,
-      "activitySynopsisText",
-      {
-        continueOnFreshDraft: false,
-        preserveInputFocus: false,
-        surface: "grid",
-      },
-      "raw Ω",
-      second,
-    );
+    // Paste and departure of one authoring revision are one queued write.
+    expect(save("raw Ω")).toEqual({ kind: "admitted" });
     expect(enqueue).toHaveBeenCalledTimes(1);
-    expect(first).not.toHaveBeenCalled();
     registry.setDraft(inspector, "raw Ω");
-    hook.result.current.commands.queueScalarSave(
-      row.key,
-      "activitySynopsisText",
-      {
-        continueOnFreshDraft: false,
-        preserveInputFocus: false,
-        surface: "inspector",
-      },
-      "raw Ω",
-      other,
-    );
+    expect(save("raw Ω", "inspector")).toEqual({ kind: "admitted" });
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue.mock.calls[0]?.[0].mutationSignature).not.toBe(
       enqueue.mock.calls[1]?.[0].mutationSignature,
@@ -339,46 +468,24 @@ describe("Timeline editor draft registry", () => {
     registry.setDraft(grid, "raw Ω", row, true);
     registry.settleRevisions(row.key, captured ?? new Map());
     enqueue.mock.calls[0]?.[1]?.({ kind: "accepted" });
-    expect(first).toHaveBeenCalledExactlyOnceWith({ kind: "accepted" });
-    expect(second).toHaveBeenCalledExactlyOnceWith({ kind: "accepted" });
-    expect(other).not.toHaveBeenCalled();
     expect(registry.draftValue(grid)).toBe("raw Ω");
     expect(registry.draftValue(inspector)).toBe("raw Ω");
-    hook.result.current.commands.queueScalarSave(
-      row.key,
-      "activitySynopsisText",
-      {
-        continueOnFreshDraft: false,
-        preserveInputFocus: false,
-        surface: "grid",
-      },
-      "raw Ω",
-      first,
-    );
+    // Identical newer text is new authoring.
+    expect(save("raw Ω")).toEqual({ kind: "admitted" });
     expect(enqueue).toHaveBeenCalledTimes(3);
     expect(enqueue.mock.calls[0]?.[0].mutationSignature).not.toBe(
       enqueue.mock.calls[2]?.[0].mutationSignature,
     );
+    // A rejected write refuses the same unchanged draft, with its reason.
     enqueue.mock.calls[2]?.[1]?.({
       kind: "validation_error",
       message: "Rejected",
     });
-    hook.result.current.commands.queueScalarSave(
-      row.key,
-      "activitySynopsisText",
-      {
-        continueOnFreshDraft: false,
-        preserveInputFocus: false,
-        surface: "grid",
-      },
-      "raw Ω",
-      second,
-    );
-    expect(enqueue).toHaveBeenCalledTimes(3);
-    expect(second).toHaveBeenLastCalledWith({
+    expect(save("raw Ω")).toEqual({
       kind: "validation_error",
       message: "Rejected",
     });
+    expect(enqueue).toHaveBeenCalledTimes(3);
     expect(registry.draftValue(grid)).toBe("raw Ω");
     registry.setDraft(
       grid,
@@ -386,45 +493,24 @@ describe("Timeline editor draft registry", () => {
       row,
       true,
     );
-    hook.result.current.commands.queueScalarSave(
-      row.key,
-      "activitySynopsisText",
-      {
-        continueOnFreshDraft: false,
-        preserveInputFocus: false,
-        surface: "grid",
-      },
-      row.committedValues.activitySynopsisText,
-      second,
-    );
+    expect(save(row.committedValues.activitySynopsisText)).toEqual({
+      kind: "admitted",
+    });
     expect(enqueue).toHaveBeenCalledTimes(3);
-    expect(second).toHaveBeenLastCalledWith({ kind: "accepted" });
     expect(registry.draftValue(grid)).toBeUndefined();
     expect(registry.draftValue({ ...grid, field: "hostRefs" })).toBe(
       "separate collection input",
     );
+    // A queue refusal is answered at once and leaves the revision free to retry.
     registry.setDraft(grid, "refused scalar", row, true);
-    const retryScalar = () =>
-      hook.result.current.commands.queueScalarSave(
-        row.key,
-        "activitySynopsisText",
-        {
-          continueOnFreshDraft: false,
-          preserveInputFocus: false,
-          surface: "grid",
-        },
-        "refused scalar",
-        first,
-      );
-    retryScalar();
-    expect(enqueue).toHaveBeenCalledTimes(4);
-    enqueue.mock.calls[3]?.[2]?.();
-    enqueue.mock.calls[3]?.[1]?.({
+    enqueue.mockReturnValueOnce(false);
+    expect(save("refused scalar")).toEqual({
       kind: "rejected_mutation",
-      message: "Queue capacity",
+      message: "The pending edit queue rejected this mutation.",
     });
+    expect(enqueue).toHaveBeenCalledTimes(4);
     expect(registry.draftValue(grid)).toBe("refused scalar");
-    retryScalar();
+    expect(save("refused scalar")).toEqual({ kind: "admitted" });
     expect(enqueue).toHaveBeenCalledTimes(5);
     expect(enqueue.mock.calls[4]?.[0].clientTxnId).not.toBe(
       enqueue.mock.calls[3]?.[0].clientTxnId,

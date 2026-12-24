@@ -1,3 +1,4 @@
+import { Button, MenuItem } from "../../shared/controls/controls";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // The screenshot picker (Design §13.2), which is also the Incident panel's
 // Screenshots view: the incident's evidence that Evidence previews as an
@@ -282,13 +283,12 @@ export function ScreenshotPicker({
             )}
           </p>
           <div className="rb-toolbar">
-            <button
-              type="button"
-              className="rb-button"
+            <Button
+              tone="secondary"
               onClick={() => setAttempt((value) => value + 1)}
             >
               Retry
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -339,15 +339,14 @@ export function ScreenshotPicker({
           ) : null}
           {listing.nextCursor !== null ? (
             <div className="rb-toolbar">
-              <button
-                type="button"
-                className="rb-button"
+              <Button
+                tone="secondary"
                 disabled={listing.more === "loading"}
                 onClick={showMore}
                 data-testid={reportBuilderTestId("picker-more")}
               >
                 {listing.more === "loading" ? "Loading…" : "Show more"}
-              </button>
+              </Button>
             </div>
           ) : null}
         </>
@@ -401,8 +400,7 @@ function PickerItem({
     );
   return (
     <>
-      <button
-        type="button"
+      <MenuItem
         className="rb-picker-item"
         data-picker-item={item.recordId}
         aria-label={`Insert ${title}`}
@@ -423,15 +421,14 @@ function PickerItem({
       >
         <EvidencePreview recordId={item.recordId} setRetry={setRetry} />
         <span className="rb-picker-title">{title}</span>
-      </button>
+      </MenuItem>
       {retry ? (
-        <button
-          type="button"
-          className="rb-button"
+        <Button
+          tone="secondary"
           onClick={() => slideView.images.forget(new Set([item.recordId]))}
         >
           Retry preview of {title}
-        </button>
+        </Button>
       ) : null}
     </>
   );

@@ -4,12 +4,12 @@ import {
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
 import { useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
 } from "../../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryItem } from "../../../shared/workbookRecoveryNavigation";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   MentionCreationRefreshFeedback,
   MentionOperationFeedback,
@@ -134,7 +134,7 @@ export function TimelineMentionRecovery({
               refresh={() => void owner.refreshCreation(entry.key)}
             />
             {entry.phase === "uncertain" ? (
-              <WorkbookInspectorActionButton
+              <Button
                 tone="secondary"
                 disabled={
                   !owner.canCreate(entry.attempt.review.subject.entityType)
@@ -142,7 +142,7 @@ export function TimelineMentionRecovery({
                 onClick={() => void owner.replayCreation(entry.key)}
               >
                 Replay entity creation
-              </WorkbookInspectorActionButton>
+              </Button>
             ) : null}
           </section>
         ))}

@@ -1,5 +1,5 @@
 import { type CSSProperties, type Ref, useEffect, useState } from "react";
-import { WorkbookInspectorActionButton as Button } from "../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../shared/controls/controls";
 import type {
   WorkbookIncidentAuthority,
   WorkbookIncidentAuthorityPhase,

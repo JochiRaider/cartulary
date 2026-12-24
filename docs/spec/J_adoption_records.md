@@ -3408,6 +3408,110 @@ without membership, writes nothing and respects cancellation, but no acceptance
 criterion named those rules. Core 04 AC-631 now does. No requirement, route,
 schema, stored data, token or fixture changes, and the read behaves as before.
 
+The maintainer's 2026-12-21 answer "Adopt all fourteen" adopts units IF-1 to
+IF-14 of the [workbook interaction feedback
+drafts](../handoffs/workbook-interaction-feedback-spec-drafts-tracker.md). The
+answer "Accept all" of the same day had approved decisions D-1 to D-13 of the
+[remediation
+tracker](../handoffs/workbook-interaction-feedback-remediation-tracker.md). A
+rendered review of the workbook had found that controls give little feedback to
+pointer input, that leaving a cell editor waited for the server, and that
+editing an inspector field took a form step per field.
+
+Core 03 REQ-03-300, REQ-03-218, REQ-03-099, REQ-03-295, REQ-03-314, §13.4,
+§13.5 and §14.9 now gate departure from a grid editor on local queue admission
+(IF-1). Before, the destination opened only once the server had accepted the
+write. An admitted write's outcome belongs to its cell: the cell is pending
+until the server accepts, and a rejection that arrives after the analyst has
+left keeps the exact draft on the cell and moves no focus. A commit refused
+before admission keeps its editor, as before. Queue order, replay, coalescing
+and the 64-unit capacity are unchanged, so a rejected edit no longer holds the
+analyst at its cell and later edits queue behind it. Core 04 AC-485 follows,
+and the new AC-702 covers departure under a held write, a late rejection, a
+write paused for reauthentication and refusal before admission (IF-2). Core 03
+§2.3A and Core 04 AC-456 let Enter submit an ordinary Details editor whose
+control uses the grid-editor key contract; blur, Tab and navigation still never
+submit (IF-8).
+
+Design 0.11.0 states cell state by the write and not by a mounted editor, adds
+the `terminal_replay_failure` error family and one announcement for a late
+rejection, and removes the waiting state from the grid keyboard state machine
+(IF-3; §8.2, §8.6, §10.8, §12.5, §14.2). It adds hover and pressed states for
+every enabled control, a tab family, the missing `button.quiet` row, their
+component tokens, six contrast pairs and D-AC-087 (IF-4; front matter, §12.1 to
+§12.3, §14.3, §18.5). It declares a color scheme per theme (IF-5; §3.8). It
+centres cell text, keeps the read and edit boxes identical, keeps grid-library
+colors off rendered cells, sets boundary tokens and closes grid patterns to the
+range-selection hatch (IF-6; §3.9, §6.1, §8.2). It places and identifies the
+creation draft row (IF-7; §3.9, §8.3), edits an inspector field in its own row
+(IF-8; §8.4, §12.5, §12.7), makes Copy and Edit icon buttons and registers nine
+icons (IF-9; §3.11, §12.4), fixes the View-bar order and the saved-view
+allocation (IF-10; §7.1, §8.3, §8.4, D-AC-035), shows Commands paging only
+above one page (IF-11; §8.3A), adds a wording rule (IF-12; §12.8), and sizes
+the narrow-band dock from `{layout.inspectorMaxWidth}`, retiring the 560 px
+overlay literal (IF-13; §3.6, §7.4).
+
+Testing Harness TH-HARNESS-REQ-417 moves the UI review action request to
+`cartulary.ui_review_action.v5`, which adds `hover` and `hold_writes`, and the
+§8.5 observation context records `pointer` and `writes_held` in
+`cartulary.ui_review_bundle.v5`, verified by the new TH-HARNESS-AC-230 (IF-14).
+A hold delays delivery only and takes no endpoint from the caller. Action v4
+and bundle v4 have no compatibility reader.
+
+Four points were settled on rechecking the drafts before applying them. Core
+03, Core 04 and Design carry no dated amendment marks, so the marks the drafts
+held for those documents were left out. One Design sentence of IF-4 said that
+the primary input "can hover", wording that Design §2.1 excludes; it reads
+"supports hover". IF-14 also changed three sentences of the Testing Harness
+NLSpec, in §8 and §8.5, that restate the action and bundle versions and that
+the draft had not listed. The sentence of Design §8.3 that reports the measured
+correction geometry is unchanged: IF-6 leaves it to the measurement taken with
+the grid work. No route, schema, stored data or wire format changes. At
+adoption the client and the harness implement none of the fourteen units, and
+`contracts/design/tokens.v1.json` and `contracts/design/presentation.v2.json`
+do not yet carry the new tokens or the new error family.
+
+The held sentence of Design §8.3 was applied on 2026-12-21, after the grid
+work drew the focus indicator of a cell editor inside its box. It now reads "a
+220px cell whose 219px editor draws its focus indicator inside its own box;
+the budget exceeds the cell's 220px focused extent". The draft of IF-6 gave a
+220px editor. A seeded review of the Evidence `Requested` correction editor
+measured 219px, because the cell's 1px column boundary lies inside the 220px
+column. The 240 px minimum work area and the freeze formula are unchanged.
+
+The maintainer's 2026-12-23 answer "Widen to 15rem" gives the View bar's
+surface/view group one size in every band. The question named the change:
+Design's narrow and compact sizes go from 12rem and 10rem to the base band's
+15rem. The bars work had measured the exact band sizes of IF-10 on Timeline. A
+view's name had room for about eight characters at 1024 px and five at 768 px,
+with 189 px and 256 px of the bar unused beside it, and the default label
+`Base surface` was cut at 768 px. Design 0.11.1 replaces
+`layout.viewBarSavedViewBaseMinInlineSize`,
+`layout.viewBarSavedViewNarrowMinInlineSize` and
+`layout.viewBarSavedViewCompactMinInlineSize` with the one token
+`layout.viewBarSavedViewInlineSize` of 15rem, and §7.1 names it for base,
+narrow and compact desktop. The rest of IF-10 stands: the group takes exactly
+its size, its label truncates inside it, and spare inline size goes to the one
+flexible gap. `contracts/design/tokens.v1.json` carries the same change, and
+the three retired names have no alias. No requirement, route, schema or stored
+data changes.
+
+The maintainer's 2026-12-24 answer "Narrow the sentence" changes two sentences
+of the paragraph that IF-14 added to Testing Harness TH-HARNESS-REQ-417. As
+adopted on 2026-12-21 the paragraph said that after a hold's bound "the next
+observation reports the expiry", and that observations report "how many
+responses are withheld". The same unit fixed the bundle's observation context
+as an exact list that gained `pointer` and `writes_held` only, and left the
+observations component at v1, so no field could carry a count or an expiry.
+Building the review interface found the gap. The paragraph now says that after
+the bound the adapter delivers the responses and "a capture taken afterwards
+reports `writes_held` false", and that observations report "whether writes are
+held and whether the pointer rests on a target". A count would not show that a
+given write is in flight, because a hold also withholds the application's
+`POST` queries; the capture shows that. The bounds, the exact field lists, the
+§8.5 schema rows and TH-HARNESS-AC-230 are unchanged. No schema, route or
+stored data changes.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3420,7 +3524,7 @@ records are in §J.1 or in the document the row names.
 
 | Record | Date | Adoption decision | Scope adopted on that date | Later records that amend it |
 | --- | --- | --- | --- | --- |
-| §1.1 | 2026-10-06 | Investigation workbench amendment | Core 00 REQ-00-077; Core 01 REQ-01-680 through REQ-01-684 and §3.3.1; Core 03 REQ-03-311 through REQ-03-318, §2 and §14.9; Core 04 REQ-04-169, REQ-04-170 and AC-572 through AC-597; Design 0.6.0. Source baseline commit `886750d965278a32452dbbeced77f55910f758f5`. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-03-318 trailer; Core amendment sections and history sentences, for the locate-route paragraph and REQ-03-311; Core 03 and Core 04 history and difference wording, for two sentences of REQ-03-311; Criteria that tested a one-time change, for one sentence of AC-596; Slogans and hedges, for one sentence of Core 03 §14.9 |
+| §1.1 | 2026-10-06 | Investigation workbench amendment | Core 00 REQ-00-077; Core 01 REQ-01-680 through REQ-01-684 and §3.3.1; Core 03 REQ-03-311 through REQ-03-318, §2 and §14.9; Core 04 REQ-04-169, REQ-04-170 and AC-572 through AC-597; Design 0.6.0. Source baseline commit `886750d965278a32452dbbeced77f55910f758f5`. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-03-318 trailer; Core amendment sections and history sentences, for the locate-route paragraph and REQ-03-311; Core 03 and Core 04 history and difference wording, for two sentences of REQ-03-311; Criteria that tested a one-time change, for one sentence of AC-596; Slogans and hedges, for one sentence of Core 03 §14.9; Workbook interaction feedback IF-1 to IF-14, for one clause of REQ-03-314 and one sentence of §14.9 |
 | §1.2 | 2026-10-28 | Incident hard cutover and coordinated Reporting adoption | Reporting 1.4.0 and Report Composition 1.3.0 with the reviewed incident amendments in Core 00 through Core 04. Reviewed candidate commit `6d3472ff6758100c963d8dafc20eb03189188885`. | §1.7 for the Reporting source and render boundaries; Core 01 history and difference wording, for the removed §10.4 paragraph that cited it; Reporting job-control companion, for the two Reporting blocks that kept their proposed mark; Editorial patch of 2026-12-15 (Reporting Table 5-C history), for the Report Composition and Reporting derivation profile rows of Reporting Table 5-C; Reporting 1.6.0, for the composition mismatch sentences after REQ-RPT-027f and Table 23-F |
 | §1.3 | 2026-10-29 | Network Flow bounded-import adoption | Network Flow 8.0.0 (major 8, state 5), Extensions 0.13.0, and their coordinated amendments in Core 00, Core 01, Core 03 and Core 04. Candidate prepared from commit `b6d073974802489edfeb892d39f48b128b9d00c4`. | §1.5, §1.5.1, complete incident portability |
 | §1.4 | 2026-10-29 | Target-neutral CSV source admission | Core 01 §17.2, Core 03 §11, Core 04 AC-262 through AC-264A, Network Flow §10.1, and the Extensions §1 coordination statement. | §1.5; Core amendment sections and history sentences, for REQ-03-170 |
@@ -3587,9 +3691,12 @@ records are in §J.1 or in the document the row names.
 | Report builder FX-S2 | 2026-12-19 | Owner decision Q-7 and instruction to implement the reviewed fixtures plan | Design 0.10.4 §13.2 admits retired decks after active decks with Past exports and deletion for editor and higher incident roles. |
 | Inspector reading position RP-1a, RP-2 and RA-1 | 2026-12-20 | Maintainer answers "Adopt RP-1a, RP-2, RA-1" and "Corrected wording (Recommended)" | Design 0.10.5 §12.7 and §8.3, Core 03 REQ-03-292, Core 04 AC-701. The inspector body keeps its reading position through late layout change; an opener that names no row opens the active cell's row. RP-1b and RP-3 remain proposed. | None |
 | Inspector reading position RP-1b, RP-3 and RP-4 | 2026-12-20 | Maintainer answer "Adopt all three" | Design 0.10.6 §12.7 and §8.3A. The focused control and a reader's scroll position are kept through late layout change, except while an attached field editor holds focus; a scroll the client makes is not newer user intent. | None |
-| UI review interface RT-1 to RT-3 | 2026-12-20 | Maintainer answer "Adopt all three" | Testing Harness TH-HARNESS-REQ-417, §8.5 and TH-HARNESS-AC-229: UI review action request v4 (documented workbook keys, zoom 200, text spacing) and bundle v4 recording text spacing; referring schemas keep their versions. | None |
+| UI review interface RT-1 to RT-3 | 2026-12-20 | Maintainer answer "Adopt all three" | Testing Harness TH-HARNESS-REQ-417, §8.5 and TH-HARNESS-AC-229: UI review action request v4 (documented workbook keys, zoom 200, text spacing) and bundle v4 recording text spacing; referring schemas keep their versions. | Workbook interaction feedback IF-1 to IF-14, for the action request and bundle versions, the action table and the requirement's trailer |
 | Links unit SP-2 | 2026-12-21 | Maintainer answer "Move and amend" | Core 02 REQ-02-066 and REQ-02-170. A merge repoints a retained link whose other endpoint record is soft-deleted, and such a counterpart never refuses a merge. | None |
 | Links unit SP-1 | 2026-12-21 | Maintainer answer "Adopt SP-1" | Core 04 AC-631. It now also covers authorization of each further page, a closed incident, a deployment administrator without membership, and the absence of effects of a completed or cancelled record-reference read. | None |
+| Workbook interaction feedback IF-1 to IF-14 | 2026-12-21 | Maintainer answer "Adopt all fourteen" | Core 03 REQ-03-300, REQ-03-218, REQ-03-099, REQ-03-295, REQ-03-314, §2.3A, §13.4, §13.5 and §14.9; Core 04 AC-485, AC-456 and the new AC-702; Design 0.11.0 front matter, §3.6, §3.8, §3.9, §3.11, §6.1, §7.1, §7.4, §8.2, §8.3, §8.3A, §8.4, §8.6, §10.8, §12.1 to §12.5, §12.7, §12.8, §14.2, §14.3, §18.4 and §18.5; Testing Harness TH-HARNESS-REQ-417, §8, §8.5 and TH-HARNESS-AC-230. Departure from a grid editor is gated on local admission, and a late rejection marks the cell and moves no focus; controls gain hover and pressed states; an inspector field is edited in its own row; UI review action request v5 and bundle v5. The record is the "Adopt all fourteen" paragraphs of §J.1, whose last paragraph records the Design §8.3 correction-geometry sentence applied the same day with its measurement. | View-bar group size, for the three band tokens of IF-10 and the §7.1 sentence that names them; Review hold reporting, for two sentences of the TH-HARNESS-REQ-417 paragraph of IF-14 |
+| View-bar group size | 2026-12-23 | Maintainer answer "Widen to 15rem" | Design 0.11.1 front matter and §7.1. The View bar's surface/view group takes one size, `{layout.viewBarSavedViewInlineSize}` of 15rem, in base, narrow and compact desktop; the three band tokens are retired. The record is the "Widen to 15rem" paragraph of §J.1. | None |
+| Review hold reporting | 2026-12-24 | Maintainer answer "Narrow the sentence" | Testing Harness TH-HARNESS-REQ-417, v5 action paragraph. After a hold's bound the adapter delivers the withheld responses and a capture taken afterwards reports `writes_held` false; observations report whether writes are held and whether the pointer rests on a target. The withheld count and the expiry report are withdrawn. The record is the "Narrow the sentence" paragraph of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

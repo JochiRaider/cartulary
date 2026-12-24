@@ -25,6 +25,8 @@ import type {
   DeckExportPages,
 } from "../../services/reportCompositionClient";
 import { TabFileURLs } from "../../services/storedFileContent";
+import { Button, ButtonLink } from "../../shared/controls/controls";
+import { ListTimestamp, listTimestamp } from "../../shared/listTimestamp";
 import {
   isTemporaryUnavailability,
   isUnappliedRefusal,
@@ -90,16 +92,6 @@ const pageLabels: Readonly<Record<DeckExportPages, string>> = {
 };
 
 const noRuns = () => () => {};
-
-function exportTime(value: string) {
-  const time = new Date(value);
-  return Number.isNaN(time.getTime())
-    ? value
-    : time.toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      });
-}
 
 function denied(answer: {
   status: number;
@@ -456,24 +448,23 @@ export function ExportPanel({
 
   const fileActions = (exportId: string, label: string) => (
     <span className="rb-toolbar">
-      <button
-        type="button"
-        className="rb-button"
+      <Button
+        tone="secondary"
         aria-label={`Open ${label}`}
         onClick={() => openExport(exportId)}
         data-testid={reportBuilderExportTestId(exportId, "open")}
       >
         Open
-      </button>
-      <a
-        className="rb-button"
+      </Button>
+      <ButtonLink
+        tone="secondary"
         href={client.exportContentHref(incidentId, compositionId, exportId)}
         download=""
         aria-label={`Download ${label}`}
         data-testid={reportBuilderExportTestId(exportId, "download")}
       >
         Download
-      </a>
+      </ButtonLink>
     </span>
   );
 
@@ -526,13 +517,12 @@ export function ExportPanel({
               ? temporaryUnavailabilityText("Retry")
               : "Exports could not be loaded."}
           </p>
-          <button
-            type="button"
-            className="rb-button"
+          <Button
+            tone="secondary"
             onClick={() => setAttempt((value) => value + 1)}
           >
             Retry
-          </button>
+          </Button>
         </div>
       ) : history.items.length === 0 ? (
         <p className="rb-muted" role="status">
@@ -544,8 +534,7 @@ export function ExportPanel({
           data-testid={reportBuilderTestId("export-history")}
         >
           {history.items.map((item) => {
-            const time = exportTime(item.created_at);
-            const label = `export of ${time}`;
+            const label = `export of ${listTimestamp(item.created_at)}`;
             return (
               <li
                 key={item.export_id}
@@ -553,12 +542,10 @@ export function ExportPanel({
                 data-testid={reportBuilderExportTestId(item.export_id)}
               >
                 <span className="rb-export-item-text">
-                  <time
+                  <ListTimestamp
                     data-generated-metadata="report-builder-export-time"
-                    dateTime={item.created_at}
-                  >
-                    {time}
-                  </time>
+                    value={item.created_at}
+                  />
                   <span className="rb-muted">
                     {" "}
                     · {pageLabels[item.pages]} · {item.page_count}{" "}
@@ -570,30 +557,27 @@ export function ExportPanel({
                 ) : canDelete && confirming === item.export_id ? (
                   <span className="rb-toolbar">
                     <span>Delete this export?</span>
-                    <button
-                      type="button"
-                      className="rb-button"
-                      // biome-ignore lint/a11y/noAutofocus: the safe choice takes focus first (§12.8).
+                    <Button
+                      tone="secondary"
+                      // The safe choice takes focus first (§12.8).
                       autoFocus
                       onClick={() => setConfirming(null)}
                     >
                       Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="rb-button rb-button--danger"
+                    </Button>
+                    <Button
+                      tone="danger"
                       onClick={() => deleteExport(item.export_id)}
                     >
                       Delete
-                    </button>
+                    </Button>
                   </span>
                 ) : (
                   <>
                     {fileActions(item.export_id, label)}
                     {canDelete ? (
-                      <button
-                        type="button"
-                        className="rb-button rb-button--quiet"
+                      <Button
+                        tone="quiet"
                         disabled={!!deleting}
                         aria-label={`Delete ${label}`}
                         onClick={() => setConfirming(item.export_id)}
@@ -603,7 +587,7 @@ export function ExportPanel({
                         )}
                       >
                         Delete
-                      </button>
+                      </Button>
                     ) : null}
                   </>
                 )}
@@ -620,15 +604,14 @@ export function ExportPanel({
       ) : null}
       {history.kind === "listed" && history.nextCursor !== null ? (
         <div className="rb-toolbar">
-          <button
-            type="button"
-            className="rb-button"
+          <Button
+            tone="secondary"
             disabled={history.more === "loading"}
             onClick={showMore}
             data-testid={reportBuilderTestId("export-history-more")}
           >
             {history.more === "loading" ? "Loading…" : "Show more"}
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -660,9 +643,9 @@ function ExportControls({
         <p>
           {run.message} {pageLabels[run.pages]}.
         </p>
-        <button type="button" className="rb-button" onClick={onRecover}>
+        <Button tone="secondary" onClick={onRecover}>
           Recover export
-        </button>
+        </Button>
       </div>
     );
   const busy = run?.phase === "starting" || run?.phase === "running";
@@ -689,15 +672,14 @@ function ExportControls({
       </fieldset>
       {busy ? null : (
         <div className="rb-toolbar">
-          <button
-            type="button"
-            className="rb-button rb-button--primary"
+          <Button
+            tone="primary"
             disabled={!saved}
             onClick={onStart}
             data-testid={reportBuilderTestId("export-start")}
           >
             Export PDF
-          </button>
+          </Button>
           {saved ? null : (
             <span className="rb-muted">Waiting for the deck to save</span>
           )}
@@ -732,15 +714,14 @@ function ExportControls({
               ? "Waiting to start"
               : `${run.completed} of ${run.total} slides drawn`}
           </span>
-          <button
-            type="button"
-            className="rb-button"
+          <Button
+            tone="secondary"
             disabled={run.canceling || !run.cancelable}
             onClick={onCancel}
             data-testid={reportBuilderTestId("export-cancel")}
           >
             {run.canceling ? "Canceling…" : "Cancel"}
-          </button>
+          </Button>
         </div>
       ) : null}
       {run?.phase === "unavailable" ? (

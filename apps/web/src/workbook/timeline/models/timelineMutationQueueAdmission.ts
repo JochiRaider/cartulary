@@ -1,4 +1,4 @@
-import type { GridEditCommitOutcome } from "@cartulary/grid-adapter";
+import type { GridEditCommitRefusal } from "@cartulary/grid-adapter";
 import type { PendingReplayPayloadIntent } from "../../runtime/pending/workbookPendingQueue";
 import { buildStableMutationSignature } from "../../runtime/pending/workbookPendingQueue";
 import {
@@ -26,7 +26,7 @@ export type TimelineMutationAdmission =
   | { readonly kind: "accepted_no_change" }
   | {
       readonly kind: "rejected";
-      readonly outcome: GridEditCommitOutcome;
+      readonly outcome: GridEditCommitRefusal;
     };
 
 export function planTimelineScalarMutation({

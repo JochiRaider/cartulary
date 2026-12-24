@@ -1,4 +1,5 @@
 import {
+  cartularyControlLayerCssText,
   cartularyDefaultThemeId,
   cartularyDesignThemeCssText,
 } from "@cartulary/ui-contracts";
@@ -10,6 +11,7 @@ if (!root) throw new Error("missing measurement root");
 ReactDOM.createRoot(root).render(
   <>
     <style>{cartularyDesignThemeCssText}</style>
+    <style>{cartularyControlLayerCssText}</style>
     <style>{`body { margin: 0; background: var(--ct-colors-canvas); }`}</style>
     <main
       className="cartulary-shell"

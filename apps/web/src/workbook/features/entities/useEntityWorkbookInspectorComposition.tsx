@@ -16,7 +16,6 @@ import {
   requireViewContract,
   type ViewContract,
 } from "@cartulary/view-contracts";
-import { X } from "lucide-react";
 import {
   type Dispatch,
   type RefObject,
@@ -29,6 +28,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import {
+  Button,
+  IconButton,
+  InformationChip,
+} from "../../../shared/controls/controls";
+import { Icon } from "../../../shared/controls/icons";
 import { type SheetRef, sheetRefKey } from "../../../shared/sheetRef";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import {
@@ -45,7 +50,6 @@ import {
 } from "../../inspector/inspectorCapabilityResolver";
 import { inspectorRelatedRecordSeeds } from "../../inspector/inspectorRelatedRecordModel";
 import { prepareWorkbookInspectorChange } from "../../inspector/prepareWorkbookInspectorChange";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   WorkbookInspectorConfirmation,
   WorkbookInspectorFeedbackView,
@@ -840,6 +844,7 @@ function EntityDetails(props: EntityDetailsProps) {
           activeField={props.editFieldKey}
           activeAction={props.edit.identity.action}
           attachmentId={props.edit.attachment}
+          unsaved={props.edit.draft !== null}
           controlRef={props.edit.controlRef}
           onEdit={props.setEditFieldKey}
           onDetach={() => props.setEditFieldKey("")}
@@ -890,7 +895,8 @@ function useEntityEditSlots(props: EntityDetailsProps) {
           <fieldset style={{ margin: 0, padding: 0, border: 0 }}>
             <legend>Assignment action</legend>
             {(["add", "remove"] as const).map((mode) => (
-              <WorkbookInspectorActionButton
+              <Button
+                tone="secondary"
                 key={mode}
                 type="button"
                 aria-pressed={props.collectionMode === mode}
@@ -903,7 +909,7 @@ function useEntityEditSlots(props: EntityDetailsProps) {
                   <span aria-hidden="true">✓ </span>
                 ) : null}
                 {mode === "add" ? "Add parties" : "Remove parties"}
-              </WorkbookInspectorActionButton>
+              </Button>
             ))}
           </fieldset>
         ) : null}
@@ -923,7 +929,7 @@ function useEntityEditSlots(props: EntityDetailsProps) {
       </>
     ),
     actions: (
-      <WorkbookInspectorActionButton
+      <Button
         data-testid={genericEditSubmitTestId(props.contract.viewSchemaId)}
         disabled={props.mutationPending || !props.edit.canSubmit}
         tone="primary"
@@ -931,7 +937,7 @@ function useEntityEditSlots(props: EntityDetailsProps) {
         onClick={() => void props.submitEdit()}
       >
         Update
-      </WorkbookInspectorActionButton>
+      </Button>
     ),
     feedback: (
       <>
@@ -974,22 +980,21 @@ function EntityAliases(props: EntityDetailsProps) {
       <h3 style={sectionTitleStyle}>Aliases</h3>
       <div style={entityAliasListStyle}>
         {props.selectedEntity.aliases.map((alias) => (
-          <span key={alias.itemRef} style={tagChipStyle}>
+          <InformationChip key={alias.itemRef} style={tagChipStyle}>
             {alias.displayText}
-            <button
-              aria-label={`Remove alias ${alias.displayText}`}
+            <IconButton
+              label={`Remove alias ${alias.displayText}`}
               disabled={props.mutationPending || !props.aliasRemove.canSubmit}
               style={aliasRemoveButtonStyle}
-              type="button"
               onClick={() =>
                 void props.submitAliasActions([
                   { op: "remove_alias", item_ref: alias.itemRef },
                 ])
               }
             >
-              <X aria-hidden="true" size={12} />
-            </button>
-          </span>
+              <Icon id="remove" size={12} />
+            </IconButton>
+          </InformationChip>
         ))}
       </div>
       <WorkbookInspectorDraftFeedback
@@ -1014,14 +1019,13 @@ function EntityAliases(props: EntityDetailsProps) {
           value={props.aliasDraft}
           onChange={(event) => props.setAliasDraft(event.target.value)}
         />
-        <button
+        <Button
+          tone="secondary"
           disabled={
             props.mutationPending ||
             !props.aliasEdit.canSubmit ||
             props.aliasDraft.trim() === ""
           }
-          style={secondaryActionButtonStyle}
-          type="button"
           onClick={() =>
             void props.submitAliasActions([
               { op: "add_alias", alias_text: props.aliasDraft },
@@ -1029,7 +1033,7 @@ function EntityAliases(props: EntityDetailsProps) {
           }
         >
           Add alias
-        </button>
+        </Button>
       </div>
       {props.aliasFeedback.message ? (
         <p id={feedbackId} role="alert">
@@ -1175,7 +1179,7 @@ function EntityRelationships(
       : {}),
     commands: (
       <>
-        <WorkbookInspectorActionButton
+        <Button
           tone="secondary"
           disabled={
             state.state === "initial_loading" || state.state === "refreshing"
@@ -1183,7 +1187,7 @@ function EntityRelationships(
           onClick={() => props.refreshTimelinePreview(selected.recordId)}
         >
           Refresh Timeline preview
-        </WorkbookInspectorActionButton>
+        </Button>
         <EntityMergePresentation
           canMerge={props.canMerge}
           merge={props.merge}
@@ -1320,17 +1324,16 @@ function EntityMergePresentation({
     >
       <h3 style={sectionTitleStyle}>Merge</h3>
       {!open ? (
-        <button
+        <Button
+          tone="secondary"
           data-testid={entityMergeControlTestId("start")}
-          style={secondaryActionButtonStyle}
-          type="button"
           onClick={() => {
             setEntityActionFeedback(null);
             merge.commands.start();
           }}
         >
           Start merge
-        </button>
+        </Button>
       ) : (
         <>
           <fieldset ref={pickerRef} style={mergeFieldsetStyle}>
@@ -1373,7 +1376,7 @@ function EntityMergePresentation({
                       : `${listed.length} duplicate${listed.length === 1 ? "" : "s"} on this page.${candidates.hasMore ? " More duplicates are available." : ""}`}
             </p>
             <div style={mergeActionsStyle}>
-              <WorkbookInspectorActionButton
+              <Button
                 tone="quiet"
                 aria-disabled={
                   candidates.previous.length === 0 ||
@@ -1383,10 +1386,10 @@ function EntityMergePresentation({
                 onClick={() => void candidates.previousPage()}
               >
                 Previous duplicates
-              </WorkbookInspectorActionButton>
+              </Button>
               {candidates.failedRead !== null &&
               candidates.failure !== "unusable_continuation" ? (
-                <WorkbookInspectorActionButton
+                <Button
                   tone="quiet"
                   aria-disabled={candidates.pendingAction !== null || undefined}
                   onClick={() => {
@@ -1395,9 +1398,9 @@ function EntityMergePresentation({
                   }}
                 >
                   Retry duplicate read
-                </WorkbookInspectorActionButton>
+                </Button>
               ) : null}
-              <WorkbookInspectorActionButton
+              <Button
                 tone="quiet"
                 aria-disabled={
                   !candidates.hasMore ||
@@ -1407,8 +1410,8 @@ function EntityMergePresentation({
                 onClick={() => void candidates.next()}
               >
                 Next duplicates
-              </WorkbookInspectorActionButton>
-              <WorkbookInspectorActionButton
+              </Button>
+              <Button
                 tone="quiet"
                 aria-disabled={
                   candidates.pendingAction !== null ||
@@ -1418,7 +1421,7 @@ function EntityMergePresentation({
                 onClick={() => void candidates.restart()}
               >
                 Restart duplicate search
-              </WorkbookInspectorActionButton>
+              </Button>
             </div>
           </fieldset>
           {target?.phase === "reading" ? (
@@ -1430,7 +1433,7 @@ function EntityMergePresentation({
               <p role="alert" style={bodyStyle}>
                 {target.message}
               </p>
-              <WorkbookInspectorActionButton
+              <Button
                 tone="quiet"
                 onClick={() => {
                   focusChooser();
@@ -1438,7 +1441,7 @@ function EntityMergePresentation({
                 }}
               >
                 Retry merge target read
-              </WorkbookInspectorActionButton>
+              </Button>
             </div>
           ) : null}
           <label style={labelStyle}>
@@ -1498,20 +1501,20 @@ function EntityMergePresentation({
                     Finish or explicitly discard changes to both merge
                     participants before reviewing.
                   </p>
-                  <button
-                    style={secondaryActionButtonStyle}
-                    type="button"
+                  <Button
+                    tone="secondary"
                     onClick={merge.commands.discardDrafts}
                   >
                     Discard participant drafts
-                  </button>
+                  </Button>
                 </div>
               ) : null}
             </div>
           ) : null}
           {reviewed === null ? (
             <div>
-              <button
+              <Button
+                tone="secondary"
                 data-testid={entityMergeControlTestId("review")}
                 aria-describedby={gate === null ? undefined : gateId}
                 disabled={
@@ -1520,12 +1523,10 @@ function EntityMergePresentation({
                   !plan.valid ||
                   hasAffectedDraft
                 }
-                style={secondaryActionButtonStyle}
-                type="button"
                 onClick={merge.commands.review}
               >
                 Review merge
-              </button>
+              </Button>
               {gate === null ? null : (
                 <p id={gateId} style={bodyStyle}>
                   {gate}
@@ -1575,19 +1576,6 @@ const inputStyle = {
   padding: "0.65rem 0.75rem",
   font: "inherit",
   color: "var(--ct-component-text-input-textColor)",
-};
-const actionButtonStyle = {
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  border: "var(--ct-component-button-secondary-border)",
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  padding: "0.55rem 0.9rem",
-  font: "inherit",
-  cursor: "pointer",
-};
-const secondaryActionButtonStyle = {
-  ...actionButtonStyle,
-  background: "var(--ct-colors-surface-3)",
 };
 const mergeFieldsetStyle = {
   display: "grid",
@@ -1665,21 +1653,12 @@ const entityAliasListStyle = {
   flexWrap: "wrap" as const,
   gap: "0.35rem",
 };
-const tagChipStyle = {
-  ...relationshipChipStyle,
-  border: "var(--ct-component-chip-border)",
-  background: "var(--ct-component-chip-backgroundColor)",
-  color: "var(--ct-component-chip-textColor)",
-};
+// Layout only: the control layer paints an alias chip.
+const tagChipStyle = relationshipChipStyle;
+// Layout only: the remove control sits inside its alias chip.
 const aliasRemoveButtonStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  border: 0,
-  background: "transparent",
-  color: "inherit",
-  cursor: "pointer",
-  padding: 0,
+  minInlineSize: 0,
+  minBlockSize: 0,
 };
 const aliasAddRowStyle = {
   display: "grid",

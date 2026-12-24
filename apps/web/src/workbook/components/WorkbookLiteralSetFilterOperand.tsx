@@ -4,16 +4,13 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import {
   appendFilterDraftMember,
   type FilterDraftControl,
   type FilterDraftMember,
 } from "../models/workbookQuery";
-import {
-  inputStyle,
-  secondaryButtonStyle,
-  stackedLabelStyle,
-} from "./workbookGridControlStyles";
+import { inputStyle, stackedLabelStyle } from "./workbookGridControlStyles";
 
 /** Only presentation and pending focus live here; raw members belong to FilterDraft. */
 export function WorkbookLiteralSetFilterOperand({
@@ -97,10 +94,9 @@ export function WorkbookLiteralSetFilterOperand({
               }}
             />
           </label>
-          <button
-            type="button"
+          <Button
+            tone="quiet"
             ref={registerItem?.(`member_remove:${member.id}`)}
-            style={secondaryButtonStyle}
             aria-label={`${removeLabel ?? `Remove ${valueLabel.toLowerCase()}`} ${index + 1}`}
             onClick={() => {
               pendingFocus.current =
@@ -109,17 +105,16 @@ export function WorkbookLiteralSetFilterOperand({
             }}
           >
             Remove
-          </button>
+          </Button>
         </div>
       ))}
-      <button
-        type="button"
+      <Button
+        tone="quiet"
         ref={(element) => {
           add.current = element;
           registerItem?.("member_add")(element);
         }}
         {...(members.length === 0 ? feedbackFor("value") : {})}
-        style={secondaryButtonStyle}
         onClick={() => {
           const next = appendFilterDraftMember(members);
           pendingFocus.current = next.at(-1)?.id ?? "add";
@@ -127,7 +122,7 @@ export function WorkbookLiteralSetFilterOperand({
         }}
       >
         {addLabel}
-      </button>
+      </Button>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   reportBuilderTestId,
   type StableTestId,
 } from "@cartulary/ui-contracts";
+import { Tab } from "../../shared/controls/controls";
 
 import { MenuButton, type MenuItem } from "../MenuButton";
 import { ToolButton } from "./ToolButton";
@@ -126,15 +127,13 @@ export function DimToggle({
   readonly onToggle: () => void;
 }) {
   return (
-    <button
+    <Tab
       aria-disabled={enabled ? undefined : true}
       aria-pressed={pressed}
-      className="rb-button rb-button--quiet"
       data-testid={testId}
       onClick={enabled ? onToggle : undefined}
-      type="button"
     >
       Dim
-    </button>
+    </Tab>
   );
 }

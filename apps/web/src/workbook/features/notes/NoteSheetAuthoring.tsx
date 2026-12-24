@@ -1,6 +1,6 @@
 import { useContext, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { workbookFormFieldsStyle } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { NoteCreateContext, noteSheetAttachment } from "./NoteCreateContext";
 import { NoteSourceControl } from "./NoteSourceControl";
 

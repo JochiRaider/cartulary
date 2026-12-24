@@ -58,7 +58,6 @@ export type WorkbookNavigationActions = {
   ) => void;
 };
 export type WorkbookWorkbench = WorkbookNavigationActions & {
-  readonly navigationReady: boolean;
   /**
    * Open an extension workspace with a field-value seed held in memory for
    * that workspace (Core 03 REQ-03-321). Sheet selection records the Return

@@ -1,4 +1,5 @@
 import {
+  cartularyControlLayerCssText,
   cartularyDefaultThemeId,
   cartularyDesignThemeCssText,
 } from "@cartulary/ui-contracts";
@@ -20,6 +21,7 @@ export function AppRoot({
   return (
     <StrictMode>
       <style>{cartularyDesignThemeCssText}</style>
+      <style>{cartularyControlLayerCssText}</style>
       <style>
         {`
           :root {

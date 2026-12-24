@@ -5,6 +5,8 @@ import {
   workbookSortOptionTestId,
 } from "@cartulary/ui-contracts";
 import { type RefObject, useMemo, useRef } from "react";
+import { Button, MenuItem } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import {
@@ -12,13 +14,7 @@ import {
   type WorkbookGridQueryControlProjection,
   workbookOrderedSortLimit,
 } from "../models/workbookGridQueryControls";
-import {
-  controlButtonStyle,
-  menuFrameStyle,
-  menuItemSelectedStyle,
-  menuItemStyle,
-  menuStyle,
-} from "./workbookGridControlStyles";
+import { menuFrameStyle, menuStyle } from "./workbookGridControlStyles";
 
 export function WorkbookSortControl({
   constrained,
@@ -82,7 +78,8 @@ export function WorkbookSortControl({
         ...(constrained ? constrainedSortMenuFrameStyle : null),
       }}
     >
-      <button
+      <Button
+        tone="quiet"
         ref={triggerRef}
         aria-controls={isOpen ? workbookSortMenuTestId(surface) : undefined}
         aria-expanded={isOpen}
@@ -94,7 +91,6 @@ export function WorkbookSortControl({
         }
         data-testid={workbookSortMenuTriggerTestId(surface)}
         style={sortControlButtonStyle}
-        type="button"
         onClick={() => {
           if (!isOpen) navigation.prepareOpen(initialKey);
           onToggle();
@@ -107,8 +103,9 @@ export function WorkbookSortControl({
           if (!isOpen) onToggle();
         }}
       >
+        <Icon id="sort" />
         Sort
-      </button>
+      </Button>
       {isOpen ? (
         <div
           ref={panel}
@@ -145,7 +142,7 @@ export function WorkbookSortControl({
                   role="none"
                   style={sortRowStyle}
                 >
-                  <button
+                  <MenuItem
                     ref={navigation.registerItem(`${entry.fieldKey}:direction`)}
                     aria-checked="true"
                     aria-label={`Set ${entry.label} ${
@@ -156,11 +153,9 @@ export function WorkbookSortControl({
                       entry.fieldKey,
                     )}
                     role="menuitemcheckbox"
-                    style={{ ...menuItemStyle, ...menuItemSelectedStyle }}
                     tabIndex={navigation.tabIndexFor(
                       `${entry.fieldKey}:direction`,
                     )}
-                    type="button"
                     onClick={() => {
                       onCommand({
                         kind: "sort_set_direction",
@@ -176,7 +171,7 @@ export function WorkbookSortControl({
                     }}
                   >
                     {entry.priority}. {entry.label}: {entry.direction}
-                  </button>
+                  </MenuItem>
                   <SortEntryActions
                     entry={entry}
                     navigation={navigation}
@@ -192,7 +187,7 @@ export function WorkbookSortControl({
             {editorProjection.unusedSortableFields.map((field) => {
               const itemKey = `${field.fieldKey}:add`;
               return (
-                <button
+                <MenuItem
                   key={field.fieldKey}
                   ref={navigation.registerItem(itemKey)}
                   aria-label={`Add sort ${field.label}`}
@@ -202,9 +197,7 @@ export function WorkbookSortControl({
                   )}
                   disabled={atLimit}
                   role="menuitem"
-                  style={menuItemStyle}
                   tabIndex={navigation.tabIndexFor(itemKey)}
-                  type="button"
                   onClick={() => {
                     onCommand({ kind: "sort_add", fieldKey: field.fieldKey });
                   }}
@@ -213,7 +206,7 @@ export function WorkbookSortControl({
                   }}
                 >
                   {field.label}
-                </button>
+                </MenuItem>
               );
             })}
             {atLimit ? (
@@ -286,14 +279,13 @@ function SortActionButton({
       ? `Remove ${entry.label} sort`
       : `Move ${entry.label} ${action}`;
   return (
-    <button
+    <Button
+      tone="quiet"
       ref={navigation.registerItem(itemKey)}
       aria-label={label}
       disabled={disabled}
       role="menuitem"
-      style={controlButtonStyle}
       tabIndex={navigation.tabIndexFor(itemKey)}
-      type="button"
       onClick={() => {
         onCommand(
           action === "remove"
@@ -308,7 +300,7 @@ function SortActionButton({
       onKeyDown={(event) => navigation.onItemKeyDown(event, itemKey)}
     >
       {action === "earlier" ? "↑" : action === "later" ? "↓" : "×"}
-    </button>
+    </Button>
   );
 }
 
@@ -358,7 +350,7 @@ function sortReconciledItemKey(
 
 const sortMenuFrameStyle = { ...menuFrameStyle, flex: "0 0 auto" };
 const constrainedSortMenuFrameStyle = { minInlineSize: "max-content" };
-const sortControlButtonStyle = { ...controlButtonStyle, flex: "0 0 auto" };
+const sortControlButtonStyle = { flex: "0 0 auto" };
 const sortMenuStyle = {
   ...menuStyle,
   inlineSize: "min(var(--ct-layout-viewBarOverlayMaxInlineSize), 92vw)",

@@ -1,13 +1,13 @@
 import { indicatorCreateTestId } from "@cartulary/ui-contracts";
 import type { ViewContract } from "@cartulary/view-contracts";
 import { useId, useRef, useState } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import {
   workbookFormFieldStackStyle as observationField,
   workbookFormFieldsStyle as observationStack,
   workbookFormPreservedTextStyle as observationText,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { IndicatorObservation } from "../../mutations/workbookMutationCommandPorts";
 import {
   indicatorCreateConstraints as constraints,
@@ -160,13 +160,9 @@ export function IndicatorCanonicalAuthoring({
             {errors.contract ?? "Review the indicated canonical fields."}
           </p>
         ) : null}
-        <WorkbookInspectorActionButton
-          tone="primary"
-          type="submit"
-          disabled={disabled}
-        >
+        <Button tone="primary" type="submit" disabled={disabled}>
           Create canonical Indicator
-        </WorkbookInspectorActionButton>
+        </Button>
       </fieldset>
       <p style={observationText}>
         This makes an Indicator available. Linking this observation is a

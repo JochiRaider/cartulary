@@ -8,7 +8,6 @@ import {
   useState,
 } from "react";
 import {
-  NetworkFlowButton,
   NetworkFlowChromeStyles,
   networkFlowChromeRootClassName,
 } from "../networkFlow/NetworkFlowControls";
@@ -36,6 +35,7 @@ import type {
   NetworkFlowRow,
   NetworkFlowTable,
 } from "../services/networkFlowContractAdapter";
+import { Button, Tab } from "../shared/controls/controls";
 
 type FixtureSurface = "accepted" | "contributors" | "rejected" | "saved";
 
@@ -104,12 +104,9 @@ export function NetworkFlowGridLoadFixture() {
             refresh generation {refreshCount}
           </div>
         </div>
-        <NetworkFlowButton
-          variant="secondary"
-          onClick={refreshEquivalentResources}
-        >
+        <Button tone="secondary" onClick={refreshEquivalentResources}>
           Refresh equivalent resources
-        </NetworkFlowButton>
+        </Button>
         <output aria-label="Fixture semantic selection">
           {selectionSummary}
         </output>
@@ -117,15 +114,13 @@ export function NetworkFlowGridLoadFixture() {
       <nav aria-label="Fixture grid surface" style={surfaceControlsStyle}>
         {(["accepted", "rejected", "contributors", "saved"] as const).map(
           (candidate) => (
-            <NetworkFlowButton
+            <Tab
               aria-pressed={surface === candidate}
               key={candidate}
-              selected={surface === candidate}
-              variant="mode"
               onClick={() => setSurface(candidate)}
             >
               {fixtureSurfaceLabel(candidate)}
-            </NetworkFlowButton>
+            </Tab>
           ),
         )}
       </nav>

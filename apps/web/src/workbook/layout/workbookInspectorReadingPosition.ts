@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useState } from "react";
 import { revealWorkbookInspectorTarget } from "../inspector/presentation/workbookInspectorFieldReveal";
 
+// A held element and the place content gives it below the body top.
 type Held = { readonly element: HTMLElement; readonly offset: number };
 
 /**
@@ -9,7 +10,12 @@ type Held = { readonly element: HTMLElement; readonly offset: number };
  * asked to keep there. "focused" is the control focus last moved to within
  * the body. "reading" is the element a reader scroll left at the usable top.
  * Each later event replaces the earlier one, and an element that leaves the
- * body or loses its box ends its state.
+ * body or loses its box ends its state. A held element's place is the one
+ * content gives it, so a scrollport inside the body that scrolls its own
+ * content moves the element and not its place.
+ *
+ * A press is not one of these states. While it lasts, the pressed element
+ * keeps its place ahead of the state, so the release meets what was pressed.
  */
 export type WorkbookInspectorReadingState =
   | { readonly kind: "none" }
@@ -33,6 +39,8 @@ export class WorkbookInspectorReadingPosition {
   // A reader scroll left the focused control out of view, so later resizes
   // leave it there instead of revealing it.
   private focusLeftBehind = false;
+  // The element under a press that has not ended, and its place.
+  private pressed: Held | null = null;
   private passive: (() => void) | null = null;
 
   get state() {
@@ -63,10 +71,22 @@ export class WorkbookInspectorReadingPosition {
       childList: true,
       subtree: true,
     });
+    // The window's capture phase is where a press is first heard. Work that a
+    // later listener of the same event starts can commit content before the
+    // press moves focus, so the press is recorded ahead of those listeners.
+    const press = (event: Event) => this.observePress(event.target);
+    const release = () => this.endPress();
+    window.addEventListener("pointerdown", press, true);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
     return () => {
       resize.disconnect();
       content.disconnect();
+      window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
       this.bodySize = null;
+      this.pressed = null;
     };
   }
 
@@ -82,6 +102,7 @@ export class WorkbookInspectorReadingPosition {
   reset() {
     this.current = { kind: "none" };
     this.focusLeftBehind = false;
+    this.pressed = null;
   }
 
   /**
@@ -91,8 +112,13 @@ export class WorkbookInspectorReadingPosition {
   place(element: HTMLElement) {
     const body = this.bodyRef.current;
     if (!body?.contains(element)) return null;
+    this.pressed = null;
     this.alignTop(body, element);
-    this.current = { kind: "placed", element, offset: offset(body, element) };
+    this.current = {
+      kind: "placed",
+      element,
+      offset: contentOffset(body, element),
+    };
     this.focusLeftBehind = false;
     return element;
   }
@@ -101,6 +127,7 @@ export class WorkbookInspectorReadingPosition {
   showTop() {
     const body = this.bodyRef.current;
     if (!body) return;
+    this.pressed = null;
     this.write(body, 0);
     this.current = { kind: "top" };
     this.focusLeftBehind = false;
@@ -110,7 +137,11 @@ export class WorkbookInspectorReadingPosition {
   hold(element: HTMLElement) {
     const body = this.bodyRef.current;
     if (!body?.contains(element)) return;
-    this.current = { kind: "placed", element, offset: offset(body, element) };
+    this.current = {
+      kind: "placed",
+      element,
+      offset: contentOffset(body, element),
+    };
   }
 
   /** Marks the body top as the reading position when the body shows it. */
@@ -125,6 +156,7 @@ export class WorkbookInspectorReadingPosition {
   reveal(element: HTMLElement) {
     const body = this.bodyRef.current;
     this.current = { kind: "none" };
+    this.pressed = null;
     if (body?.contains(element)) this.alignTop(body, element);
   }
 
@@ -156,15 +188,16 @@ export class WorkbookInspectorReadingPosition {
       !body.contains(target)
     )
       return;
-    // Focus is the more recent of the two when the body moved and that
-    // movement's scroll event is still to come, so the event does not decide.
-    if (body.scrollTop !== this.seen) {
-      this.expected = body.scrollTop;
-      this.seen = body.scrollTop;
-    }
+    this.supersedeScroll(body);
+    // The focused control takes over from the press that focused it.
+    this.pressed = null;
     this.current = editorFocused(body)
       ? { kind: "none" }
-      : { kind: "focused", element: target, offset: offset(body, target) };
+      : {
+          kind: "focused",
+          element: target,
+          offset: contentOffset(body, target),
+        };
   }
 
   /**
@@ -184,11 +217,16 @@ export class WorkbookInspectorReadingPosition {
     const size = this.bodySize;
     if (size && (size.width !== bounds.width || size.height !== bounds.height))
       return false;
+    this.pressed = null;
     // A field editor keeps its own control in view and scrolls the body for
     // it, so while one holds focus this owner keeps nothing.
     const reached = editorFocused(body) ? null : elementAtUsableTop(body);
     this.current = reached
-      ? { kind: "reading", element: reached, offset: offset(body, reached) }
+      ? {
+          kind: "reading",
+          element: reached,
+          offset: contentOffset(body, reached),
+        }
       : { kind: "none" };
     // PageDown, wheel and touch scrolling leave focus behind.
     const focused = focusedDestination(body)?.getBoundingClientRect();
@@ -211,7 +249,9 @@ export class WorkbookInspectorReadingPosition {
   // reported may be the reader's; its scroll event decides first.
   private changed() {
     const body = this.bodyRef.current;
-    const held = this.current.kind !== "none" && this.current.kind !== "top";
+    const held =
+      this.pressed !== null ||
+      (this.current.kind !== "none" && this.current.kind !== "top");
     if (held && body?.isConnected && body.scrollTop === this.seen)
       this.keep(body);
   }
@@ -248,23 +288,75 @@ export class WorkbookInspectorReadingPosition {
     this.revealFocus(target);
   }
 
+  /**
+   * A press on an element in the body keeps that element where it is until
+   * the press ends: at its release, when focus moves within the body, at a
+   * reader scroll or at a placement. A field editor keeps its own controls
+   * in view, so a press inside one is left to it.
+   */
+  private observePress(target: EventTarget | null) {
+    this.endPress();
+    const body = this.bodyRef.current;
+    const element = pressedElement(target);
+    if (
+      !body ||
+      !element ||
+      element === body ||
+      !body.contains(element) ||
+      element.closest("[data-inspector-editor-field]") !== null
+    )
+      return;
+    this.supersedeScroll(body);
+    this.pressed = { element, offset: contentOffset(body, element) };
+  }
+
+  // The body stays where the press left it, so the state holds from there.
+  private endPress() {
+    if (!this.pressed) return;
+    this.pressed = null;
+    const body = this.bodyRef.current;
+    if (body) this.rebase(body);
+  }
+
+  // A press or a focus move is more recent than a body movement whose scroll
+  // event is still to come, so that event does not decide.
+  private supersedeScroll(body: HTMLElement) {
+    if (body.scrollTop === this.seen) return;
+    this.expected = body.scrollTop;
+    this.seen = body.scrollTop;
+  }
+
   // Moves the body by the drift of the held element since it was recorded.
   private keep(body: HTMLElement) {
+    const pressed = this.pressed;
+    if (pressed && body.contains(pressed.element) && !boxless(pressed.element))
+      return this.restore(body, pressed);
+    this.endPress();
     const state = this.current;
     if (state.kind === "none" || state.kind === "top") return;
     if (!body.contains(state.element) || boxless(state.element)) {
       this.current = { kind: "none" };
       return;
     }
-    const drift = offset(body, state.element) - state.offset;
+    this.restore(body, state);
+  }
+
+  private restore(body: HTMLElement, held: Held) {
+    const drift = contentOffset(body, held.element) - held.offset;
     if (Math.abs(drift) >= 0.5) this.write(body, body.scrollTop + drift);
   }
 
-  // Records the held element's place again after an intended move.
+  // Records the held elements' places again after an intended move.
   private rebase(body: HTMLElement) {
+    const pressed = this.pressed;
+    if (pressed)
+      this.pressed = {
+        ...pressed,
+        offset: contentOffset(body, pressed.element),
+      };
     const state = this.current;
     if (state.kind === "none" || state.kind === "top") return;
-    this.current = { ...state, offset: offset(body, state.element) };
+    this.current = { ...state, offset: contentOffset(body, state.element) };
   }
 
   private alignTop(body: HTMLElement, element: HTMLElement) {
@@ -303,16 +395,40 @@ export function useWorkbookInspectorReadingPosition(scope: string) {
   return owner;
 }
 
-// An element's place below the body top in CSS pixels, at any zoom.
+// Where an element shows below the body top in CSS pixels, at any zoom.
 function offset(body: HTMLElement, element: HTMLElement) {
   const bounds = body.getBoundingClientRect();
   return (element.getBoundingClientRect().top - bounds.top) / scale(body);
+}
+
+// The place content gives an element below the body top: where it shows with
+// every scrollport between it and the body at its start. Content arriving
+// above the element changes this; a scroll inside one of those scrollports
+// does not, so it is never restored against.
+function contentOffset(body: HTMLElement, element: HTMLElement) {
+  let scrolled = 0;
+  for (
+    let parent = element.parentElement;
+    parent && parent !== body;
+    parent = parent.parentElement
+  )
+    scrolled += parent.scrollTop;
+  return offset(body, element) + scrolled;
 }
 
 function scale(body: HTMLElement) {
   const height = body.getBoundingClientRect().height;
   const ratio = body.offsetHeight > 0 ? height / body.offsetHeight : 1;
   return ratio || 1;
+}
+
+// The element a press landed on: the target, or the element that holds it
+// when the target is a shape inside an icon.
+function pressedElement(target: EventTarget | null) {
+  let element = target instanceof Element ? target : null;
+  while (element && !(element instanceof HTMLElement))
+    element = element.parentElement;
+  return element;
 }
 
 function boxless(element: HTMLElement) {

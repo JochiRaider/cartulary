@@ -533,7 +533,6 @@ function queryControlsStyleFor(chromeMode: WorkbookChromeMode) {
     boxSizing: "border-box" as const,
     border: 0,
     margin: 0,
-    minWidth: 0,
     padding: 0,
     overflow: "visible",
   };

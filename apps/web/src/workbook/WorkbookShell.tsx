@@ -59,7 +59,7 @@ import { WorkbookSaveAnnouncements } from "./components/WorkbookSaveAnnouncement
 import { workbookShellId } from "./components/WorkbookShellSlots";
 import { WorkbookShellTopBar } from "./components/WorkbookShellTopBar";
 import { workbookShellViewBarWorkingSet } from "./components/WorkbookShellViewBarControls";
-import { WorkbookObservedStatusStrip } from "./components/WorkbookStatusStrip";
+import { WorkbookExtensionStatusStrip } from "./components/WorkbookStatusStrip";
 import { WorkbookSurfaceRefreshNotice } from "./components/WorkbookSurfaceRefreshNotice";
 import { attachWorkbookMutationPresentation } from "./composition/attachWorkbookMutationPresentation";
 import { createWorkbookMutationInfrastructure } from "./composition/createWorkbookMutationInfrastructure";
@@ -800,15 +800,15 @@ function WorkbookShellContent({
           workAreaFrame: WorkbookExtensionWorkArea,
           workbookNavigation: <WorkbookReturnControl />,
           currentUserId: authorization.currentUserId,
-          workbookStatus: (
-            <WorkbookObservedStatusStrip
+          statusStrip: (workspaceStatus) => (
+            <WorkbookExtensionStatusStrip
               source={infrastructure.mutationRuntime.statusSource}
               sheetRef={snapshot.startupSheetRef}
               chromeMode={workbookLayout.shell.chromeMode}
-              showPresence={false}
               onActivateConflict={recoveryFocus.activate}
-              workbookFocusAnchor={null}
-            />
+            >
+              {workspaceStatus}
+            </WorkbookExtensionStatusStrip>
           ),
           apiBase,
           currentIncidentRole: authorization.currentIncidentRole,

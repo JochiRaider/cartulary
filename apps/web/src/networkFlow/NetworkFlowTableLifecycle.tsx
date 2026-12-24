@@ -1,7 +1,8 @@
 import { networkAnalysisTestId } from "@cartulary/ui-contracts";
-import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { CommittedSourceButton } from "../imports/CommittedSourceContext";
+import { Button } from "../shared/controls/controls";
+import { Icon } from "../shared/controls/icons";
 import {
   useWorkbookRecoveryPresentation,
   useWorkbookRecoverySource,
@@ -9,7 +10,6 @@ import {
 } from "../shared/WorkbookRecoveryBoundary";
 import {
   NetworkFlowActionGroup,
-  NetworkFlowButton,
   NetworkFlowChromeStyles,
   NetworkFlowField,
   NetworkFlowTextInput,
@@ -37,25 +37,25 @@ export function TableLifecycleControls({ controller }: Props) {
     <>
       {source ? <CommittedSourceButton sourceId={source} /> : null}
       {state.canRename ? (
-        <NetworkFlowButton
+        <Button
+          tone="secondary"
           data-testid={networkAnalysisTestId("rename-trigger")}
           title="Rename active table"
-          variant="secondary"
           onClick={() => controller.openAction("rename", id)}
         >
-          <Pencil aria-hidden="true" size={16} />
+          <Icon id="rename" />
           Rename
-        </NetworkFlowButton>
+        </Button>
       ) : null}
       {state.canDelete ? (
-        <NetworkFlowButton
+        <Button
+          tone="danger"
           data-testid={networkAnalysisTestId("delete-trigger")}
-          variant="danger"
           onClick={() => controller.openAction("delete", id)}
         >
-          <Trash2 aria-hidden="true" size={16} />
+          <Icon id="delete" />
           Delete
-        </NetworkFlowButton>
+        </Button>
       ) : null}
     </>
   );
@@ -236,19 +236,19 @@ function TableDialog({
           ) : null}
         </div>
         <NetworkFlowActionGroup>
-          <NetworkFlowButton
-            variant="secondary"
+          <Button
+            tone="secondary"
             data-testid={networkAnalysisTestId(
               rename ? "rename-cancel" : "delete-cancel",
             )}
             onClick={controller.closeDialog}
           >
             {unresolved || draft === null ? "Close" : "Cancel"}
-          </NetworkFlowButton>
+          </Button>
           {draft?.reviewRequired ? (
             <>
-              <NetworkFlowButton
-                variant="secondary"
+              <Button
+                tone="secondary"
                 disabled={
                   state.loadState === "loading" ||
                   state.loadState === "refreshing"
@@ -256,8 +256,9 @@ function TableDialog({
                 onClick={() => void controller.loadTables()}
               >
                 Refresh table metadata
-              </NetworkFlowButton>
-              <NetworkFlowButton
+              </Button>
+              <Button
+                tone="secondary"
                 disabled={
                   !permitted ||
                   unresolved ||
@@ -267,11 +268,12 @@ function TableDialog({
                 onClick={controller.reviewCurrent}
               >
                 Review current table
-              </NetworkFlowButton>
+              </Button>
             </>
           ) : null}
           {uncertain ? (
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               disabled={
                 operation?.attempt.action === "rename"
                   ? !state.canRename
@@ -280,21 +282,22 @@ function TableDialog({
               onClick={() => void controller.replay()}
             >
               Replay exact request
-            </NetworkFlowButton>
+            </Button>
           ) : null}
           {draft ? (
-            <NetworkFlowButton
+            <Button
+              tone={rename ? "secondary" : "danger"}
               type="submit"
-              variant={rename ? "secondary" : "danger"}
               data-testid={networkAnalysisTestId(
                 rename ? "rename-submit" : "delete-confirm",
               )}
-              pending={pending && sameAttempt}
+              aria-busy={(pending && sameAttempt) || undefined}
               disabled={
                 !permitted ||
                 unresolved ||
                 draft.reviewRequired ||
-                (!rename && draft.confirmation !== draft.target.display_name)
+                (!rename && draft.confirmation !== draft.target.display_name) ||
+                (pending && sameAttempt)
               }
             >
               {pending && sameAttempt
@@ -304,14 +307,14 @@ function TableDialog({
                 : rename
                   ? "Rename"
                   : "Delete table"}
-            </NetworkFlowButton>
+            </Button>
           ) : (
-            <NetworkFlowButton
-              variant="secondary"
+            <Button
+              tone="secondary"
               onClick={() => void controller.loadTables()}
             >
               Refresh table metadata
-            </NetworkFlowButton>
+            </Button>
           )}
         </NetworkFlowActionGroup>
       </form>

@@ -6,6 +6,8 @@ import {
 } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { formatAuditJSON } from "../shared/auditReadValues";
+import { Button } from "../shared/controls/controls";
+import { ListTimestamp, listTimestamp } from "../shared/listTimestamp";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type {
   WorkbookDensityMode,
@@ -34,7 +36,6 @@ import {
   labelBlockStyle,
   metadataTextStyle,
   redactedBadgeStyle,
-  secondaryButtonStyle,
 } from "./landingAdminStyles";
 
 const labels: Record<AuditField, string> = {
@@ -52,8 +53,7 @@ const actionLabels = new Map([
 ]);
 const auditCss = `
 [data-membership-audit] :is(input,select,button):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); }
-[data-membership-audit] button[aria-disabled="true"] { color: var(--ct-colors-ink-subtle) !important; background: var(--ct-colors-surface-3) !important; cursor: not-allowed !important; }
-[data-membership-audit] input, [data-membership-audit] select, [data-membership-audit] button { font: inherit; }
+[data-membership-audit] :is(input,select) { font: inherit; }
 [data-membership-audit] .ma-event { padding: var(--ma-cell-padding); }
 `;
 
@@ -122,32 +122,29 @@ export function IncidentMembershipAuditPanel({
       .join("; ") || "All membership events";
   const navigation = (
     <nav aria-label="Membership audit pages" style={auditActionsStyle}>
-      <button
-        type="button"
-        style={secondaryButtonStyle}
+      <Button
+        tone="secondary"
         aria-disabled={!controller.canContinue() || state.history.length === 0}
         onClick={controller.previous}
       >
         Previous page
-      </button>
-      <button
-        type="button"
-        style={secondaryButtonStyle}
+      </Button>
+      <Button
+        tone="secondary"
         aria-disabled={!controller.canContinue() || !page?.paging.has_more}
         onClick={controller.next}
       >
         Next page
-      </button>
-      <button
-        type="button"
-        style={secondaryButtonStyle}
+      </Button>
+      <Button
+        tone="secondary"
         aria-disabled={!allowed || busy}
         onClick={() => {
           if (allowed && !busy) controller.refresh();
         }}
       >
         {read.kind === "cursor_rejected" ? "Reload first page" : "First page"}
-      </button>
+      </Button>
     </nav>
   );
   return (
@@ -173,17 +170,16 @@ export function IncidentMembershipAuditPanel({
       <style>{auditCss}</style>
       <header style={auditActionsStyle}>
         <h3 style={{ margin: 0 }}>Incident membership audit</h3>
-        <button
+        <Button
+          tone="secondary"
           ref={refresh}
-          type="button"
-          style={secondaryButtonStyle}
           aria-disabled={
             !allowed || (busy && read.intent.position.cursor === null)
           }
           onClick={controller.refresh}
         >
           Refresh
-        </button>
+        </Button>
       </header>
       {allowed ? (
         <>
@@ -267,22 +263,18 @@ export function IncidentMembershipAuditPanel({
               bound is exclusive. Applied times are shown in UTC.
             </p>
             <div style={auditActionsStyle}>
-              <button
+              <Button
+                tone="secondary"
                 type="submit"
-                style={secondaryButtonStyle}
                 data-testid={incidentAdministrationTestId(
                   "membership-audit-apply-filters",
                 )}
               >
                 Apply filters
-              </button>
-              <button
-                type="button"
-                style={secondaryButtonStyle}
-                onClick={controller.clearFilters}
-              >
+              </Button>
+              <Button tone="secondary" onClick={controller.clearFilters}>
                 Clear filters
-              </button>
+              </Button>
               {unapplied ? <span>Unapplied filter edits</span> : null}
             </div>
           </form>
@@ -308,22 +300,14 @@ export function IncidentMembershipAuditPanel({
         {state.announcement}
       </p>
       {read.kind === "failed" ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
-          onClick={controller.retry}
-        >
+        <Button tone="secondary" onClick={controller.retry}>
           Try the read again
-        </button>
+        </Button>
       ) : null}
       {read.kind === "denied" && state.authority ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
-          onClick={controller.retry}
-        >
+        <Button tone="secondary" onClick={controller.retry}>
           Check audit access
-        </button>
+        </Button>
       ) : null}
       {previous && page ? (
         <p style={auditTextStyle}>
@@ -378,21 +362,21 @@ export function IncidentMembershipAuditPanel({
                   >
                     <div style={auditActionsStyle}>
                       <strong style={auditTextStyle}>{label}</strong>
-                      <time dateTime={event.occurred_at} style={auditTextStyle}>
-                        {event.occurred_at}
-                      </time>
-                      <button
-                        type="button"
-                        style={secondaryButtonStyle}
+                      <ListTimestamp
+                        value={event.occurred_at}
+                        style={auditTextStyle}
+                      />
+                      <Button
+                        tone="secondary"
                         aria-expanded={expanded}
                         aria-controls={detailId}
-                        aria-label={`${expanded ? "Hide" : "Inspect"} ${label} event at ${event.occurred_at}`}
+                        aria-label={`${expanded ? "Hide" : "Inspect"} ${label} event at ${listTimestamp(event.occurred_at)}`}
                         onClick={() =>
                           controller.toggleExpanded(event.audit_event_id)
                         }
                       >
                         {expanded ? "Hide" : "Inspect"}
-                      </button>
+                      </Button>
                     </div>
                     <div style={auditMetadataGridStyle}>
                       <span style={auditTextStyle}>
@@ -406,11 +390,12 @@ export function IncidentMembershipAuditPanel({
                       <section
                         id={detailId}
                         data-testid={detailId}
-                        aria-label={`Details for ${label} at ${event.occurred_at}`}
+                        aria-label={`Details for ${label} at ${listTimestamp(event.occurred_at)}`}
                         style={auditDetailsStyle}
                       >
                         <dl style={auditMetadataGridStyle}>
                           {[
+                            ["Occurred", event.occurred_at],
                             ["Audit event ID", event.audit_event_id],
                             ["Incident ID", event.scope_id],
                             ["Scope", event.scope_kind],

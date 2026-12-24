@@ -151,6 +151,30 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "apps/web/src/**",
+        "!apps/web/src/*.test.tsx",
+        "!apps/web/src/**/*.test.tsx",
+        "!apps/web/src/**/*TestSupport.tsx",
+        "!apps/web/src/testing/**",
+        "!apps/web/src/shared/controls/controls.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noRestrictedElements": {
+              "level": "error",
+              "options": {
+                "elements": {
+                  "button": "Use a control of the shared control layer (apps/web/src/shared/controls/controls.tsx), which paints rest, hover, pressed, selected, loading and disabled. A native button that is not a command, such as a part of a picture, says why in a suppression."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

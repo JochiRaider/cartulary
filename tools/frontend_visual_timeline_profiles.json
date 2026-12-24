@@ -578,6 +578,12 @@
       "kind": "rich",
       "reason": "Shared investigation core under the real grid adapter: frozen boundary, selected-cell fill handle, open in-cell editor and grouped outline rows, each asserted before capture."
     },
+    "timeline-grid-cell-write-states": {
+      "capture_id": "visual.capture.50e6e84f71ff8c464be4",
+      "golden_path": "apps/web/e2e/visual-goldens/timeline-grid-cell-write-states-linux.png",
+      "kind": "rich",
+      "reason": "Shared investigation core under the real grid adapter with one edit the server refused and a later edit queued behind it; each marker is asserted before capture."
+    },
     "timeline-grid-conflict-strip": {
       "capture_id": "visual.capture.a87ab6e1ba9981425fcd",
       "golden_path": "apps/web/e2e/visual-goldens/timeline-grid-conflict-strip-linux.png",

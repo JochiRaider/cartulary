@@ -1,6 +1,6 @@
 import {
   type GridCellTarget,
-  type GridEditCommitOutcome,
+  type GridEditCommitResult,
   type GridEditorAdapter,
   gridEditorDepartureChord,
 } from "@cartulary/grid-adapter";
@@ -15,12 +15,16 @@ import {
   useEffect,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import type { WorkbookCollaborationCoordinator } from "../collaboration/WorkbookCollaborationCoordinator";
 import {
   taskGuardFields,
   taskViewId,
 } from "../features/coordination/taskLifecycleModel";
-import type { WorkbookGridDraftStore } from "../models/WorkbookGridDraftStore";
+import type {
+  WorkbookGridDraftIdentity,
+  WorkbookGridDraftStore,
+} from "../models/WorkbookGridDraftStore";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { GenericMutationControl } from "./GenericMutationControl";
 import {
@@ -34,6 +38,7 @@ export function workbookGridEditorAdapter<Row>({
   field,
   readValue,
   collaboration,
+  discardRejectedWrite,
   drafts,
   readRow,
   readCurrentRow,
@@ -43,10 +48,12 @@ export function workbookGridEditorAdapter<Row>({
     draftValue: string | null,
     target: GridCellTarget,
     row: Row,
-  ) => Promise<GridEditCommitOutcome>;
+  ) => GridEditCommitResult;
   readonly field: ViewFieldContract;
   readonly readValue: (row: Row) => unknown;
   readonly collaboration?: WorkbookCollaborationCoordinator | undefined;
+  /** Cancelling the editor of a rejected cell discards its rejected value. */
+  readonly discardRejectedWrite: (cell: WorkbookGridDraftIdentity) => void;
   readonly drafts: WorkbookGridDraftStore;
   readonly readRow: (row: Row) => WorkbookQueryRow;
   readonly readCurrentRow?: (row: Row) => WorkbookQueryRow;
@@ -65,22 +72,27 @@ export function workbookGridEditorAdapter<Row>({
         readRow(row),
         value === null ? null : String(value ?? ""),
       ),
-    discardDraft: (row) => drafts.discard(identity(row)),
-    commit: async (intent) => {
+    discardDraft: (row) => {
+      drafts.discard(identity(row));
+      discardRejectedWrite(identity(row));
+    },
+    commit: (intent) => {
       drafts.update(
         identity(intent.row),
         readRow(intent.row),
         intent.draftValue === null ? null : String(intent.draftValue ?? ""),
       );
       const captured = drafts.capture(identity(intent.row));
-      const outcome = await commit(
+      const result = commit(
         intent.draftValue === null ? null : String(intent.draftValue ?? ""),
         intent.target,
         intent.row,
       );
-      if (outcome.kind !== "accepted")
-        drafts.setValidation(captured, outcome.message);
-      return outcome;
+      // A refusal is this draft's message; an admitted write's later
+      // rejection is set on the draft by the runtime that settles it.
+      if (result.kind !== "admitted")
+        drafts.setValidation(captured, result.message);
+      return result;
     },
     initialDraftValue: (row) => {
       const retained = drafts.read(identity(row));
@@ -109,7 +121,7 @@ export function workbookGridEditorAdapter<Row>({
         }
         if (gridEditorDepartureChord(event) === "Enter" && !event.shiftKey) {
           event.preventDefault();
-          void context.commit();
+          context.commit();
         }
       };
       const content = (
@@ -132,7 +144,7 @@ export function workbookGridEditorAdapter<Row>({
                 const value = items[0]?.identity.id;
                 if (value) {
                   context.setDraftValue(value);
-                  void context.commit(value);
+                  context.commit(value);
                 }
               }}
             />
@@ -163,23 +175,25 @@ export function workbookGridEditorAdapter<Row>({
             ) : null}
             <WorkbookGridDraftFeedback
               drafts={drafts}
-              pending={context.pending}
               field={field}
               row={(readCurrentRow ?? readRow)(context.row)}
               viewSchemaId={viewSchemaId}
             />
             {field.clearable ? (
-              <button type="button" onClick={() => context.setDraftValue(null)}>
+              <Button
+                tone="secondary"
+                onClick={() => context.setDraftValue(null)}
+              >
                 Clear {field.label}
-              </button>
+              </Button>
             ) : null}
             {context.draftValue === null ? <span>Clear on commit</span> : null}
-            <button type="button" onClick={() => void context.commit()}>
+            <Button tone="secondary" onClick={() => context.commit()}>
               Commit
-            </button>
-            <button type="button" onClick={context.cancel}>
+            </Button>
+            <Button tone="secondary" onClick={context.cancel}>
               Cancel
-            </button>
+            </Button>
           </fieldset>
         </>
       );
@@ -210,13 +224,11 @@ export function workbookGridEditorAdapter<Row>({
 
 function WorkbookGridDraftFeedback({
   drafts,
-  pending,
   field,
   row,
   viewSchemaId,
 }: {
   drafts: WorkbookGridDraftStore;
-  pending: boolean;
   field: ViewFieldContract;
   row: WorkbookQueryRow;
   viewSchemaId: string;
@@ -232,21 +244,18 @@ function WorkbookGridDraftFeedback({
     taskGuardFields.some((key) => key === field.fieldKey)
       ? taskGuardFields
       : [];
-  const stale = pending ? [] : drafts.staleFields(identity, row, dependencies);
+  const stale = drafts.staleFields(identity, row, dependencies);
   const draft = drafts.read(identity);
   if (!draft) return null;
   return (
     <span role="status">
       {stale.length
         ? "Saved values changed. Review before committing this draft. "
-        : (draft.validation ??
-          (pending
-            ? "Submission pending; current text retained. "
-            : "Unsaved "))}
+        : (draft.validation ?? "Unsaved ")}
       {stale.length ? (
-        <button type="button" onClick={() => drafts.review(identity, row)}>
+        <Button tone="secondary" onClick={() => drafts.review(identity, row)}>
           Keep draft {field.label}
-        </button>
+        </Button>
       ) : null}
     </span>
   );

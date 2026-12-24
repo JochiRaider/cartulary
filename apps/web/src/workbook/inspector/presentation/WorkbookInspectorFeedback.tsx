@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { workbookTypography } from "../../components/workbookFormStyles";
 import { useWorkbookInspectorNotice } from "../useWorkbookInspectorNotice";
 import type {
@@ -12,7 +13,6 @@ import type {
   WorkbookInspectorFeedback,
   WorkbookInspectorNotice,
 } from "../workbookInspectorErrorModel";
-import { WorkbookInspectorActionButton } from "./WorkbookInspectorActions";
 import type { WorkbookInspectorTechnicalField } from "./workbookInspectorPresentationModel";
 
 export function WorkbookInspectorCompactMetadata({
@@ -257,22 +257,22 @@ export function WorkbookInspectorConfirmation({
       </p>
       <WorkbookInspectorTechnicalDetails fields={technicalFields} />
       <div style={confirmationActionsStyle}>
-        <WorkbookInspectorActionButton
+        <Button
           data-testid={cancelTestId}
           ref={safeControlRef}
           tone="secondary"
           onClick={cancel}
         >
           {cancelLabel}
-        </WorkbookInspectorActionButton>
-        <WorkbookInspectorActionButton
+        </Button>
+        <Button
           data-testid={confirmTestId}
           disabled={confirmDisabled}
-          tone={destructive ? "destructive" : "primary"}
+          tone={destructive ? "danger" : "primary"}
           onClick={onConfirm}
         >
           {confirmLabel}
-        </WorkbookInspectorActionButton>
+        </Button>
       </div>
     </div>
   );

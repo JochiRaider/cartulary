@@ -27,6 +27,10 @@ const FooterContext = createContext<{
   readonly host: HTMLDivElement | null;
   readonly setHost: (node: HTMLDivElement | null) => void;
 } | null>(null);
+const AttentionContext = createContext<{
+  readonly host: HTMLDivElement | null;
+  readonly setHost: (node: HTMLDivElement | null) => void;
+} | null>(null);
 
 /** Presentation placement only; Recovery and source owners retain operation state. */
 export function WorkbookAuxiliaryDockProvider({
@@ -51,9 +55,16 @@ export function WorkbookAuxiliaryDockProvider({
     () => ({ host: footer, setHost: setFooter }),
     [footer],
   );
+  const [attention, setAttention] = useState<HTMLDivElement | null>(null);
+  const attentionValue = useMemo(
+    () => ({ host: attention, setHost: setAttention }),
+    [attention],
+  );
   return (
     <Context value={value}>
-      <FooterContext value={footerValue}>{children}</FooterContext>
+      <FooterContext value={footerValue}>
+        <AttentionContext value={attentionValue}>{children}</AttentionContext>
+      </FooterContext>
     </Context>
   );
 }
@@ -84,6 +95,25 @@ export function WorkbookFooterNavigation({
       ? createPortal(children, context.host)
       : null
     : children;
+}
+/**
+ * Where the shell's recovery notice sits: the block end of the work area,
+ * above the footer. A notice arrives while the analyst works, so it takes its
+ * space from the grid's lower edge and moves no row and no persistent band
+ * (Core 03 REQ-03-300, Design §7.1).
+ */
+export function WorkbookWorkAreaAttentionHost() {
+  const context = useContext(AttentionContext);
+  return context ? <div ref={context.setHost} style={{ minWidth: 0 }} /> : null;
+}
+/** Renders in place while no surface layout offers the work-area host. */
+export function WorkbookWorkAreaAttention({
+  children,
+}: {
+  readonly children: ReactNode;
+}) {
+  const host = useContext(AttentionContext)?.host;
+  return host ? createPortal(children, host) : children;
 }
 export const WorkbookAuxiliaryDock = forwardRef<
   HTMLElement,

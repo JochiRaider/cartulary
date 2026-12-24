@@ -47,7 +47,11 @@ import {
 } from "./view/slideViewContext";
 
 export type ReportBuilderWorkspaceProps = {
-  readonly workbookStatus: ReactNode;
+  /**
+   * The workspace's status strip, complete. Workbook composition supplies it;
+   * the workspace places it as its last row.
+   */
+  readonly statusStrip: (workspaceStatus?: ReactNode) => ReactNode;
   readonly workAreaFrame: ComponentType<{ readonly children: ReactNode }>;
   readonly workbookNavigation?: ReactNode;
   readonly apiBase: string | undefined;
@@ -121,7 +125,7 @@ function ReportBuilderWorkspaceContent(props: ReportBuilderWorkspaceProps) {
     incidentId,
     onAuthorizationDenied,
     workAreaFrame: WorkAreaFrame,
-    workbookStatus,
+    statusStrip,
   } = props;
   const [slideView, setSlideView] = useState<OpenSlideViewContext | null>(null);
   const beginRead = usePreviewAuthority(
@@ -227,7 +231,7 @@ function ReportBuilderWorkspaceContent(props: ReportBuilderWorkspaceProps) {
       </WorkAreaFrame>
       {/* The workbook's status strip, with More views, is the last row, as
           on every workbook surface: its menu opens upward from it. */}
-      {workbookStatus}
+      {statusStrip()}
       <div
         aria-atomic="true"
         aria-live="polite"

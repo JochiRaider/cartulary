@@ -623,16 +623,19 @@ async function readTimelineEditorGeometry(page: Page, recordId: string) {
         throw new Error("Timeline editor is not inside a gridcell");
       }
       const controlRect = controlElement.getBoundingClientRect();
-      const cellRect = cellElement.getBoundingClientRect();
       const style = window.getComputedStyle(controlElement);
       return {
-        cellBlockSize: cellRect.height,
-        cellInlineSize: cellRect.width,
+        // The cell's box inside its boundaries.
+        cellBlockSize: cellElement.clientHeight,
+        cellInlineSize: cellElement.clientWidth,
         controlBlockSize: controlRect.height,
         controlInlineSize: controlRect.width,
         fontSize: style.fontSize,
         lineHeight: style.lineHeight,
-        padding: style.padding,
+        paddingBlockEnd: style.paddingBlockEnd,
+        paddingBlockStart: style.paddingBlockStart,
+        paddingInlineEnd: style.paddingInlineEnd,
+        paddingInlineStart: style.paddingInlineStart,
       };
     });
 }
@@ -786,11 +789,29 @@ test("updates workbook density from Account Settings while the workbook remains 
       page,
       row.record_id,
     );
-    expectNear(editorGeometry.controlBlockSize, editorGeometry.cellBlockSize);
-    expectNear(editorGeometry.controlInlineSize, editorGeometry.cellInlineSize);
+    // The editor fills its cell inside the cell's boundaries. The density
+    // padding is its inline inset and its least block inset; the block inset
+    // itself centres the line in the row.
+    expectNear(
+      editorGeometry.controlBlockSize,
+      editorGeometry.cellBlockSize,
+      0.5,
+    );
+    expectNear(
+      editorGeometry.controlInlineSize,
+      editorGeometry.cellInlineSize,
+      0.5,
+    );
     expect(editorGeometry.fontSize).toBe("12px");
     expectNear(Number.parseFloat(editorGeometry.lineHeight), 14.4);
-    expect(editorGeometry.padding).toBe("2px 5px");
+    expect(editorGeometry.paddingInlineStart).toBe("5px");
+    expect(editorGeometry.paddingInlineEnd).toBe("5px");
+    expect(editorGeometry.paddingBlockStart).toBe(
+      editorGeometry.paddingBlockEnd,
+    );
+    expect(
+      Number.parseFloat(editorGeometry.paddingBlockStart),
+    ).toBeGreaterThanOrEqual(2);
     await page.keyboard.press("Escape");
   } finally {
     await putAccountDensityPreference(page, originalPreferences.density_mode);
@@ -1004,6 +1025,22 @@ test("Verify desktop built-in selector manual keyboard navigation, retained auth
     .click();
   await expect(rawEditor).toHaveValue("  Retained selector authoring Ω  ");
 
+  // Below the base width the open inspector is an overlay, and an overlay
+  // contains focus (Design §8.3A): it takes focus from the selector and keeps
+  // the unsubmitted draft.
+  const inspector = page.getByTestId(timelineInspectorTestId());
+  await enterDesktopSurfaceSelector(page);
+  await page.keyboard.press("ArrowRight");
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await expect(inspector.locator(":focus")).toHaveCount(1);
+  await expect(rawEditor).toHaveValue("  Retained selector authoring Ω  ");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page
+    .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
+    .click();
+  await expect(inspector).toHaveCount(0);
+
+  // With the dock closed, selector focus follows its responsive replacement.
   await enterDesktopSurfaceSelector(page);
   await page.keyboard.press("ArrowRight");
   await page.setViewportSize({ width: 1024, height: 720 });

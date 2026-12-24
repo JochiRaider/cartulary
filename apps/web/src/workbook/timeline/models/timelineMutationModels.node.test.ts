@@ -140,8 +140,27 @@ describe("Timeline mutation models", () => {
         selectedRowId: null,
       }),
     ).toMatchObject({
-      continuity: { kind: "fresh_draft", recordId: "timeline-1" },
+      continuity: {
+        kind: "fresh_draft",
+        focusKey: "draft-2:activitySynopsisText:grid",
+        recordId: "timeline-1",
+      },
       createdRecordId: "timeline-1",
+    });
+    // A departure from another field of the creation row keeps that field.
+    expect(
+      planTimelineAcceptedMutationEffects({
+        committed,
+        continueOnFreshDraft: true,
+        freshDraftFocusField: "hostRefs",
+        projection,
+        promoteToCommittedRowInspect: false,
+        selectedRowId: null,
+      }).continuity,
+    ).toEqual({
+      kind: "fresh_draft",
+      focusKey: "draft-2:hostRefs:grid",
+      recordId: "timeline-1",
     });
   });
 

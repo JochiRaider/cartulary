@@ -1,11 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
 } from "../../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryItem } from "../../../shared/workbookRecoveryNavigation";
 import type { InspectorRecordHistoryAction } from "../../inspector/inspectorCapabilityResolver";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import { useWorkbookRecordHistoryController } from "../../inspector/useWorkbookRecordHistoryController";
 import { useWorkbookRecordHistoryState } from "../../inspector/useWorkbookRecordHistoryState";
 import { WorkbookRecordHistoryPanel } from "../../inspector/WorkbookInspectorRecordHistory";
@@ -133,12 +133,13 @@ function MergeRecoveryEntry({
         </dl>
       ) : null}
       {entry.phase === "uncertain" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={pending || !owner.canSubmit()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
           Replay exact merge request
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {receipt ? (
         <>
@@ -202,19 +203,21 @@ function MergeRecoveryEntry({
             </p>
           </details>
           {entry.reconciliation !== "complete" ? (
-            <WorkbookInspectorActionButton
+            <Button
+              tone="secondary"
               disabled={pending || entry.reconciliation === "refreshing"}
               onClick={() => void owner.refresh(entry.attempt.id)}
             >
               Refresh completed merge
-            </WorkbookInspectorActionButton>
+            </Button>
           ) : null}
-          <WorkbookInspectorActionButton
+          <Button
+            tone="secondary"
             onClick={() => setHistoryOpen((value) => !value)}
             aria-expanded={historyOpen}
           >
             {historyOpen ? "Close merge history" : "Review merge history"}
-          </WorkbookInspectorActionButton>
+          </Button>
           {historyOpen ? (
             <MergeHistoryReview entry={entry} runtime={runtime} />
           ) : null}
@@ -223,12 +226,12 @@ function MergeRecoveryEntry({
       {!pending &&
       (entry.phase === "rejected" ||
         (receipt && entry.reconciliation === "complete")) ? (
-        <WorkbookInspectorActionButton
+        <Button
           tone="secondary"
           onClick={() => owner.dismiss(entry.attempt.id)}
         >
           Dismiss merge action
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </article>
   );

@@ -5,6 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { useWorkbookCommand } from "../../commands/WorkbookCommands";
 import { blankTagLabel } from "../../models/workbookAuthoringValues";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
@@ -168,7 +169,9 @@ export function TimelineBulkTagControl({
           }}
         />
       </label>
-      <button
+      <Button
+        tone="secondary"
+        size="compact"
         type="submit"
         disabled={
           !binding.canAssign ||
@@ -177,13 +180,14 @@ export function TimelineBulkTagControl({
           blankTagLabel(draft.raw) ||
           blocked !== null
         }
-        style={buttonStyle}
+        style={{ flex: "0 0 auto" }}
       >
         Assign tag
-      </button>
-      <button
-        type="button"
-        style={buttonStyle}
+      </Button>
+      <Button
+        tone="secondary"
+        size="compact"
+        style={{ flex: "0 0 auto" }}
         onClick={() => {
           if (!binding.authoring.clear(draft.generation)) return;
           setFeedback(null);
@@ -192,7 +196,7 @@ export function TimelineBulkTagControl({
         }}
       >
         Clear tag draft
-      </button>
+      </Button>
       {message ? (
         <span
           id={messageId}
@@ -219,11 +223,6 @@ const inputStyle = {
   ...controlStyle,
   inlineSize: "100%",
   minInlineSize: 0,
-} satisfies CSSProperties;
-const buttonStyle = {
-  ...controlStyle,
-  cursor: "pointer",
-  flex: "0 0 auto",
 } satisfies CSSProperties;
 const labelStyle = {
   flex: "1 1 12ch",

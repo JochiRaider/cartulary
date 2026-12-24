@@ -6,16 +6,6 @@ export const buttonRowStyle: CSSProperties = {
   marginTop: "1rem",
 };
 
-export const buttonStyle: CSSProperties = {
-  padding: "var(--ct-component-button-primary-padding)",
-  borderRadius: "var(--ct-component-button-primary-rounded)",
-  border: "none",
-  background: "var(--ct-component-button-primary-backgroundColor)",
-  color: "var(--ct-component-button-primary-textColor)",
-  fontWeight: 600,
-  cursor: "pointer",
-};
-
 export const cardHeaderStyle: CSSProperties = {
   display: "flex",
   justifyContent: "space-between",
@@ -91,13 +81,6 @@ export const monoTextStyle: CSSProperties = {
   fontFamily: "var(--ct-typography-mono-fontFamily)",
   overflowWrap: "anywhere",
   minWidth: 0,
-};
-
-export const secondaryButtonStyle: CSSProperties = {
-  ...buttonStyle,
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  border: "var(--ct-component-button-secondary-border)",
 };
 
 export const sectionTitleStyle: CSSProperties = {

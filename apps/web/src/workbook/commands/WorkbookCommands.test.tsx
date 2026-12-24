@@ -100,6 +100,9 @@ describe("Commands interaction", () => {
     expect(
       within(panel).getAllByRole("button", { name: /^Inspect ·/ }),
     ).toHaveLength(20);
+    expect(within(panel).getByRole("status").textContent).toBe(
+      "21 commands. Page 1 of 2.",
+    );
     await h.user.click(screen.getByRole("button", { name: "Next commands" }));
     expect(
       within(panel).getAllByRole("button", { name: /^Inspect ·/ }),
@@ -109,9 +112,12 @@ describe("Commands interaction", () => {
     );
     await h.user.keyboard("source 00{Enter}");
     expect(h.invoke).not.toHaveBeenCalled();
-    expect(screen.getByRole("status").textContent).toBe(
-      "1 commands. Page 1 of 1.",
-    );
+    // One page: no paging control and no page position (Design §8.3A).
+    expect(screen.getByRole("status").textContent).toBe("1 command.");
+    expect(screen.queryByRole("button", { name: "Next commands" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Previous commands" }),
+    ).toBeNull();
     await h.user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(document.activeElement).toBe(draft);
     expect((draft as HTMLInputElement).value).toBe("Exact local draft");

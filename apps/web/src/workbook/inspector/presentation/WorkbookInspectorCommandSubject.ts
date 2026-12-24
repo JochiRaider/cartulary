@@ -10,3 +10,11 @@ export const WorkbookInspectorCommandSubject =
 export const WorkbookInspectorSectionReveal = createContext<
   ((panelId: InspectorPanelId) => boolean) | null
 >(null);
+/**
+ * Returns focus from a command's feature content to that command, as leaving
+ * authoring returns to its invoking control (Design §8.4). A command that
+ * cannot take focus gives way to its home section. Null outside a command row.
+ */
+export const WorkbookInspectorFeatureCommandFocus = createContext<
+  (() => void) | null
+>(null);

@@ -14,10 +14,11 @@ import { normalizeWorkbookViewRows } from "../models/workbookContractRows";
 import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
 import { acceptWorkbookRowObservation } from "../query/acceptWorkbookRowObservation";
 import type { WorkbookReadScopeSource } from "../query/WorkbookQueryRow";
-import type {
-  WorkbookBatchAttempt,
-  WorkbookBatchReceipt,
-  WorkbookBatchTransport,
+import {
+  type WorkbookBatchAttempt,
+  type WorkbookBatchReceipt,
+  type WorkbookBatchTransport,
+  workbookBatchFieldKeys,
 } from "../runtime/workbookBatchOperation";
 import {
   parseSameFieldConflictPayload,
@@ -177,16 +178,7 @@ export function validateWorkbookBatchReceipt(
           : [],
       ),
     );
-    const columns =
-      plan.operation === "pasteWorkbookClipboard"
-        ? plan.request.columns
-        : plan.request.kind === "clear_cells_v1"
-          ? (plan.request.field_keys ?? [])
-          : [
-              plan.request.kind === "fill_down_v1"
-                ? plan.request.field_key
-                : "timeline.tags",
-            ];
+    const columns = workbookBatchFieldKeys(plan);
     const conflicts: WorkbookSameFieldConflictPayload[] = [];
     let lastOrder = -1;
     for (const raw of conflictValues) {

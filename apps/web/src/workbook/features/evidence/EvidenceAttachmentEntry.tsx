@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 import { useId, useRef } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
-  workbookFormButtonStyle,
-  workbookGridActionButtonStyle,
+  workbookGridActionLayoutStyle,
   workbookTypography,
 } from "../../components/workbookFormStyles";
 
@@ -63,16 +63,14 @@ export function EvidenceAttachmentEntry({
   };
   const controls = (
     <>
-      <button
+      <Button
+        tone="secondary"
         data-grid-editor-external-action="true"
-        type="button"
         aria-label={`Attach file to ${title}`}
         aria-describedby={compact ? undefined : description}
         disabled={disabled}
         aria-busy={busy || undefined}
-        style={
-          compact ? workbookGridActionButtonStyle : workbookFormButtonStyle
-        }
+        style={compact ? workbookGridActionLayoutStyle : undefined}
         title={disabledReason ?? undefined}
         onMouseDown={(event) => {
           event.preventDefault();
@@ -84,7 +82,7 @@ export function EvidenceAttachmentEntry({
         }}
       >
         {compact ? "Attach" : "Attach file"}
-      </button>
+      </Button>
       <input
         ref={picker.input}
         hidden

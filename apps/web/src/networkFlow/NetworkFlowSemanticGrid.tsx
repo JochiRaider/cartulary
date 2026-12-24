@@ -28,8 +28,9 @@ import type {
   NetworkFlowSort,
   NetworkFlowTable,
 } from "../services/networkFlowContractAdapter";
+import { Button } from "../shared/controls/controls";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
-import { NetworkFlowButton, NetworkFlowChoice } from "./NetworkFlowControls";
+import { NetworkFlowChoice } from "./NetworkFlowControls";
 import type { NetworkFlowPageFeedback } from "./NetworkFlowQueryPagination";
 import {
   isNetworkFlowProtectedStateLoss,
@@ -832,14 +833,14 @@ function ColumnLayoutControls({
                 </label>
                 {checked ? (
                   <span style={columnMoveActionsStyle}>
-                    <NetworkFlowButton
+                    <Button
+                      tone="ghost"
                       aria-label={`Move ${networkFlowColumnLabel(column.label_key)} earlier`}
                       data-testid={networkAnalysisColumnActionTestId(
                         column.field_key,
                         "move-earlier",
                       )}
                       disabled={visibleIndex <= 0}
-                      variant="ghost"
                       onClick={() => {
                         const target =
                           control.orderedVisibleFieldKeys[visibleIndex - 1];
@@ -851,8 +852,9 @@ function ColumnLayoutControls({
                       }}
                     >
                       Earlier
-                    </NetworkFlowButton>
-                    <NetworkFlowButton
+                    </Button>
+                    <Button
+                      tone="ghost"
                       aria-label={`Move ${networkFlowColumnLabel(column.label_key)} later`}
                       data-testid={networkAnalysisColumnActionTestId(
                         column.field_key,
@@ -863,7 +865,6 @@ function ColumnLayoutControls({
                         visibleIndex ===
                           control.orderedVisibleFieldKeys.length - 1
                       }
-                      variant="ghost"
                       onClick={() => {
                         const target =
                           control.orderedVisibleFieldKeys[visibleIndex + 1];
@@ -875,7 +876,7 @@ function ColumnLayoutControls({
                       }}
                     >
                       Later
-                    </NetworkFlowButton>
+                    </Button>
                   </span>
                 ) : null}
               </div>
@@ -883,16 +884,16 @@ function ColumnLayoutControls({
           })}
         </div>
       </details>
-      <NetworkFlowButton
+      <Button
+        tone="secondary"
         data-testid={networkAnalysisTestId("layout-reset")}
-        variant="secondary"
         onClick={() => {
           control.reset();
           setAnnouncement("Network Flow column layout reset to defaults.");
         }}
       >
         Reset layout
-      </NetworkFlowButton>
+      </Button>
       <span aria-live="polite" style={visuallyHiddenStyle}>
         {announcement}
       </span>
@@ -936,14 +937,14 @@ function NetworkFlowInspector<Row extends object>({
             )}
           </div>
         </div>
-        <NetworkFlowButton
+        <Button
+          tone="secondary"
           aria-label="Close cell inspector"
           data-testid={networkAnalysisTestId("inspector-close")}
-          variant="secondary"
           onClick={onClose}
         >
           Close
-        </NetworkFlowButton>
+        </Button>
       </div>
       <dl style={inspectorListStyle}>
         {metadata.map((column) => {

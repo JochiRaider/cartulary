@@ -4,6 +4,7 @@ import {
   workbookEditRecoveryTestId,
 } from "@cartulary/ui-contracts";
 import { type CSSProperties, forwardRef, useRef, useState } from "react";
+import { Button } from "../../shared/controls/controls";
 import type {
   WorkbookEditRecoveryActionResult,
   WorkbookMutationSnapshot,
@@ -87,27 +88,25 @@ export const WorkbookEditRecoveryPanel = forwardRef<
       </p>
       <div style={buttonRowStyle}>
         {blockedEdit.kind === "client_txn_conflict" ? (
-          <button
+          <Button
+            tone="secondary"
             data-testid={workbookEditRecoveryRetryButtonTestId()}
             disabled={transitioning}
             onClick={() => void runAction("retry", onRetry)}
             ref={retryButtonRef}
-            style={secondaryButtonStyle}
-            type="button"
           >
             Retry with a new request ID
-          </button>
+          </Button>
         ) : null}
-        <button
+        <Button
+          tone="danger"
           data-testid={workbookEditRecoveryDiscardButtonTestId()}
           disabled={transitioning}
           onClick={() => void runAction("discard", onDiscard)}
           ref={discardButtonRef}
-          style={destructiveButtonStyle}
-          type="button"
         >
           Discard blocked edit
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -138,30 +137,4 @@ const buttonRowStyle = {
   flexWrap: "wrap",
   gap: "var(--ct-spacing-sm)",
   minInlineSize: 0,
-} satisfies CSSProperties;
-
-const baseButtonStyle = {
-  maxInlineSize: "100%",
-  minInlineSize: 0,
-  padding: "var(--ct-component-button-secondary-padding)",
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  font: "inherit",
-  fontWeight: 700,
-  cursor: "pointer",
-  overflowWrap: "anywhere",
-  whiteSpace: "normal",
-} satisfies CSSProperties;
-
-const secondaryButtonStyle = {
-  ...baseButtonStyle,
-  border: "var(--ct-component-button-secondary-border)",
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-} satisfies CSSProperties;
-
-const destructiveButtonStyle = {
-  ...baseButtonStyle,
-  border: "1px solid var(--ct-colors-semantic-destructive)",
-  background: "var(--ct-component-button-danger-backgroundColor)",
-  color: "var(--ct-component-button-danger-textColor)",
 } satisfies CSSProperties;

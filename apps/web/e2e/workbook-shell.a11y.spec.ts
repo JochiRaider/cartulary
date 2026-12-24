@@ -44,6 +44,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import {
   mountedGridCell,
   semanticGridCell,
@@ -534,7 +535,7 @@ test("a11y.workbook query controls preserve keyboard refresh at narrow width and
   const reads = await observeQuery(page, incident, view);
   await page.goto(`/?incident_id=${incident}&view_schema_id=${view}`);
   const controls = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   for (const profile of [
     { viewport: { width: 360, height: 720 } },
     { viewport: { width: 720, height: 1280 }, zoom: "200%" },
@@ -547,9 +548,7 @@ test("a11y.workbook query controls preserve keyboard refresh at narrow width and
       await refresh.scrollIntoViewIfNeeded();
       await refresh.focus();
       await refresh.press("Enter");
-      await expect(controls).toContainText(
-        "100 records loaded; more available.",
-      );
+      await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
       expect(reads.at(-1)?.request.cursor_token).toBeUndefined();
       await expect(refresh).toBeFocused();
       const rect = await controls.boundingBox();

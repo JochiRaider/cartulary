@@ -4,9 +4,9 @@ import {
 } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import type { SheetRef } from "../../../shared/sheetRef";
 import { inspectorDetailsUpdateFeature } from "../../inspector/inspectorCapabilityResolver";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { ownerInspectorDisabledReason } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { useWorkbookInspectorEditDraft } from "../../inspector/useWorkbookInspectorEditDraft";
@@ -191,6 +191,7 @@ export function TimelineInspectorDetails({
       activeField={fieldKey}
       activeAction={edit.identity.action}
       attachmentId={edit.attachment}
+      unsaved={edit.draft !== null}
       controlRef={edit.controlRef}
       onEdit={setFieldKey}
       onDetach={() => setFieldKey("")}

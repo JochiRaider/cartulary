@@ -1,6 +1,9 @@
 import {
   dataTestIdSelector,
+  rowInspectButtonTestId,
   timelineCaptureActionTestId,
+  workbookInspectorFeatureActionTestId,
+  workbookInspectorPanelTestId,
   workbookInspectorToggleTestId,
   workbookRowContextMenuTestId,
   workbookShellReadyTestId,
@@ -21,13 +24,14 @@ import { expectDecisionControlReachable } from "./support/workbook/decisionSuper
 import { mountedGridCell } from "./support/workbook/keyboardGrid";
 import { createViewRow } from "./support/workbook/query";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
+import { openTimelineRowActions } from "./support/workbook/rowMutations";
 import { openTimelineSupersessionFixture } from "./support/workbook/timelineCaptureActions";
 
 test("a11y.timeline-capture review and recovery retain keyboard focus across responsive layouts", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const { target } = await openTimelineSupersessionFixture(page);
+  const { target, replacement } = await openTimelineSupersessionFixture(page);
   const editor = page.getByTestId(
     timelineCaptureActionTestId("editor", target.record_id),
   );
@@ -91,6 +95,19 @@ test("a11y.timeline-capture review and recovery retain keyboard focus across res
   await expectAllInteractiveControlsNamed(page);
   await confirm.focus();
   await confirm.press("Enter");
+  // The confirmed editor leaves with its controls, and the Supersede command
+  // is unavailable afterwards. Focus moves to the record's History and is
+  // still there once the outcome has rendered (Core 03 REQ-03-283).
+  const history = page.getByTestId(
+    workbookInspectorPanelTestId(timelineViewSchemaId, "history"),
+  );
+  const focusIsInHistory = () =>
+    history.evaluate((node) => node.contains(document.activeElement));
+  const outcome = page.getByRole("region", { name: "Timeline action result" });
+  await expect.poll(focusIsInHistory).toBe(true);
+  await expect(outcome).toContainText("Superseded.");
+  await expect(editor).toHaveCount(0);
+  await expect.poll(focusIsInHistory).toBe(true);
   const trigger = recoveryEntry(page);
   await trigger.focus();
   await openRecoveryItem(page, /^Timeline action ·/);
@@ -128,6 +145,25 @@ test("a11y.timeline-capture review and recovery retain keyboard focus across res
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.keyboard.press("Escape");
   await expectVisibleFocus(trigger);
+
+  // The Inspector's own Mark reviewed command is disabled once it is used, so
+  // focus moves to History in the same way.
+  await openTimelineRowActions(page, replacement.record_id);
+  await page
+    .getByTestId(rowInspectButtonTestId(replacement.record_id))
+    .press("Enter");
+  const markReviewed = page.getByTestId(
+    workbookInspectorFeatureActionTestId(
+      timelineViewSchemaId,
+      "timeline.mark_reviewed",
+    ),
+  );
+  await markReviewed.focus();
+  await markReviewed.press("Enter");
+  await expect.poll(focusIsInHistory).toBe(true);
+  await expect(outcome).toContainText("Marked reviewed.");
+  await expect(markReviewed).toBeDisabled();
+  await expect.poll(focusIsInHistory).toBe(true);
 });
 
 test("a11y.timeline-clear selected-cell action retains keyboard access across supported layouts", async ({

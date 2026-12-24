@@ -97,15 +97,37 @@ export async function installHeldRequests(
 const pressTurnPath = "/__e2e/inspector-press-turn";
 
 /**
+ * A pointer resting on `control`, pressed and released through the protocol:
+ * Playwright's mouse actions first evaluate in the page, which would wait for
+ * a held turn to end.
+ */
+async function pointerOn(page: Page, control: Locator) {
+  await control.hover();
+  const box = await control.boundingBox();
+  if (!box) throw new Error("The pressed control has no box");
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const protocol = await page.context().newCDPSession(page);
+  return {
+    detach: () => protocol.detach(),
+    mouse: (type: "mousePressed" | "mouseReleased") =>
+      protocol.send("Input.dispatchMouseEvent", {
+        type,
+        ...point,
+        button: "left",
+        buttons: type === "mousePressed" ? 1 : 0,
+        clickCount: 1,
+      }),
+  };
+}
+
+/**
  * Presses `control` and releases it in the turn in which the inspector body
  * first holds `settledText`, before a frame can pass. `settle` starts that
  * change once the press is down. Returns whether the release was queued
  * behind that turn; a caller expects true before judging the click.
  *
  * The turn stays open on synchronous requests until the release is queued,
- * because a held turn reports itself only through the network. The press and
- * the release go through the protocol: Playwright's mouse actions first
- * evaluate in the page, which would wait for the turn to end.
+ * because a held turn reports itself only through the network.
  */
 export async function releasePressAsBodySettles(
   page: Page,
@@ -113,19 +135,7 @@ export async function releasePressAsBodySettles(
   settledText: string,
   settle: () => void,
 ) {
-  await control.hover();
-  const box = await control.boundingBox();
-  if (!box) throw new Error("The pressed control has no box");
-  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const protocol = await page.context().newCDPSession(page);
-  const mouse = (type: "mousePressed" | "mouseReleased") =>
-    protocol.send("Input.dispatchMouseEvent", {
-      type,
-      ...point,
-      button: "left",
-      buttons: type === "mousePressed" ? 1 : 0,
-      clickCount: 1,
-    });
+  const { detach, mouse } = await pointerOn(page, control);
   let released = false;
   const route = await installOwnedRoute(
     page,
@@ -174,8 +184,167 @@ export async function releasePressAsBodySettles(
   await expect.poll(() => turn.evaluate((state) => state.ended)).toBe(true);
   const queued = await turn.evaluate((state) => state.queued);
   await route.dispose();
-  await protocol.detach();
+  await detach();
   return queued;
+}
+
+/**
+ * Counts the writes the page makes to its document while it dispatches the
+ * next `type` event that `act` causes: attributes set, text changed and nodes
+ * added or removed, a write of the value already held included. Work the
+ * event's listeners start renders inside the dispatch, so zero means the
+ * event rendered nothing.
+ */
+export async function documentWritesInside(
+  page: Page,
+  type: "keydown" | "pointerdown",
+  act: () => Promise<void>,
+) {
+  const heard = await page.evaluateHandle((eventType) => {
+    const state = { inside: false, writes: null as number | null };
+    let count = 0;
+    // Records arrive at each microtask checkpoint, between listeners.
+    const observer = new MutationObserver((records) => {
+      if (state.inside) count += records.length;
+    });
+    observer.observe(document.body, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    window.addEventListener(
+      eventType,
+      () => {
+        observer.takeRecords();
+        count = 0;
+        state.inside = true;
+      },
+      { capture: true, once: true },
+    );
+    window.addEventListener(
+      eventType,
+      () => {
+        state.writes = count + observer.takeRecords().length;
+        state.inside = false;
+        observer.disconnect();
+      },
+      { once: true },
+    );
+    return state;
+  }, type);
+  await act();
+  await expect
+    .poll(() => heard.evaluate((state) => state.writes))
+    .not.toBeNull();
+  return heard.evaluate((state) => state.writes);
+}
+
+/**
+ * Presses `control` so that the page commits `settledText` to the inspector
+ * body inside the press, after its pointer-down is heard and before focus
+ * moves, then releases once the body holds that text. `respond` lets through
+ * the response, to a path ending in `responsePath`, that the page answers
+ * with that text. Returns whether the text arrived inside the press; a caller
+ * expects true before judging the click.
+ *
+ * The press is queued in the turn that reads the response, which stays open
+ * on synchronous requests until then. The page acts on the response in that
+ * turn, and the browser handles queued input before the work the page
+ * scheduled. The press must start a render of its own, as when it closes an
+ * open menu: that render commits the waiting work with it. A press that
+ * starts none leaves the work to the scheduler, and this returns false.
+ */
+export async function releasePressCommittingResponse(
+  page: Page,
+  control: Locator,
+  settledText: string,
+  responsePath: string,
+  respond: () => void,
+) {
+  const { detach, mouse } = await pointerOn(page, control);
+  let pressed = false;
+  const route = await installOwnedRoute(
+    page,
+    (url) => url.pathname === pressTurnPath,
+    async (held) => {
+      if (!pressed) {
+        pressed = true;
+        // The page acknowledges the press only after its turn ends.
+        void mouse("mousePressed").catch(() => undefined);
+      }
+      await held.fulfill({ status: 204 });
+    },
+  );
+  const press = await control.evaluateHandle(
+    (element, { path, response, text }) => {
+      const body = element.closest("[data-inspector-scroll-body]");
+      if (!body) throw new Error("The control is outside the inspector body");
+      const state = {
+        queued: false,
+        settledAtPress: null as boolean | null,
+        settledAtFocus: null as boolean | null,
+      };
+      const settled = () => body.textContent?.includes(text) === true;
+      window.addEventListener(
+        "pointerdown",
+        () => {
+          state.settledAtPress = settled();
+        },
+        { capture: true, once: true },
+      );
+      window.addEventListener(
+        "mousedown",
+        () => {
+          state.settledAtFocus = settled();
+        },
+        { capture: true, once: true },
+      );
+      const scheduling = (
+        navigator as Navigator & {
+          scheduling?: { isInputPending(): boolean };
+        }
+      ).scheduling;
+      const { json, text: readText } = Response.prototype;
+      const holdTurn = () => {
+        Response.prototype.json = json;
+        Response.prototype.text = readText;
+        for (let attempt = 0; attempt < 50 && !state.queued; attempt += 1) {
+          const request = new XMLHttpRequest();
+          request.open("GET", path, false);
+          request.send();
+          state.queued = scheduling?.isInputPending() === true;
+        }
+      };
+      const held = <T>(read: (this: Response) => Promise<T>) =>
+        async function (this: Response) {
+          const value = await read.call(this);
+          if (new URL(this.url).pathname.endsWith(response)) holdTurn();
+          return value;
+        };
+      Response.prototype.json = held(json);
+      Response.prototype.text = held(readText);
+      return state;
+    },
+    { path: pressTurnPath, response: responsePath, text: settledText },
+  );
+  respond();
+  await expect
+    .poll(() => press.evaluate((state) => state.settledAtFocus))
+    .not.toBeNull();
+  await expect(
+    control.locator("xpath=ancestor::*[@data-inspector-scroll-body]"),
+  ).toContainText(settledText);
+  await mouse("mouseReleased");
+  const inside = await press.evaluate(
+    (state) =>
+      state.queued &&
+      state.settledAtPress === false &&
+      state.settledAtFocus === true,
+  );
+  await route.dispose();
+  await detach();
+  return inside;
 }
 
 /** The section the chooser label or the current section button names. */

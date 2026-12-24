@@ -10,11 +10,16 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import {
+  Button,
+  DisclosureSummary,
+  MenuItem,
+} from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { useWorkbookSecondaryPanel } from "../../shared/WorkbookRecoveryBoundary";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
 import {
   workbookFormHeadingStyle,
-  workbookQuietCommandStyle,
   workbookTypography,
 } from "../components/workbookFormStyles";
 import {
@@ -98,16 +103,15 @@ export function WorkbookWorkControls() {
   if (!workbench || !state) return null;
   return (
     <>
-      <button
-        style={workbookQuietCommandStyle}
+      <Button
+        tone="quiet"
         ref={trigger}
-        type="button"
         aria-expanded={open}
         data-grid-editor-external-action="true"
         onClick={() => setOpen((value) => !value)}
       >
         Work
-      </button>
+      </Button>
       {open && state.readable ? (
         <WorkbookAuxiliaryDock
           ref={dock}
@@ -170,28 +174,19 @@ function WorkContents({
         <h2 style={workbookFormHeadingStyle} ref={heading} tabIndex={-1}>
           Work
         </h2>
-        <button
-          style={workbookQuietCommandStyle}
-          type="button"
-          onClick={onClose}
-        >
+        <Button tone="quiet" onClick={onClose}>
           Close Work
-        </button>
+        </Button>
       </header>
       <h3 style={workbookFormHeadingStyle}>Session working set</h3>
       <p>Session only · {state.pins.length}/20 pins</p>
       <p>
-        Use Notes, Task Requests, Decisions, or saved views for durable
-        investigative intent.
+        To keep something beyond this session, use Notes, Task Requests,
+        Decisions or a saved view.
       </p>
-      <button
-        ref={pinView}
-        style={workbookQuietCommandStyle}
-        type="button"
-        onClick={workbench.pinCurrentView}
-      >
+      <Button tone="quiet" ref={pinView} onClick={workbench.pinCurrentView}>
         {workbench.pinViewLabel}
-      </button>
+      </Button>
       <p role="status">{state.message}</p>
       {state.pins.length ? (
         <ol
@@ -221,9 +216,8 @@ function WorkContents({
           ["Status Reviews", statusReviewViewSchemaId],
         ].map(([label, id]) => (
           <p key={id}>
-            <button
-              style={workbookQuietCommandStyle}
-              type="button"
+            <Button
+              tone="quiet"
               data-workbook-navigation="true"
               onClick={() => {
                 workbench.open({
@@ -232,7 +226,7 @@ function WorkContents({
               }}
             >
               {label}
-            </button>
+            </Button>
           </p>
         ))}
       </nav>
@@ -296,11 +290,10 @@ function WorkPinItem({
       aria-labelledby={labelId}
       style={{ ...pinTextStyle, marginBlockEnd: "var(--ct-spacing-md)" }}
     >
-      <button
+      <Button
+        tone="quiet"
         id={labelId}
-        type="button"
         style={{
-          ...workbookQuietCommandStyle,
           ...pinTextStyle,
           textAlign: "start",
           justifyContent: "flex-start",
@@ -311,7 +304,7 @@ function WorkPinItem({
         onClick={open}
       >
         {label}
-      </button>
+      </Button>
       {!pin.unavailable ? (
         <div
           id={contextId}
@@ -329,24 +322,20 @@ function WorkPinItem({
           minWidth: 0,
         }}
       >
-        <button
+        <Button
+          tone="quiet"
           ref={removeRef}
-          style={workbookQuietCommandStyle}
-          type="button"
           aria-label={`Remove ${label} from working set`}
           aria-describedby={pin.unavailable ? undefined : contextId}
           onClick={(event) => remove(event.currentTarget)}
         >
           Remove
-        </button>
+        </Button>
         {!pin.unavailable ? (
           <details style={{ ...pinTextStyle, flex: "1 1 auto" }}>
-            <summary
-              style={workbookQuietCommandStyle}
-              aria-label={`Identity for ${label}`}
-            >
+            <DisclosureSummary aria-label={`Identity for ${label}`}>
               Identity
-            </summary>
+            </DisclosureSummary>
             <dl
               style={{
                 ...workbookTypography("metadata"),
@@ -426,19 +415,15 @@ export function WorkbookNavigationStatus({
       data-testid={workbookNavigationStatusTestId()}
       data-navigation-attempt-id={state.attemptId}
       data-navigation-outcome={state.outcome}
-      data-navigation-presentation-ready={
-        workbench.navigationReady ? "true" : "false"
-      }
       style={{ ...fixedMenuFrameStyle, marginInlineStart: "auto" }}
     >
-      <button
+      <Button
+        tone="quiet"
         ref={trigger}
-        type="button"
         aria-label="Navigation"
         aria-expanded={open}
         aria-haspopup="dialog"
         title={message}
-        style={workbookQuietCommandStyle}
         onClick={() => setOpen(!open)}
       >
         {compact ? "Nav" : "Navigation"}
@@ -452,7 +437,7 @@ export function WorkbookNavigationStatus({
               ? "!"
               : ""}
         </span>
-      </button>
+      </Button>
       <span
         role="status"
         aria-label="Navigation updates"
@@ -485,48 +470,41 @@ export function WorkbookNavigationStatus({
         >
           <p>{message}</p>
           {pending || workbench.message ? (
-            <button
-              type="button"
-              style={workbookQuietCommandStyle}
+            <Button
+              tone="quiet"
               onClick={() => {
                 workbench.cancelNavigation();
                 panel.current?.focus({ preventScroll: true });
               }}
             >
               {pending ? "Cancel navigation" : "Dismiss navigation message"}
-            </button>
+            </Button>
           ) : null}
           {workbench.retry ? (
-            <button
-              type="button"
-              style={workbookQuietCommandStyle}
+            <Button
+              tone="quiet"
               onClick={() => {
                 workbench.retry?.();
                 panel.current?.focus({ preventScroll: true });
               }}
             >
               Retry navigation
-            </button>
+            </Button>
           ) : null}
           {workbench.openBase ? (
-            <button
-              type="button"
-              style={workbookQuietCommandStyle}
+            <Button
+              tone="quiet"
               onClick={() => {
                 workbench.openBase?.();
                 panel.current?.focus({ preventScroll: true });
               }}
             >
               Open base view
-            </button>
+            </Button>
           ) : null}
-          <button
-            type="button"
-            style={workbookQuietCommandStyle}
-            onClick={close}
-          >
+          <Button tone="quiet" onClick={close}>
             Close navigation details
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -542,33 +520,24 @@ export function WorkbookReturnControl() {
   if (!workbench || !state) return null;
   return (
     <div style={{ display: "flex", gap: "var(--ct-spacing-xs)" }}>
-      <button
-        style={workbookQuietCommandStyle}
-        type="button"
+      <Button
+        tone="quiet"
         disabled={!state.readable || !state.trail.length || state.pending}
         data-workbook-navigation="true"
         onClick={() => workbench.returnToOrigin()}
       >
+        <Icon id="return" />
         Return
-      </button>
+      </Button>
       <details style={{ position: "relative" }}>
-        <summary
-          style={{ ...workbookQuietCommandStyle, listStyle: "none" }}
+        <DisclosureSummary
+          style={{ listStyle: "none" }}
           aria-label="Return options"
         >
           ▾
-        </summary>
-        <button
-          style={{
-            ...workbookQuietCommandStyle,
-            position: "absolute",
-            insetBlockStart: "100%",
-            insetInlineStart: 0,
-            zIndex: 30,
-            whiteSpace: "nowrap",
-            background: "var(--ct-colors-surface-1)",
-          }}
-          type="button"
+        </DisclosureSummary>
+        <MenuItem
+          style={returnAndInspectLayoutStyle}
           disabled={
             !state.readable || !state.trail.at(-1)?.recordId || state.pending
           }
@@ -579,8 +548,18 @@ export function WorkbookReturnControl() {
           }}
         >
           Return and inspect
-        </button>
+        </MenuItem>
       </details>
     </div>
   );
 }
+
+// Layout only: the one item of the Return control's menu, below its summary.
+const returnAndInspectLayoutStyle = {
+  position: "absolute",
+  insetBlockStart: "100%",
+  insetInlineStart: 0,
+  zIndex: 30,
+  inlineSize: "max-content",
+  whiteSpace: "nowrap",
+} satisfies CSSProperties;

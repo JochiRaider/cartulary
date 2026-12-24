@@ -118,9 +118,12 @@ test("opens row history from the workbook surface with legal rollback actions", 
   await expect(page.getByTestId(rowHistoryPanelTestId())).toContainText(
     visibleItem.operation,
   );
-  await expect(page.getByTestId(rowHistoryPanelTestId())).toContainText(
-    "UTC +00:00",
-  );
+  await expect(
+    page
+      .getByTestId(rowHistoryPanelTestId())
+      .locator('[data-generated-metadata="history-time"]')
+      .first(),
+  ).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC \+00:00$/);
   const panel = page.getByTestId(rowHistoryPanelTestId());
   for (const name of [
     "History request details",
@@ -139,7 +142,9 @@ test("opens row history from the workbook surface with legal rollback actions", 
   await expect(time).toHaveAttribute("datetime", visibleItem.committed_at);
   await expect(
     event.getByText("Event details", { exact: true }),
-  ).toHaveAccessibleName(/Event details for .+ UTC \+00:00/);
+  ).toHaveAccessibleName(
+    /^Event details for .+, \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC \+00:00/,
+  );
   await openHistoryEventDetails(page, visibleItem.history_item_ref);
   await expect(event).toContainText(visibleItem.committed_at);
   await expect(

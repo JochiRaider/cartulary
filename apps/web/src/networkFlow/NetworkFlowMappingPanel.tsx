@@ -5,15 +5,14 @@ import {
 import { type CSSProperties, useEffect, useRef } from "react";
 import { terminalCommonJob } from "../services/commonJobContract";
 import { importFailureMessage } from "../services/importClient";
-
 import type { NetworkFlowImportPreviewResult } from "../services/networkFlowContractAdapter";
 import {
   networkFlowMappingMetadata,
   networkFlowTimestampMetadata,
 } from "../services/networkFlowContractAdapter";
+import { Button } from "../shared/controls/controls";
 import {
   NetworkFlowActionGroup,
-  NetworkFlowButton,
   NetworkFlowField,
   NetworkFlowSelect,
   NetworkFlowTextInput,
@@ -104,13 +103,13 @@ export function NetworkFlowMappingPanel({
               cancel server work.
             </p>
           </div>
-          <NetworkFlowButton
+          <Button
+            tone="secondary"
             ref={closeButton}
-            variant="secondary"
             onClick={() => controller.setPresented(false)}
           >
             Close
-          </NetworkFlowButton>
+          </Button>
         </header>
         <section
           data-testid={networkAnalysisTestId("import-progress")}
@@ -194,12 +193,13 @@ export function NetworkFlowMappingPanel({
           {!state.draft &&
           controller.canDiscardDraft() &&
           state.stage !== "finished" ? (
-            <NetworkFlowButton onClick={() => controller.discardDraft()}>
+            <Button tone="secondary" onClick={() => controller.discardDraft()}>
               Discard unsubmitted draft
-            </NetworkFlowButton>
+            </Button>
           ) : null}
           {state.stage === "finished" ? (
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               disabled={
                 !state.canWrite ||
                 !state.workspaceActive ||
@@ -208,10 +208,11 @@ export function NetworkFlowMappingPanel({
               onClick={() => controller.startNew()}
             >
               Start another import
-            </NetworkFlowButton>
+            </Button>
           ) : null}
           {write && ["uncertain", "rejected"].includes(write.disposition) ? (
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               data-testid={networkAnalysisTestId("import-replay")}
               disabled={!state.canWrite || !state.workspaceActive || pending}
               onClick={() => {
@@ -221,12 +222,13 @@ export function NetworkFlowMappingPanel({
               {write.disposition === "uncertain"
                 ? "Retry exact request"
                 : `Retry ${write.request.kind} request`}
-            </NetworkFlowButton>
+            </Button>
           ) : null}
           {job &&
           !job.observing &&
           (!job.current || !terminalCommonJob(job.resource)) ? (
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               data-testid={networkAnalysisTestId("import-resume")}
               disabled={state.closed || !state.workspaceActive}
               onClick={() => {
@@ -234,12 +236,13 @@ export function NetworkFlowMappingPanel({
               }}
             >
               Resume observation
-            </NetworkFlowButton>
+            </Button>
           ) : null}
           {state.sourceFailure &&
           state.discoveryJob?.resource.status === "succeeded" &&
           !state.applyJob ? (
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               data-testid={networkAnalysisTestId("import-source-reload")}
               disabled={state.closed}
               onClick={() => {
@@ -247,11 +250,12 @@ export function NetworkFlowMappingPanel({
               }}
             >
               Reload discovered source
-            </NetworkFlowButton>
+            </Button>
           ) : null}
           {state.handoff &&
           !["selected", "loading"].includes(state.handoff.status) ? (
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               data-testid={networkAnalysisTestId("import-handoff")}
               disabled={
                 state.closed || !state.workspaceActive || !state.handoff.tableId
@@ -261,16 +265,22 @@ export function NetworkFlowMappingPanel({
               }}
             >
               Recover table handoff
-            </NetworkFlowButton>
+            </Button>
           ) : null}
           {controller.canCancel() ||
           state.cancellation?.disposition === "uncertain" ? (
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               data-testid={networkAnalysisTestId("import-cancel")}
-              disabled={state.closed}
-              pending={
+              disabled={
+                state.closed ||
                 state.cancellationChecking ||
                 state.cancellation?.disposition === "pending"
+              }
+              aria-busy={
+                state.cancellationChecking ||
+                state.cancellation?.disposition === "pending" ||
+                undefined
               }
               onClick={() => {
                 void controller.cancel();
@@ -279,12 +289,15 @@ export function NetworkFlowMappingPanel({
               {state.cancellation?.disposition === "uncertain"
                 ? "Retry exact cancellation request"
                 : "Request cancellation"}
-            </NetworkFlowButton>
+            </Button>
           ) : null}
           {job?.observing ? (
-            <NetworkFlowButton onClick={() => controller.pauseObservation()}>
+            <Button
+              tone="secondary"
+              onClick={() => controller.pauseObservation()}
+            >
               Pause observation
-            </NetworkFlowButton>
+            </Button>
           ) : null}
         </NetworkFlowActionGroup>
         {state.discovery && state.draft ? (
@@ -337,45 +350,55 @@ export function NetworkFlowMappingPanel({
             <footer>
               <NetworkFlowActionGroup>
                 {!state.approval && !state.applyJob ? (
-                  <NetworkFlowButton
+                  <Button
+                    tone="secondary"
                     disabled={!controller.canDiscardDraft()}
                     onClick={() => controller.discardDraft()}
                   >
                     Discard unsubmitted draft
-                  </NetworkFlowButton>
+                  </Button>
                 ) : null}
-                <NetworkFlowButton
+                <Button
+                  tone="secondary"
                   data-testid={networkAnalysisTestId("mapping-preview")}
-                  disabled={!controller.canPreview()}
-                  pending={state.stage === "previewing"}
+                  disabled={
+                    !controller.canPreview() || state.stage === "previewing"
+                  }
+                  aria-busy={state.stage === "previewing" || undefined}
                   onClick={() => {
                     void controller.requestPreview();
                   }}
                 >
                   Preview mapping
-                </NetworkFlowButton>
-                <NetworkFlowButton
+                </Button>
+                <Button
+                  tone="primary"
                   data-testid={networkAnalysisTestId("mapping-apply")}
-                  disabled={!controller.canContinue()}
-                  pending={pending && write?.request.kind !== "upload"}
-                  variant="primary"
+                  disabled={
+                    !controller.canContinue() ||
+                    (pending && write?.request.kind !== "upload")
+                  }
+                  aria-busy={
+                    (pending && write?.request.kind !== "upload") || undefined
+                  }
                   onClick={() => {
                     void controller.continueApply();
                   }}
                 >
                   {continuation}
-                </NetworkFlowButton>
+                </Button>
               </NetworkFlowActionGroup>
             </footer>
           </>
         ) : null}
         {state.stage === "finished" ? (
-          <NetworkFlowButton
+          <Button
+            tone="secondary"
             disabled={!state.canWrite}
             onClick={() => controller.startNew()}
           >
             Finish review
-          </NetworkFlowButton>
+          </Button>
         ) : null}
       </section>
     </div>
@@ -661,7 +684,8 @@ function NetworkFlowMappingEditor({
                 {draft.unresolvedAliasCollisionOrdinals.includes(
                   column.source_column_ordinal,
                 ) ? (
-                  <NetworkFlowButton
+                  <Button
+                    tone="secondary"
                     aria-label={`Confirm ${sourceColumnLabel(column)}`}
                     disabled={working || columnIssues.length > 0}
                     onClick={(event) => {
@@ -680,7 +704,7 @@ function NetworkFlowMappingEditor({
                     }}
                   >
                     Confirm current choice
-                  </NetworkFlowButton>
+                  </Button>
                 ) : null}
               </NetworkFlowField>
             </div>

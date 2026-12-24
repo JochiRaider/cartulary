@@ -1,8 +1,9 @@
-import type { GridEditCommitOutcome } from "@cartulary/grid-adapter";
+import type { GridEditCommitRefusal } from "@cartulary/grid-adapter";
 import type { SheetRef } from "../../shared/sheetRef";
 import type { WorkbookProtocolPatchRecordRequest } from "../adapters/workbookProtocolTypes";
 import type {
   WorkbookGridDraftCapture,
+  WorkbookGridDraftIdentity,
   WorkbookGridDraftStore,
 } from "../models/WorkbookGridDraftStore";
 import { workbookSavedFieldEqual } from "../models/workbookSavedValues";
@@ -11,12 +12,16 @@ import {
   authorityDenialReport,
   type WorkbookAuthorityReporter,
 } from "../mutations/workbookMutationAuthority";
+import type { WorkbookWriteSettlement } from "../mutations/workbookWriteSettlement";
 import type { WorkbookPendingMutationPort } from "../ports/WorkbookPendingMutationPort";
 import type { WorkbookCommittedRecordPort } from "../query/WorkbookCommittedRecordPort";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
-import type {
-  PendingReplayScope,
-  PendingReplayUnitState,
+import {
+  type PendingReplayScope,
+  type PendingReplayUnitState,
+  rejectedCellWrite,
+  resubmitsRejectedValue,
+  unexplainedRejectionMessage,
 } from "./pending/workbookPendingQueue";
 import type { WorkbookClientTransactionLedger } from "./WorkbookClientTransactionLedger";
 import type { WorkbookConflictStore } from "./WorkbookConflictStore";
@@ -51,9 +56,10 @@ export type WorkbookPatchAdmission =
   | {
       readonly kind: "admitted";
       readonly unitId: string;
-      readonly completion: Promise<GridEditCommitOutcome>;
+      /** Settles when the server answers; no surface waits on it. */
+      readonly completion: Promise<WorkbookWriteSettlement>;
     }
-  | Exclude<GridEditCommitOutcome, { readonly kind: "accepted" }>;
+  | GridEditCommitRefusal;
 
 type PatchContributor = {
   readonly fieldKey: string;
@@ -61,7 +67,7 @@ type PatchContributor = {
   readonly draft: WorkbookGridDraftCapture | null;
   baseline: WorkbookQueryRow | null;
   readonly dependencies: readonly string[];
-  readonly settle: (outcome: GridEditCommitOutcome) => void;
+  readonly settle: (outcome: WorkbookWriteSettlement) => void;
 };
 
 export type WorkbookQueuedPatchRequest = {
@@ -159,8 +165,28 @@ class WorkbookManagedPatchDriverState
         kind: "rejected_mutation",
         message: "This workbook session has ended.",
       };
+    // A value its cell's rejection refused is not sent again: the analyst
+    // corrects it, or discards it from the cell or from Recovery.
+    const rejected = rejectedCellWrite(
+      this.#options.pendingRuntime.model.cellWriteFacts(),
+      request,
+    );
+    if (
+      rejected !== null &&
+      request.changes.some(
+        (change) =>
+          change.field_key === request.fieldKey &&
+          resubmitsRejectedValue(rejected, change),
+      )
+    )
+      return {
+        kind: "validation_error",
+        message: rejected.message ?? unexplainedRejectionMessage,
+      };
     const transactionId = this.#createTransactionId(request.viewSchemaId);
-    if (transactionId === null) {
+    const withdrawalId =
+      rejected === null ? "" : this.#createTransactionId(request.viewSchemaId);
+    if (transactionId === null || withdrawalId === null) {
       return {
         kind: "rejected_mutation",
         message:
@@ -219,7 +245,7 @@ class WorkbookManagedPatchDriverState
       fieldKey: request.fieldKey,
     };
     const retained = this.#options.drafts.read(identity);
-    const completion = new Promise<GridEditCommitOutcome>((settle) => {
+    const completion = new Promise<WorkbookWriteSettlement>((settle) => {
       const contributors = this.#contributors.get(admission.unit.id) ?? [];
       contributors.push({
         fieldKey: request.fieldKey,
@@ -246,9 +272,52 @@ class WorkbookManagedPatchDriverState
       sheetRef: request.sheetRef,
       viewSchemaId: request.viewSchemaId,
     });
+    // The correction is admitted, so the rejected value it replaces leaves
+    // the halted unit and replay resumes.
+    if (rejected !== null && withdrawalId !== null)
+      this.#withdrawRejected(request, withdrawalId);
     this.#options.emit();
     this.#options.requestDrain();
     return { kind: "admitted", unitId: admission.unit.id, completion };
+  }
+
+  /** The analyst discarded a rejected value at its cell. */
+  discardRejected(cell: WorkbookGridDraftIdentity): boolean {
+    if (this.#disposed) return false;
+    const withdrawalId = this.#createTransactionId(cell.viewSchemaId);
+    if (withdrawalId === null || !this.#withdrawRejected(cell, withdrawalId))
+      return false;
+    this.#options.emit();
+    this.#options.requestDrain();
+    return true;
+  }
+
+  #withdrawRejected(
+    cell: WorkbookGridDraftIdentity,
+    withdrawalId: string,
+  ): boolean {
+    const result = this.#options.pendingRuntime.model.withdrawRejectedChange(
+      cell,
+      withdrawalId,
+    );
+    if (!result.withdrawn) return false;
+    const contributors = this.#contributors.get(result.unit.id) ?? [];
+    // The rejected value leaves the cell unless a newer value replaced it.
+    this.#clearContributorEdits(
+      result.unit,
+      contributors.filter((item) => item.fieldKey === cell.fieldKey),
+      cell.viewSchemaId,
+    );
+    if (result.remaining === null) {
+      this.#requestContextByUnitId.delete(result.unit.id);
+      this.#options.drivers.release(result.unit.id);
+      this.#contributors.delete(result.unit.id);
+    } else
+      this.#contributors.set(
+        result.unit.id,
+        contributors.filter((item) => item.fieldKey !== cell.fieldKey),
+      );
+    return true;
   }
 
   discard(
@@ -422,7 +491,7 @@ class WorkbookManagedPatchDriverState
     return Math.max(floor, originalBase);
   }
 
-  #settleContributors(unitId: string, outcome: GridEditCommitOutcome) {
+  #settleContributors(unitId: string, outcome: WorkbookWriteSettlement) {
     const contributors = this.#contributors.get(unitId) ?? [];
     const latest = new Map(contributors.map((item) => [item.fieldKey, item]));
     for (const contributor of contributors) {
@@ -626,6 +695,8 @@ export function createWorkbookManagedPatchDriver(
       state.visibleEdit(viewSchemaId, recordId, fieldKey),
     enqueue: (request: WorkbookQueuedPatchRequest) => state.enqueue(request),
     discard: (unit: PendingReplayUnitState) => state.discard(unit),
+    discardRejected: (cell: WorkbookGridDraftIdentity) =>
+      state.discardRejected(cell),
     clearVisibleConflict: (conflict: WorkbookConflictEntry) =>
       state.clearVisibleConflict(conflict),
     drain: (
@@ -640,6 +711,7 @@ export function createWorkbookManagedPatchDriver(
     readonly visibleEdit: typeof state.visibleEdit;
     readonly enqueue: typeof state.enqueue;
     readonly discard: typeof state.discard;
+    readonly discardRejected: typeof state.discardRejected;
     readonly clearVisibleConflict: typeof state.clearVisibleConflict;
   };
 }

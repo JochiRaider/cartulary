@@ -16,7 +16,7 @@ Hooks execute owner-local effects over semantic capabilities and pure
 | [useTimelineClipboardPasteController.ts](useTimelineClipboardPasteController.ts) | Captures and admits semantic table targets and preceding autosaves; preserves scalar paste with its editor/creation owner. |
 | [useTimelineGridAnchorController.ts](useTimelineGridAnchorController.ts) | Resolves Timeline grid anchors, paste targets, selected cells, and focus anchors across committed and draft rows. |
 | [useTimelineGridInteractions.ts](useTimelineGridInteractions.ts) | Coordinates Timeline grid refs, keyboard helpers, and grid interaction commands. |
-| [useTimelineRowActionMenu.ts](useTimelineRowActionMenu.ts) | Owns committed-cell menu admission, semantic focus return, and dismissal independently of Inspector selection. |
+| [useTimelineRowActionMenu.ts](useTimelineRowActionMenu.ts) | Owns committed-cell menu admission, semantic focus return, and dismissal independently of Inspector selection. The return keeps the analyst's range and the grid's scroll position. |
 | [useTimelineKeyboardController.ts](useTimelineKeyboardController.ts) | Owns Timeline scalar/collection editor keys, grid navigation/range commands, work-area shortcuts, event consumption, and focus priority. |
 | [useTimelineViewportContinuityController.ts](useTimelineViewportContinuityController.ts) | Owns one cancellable presentation lifetime across semantic focus, owned scrolling, geometry stabilization, registered-input recovery and named refresh barriers. |
 
@@ -69,15 +69,30 @@ budget with cursor recovery and retains the single latest-created-row pin.
 
 `useTimelineFindSource.ts` binds the neutral Workbook Find owner to accepted query
 membership, Adapter presentation, Timeline committed text and existing editor
-settlement. Shared `find/useWorkbookFind` owns authority and recovery lifetime. The source
+admission. Shared `find/useWorkbookFind` owns authority and recovery lifetime. The source
 adapter borrows editor focus through the retained draft registry. The root composer supplies narrow
 capabilities; stateless presentation receives controls and semantic match state.
 The hook cannot fetch pages or author record payloads.
 
-After editor acceptance, Find interrupts the viewport continuity owner's pending
-restoration before revealing its semantic destination. Collection settlement
-callbacks own explicit departure focus; ordinary source saves retain their
-existing continuity path. Cancellation never interrupts authoritative writes.
+Once the write queue admits the open editor's edit, Find interrupts the viewport
+continuity owner's pending restoration and reveals its semantic destination; it
+does not wait for the server. A collection departure moves on admission in the
+same way; ordinary source saves retain their existing continuity path.
+Cancellation never interrupts an admitted write.
+
+## Cell state and rejected writes
+
+`useTimelineMutationCommands.ts` answers a grid commit with the queue's
+admission. A cell's later state comes from the runtime's cell-write projection:
+pending until acceptance, and marked with the rejected value when a terminal
+failure names it. A rejected value is never sent again. Committing it unchanged
+is refused at the cell; a correction is admitted and then withdraws the rejected
+change; Escape withdraws it with no new write; and a write to another field of
+the row leaves the rejected value out of its payload. Enter on the creation row
+has no row below it until its create is accepted, so that one departure opens
+the next creation row at acceptance, and only while the analyst has started
+nothing newer: after a later pointer, key or input the promoted row keeps the
+editor in use. Tab and every committed-row departure move at admission.
 
 `../useTimelineRowActionMenu.test.tsx` covers compatible refresh, hidden membership,
 authority invalidation and cancellation across the complete semantic return chain.
@@ -88,6 +103,14 @@ The row-menu admission owner also guards admitted secondary pointer-down focus,
 so a following context menu borrows focus without accepting a collection-editor
 departure. Native controls and primary pointer interaction retain their owners.
 
+Every item opens the Inspector at a panel and is gone once it is open. Focus
+moves to that panel (History for Mark reviewed and Supersede), and the item
+hands the Inspector this menu's return chain. Closing the Inspector takes that
+chain only when no cell is active, and so reaches the invoking cell or its
+fallbacks (design §8.5). An active cell is the whole return path: its restore
+can give way to the analyst, so the chain never follows it. A capture action
+that cannot start dismisses the menu to its invoking cell.
+
 Deferred continuity yields document-wide to pointer, key, wheel, native input and
 external focus. Only the current exact input or semantic navigation target is
 recognized as restoration-owned focus. The composition-supplied accepted scope
@@ -96,7 +119,8 @@ cancels frames/timers without changing mutation settlement. Adapter registration
 notifications own virtualized target readiness. Only unnotified registered-input
 or transient geometry readiness retains the bounded 50 ms / 60-retry fallback.
 
-Native input and textarea text scrolling, including Inspector authoring during
-row-menu focus borrowing, does not move the invoking semantic cell and does not
-dismiss its menu. Actual grid or external container movement retains the existing
-dismissal and owned-focus policy.
+Only a scroll of the grid or of a container around it moves the invoking semantic
+cell, and only that dismisses its row menu under the owned-focus policy. Scrolls
+elsewhere do not: a grid editor, native input and textarea text, including
+Inspector authoring during row-menu focus borrowing, and the Inspector body
+keeping its reading position.

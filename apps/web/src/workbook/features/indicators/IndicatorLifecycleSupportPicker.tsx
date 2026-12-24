@@ -1,13 +1,13 @@
 import { indicatorLifecycleTestId } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   workbookFormFieldStackStyle as lifecycleField,
   workbookFormInputStyle as lifecycleInput,
   workbookFormFieldsStyle as lifecycleStack,
   workbookFormPreservedTextStyle as lifecycleText,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import { genericReferenceOptionsFromRows } from "../../models/genericWorkbookModel";
 import {
   emptyWorkbookQueryState,
@@ -76,7 +76,8 @@ export function IndicatorLifecycleSupportPicker({
           {selected.map((item) => (
             <li key={item.recordId}>
               {item.label}{" "}
-              <WorkbookInspectorActionButton
+              <Button
+                tone="secondary"
                 aria-label={`Remove support ${item.label}`}
                 onClick={() =>
                   onChange(
@@ -87,7 +88,7 @@ export function IndicatorLifecycleSupportPicker({
                 }
               >
                 Remove
-              </WorkbookInspectorActionButton>
+              </Button>
             </li>
           ))}
         </ul>
@@ -139,7 +140,8 @@ export function IndicatorLifecycleSupportPicker({
               onChange={(event) => setText(event.target.value)}
             />
           </label>
-          <WorkbookInspectorActionButton
+          <Button
+            tone="secondary"
             onClick={() =>
               setQuery({
                 ...emptyWorkbookQueryState(),
@@ -161,7 +163,7 @@ export function IndicatorLifecycleSupportPicker({
             }
           >
             Find supporting records
-          </WorkbookInspectorActionButton>
+          </Button>
         </>
       ) : null}
       {options.length ? (
@@ -238,15 +240,15 @@ export function LifecyclePagingFeedback<T>({
                 : ""}
             </p>
           )}
-          <WorkbookInspectorActionButton onClick={() => void pages.retry()}>
+          <Button tone="secondary" onClick={() => void pages.retry()}>
             {state.restartRequired ? `Restart ${label}` : `Retry ${label}`}
-          </WorkbookInspectorActionButton>
+          </Button>
         </div>
       ) : null}
       {state.hasMore && state.phase === "ready" ? (
-        <WorkbookInspectorActionButton onClick={() => void pages.more()}>
+        <Button tone="secondary" onClick={() => void pages.more()}>
           Load more {label}
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </>
   );

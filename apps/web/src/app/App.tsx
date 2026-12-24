@@ -17,6 +17,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ReportingFeature } from "../reporting/ReportingPanel";
+import { Button } from "../shared/controls/controls";
 import type {
   WorkbookAccountApplicationMenuProps,
   WorkbookAccountModel,
@@ -1064,40 +1065,43 @@ export function App({
           {sessionSnapshot.preferences.kind === "ready"
             ? "Appearance preferences could not refresh; keeping the last saved presentation."
             : "Appearance preferences unavailable; using the default presentation."}{" "}
-          <button
-            type="button"
+          <Button
+            tone="secondary"
+            size="compact"
             onClick={() => {
               void sessionController.refreshPreferences();
             }}
           >
             Retry preferences
-          </button>
+          </Button>
         </p>
       ) : null}
       {sessionSnapshot.extensions.kind === "failed" ? (
         <p role="status">
           Extension discovery unavailable.{" "}
-          <button
-            type="button"
+          <Button
+            tone="secondary"
+            size="compact"
             onClick={() => {
               void sessionController.refreshExtensions();
             }}
           >
             Retry extensions
-          </button>
+          </Button>
         </p>
       ) : null}
       {session !== null && sessionSnapshot.error !== null ? (
         <p role="status">
           Session refresh unavailable.{" "}
-          <button
-            type="button"
+          <Button
+            tone="secondary"
+            size="compact"
             onClick={() => {
               void sessionController.refreshSession();
             }}
           >
             Retry session
-          </button>
+          </Button>
         </p>
       ) : null}
     </>
@@ -1267,15 +1271,16 @@ export function App({
         <p role="status">
           The current session could not be checked. Try again.
         </p>
-        <button
-          type="button"
+        <Button
+          tone="secondary"
+          size="compact"
           disabled={sessionSnapshot.observing}
           onClick={() => {
             void sessionController.refreshSession();
           }}
         >
           Retry session
-        </button>
+        </Button>
       </main>
     );
   }

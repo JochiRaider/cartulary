@@ -61,6 +61,7 @@ export function normalizeMetadataDocument(rules: MetadataRule[]) {
         "timeline.recorded_at": "timeline-recorded-at",
         "timeline.edited_at": "timeline-edited-at",
         "evidence.edited_at": "evidence-inspector-edited-at",
+        "decision.updated_at": "decision-inspector-updated-at",
       };
       const metadataSurface =
         inspectorMetadataTargets[

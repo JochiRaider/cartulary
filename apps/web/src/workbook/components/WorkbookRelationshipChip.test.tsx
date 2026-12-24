@@ -134,7 +134,11 @@ it("WorkbookRelationshipChip preserves state details selectors and optional sele
     name: "Resolved host: Canonical host",
   });
   expect(manualChip.getAttribute("aria-pressed")).toBe("true");
-  expect(manualChip.style.boxShadow).toContain("var(--ct-colors-accent)");
+  // The control layer paints the chip by its mention's state and marks the
+  // selected one; the chip sets no paint of its own.
+  expect(manualChip.getAttribute("data-ct-control")).toBe("chip");
+  expect(manualChip.getAttribute("data-ct-tone")).toBe("resolved");
+  expect(autoChip.getAttribute("data-ct-tone")).toBe("auto_resolved");
   expect(within(manualChip).queryByText("M")).toBeNull();
   expect(
     within(screen.getByTestId(relationshipChipTestId("dismissed"))).getByText(
@@ -150,12 +154,10 @@ it("WorkbookRelationshipChip preserves state details selectors and optional sele
         `Dismissed mention: ${unresolved.rawText}`,
       );
       expect(chip.getAttribute("aria-pressed")).toBe(String(selected));
-      expect(chip.style.color).toBe("var(--ct-colors-ink-muted)");
-      expect(chip.style.background).toBe("transparent");
-      expect(chip.style.border).toBe("var(--ct-border-hairline)");
-      expect(chip.style.boxShadow).toBe(
-        selected ? "0 0 0 2px var(--ct-colors-accent)" : "",
-      );
+      expect(chip.getAttribute("data-ct-control")).toBe("chip");
+      expect(chip.getAttribute("data-ct-tone")).toBe("dismissed");
+      for (const paint of ["color", "background", "border", "boxShadow"])
+        expect(chip.style.getPropertyValue(paint), paint).toBe("");
       const marker = within(chip).getByText("dismissed", { exact: true });
       expect(marker.getAttribute("aria-hidden")).toBe("true");
       expect(

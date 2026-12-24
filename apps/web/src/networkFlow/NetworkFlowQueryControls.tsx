@@ -8,9 +8,9 @@ import {
 } from "react";
 import type { NetworkFlowTable } from "../services/networkFlowContractAdapter";
 import { networkFlowQueryMetadata } from "../services/networkFlowContractAdapter";
+import { Button } from "../shared/controls/controls";
 import {
   NetworkFlowActionGroup,
-  NetworkFlowButton,
   NetworkFlowChoice,
   NetworkFlowField,
   NetworkFlowSelect,
@@ -296,7 +296,8 @@ export function NetworkFlowAcceptedQueryControls({
           {draft.predicates.filter((p) => p.slot === "advanced").length})
         </summary>
         <div className="network-flow-popover network-flow-advanced__editor">
-          <NetworkFlowButton
+          <Button
+            tone="secondary"
             onClick={() => {
               const id = prefix + "-" + nextID.current++;
               onDraftChange({
@@ -316,7 +317,7 @@ export function NetworkFlowAcceptedQueryControls({
             }}
           >
             Add filter
-          </NetworkFlowButton>
+          </Button>
           {draft.predicates
             .filter((p) => p.slot === "advanced")
             .map((entry) => {
@@ -330,15 +331,15 @@ export function NetworkFlowAcceptedQueryControls({
               return (
                 <fieldset key={entry.id} aria-label={"Filter: " + summary}>
                   <span>{summary}</span>
-                  <NetworkFlowButton
-                    variant="ghost"
+                  <Button
+                    tone="ghost"
                     aria-label={"Edit " + summary}
                     onClick={() => setEditing(entry.id)}
                   >
                     Edit
-                  </NetworkFlowButton>
-                  <NetworkFlowButton
-                    variant="ghost"
+                  </Button>
+                  <Button
+                    tone="ghost"
                     aria-label={"Remove " + summary}
                     onClick={(event) => {
                       onDraftChange({
@@ -355,7 +356,7 @@ export function NetworkFlowAcceptedQueryControls({
                     }}
                   >
                     Remove
-                  </NetworkFlowButton>
+                  </Button>
                   {editing === entry.id || hasError ? (
                     <PredicateEditor
                       entry={entry}
@@ -369,17 +370,18 @@ export function NetworkFlowAcceptedQueryControls({
         </div>
       </details>
       <NetworkFlowActionGroup>
-        <NetworkFlowButton
+        <Button
+          tone="primary"
           data-testid={networkAnalysisTestId("accepted-query-apply")}
-          variant="primary"
           onClick={() => {
             focusRequested.current = true;
             if (onApply()) focusRequested.current = false;
           }}
         >
           Apply query
-        </NetworkFlowButton>
-        <NetworkFlowButton
+        </Button>
+        <Button
+          tone="secondary"
           data-testid={networkAnalysisTestId("accepted-query-clear")}
           onClick={() => {
             setEditing(null);
@@ -387,7 +389,7 @@ export function NetworkFlowAcceptedQueryControls({
           }}
         >
           Clear query
-        </NetworkFlowButton>
+        </Button>
       </NetworkFlowActionGroup>
     </section>
   );
@@ -635,7 +637,8 @@ function QueryList({
               }
             />
           )}
-          <NetworkFlowButton
+          <Button
+            tone="secondary"
             aria-label={"Remove " + label + " " + (index + 1)}
             onClick={(e) => {
               const group = e.currentTarget.parentElement?.parentElement;
@@ -647,15 +650,16 @@ function QueryList({
             }}
           >
             Remove
-          </NetworkFlowButton>
+          </Button>
         </div>
       ))}
-      <NetworkFlowButton
+      <Button
+        tone="secondary"
         data-query-add-member=""
         onClick={() => onChange([...members, ""])}
       >
         Add {label.toLowerCase()}
-      </NetworkFlowButton>
+      </Button>
     </fieldset>
   );
 }
@@ -760,22 +764,23 @@ export function NetworkFlowRejectedQueryControls({
         onChange={(upper) => onDraftChange({ ...draft, upper })}
       />
       <NetworkFlowActionGroup>
-        <NetworkFlowButton
+        <Button
+          tone="primary"
           data-testid={networkAnalysisTestId("rejected-query-apply")}
-          variant="primary"
           onClick={() => {
             focusRequested.current = true;
             if (onApply()) focusRequested.current = false;
           }}
         >
           Apply diagnostics query
-        </NetworkFlowButton>
-        <NetworkFlowButton
+        </Button>
+        <Button
+          tone="secondary"
           data-testid={networkAnalysisTestId("rejected-query-clear")}
           onClick={onClear}
         >
           Clear diagnostics query
-        </NetworkFlowButton>
+        </Button>
       </NetworkFlowActionGroup>
       <details>
         <summary>Applied diagnostic filters</summary>

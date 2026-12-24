@@ -8,6 +8,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../shared/controls/controls";
 import type { IncidentResource } from "../shared/incidentResource";
 import { stillUnconfirmedText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
@@ -20,7 +21,6 @@ import { AccountDialog } from "./AccountDialog";
 import { IncidentAdminPanel } from "./IncidentAdminPanel";
 import type { IncidentLifecycleController } from "./incidentLifecycleController";
 import { lifecycleProblemMessage } from "./incidentLifecycleModel";
-import { primaryButtonStyle, secondaryButtonStyle } from "./landingAdminStyles";
 
 export function IncidentLifecycleFeature({
   controller,
@@ -79,8 +79,7 @@ const card: CSSProperties = {
 };
 const css = `
 [data-incident-lifecycle] :is(button,textarea):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); }
-[data-incident-lifecycle] :is(button,textarea) { font: inherit; max-inline-size: 100%; }
-[data-incident-lifecycle] button[aria-disabled="true"] { cursor: not-allowed; color: var(--ct-colors-ink-muted) !important; background: var(--ct-colors-surface-2) !important; border: var(--ct-border-hairline) !important; }
+[data-incident-lifecycle] textarea { font: inherit; max-inline-size: 100%; }
 `;
 export function IncidentLifecyclePanel({
   controller,
@@ -246,36 +245,33 @@ export function IncidentLifecyclePanel({
         </p>
       ) : null}
       <div style={actions}>
-        <button
-          type="button"
+        <Button
+          tone="secondary"
           data-testid={incidentAdministrationTestId("close-button")}
-          style={secondaryButtonStyle}
           aria-disabled={!controller.canPropose("close")}
           aria-describedby={`${prefix}-disabled`}
           onClick={() => controller.propose("close")}
         >
           Close incident
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          tone="secondary"
           data-testid={incidentAdministrationTestId("reopen-button")}
-          style={secondaryButtonStyle}
           aria-disabled={!controller.canPropose("reopen")}
           aria-describedby={`${prefix}-disabled`}
           onClick={() => controller.propose("reopen")}
         >
           Reopen incident
-        </button>
-        <button
-          type="button"
-          style={secondaryButtonStyle}
+        </Button>
+        <Button
+          tone="secondary"
           aria-disabled={draft.reason === ""}
           onClick={() => {
             if (draft.reason !== "") controller.discardReason();
           }}
         >
           Discard reason
-        </button>
+        </Button>
       </div>
       <p id={`${prefix}-disabled`} style={muted}>
         {blocked ||
@@ -318,10 +314,9 @@ export function IncidentLifecyclePanel({
             </p>
           ) : null}
           <div style={actions}>
-            <button
-              type="button"
+            <Button
+              tone="primary"
               data-testid={incidentAdministrationTestId("lifecycle-confirm")}
-              style={primaryButtonStyle}
               aria-disabled={!controller.canConfirm()}
               aria-describedby={`${prefix}-disabled`}
               onClick={controller.confirm}
@@ -329,27 +324,22 @@ export function IncidentLifecyclePanel({
               {reviewedAction === "close"
                 ? "Confirm Close incident"
                 : "Confirm Reopen incident"}
-            </button>
+            </Button>
             {!pending ? (
-              <button
-                type="button"
-                style={secondaryButtonStyle}
-                onClick={controller.cancelReview}
-              >
+              <Button tone="secondary" onClick={controller.cancelReview}>
                 Cancel review
-              </button>
+              </Button>
             ) : null}
           </div>
         </section>
       ) : draft.action && !pending && operation.kind !== "uncertain" ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
+        <Button
+          tone="secondary"
           aria-disabled={!controller.canPropose(draft.action)}
           onClick={controller.review}
         >
           Review current incident
-        </button>
+        </Button>
       ) : null}
       <p
         data-testid={incidentAdministrationTestId("lifecycle-outcome")}
@@ -390,16 +380,15 @@ export function IncidentLifecyclePanel({
             current incident has changed. It does not send your newer reason
             input.
           </p>
-          <button
-            type="button"
+          <Button
+            tone="primary"
             data-testid={incidentAdministrationTestId("lifecycle-replay")}
-            style={primaryButtonStyle}
             aria-disabled={!controller.canReplay()}
             aria-describedby={`${prefix}-disabled`}
             onClick={controller.replay}
           >
             Replay original action
-          </button>
+          </Button>
         </>
       ) : null}
       {operation.kind === "uncertain" ||
@@ -409,14 +398,13 @@ export function IncidentLifecyclePanel({
             Forgetting recovery removes only this local record. It cannot cancel
             or undo a server operation.
           </p>
-          <button
-            type="button"
-            style={secondaryButtonStyle}
+          <Button
+            tone="secondary"
             aria-disabled={!controller.canForget()}
             onClick={controller.forgetRecovery}
           >
             Forget recovery
-          </button>
+          </Button>
         </div>
       ) : null}
       <p
@@ -425,16 +413,15 @@ export function IncidentLifecyclePanel({
       >
         {state.notice}
       </p>
-      <button
+      <Button
+        tone="secondary"
         ref={refresh}
-        type="button"
         data-testid={incidentAdministrationTestId("lifecycle-refresh")}
-        style={secondaryButtonStyle}
         aria-disabled={pending}
         onClick={controller.refresh}
       >
         Refresh current incident
-      </button>
+      </Button>
     </section>
   );
 }
@@ -470,20 +457,15 @@ export function IncidentLifecycleDepartureDialog({
             an uncertain action succeeded.
           </p>
           <div style={actions}>
-            <button
-              type="button"
-              style={secondaryButtonStyle}
-              onClick={dismiss}
-            >
+            <Button tone="secondary" onClick={dismiss}>
               Stay
-            </button>
-            <button
-              type="button"
-              style={secondaryButtonStyle}
+            </Button>
+            <Button
+              tone="secondary"
               onClick={() => controller.resolveDeparture("discard")}
             >
               Leave and forget recovery
-            </button>
+            </Button>
           </div>
         </>
       )}

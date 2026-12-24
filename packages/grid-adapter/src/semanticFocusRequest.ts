@@ -19,13 +19,24 @@ export type GridFocusResolution =
   | { readonly kind: "pending" }
   | { readonly kind: "target"; readonly element: HTMLElement };
 
-/** One cancellable focus lifetime, shared by the production and support adapters. */
+/**
+ * One cancellable focus lifetime, shared by the production and support adapters.
+ * A request reveals its target. One that preserves the viewport is a focus
+ * return: the target takes focus where it is and the scrollport does not move.
+ */
 export function createSemanticFocusRequests(driver: {
-  readonly prepare: (target: GridFocusTarget) => void;
-  readonly resolve: (target: GridFocusTarget) => GridFocusResolution;
+  readonly prepare: (
+    target: GridFocusTarget,
+    preserveViewport: boolean,
+  ) => void;
+  readonly resolve: (
+    target: GridFocusTarget,
+    preserveViewport: boolean,
+  ) => GridFocusResolution;
 }) {
   let pending: {
     readonly target: GridFocusTarget;
+    readonly preserveViewport: boolean;
     readonly finish: (result: GridFocusResult) => void;
   } | null = null;
   let refreshScheduled = false;
@@ -38,7 +49,10 @@ export function createSemanticFocusRequests(driver: {
       refreshScheduled = false;
       const request = pending;
       if (request === null) return;
-      const resolution = driver.resolve(request.target);
+      const resolution = driver.resolve(
+        request.target,
+        request.preserveViewport,
+      );
       if (resolution.kind === "unavailable") {
         request.finish("unavailable");
         return;
@@ -75,7 +89,10 @@ export function createSemanticFocusRequests(driver: {
       // Ref replacement during the commit must not acknowledge a detached target.
       queueMicrotask(() => {
         if (pending !== request) return;
-        const current = driver.resolve(request.target);
+        const current = driver.resolve(
+          request.target,
+          request.preserveViewport,
+        );
         if (
           current.kind === "target" &&
           current.element === element &&
@@ -92,14 +109,19 @@ export function createSemanticFocusRequests(driver: {
     refresh,
     requestFocus(
       target: GridFocusTarget,
-      options: { readonly signal?: AbortSignal } = {},
+      options: {
+        readonly signal?: AbortSignal;
+        readonly preserveViewport?: boolean;
+      } = {},
     ): Promise<GridFocusResult> {
       cancel();
       if (options.signal?.aborted) return Promise.resolve("cancelled");
       return new Promise((resolve) => {
         const signal = options.signal;
+        const preserveViewport = options.preserveViewport === true;
         const request = {
           target,
+          preserveViewport,
           finish: (result: GridFocusResult) => {
             if (pending !== request) return;
             pending = null;
@@ -113,7 +135,7 @@ export function createSemanticFocusRequests(driver: {
         signal?.addEventListener("abort", cancel, { once: true });
         document.addEventListener("pointerdown", cancel, true);
         document.addEventListener("keydown", cancel, true);
-        driver.prepare(target);
+        driver.prepare(target, preserveViewport);
         refresh();
       });
     },

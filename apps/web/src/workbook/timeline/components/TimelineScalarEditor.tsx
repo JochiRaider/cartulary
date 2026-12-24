@@ -2,6 +2,7 @@ import {
   clipboardTextWithinLimit,
   type GridEditorFocusTarget,
 } from "@cartulary/grid-adapter";
+import { gridCellEditorControlClassName } from "@cartulary/ui-contracts";
 import {
   type ClipboardEvent as ReactClipboardEvent,
   type FocusEvent as ReactFocusEvent,
@@ -13,14 +14,26 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import {
+  storedTextAfterEdit,
+  textAreaText,
+} from "../../models/workbookLineEndings";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import type {
   FocusFieldKey,
   RowValues,
   TimelineScalarEditorSurface,
 } from "../models/timelineFieldRegistry";
-import { inputStyle } from "./TimelineWorkbookStyles";
 
+/** The grid is the only place this editor renders; its drafts carry that. */
+const surface: TimelineScalarEditorSurface = "grid";
+
+/**
+ * The grid's editor of a Timeline text field, in a committed cell and in the
+ * new row. All ten fields share one string contract, which stores line
+ * endings exactly, so the control is one that can hold them: a single-line
+ * input drops every line break of the value it is given.
+ */
 export function TimelineScalarEditor({
   accessibleLabel,
   blockedByConflict,
@@ -29,7 +42,6 @@ export function TimelineScalarEditor({
   dataTestId,
   editorDraftRegistry,
   field,
-  multiline,
   onBlurCommit,
   onDraftChange,
   onEditModeChange,
@@ -41,9 +53,9 @@ export function TimelineScalarEditor({
   registerInput,
   readOnly = false,
   presenceFieldKey,
+  prompt,
   rowKey,
   rowRecordId,
-  surface,
 }: {
   readonly accessibleLabel?: string | undefined;
   readonly blockedByConflict?: boolean | undefined;
@@ -55,7 +67,6 @@ export function TimelineScalarEditor({
   readonly focusTargetRef?:
     | ((element: GridEditorFocusTarget | null) => void)
     | undefined;
-  readonly multiline?: boolean | undefined;
   readonly onBlurCommit: (
     rowKey: string,
     field: keyof RowValues,
@@ -84,6 +95,7 @@ export function TimelineScalarEditor({
     rowKey: string,
     field: keyof RowValues,
     surface: TimelineScalarEditorSurface,
+    value: string,
   ) => void;
   readonly registerInput: (
     rowKey: string,
@@ -92,10 +104,11 @@ export function TimelineScalarEditor({
     element: HTMLInputElement | HTMLTextAreaElement | null,
   ) => void;
   readonly presenceFieldKey: string;
+  /** Shown while the control is empty; the new row passes its field label. */
+  readonly prompt?: string | undefined;
   readonly rowKey: string;
   readonly rowRecordId: string | null;
   readonly readOnly?: boolean | undefined;
-  readonly surface: TimelineScalarEditorSurface;
 }) {
   const editorValue = useSyncExternalStore(
     editorDraftRegistry.subscribe,
@@ -103,9 +116,14 @@ export function TimelineScalarEditor({
       () =>
         editorDraftRegistry.draftValue({ rowKey, field, surface }) ??
         committedValue,
-      [editorDraftRegistry, rowKey, field, surface, committedValue],
+      [editorDraftRegistry, rowKey, field, committedValue],
     ),
   );
+  // The control holds line feeds only. A draft read from it keeps every line
+  // ending of the value that the edit did not change, and nothing else reads
+  // the control's text.
+  const draftFrom = (control: HTMLInputElement | HTMLTextAreaElement) =>
+    storedTextAfterEdit(editorValue, control.value);
   const hasActiveEditRef = useRef(false);
   const [clipboardError, setClipboardError] = useState<string | null>(null);
 
@@ -120,7 +138,7 @@ export function TimelineScalarEditor({
 
   const handleFocus = () => {
     hasActiveEditRef.current = !readOnly;
-    if (surface === "grid") onFocusAnchor(rowRecordId, presenceFieldKey);
+    onFocusAnchor(rowRecordId, presenceFieldKey);
     // Managed grid editors publish cell focus/presence. Explicit pointer
     // inspection is already owned by the Adapter's admitted click.
     if (rowRecordId && onCloseGridEditor === undefined)
@@ -133,13 +151,12 @@ export function TimelineScalarEditor({
     const inputEvent = event.nativeEvent;
     if (
       rowRecordId !== null &&
-      surface === "grid" &&
       presenceFieldKey === "timeline.activity_synopsis_text" &&
       typeof InputEvent !== "undefined" &&
       inputEvent instanceof InputEvent &&
       inputEvent.data === "x" &&
       !inputEvent.isComposing &&
-      event.currentTarget.value === `${editorValue}x` &&
+      draftFrom(event.currentTarget) === `${editorValue}x` &&
       event.currentTarget.selectionStart === event.currentTarget.value.length &&
       event.currentTarget.selectionEnd === event.currentTarget.value.length
     ) {
@@ -154,7 +171,7 @@ export function TimelineScalarEditor({
     if (readOnly) return;
     markTypingAcknowledgement(event);
     const native = event.nativeEvent;
-    const value = event.currentTarget.value;
+    const value = draftFrom(event.currentTarget);
     setClipboardError(null);
     onDraftChange(rowKey, field, surface, value, {
       composing:
@@ -179,7 +196,7 @@ export function TimelineScalarEditor({
         ))
     )
       return;
-    onBlurCommit(rowKey, field, surface, event.currentTarget.value);
+    onBlurCommit(rowKey, field, surface, draftFrom(event.currentTarget));
   };
   const handleKeyDown = (
     event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -187,7 +204,7 @@ export function TimelineScalarEditor({
     if (event.defaultPrevented) return;
     if (
       event.nativeEvent.isComposing ||
-      (multiline && event.key === "Enter" && event.shiftKey)
+      (event.key === "Enter" && event.shiftKey)
     ) {
       event.stopPropagation();
       return;
@@ -204,7 +221,7 @@ export function TimelineScalarEditor({
       onCloseGridEditor?.(false, committedValue);
       return;
     }
-    onKeyCommit(event, rowKey, field, surface);
+    onKeyCommit(event, rowKey, field, surface, draftFrom(event.currentTarget));
   };
   const handlePaste = (
     event: ReactClipboardEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -232,9 +249,10 @@ export function TimelineScalarEditor({
       : undefined,
     "data-testid": dataTestId,
     id: controlId,
+    placeholder: prompt,
     ref: inputRef,
     readOnly,
-    value: editorValue,
+    value: textAreaText(editorValue),
     onBlur: handleBlur,
     onInput: handleInput,
     onCompositionStart: (
@@ -242,7 +260,7 @@ export function TimelineScalarEditor({
     ) => {
       if (readOnly) return;
       editorDraftRegistry.beginComposition(rowKey);
-      onDraftChange(rowKey, field, surface, event.currentTarget.value, {
+      onDraftChange(rowKey, field, surface, draftFrom(event.currentTarget), {
         composing: true,
         pasteCompleted: false,
       });
@@ -251,7 +269,7 @@ export function TimelineScalarEditor({
       event: ReactFormEvent<HTMLInputElement | HTMLTextAreaElement>,
     ) => {
       if (!readOnly)
-        onDraftChange(rowKey, field, surface, event.currentTarget.value, {
+        onDraftChange(rowKey, field, surface, draftFrom(event.currentTarget), {
           composing: false,
           pasteCompleted: false,
         });
@@ -263,26 +281,19 @@ export function TimelineScalarEditor({
     onCut: isolateClipboard,
     onPaste: handlePaste,
   };
+  // The grid adapter's stylesheet owns the box of a text control in a cell.
   return (
     <>
-      {multiline ? (
-        <textarea
-          {...controlProps}
-          rows={surface === "grid" ? 1 : 3}
-          style={surface === "grid" ? gridCellTextareaStyle : textareaStyle}
-        />
-      ) : (
-        <input
-          {...controlProps}
-          type="text"
-          style={surface === "grid" ? gridCellInputStyle : inputStyle}
-        />
-      )}
+      <textarea
+        {...controlProps}
+        className={gridCellEditorControlClassName()}
+        rows={1}
+      />
       {clipboardError && (
         <span
           id={`${controlId}-clipboard-error`}
           role="alert"
-          data-grid-editor-toolbar={surface === "grid" ? "true" : undefined}
+          data-grid-editor-toolbar="true"
         >
           {clipboardError}
         </span>
@@ -290,31 +301,3 @@ export function TimelineScalarEditor({
     </>
   );
 }
-
-const textareaStyle = {
-  ...inputStyle,
-  resize: "vertical" as const,
-};
-
-const gridCellInputStyle = {
-  ...inputStyle,
-  position: "absolute" as const,
-  inset: 0,
-  minHeight: 0,
-  height: "100%",
-  blockSize: "100%",
-  border: "none",
-  borderRadius: 0,
-  background: "transparent",
-  padding: "var(--cartulary-grid-cell-padding)",
-  fontSize: "var(--cartulary-grid-font-size)",
-  lineHeight: "var(--cartulary-grid-line-height)",
-  width: "100%",
-  inlineSize: "100%",
-};
-
-const gridCellTextareaStyle = {
-  ...gridCellInputStyle,
-  resize: "none" as const,
-  overflow: "auto",
-};

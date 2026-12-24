@@ -10,6 +10,7 @@ export const visuallyHiddenStyle = {
 
 export const focusableCellStyle = {
   display: "block",
+  alignContent: "center",
   boxSizing: "border-box",
   blockSize: "100%",
   minHeight: 0,

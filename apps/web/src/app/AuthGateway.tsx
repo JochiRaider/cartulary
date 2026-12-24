@@ -1,5 +1,6 @@
 import { authTestId, cartularyDefaultThemeId } from "@cartulary/ui-contracts";
-import { Eye, EyeOff } from "lucide-react";
+import { Button, IconButton } from "../shared/controls/controls";
+import { Icon } from "../shared/controls/icons";
 import { normalizeTotpCode, useAuthentication } from "./useAuthentication";
 
 type AuthGatewayProps = Parameters<typeof useAuthentication>[0];
@@ -95,9 +96,9 @@ export function AuthGateway(props: AuthGatewayProps) {
           state.transportPending ||
           (state.operation.kind === "confirmed" &&
             state.operation.propagation !== "ready") ? (
-            <button
-              type="button"
-              className="cartulary-auth-secondary-button"
+            <Button
+              tone="secondary"
+              className="cartulary-auth-action"
               disabled={
                 state.sessionRead === "pending" || !commands.canInspectSession()
               }
@@ -106,7 +107,7 @@ export function AuthGateway(props: AuthGatewayProps) {
               }}
             >
               Retry session check
-            </button>
+            </Button>
           ) : null}
           {state.flow.kind === "setup" ? (
             <form
@@ -142,13 +143,13 @@ export function AuthGateway(props: AuthGatewayProps) {
                   </div>
                 </div>
               ) : (
-                <button
+                <Button
+                  tone="primary"
                   ref={bootstrapBeginRef}
                   aria-disabled={!canSubmit}
-                  className="cartulary-auth-primary-button"
+                  className="cartulary-auth-action"
                   data-testid={authTestId("bootstrap-begin")}
                   disabled={!canSubmit}
-                  type="button"
                   onClick={() => {
                     void commands.begin();
                   }}
@@ -157,7 +158,7 @@ export function AuthGateway(props: AuthGatewayProps) {
                   state.operation.action === "begin"
                     ? "Beginning setup..."
                     : "Begin enrollment"}
-                </button>
+                </Button>
               )}
               {state.flow.enrollment.kind === "ready" ? (
                 <>
@@ -203,12 +204,13 @@ export function AuthGateway(props: AuthGatewayProps) {
                       {state.fieldErrors.bootstrapCompleteCode}
                     </p>
                   ) : null}
-                  <button
+                  <Button
+                    tone="primary"
                     aria-disabled={
                       state.operation.kind === "pending" ||
                       state.transportPending
                     }
-                    className="cartulary-auth-primary-button"
+                    className="cartulary-auth-action"
                     data-testid={authTestId("bootstrap-complete")}
                     disabled={
                       state.operation.kind === "pending" ||
@@ -220,18 +222,18 @@ export function AuthGateway(props: AuthGatewayProps) {
                     state.operation.action === "complete"
                       ? "Completing setup..."
                       : "Complete enrollment"}
-                  </button>
+                  </Button>
                 </>
               ) : null}
-              <button
-                className="cartulary-auth-secondary-button"
-                type="button"
+              <Button
+                tone="secondary"
+                className="cartulary-auth-action"
                 onClick={() =>
                   commands.dispatch({ type: "use_different_account" })
                 }
               >
                 Use a different account
-              </button>
+              </Button>
             </form>
           ) : (
             <form
@@ -307,24 +309,23 @@ export function AuthGateway(props: AuthGatewayProps) {
                       });
                     }}
                   />
-                  <button
-                    aria-label={
+                  <IconButton
+                    label={
                       state.flow.passwordVisible
                         ? "Hide password"
                         : "Show password"
                     }
                     className="cartulary-auth-icon-button"
-                    type="button"
                     onClick={() =>
                       commands.dispatch({ type: "toggle_password_visibility" })
                     }
                   >
                     {state.flow.passwordVisible ? (
-                      <EyeOff aria-hidden="true" size={18} />
+                      <Icon id="conceal" size={18} />
                     ) : (
-                      <Eye aria-hidden="true" size={18} />
+                      <Icon id="reveal" size={18} />
                     )}
-                  </button>
+                  </IconButton>
                 </span>
               </label>
               {state.fieldErrors.password ? (
@@ -381,7 +382,8 @@ export function AuthGateway(props: AuthGatewayProps) {
                 </>
               ) : null}
 
-              <button
+              <Button
+                tone="primary"
                 aria-busy={
                   state.operation.kind === "pending" &&
                   state.operation.action === "login"
@@ -389,13 +391,13 @@ export function AuthGateway(props: AuthGatewayProps) {
                     : undefined
                 }
                 aria-disabled={!canSubmit}
-                className="cartulary-auth-primary-button"
+                className="cartulary-auth-action"
                 data-testid={authTestId("login-submit")}
                 disabled={!canSubmit}
                 type="submit"
               >
                 {submitLabel}
-              </button>
+              </Button>
             </form>
           )}
 
@@ -407,15 +409,15 @@ export function AuthGateway(props: AuthGatewayProps) {
             <p role="status">
               Enterprise sign-in options could not be loaded. Local sign-in
               remains available.{" "}
-              <button
-                type="button"
-                className="cartulary-auth-secondary-button"
+              <Button
+                tone="secondary"
+                className="cartulary-auth-action"
                 onClick={() => {
                   void props.controller.discover();
                 }}
               >
                 Retry enterprise options
-              </button>
+              </Button>
             </p>
           ) : null}
           {state.enterpriseProviders.length > 0 ? (
@@ -428,19 +430,19 @@ export function AuthGateway(props: AuthGatewayProps) {
               </p>
               <div data-testid={authTestId("enterprise-provider-list")}>
                 {state.enterpriseProviders.map((provider) => (
-                  <button
+                  <Button
+                    tone="secondary"
                     key={provider.provider_key}
-                    className="cartulary-auth-secondary-button"
+                    className="cartulary-auth-action"
                     data-provider-key={provider.provider_key}
                     data-testid={authTestId("enterprise-provider-button")}
                     disabled={!canSubmit}
-                    type="button"
                     onClick={() => {
                       void commands.enterprise(provider.provider_key);
                     }}
                   >
                     {provider.display_name}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </section>
@@ -630,52 +632,15 @@ const authGatewayStyleText = `
   inset-block: 5px;
   inset-inline-end: 5px;
   width: 34px;
-  border: 0;
   border-radius: var(--ct-rounded-sm);
-  background: transparent;
-  color: var(--ct-colors-ink-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
 }
 
-.cartulary-auth-primary-button,
-.cartulary-auth-secondary-button {
+.cartulary-auth-action {
   min-height: 44px;
   width: 100%;
   border-radius: var(--ct-rounded-md);
   padding: 10px 12px;
-  font-family: var(--ct-typography-button-fontFamily);
-  font-size: var(--ct-typography-button-fontSize);
   line-height: 1.2;
-  font-weight: var(--ct-typography-button-fontWeight);
-  cursor: pointer;
-}
-
-.cartulary-auth-primary-button {
-  border: 0;
-  background: var(--ct-colors-accent);
-  color: var(--ct-colors-on-accent);
-}
-
-.cartulary-auth-primary-button[aria-disabled="true"],
-.cartulary-auth-secondary-button[aria-disabled="true"] {
-  cursor: default;
-  background: var(--ct-colors-surface-2);
-  color: var(--ct-colors-ink-tertiary);
-  border: var(--ct-border-hairline);
-}
-
-.cartulary-auth-primary-button:disabled,
-.cartulary-auth-secondary-button:disabled {
-  cursor: default;
-}
-
-.cartulary-auth-secondary-button {
-  border: var(--ct-border-hairline);
-  background: var(--ct-colors-surface-2);
-  color: var(--ct-colors-ink);
 }
 
 .cartulary-auth-field-error {

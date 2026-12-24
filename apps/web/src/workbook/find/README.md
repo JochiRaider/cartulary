@@ -8,7 +8,10 @@ owns no rows, editor drafts, query requests, writes or persistent index.
 
 `WorkbookFindControl` renders the scoped non-modal interaction from that owner's
 projection. Typing changes results only. Explicit movement uses the injected
-semantic navigation command and collapses the panel on acceptance; Close clears
+semantic navigation command and collapses the panel once the destination has
+focus. An open grid editor is committed first: navigation proceeds when the
+write queue admits the edit and does not wait for the server, and a refused
+edit keeps its editor and reports `The edit needs attention.`; Close clears
 state. The live status remains mounted to announce the result after collapse.
 
 `useWorkbookFind` owns the shared authority, accepted/presented intersection,
@@ -17,7 +20,7 @@ its source adapter in `timeline/hooks/useTimelineFindSource.ts` and
 `timeline/models/timelineFindText.ts`. The source intersects accepted query rows
 with Adapter presentation membership. Collaboration supplies current read
 authority independently of mutation replay admission. Collection summary and
-scalar formatting remain Timeline-owned. Borrowed inspector/collection editors settle through
+scalar formatting remain Timeline-owned. Borrowed collection editors are admitted through the
 existing source save callbacks; Adapter scalar sessions use `navigateToCell`.
 
 Hosts and Identities use their existing query browsers and committed

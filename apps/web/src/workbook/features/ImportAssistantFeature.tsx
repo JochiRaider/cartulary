@@ -8,6 +8,7 @@ import {
 } from "../../imports/workbookImportState";
 import { terminalCommonJob } from "../../services/commonJobContract";
 import { importFailureMessage } from "../../services/importClient";
+import { Button } from "../../shared/controls/controls";
 import { useWorkflowAttachment } from "../../shared/useWorkflowAttachment";
 
 import type { WorkbookDensityMode } from "../../shared/workbookShellContracts";
@@ -93,13 +94,13 @@ export function ImportAssistantFeature({
                     }
                   />
                 </label>
-                <button
-                  type="button"
+                <Button
+                  tone="secondary"
                   disabled={!state.canWrite || !state.file || pending}
                   onClick={() => void controller.upload()}
                 >
                   Upload and discover
-                </button>
+                </Button>
               </div>
             ) : null}
             {state.file || state.session ? (
@@ -159,8 +160,8 @@ export function ImportAssistantFeature({
                   </p>
                 ) : null}
                 <div style={importActionsStyle}>
-                  <button
-                    type="button"
+                  <Button
+                    tone="secondary"
                     disabled={state.cancellation?.phase === "pending"}
                     onClick={() =>
                       state.observing
@@ -171,10 +172,10 @@ export function ImportAssistantFeature({
                     {state.observing
                       ? "Pause observation"
                       : "Refresh / Resume job"}
-                  </button>
+                  </Button>
                   {!terminalCommonJob(state.job) ? (
-                    <button
-                      type="button"
+                    <Button
+                      tone="secondary"
                       disabled={!controller.canCancel()}
                       data-job-cancel="true"
                       onClick={() => void controller.cancel()}
@@ -184,7 +185,7 @@ export function ImportAssistantFeature({
                         : state.cancellation?.phase === "uncertain"
                           ? "Retry exact cancellation"
                           : "Cancel import"}
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
                 {state.cancellation?.failure ? (
@@ -203,15 +204,15 @@ export function ImportAssistantFeature({
                 {applyBlocker ??
                   "Selected units are ready to apply. The server will recheck mapping, selection, overlap, and duplicate imports."}
               </p>
-              <button
-                type="button"
+              <Button
+                tone="secondary"
                 aria-describedby="import-apply-readiness"
                 disabled={applyBlocker !== null}
                 onClick={() => void controller.apply()}
               >
                 Apply {selected.length} selected unit
                 {selected.length === 1 ? "" : "s"}
-              </button>
+              </Button>
               {state.operation?.attempt.kind === "apply" ? (
                 <ImportOperationNotice
                   operation={state.operation}
@@ -237,13 +238,13 @@ export function ImportAssistantFeature({
                   Session review: {importFailureMessage(state.loadFailure)}
                 </p>
               ) : null}
-              <button
-                type="button"
+              <Button
+                tone="secondary"
                 disabled={state.loading || pending}
                 onClick={() => void controller.refresh()}
               >
                 Refresh session and outcomes
-              </button>
+              </Button>
               {state.session ? (
                 <>
                   <p>
@@ -300,29 +301,29 @@ export function ImportAssistantFeature({
           {importOutcomeViews(state).length ? (
             <nav aria-label="Imported result views" style={importActionsStyle}>
               {importOutcomeViews(state).map((view) => (
-                <button
+                <Button
+                  tone="secondary"
                   key={view.id}
-                  type="button"
                   disabled={state.actionPending}
                   onClick={() =>
                     void controller.openResult(view.id, onNavigateToView)
                   }
                 >
                   Open {view.title}
-                </button>
+                </Button>
               ))}
             </nav>
           ) : null}
           {(state.session || state.job) &&
           !pending &&
           (!state.job || terminalCommonJob(state.job)) ? (
-            <button
-              type="button"
+            <Button
+              tone="secondary"
               disabled={!state.canWrite}
               onClick={() => controller.startNew()}
             >
               Start a new import
-            </button>
+            </Button>
           ) : null}
         </>
       ) : null}

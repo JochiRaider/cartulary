@@ -1,4 +1,4 @@
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../../shared/controls/controls";
 import { anchoredEvidenceFieldLabel } from "./anchoredEvidenceModel";
 import type { AnchoredEvidenceEntry } from "./anchoredEvidenceOperation";
 import type { WorkbookAnchoredEvidenceOwner } from "./WorkbookAnchoredEvidenceOwner";

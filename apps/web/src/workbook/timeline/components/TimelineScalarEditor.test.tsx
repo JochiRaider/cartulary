@@ -1,5 +1,5 @@
 import { timelineScalarEditorTestId } from "@cartulary/ui-contracts";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { createTimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import { TimelineScalarEditor } from "./TimelineScalarEditor";
@@ -38,10 +38,9 @@ it("TimelineScalarEditor preserves controlled draft read-only presence and commi
     registerInput,
     rowKey: "record-1",
     rowRecordId: "record-1",
-    surface: "grid" as const,
   };
   const { rerender } = render(<TimelineScalarEditor {...props} />);
-  const input = screen.getByTestId(dataTestId) as HTMLInputElement;
+  const input = screen.getByTestId(dataTestId) as HTMLTextAreaElement;
 
   fireEvent.focus(input);
   fireEvent.input(input, { target: { value: "Draft" } });
@@ -135,39 +134,68 @@ it("TimelineScalarEditor preserves controlled draft read-only presence and commi
 
 it("TimelineScalarEditor leaves managed departure to the grid owner", () => {
   const onCloseGridEditor = vi.fn();
+  const onDraftChange = vi.fn();
   const onKeyCommit = vi.fn();
   const registry = createTimelineEditorDraftRegistry();
   const dataTestId = timelineScalarEditorTestId({
-    fieldKey: "timeline.activity_synopsis_text",
+    fieldKey: "timeline.analyst_text",
     recordId: "record-2",
     surface: "grid",
   });
   render(
     <TimelineScalarEditor
-      committedValue="Saved"
+      committedValue={"Saved\r\nsecond line"}
       controlId="managed-editor"
       dataTestId={dataTestId}
       editorDraftRegistry={registry}
-      field="activitySynopsisText"
+      field="analystText"
       onBlurCommit={vi.fn()}
       onCloseGridEditor={onCloseGridEditor}
-      onDraftChange={vi.fn()}
+      onDraftChange={onDraftChange}
       onEditModeChange={vi.fn()}
       onFocusAnchor={vi.fn()}
       onFocusRecord={vi.fn()}
       onKeyCommit={onKeyCommit}
-      presenceFieldKey="timeline.activity_synopsis_text"
+      presenceFieldKey="timeline.analyst_text"
       registerInput={vi.fn()}
       rowKey="record-2"
       rowRecordId="record-2"
-      surface="grid"
     />,
   );
-  const input = screen.getByTestId(dataTestId) as HTMLInputElement;
+  const input = screen.getByTestId(dataTestId) as HTMLTextAreaElement;
+  // Every Timeline text field stores line endings exactly. Its control holds
+  // them, and Shift+Enter stays with the control to add one.
+  expect(input.tagName).toBe("TEXTAREA");
+  expect(input.rows).toBe(1);
+  expect(input.value).toBe("Saved\nsecond line");
+  const lineBreak = createEvent.keyDown(input, {
+    key: "Enter",
+    shiftKey: true,
+  });
+  fireEvent(input, lineBreak);
+  expect(lineBreak.defaultPrevented).toBe(false);
+  expect(onKeyCommit).not.toHaveBeenCalled();
   for (const key of ["Enter", "Tab"] as const)
     for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const)
       fireEvent.keyDown(input, { key, [modifier]: true });
   expect(onCloseGridEditor).not.toHaveBeenCalled();
   expect(onKeyCommit).toHaveBeenCalledTimes(6);
-  expect(input.value).toBe("Saved");
+  expect(input.value).toBe("Saved\nsecond line");
+  // The control holds line feeds only. What the editor reports keeps the
+  // stored line ending that the edit did not change.
+  expect(onKeyCommit).toHaveBeenLastCalledWith(
+    expect.anything(),
+    "record-2",
+    "analystText",
+    "grid",
+    "Saved\r\nsecond line",
+  );
+  fireEvent.input(input, { target: { value: "Saved\nsecond line!" } });
+  expect(onDraftChange).toHaveBeenLastCalledWith(
+    "record-2",
+    "analystText",
+    "grid",
+    "Saved\r\nsecond line!",
+    { composing: false, pasteCompleted: false },
+  );
 });

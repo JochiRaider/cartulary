@@ -218,6 +218,7 @@ const SlideThumbnail = memo(function SlideThumbnail({
       onDragStart={draggable ? onDragStart : undefined}
       onDrop={draggable ? onDrop : undefined}
     >
+      {/* biome-ignore lint/correctness/noRestrictedElements: a thumbnail entry is a picture of its slide, painted by the deck's stylesheet */}
       <button
         ref={buttonRef}
         aria-current={selected ? "true" : undefined}

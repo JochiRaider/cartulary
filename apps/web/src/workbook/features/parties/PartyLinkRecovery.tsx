@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
 } from "../../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryItem } from "../../../shared/workbookRecoveryNavigation";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { workbookInspectorErrorPresentation } from "../../inspector/workbookInspectorErrorModel";
 import type { ExplicitPatchOperation } from "../../runtime/WorkbookExplicitPatchOwner";
@@ -40,21 +40,21 @@ export function PartyPatchFeedback({
         />
       ) : null}
       {entry.phase === "uncertain" ? (
-        <WorkbookInspectorActionButton
+        <Button
           tone="secondary"
           disabled={!owner.canSubmit()}
           onClick={() => void owner.patches.replay(entry.id)}
         >
           Replay original source change
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {entry.receipt && entry.reconciliation === "required" ? (
-        <WorkbookInspectorActionButton
+        <Button
           tone="secondary"
           onClick={() => void owner.patches.refresh(entry.id)}
         >
           Refresh source result
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </section>
   );
@@ -171,23 +171,23 @@ export function PartyLinkRecovery({
               />
             ) : null}
             {entry.phase === "uncertain" ? (
-              <WorkbookInspectorActionButton
+              <Button
                 tone="secondary"
                 disabled={!owner.canSubmit()}
                 onClick={() => void owner.replayCreation(entry.id)}
               >
                 Replay Party creation
-              </WorkbookInspectorActionButton>
+              </Button>
             ) : null}
             {entry.receipt && entry.refresh === "required" ? (
               <>
                 <p>Party saved; its view still needs refreshing.</p>
-                <WorkbookInspectorActionButton
+                <Button
                   tone="secondary"
                   onClick={() => void owner.refreshCreation(entry.id)}
                 >
                   Refresh saved Party
-                </WorkbookInspectorActionButton>
+                </Button>
               </>
             ) : null}
           </section>

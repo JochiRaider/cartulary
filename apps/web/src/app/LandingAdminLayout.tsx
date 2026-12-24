@@ -4,8 +4,9 @@ import {
   landingAdminPanelTestId,
   landingAdminShellTestId,
 } from "@cartulary/ui-contracts";
-import { FileClock, Package, Upload, UsersRound } from "lucide-react";
 import { type KeyboardEvent, type MutableRefObject, useRef } from "react";
+import { MenuItem } from "../shared/controls/controls";
+import { Icon, type IconId } from "../shared/controls/icons";
 import {
   brandBlockStyle,
   incidentDirectoryShellStyle,
@@ -15,8 +16,7 @@ import {
   landingAdminHeaderStyle,
   landingAdminMenuItemDescriptionStyle,
   landingAdminMenuItemLabelStyle,
-  landingAdminMenuItemSelectedStyle,
-  landingAdminMenuItemStyle,
+  landingAdminMenuItemLayoutStyle,
   landingAdminMenuItemsStyle,
   landingAdminMenuItemTextStyle,
   landingAdminMenuStyle,
@@ -38,13 +38,12 @@ import type {
   LandingAdminShellProps,
 } from "./landingAdminTypes";
 
-const panelIcons: Record<DeploymentAdministrationPanelToken, typeof FileClock> =
-  {
-    "deployment-users": UsersRound,
-    "administrative-audit": FileClock,
-    "reference-packs": Package,
-    "incident-import": Upload,
-  };
+const panelIcons: Record<DeploymentAdministrationPanelToken, IconId> = {
+  "deployment-users": "users",
+  "administrative-audit": "audit",
+  "reference-packs": "reference_packs",
+  "incident-import": "import",
+};
 
 export function LandingAdminShell({
   headingRef,
@@ -288,28 +287,23 @@ function PanelButton({
   refCallback?: (element: HTMLButtonElement | null) => void;
   selected: boolean;
 }) {
-  const Icon = panelIcons[panel.token];
-  const style = selected
-    ? landingAdminMenuItemSelectedStyle
-    : landingAdminMenuItemStyle;
   return (
-    <button
+    <MenuItem
       id={landingAdminMenuItemTestId(panel.token)}
       ref={refCallback}
       aria-controls={landingAdminPanelTestId(panel.token)}
       aria-pressed={selected}
       data-testid={landingAdminMenuItemTestId(panel.token)}
-      style={style}
-      type="button"
+      style={landingAdminMenuItemLayoutStyle}
       onClick={onClick}
     >
-      <Icon size={17} strokeWidth={2.2} />
+      <Icon id={panelIcons[panel.token]} size={17} strokeWidth={2.2} />
       <span style={landingAdminMenuItemTextStyle}>
         <span style={landingAdminMenuItemLabelStyle}>{panel.label}</span>
         <span style={landingAdminMenuItemDescriptionStyle}>
           {panel.description}
         </span>
       </span>
-    </button>
+    </MenuItem>
   );
 }

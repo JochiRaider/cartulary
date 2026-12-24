@@ -83,6 +83,8 @@ type TimelineInteractionCompositionInput = {
     readonly captureCreatedBatchPresentation: ClipboardInput["captureCreatedBatchPresentation"];
     readonly activateConflict: (key: string | null) => void;
     readonly commitScalarGridEdit: MutationCommandOutput["commitScalarGridEdit"];
+    readonly discardRejectedCollectionEdit: MutationCommandOutput["discardRejectedCollectionEdit"];
+    readonly discardScalarGridEdit: MutationCommandOutput["discardScalarGridEdit"];
     readonly mutationCommands: TimelineWorkbookSurfaceRuntime["mutationCommands"];
     readonly queueCollectionSave: KeyboardInput["queueCollectionSave"];
     readonly queueScalarSave: KeyboardInput["queueScalarSave"];
@@ -154,7 +156,6 @@ export function useTimelineInteractionComposition({
     [mutation.queueScalarSave],
   );
   const { commands: keyboard } = useTimelineKeyboardController({
-    editorDraftRegistry: foundation.editorDraftRegistry,
     prepareTimelineCollectionNavigation:
       grid.prepareTimelineCollectionNavigation,
     navigateTimelineDraftFocus: grid.navigateTimelineDraftFocus,
@@ -164,6 +165,7 @@ export function useTimelineInteractionComposition({
     handleTimelineGridContextKeyDown: workflow.handleTimelineGridContextKeyDown,
     navigateTimelineFocusAnchor: grid.navigateTimelineFocusAnchor,
     onSpaceEvidence,
+    discardRejectedCollectionEdit: mutation.discardRejectedCollectionEdit,
     queueCollectionSave: mutation.queueCollectionSave,
     queueScalarSave: mutation.queueScalarSave,
     recordTiming: foundation.recordTiming,
@@ -217,18 +219,13 @@ export function useTimelineInteractionComposition({
       if (intent.input.kind === "scalar") {
         const binding = timelineScalarBindingForField(intent.target.fieldKey);
         if (binding === null) return false;
-        return mutation
-          .commitScalarGridEdit(
-            gridCoreRecordId(intent.target) ?? "",
-            binding.key,
-            intent.input.value,
-          )
-          .then((outcome) => {
-            if (outcome.kind !== "accepted") {
-              setPasteError(outcome.message ?? "Save failed.");
-            }
-            return outcome.kind === "accepted";
-          });
+        const outcome = mutation.commitScalarGridEdit(
+          gridCoreRecordId(intent.target) ?? "",
+          binding.key,
+          intent.input.value,
+        );
+        if (outcome.kind !== "admitted") setPasteError(outcome.message);
+        return outcome.kind === "admitted";
       }
       return clipboard.handleGridPaste(intent);
     },
@@ -305,6 +302,7 @@ export function useTimelineInteractionComposition({
       editor: {
         activateConflictCell: mutation.activateConflict,
         commitScalarGridEdit: mutation.commitScalarGridEdit,
+        discardScalarGridEdit: mutation.discardScalarGridEdit,
         handleBlur,
         handleCollectionKeyDown: keyboard.onCollectionEditorKeyDown,
         handleKeyDown: keyboard.onScalarEditorKeyDown,

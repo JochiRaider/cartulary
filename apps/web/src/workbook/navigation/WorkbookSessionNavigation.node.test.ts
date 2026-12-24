@@ -1,5 +1,5 @@
 import { requireViewContract } from "@cartulary/view-contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildSavedViewLayoutJson,
   emptyWorkbookQueryState,
@@ -43,6 +43,15 @@ describe("session working set and return trail", () => {
       label: "New label",
     });
     expect(owner.getSnapshot().message).toBe("Already in working set");
+    // A call that leaves the session as subscribers last saw it tells them
+    // nothing, and the snapshot they hold stays the current one.
+    const unchanged = vi.fn();
+    const stopUnchanged = owner.subscribe(unchanged);
+    const shown = owner.getSnapshot();
+    owner.pin({ ...origin, recordId: "0", label: "Record 0" });
+    expect(unchanged).not.toHaveBeenCalled();
+    expect(owner.getSnapshot()).toBe(shown);
+    stopUnchanged();
     owner.pin({ ...origin, recordId: "overflow", label: "Overflow" });
     expect(owner.getSnapshot().message).toContain("full");
     expect(owner.getSnapshot().pins.map((pin) => pin.recordId)).toEqual(
@@ -57,6 +66,16 @@ describe("session working set and return trail", () => {
   });
   it("coalesces identical pivots, cancels obsolete reads, and pushes only successful changed origins", async () => {
     const owner = session();
+    // The shell cancels navigation on every press and key. With none
+    // pending, that changes nothing and no subscriber hears of it.
+    const heard = vi.fn();
+    owner.subscribe(heard);
+    const idle = owner.getSnapshot();
+    owner.cancel();
+    owner.remove({ ...origin, label: "Absent" });
+    owner.clear();
+    expect(heard).not.toHaveBeenCalled();
+    expect(owner.getSnapshot()).toBe(idle);
     let finish!: (value: "changed") => void;
     let captured!: AbortSignal;
     const pending = owner.navigate(intent("a"), origin, (signal) => {
@@ -84,8 +103,12 @@ describe("session working set and return trail", () => {
       return "changed";
     });
     expect(acceptedSignal.aborted).toBe(false);
+    heard.mockClear();
     owner.cancel();
     expect(acceptedSignal.aborted).toBe(true);
+    expect(owner.getSnapshot().outcome).toBe("cancelled");
+    owner.cancel();
+    expect(heard).toHaveBeenCalledTimes(1);
     // Later interaction cancels attachment, not the already accepted trail push.
     expect(owner.getSnapshot().trail).toEqual([origin, origin]);
   });

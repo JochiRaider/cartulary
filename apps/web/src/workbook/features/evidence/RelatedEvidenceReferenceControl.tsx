@@ -3,10 +3,10 @@ import type {
   ViewFieldContract,
 } from "@cartulary/view-contracts";
 import { useContext, useEffect, useRef, useState } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
 import { WorkbookAuthoringReferencePicker } from "../../components/WorkbookAuthoringReferencePicker";
 import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 
 /** One direct reference of anchored Evidence: a Party or an incident member. */

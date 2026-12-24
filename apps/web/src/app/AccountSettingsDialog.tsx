@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode, RefObject } from "react";
+import { Button, Tab } from "../shared/controls/controls";
 import { AccountDialog } from "./AccountDialog";
 import type { AccountSettingsPanelToken } from "./landingAdminTypes";
 
@@ -39,17 +40,13 @@ export function AccountSettingsDialog({
                 {tabs.find((tab) => tab.token === panel)?.label}
               </h2>
             </div>
-            <button
-              style={accountSettingsCloseButtonStyle}
-              type="button"
-              onClick={dismiss}
-            >
+            <Button tone="secondary" onClick={dismiss}>
               Close
-            </button>
+            </Button>
           </header>
           <div style={accountSettingsTabsStyle} role="tablist">
             {tabs.map((tab) => (
-              <button
+              <Tab
                 key={tab.token}
                 aria-selected={panel === tab.token}
                 role="tab"
@@ -76,18 +73,12 @@ export function AccountSettingsDialog({
                     .getElementById(`account-tab-${target.token}`)
                     ?.focus();
                 }}
-                style={
-                  panel === tab.token
-                    ? accountSettingsTabSelectedStyle
-                    : accountSettingsTabStyle
-                }
-                type="button"
                 onClick={() => {
                   onSelect(tab.token);
                 }}
               >
                 {tab.label}
-              </button>
+              </Tab>
             ))}
           </div>
           <div
@@ -146,38 +137,12 @@ const accountSettingsTitleStyle: CSSProperties = {
   fontSize: "1.15rem",
 };
 
-const accountSettingsCloseButtonStyle: CSSProperties = {
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-sm)",
-  background: "var(--ct-colors-surface-2)",
-  color: "var(--ct-colors-ink)",
-  padding: "0.48rem 0.7rem",
-  fontWeight: 700,
-  cursor: "pointer",
-};
-
 const accountSettingsTabsStyle: CSSProperties = {
   display: "flex",
   gap: "0.35rem",
   padding: "var(--ct-spacing-sm) var(--ct-spacing-md)",
   borderBottom: "var(--ct-border-hairline)",
   background: "var(--ct-colors-surface-2)",
-};
-
-const accountSettingsTabStyle: CSSProperties = {
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-sm)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  padding: "0.45rem 0.65rem",
-  fontWeight: 700,
-  cursor: "pointer",
-};
-
-const accountSettingsTabSelectedStyle: CSSProperties = {
-  ...accountSettingsTabStyle,
-  background: "var(--ct-colors-surface-1)",
-  color: "var(--ct-colors-ink)",
 };
 
 const accountSettingsPanelStyle: CSSProperties = {

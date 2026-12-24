@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 
 import type { EditRefusal } from "../model/deckEdits";
 import type { SaveState } from "../model/savePolicy";
@@ -101,15 +102,14 @@ function DeckTitle({
           onKeyDown={onKeyDown}
         />
       ) : (
-        <button
+        <Button
+          tone="quiet"
           ref={buttonRef}
-          className="rb-button rb-button--quiet"
           data-testid={reportBuilderTestId("title")}
-          type="button"
           onClick={() => setDraft(title)}
         >
           {shown}
-        </button>
+        </Button>
       )}
     </h2>
   );
@@ -123,14 +123,13 @@ export function DeckHeader(props: DeckHeaderProps) {
       className="rb-deck-header"
       data-testid={reportBuilderTestId("header")}
     >
-      <button
-        className="rb-button rb-button--quiet"
+      <Button
+        tone="quiet"
         data-testid={reportBuilderTestId("back")}
-        type="button"
         onClick={props.onBack}
       >
         Back to decks
-      </button>
+      </Button>
       <DeckTitle
         title={props.title}
         writable={writable}
@@ -152,54 +151,49 @@ export function DeckHeader(props: DeckHeaderProps) {
       <div className="rb-toolbar">
         {writable ? (
           <>
-            <button
+            <Button
+              tone="secondary"
               aria-disabled={props.canUndo ? undefined : true}
-              className="rb-button"
               data-testid={reportBuilderTestId("undo")}
-              type="button"
               onClick={props.canUndo ? props.onUndo : undefined}
             >
               Undo
-            </button>
-            <button
+            </Button>
+            <Button
+              tone="secondary"
               aria-disabled={props.canRedo ? undefined : true}
-              className="rb-button"
               data-testid={reportBuilderTestId("redo")}
-              type="button"
               onClick={props.canRedo ? props.onRedo : undefined}
             >
               Redo
-            </button>
+            </Button>
           </>
         ) : null}
-        <button
+        <Button
+          tone="secondary"
           ref={props.presentRef}
           aria-disabled={props.canPresent ? undefined : true}
-          className="rb-button"
           data-testid={reportBuilderTestId("present")}
-          type="button"
           onClick={props.canPresent ? props.onPresent : undefined}
         >
           Present
-        </button>
+        </Button>
         {writable ? (
-          <button
-            className="rb-button rb-button--primary"
+          <Button
+            tone="primary"
             data-testid={reportBuilderTestId("export")}
-            type="button"
             onClick={props.onExports}
           >
             Export PDF
-          </button>
+          </Button>
         ) : (
-          <button
-            className="rb-button"
+          <Button
+            tone="secondary"
             data-testid={reportBuilderTestId("past-exports")}
-            type="button"
             onClick={props.onExports}
           >
             Past exports
-          </button>
+          </Button>
         )}
       </div>
     </header>

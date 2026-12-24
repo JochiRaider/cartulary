@@ -2520,12 +2520,12 @@ test("Saved-view authoring reviews real conflicts and normalized no-ops while Re
   const accepted = (await reviewed.json()).data as SavedViewApiResource;
   await expect(
     page.getByRole("button", {
-      name: "Open confirmed saved view",
+      name: "Open saved view",
       exact: true,
     }),
   ).toBeEnabled();
   await page
-    .getByRole("button", { name: "Open confirmed saved view", exact: true })
+    .getByRole("button", { name: "Open saved view", exact: true })
     .click();
   await setSavedViewDraftName(
     page,
@@ -2713,7 +2713,7 @@ test("Saved-view authoring accepts delayed receipts after navigation without cha
   ).toHaveCount(0);
   await openSavedViewActionMenu(page, hostsViewSchemaId);
   await page
-    .getByRole("button", { name: "Open confirmed saved view", exact: true })
+    .getByRole("button", { name: "Open saved view", exact: true })
     .click();
   await expect(page).toHaveURL(/sheet_ref_kind=saved_view/);
   await expect(page.getByTestId(workbookShellReadyTestId())).toHaveAttribute(

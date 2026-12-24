@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  type PendingCellWriteFact,
+  pendingCellWriteKey,
+} from "./pending/workbookPendingQueue";
 import { WorkbookBatchOperationOwner } from "./WorkbookBatchOperationOwner";
 import type {
   WorkbookBatchPlan,
@@ -7,6 +11,7 @@ import type {
   WorkbookBatchTransportOutcome,
 } from "./workbookBatchOperation";
 import { workbookBatchRecoveryItems } from "./workbookBatchRecoveryItems";
+import { createWorkbookCellWriteProjection } from "./workbookCellWriteProjection";
 
 function required<T>(value: T | null | undefined): T {
   if (value === undefined || value === null)
@@ -113,6 +118,165 @@ describe("Workbook batch operation ownership", () => {
         workbookBatchRecoveryItems(owner.getSnapshot(), new Map()),
       ).toEqual([]);
     }
+  });
+
+  it("marks every target cell from admission until the server answers", async () => {
+    const view = "cartulary.view.timeline.v2";
+    const synopsis = "timeline.activity_synopsis_text";
+    const analyst = "timeline.analyst_text";
+    const cell = (recordId: string, fieldKey: string) =>
+      pendingCellWriteKey(view, recordId, fieldKey);
+    const clear = (): WorkbookBatchPlan => ({
+      operation: "applyWorkbookBulkMutation",
+      recordIds: ["row", "edited"],
+      request: {
+        kind: "clear_cells_v1",
+        field_keys: [synopsis, analyst],
+        view_schema_id: view,
+        targets: [
+          { record_id: "row", base_row_version: 2 },
+          { record_id: "edited", base_row_version: 2 },
+        ],
+      },
+    });
+    const { owner, transport } = setup();
+    // One queued editor write shares a cell with the batch.
+    const queued: PendingCellWriteFact = {
+      viewSchemaId: view,
+      recordId: "edited",
+      fieldKey: synopsis,
+      unitId: "unit",
+      state: "pending",
+      message: null,
+      submitted: { value: "Typed" },
+    };
+    const writes = createWorkbookCellWriteProjection({
+      facts: () => new Map([[cell("edited", synopsis), queued]]),
+      conflicts: () => [],
+      operations: () => [owner],
+      subscribe: () => () => {},
+    });
+    const read = (recordId: string, fieldKey: string) =>
+      writes.surface(view)(recordId, fieldKey);
+    // Another surface reads the same projection and none of these cells.
+    const elsewhere = writes.surface("another view");
+    const changed = vi.fn();
+    writes.subscribe(changed);
+    let answer: (outcome: WorkbookBatchTransportOutcome) => void = () => {};
+    const held = () =>
+      new Promise<WorkbookBatchTransportOutcome>((resolve) => {
+        answer = resolve;
+      });
+    vi.mocked(transport.send).mockImplementationOnce(held);
+    expect(owner.pendingCells().size).toBe(0);
+    expect(read("row", synopsis)).toBeNull();
+
+    // Admission marks every field of every record target at once.
+    const id = required(owner.admit(clear(), { delivery: {} }));
+    const admitted = owner.pendingCells();
+    expect([...admitted].sort()).toEqual(
+      [
+        cell("row", synopsis),
+        cell("row", analyst),
+        cell("edited", synopsis),
+        cell("edited", analyst),
+      ].sort(),
+    );
+    expect(changed).toHaveBeenCalled();
+    // The batch's cells keep their saved value under the pending marker; the
+    // queued editor write keeps showing the value it submitted.
+    expect(read("row", synopsis)).toEqual({ kind: "pending", submitted: null });
+    expect(read("edited", analyst)).toEqual({
+      kind: "pending",
+      submitted: null,
+    });
+    expect(read("edited", synopsis)).toEqual({
+      kind: "pending",
+      submitted: { value: "Typed" },
+    });
+    expect(read("other", synopsis)).toBeNull();
+    const marked = writes.surface(view);
+    await settle();
+    // Dispatch changes no cell, so the set and the surface's reader keep
+    // identity, and the other surface's reader never changed.
+    expect(owner.getSnapshot().entries[0]?.phase).toBe("submitting");
+    expect(owner.pendingCells()).toBe(admitted);
+    expect(writes.surface(view)).toBe(marked);
+    expect(writes.surface("another view")).toBe(elsewhere);
+    expect(elsewhere("row", synopsis)).toBeNull();
+
+    // A lost response may have been applied: the cells stay marked.
+    answer({ kind: "uncertain" });
+    await settle();
+    expect(owner.getSnapshot().entries[0]?.phase).toBe("uncertain");
+    expect(owner.pendingCells()).toBe(admitted);
+    // Session loss conceals the batch, and its return shows it again.
+    owner.suspend();
+    expect(owner.pendingCells().size).toBe(0);
+    owner.setAuthority(authority);
+    expect(owner.pendingCells().size).toBe(4);
+    // Acknowledgement clears every cell of the batch.
+    owner.retry(id);
+    await settle();
+    expect(owner.getSnapshot().entries[0]?.phase).toBe("acknowledged");
+    expect(owner.pendingCells().size).toBe(0);
+    expect(read("row", synopsis)).toBeNull();
+    expect(read("edited", synopsis)?.kind).toBe("pending");
+
+    // A rejected batch wrote nothing and leaves no mark; Recovery lists it.
+    vi.mocked(transport.send).mockResolvedValueOnce({
+      kind: "rejected",
+      failure: { kind: "validation", message: "Refused" },
+    });
+    owner.admit(clear(), { delivery: {} });
+    expect(owner.pendingCells().size).toBe(4);
+    await settle();
+    expect(owner.getSnapshot().entries.at(-1)?.phase).toBe("rejected");
+    expect(owner.pendingCells().size).toBe(0);
+
+    // A paste marks its columns on record targets only, a fill its one
+    // field, and a tag assignment the Timeline tag collection.
+    const each = setup();
+    vi.mocked(each.transport.send).mockImplementation(held);
+    each.owner.admit(
+      {
+        operation: "pasteWorkbookClipboard",
+        recordIds: ["pasted"],
+        request: {
+          clipboard_text: "a\tb\nc\td",
+          columns: [synopsis, analyst],
+          start_field_key: synopsis,
+          targets: [
+            { kind: "record", record_id: "pasted", base_row_version: 1 },
+            { kind: "create" },
+          ],
+          view_schema_id: view,
+        },
+      },
+      { delivery: {} },
+    );
+    each.owner.admit(batchPlan("filled"), { delivery: {} });
+    each.owner.admit(
+      {
+        operation: "applyWorkbookBulkMutation",
+        recordIds: ["tagged"],
+        request: {
+          kind: "multi_row_tag_assignment_v1",
+          tag_name: "Reviewed",
+          view_schema_id: view,
+          targets: [{ record_id: "tagged", base_row_version: 1 }],
+        },
+      },
+      { delivery: {} },
+    );
+    expect([...each.owner.pendingCells()].sort()).toEqual(
+      [
+        cell("pasted", synopsis),
+        cell("pasted", analyst),
+        cell("filled", synopsis),
+        cell("tagged", "timeline.tags"),
+      ].sort(),
+    );
   });
 
   it("captures once, distinguishes delivery from repetition, and preserves original targets", async () => {

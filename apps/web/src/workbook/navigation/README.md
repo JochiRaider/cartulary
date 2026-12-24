@@ -78,11 +78,27 @@ meaningful array order, anchors, entry mode, Inspect and captured Return data.
 After terminal completion a new activation starts a fresh observation. Session
 phase is the pending-feedback source; trail push/pop happens once at admission.
 
+The session keeps its state in fields and derives the snapshot from them in
+`publish`, the only place that replaces it. A snapshot equal to the one
+subscribers hold is not published, and a list that did not change keeps its
+identity. The shell cancels navigation on every pointer press and almost
+every key, so a cancel with nothing to cancel must stay silent: a publish
+there renders every subscriber inside the event.
+
+The session's subscribers are the components that show it: the Work panel
+and the navigation status. The workbench hook, and so the shell, reads
+nothing from it. A succeeded outcome is the whole statement that a
+destination is presented, because the presentation owner completes the
+attempt. That owner waits on the session's admission, so the hook subscribes
+it to the session; host state reaches it as props, after each commit.
+
 Tests: `WorkbookNavigationPresentation.node.test.ts` covers commit/focus sequencing,
 replacement, cancellation and delayed attachment;
-`useWorkbookWorkbench.test.tsx` covers staged admission and presentation, and
-seed hand-off with one Return origin or none;
-`WorkbookSessionNavigation.node.test.ts` covers pins, trail and cancellation;
+`useWorkbookWorkbench.test.tsx` covers staged admission and presentation,
+seed hand-off with one Return origin or none, a presentation that completes
+on admission alone, and a pin that does not render the hook;
+`WorkbookSessionNavigation.node.test.ts` covers pins, trail, cancellation and
+silence when a call changes nothing;
 `WorkbookWorkspaceSeedHandOff.node.test.ts` covers binding, replacement and
 single consumption;
 `WorkbookNavigationStatus.test.tsx` covers feedback and keyboard access. Use

@@ -1,5 +1,5 @@
 import { rowHistoryReadControlTestId } from "@cartulary/ui-contracts";
-import { WorkbookInspectorActionButton } from "../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../shared/controls/controls";
 import type { HistoryLookupState } from "./HistoryPageLookup";
 
 export function HistoryLookupFeedback({
@@ -38,31 +38,33 @@ export function HistoryLookupFeedback({
                 : "Review current history before continuing.")}
       </p>
       {state.phase === "paused" || state.phase === "failed" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           data-testid={rowHistoryReadControlTestId("continue-checking")}
           onClick={onContinue}
         >
           {state.phase === "paused" ? "Continue checking" : "Retry checking"}
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {state.phase === "restart_required" ||
       (purpose === "change" &&
         ["changed", "cancelled", "unavailable"].includes(state.phase)) ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           data-testid={rowHistoryReadControlTestId("restart-checking")}
           onClick={onRestart}
         >
           Start checking again
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {recoverable ? (
-        <WorkbookInspectorActionButton
+        <Button
           data-testid={rowHistoryReadControlTestId("cancel-checking")}
           tone="secondary"
           onClick={onCancel}
         >
           Cancel checking
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </div>
   );

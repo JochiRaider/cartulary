@@ -1,5 +1,6 @@
 import { requireViewContract } from "@cartulary/view-contracts";
-import { type AriaAttributes, useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { Button } from "../../shared/controls/controls";
 import { isBooleanEqualityFilter } from "../models/workbookBooleanFilterOperand";
 import { enumFilterChoices } from "../models/workbookEnumFilterOperand";
 import { workbookFilterControlFields } from "../models/workbookGridQueryControls";
@@ -12,21 +13,20 @@ import {
   type FilterDraftControl,
   filterDraftForField,
   formatFilterSetMembers,
-  validateFilterDraft,
   type WorkbookFilterOperator,
   type WorkbookQueryState,
 } from "../models/workbookQuery";
+import {
+  type FilterFeedbackFor,
+  useFilterDraftFeedback,
+} from "./useFilterDraftFeedback";
 import { WorkbookBooleanFilterOperand } from "./WorkbookBooleanFilterOperand";
 import {
   useEnumLiteralDisclosure,
   WorkbookEnumFilterOperand,
 } from "./WorkbookEnumFilterOperand";
 import { WorkbookLiteralSetFilterOperand } from "./WorkbookLiteralSetFilterOperand";
-import {
-  inputStyle,
-  secondaryButtonStyle,
-  stackedLabelStyle,
-} from "./workbookGridControlStyles";
+import { inputStyle, stackedLabelStyle } from "./workbookGridControlStyles";
 
 /** Query edits are local until explicitly applied; no discovery on keystrokes. */
 export function WorkbookCandidateQueryControl({
@@ -51,18 +51,8 @@ export function WorkbookCandidateQueryControl({
     draft.op === "eq" ? draft : null,
     enumChoices,
   );
-  const validation = validateFilterDraft(contract, draft);
-  const feedbackId = useId();
-  const feedbackFor = (
-    control: FilterDraftControl,
-  ): Pick<AriaAttributes, "aria-invalid" | "aria-describedby"> =>
-    validation.kind === "invalid" &&
-    (validation.controls.includes(control) ||
-      (control.startsWith("member:") &&
-        validation.controls.includes("value") &&
-        !validation.controls.some((key) => key.startsWith("member:"))))
-      ? { "aria-invalid": true, "aria-describedby": feedbackId }
-      : {};
+  const feedback = useFilterDraftFeedback(contract, draft);
+  const { validation, feedbackFor } = feedback;
   return (
     <details>
       <summary ref={disclosureRef}>{label} ordering and filters</summary>
@@ -162,7 +152,10 @@ export function WorkbookCandidateQueryControl({
               enumDisclosure={enumDisclosure}
               label={label}
               draft={draft}
-              onChange={setDraft}
+              onChange={(next) => {
+                feedback.operandEdited();
+                setDraft(next);
+              }}
               feedbackFor={feedbackFor}
               isBoolean={isBooleanEqualityFilter(
                 contract,
@@ -171,9 +164,8 @@ export function WorkbookCandidateQueryControl({
               )}
               isDate={contract.fieldMap[draft.fieldKey]?.readKind === "date"}
             />
-            <button
-              type="button"
-              style={secondaryButtonStyle}
+            <Button
+              tone="quiet"
               disabled={validation.kind === "invalid"}
               onClick={() =>
                 setStaged((current) =>
@@ -182,10 +174,8 @@ export function WorkbookCandidateQueryControl({
               }
             >
               Add filter
-            </button>
-            <span id={feedbackId} role="status" aria-atomic="true">
-              {validation.kind === "invalid" ? validation.message : ""}
-            </span>
+            </Button>
+            <span {...feedback.messageProps}>{feedback.message}</span>
             {staged.filters.map((filter) => (
               <div key={filter.fieldKey} style={{ overflowWrap: "anywhere" }}>
                 {contract.fieldMap[filter.fieldKey]?.label}:{" "}
@@ -193,9 +183,8 @@ export function WorkbookCandidateQueryControl({
                 {Array.isArray(filter.arg.values)
                   ? formatFilterSetMembers(filter.arg.values)
                   : Object.values(filter.arg).map(String).join(", ")}{" "}
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
+                <Button
+                  tone="quiet"
                   aria-label={`Remove filter ${contract.fieldMap[filter.fieldKey]?.label}`}
                   onClick={() =>
                     setStaged({
@@ -207,7 +196,7 @@ export function WorkbookCandidateQueryControl({
                   }
                 >
                   Remove
-                </button>
+                </Button>
               </div>
             ))}
           </>
@@ -219,25 +208,21 @@ export function WorkbookCandidateQueryControl({
             gap: "var(--ct-spacing-xs)",
           }}
         >
-          <button
-            type="button"
-            style={secondaryButtonStyle}
-            onClick={() => onApply(staged)}
-          >
+          <Button tone="quiet" onClick={() => onApply(staged)}>
             Apply candidate query
-          </button>
-          <button
-            type="button"
-            style={secondaryButtonStyle}
+          </Button>
+          <Button
+            tone="quiet"
             onClick={() => {
               const empty = emptyWorkbookQueryState();
               setStaged(empty);
               setDraft(defaultFilterDraft(contract));
+              feedback.startOver();
               onApply(empty);
             }}
           >
             Reset candidate query
-          </button>
+          </Button>
         </div>
       </div>
     </details>
@@ -266,9 +251,7 @@ function Operand({
   readonly label: string;
   readonly draft: FilterDraft;
   readonly onChange: (draft: FilterDraft) => void;
-  readonly feedbackFor: (
-    control: FilterDraftControl,
-  ) => Pick<AriaAttributes, "aria-invalid" | "aria-describedby">;
+  readonly feedbackFor: FilterFeedbackFor;
   readonly isDate: boolean;
   readonly isBoolean: boolean;
 }) {

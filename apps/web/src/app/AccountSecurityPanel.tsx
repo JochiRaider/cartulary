@@ -4,6 +4,7 @@ import {
   publicErrorSummaryTestIds,
 } from "@cartulary/ui-contracts";
 import { publicErrorView } from "../services/browserApi";
+import { Button } from "../shared/controls/controls";
 import type { AccountSecurityController } from "./accountSecurityModel";
 import { PublicErrorSummary } from "./LandingAdminDisplay";
 import { useAccountSecurity } from "./useAccountSecurity";
@@ -13,7 +14,6 @@ type AccountSecurityPanelProps = { controller: AccountSecurityController };
 import type { CSSProperties } from "react";
 import {
   buttonRowStyle,
-  buttonStyle,
   cardHeaderStyle,
   cardStyle,
   detailGridStyle,
@@ -23,7 +23,6 @@ import {
   labelBlockStyle,
   labelStyle,
   monoTextStyle,
-  secondaryButtonStyle,
   sectionTitleStyle,
   statusTextStyle,
   subsectionTitleStyle,
@@ -56,26 +55,24 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
           <h2 style={sectionTitleStyle}>Session and credential security</h2>
         </div>
         <div style={buttonRowStyle}>
-          <button
+          <Button
+            tone="secondary"
             data-testid={accountTestId("refresh-state")}
-            style={secondaryButtonStyle}
-            type="button"
             onClick={() => {
               void commands.refresh();
             }}
           >
             Refresh
-          </button>
-          <button
+          </Button>
+          <Button
+            tone="secondary"
             data-testid={accountTestId("logout")}
-            style={secondaryButtonStyle}
-            type="button"
             onClick={() => {
               void commands.logout();
             }}
           >
             Sign out
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -172,9 +169,9 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
           ) : null}
         </div>
         <div style={buttonRowStyle}>
-          <button
+          <Button
+            tone="primary"
             data-testid={accountTestId("password-change")}
-            style={buttonStyle}
             type="submit"
             disabled={
               transportPending ||
@@ -183,7 +180,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
             }
           >
             Change password
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -256,9 +253,9 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
             ) : null}
           </div>
           <div style={buttonRowStyle}>
-            <button
+            <Button
+              tone="primary"
               data-testid={accountTestId("totp-begin")}
-              style={buttonStyle}
               type="submit"
               disabled={
                 transportPending ||
@@ -267,7 +264,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
               }
             >
               Begin TOTP enrollment
-            </button>
+            </Button>
           </div>
         </form>
         {enrollment ? (
@@ -321,9 +318,9 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
             ) : null}
           </div>
           <div style={buttonRowStyle}>
-            <button
+            <Button
+              tone="primary"
               data-testid={accountTestId("totp-complete")}
-              style={buttonStyle}
               type="submit"
               disabled={
                 enrollment === null ||
@@ -333,7 +330,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
               }
             >
               Complete TOTP enrollment
-            </button>
+            </Button>
           </div>
         </form>
       </section>
@@ -353,25 +350,23 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
         {publicErrorView(error ?? credentialStateError)?.code ?? ""}
       </p>
       {operation.kind === "uncertain" ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
+        <Button
+          tone="secondary"
           disabled={transportPending || credentialRead !== "ready"}
           onClick={commands.review}
         >
           Review a new credential action
-        </button>
+        </Button>
       ) : null}
       {operation.kind === "confirmed" && operation.propagation === "failed" ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
+        <Button
+          tone="secondary"
           onClick={() => {
             void commands.refresh();
           }}
         >
           Retry refresh
-        </button>
+        </Button>
       ) : null}
       <PublicErrorSummary
         error={error ?? credentialStateError}

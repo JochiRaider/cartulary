@@ -1481,6 +1481,9 @@ test("Workbook frozen gutter occludes crossing cell paint and owns its pointer t
   await editor.fill("Retained scrolling draft");
   await editor.press("Home");
   for (let i = 0; i < 4; i += 1) await editor.press("ArrowRight");
+  // The click left the pointer on this row, and a hovered row paints the hover
+  // surface. Park the pointer so the gutter is compared at rest.
+  await page.mouse.move(0, 0);
   await editor.evaluate(
     (node, gutterSelector) => {
       const root = node.closest<HTMLElement>('[role="grid"]');
@@ -1569,7 +1572,8 @@ test("Workbook frozen gutter occludes crossing cell paint and owns its pointer t
   expect(ordinaryStyles.selection?.backgroundColor).not.toBe(
     "rgba(0, 0, 0, 0)",
   );
-  expect(ordinaryStyles.draft?.backgroundImage).not.toBe("none");
+  // A new-row cell covers the rows scrolled under it and carries no pattern.
+  expect(ordinaryStyles.draft?.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   expect(ordinaryHit).toBe(true);
   expect(hit).toBe(true);
   const selection = page

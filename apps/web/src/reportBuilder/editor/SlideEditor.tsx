@@ -36,6 +36,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { Button } from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import type { RecordChange } from "../deck/recordChecks";
 import { recordDragType } from "../drawer/recordInsertion";
@@ -1158,6 +1159,7 @@ export function SlideEditor({
           />
           {overlay !== null && title !== null ? (
             <div className="rb-canvas-overlay">
+              {/* biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command */}
               <button
                 aria-label={
                   slide.title === ""
@@ -1198,6 +1200,7 @@ export function SlideEditor({
                 />
               ) : null}
               {overlay.columns.map((item) => (
+                // biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command
                 <button
                   aria-label={`Column ${item.column + 1} of row ${item.row + 1}`}
                   aria-pressed={
@@ -1237,6 +1240,7 @@ export function SlideEditor({
                     key={id}
                     style={box(rect)}
                   >
+                    {/* biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command */}
                     <button
                       aria-describedby={
                         faultOf(id) === undefined
@@ -1277,9 +1281,9 @@ export function SlideEditor({
                     {block.kind === "image" &&
                     imageState?.state === "withheld" &&
                     imageState.reason === "temporary" ? (
-                      <button
-                        className="rb-button rb-use-new-file"
-                        type="button"
+                      <Button
+                        tone="secondary"
+                        className="rb-use-new-file"
                         onClick={() =>
                           slideView.images.forget(
                             new Set([block.image.evidence_record_id]),
@@ -1287,31 +1291,31 @@ export function SlideEditor({
                         }
                       >
                         Retry image
-                      </button>
+                      </Button>
                     ) : null}
                     {drawnImage?.block_id === id &&
                     retryGrid &&
                     imageState?.state !== "withheld" ? (
-                      <button
-                        type="button"
-                        className="rb-button rb-use-new-file"
+                      <Button
+                        tone="secondary"
+                        className="rb-use-new-file"
                         onClick={retryGrid}
                       >
                         Grid temporarily unavailable. Retry crop controls
-                      </button>
+                      </Button>
                     ) : null}
                     {newFile(id) !== null ? (
-                      <button
-                        className="rb-button rb-use-new-file"
+                      <Button
+                        tone="secondary"
+                        className="rb-use-new-file"
                         data-testid={reportBuilderBlockTestId(
                           id,
                           "use-new-file",
                         )}
                         onClick={() => takeNewFile(id)}
-                        type="button"
                       >
                         Use the new file
-                      </button>
+                      </Button>
                     ) : null}
                     {editedBlock?.block_id === id &&
                     editedBlock.kind === "text" ? (

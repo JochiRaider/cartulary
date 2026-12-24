@@ -6,6 +6,7 @@ import {
 } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import { useId, useState } from "react";
+import { Button } from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import type { DeckEdit } from "../model/DeckController";
 import {
@@ -86,26 +87,24 @@ export function ImageControls(props: ImageControlsProps) {
         </p>
       ) : null}
       {withheld === "temporary" ? (
-        <button
-          className="rb-button"
-          type="button"
+        <Button
+          tone="secondary"
           onClick={() =>
             slideView.images.forget(new Set([body.evidence_record_id]))
           }
         >
           Retry image
-        </button>
+        </Button>
       ) : null}
       {state?.state === "withheld" && state.reason === "file_changed" ? (
         <div className="rb-toolbar">
-          <button
-            className="rb-button"
+          <Button
+            tone="secondary"
             data-testid={reportBuilderTestId("image-use-new-file")}
             onClick={() => void adopt(block, state.fileSha256)}
-            type="button"
           >
             Use the new file
-          </button>
+          </Button>
         </div>
       ) : null}
       <div className="rb-block-field">
@@ -113,13 +112,9 @@ export function ImageControls(props: ImageControlsProps) {
         <span className="rb-block-record">{body.evidence_record_id}</span>
       </div>
       <div className="rb-toolbar">
-        <button
-          className="rb-button"
-          onClick={() => onReplaceImage(blockId)}
-          type="button"
-        >
+        <Button tone="secondary" onClick={() => onReplaceImage(blockId)}>
           Replace image
-        </button>
+        </Button>
       </div>
       <ImageWords {...props} />
       <ImageAreas {...props} />
@@ -228,9 +223,9 @@ function ImageAreas({ block, edit, notice }: ImageControlsProps) {
       <fieldset className="rb-block-group">
         <legend>Crop</legend>
         {retry ? (
-          <button className="rb-button" type="button" onClick={retry}>
+          <Button tone="secondary" onClick={retry}>
             Grid temporarily unavailable. Retry crop controls
-          </button>
+          </Button>
         ) : null}
         <ImageAreaFields
           area={shownCrop}
@@ -243,8 +238,8 @@ function ImageAreas({ block, edit, notice }: ImageControlsProps) {
           testIds={cropTestIds}
         />
         <div className="rb-toolbar">
-          <button
-            className="rb-button"
+          <Button
+            tone="secondary"
             data-testid={reportBuilderTestId("crop-reset")}
             onClick={() => {
               if (
@@ -253,10 +248,9 @@ function ImageAreas({ block, edit, notice }: ImageControlsProps) {
               )
                 setCropFields((count) => count + 1);
             }}
-            type="button"
           >
             Reset
-          </button>
+          </Button>
         </div>
       </fieldset>
       <fieldset className="rb-block-group">
@@ -275,14 +269,13 @@ function ImageAreas({ block, edit, notice }: ImageControlsProps) {
                     onInvalid={notice}
                   />
                   <div className="rb-toolbar">
-                    <button
+                    <Button
+                      tone="quiet"
                       aria-label={`Remove cover ${index + 1}`}
-                      className="rb-button rb-button--quiet"
                       onClick={() => edit(removeCover(blockId, index))}
-                      type="button"
                     >
                       Remove
-                    </button>
+                    </Button>
                   </div>
                 </fieldset>
               </li>
@@ -290,15 +283,14 @@ function ImageAreas({ block, edit, notice }: ImageControlsProps) {
           </ol>
         ) : null}
         <div className="rb-toolbar">
-          <button
-            className="rb-button"
+          <Button
+            tone="secondary"
             onClick={() =>
               edit(addCover(blockId, onGrid(newCover(crop), grid)))
             }
-            type="button"
           >
             Add cover
-          </button>
+          </Button>
         </div>
       </fieldset>
     </>

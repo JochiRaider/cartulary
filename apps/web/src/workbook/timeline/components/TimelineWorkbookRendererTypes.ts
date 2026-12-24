@@ -1,6 +1,6 @@
 import type {
   GridColumn,
-  GridEditCommitOutcome,
+  GridEditCommitResult,
   GridEditorFocusTarget,
 } from "@cartulary/grid-adapter";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
@@ -24,18 +24,26 @@ export type TimelineScalarBlurCommit = (
   value: string,
 ) => void;
 
+/** `value` is the editor's draft; the control's own text is not read. */
 export type TimelineScalarKeyCommit = (
   event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
   rowKey: string,
   field: keyof RowValues,
   surface: TimelineScalarEditorSurface,
+  value: string,
+) => void;
+
+/** Cancels a cell's editor: its draft goes, and so does a rejected value. */
+export type TimelineScalarGridDiscard = (
+  rowKey: string,
+  field: keyof RowValues,
 ) => void;
 
 export type TimelineScalarGridCommit = (
   rowKey: string,
   field: keyof RowValues,
   value: string,
-) => Promise<GridEditCommitOutcome>;
+) => GridEditCommitResult;
 
 export type RegisterTimelineInput = (
   rowKey: string,

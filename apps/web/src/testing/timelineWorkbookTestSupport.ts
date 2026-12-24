@@ -532,6 +532,15 @@ export function gridScalarInput(
   return editor;
 }
 
+/** A committed row's closed cell: its rendered content and its grid cell. */
+export function workbookDisplayCell(recordId: string, fieldKey: string) {
+  const display = screen.getByTestId(rowCellTestId(recordId, fieldKey));
+  const gridCell = display.closest<HTMLElement>('[role="gridcell"]');
+  if (gridCell === null)
+    throw new Error(`Expected gridcell for ${recordId}:${fieldKey}.`);
+  return { display, gridCell };
+}
+
 export async function findWorkbookCell(
   container: HTMLElement,
   surface: string,

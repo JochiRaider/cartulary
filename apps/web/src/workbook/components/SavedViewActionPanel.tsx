@@ -14,8 +14,9 @@ import {
   savedViewUpdateButtonTestId,
   workbookPreferenceTestId,
 } from "@cartulary/ui-contracts";
-import { ChevronDown, ChevronUp, MoreHorizontal } from "lucide-react";
 import { type RefObject, useRef, useState, useSyncExternalStore } from "react";
+import { Button, IconButton } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import type { SavedViewActionIntent } from "../hooks/useActiveSurfaceSavedViewActions";
 import {
@@ -39,7 +40,6 @@ import {
   type SavedViewRecoveryKey,
   savedViewRecoveryKeys,
 } from "./SavedViewRecovery";
-import { workbookQuietCommandStyle } from "./workbookFormStyles";
 
 type SavedViewActionControlKey =
   | SavedViewRecoveryKey
@@ -167,24 +167,22 @@ export function SavedViewActionPanel({
     };
   return (
     <div style={actionPanelFrameStyle}>
-      <button
+      <IconButton
         ref={triggerRef}
         aria-controls={control.panelOpen ? panelId : undefined}
         aria-expanded={control.panelOpen}
         aria-haspopup="dialog"
-        aria-label="Saved view actions"
+        label="Saved view actions"
         data-testid={savedViewActionMenuTriggerTestId(activeViewSchemaId)}
         disabled={resourceKind === "loading" && operation.kind === "idle"}
-        style={iconButtonStyle}
-        type="button"
         onClick={() => {
           setStartupOpen(false);
           if (!control.panelOpen) navigation.prepareOpen("name");
           dispatch({ type: "toggle_panel", surface: activeViewSchemaId });
         }}
       >
-        <MoreHorizontal aria-hidden="true" size={16} />
-      </button>
+        <Icon id="more_actions" />
+      </IconButton>
       {control.panelOpen ? (
         <div
           aria-busy={actionPending || undefined}
@@ -215,7 +213,7 @@ export function SavedViewActionPanel({
         >
           <strong id={titleId} style={panelTitleStyle}>
             {selectedSavedView === null
-              ? "Unsaved view configuration"
+              ? "Base surface"
               : `Saved view: ${selectedSavedView.display_name}`}
           </strong>
           <section aria-label="Saved view configuration" style={sectionStyle}>
@@ -270,14 +268,13 @@ export function SavedViewActionPanel({
             </label>
           </section>
           <section aria-label="Save as new view" style={sectionStyle}>
-            <button
+            <Button
+              tone={selectedSavedViewMutable ? "quiet" : "primary"}
+              size="compact"
               ref={registerControl("create")}
               data-testid={savedViewCreateButtonTestId(activeViewSchemaId)}
               disabled={!resourceReady || unavailable("create")}
-              style={
-                selectedSavedViewMutable ? panelActionStyle : primaryActionStyle
-              }
-              type="button"
+              style={panelActionStyle}
               onClick={() => {
                 runAction({
                   kind: "create",
@@ -285,34 +282,31 @@ export function SavedViewActionPanel({
               }}
             >
               Save current configuration as new view
-            </button>
+            </Button>
           </section>
           {selectedSavedView === null ? (
-            <button
+            <Button
+              tone="quiet"
               ref={registerControl("reset")}
-              type="button"
               style={panelActionStyle}
               disabled={unavailable("reset")}
               onClick={() => runAction({ kind: "reset" })}
             >
               Reset to default configuration
-            </button>
+            </Button>
           ) : (
             <>
               <section aria-label="Selected view actions" style={sectionStyle}>
-                <button
+                <Button
+                  tone={selectedSavedViewMutable ? "primary" : "quiet"}
+                  size="compact"
                   ref={registerControl("update")}
                   data-testid={savedViewUpdateButtonTestId(
                     activeViewSchemaId,
                     selectedSavedView.saved_view_id,
                   )}
                   disabled={unavailable("update") || !selectedSavedViewMutable}
-                  style={
-                    selectedSavedViewMutable
-                      ? primaryActionStyle
-                      : panelActionStyle
-                  }
-                  type="button"
+                  style={panelActionStyle}
                   onClick={() => {
                     runAction({
                       kind: "update",
@@ -320,8 +314,9 @@ export function SavedViewActionPanel({
                   }}
                 >
                   Update selected view
-                </button>
-                <button
+                </Button>
+                <Button
+                  tone="quiet"
                   ref={registerControl("reset")}
                   data-testid={savedViewResetButtonTestId(
                     activeViewSchemaId,
@@ -329,25 +324,24 @@ export function SavedViewActionPanel({
                   )}
                   disabled={unavailable("reset") || !isModified}
                   style={panelActionStyle}
-                  type="button"
                   onClick={() => runAction({ kind: "reset" })}
                 >
                   Reset to saved configuration
-                </button>
+                </Button>
               </section>
               <section aria-label="Duplicate view" style={sectionStyle}>
-                <button
+                <Button
+                  tone="quiet"
                   ref={registerControl("duplicate")}
                   data-testid={savedViewDuplicateButtonTestId(
                     activeViewSchemaId,
                     selectedSavedView.saved_view_id,
                   )}
                   style={panelActionStyle}
-                  type="button"
                   onClick={() => runAction({ kind: "duplicate" })}
                 >
                   Duplicate selected view
-                </button>
+                </Button>
               </section>
             </>
           )}
@@ -357,8 +351,8 @@ export function SavedViewActionPanel({
             registerItem={registerControl}
           />
           <section aria-label="Startup view references" style={sectionStyle}>
-            <button
-              type="button"
+            <Button
+              tone="quiet"
               ref={registerControl("startup")}
               style={panelActionStyle}
               data-testid={savedViewStartupToggleTestId(activeViewSchemaId)}
@@ -367,23 +361,19 @@ export function SavedViewActionPanel({
               onClick={() => setStartupOpen(!startupOpen)}
             >
               Startup
-              {startupOpen ? (
-                <ChevronUp size={16} aria-hidden="true" />
-              ) : (
-                <ChevronDown size={16} aria-hidden="true" />
-              )}
-            </button>
+              {startupOpen ? <Icon id="collapse" /> : <Icon id="expand" />}
+            </Button>
             {startupOpen ? (
               <div
                 id={`${panelId}-startup`}
                 style={{ display: "grid", gap: "var(--ct-spacing-xs)" }}
               >
-                <button
+                <Button
+                  tone="quiet"
                   ref={registerControl("set_home")}
                   data-testid={savedViewSetHomeButtonTestId(activeViewSchemaId)}
                   aria-disabled={!preferenceController?.canSetCurrent("home")}
                   style={panelActionStyle}
-                  type="button"
                   onClick={() => {
                     if (preferenceController?.canSetCurrent("home")) {
                       preferenceController.setCurrent("home");
@@ -391,8 +381,9 @@ export function SavedViewActionPanel({
                   }}
                 >
                   Set as my home
-                </button>
-                <button
+                </Button>
+                <Button
+                  tone="quiet"
                   ref={registerControl("set_default")}
                   data-testid={savedViewSetDefaultButtonTestId(
                     activeViewSchemaId,
@@ -401,7 +392,6 @@ export function SavedViewActionPanel({
                     !preferenceController?.canSetCurrent("default")
                   }
                   style={panelActionStyle}
-                  type="button"
                   onClick={() => {
                     if (preferenceController?.canSetCurrent("default")) {
                       preferenceController.setCurrent("default");
@@ -409,7 +399,7 @@ export function SavedViewActionPanel({
                   }}
                 >
                   Set as incident default
-                </button>
+                </Button>
               </div>
             ) : null}
             {preferences ? (
@@ -439,9 +429,9 @@ export function SavedViewActionPanel({
               </p>
             )}
             {startupOpen && onInspectPreferences ? (
-              <button
+              <Button
+                tone="quiet"
                 ref={registerControl("preferences")}
-                type="button"
                 style={panelActionStyle}
                 onClick={() => {
                   dispatch({
@@ -452,24 +442,25 @@ export function SavedViewActionPanel({
                 }}
               >
                 Inspect and recover workbook preferences…
-              </button>
+              </Button>
             ) : null}
           </section>
           {selectedSavedView === null ? null : (
             <section aria-label="Delete saved view" style={dangerSectionStyle}>
-              <button
+              <Button
+                tone="danger"
+                size="compact"
                 ref={registerControl("delete")}
                 data-testid={savedViewDeleteButtonTestId(
                   activeViewSchemaId,
                   selectedSavedView.saved_view_id,
                 )}
                 disabled={unavailable("delete") || !selectedSavedViewMutable}
-                style={dangerPanelActionStyle}
-                type="button"
+                style={panelActionStyle}
                 onClick={() => runAction({ kind: "delete" })}
               >
                 Delete selected view
-              </button>
+              </Button>
             </section>
           )}
         </div>
@@ -494,11 +485,6 @@ const actionPanelFrameStyle = {
   position: "relative" as const,
   display: "inline-flex",
   flex: "0 0 auto",
-};
-const iconButtonStyle = {
-  ...workbookQuietCommandStyle,
-  inlineSize: "1.9rem",
-  blockSize: "1.9rem",
 };
 const actionPanelStyle = {
   position: "absolute" as const,
@@ -537,21 +523,9 @@ const panelLabelStyle = {
   color: "var(--ct-colors-ink-muted)",
   fontSize: "0.82rem",
 };
+// Layout only: a panel command wraps and starts at the panel's edge.
 const panelActionStyle = {
-  ...workbookQuietCommandStyle,
   whiteSpace: "normal" as const,
   justifyContent: "flex-start",
-  textAlign: "left" as const,
-};
-const primaryActionStyle = {
-  ...panelActionStyle,
-  borderColor: "var(--ct-colors-accent-active)",
-  background: "var(--ct-colors-accent)",
-  color: "var(--ct-colors-on-accent)",
-  fontWeight: 700,
-};
-const dangerPanelActionStyle = {
-  ...panelActionStyle,
-  color: "var(--ct-colors-semantic-destructive)",
-  fontWeight: 700,
+  textAlign: "start" as const,
 };

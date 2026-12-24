@@ -1,4 +1,3 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   type FocusEvent,
   type RefObject,
@@ -9,10 +8,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  workbookQuietCommandStyle,
-  workbookTypography,
-} from "../../components/workbookFormStyles";
+import { Button, DisclosureSummary } from "../../../shared/controls/controls";
+import { Icon } from "../../../shared/controls/icons";
+import { workbookTypography } from "../../components/workbookFormStyles";
 import {
   EvidenceFileRecovery,
   EvidenceVerificationProgress,
@@ -117,15 +115,14 @@ export function TimelineAttachmentDetails({
       {files.filter((entry) => entry.feedbackKind !== "completed").map(render)}
       {completed.length ? (
         <details>
-          <summary
+          <DisclosureSummary
             style={{
-              ...workbookQuietCommandStyle,
               display: "list-item",
               whiteSpace: "normal",
             }}
           >
             Completed attachments ({completed.length})
-          </summary>
+          </DisclosureSummary>
           {completed.map(render)}
         </details>
       ) : null}
@@ -148,7 +145,6 @@ export function TimelineAttachmentFeedback({
   );
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const DisclosureIcon = open ? ChevronDown : ChevronRight;
   const focus = useAttachmentFocus(fallbackRef);
   const detailsId = useId();
   const noticeId = useId();
@@ -263,22 +259,21 @@ export function TimelineAttachmentFeedback({
           ) : null}
           {files.length ? (
             <>
-              <button
+              <Button
+                tone="quiet"
                 ref={trigger}
-                type="button"
                 aria-expanded={open}
                 aria-controls={detailsId}
                 aria-describedby={admission ? noticeId : undefined}
                 style={{
-                  ...workbookQuietCommandStyle,
                   justifyContent: "flex-start",
                   whiteSpace: "normal",
                   flexShrink: 0,
                 }}
                 onClick={() => setOpen((value) => !value)}
               >
-                <DisclosureIcon
-                  aria-hidden="true"
+                <Icon
+                  id={open ? "disclosure_open" : "disclosure_closed"}
                   style={{
                     inlineSize: "var(--ct-component-icon-inline-size)",
                     blockSize: "var(--ct-component-icon-inline-size)",
@@ -289,7 +284,7 @@ export function TimelineAttachmentFeedback({
                   Attachments: {attention} need attention, {progress} in
                   progress, {completed} completed
                 </span>
-              </button>
+              </Button>
               {!open
                 ? files
                     .filter(

@@ -1,10 +1,10 @@
 import { workbookLayoutMetrics } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
+import type { ControlLayoutStyle } from "../shared/controls/controls";
 
 // Reuse the validated design-owned compact bound for this audit layout only.
 export const auditResponsiveCss = `
 [data-audit-browser] .aa-cell-label { display: none; }
-[data-audit-browser] button[aria-disabled="true"] { color: var(--ct-colors-ink-subtle) !important; background: var(--ct-colors-surface-3) !important; cursor: not-allowed; }
 @container (max-width: ${workbookLayoutMetrics(0).compactMinWidthCssPx}px) {
   [data-active-audit] > .aa-workspace { grid-template-columns: minmax(0, 1fr) !important; align-content: start; }
   [data-active-audit] > .aa-workspace > nav { border-inline-end: 0 !important; border-block-end: var(--ct-border-hairline); }
@@ -127,21 +127,6 @@ export const accountMenuAnchorStyle: CSSProperties = {
   border: 0,
 };
 
-export const accountMenuTriggerStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  maxWidth: "min(9rem, 100%)",
-  minWidth: 0,
-  gap: "0.45rem",
-  padding: "0.5rem 0.65rem",
-  borderRadius: "var(--ct-rounded-sm)",
-  border: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-2)",
-  color: "var(--ct-colors-ink)",
-  fontWeight: 700,
-  cursor: "pointer",
-};
-
 export const accountMenuTriggerTextStyle: CSSProperties = {
   minWidth: 0,
   overflow: "hidden",
@@ -163,21 +148,37 @@ export const accountMenuStyle: CSSProperties = {
   padding: "var(--ct-spacing-sm)",
   border: "var(--ct-border-hairline)",
   borderRadius: "var(--ct-rounded-sm)",
-  background: "var(--ct-colors-surface-2)",
+  // A menu's surface (Design §12.2); its items draw none of their own.
+  background: "var(--ct-colors-surface-1)",
   boxShadow: "var(--ct-elevation-panel)",
 };
 
-export const accountMenuItemStyle: CSSProperties = {
-  width: "100%",
-  padding: "var(--ct-spacing-sm)",
-  border: "none",
-  borderRadius: "var(--ct-rounded-sm)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  font: "inherit",
-  fontWeight: 700,
-  textAlign: "left",
+// Layout only: the control layer paints the account menu's controls.
+export const accountMenuTriggerLayoutStyle: ControlLayoutStyle = {
+  maxWidth: "min(9rem, 100%)",
+  minWidth: 0,
+};
+
+// A Controls entry stacks its label over its description.
+export const accountSubmenuItemLayoutStyle: ControlLayoutStyle = {
+  display: "grid",
+  gap: "var(--ct-spacing-xxs)",
+};
+
+// An administration entry sets its icon beside a label and a description.
+export const landingAdminMenuItemLayoutStyle: ControlLayoutStyle = {
+  display: "grid",
+  gridTemplateColumns: "1.1rem minmax(0, 1fr)",
+  gap: "var(--ct-spacing-sm)",
+  alignItems: "start",
+  minWidth: 0,
+};
+
+// A disclosure that keeps the browser's marker is not on the control layer.
+export const detailsSummaryStyle: CSSProperties = {
   cursor: "pointer",
+  color: "var(--ct-colors-ink-muted)",
+  fontWeight: 700,
 };
 
 export const accountMenuStatusItemStyle: CSSProperties = {
@@ -197,33 +198,15 @@ export const accountSubmenuStyle: CSSProperties = {
   padding: "var(--ct-spacing-xs) 0 var(--ct-spacing-xs) var(--ct-spacing-sm)",
 };
 
-export const accountSubmenuItemStyle: CSSProperties = {
-  display: "grid",
-  gap: "var(--ct-spacing-xxs)",
-  width: "100%",
-  padding: "var(--ct-spacing-sm)",
-  border: "none",
-  borderRadius: "var(--ct-rounded-sm)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  font: "inherit",
-  textAlign: "left",
-  cursor: "pointer",
-};
-
-export const accountSubmenuItemSelectedStyle: CSSProperties = {
-  ...accountSubmenuItemStyle,
-  background: "var(--ct-colors-surface-3)",
-  color: "var(--ct-colors-ink)",
-};
-
 export const accountSubmenuItemLabelStyle: CSSProperties = {
   fontWeight: 700,
 };
 
+// A description keeps its weight when its entry is the chosen one.
 export const accountSubmenuItemDescriptionStyle: CSSProperties = {
   color: "var(--ct-colors-ink-subtle)",
   fontSize: "0.76rem",
+  fontWeight: 400,
 };
 
 export const accountMenuSeparatorStyle: CSSProperties = {
@@ -272,30 +255,6 @@ export const menuGroupItemsStyle: CSSProperties = {
   gap: "var(--ct-spacing-xs)",
 };
 
-export const landingAdminMenuItemStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "1.1rem minmax(0, 1fr)",
-  gap: "var(--ct-spacing-sm)",
-  alignItems: "start",
-  width: "100%",
-  minWidth: 0,
-  padding: "var(--ct-spacing-sm)",
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-sm)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  textAlign: "left",
-  cursor: "pointer",
-};
-
-export const landingAdminMenuItemSelectedStyle: CSSProperties = {
-  ...landingAdminMenuItemStyle,
-  border: "var(--ct-border-strong)",
-  background: "var(--ct-colors-surface-3)",
-  color: "var(--ct-colors-ink)",
-  boxShadow: "inset 3px 0 0 var(--ct-colors-accent)",
-};
-
 export const landingAdminMenuItemTextStyle: CSSProperties = {
   display: "grid",
   gap: "0.2rem",
@@ -310,6 +269,7 @@ export const landingAdminMenuItemLabelStyle: CSSProperties = {
 export const landingAdminMenuItemDescriptionStyle: CSSProperties = {
   color: "var(--ct-colors-ink-subtle)",
   fontSize: "0.76rem",
+  fontWeight: 400,
   overflowWrap: "anywhere",
 };
 
@@ -445,40 +405,6 @@ export const detailsStyle: CSSProperties = {
   marginTop: "0.25rem",
 };
 
-export const detailsSummaryStyle: CSSProperties = {
-  cursor: "pointer",
-  color: "var(--ct-colors-ink-muted)",
-  fontWeight: 700,
-};
-
-export const primaryButtonStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: "0.45rem",
-  padding: "var(--ct-component-button-primary-padding)",
-  borderRadius: "var(--ct-component-button-primary-rounded)",
-  border: "none",
-  background: "var(--ct-component-button-primary-backgroundColor)",
-  color: "var(--ct-component-button-primary-textColor)",
-  fontWeight: 700,
-  cursor: "pointer",
-};
-
-export const secondaryButtonStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: "0.45rem",
-  padding: "var(--ct-component-button-secondary-padding)",
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  border: "var(--ct-component-button-secondary-border)",
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  fontWeight: 700,
-  cursor: "pointer",
-};
-
 export const countPillStyle: CSSProperties = {
   margin: 0,
   minWidth: "2.5rem",
@@ -546,22 +472,26 @@ export const primaryCellStyle: CSSProperties = {
   minWidth: "14rem",
 };
 
+/**
+ * Layout of the directory title as the control that opens its incident: the
+ * title's own text, wrapping as before, at least the minimum target high
+ * (Design §8.3A). The inset keeps the text on the cell's edge.
+ */
+export const titleOpenLayoutStyle = {
+  font: "inherit",
+  justifyContent: "flex-start",
+  textAlign: "start",
+  whiteSpace: "normal",
+  minBlockSize: "24px",
+  padding: "0 var(--ct-spacing-xs)",
+  // The title's text starts where the cell's other lines do: the margin takes
+  // back the control's padding and its one-pixel border.
+  marginInlineStart: "calc(-1px - var(--ct-spacing-xs))",
+} satisfies CSSProperties;
+
 export const tableActionCellStyle: CSSProperties = {
   ...tableCellStyle,
   textAlign: "right",
-};
-
-export const tableLinkButtonStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: "0.35rem",
-  padding: "0.25rem 0",
-  border: "none",
-  background: "transparent",
-  color: "var(--ct-colors-ink)",
-  fontWeight: 700,
-  cursor: "pointer",
 };
 
 export const strongTextStyle: CSSProperties = {

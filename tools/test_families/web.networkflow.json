@@ -416,8 +416,6 @@
         "file": "apps/web/src/networkFlow/NetworkFlowControls.test.tsx",
         "titles": [
           "Network Flow control presentation seam forwards refs and preserves field, invalid, and numeric semantics",
-          "Network Flow control presentation seam preserves native button behavior and exposes deterministic variants",
-          "Network Flow control presentation seam retains selected semantics and requires an accessible icon name",
           "Network Flow control presentation seam ships scoped dark, focus, autofill, dialog, and responsive rules"
         ],
         "project_id": "browser-unit"

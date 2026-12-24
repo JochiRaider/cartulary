@@ -2,14 +2,18 @@ import { scrollGridTargetIntoView } from "@cartulary/test-utils/grid";
 import {
   entityInspectButtonTestId,
   entityInspectorTestId,
+  entityMergeControlTestId,
   gridShellTestId,
   rowCellTestId,
   rowHistoryOpenButtonTestId,
   timelineInspectorTestId,
   timelineMutationSubstrateReadyTestId,
   timelineScalarEditorTestId,
+  workbookColumnsMenuTestId,
+  workbookColumnsMenuTriggerTestId,
   workbookInspectorFeatureActionTestId,
   workbookInspectorToggleTestId,
+  workbookShellReadyTestId,
 } from "@cartulary/ui-contracts";
 import {
   hostsViewSchemaId,
@@ -31,11 +35,13 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import {
   bodyOffset,
+  documentWritesInside,
   expectBodyOffsetKept,
   expectFocusedPlaceKept,
   expectSectionIndicatorMatchesBody,
   installHeldRequests,
   releasePressAsBodySettles,
+  releasePressCommittingResponse,
 } from "./support/workbook/inspectorReadingPosition";
 import { createViewRow, patchRecord } from "./support/workbook/query";
 import {
@@ -486,9 +492,62 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
     await closeInspector(inspector);
   }
 
+  // A press or a key that has nothing to cancel renders nothing, so it
+  // cannot carry waiting content into the event.
+  await page.setViewportSize(adjacent);
+  const shell = await page
+    .getByTestId(workbookShellReadyTestId())
+    .boundingBox();
+  if (!shell) throw new Error("The workbook shell has no box");
+  const pressTopBar = () => page.mouse.click(shell.x + 3, shell.y + 3);
+  await pressTopBar();
+  expect(
+    await documentWritesInside(page, "pointerdown", pressTopBar),
+    "document writes inside a press on the top bar",
+  ).toBe(0);
+  await page
+    .getByTestId(workbookInspectorToggleTestId(hostsViewSchemaId))
+    .focus();
+  expect(
+    await documentWritesInside(page, "keydown", () => page.keyboard.press("a")),
+    "document writes inside a key on a command",
+  ).toBe(0);
+
+  // A command pressed as the preview arrives receives its click even when
+  // the preview commits inside the press, before focus reaches the command.
+  // The open Columns menu closes on that press, and the render that closes
+  // it commits the waiting preview with it.
+  preview.hold();
+  await page
+    .getByTestId(workbookInspectorToggleTestId(hostsViewSchemaId))
+    .click();
+  await expect(inspector).toBeVisible();
+  await expect(dependent).toHaveCount(0);
+  const columns = page.getByTestId(
+    workbookColumnsMenuTestId(hostsViewSchemaId),
+  );
+  await page
+    .getByTestId(workbookColumnsMenuTriggerTestId(hostsViewSchemaId))
+    .click();
+  await expect(columns).toBeVisible();
+  expect(
+    await releasePressCommittingResponse(
+      page,
+      inspector.getByTestId(entityMergeControlTestId("start")),
+      "Dependent Timeline",
+      `/views/${timelineViewSchemaId}/query`,
+      preview.release,
+    ),
+    "the preview committed inside the press",
+  ).toBe(true);
+  await expect(columns).toHaveCount(0);
+  await expect(
+    inspector.getByTestId(entityMergeControlTestId("loser-record")),
+  ).toBeVisible();
+  await closeInspector(inspector);
+
   // A command pressed while the preview loads above it receives its click
   // even when the preview arrives before the release and no frame has passed.
-  await page.setViewportSize(adjacent);
   preview.hold();
   await page
     .getByTestId(workbookInspectorToggleTestId(hostsViewSchemaId))

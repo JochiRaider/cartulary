@@ -1,11 +1,11 @@
 import { decisionSupersessionTestId } from "@cartulary/ui-contracts";
 import { useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
 } from "../../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryItem } from "../../../shared/workbookRecoveryNavigation";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
 import type { DecisionSupersessionOperation } from "./decisionSupersessionOperation";
 
@@ -121,12 +121,13 @@ function DecisionRecoveryEntry({
       </p>
       {entry.failure ? <p>{entry.failure.message}</p> : null}
       {entry.phase === "uncertain" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={pending || !owner.canSubmit()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
           Replay exact supersession request
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {entry.transportPending && entry.phase === "uncertain" ? (
         <p>
@@ -165,12 +166,13 @@ function DecisionRecoveryEntry({
             </p>
           </details>
           {entry.reconciliation !== "complete" ? (
-            <WorkbookInspectorActionButton
+            <Button
+              tone="secondary"
               disabled={pending || entry.reconciliation === "refreshing"}
               onClick={() => void owner.refresh(entry.attempt.id)}
             >
               Retry refresh
-            </WorkbookInspectorActionButton>
+            </Button>
           ) : null}
           <p>Review or reverse this change through existing record History.</p>
         </>
@@ -178,11 +180,12 @@ function DecisionRecoveryEntry({
       {!pending &&
       (entry.phase === "rejected" ||
         (entry.receipt && entry.reconciliation === "complete")) ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           onClick={() => owner.dismiss(entry.attempt.id)}
         >
           Dismiss Decision action
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </article>
   );

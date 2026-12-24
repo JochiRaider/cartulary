@@ -1,12 +1,12 @@
 import { indicatorObservationTestId } from "@cartulary/ui-contracts";
 import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   workbookFormFieldStackStyle as observationField,
   workbookFormInputStyle as observationInput,
   workbookFormFieldsStyle as observationStack,
   workbookFormPreservedTextStyle as observationText,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { ObservationDraftStore } from "./ObservationDraftStore";
 import { ObservationTargetPicker } from "./ObservationTargetPicker";
 import {
@@ -117,7 +117,8 @@ export function ObservationCaptureEditor({
           ? "Select the saved text with the pointer or Shift and arrow keys, then use the selection below."
           : "Finish saving source edits, then select the saved text again. Your edits are unchanged."}
       </p>
-      <WorkbookInspectorActionButton
+      <Button
+        tone="secondary"
         disabled={disabled || !ready}
         onClick={() => {
           const control = textarea.current;
@@ -138,7 +139,7 @@ export function ObservationCaptureEditor({
         }}
       >
         Use selected text
-      </WorkbookInspectorActionButton>
+      </Button>
       {error ? <p role="alert">{error}</p> : null}
       <section
         data-testid={indicatorObservationTestId("preview")}
@@ -179,13 +180,13 @@ export function ObservationCaptureEditor({
         selected={draft.target}
         onChange={(target) => drafts.update(draft.key, { target })}
       />
-      <WorkbookInspectorActionButton
+      <Button
         tone="primary"
         type="submit"
         disabled={disabled || !selection || !ready}
       >
         Create observation
-      </WorkbookInspectorActionButton>
+      </Button>
     </form>
   );
 }

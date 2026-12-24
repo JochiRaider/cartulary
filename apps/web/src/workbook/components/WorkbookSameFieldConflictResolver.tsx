@@ -13,8 +13,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button, Tab } from "../../shared/controls/controls";
 import { useWorkbookRecoveryNavigation } from "../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryNavigation } from "../../shared/workbookRecoveryNavigation";
+import {
+  storedTextAfterEdit,
+  textAreaText,
+} from "../models/workbookLineEndings";
 import { useWorkbookBrowsingRegistry } from "../query/WorkbookQueryBrowsingContext";
 import type {
   WorkbookConflictResolutionSettlement,
@@ -506,23 +511,23 @@ export function WorkbookSameFieldConflictResolver({
         </p>
       </div>
 
-      <button
+      <Button
+        tone="secondary"
         data-testid={workbookConflictControlTestId("activate-origin")}
         onClick={() => onActivateOrigin(conflict.origin.viewSchemaId)}
-        style={secondaryButtonStyle}
-        type="button"
+        style={buttonLayoutStyle}
       >
         Return to affected surface
-      </button>
-      <button
+      </Button>
+      <Button
+        tone="secondary"
         aria-label="Close conflict recovery"
         data-testid={workbookConflictControlTestId("close")}
         onClick={dismiss}
-        style={secondaryButtonStyle}
-        type="button"
+        style={buttonLayoutStyle}
       >
         Close
-      </button>
+      </Button>
 
       {groupedConflicts.length > 1 ? (
         <nav
@@ -537,47 +542,42 @@ export function WorkbookSameFieldConflictResolver({
             {activeConflictIndex + 1} of {groupedConflicts.length}
           </p>
           <div style={buttonRowStyle}>
-            <button
+            <Button
+              tone="secondary"
               data-testid={workbookConflictControlTestId("paste-previous")}
               disabled={activeConflictIndex <= 0}
               onClick={() => {
                 const previous = groupedConflicts[activeConflictIndex - 1];
                 if (previous !== undefined) selectConflict(previous.key);
               }}
-              style={secondaryButtonStyle}
-              type="button"
+              style={buttonLayoutStyle}
             >
               Previous
-            </button>
-            <button
+            </Button>
+            <Button
+              tone="secondary"
               data-testid={workbookConflictControlTestId("paste-next")}
               disabled={activeConflictIndex >= groupedConflicts.length - 1}
               onClick={() => {
                 const next = groupedConflicts[activeConflictIndex + 1];
                 if (next !== undefined) selectConflict(next.key);
               }}
-              style={secondaryButtonStyle}
-              type="button"
+              style={buttonLayoutStyle}
             >
               Next
-            </button>
+            </Button>
           </div>
           <div style={buttonRowStyle}>
             {groupedConflicts.map((entry, index) => (
-              <button
+              <Tab
                 aria-current={entry.key === conflict.key ? "true" : undefined}
                 data-testid={pasteConflictItemTestId(entry.key)}
                 key={entry.key}
                 onClick={() => selectConflict(entry.key)}
-                style={
-                  entry.key === conflict.key
-                    ? selectedConflictButtonStyle
-                    : secondaryButtonStyle
-                }
-                type="button"
+                style={conflictItemLayoutStyle}
               >
                 {index + 1}. {entry.conflict.field_key}
-              </button>
+              </Tab>
             ))}
           </div>
         </nav>
@@ -609,15 +609,19 @@ export function WorkbookSameFieldConflictResolver({
               onChange={(event) =>
                 mutationRuntime.updateConflictDraft(
                   conflict.key,
-                  event.currentTarget.value,
+                  storedTextAfterEdit(
+                    conflict.mergedDraft,
+                    event.currentTarget.value,
+                  ),
                 )
               }
               style={textareaStyle}
-              value={conflict.mergedDraft}
+              value={textAreaText(conflict.mergedDraft)}
             />
           </label>
           {suggestion !== undefined ? (
-            <button
+            <Button
+              tone="secondary"
               data-testid={workbookConflictControlTestId(
                 "use-server-suggestion",
               )}
@@ -629,11 +633,10 @@ export function WorkbookSameFieldConflictResolver({
                   displayConflictValue(suggestion),
                 );
               }}
-              style={secondaryButtonStyle}
-              type="button"
+              style={buttonLayoutStyle}
             >
               Copy server suggestion into editor
-            </button>
+            </Button>
           ) : null}
         </>
       ) : (
@@ -678,69 +681,69 @@ export function WorkbookSameFieldConflictResolver({
         </p>
       ) : null}
       <div style={buttonRowStyle}>
-        <button
+        <Button
+          tone="danger"
           data-testid={workbookConflictControlTestId("keep-saved")}
           aria-busy={submitting}
           aria-disabled={submitting}
           onClick={() => submit("keep_saved")}
-          style={destructiveButtonStyle}
-          type="button"
+          style={buttonLayoutStyle}
         >
           {conflict.compoundOperationId ? "Keep saved" : "Discard local draft"}
-        </button>
+        </Button>
         {isCollection ? (
-          <button
+          <Button
+            tone="secondary"
             data-testid={workbookConflictControlTestId("apply-collection")}
             aria-busy={submitting}
             aria-disabled={submitting || !!conflict.compoundOperationId}
             onClick={() => {
               if (!conflict.compoundOperationId) submit("merged_value");
             }}
-            style={secondaryButtonStyle}
-            type="button"
+            style={buttonLayoutStyle}
           >
             Apply reviewed collection
-          </button>
+          </Button>
         ) : isText ? (
           <>
-            <button
+            <Button
+              tone="secondary"
               data-testid={workbookConflictControlTestId("use-unsaved")}
               aria-busy={submitting}
               aria-disabled={submitting || !!conflict.compoundOperationId}
               onClick={() => {
                 if (!conflict.compoundOperationId) submit("use_unsaved");
               }}
-              style={secondaryButtonStyle}
-              type="button"
+              style={buttonLayoutStyle}
             >
               Use my unsaved value
-            </button>
-            <button
+            </Button>
+            <Button
+              tone="secondary"
               data-testid={workbookConflictControlTestId("use-merged")}
               aria-busy={submitting}
               aria-disabled={submitting || !!conflict.compoundOperationId}
               onClick={() => {
                 if (!conflict.compoundOperationId) submit("merged_value");
               }}
-              style={secondaryButtonStyle}
-              type="button"
+              style={buttonLayoutStyle}
             >
               Use merged value
-            </button>
+            </Button>
           </>
         ) : (
-          <button
+          <Button
+            tone="secondary"
             data-testid={workbookConflictControlTestId("use-unsaved")}
             aria-busy={submitting}
             aria-disabled={submitting || !!conflict.compoundOperationId}
             onClick={() => {
               if (!conflict.compoundOperationId) submit("use_unsaved");
             }}
-            style={secondaryButtonStyle}
-            type="button"
+            style={buttonLayoutStyle}
           >
             Use my unsaved value
-          </button>
+          </Button>
         )}
       </div>
     </section>
@@ -822,34 +825,10 @@ const buttonRowStyle = {
   flexWrap: "wrap",
   gap: "0.5rem",
 } satisfies CSSProperties;
-const baseButtonStyle = {
-  maxInlineSize: "100%",
-  minInlineSize: 0,
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  padding: "var(--ct-component-button-secondary-padding)",
-  font: "inherit",
-  fontWeight: 700,
-  cursor: "pointer",
-  overflowWrap: "anywhere",
-  whiteSpace: "normal",
-} satisfies CSSProperties;
-const secondaryButtonStyle = {
-  ...baseButtonStyle,
-  border: "var(--ct-component-button-secondary-border)",
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  justifySelf: "start",
-} satisfies CSSProperties;
-const selectedConflictButtonStyle = {
-  ...secondaryButtonStyle,
-  border: "1px solid var(--ct-colors-semantic-conflict)",
-  background: "var(--ct-colors-surface-3)",
-} satisfies CSSProperties;
-const destructiveButtonStyle = {
-  ...baseButtonStyle,
-  border: "1px solid var(--ct-colors-semantic-destructive)",
-  background: "var(--ct-component-button-danger-backgroundColor)",
-  color: "var(--ct-component-button-danger-textColor)",
+// Layout only.
+const buttonLayoutStyle = { justifySelf: "start" } satisfies CSSProperties;
+const conflictItemLayoutStyle = {
+  padding: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
 } satisfies CSSProperties;
 const errorStyle = {
   margin: 0,

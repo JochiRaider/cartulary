@@ -1,10 +1,10 @@
 import { indicatorCreateTestId } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   workbookFormFieldsStyle as observationStack,
   workbookFormPreservedTextStyle as observationText,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type {
   IndicatorCreateOperation,
   IndicatorCreateOwnerPort,
@@ -71,20 +71,22 @@ export function IndicatorCreateOperationStatus({
         </>
       ) : null}
       {entry.phase === "uncertain" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={pending || !owner.canReplay()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
           Replay original canonical create
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {entry.receipt && entry.refresh !== "complete" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={pending || entry.refresh === "refreshing"}
           onClick={() => void owner.refresh(entry.attempt.id)}
         >
           Retry Indicator refresh
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </div>
   );

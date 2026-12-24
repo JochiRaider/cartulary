@@ -55,6 +55,20 @@ export {
   workbookImportAssistantTestId,
 } from "./applicationSelectors";
 export {
+  type CartularyControlAttributes,
+  type CartularyControlFamily,
+  type CartularyControlSize,
+  type CartularyControlTone,
+  cartularyControlAttributes,
+  cartularyControlFamilyAttribute,
+  cartularyControlLayerCssText,
+  cartularyControlSizeAttribute,
+  cartularyControlToneAttribute,
+  cartularyControlTones,
+  cartularyInformationChipAttribute,
+  cartularyInformationChipAttributes,
+} from "./controlLayer";
+export {
   type CartularyErrorPresentation,
   type CartularyGridDataState,
   type CartularyGridDataStatePresentation,
@@ -72,6 +86,7 @@ export {
   cartularyDesignThemeCssText,
   cartularyDesignTokenReference,
   cartularyDesignTokenVars,
+  cartularyThemeColorSchemes,
   workbookGridDensityMetrics,
   workbookGridRowHeightPx,
   workbookLayoutMetrics,
@@ -111,6 +126,9 @@ export {
 } from "./entityEvidenceSelectors";
 export {
   gridActionsHeaderTestId,
+  gridCellEditorControlClassName,
+  gridCellEditorIndicatorClassName,
+  gridCellPrimaryStateAttribute,
   gridDataCellsSelector,
   gridDataRowsSelector,
   gridDraftRowSelector,

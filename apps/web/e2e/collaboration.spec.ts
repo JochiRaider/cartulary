@@ -67,9 +67,13 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import { settledAlternative } from "./support/runtime/settledAlternative";
 import { elementText } from "./support/runtime/settledRead";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
+import {
+  committedGridCell,
+  expectCellWriteMarker,
+} from "./support/workbook/cellWriteState";
 import { assertRecordFieldMutationAnchor } from "./support/workbook/mutationAnchors";
 import { createViewRow } from "./support/workbook/query";
 import { openRecoveryItem } from "./support/workbook/recovery";
@@ -558,7 +562,6 @@ test("Verify multi-client live updates, presence anchoring, delete/restore inval
       baseRowVersion: 1,
       conflictTokenOverride: "cft2.retired-stateful-cutover",
       expectConflictMarker: false,
-      expectEditedCellMounted: false,
       localValue: "end-to-end.collaboration local conflict",
       page,
       patchController,
@@ -1351,9 +1354,10 @@ test("keeps live updates conflict markers and presence markers anchored to recor
     await expect(
       browsing.getByRole("button", { name: "Refresh", exact: true }),
     ).toBeEnabled();
-    await expect(browsing.getByRole("status")).toHaveText(
-      `${24 + commandRows.length + 1} records loaded; end of current results.`,
-    );
+    await expectBrowsingStatus(browsing, {
+      rows: 24 + commandRows.length + 1,
+      continuation: "end",
+    });
 
     for (const { baseSummary, recordId, scenario, sortLabel } of commandRows) {
       const input = page.getByTestId(
@@ -1495,7 +1499,6 @@ test("keeps live updates conflict markers and presence markers anchored to recor
     await driveRealTimelineSummaryConflict({
       baseRowVersion: 1,
       expectConflictMarker: false,
-      expectEditedCellMounted: false,
       localValue: "collaboration-conflict Alpha local",
       page,
       patchController,
@@ -1511,8 +1514,8 @@ test("keeps live updates conflict markers and presence markers anchored to recor
       recordId: alphaId,
       surface: "grid",
     });
-    // The row may remount as a display or retain its editor after regrouping.
-    // Its conflict marker identifies the same record/field in either state.
+    // The editor closed when the queue took the write. The conflict marker
+    // identifies the record and field; activating the cell restores the draft.
     await scrollGridTargetIntoView({
       page,
       surface: timelineViewSchemaId,
@@ -1521,14 +1524,8 @@ test("keeps live updates conflict markers and presence markers anchored to recor
         "timeline.activity_synopsis_text",
       ),
     });
-    if (
-      (await settledAlternative(
-        page.getByTestId(retainedEditorId),
-        alphaInput,
-        "independent_settlement",
-      )) === "alternative"
-    )
-      await alphaInput.click();
+    await expect(page.getByTestId(retainedEditorId)).toHaveCount(0);
+    await alphaInput.click();
     await assertMarkerAnchoredToGridTarget({
       anchorKind: "cell",
       markerTestId: conflictMarkerTestId(
@@ -1930,15 +1927,17 @@ test("replays queued unsent writes after re-authentication without silent reload
       "collaboration-conflict reload local",
       { outcome: "queued" },
     );
-    await expect(
-      page.getByTestId(
-        timelineScalarEditorTestId({
-          recordId,
-          fieldKey: "timeline.activity_synopsis_text",
-          surface: "grid",
-        }),
-      ),
-    ).toHaveValue("collaboration-conflict reload local");
+    // The queue holds the write while the transport is down: the cell shows
+    // the submitted value as pending.
+    const queuedCell = committedGridCell(
+      page,
+      recordId,
+      "timeline.activity_synopsis_text",
+    );
+    await expectCellWriteMarker(queuedCell, "pending");
+    await expect(queuedCell).toContainText(
+      "collaboration-conflict reload local",
+    );
     await expect(page.getByTestId(saveStateTestId())).toHaveAttribute(
       pendingReplayCountAttribute,
       "1",

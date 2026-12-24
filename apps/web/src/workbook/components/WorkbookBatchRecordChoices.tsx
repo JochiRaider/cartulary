@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { WorkbookInspectorActionButton } from "../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../shared/controls/controls";
 import { WorkbookInspectorTechnicalDetails } from "../inspector/presentation/WorkbookInspectorFeedback";
 import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
 import type { WorkbookBatchReceipt } from "../runtime/workbookBatchOperation";
@@ -95,12 +95,13 @@ export function WorkbookBatchRecordChoices({
             style={{ marginBlockEnd: "var(--ct-spacing-sm)" }}
           >
             <span>{record.label}</span>{" "}
-            <WorkbookInspectorActionButton
+            <Button
+              tone="secondary"
               aria-label={`Review this change: ${record.label}`}
               onClick={() => onReview(record)}
             >
               Review this change
-            </WorkbookInspectorActionButton>
+            </Button>
             <WorkbookInspectorTechnicalDetails
               fields={[{ label: "Record ID", value: record.recordId }]}
             />
@@ -114,18 +115,20 @@ export function WorkbookBatchRecordChoices({
           gap: "var(--ct-spacing-sm)",
         }}
       >
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={current === 0}
           onClick={() => setPage(current - 1)}
         >
           Previous records
-        </WorkbookInspectorActionButton>
-        <WorkbookInspectorActionButton
+        </Button>
+        <Button
+          tone="secondary"
           disabled={current >= last}
           onClick={() => setPage(current + 1)}
         >
           Next records
-        </WorkbookInspectorActionButton>
+        </Button>
       </div>
     </section>
   );

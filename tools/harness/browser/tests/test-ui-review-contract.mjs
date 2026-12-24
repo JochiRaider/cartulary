@@ -34,6 +34,12 @@ test("review requests reject malformed encodings and unsupported operations befo
   assert.equal(parse(action("zoom", { percent: 200 })).parameters.percent, 200);
   for (const spacing of ["default", "wcag"]) assert.equal(parse(action("text_spacing", { spacing })).parameters.spacing, spacing);
   for (const parameters of [{ spacing: "large" }, { spacing: "wcag", percent: 100 }, {}]) assert.throws(() => parse(action("text_spacing", parameters)), /invalid_request/u);
+  const control = { kind: "test_id", value: "control" };
+  assert.deepEqual(parse(action("hover", { target: control })).parameters, { target: control });
+  for (const parameters of [{}, { target: null }, { target: control, button: "left" }, { target: { kind: "css", value: "button" } }]) assert.throws(() => parse(action("hover", parameters)), /invalid_request/u);
+  for (const held of [true, false]) assert.equal(parse(action("hold_writes", { held })).parameters.held, held);
+  // A hold takes no URL, pattern, method or duration from the caller.
+  for (const parameters of [{}, { held: "true" }, { held: 1 }, { held: true, url: "/api/v1/records" }, { held: true, pattern: "**" }, { held: true, method: "POST" }, { held: true, seconds: 600 }]) assert.throws(() => parse(action("hold_writes", parameters)), /invalid_request/u);
   for (const key of reviewKeys) assert.equal(parse(action("press", { target: null, key })).parameters.key, key);
   for (const key of ["Control+Z", "Meta+A", "Control+a", "Alt+h", "F10", "Shift+Control+A"]) assert.throws(() => parse(action("press", { target: null, key })), /invalid_request/u);
   assert.throws(() => parse({ ...action("snapshot"), schema_id: "cartulary.ui_review_action.v1" }), /invalid_request/u);
@@ -78,7 +84,7 @@ test("every source variant rejects impossible channels, limitations and parent i
   const sha = "a".repeat(64), time = "2026-09-28T00:00:00.000Z";
   const ref = (name, media_type = "image/png") => ({ path: name, sha256: sha, bytes: 1, media_type });
   const binding = { owner_id: "fixture.owner", row_id: "fixture.row", scenario_id: "fixture.scenario", capture_id: "fixture.capture", fixture_ids: [] };
-  const observed = { epoch: 0, started_at: time, finished_at: time, duration_ms: 0, viewport: { width: 1, height: 1 }, image_dimensions: { width: 1, height: 1 }, device_scale_factor: 1, visual_viewport_scale: 1, css_zoom: 1, text_spacing: "default", theme: null, density: null, document_generation: 0, scope: { kind: "viewport" }, coordinate_transform: { origin_x: 0, origin_y: 0, scale_x: 1, scale_y: 1 } };
+  const observed = { epoch: 0, started_at: time, finished_at: time, duration_ms: 0, viewport: { width: 1, height: 1 }, image_dimensions: { width: 1, height: 1 }, device_scale_factor: 1, visual_viewport_scale: 1, css_zoom: 1, text_spacing: "default", pointer: "parked", writes_held: false, theme: null, density: null, document_generation: 0, scope: { kind: "viewport" }, coordinate_transform: { origin_x: 0, origin_y: 0, scale_x: 1, scale_y: 1 } };
   for (const [kind, rule] of Object.entries(expectedVariants)) {
     const bundle = { schema_id: schemaID("bundle"), session_id: `uireview-${"a".repeat(32)}`, bundle_id: "bundle-1", classification: "private_diagnostic", tool_profile: toolProfile(), parents: [], source: { kind }, observation: rule.observation ? observed : null, binding: kind === "canonical_visual" ? binding : null, components: { original: null, expected: null, actual: null, diff: null, observations: null, trace: null }, derived: [], analysis: null, limitations: [] };
     if (kind === "reference_image") Object.assign(bundle.source, { import_ref: { input_path: "/private/reference.png", input_sha256: sha, metadata: null } });
@@ -93,6 +99,8 @@ test("every source variant rejects impossible channels, limitations and parent i
     for (const token of bundle.limitations.filter((value) => value !== "no_axe" || !rule.observation)) assert.throws(() => validate("bundle", { ...bundle, limitations: bundle.limitations.filter((value) => value !== token) }), /invalid_artifact/u);
     assert.throws(() => validate("bundle", { ...bundle, parents: [{ session_id: bundle.session_id, bundle_id: bundle.bundle_id, sha256: sha }] }), /invalid_artifact/u);
     if (rule.observation) {
+      for (const context of [{ pointer: "hovering", writes_held: true }, { pointer: null, writes_held: null }]) validate("bundle", { ...bundle, observation: { ...observed, ...context } });
+      for (const context of [{ pointer: "resting" }, { pointer: true }, { writes_held: "held" }, { writes_held: 1 }, { pointer: undefined }, { writes_held: undefined }]) assert.throws(() => validate("bundle", { ...bundle, observation: JSON.parse(JSON.stringify({ ...observed, ...context })) }), /invalid_artifact/u);
       const channels = { axe: { status: "disabled" }, console: { truncated: false }, network: { truncated: false } };
       validateObservationChannels(bundle, channels);
       for (const channel of ["console", "network"]) assert.throws(() => validateObservationChannels(bundle, { ...channels, [channel]: { truncated: true } }));
@@ -156,6 +164,6 @@ test("public Make review rejections contain no private input or retained output"
 test("diagnostic action is closed and superseded requests have no reader", () => {
   const action = { schema_id: schemaID("action"), expected_epoch: 0, action: "diagnostic_snapshot", parameters: {} };
   assert.deepEqual(parse(action, "action"), action);
-  for (const schema_id of ["cartulary.ui_review_action.v1", "cartulary.ui_review_action.v2", "cartulary.ui_review_action.v3"]) assert.throws(() => parse({ ...action, schema_id }, "action"));
+  for (const schema_id of ["cartulary.ui_review_action.v1", "cartulary.ui_review_action.v2", "cartulary.ui_review_action.v3", "cartulary.ui_review_action.v4"]) assert.throws(() => parse({ ...action, schema_id }, "action"));
   for (const parameters of [{ endpoint: "ws://127.0.0.1:1" }, { code: "1+1" }, { args: [] }, { path: "/tmp/out" }]) assert.throws(() => parse({ ...action, parameters }, "action"));
 });

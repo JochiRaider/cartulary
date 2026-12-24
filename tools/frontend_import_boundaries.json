@@ -157,6 +157,27 @@
       ]
     },
     {
+      "id": "frontend-icon-package-boundary",
+      "level": "error",
+      "message": "Import lucide-react only from the semantic icon map; a site names an icon by its meaning.",
+      "applies_to": {
+        "include": [
+          "**"
+        ],
+        "exclude": []
+      },
+      "allowed_importers": [
+        "apps/web/src/shared/controls/icons.tsx"
+      ],
+      "restricted_imports": [
+        {
+          "kind": "package",
+          "name": "lucide-react",
+          "include_subpaths": true
+        }
+      ]
+    },
+    {
       "id": "frontend-grid-dom-unit-binding-boundary",
       "level": "error",
       "message": "Import the non-virtualized grid binding only from package-local DOM-unit tests.",

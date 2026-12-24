@@ -699,6 +699,7 @@
           "Workbook batch operation ownership fences late receipts after replacement and never treats replay denial as proof of no commit",
           "Workbook batch operation ownership keeps late accepted work hidden during session uncertainty and reconciles after recovery",
           "Workbook batch operation ownership lets conflict correction pass later waiting batches and advances only undispatched versions",
+          "Workbook batch operation ownership marks every target cell from admission until the server answers",
           "Workbook batch operation ownership projects one logical batch through uncertainty conflicts refresh and completion",
           "Workbook batch operation ownership releases older completed payloads after remount reads while retaining conflicts",
           "Workbook batch operation ownership retains complete acceptance across failed reads and recovers with reads only",
@@ -993,6 +994,7 @@
       "selector": {
         "file": "apps/web/src/workbook/runtime/WorkbookGridAutosave.node.test.ts",
         "titles": [
+          "Committed grid autosave corrects or discards a rejected value from its cell and never resends it",
           "Committed grid autosave discards only the rejected operation while retaining newer raw and queued work",
           "Committed grid autosave does not regress a newer authoring baseline when an older predecessor receipt arrives",
           "Committed grid autosave does not report queue admission as authoritative editor acceptance",
@@ -2100,6 +2102,7 @@
           "classifies timeout and transport exceptions as uncertain without losing identity",
           "coordinates disjoint writes but preserves drafts when guard siblings moved",
           "keeps admitted Task work while detached and conceals it during session loss",
+          "marks the patched cells from reservation until the server answers",
           "registers the actual compound conflict field and retains full intent after Keep saved",
           "reserves explicit Task patches synchronously outside the autosave queue",
           "retains exact identity for precommit loss and committed lost responses",
@@ -4069,6 +4072,34 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.inspector_editor_in_place",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [
+        "web.design"
+      ],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/inspector/presentation/WorkbookInspectorPresentation.test.tsx",
+        "titles": [
+          "Workbook Inspector presentation attaches a field editor in its value's place and submits a compact row on Enter"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.inspector_entity_editing",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",
@@ -5324,7 +5355,8 @@
           "retains accepted presentation on a failed replacement and offers local retry and revert",
           "retains bounded return state on detachment and clears it on authority retirement",
           "retires a replaced query port before reading its successor and refuses its late result",
-          "retires focused recovery after surface and authority changes"
+          "retires focused recovery after surface and authority changes",
+          "states the row count and what the analyst can do next"
         ],
         "project_id": "browser-unit"
       },
@@ -6077,6 +6109,33 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.text_area_line_endings",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/models/workbookLineEndings.node.test.ts",
+        "titles": [
+          "A text area edit always reads back as the text the analyst sees",
+          "A text area edit keeps every line ending outside the span the analyst changed"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.the_referenced_by_region_reads_only_when_expande_947340fce6",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",
@@ -6580,7 +6639,7 @@
         "file": "apps/web/src/workbook/timeline/useTimelineFind.test.tsx",
         "titles": [
           "Timeline Find integration borrows ordinary inspector authoring without submitting it during Find navigation",
-          "Timeline Find integration cancels a borrowed collection destination on keyboard focus departure while its write settles",
+          "Timeline Find integration cancels a borrowed collection destination on keyboard focus departure without cancelling its admitted write",
           "Timeline Find integration intersects accepted membership with presented order without querying or searching creation pins and local drafts",
           "Timeline Find integration retains rejected collection drafts and never departs recordless authoring through creation"
         ],
@@ -6776,7 +6835,7 @@
       "selector": {
         "file": "apps/web/src/workbook/timeline/useTimelineKeyboardController.test.tsx",
         "titles": [
-          "useTimelineKeyboardController owns collection settlement and cancellation without unreachable editor shortcuts",
+          "useTimelineKeyboardController owns collection departure and cancellation without unreachable editor shortcuts",
           "useTimelineKeyboardController owns scalar commit, navigation, range, draft, unavailable, and inspector focus order",
           "useTimelineKeyboardController owns work-area shortcuts and leaves controls, menus, dialogs, and unavailable actions unconsumed",
           "useTimelineKeyboardController rejects modified scalar departure with production draft navigation wired"

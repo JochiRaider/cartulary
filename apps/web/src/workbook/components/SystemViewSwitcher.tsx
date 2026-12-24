@@ -5,9 +5,10 @@ import {
   systemViewSwitcherTriggerTestId,
 } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef, useState } from "react";
+import { Button, MenuItem } from "../../shared/controls/controls";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
-import { unavailableNavigationControlStyle } from "../layout/workbookShellStyles";
 import { listSystemWorkbookSurfaceGroups } from "../models/workbookSurfaceRegistry";
+import { workbookTypography } from "./workbookFormStyles";
 
 const systemWorkbookSurfaceGroups = listSystemWorkbookSurfaceGroups();
 const systemViewSwitcherEntries = systemWorkbookSurfaceGroups.flatMap((group) =>
@@ -42,9 +43,6 @@ export function SystemViewSwitcher({
   useLayoutEffect(() => {
     if (disabled) setIsOpen(false);
   }, [disabled]);
-  const unavailableStyle = disabled
-    ? unavailableNavigationControlStyle
-    : undefined;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const activeSystemEntryIndex = systemViewSwitcherEntries.findIndex(
     (entry) => entry.viewSchemaId === activeViewSchemaId,
@@ -83,7 +81,8 @@ export function SystemViewSwitcher({
       style={systemViewSwitcherStyle}
       onBlur={navigation.onOverlayBlur}
     >
-      <button
+      <Button
+        tone="quiet"
         ref={triggerRef}
         aria-controls={isOpen ? systemViewSwitcherMenuTestId() : undefined}
         aria-expanded={isOpen}
@@ -92,9 +91,8 @@ export function SystemViewSwitcher({
         data-active={activeSystemEntry === null ? "false" : "true"}
         data-testid={systemViewSwitcherTriggerTestId()}
         data-view-schema-id={activeSystemEntry?.viewSchemaId ?? ""}
-        style={{ ...systemViewSwitcherTriggerStyle, ...unavailableStyle }}
+        style={systemViewSwitcherTriggerStyle}
         title={disabled ? "Incident access is being checked." : undefined}
-        type="button"
         onClick={() => {
           if (isOpen) {
             navigation.close({ restoreTriggerFocus: false });
@@ -115,7 +113,7 @@ export function SystemViewSwitcher({
         }}
       >
         <span style={systemViewSwitcherTriggerLabelStyle}>More views</span>
-      </button>
+      </Button>
       {isOpen ? (
         <div
           data-testid={systemViewSwitcherMenuTestId()}
@@ -141,7 +139,7 @@ export function SystemViewSwitcher({
               {group.entries.map((entry) => {
                 const isSelected = entry.viewSchemaId === activeViewSchemaId;
                 return (
-                  <button
+                  <MenuItem
                     key={entry.viewSchemaId}
                     ref={navigation.registerItem(entry.viewSchemaId)}
                     aria-checked={isSelected}
@@ -151,15 +149,7 @@ export function SystemViewSwitcher({
                     )}
                     data-view-schema-id={entry.viewSchemaId}
                     role="menuitemradio"
-                    style={{
-                      ...systemViewSwitcherOptionStyle,
-                      ...(isSelected
-                        ? systemViewSwitcherOptionSelectedStyle
-                        : null),
-                      ...unavailableStyle,
-                    }}
                     tabIndex={navigation.tabIndexFor(entry.viewSchemaId)}
-                    type="button"
                     onMouseDown={(event) => {
                       event.preventDefault();
                     }}
@@ -171,7 +161,7 @@ export function SystemViewSwitcher({
                     }}
                   >
                     {entry.contract.title}
-                  </button>
+                  </MenuItem>
                 );
               })}
             </fieldset>
@@ -185,18 +175,13 @@ export function SystemViewSwitcher({
                 Extensions
               </legend>
               {extensions.map((extension) => (
-                <button
+                <MenuItem
                   key={extension.id}
-                  type="button"
                   role="menuitemradio"
                   aria-checked={extension.selected}
                   data-testid={extension.testId}
                   ref={navigation.registerItem(extension.id)}
                   tabIndex={navigation.tabIndexFor(extension.id)}
-                  style={{
-                    ...systemViewSwitcherOptionStyle,
-                    ...unavailableStyle,
-                  }}
                   onClick={() => {
                     navigation.close({ restoreTriggerFocus: false });
                     extension.open();
@@ -206,7 +191,7 @@ export function SystemViewSwitcher({
                   }
                 >
                   {extension.label}
-                </button>
+                </MenuItem>
               ))}
             </fieldset>
           ) : null}
@@ -216,26 +201,6 @@ export function SystemViewSwitcher({
   );
 }
 
-const surfaceTabStyle = {
-  borderRadius: 0,
-  border: 0,
-  borderBottom: "2px solid transparent",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  padding: "0.85rem 0.55rem 0.7rem",
-  font: "inherit",
-  cursor: "pointer",
-  whiteSpace: "nowrap" as const,
-};
-
-const eyebrowStyle = {
-  margin: 0,
-  fontSize: "0.78rem",
-  letterSpacing: "0.12em",
-  textTransform: "uppercase" as const,
-  color: "var(--ct-colors-accent)",
-};
-
 const systemViewSwitcherStyle = {
   position: "relative" as const,
   minWidth: 0,
@@ -244,17 +209,12 @@ const systemViewSwitcherStyle = {
   padding: 0,
 };
 
+// Layout only: the trigger fills its slot and keeps the strip's height.
 const systemViewSwitcherTriggerStyle = {
-  ...surfaceTabStyle,
   width: "100%",
   minWidth: 0,
-  display: "flex",
   justifyContent: "space-between",
-  alignItems: "center",
   gap: "0.75rem",
-  borderRadius: "var(--ct-rounded-sm)",
-  border: "var(--ct-border-hairline)",
-  padding: "0 var(--ct-spacing-sm)",
   minBlockSize: "var(--ct-layout-statusStripHeight)",
 };
 
@@ -290,25 +250,11 @@ const systemViewSwitcherGroupStyle = {
   minInlineSize: 0,
 };
 
+// A group heading is low-emphasis metadata: the accent is not for headings.
 const systemViewSwitcherGroupLabelStyle = {
-  ...eyebrowStyle,
+  ...workbookTypography("metadata"),
   margin: "0.2rem 0.45rem",
   padding: 0,
-};
-
-const systemViewSwitcherOptionStyle = {
-  border: "0",
-  borderRadius: "var(--ct-rounded-sm)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  cursor: "pointer",
-  font: "inherit",
-  padding: "0.5rem 0.55rem",
-  textAlign: "left" as const,
-};
-
-const systemViewSwitcherOptionSelectedStyle = {
-  background: "var(--ct-colors-surface-3)",
-  color: "var(--ct-colors-ink)",
-  fontWeight: 700,
+  textTransform: "uppercase" as const,
+  color: "var(--ct-colors-ink-subtle)",
 };

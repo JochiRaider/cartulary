@@ -141,6 +141,30 @@ describe("mounted editor reveal", () => {
     );
     revealGridEditorTarget(root, editor, input);
     expect(root.scrollTop).toBe(22);
+
+    // The edit toolbar opens over a new row that rests after the last row,
+    // and above its cell once the new row is held at the grid's lower edge.
+    const toolbar = document.createElement("div");
+    toolbar.dataset.gridEditorToolbar = "true";
+    editor.append(toolbar);
+    vi.spyOn(toolbar, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(50, 250, 120, 28),
+    );
+    const cell = new DOMRect(50, 218, 220, 32);
+    vi.spyOn(editor, "getBoundingClientRect").mockReturnValue(cell);
+    vi.spyOn(input, "getBoundingClientRect").mockReturnValue(cell);
+    const toolbarTop = () =>
+      toolbar.style.getPropertyValue("--cartulary-editor-toolbar-top");
+    vi.spyOn(draftCell, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(1, 250, 388, 40),
+    );
+    revealGridEditorTarget(root, editor, input);
+    expect(toolbarTop()).toBe("32px");
+    vi.spyOn(draftCell, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(1, 260, 388, 40),
+    );
+    revealGridEditorTarget(root, editor, input);
+    expect(toolbarTop()).toBe("-28px");
   });
 
   it("keeps RTL scroll offsets within the negative horizontal range", () => {

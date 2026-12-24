@@ -1,6 +1,7 @@
 import type { ViewContract } from "@cartulary/view-contracts";
 import { useCallback } from "react";
 import type { PresenceScope } from "../../collaboration/workbookPresencePresentation";
+import type { WorkbookCellWriteReader } from "../../hooks/useWorkbookCellWriteState";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import type { TimelineInspectorElementRegistry } from "../focus/timelineInspectorElementRegistry";
 import type {
@@ -16,6 +17,7 @@ import type {
   TimelineEntityIndex,
   TimelineScalarBlurCommit,
   TimelineScalarGridCommit,
+  TimelineScalarGridDiscard,
   TimelineScalarKeyCommit,
   TimelineWorkbookRenderers,
 } from "./TimelineWorkbookRendererTypes";
@@ -27,8 +29,10 @@ export type { TimelineWorkbookRenderers } from "./TimelineWorkbookRendererTypes"
 
 export function useTimelineWorkbookRenderers({
   activateConflictCell,
+  cellWriteState,
   conflictQueue,
   commitScalarGridEdit,
+  discardScalarGridEdit,
   editorDraftRegistry,
   elementRegistry,
   handleInspectCollection,
@@ -49,8 +53,10 @@ export function useTimelineWorkbookRenderers({
   updateTimelineSurfaceFocusAnchor,
 }: {
   readonly activateConflictCell: (key: string | null) => void;
+  readonly cellWriteState: WorkbookCellWriteReader;
   readonly conflictQueue: Record<string, { readonly key: string }>;
   readonly commitScalarGridEdit: TimelineScalarGridCommit;
+  readonly discardScalarGridEdit: TimelineScalarGridDiscard;
   readonly editorDraftRegistry: TimelineEditorDraftRegistry;
   readonly elementRegistry: TimelineInspectorElementRegistry;
   readonly handleInspectCollection: (
@@ -103,6 +109,7 @@ export function useTimelineWorkbookRenderers({
 
   const { renderTimelineGridEditor, renderTimelineScalarCell } =
     useTimelineScalarRenderers({
+      cellWriteState,
       conflictQueue,
       editingPresenceForCell,
       editorDraftRegistry,
@@ -133,6 +140,7 @@ export function useTimelineWorkbookRenderers({
   });
   const timelineColumns = useTimelineColumnAssembly({
     commitScalarGridEdit,
+    discardScalarGridEdit,
     editorDraftRegistry,
     gridShellWidth,
     readCurrentRow,

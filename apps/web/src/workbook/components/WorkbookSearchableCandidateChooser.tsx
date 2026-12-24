@@ -1,5 +1,6 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
-import { useEffect, useId, useState } from "react";
+import { type CSSProperties, useEffect, useId, useState } from "react";
+import { MenuItem } from "../../shared/controls/controls";
 import {
   workbookFormInputStyle,
   workbookTypography,
@@ -127,14 +128,13 @@ export function WorkbookSearchableCandidateChooser({
             maxBlockSize: `${cartularyDesignPresentation.inspector.candidateChooserMaxBlockSizeRem}rem`,
             overflow: "auto",
             border: "var(--ct-border-hairline)",
-            background: "var(--ct-colors-surface-2)",
+            background: "var(--ct-colors-surface-1)",
           }}
         >
           {candidates.map((candidate) => {
             const reason = unavailable[candidate.recordId];
             return (
-              <button
-                type="button"
+              <MenuItem
                 tabIndex={-1}
                 key={candidate.recordId}
                 id={optionId(candidate.recordId)}
@@ -149,22 +149,7 @@ export function WorkbookSearchableCandidateChooser({
                   setActive(candidate.recordId);
                   setOpen(false);
                 }}
-                style={{
-                  display: "block",
-                  inlineSize: "100%",
-                  border: 0,
-                  color: "inherit",
-                  font: "inherit",
-                  textAlign: "start",
-                  padding: "var(--ct-spacing-xs)",
-                  minBlockSize: "var(--ct-component-button-quiet-minBlockSize)",
-                  overflowWrap: "anywhere",
-                  cursor: reason === undefined ? "pointer" : "not-allowed",
-                  background:
-                    candidate.recordId === active
-                      ? "var(--ct-colors-surface-3)"
-                      : "transparent",
-                }}
+                style={candidateOptionLayoutStyle}
               >
                 {candidate.displayText}
                 {candidates.some(
@@ -179,7 +164,7 @@ export function WorkbookSearchableCandidateChooser({
                 {reason === undefined ? null : (
                   <small style={{ display: "block" }}>{reason}</small>
                 )}
-              </button>
+              </MenuItem>
             );
           })}
         </div>
@@ -198,3 +183,10 @@ export function WorkbookSearchableCandidateChooser({
     </div>
   );
 }
+
+// Layout only: an option is a block of the candidate's name and identity.
+const candidateOptionLayoutStyle = {
+  display: "block",
+  padding: "var(--ct-spacing-xs)",
+  minBlockSize: "var(--ct-component-button-quiet-minBlockSize)",
+} satisfies CSSProperties;

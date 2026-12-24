@@ -1,5 +1,6 @@
 import { incidentLandingTestId } from "@cartulary/ui-contracts";
 import { type RefObject, useId, useLayoutEffect, useRef } from "react";
+import { Button } from "../shared/controls/controls";
 import type {
   IncidentCreationBinding,
   IncidentCreationField,
@@ -11,8 +12,6 @@ import {
   formGridStyle,
   inputStyle,
   labelBlockStyle,
-  primaryButtonStyle,
-  secondaryButtonStyle,
   subsectionTitleStyle,
   textAreaStyle,
 } from "./landingAdminStyles";
@@ -249,14 +248,13 @@ export function IncidentCreationForm({
         }}
       >
         <h3 style={subsectionTitleStyle}>New incident</h3>
-        <button
-          type="button"
+        <Button
+          tone="secondary"
           aria-label="Close new incident"
-          style={secondaryButtonStyle}
           onClick={close}
         >
           Close
-        </button>
+        </Button>
       </div>
       {operation.kind !== "created" ? (
         <>
@@ -312,20 +310,18 @@ export function IncidentCreationForm({
       >
         {operation.kind === "created" ? (
           <>
-            <button
+            <Button
+              tone="primary"
               ref={actionRef}
-              type="button"
-              style={primaryButtonStyle}
               disabled={busy}
               onClick={() => {
                 void controller.openCreated();
               }}
             >
               Open created incident
-            </button>
-            <button
-              type="button"
-              style={secondaryButtonStyle}
+            </Button>
+            <Button
+              tone="secondary"
               disabled={busy}
               onClick={() => {
                 focusNew.current = true;
@@ -333,41 +329,35 @@ export function IncidentCreationForm({
               }}
             >
               New incident
-            </button>
+            </Button>
           </>
         ) : operation.kind === "uncertain" ? (
-          <button
-            ref={actionRef}
-            type="button"
-            style={primaryButtonStyle}
-            onClick={controller.retry}
-          >
+          <Button tone="primary" ref={actionRef} onClick={controller.retry}>
             Retry creation
-          </button>
+          </Button>
         ) : operation.kind === "rejected" && operation.transactionConflict ? (
-          <button
+          <Button
+            tone="primary"
             ref={actionRef}
-            type="button"
-            style={primaryButtonStyle}
             onClick={() => {
               focusNew.current = true;
               controller.startNewAttempt();
             }}
           >
             Start new attempt
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
+            tone="primary"
             ref={actionRef}
             data-testid={incidentLandingTestId("create-submit-button")}
-            style={primaryButtonStyle}
             disabled={busy}
             aria-busy={busy}
             type="submit"
           >
             Create and open
             {busy ? <span> — pending</span> : null}
-          </button>
+          </Button>
         )}
       </div>
     </form>

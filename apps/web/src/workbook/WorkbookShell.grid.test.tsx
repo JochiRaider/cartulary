@@ -426,6 +426,13 @@ describe("Timeline workbook grid coverage", () => {
         ) as HTMLInputElement
       ).value,
     ).toBe("");
+    // Enter left for the next creation row while the create was in flight.
+    // That row exists only now, and takes focus in the same field.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByTestId(draftCellTestId("timeline.activity_synopsis_text")),
+      );
+    });
   });
 
   it("keeps Timeline controls mounted while a sorted query refresh is pending", async () => {

@@ -17,6 +17,16 @@ reopening cannot replay them. Settlement or explicit discard removes those units
 and only an empty reopened queue permits fresh work through ordinary authority
 checks. Retirement is permanent and cannot be reversed by late callbacks.
 
+The model also projects unsaved work by cell (`cellWrites`): each queued or
+dispatched change of a committed record is `pending`, and each change a
+terminal failure rejected is `rejected` with the failure's validation message
+when it has one. A rejected value is never sent again.
+`withdrawRejectedChange` removes one rejected change from the halted unit when
+its cell is corrected or discarded; the unit is then dropped if it is empty, or
+sent again under a new transaction identity once no rejected change remains.
+A failure that names no field rejects every change of its unit.
+`client_txn_conflict` rejects no value: it keeps Retry and Discard.
+
 Closure recovery follows the current queued head after settlement, including a
 late retryable failure or transfer to the independent same-field conflict queue.
 It cannot refer to removed work or skip an earlier returned unit. Specific terminal

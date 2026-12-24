@@ -8,8 +8,8 @@ import type {
   CommittedImportSource,
   CommittedImportSourcesPage,
 } from "../services/importContractAdapter";
+import { Button, ButtonLink } from "../shared/controls/controls";
 import {
-  workbookFormButtonStyle,
   workbookFormFieldsStyle,
   workbookFormHeadingStyle,
   workbookFormMessageStyle,
@@ -109,25 +109,24 @@ export function CommittedSourcesPanel({
       </p>
       {recordId ? <p>Showing sources that produced this record.</p> : null}
       {selection.sourceId !== null || selection.cursor !== undefined ? (
-        <button
-          type="button"
-          style={{ ...workbookFormButtonStyle, justifySelf: "start" }}
+        <Button
+          tone="secondary"
+          style={{ justifySelf: "start" }}
           onClick={() => choose(null)}
         >
           Back to sources
-        </button>
+        </Button>
       ) : null}
       {state.kind === "loading" ? <p role="status">Loading sources…</p> : null}
       {state.kind === "failed" ? (
         <div>
           <p role="alert">{state.message}</p>
-          <button
-            type="button"
-            style={workbookFormButtonStyle}
+          <Button
+            tone="secondary"
             onClick={() => choose(selection.sourceId, selection.cursor)}
           >
             Retry source read
-          </button>
+          </Button>
         </div>
       ) : null}
       {state.kind === "list" ? (
@@ -146,13 +145,12 @@ export function CommittedSourcesPanel({
             >
               {state.page.data.committed_sources.map((source) => (
                 <li key={source.committed_source_id}>
-                  <button
-                    type="button"
-                    style={workbookFormButtonStyle}
+                  <Button
+                    tone="secondary"
                     onClick={() => choose(source.committed_source_id)}
                   >
                     {source.original_filename}
-                  </button>
+                  </Button>
                   <span style={workbookReferenceIdentityStyle}>
                     Applied {source.committed_at} · Source{" "}
                     {source.committed_source_id}
@@ -162,15 +160,15 @@ export function CommittedSourcesPanel({
             </ul>
           )}
           {state.page.meta.paging?.next_cursor ? (
-            <button
-              type="button"
-              style={{ ...workbookFormButtonStyle, justifySelf: "start" }}
+            <Button
+              tone="secondary"
+              style={{ justifySelf: "start" }}
               onClick={() =>
                 choose(null, state.page.meta.paging?.next_cursor ?? undefined)
               }
             >
               Next sources
-            </button>
+            </Button>
           ) : null}
         </>
       ) : null}
@@ -231,19 +229,16 @@ export function CommittedSourcesPanel({
               {JSON.stringify(state.source.approved_mapping, null, 2)}
             </pre>
           </details>
-          <a
-            style={{
-              ...workbookFormButtonStyle,
-              justifySelf: "start",
-              textDecoration: "underline",
-            }}
+          <ButtonLink
+            tone="secondary"
+            style={{ justifySelf: "start" }}
             href={client.committedSourceDownloadURL(
               state.source.committed_source_id,
             )}
             download
           >
             Download original source
-          </a>
+          </ButtonLink>
         </>
       ) : null}
     </section>

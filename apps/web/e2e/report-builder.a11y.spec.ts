@@ -35,6 +35,7 @@ import {
   uploadScreenshot,
 } from "./support/reportBuilder/screenshots";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { expectStatusStripIntact } from "./support/workbook/responsiveControls";
 
 const id = reportBuilderTestId;
 
@@ -146,6 +147,7 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
   await press(open);
   await expect(page.getByTestId(id("canvas"))).toBeVisible();
   await expectSaveState(page, "saved");
+  await expectStatusStripIntact(page);
   await expectAllInteractiveControlsNamed(page);
   await expectAndRecordContrast(page, [
     id("header"),

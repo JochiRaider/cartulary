@@ -8,13 +8,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import type { SheetRef } from "../../../shared/sheetRef";
 import { WorkbookAuthoringReferencePicker } from "../../components/WorkbookAuthoringReferencePicker";
 import {
   workbookFormFieldsStyle,
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   type PresentInspectorRegion,
   type WorkbookInspectorPanelContentModel,

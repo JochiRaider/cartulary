@@ -12,7 +12,7 @@ owning source mutations or request lifetimes.
 
 | File | Responsibility |
 | --- | --- |
-| [WorkbookHistoryPresentation.tsx](WorkbookHistoryPresentation.tsx) | Shared History list and event rendering from presentation models. |
+| [WorkbookHistoryPresentation.tsx](WorkbookHistoryPresentation.tsx) | Shared History list and event rendering from presentation models. An event shows the shared list timestamp; its details hold the exact committed value. |
 | [WorkbookInspectorActions.tsx](WorkbookInspectorActions.tsx) | Inspector action groups, contextual actions, and accessible action buttons. |
 | [WorkbookInspectorFeedback.tsx](WorkbookInspectorFeedback.tsx) | Inspector metadata, technical details, safe errors, feedback, and confirmation presentation. |
 | [workbookInspectorPresentationModel.ts](workbookInspectorPresentationModel.ts) | Inspector action bindings, disabled reasons, technical fields, and History event presentation types. |
@@ -121,7 +121,10 @@ Contextual commands render once in canonical feature order as action rows. Their
 result descriptions come from the authored presentation projection; semantic
 capability and mutation intent select authoring or review, never label text.
 Panel `featureContent` binds active authoring and feedback to the original
-feature identity immediately after its command. Shared reasons retain
+feature identity immediately after its command. The command renders that content
+and gives it `WorkbookInspectorFeatureCommandFocus`, which returns focus to the
+command when authoring is left; a command that cannot take focus gives way to
+its home section (design §8.4). Shared reasons retain
 identity/parameter deduplication; repeated outcome descriptions are shared once
 within the group. No-subject creation remains a source-owned region.
 The contextual dispatcher is not a second route registry: source-local read,
@@ -156,9 +159,18 @@ placed, the control focus last moved to, or the element a reader scroll left
 at the usable top, and the latest of these decides. Content that loads,
 expands or collapses elsewhere in the body does not move it. The body is put
 back in the turn of the content change, before the next frame, so a pointer
-released in between still meets the control it pressed. Focus is the later
-event when the body moved first and that movement's scroll event has yet to
-arrive. Details shown from the top of the body keeps the top, so unfinished
+released in between still meets the control it pressed. A press is heard
+before the focus it causes: work that any listener of the press starts can
+commit content above the pressed element before focus reaches it. The owner
+therefore records a press in the window's capture phase, and the pressed
+element keeps its place, ahead of the reading position, until the press ends
+at its release, a focus move within the body, a reader scroll or a placement.
+The body then stays where the press left it. A press inside an attached field
+editor is left to the editor. Focus, like a press, is the later event when
+the body moved first and that movement's scroll event has yet to arrive. A
+list that scrolls its own content inside the body moves what it
+holds and changes no content, so the body does not answer that scroll.
+Details shown from the top of the body keeps the top, so unfinished
 work arriving above it stays in view. Only the reading position, and the
 field-reveal helper it calls, move the body. Reference, Party and collection
 controls reveal focus in the body through it, so their scrolls are not taken

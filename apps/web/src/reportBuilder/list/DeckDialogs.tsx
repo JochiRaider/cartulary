@@ -13,8 +13,8 @@ import {
   useRef,
   useState,
 } from "react";
-
 import type { DeckResource } from "../../services/reportCompositionClient";
+import { Button } from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import { checkDeckTitle, randomIdSource } from "../model/deckEdits";
 import {
@@ -230,25 +230,24 @@ export function CreateDeckDialog({
             </p>
           ) : null}
           <div className="rb-toolbar rb-deck-dialog__actions">
-            <button
+            <Button
+              tone="secondary"
               aria-disabled={busy || undefined}
-              className="rb-button"
               data-testid={reportBuilderTestId("deck-create-cancel")}
               onClick={() => {
                 if (!busy) onCancel();
               }}
-              type="button"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
+              tone="primary"
               aria-disabled={busy || undefined}
-              className="rb-button rb-button--primary"
               data-testid={reportBuilderTestId("deck-create-submit")}
               type="submit"
             >
               Create
-            </button>
+            </Button>
           </div>
         </form>
       </div>
@@ -312,29 +311,27 @@ export function RetireDeckDialog(props: RetireDeckDialogProps) {
           </p>
         ) : null}
         <div className="rb-toolbar rb-deck-dialog__actions">
-          <button
+          <Button
+            tone="secondary"
             aria-disabled={props.busy || undefined}
-            className="rb-button"
             data-testid={reportBuilderTestId("deck-retire-cancel")}
             onClick={() => {
               if (!props.busy) props.onCancel();
             }}
             ref={cancel}
-            type="button"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            tone="danger"
             aria-disabled={props.busy || undefined}
-            className="rb-button rb-button--danger"
             data-testid={reportBuilderTestId("deck-retire-confirm")}
             onClick={() => {
               if (!props.busy) props.onConfirm();
             }}
-            type="button"
           >
             Retire
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -698,7 +698,7 @@ describe("semantic grid policies", () => {
     ).toBeNull();
   });
   const acceptedEditor = {
-    commit: async () => ({ kind: "accepted" as const }),
+    commit: () => ({ kind: "admitted" as const }),
     initialDraftValue: () => "",
     renderEditor: () => null,
   };
@@ -782,7 +782,7 @@ describe("semantic grid policies", () => {
       ...column,
       contractWritable: true,
       editor: {
-        commit: async () => ({ kind: "accepted" as const }),
+        commit: () => ({ kind: "admitted" as const }),
         initialDraftValue: () => "",
         renderEditor: () => null,
       },
@@ -933,7 +933,7 @@ describe("semantic grid policies", () => {
       label: "Summary",
       renderCell: ({ row }: { readonly row: HarnessRow }) => row.label,
       editor: {
-        commit: async () => ({ kind: "accepted" as const }),
+        commit: () => ({ kind: "admitted" as const }),
         initialDraftValue: () => "",
         renderEditor: () => null,
       },
@@ -944,7 +944,7 @@ describe("semantic grid policies", () => {
       label: "State",
       renderCell: ({ row }: { readonly row: HarnessRow }) => row.state,
       editor: {
-        commit: async () => ({ kind: "accepted" as const }),
+        commit: () => ({ kind: "admitted" as const }),
         initialDraftValue: () => "",
         renderEditor: () => null,
       },
@@ -986,7 +986,7 @@ describe("semantic grid policies", () => {
   it("Resolve renderers and editors deterministically and clean adapter-owned resources.", () => {
     const renderCell = ({ row }: { readonly row: HarnessRow }) => row.label;
     const editor = {
-      commit: async () => ({ kind: "accepted" as const }),
+      commit: () => ({ kind: "admitted" as const }),
       initialDraftValue: () => "",
       renderEditor: () => null,
     };

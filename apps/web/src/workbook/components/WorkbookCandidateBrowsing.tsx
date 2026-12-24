@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { WorkbookInspectorActionButton as Button } from "../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../shared/controls/controls";
 import type { WorkbookOperationFailure } from "../mutations/workbookOperationOutcome";
 import type { WorkbookCandidate } from "../ports/WorkbookCandidateReadPort";
 import type {

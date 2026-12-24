@@ -775,7 +775,7 @@ test("a11y.saved-view-discovery keyboard activation dismissal scope and bounded 
         // Start the keyboard sequence only after that read has been admitted.
         await expect(firstPage).toBeEnabled();
         await browser
-          .getByRole("option", { name: "Unsaved view", exact: true })
+          .getByRole("option", { name: "Base surface", exact: true })
           .press("End");
         await expect(candidate).toBeFocused();
         await candidate.press("Tab");
@@ -834,7 +834,7 @@ test("a11y.saved-view-discovery keyboard activation dismissal scope and bounded 
           contentType: "image/png",
         });
         await browser
-          .getByRole("option", { name: "Unsaved view", exact: true })
+          .getByRole("option", { name: "Base surface", exact: true })
           .click();
       }
     }

@@ -1,5 +1,6 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { type RefCallback, useState } from "react";
+import { Button } from "../../shared/controls/controls";
 import { workbookQueryStateFromSavedViewQueryJson } from "../models/workbookQuery";
 import { canMutateSavedView } from "../models/workbookSavedViews";
 import { projectWorkbookQueryEntries } from "../models/workbookViewBarWorkingSet";
@@ -104,10 +105,10 @@ export function SavedViewRecovery({
         </p>
       ) : null}
       {showObservation ? (
-        <button
+        <Button
+          tone="secondary"
+          style={recoveryActionLayoutStyle}
           ref={registerItem("observe")}
-          type="button"
-          style={buttonStyle}
           disabled={snapshot.refreshing || snapshot.access === "checking"}
           onClick={() => {
             if (snapshot.access !== "ready") void controller.recheckAccess();
@@ -119,17 +120,17 @@ export function SavedViewRecovery({
             : snapshot.refreshing
               ? "Refreshing saved resource…"
               : "Refresh saved resource for review"}
-        </button>
+        </Button>
       ) : null}
       {operation.kind === "confirmed" && operation.resource ? (
-        <button
+        <Button
+          tone="secondary"
+          style={recoveryActionLayoutStyle}
           ref={registerItem("open")}
-          type="button"
-          style={buttonStyle}
           onClick={controller.openConfirmed}
         >
-          Open confirmed saved view
-        </button>
+          Open saved view
+        </Button>
       ) : null}
       {recovery && attempt ? (
         <>
@@ -209,10 +210,10 @@ export function SavedViewRecovery({
             </p>
           ) : null}
           {canApply ? (
-            <button
+            <Button
+              tone="secondary"
+              style={recoveryActionLayoutStyle}
               ref={registerItem("apply_review")}
-              type="button"
-              style={buttonStyle}
               disabled={!controller.canApplyReview(attempt.id, observation)}
               onClick={() =>
                 controller.review(
@@ -228,7 +229,7 @@ export function SavedViewRecovery({
               {attempt.kind === "delete"
                 ? "Delete the reviewed saved configuration"
                 : "Apply submitted changes to reviewed version"}
-            </button>
+            </Button>
           ) : null}
           {attempt.kind !== "delete" ? (
             <>
@@ -247,10 +248,10 @@ export function SavedViewRecovery({
                   I understand a new create attempt may create a duplicate.
                 </label>
               ) : null}
-              <button
+              <Button
+                tone="secondary"
+                style={recoveryActionLayoutStyle}
                 ref={registerItem("create_review")}
-                type="button"
-                style={buttonStyle}
                 disabled={
                   !canReview ||
                   (uncertainCreate && confirmedAttempt !== attempt.id)
@@ -262,30 +263,30 @@ export function SavedViewRecovery({
                 {uncertainCreate
                   ? "Make a new create attempt"
                   : "Save submitted configuration as a new view"}
-              </button>
+              </Button>
             </>
           ) : null}
-          <button
+          <Button
+            tone="secondary"
+            style={recoveryActionLayoutStyle}
             ref={registerItem("keep_review")}
-            type="button"
-            style={buttonStyle}
             disabled={!canReview}
             onClick={() => controller.review(attempt.id, observation, "keep")}
           >
             End recovery without another write
-          </button>
+          </Button>
         </>
       ) : null}
       {operation.kind === "confirmed" || operation.kind === "reviewed" ? (
-        <button
+        <Button
+          tone="secondary"
+          style={recoveryActionLayoutStyle}
           ref={registerItem("dismiss")}
-          type="button"
-          style={buttonStyle}
           disabled={snapshot.transportPending}
           onClick={controller.dismiss}
         >
           Dismiss confirmation
-        </button>
+        </Button>
       ) : null}
     </section>
   );
@@ -357,15 +358,10 @@ const sectionStyle = {
   borderBlockStart: "var(--ct-border-hairline)",
   paddingBlockStart: "var(--ct-spacing-sm)",
 };
-const buttonStyle = {
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-xs)",
-  background: "transparent",
-  color: "var(--ct-colors-ink)",
-  cursor: "pointer",
-  font: "inherit",
-  padding: "var(--ct-component-button-secondary-padding)",
-  textAlign: "left" as const,
+// The panel stacks its commands at full width; their labels start together.
+const recoveryActionLayoutStyle = {
+  justifyContent: "flex-start",
+  textAlign: "start" as const,
 };
 const inputStyle = {
   display: "block",

@@ -22,13 +22,13 @@ semantic models and commands. Surface layout regions live in
 | [TimelineMentionActionControls.tsx](TimelineMentionActionControls.tsx) | Mention action, Entity creation, and operation-recovery feedback controls. |
 | [TimelineMentionsPanel.tsx](TimelineMentionsPanel.tsx) | Timeline mention-resolution inspector panel. |
 | [TimelineRowActions.tsx](TimelineRowActions.tsx) | Timeline row menu item navigation, cause-specific dismissal, and measured viewport clamping. Admission and semantic restoration stay in the Timeline hook. |
-| [TimelineScalarEditor.tsx](TimelineScalarEditor.tsx) | Timeline scalar input/textarea editing, commit, presence, clipboard, and grid-editor lifecycle behavior. |
+| [TimelineScalarEditor.tsx](TimelineScalarEditor.tsx) | The grid's one editor of a Timeline text field, in a committed cell and in the new row, a one-row control that holds line breaks: commit, presence, clipboard, and grid-editor lifecycle behavior. |
 | [TimelineWorkbook.tsx](TimelineWorkbook.tsx) | Public Timeline facade that retains the collaboration boundary and delegates grouped composition, presentation derivation, and stateless rendering. |
 | [TimelineWorkbookGrid.tsx](TimelineWorkbookGrid.tsx) | Timeline grid renderer and file-gesture admission: semantic local row/editor identity takes precedence over the scoped active grid target, then the pure resolver captures the source. Also owns hidden contract metadata cells and grid test-ID placement. |
 | [TimelineWorkbookInspector.tsx](TimelineWorkbookInspector.tsx) | Timeline inspector shell, panel tabs, disabled-state presentation, selected-row state, and inspector messages. |
 | [TimelineInspectorDetails.tsx](TimelineInspectorDetails.tsx) | Saved Timeline values and one explicit ordinary editor, using retained inspector drafts and PATCH contributions with source normalization and accepted-row effects. |
 | [TimelineWorkbookInspectorSections.tsx](TimelineWorkbookInspectorSections.tsx) | Timeline inspector section factories for field editors, relationships, evidence attach, related-row creation, and row history. |
-| [TimelineWorkbookNotices.tsx](TimelineWorkbookNotices.tsx) | Retained auto-resolution disclosure list and local actions in the bounded above-grid feedback region. |
+| [TimelineWorkbookNotices.tsx](TimelineWorkbookNotices.tsx) | Retained auto-resolution disclosure list and local actions in a bounded region at the block end of the work area, which takes its space from the grid's lower edge and moves no row. |
 | [TimelineWorkbookRenderers.tsx](TimelineWorkbookRenderers.tsx) | Stable private facade composing scalar, collection, and column renderer owners. |
 | [TimelineWorkbookRendererTypes.ts](TimelineWorkbookRendererTypes.ts) | Private renderer command and output types shared by the Timeline renderer workstreams. |
 | [TimelineWorkbookStyles.ts](TimelineWorkbookStyles.ts) | Timeline-specific style constants shared by Timeline workbook components. |
@@ -47,8 +47,11 @@ semantic models and commands. Surface layout regions live in
 | [TimelineScalarEditor.test.tsx](TimelineScalarEditor.test.tsx) | Characterizes controlled scalar drafts, read-only behavior, presence publication, and commit lifecycle. |
 
 Timeline enables Grid Adapter's optional cyclic range entry. The Adapter owns
-semantic traversal, range retention, F2 activation and acceptance-gated departure.
+semantic traversal, range retention, F2 activation and admission-gated departure.
 Timeline retains field authorization and mutation ownership. Managed scalar
 focus publishes its semantic anchor and presence without selecting Inspector
-context; stationary pointer inspection remains explicit. Multiline Shift+Enter
-and composition remain local text input.
+context; stationary pointer inspection remains explicit. All ten Timeline text
+fields share one string contract, which stores line endings exactly, so they
+share one editor: a one-row textarea, in committed cells and in the new row. A
+single-line input drops every line break of the value it is given. Shift+Enter
+and composition remain local text input in that editor.

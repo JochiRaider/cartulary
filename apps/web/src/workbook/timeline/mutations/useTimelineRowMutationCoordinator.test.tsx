@@ -73,6 +73,7 @@ function renderCoordinator(
     focus: vi.fn(),
   };
   const completeAcceptedViewportContinuity = vi.fn();
+  const viewportContinuityCurrent = vi.fn((token: number) => token === 21);
   const rendered = renderHook(
     ({
       createdRowPresentationScopeKey,
@@ -113,6 +114,7 @@ function renderCoordinator(
         committedRows: committedRows.commands,
         sheetRef: { kind: "view_schema", id: "cartulary.view.timeline.v2" },
         completeAcceptedViewportContinuity,
+        viewportContinuityCurrent,
         createdRowPresentationScopeKey,
         editorDraftRegistry,
         editorPort,
@@ -210,6 +212,45 @@ describe("useTimelineRowMutationCoordinator", () => {
     ).toEqual([recordId]);
     unmount();
     runtime.invalidate({ kind: "runtime_disposed" });
+
+    // A creation row's departure moves to the next one in its own field,
+    // under its own request, only while that request is still current.
+    for (const [token, continuity] of [
+      [
+        21,
+        {
+          kind: "fresh_draft",
+          focusKey: expect.stringMatching(/:hostRefs:grid$/),
+          recordId,
+        },
+      ],
+      [22, { kind: "advance", target: null }],
+    ] as const) {
+      const departing = runtimeFixture();
+      const fixture = renderCoordinator(departing, [createDraftRow(1)]);
+      act(() => {
+        fixture.result.current.coordinator.commands.applyAcceptedRowMutation(
+          "draft-1",
+          {
+            row: timelineApiRow(1, "created summary"),
+            viewSchemaId: timelineViewSchemaId,
+          },
+          {
+            freshDraftDeparture: {
+              field: "hostRefs",
+              viewportContinuityToken: token,
+            },
+            viewportContinuityToken: 17,
+          },
+        );
+      });
+      expect(fixture.completeAcceptedViewportContinuity).toHaveBeenCalledWith(
+        token === 21 ? 21 : 17,
+        continuity,
+      );
+      fixture.unmount();
+      departing.invalidate({ kind: "runtime_disposed" });
+    }
   });
 
   it("pins only the latest creation operation within its query presentation scope", () => {

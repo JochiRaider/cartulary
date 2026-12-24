@@ -2,9 +2,9 @@ import {
   workbookAddRowButtonTestId,
   workbookInspectorToggleTestId,
 } from "@cartulary/ui-contracts";
-import { Plus, SlidersHorizontal } from "lucide-react";
 import {
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -13,7 +13,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
+import {
+  WorkbookFindControl,
+  type WorkbookFindControlBinding,
+} from "../find/WorkbookFindControl";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import type { WorkbookChromeMode } from "../layout/workbookResponsiveLayout";
 import { useWorkbookWorkbench } from "../navigation/WorkbookWorkbenchContext";
@@ -28,7 +34,6 @@ import {
   type WorkbookGridControlsProps,
 } from "./WorkbookGridControls";
 import { WorkbookTimelinePresets } from "./WorkbookTimelinePresets";
-import { workbookQuietCommandStyle } from "./workbookFormStyles";
 
 export type WorkbookViewBarWorkingSetBinding = {
   readonly query: Omit<
@@ -45,11 +50,16 @@ type WorkbookViewBarProps = {
   readonly addRowDisabled?: boolean | undefined;
   readonly addRowLabel?: string | undefined;
   readonly chromeMode?: WorkbookChromeMode | undefined;
+  /** Workbook Find, on the surfaces that adopt it. */
+  readonly find?: WorkbookFindControlBinding | undefined;
   readonly iconOnlyActions?: boolean | undefined;
   readonly inspectorButtonRef?: Ref<HTMLButtonElement> | undefined;
   readonly onAddRow?: (() => void) | undefined;
+  /** Timeline's Clear contents; absent on every other surface. */
+  readonly onClearContents?:
+    | ((event: MouseEvent<HTMLButtonElement>) => void)
+    | undefined;
   readonly onInspectorOpen?: (() => void) | undefined;
-  readonly findControls?: ReactNode | undefined;
   readonly surface: string;
   readonly workingSet?: WorkbookViewBarWorkingSetBinding | undefined;
 };
@@ -58,11 +68,12 @@ export function WorkbookViewBar({
   addRowDisabled = false,
   addRowLabel = "Add row",
   chromeMode = "base",
+  find,
   iconOnlyActions = false,
   inspectorButtonRef,
   onAddRow,
+  onClearContents,
   onInspectorOpen,
-  findControls,
   surface,
   workingSet,
 }: WorkbookViewBarProps) {
@@ -169,10 +180,13 @@ export function WorkbookViewBar({
       data-chrome-mode={chromeMode}
       style={viewBarStyle}
     >
-      <div style={controlRailStyle}>
+      <div data-view-bar-group="leading" style={controlRailStyle}>
         {chromeMode === "base" ? <WorkbookReturnControl /> : null}
         {workingSet?.savedView && chromeMode !== "below_supported_minimum" ? (
-          <div style={savedViewAllocationStyleFor(chromeMode)}>
+          <div
+            data-view-bar-allocation="saved_view"
+            style={savedViewAllocationStyleFor(chromeMode)}
+          >
             <ActiveSurfaceSavedViewSelector
               {...workingSet.savedView}
               chromeMode={chromeMode}
@@ -228,17 +242,17 @@ export function WorkbookViewBar({
                     {chromeMode !== "base" ? <WorkbookReturnControl /> : null}
                     {columns}
                     {chromeMode !== "base" && onInspectorOpen && workbench ? (
-                      <button
-                        type="button"
-                        style={toolbarButtonStyle}
+                      <Button
+                        tone="quiet"
                         data-grid-editor-external-action="true"
                         onClick={() => {
                           if (workbench.requestInspectValue())
                             onInspectorOpen();
                         }}
                       >
+                        <Icon id="inspect_value" />
                         Inspect value
-                      </button>
+                      </Button>
                     ) : null}
                   </ViewBarMenu>
                 </>
@@ -247,73 +261,77 @@ export function WorkbookViewBar({
           </div>
         ) : null}
       </div>
-      <div style={rightRailStyle}>
-        {findControls}
+      <div data-view-bar-group="trailing" style={rightRailStyle}>
+        {onClearContents ? (
+          <Button
+            tone="quiet"
+            data-grid-editor-external-action="true"
+            aria-label="Clear contents"
+            title="Clear selected cell contents"
+            onClick={onClearContents}
+          >
+            <Icon id="clear_contents" />
+            {chromeMode === "base" ? "Clear" : null}
+          </Button>
+        ) : null}
+        {find ? (
+          <WorkbookFindControl binding={find} chromeMode={chromeMode} />
+        ) : null}
         {chromeMode === "base" && onInspectorOpen && workbench ? (
-          <button
-            type="button"
-            style={toolbarButtonStyle}
+          <Button
+            tone="quiet"
             data-grid-editor-external-action="true"
             onClick={() => {
               if (workbench.requestInspectValue()) onInspectorOpen();
             }}
           >
+            <Icon id="inspect_value" />
             Inspect value
-          </button>
+          </Button>
         ) : null}
         {onInspectorOpen ? (
-          <button
+          <Button
+            tone="quiet"
             aria-label="Open inspector"
             data-testid={workbookInspectorToggleTestId(surface)}
             ref={inspectorButtonRef}
-            style={toolbarButtonStyle}
             title={compactActions ? "Open inspector" : undefined}
-            type="button"
             onClick={() => {
               browsing.selectActiveRecord(surface);
               onInspectorOpen();
             }}
           >
-            <SlidersHorizontal aria-hidden="true" size={16} />
+            <Icon id="inspector_open" />
             {compactActions ? null : "Inspect"}
-          </button>
+          </Button>
         ) : null}
         {onAddRow ? (
-          <button
+          <Button
+            tone="primary"
+            size="compact"
             aria-label={addRowLabel}
             data-testid={workbookAddRowButtonTestId(surface)}
             disabled={addRowDisabled}
-            style={primaryToolbarButtonStyle}
             title={compactActions ? addRowLabel : undefined}
-            type="button"
             onClick={onAddRow}
           >
-            <Plus aria-hidden="true" size={16} />
+            <Icon id="add_row" />
             {compactActions ? null : addRowLabel}
-          </button>
+          </Button>
         ) : null}
       </div>
     </section>
   );
 }
 
-const toolbarButtonStyle = {
-  ...workbookQuietCommandStyle,
-} satisfies CSSProperties;
-
-const primaryToolbarButtonStyle = {
-  ...toolbarButtonStyle,
-  borderColor: "var(--ct-colors-accent-active)",
-  background: "var(--ct-colors-accent)",
-  color: "var(--ct-colors-on-accent)",
-  fontWeight: 700,
-} satisfies CSSProperties;
-
+// Design §8.3: a leading group, one flexible gap and a trailing group. The
+// leading group takes the spare inline size and starts its controls at the
+// bar's start, so the gap is whatever those controls leave.
 const viewBarStyle = {
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr) auto",
   alignItems: "center",
-  gap: "0.5rem",
+  gap: "var(--ct-spacing-sm)",
   blockSize: "var(--ct-layout-viewBarHeight)",
   minWidth: 0,
   padding: "0 var(--ct-spacing-sm)",
@@ -325,38 +343,42 @@ const viewBarStyle = {
 const controlRailStyle = {
   display: "flex",
   alignItems: "center",
-  gap: "0.45rem",
+  gap: "var(--ct-spacing-xs)",
   inlineSize: "100%",
   maxInlineSize: "100%",
   minWidth: 0,
   overflow: "visible",
 } satisfies CSSProperties;
 
+const savedViewInlineSize = "var(--ct-layout-viewBarSavedViewInlineSize)";
+
 function savedViewAllocationStyleFor(
   chromeMode: WorkbookChromeMode,
 ): CSSProperties {
   if (chromeMode === "below_supported_minimum") return { display: "none" };
-  const inlineSize =
-    chromeMode === "base"
-      ? "var(--ct-layout-viewBarSavedViewBaseMinInlineSize)"
-      : chromeMode === "narrow_desktop"
-        ? "var(--ct-layout-viewBarSavedViewNarrowMinInlineSize)"
-        : "var(--ct-layout-viewBarSavedViewCompactMinInlineSize)";
+  // One size in every band (Design §7.1): the group never grows with the
+  // view's name, so the controls after it keep their offsets. It gives way
+  // only when the bar's content cannot fit, as with text spacing at a band's
+  // least width, and only after the query controls have given all they can.
+  // Like them it stops at its own content, where only the name is cut.
   return {
     display: "flex",
     alignItems: "center",
-    flex: `1 0 ${inlineSize}`,
-    minInlineSize: inlineSize,
+    flex: "0 1 auto",
+    inlineSize: savedViewInlineSize,
+    maxInlineSize: savedViewInlineSize,
     overflow: "visible",
   };
 }
 
+// The order in which the leading group gives way when the bar is short of
+// room: the query controls first, down to their content with the Group
+// picker at its least size, then the view group. Nothing shrinks below its
+// own content, so no control can come to lie over the next one.
 const queryAllocationStyle = {
   display: "flex",
   alignItems: "center",
-  flex: "0 0 auto",
-  maxInlineSize: "100%",
-  minInlineSize: 0,
+  flex: "0 1000 auto",
   overflow: "visible",
 } satisfies CSSProperties;
 
@@ -364,7 +386,7 @@ const rightRailStyle = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "end",
-  gap: "0.45rem",
+  gap: "var(--ct-spacing-xs)",
   flex: "0 0 auto",
   minInlineSize: "max-content",
 } satisfies CSSProperties;
@@ -451,15 +473,15 @@ function ViewBarMenu({
         }
       }}
     >
-      <button
-        type="button"
+      <Button
+        tone="quiet"
         aria-label={`${label} controls`}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        style={{ ...toolbarButtonStyle, display: enabled ? undefined : "none" }}
+        style={{ display: enabled ? undefined : "none" }}
       >
         {label} ▾
-      </button>
+      </Button>
       <div
         ref={panel}
         popover={enabled ? "manual" : undefined}

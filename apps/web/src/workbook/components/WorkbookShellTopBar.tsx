@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button, MenuItem, Tab } from "../../shared/controls/controls";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import type { WorkbookCollaborationSnapshot } from "../collaboration/WorkbookCollaborationCoordinator";
 import type { WorkbookLayoutSnapshot } from "../layout/useWorkbookLayoutFacade";
@@ -27,18 +28,15 @@ import {
   shellIncidentIdentityUnsupportedStyle,
   shellTopBarActionsStyle,
   shellTopBarControlsStyle,
+  shellTopBarInformationStyle,
   shellTopBarStyle,
   shellTopBarUnsupportedControlsStyle,
-  surfaceMenuTriggerStyle,
+  surfaceMenuTriggerLayoutStyle,
   surfacesMenuFrameStyle,
-  surfacesMenuItemSelectedStyle,
-  surfacesMenuItemStyle,
   surfacesMenuStyle,
-  surfaceTabActiveStyle,
-  surfaceTabStyle,
+  surfaceTabLayoutStyle,
   systemViewSlotStyle,
   tabStripStyle,
-  unavailableNavigationControlStyle,
 } from "../layout/workbookShellStyles";
 import type { WorkbookIncidentIdentity } from "../models/workbookIncidentIdentity";
 import {
@@ -54,7 +52,7 @@ import {
 import { WorkbookIncidentIdentityDisclosure } from "./WorkbookIncidentIdentityDisclosure";
 import { WorkbookShellSlotRegion } from "./WorkbookShellSlots";
 import { WorkbookPresenceSummary } from "./WorkbookStatusStrip";
-import { workbookCommandStateStyles } from "./workbookFormStyles";
+import { workbookShellStateStyles } from "./workbookFormStyles";
 
 type WorkbookShellTopBarProps = {
   readonly recovery?: ReactNode;
@@ -105,9 +103,6 @@ export function WorkbookShellTopBar({
   useLayoutEffect(() => {
     if (!navigationReadable) setSurfacesMenuOpen(false);
   }, [navigationReadable]);
-  const unavailableStyle = navigationReadable
-    ? undefined
-    : unavailableNavigationControlStyle;
   const surfacesMenuTriggerRef = useRef<HTMLButtonElement>(null);
   // Presentation focus only: never a second owner of workbook selection.
   const entrySurface =
@@ -169,7 +164,7 @@ export function WorkbookShellTopBar({
       viewSchemaId={surface}
     >
       <style>
-        {workbookCommandStateStyles}
+        {workbookShellStateStyles}
         {builtInSurfaceFocusStyles}
       </style>
       <div
@@ -219,7 +214,7 @@ export function WorkbookShellTopBar({
         <span
           role="status"
           aria-label="Incident lifecycle"
-          style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}
+          style={shellTopBarInformationStyle}
         >
           {incidentIdentity?.status === "closed"
             ? "Closed, read-only"
@@ -253,7 +248,7 @@ export function WorkbookShellTopBar({
                 const selected =
                   !extensionWorkspaceActive && surface === viewSchemaId;
                 return (
-                  <button
+                  <Tab
                     disabled={!navigationReadable}
                     title={
                       navigationReadable
@@ -331,15 +326,10 @@ export function WorkbookShellTopBar({
                           ?.focus({ preventScroll: true });
                     }}
                     onClick={() => selectExplicitSurface(viewSchemaId)}
-                    style={{
-                      ...surfaceTabStyle,
-                      ...(selected ? surfaceTabActiveStyle : null),
-                      ...unavailableStyle,
-                    }}
-                    type="button"
+                    style={surfaceTabLayoutStyle}
                   >
                     {contract.title}
-                  </button>
+                  </Tab>
                 );
               })}
             </div>
@@ -361,7 +351,8 @@ export function WorkbookShellTopBar({
                   selectorFocus.current = null;
               }}
             >
-              <button
+              <Button
+                tone="quiet"
                 aria-controls={
                   surfacesMenuOpen ? workbookSurfacesMenuTestId() : undefined
                 }
@@ -375,8 +366,7 @@ export function WorkbookShellTopBar({
                 aria-haspopup="menu"
                 data-testid={workbookSurfacesMenuTriggerTestId()}
                 ref={surfacesMenuTriggerRef}
-                style={{ ...surfaceMenuTriggerStyle, ...unavailableStyle }}
-                type="button"
+                style={surfaceMenuTriggerLayoutStyle}
                 onClick={() => {
                   if (surfacesMenuOpen) {
                     surfacesMenuNavigation.close({
@@ -404,7 +394,7 @@ export function WorkbookShellTopBar({
                 }}
               >
                 Surfaces
-              </button>
+              </Button>
               {surfacesMenuOpen ? (
                 <div
                   data-testid={workbookSurfacesMenuTestId()}
@@ -431,7 +421,7 @@ export function WorkbookShellTopBar({
                     const selected =
                       !extensionWorkspaceActive && surface === viewSchemaId;
                     return (
-                      <button
+                      <MenuItem
                         disabled={!navigationReadable}
                         aria-checked={selected}
                         data-testid={workbookSurfacesMenuOptionTestId(
@@ -453,18 +443,12 @@ export function WorkbookShellTopBar({
                         }}
                         ref={surfacesMenuNavigation.registerItem(viewSchemaId)}
                         role="menuitemradio"
-                        style={{
-                          ...surfacesMenuItemStyle,
-                          ...(selected ? surfacesMenuItemSelectedStyle : null),
-                          ...unavailableStyle,
-                        }}
                         tabIndex={surfacesMenuNavigation.tabIndexFor(
                           viewSchemaId,
                         )}
-                        type="button"
                       >
                         {contract.title}
-                      </button>
+                      </MenuItem>
                     );
                   })}
                 </div>
@@ -490,7 +474,9 @@ export function WorkbookShellTopBar({
       <div style={shellTopBarActionsStyle}>
         {layout.chromeMode === "base" ||
         layout.chromeMode === "narrow_desktop" ? (
-          <WorkbookPresenceSummary records={collaboration.presence.header} />
+          <span style={shellTopBarInformationStyle}>
+            <WorkbookPresenceSummary records={collaboration.presence.header} />
+          </span>
         ) : null}
         <div style={currentUserSlotStyle}>
           {account.applicationMenu ?? (

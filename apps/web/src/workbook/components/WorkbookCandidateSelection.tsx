@@ -1,6 +1,6 @@
 import { useContext, useRef, useState } from "react";
+import { Button } from "../../shared/controls/controls";
 import { WorkbookCandidateAuthorityContext } from "../hooks/useWorkbookCandidateDiscovery";
-import { WorkbookInspectorActionButton as Button } from "../inspector/presentation/WorkbookInspectorActions";
 import type { WorkbookCandidate } from "../ports/WorkbookCandidateReadPort";
 import { useSelectedReferenceRemovalFocus } from "./useSelectedReferenceRemovalFocus";
 import { WorkbookMultiCandidatePicker } from "./WorkbookMultiCandidatePicker";

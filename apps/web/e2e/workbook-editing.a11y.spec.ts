@@ -144,9 +144,14 @@ test("a11y.mutation-lifecycle.row-01 Verify grid navigation, edit entry/exit, pa
     editRow.record_id,
     "timeline.activity_synopsis_text",
   );
+  // Named by its field and its row, never by an identifier (Design §6.2).
   await expect(editSummary).toHaveAttribute(
     "aria-label",
-    `Activity Synopsis ${editRow.record_id}`,
+    /^Activity Synopsis, /,
+  );
+  await expect(editSummary).not.toHaveAttribute(
+    "aria-label",
+    /[0-9a-f]{8}-[0-9a-f]{4}-/i,
   );
   await editSummary.fill(
     "browser.mutation-lifecycle accessibility committed edit",

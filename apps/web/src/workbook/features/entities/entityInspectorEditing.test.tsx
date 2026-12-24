@@ -206,7 +206,9 @@ it("opens with saved values and submits only explicitly while Escape retains unf
   const resumed = screen.getByTestId(genericEditValueTestId(schema));
   expect((resumed as HTMLInputElement).value).toBe("Unfinished");
   const update = screen.getByTestId(genericEditSubmitTestId(schema));
-  const close = screen.getByRole("button", { name: "Close editor" });
+  const close = screen.getByRole("button", {
+    name: "Close editor for Location",
+  });
   expect(update.parentElement).toBe(close.parentElement);
   fireEvent.click(close);
   expect(f.patch).not.toHaveBeenCalled();

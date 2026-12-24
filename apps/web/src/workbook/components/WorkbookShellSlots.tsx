@@ -10,6 +10,7 @@ import type {
   ReactNode,
   Ref,
 } from "react";
+import { statusStripStyle } from "../utils/workbookStyles";
 
 export const workbookShellId = workbookShellReadyTestId();
 
@@ -44,5 +45,31 @@ export function WorkbookShellSlotRegion({
     >
       {children}
     </section>
+  );
+}
+
+/**
+ * The status strip's container, the one every surface uses. The More views
+ * menu opens upward from it over the work area, so the container never clips
+ * or scrolls what it holds; an item that can be long shortens itself.
+ */
+export function WorkbookStatusStripRegion({
+  children,
+  style,
+  viewSchemaId,
+}: {
+  readonly children: ReactNode;
+  /** Where the surface's own layout places the strip. */
+  readonly style?: Pick<CSSProperties, "gridRow"> | undefined;
+  readonly viewSchemaId?: string | undefined;
+}) {
+  return (
+    <WorkbookShellSlotRegion
+      slot="status-strip"
+      style={{ ...statusStripStyle, ...style }}
+      viewSchemaId={viewSchemaId}
+    >
+      {children}
+    </WorkbookShellSlotRegion>
   );
 }

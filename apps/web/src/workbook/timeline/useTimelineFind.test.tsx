@@ -1,5 +1,4 @@
 import type {
-  GridEditCommitOutcome,
   GridHandle,
   GridPresentationSnapshot,
 } from "@cartulary/grid-adapter";
@@ -92,8 +91,9 @@ async function fixture() {
     accessLost: false,
     stale: false,
     interruptViewportContinuity: vi.fn(),
-    queueScalarSave: vi.fn(),
-    queueCollectionSave: vi.fn(),
+    // The queue takes a save at once unless a test says otherwise.
+    queueScalarSave: vi.fn(() => ({ kind: "admitted" as const })),
+    queueCollectionSave: vi.fn(() => ({ kind: "admitted" as const })),
   };
   const presentation: GridPresentationSnapshot = {
     surface: { kind: "view_schema", viewSchemaId: timelineViewSchemaId },
@@ -224,10 +224,10 @@ describe("Timeline Find integration", () => {
     f.input.registry.registerInput(identity, editor);
     f.input.registry.setDraft(identity, "bad tag");
     editor.focus();
-    vi.mocked(f.input.queueCollectionSave).mockImplementation(
-      (_row, _field, _draft, _value, _surface, callback) =>
-        callback?.({ kind: "validation_error", message: "invalid" }),
-    );
+    vi.mocked(f.input.queueCollectionSave).mockReturnValueOnce({
+      kind: "validation_error",
+      message: "invalid",
+    });
     await f.open();
     await act(async () => {
       await f.result.current.control.navigate(1);
@@ -252,15 +252,9 @@ describe("Timeline Find integration", () => {
     expect(f.navigateToCell).toHaveBeenCalledTimes(1);
     editor.remove();
   });
-  it("cancels a borrowed collection destination on keyboard focus departure while its write settles", async () => {
+  it("cancels a borrowed collection destination on keyboard focus departure without cancelling its admitted write", async () => {
     vi.useFakeTimers();
-    for (const { key, outcome } of [
-      { key: "Tab", outcome: { kind: "accepted" } },
-      {
-        key: "Shift+Tab",
-        outcome: { kind: "validation_error", message: "invalid" },
-      },
-    ] as const) {
+    for (const key of ["Tab", "Shift+Tab"] as const) {
       const f = await fixture();
       const host = document.createElement("div");
       const findInput = document.createElement("textarea");
@@ -278,11 +272,16 @@ describe("Timeline Find integration", () => {
       f.input.registry.registerInput(identity, editor);
       f.input.registry.setDraft(identity, "pending tag");
       editor.focus();
-      let settle: ((outcome: GridEditCommitOutcome) => void) | undefined;
-      vi.mocked(f.input.queueCollectionSave).mockImplementation(
-        (_row, _field, _draft, _value, _surface, callback) => {
-          settle = callback;
-        },
+      // The write is admitted at once; only reaching the destination, which
+      // a virtualized grid may have to scroll to, is still in flight.
+      let arrive: ((result: "focused") => void) | undefined;
+      let destination: AbortSignal | undefined;
+      f.navigateToCell.mockImplementation(
+        (_anchor, options) =>
+          new Promise((resolve) => {
+            destination = options?.signal;
+            arrive = resolve;
+          }),
       );
       await f.open();
       let navigation: Promise<unknown> | undefined;
@@ -293,6 +292,15 @@ describe("Timeline Find integration", () => {
         await Promise.resolve();
       });
       expect(f.input.queueCollectionSave).toHaveBeenCalledOnce();
+      expect(f.input.queueCollectionSave).toHaveBeenCalledWith(
+        "one",
+        "timeline.tags",
+        "tags",
+        "pending tag",
+        "grid",
+        { callerDeparts: true },
+      );
+      expect(f.navigateToCell).toHaveBeenCalledOnce();
       expect(f.result.current.control.snapshot.navigating).toBe(true);
       act(() => {
         findInput.dispatchEvent(
@@ -306,15 +314,13 @@ describe("Timeline Find integration", () => {
       });
       expect(document.activeElement).toBe(outside);
       expect(f.result.current.control.snapshot.navigating).toBe(false);
+      expect(destination?.aborted).toBe(true);
       await act(async () => {
-        settle?.(outcome);
+        arrive?.("focused");
         await navigation;
       });
-      expect(f.navigateToCell).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(outside);
       expect(f.input.queueCollectionSave).toHaveBeenCalledOnce();
-      if (outcome.kind !== "accepted")
-        expect(f.input.registry.draftValue(identity)).toBe("pending tag");
       f.input.registry.registerInput(identity, null);
       f.unmount();
       host.remove();

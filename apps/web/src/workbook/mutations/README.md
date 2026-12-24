@@ -20,6 +20,7 @@ provider or generic mutation transport. Ordinary creates use the retained
 | [workbookMutationAuthority.ts](workbookMutationAuthority.ts) | Actor, incident, and session authority contract for workbook mutations, and the owner authority port: freshness checks through the incident's single observation and denial reports with their dispatch revision; `authorityDenialReport` captures that revision when work starts. |
 | [workbookMutationCommandPorts.ts](workbookMutationCommandPorts.ts) | Named Timeline, generic, entity, assessment, Evidence, and coordination command-port contracts. |
 | [workbookOperationOutcome.ts](workbookOperationOutcome.ts) | Shared semantic workbook operation outcomes and field-level failures. |
+| [workbookWriteSettlement.ts](workbookWriteSettlement.ts) | How an admitted write ended. It reaches the write's cell and draft owner, never the grid adapter, whose commit answers at admission. |
 
 ## Tests
 

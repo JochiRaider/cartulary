@@ -12,5 +12,6 @@ export function useTimelineMutationDriver(ports: TimelinePresentationPorts) {
     discardBlockedEdit: owner.discardBlockedEdit,
     enqueuePendingReplayUnit: owner.enqueuePendingReplayUnit,
     retryBlockedEdit: owner.retryBlockedEdit,
+    withdrawRejectedCellWrite: owner.withdrawRejectedCellWrite,
   };
 }

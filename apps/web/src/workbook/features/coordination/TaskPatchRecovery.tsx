@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import type { WorkbookExplicitPatchOwner } from "../../runtime/WorkbookExplicitPatchOwner";
 import { taskValue } from "./taskLifecycleModel";
@@ -90,34 +91,37 @@ export function TaskPatchRecovery({
                 </p>
               ) : null}
               {entry.phase === "uncertain" ? (
-                <button
-                  type="button"
-                  style={buttonStyle}
+                <Button
+                  tone="secondary"
+                  size="compact"
+                  style={{ justifySelf: "start" }}
                   disabled={!owner.canSubmit()}
                   onClick={() => void owner.replay(entry.id)}
                 >
                   Retry original Task change
-                </button>
+                </Button>
               ) : null}
               {row && entry.reconciliation === "required" ? (
-                <button
-                  type="button"
-                  style={buttonStyle}
+                <Button
+                  tone="secondary"
+                  size="compact"
+                  style={{ justifySelf: "start" }}
                   onClick={() => void owner.refresh(entry.id)}
                 >
                   Refresh Task view
-                </button>
+                </Button>
               ) : null}
               {entry.phase === "preparation_failed" ||
               entry.phase === "rejected" ||
               (row && entry.reconciliation === "complete") ? (
-                <button
-                  type="button"
-                  style={buttonStyle}
+                <Button
+                  tone="secondary"
+                  size="compact"
+                  style={{ justifySelf: "start" }}
                   onClick={() => owner.dismiss(entry.id)}
                 >
                   Dismiss Task notice
-                </button>
+                </Button>
               ) : null}
             </div>
           );
@@ -135,12 +139,3 @@ const sectionStyle = {
   background: "var(--ct-colors-surface-2)",
 };
 const entryStyle = { display: "grid", gap: "var(--ct-spacing-xs)" };
-const buttonStyle = {
-  justifySelf: "start",
-  padding: "var(--ct-spacing-xs)",
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  border: "var(--ct-component-button-secondary-border)",
-  background: "var(--ct-colors-surface-3)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  font: "inherit",
-};

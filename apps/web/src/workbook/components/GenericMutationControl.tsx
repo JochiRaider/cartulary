@@ -1,6 +1,16 @@
+import {
+  cartularyDesignPresentation,
+  gridCellEditorControlClassName,
+  gridCellEditorIndicatorClassName,
+} from "@cartulary/ui-contracts";
 import type { ViewFieldContract } from "@cartulary/view-contracts";
 import type { CSSProperties, RefCallback } from "react";
+import { Icon } from "../../shared/controls/icons";
 import type { GenericCollectionMode } from "../models/genericWorkbookModel";
+import {
+  storedTextAfterEdit,
+  textAreaText,
+} from "../models/workbookLineEndings";
 import {
   type GenericMutationControlDescriptor,
   type GenericMutationControlSurface,
@@ -18,12 +28,15 @@ type GenericMutationControlFeedback = {
   readonly ariaLabel?: string | undefined;
   readonly describedBy?: string | undefined;
   readonly invalid?: boolean | undefined;
+  /** The value is an unsaved change; a form or property text box marks it. */
+  readonly dirty?: boolean | undefined;
 };
 
 type GenericMutationControlElementProps = GenericMutationControlFeedback & {
   readonly descriptor: GenericMutationControlDescriptor;
   readonly focusTargetRef?: GenericMutationControlRef | undefined;
   readonly id?: string | undefined;
+  readonly prompt?: string | undefined;
   readonly testId: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
@@ -35,11 +48,13 @@ export function GenericMutationControl({
   ariaLabel,
   describedBy,
   invalid,
+  dirty,
   collectionItems = [],
   collectionMode,
   field,
   focusTargetRef,
   id,
+  prompt,
   retainedOptions = [],
   surface = "form",
   testId,
@@ -51,6 +66,11 @@ export function GenericMutationControl({
   field: ViewFieldContract;
   focusTargetRef?: GenericMutationControlRef | undefined;
   id?: string;
+  /**
+   * What an empty text control or an unset single-value select shows in place
+   * of a value. A grid's new row passes the field label.
+   */
+  prompt?: string | undefined;
   retainedOptions?: readonly { value: string; label: string }[] | undefined;
   surface?: GenericMutationControlSurface;
   testId: string;
@@ -91,9 +111,11 @@ export function GenericMutationControl({
     ariaLabel,
     describedBy,
     invalid,
+    dirty,
     descriptor,
     focusTargetRef,
     id,
+    prompt,
     testId,
     value,
     onChange,
@@ -141,7 +163,7 @@ function GenericMultiSelectControl({
       multiple
       ref={focusTargetRef}
       size={descriptor.size}
-      style={selectControlStyle(descriptor.surface)}
+      style={descriptor.surface === "grid" ? gridListboxStyle : selectStyle}
       value={value ? value.split("\n") : []}
       onChange={(event) => {
         onChange(
@@ -165,9 +187,11 @@ function GenericSingleSelectControl({
   ariaLabel,
   describedBy,
   invalid,
+  dirty,
   descriptor,
   focusTargetRef,
   id,
+  prompt,
   testId,
   value,
   onChange,
@@ -181,31 +205,40 @@ function GenericSingleSelectControl({
     label: option,
     value: option,
   }));
+  const inGrid = descriptor.surface === "grid";
   return (
-    <select
-      disabled={disabled}
-      aria-label={ariaLabel ?? descriptor.ariaLabel}
-      aria-describedby={describedBy}
-      aria-invalid={invalid}
-      data-testid={testId}
-      id={id}
-      ref={focusTargetRef}
-      style={selectControlStyle(descriptor.surface)}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      <option value="">Select</option>
-      {descriptor.surface === "grid" &&
-      value !== "" &&
-      !options.some((option) => option.value === value) ? (
-        <option value={value}>{value}</option>
+    <>
+      <select
+        disabled={disabled}
+        aria-label={ariaLabel ?? descriptor.ariaLabel}
+        aria-describedby={describedBy}
+        aria-invalid={invalid}
+        className={inGrid ? gridCellEditorControlClassName() : undefined}
+        data-testid={testId}
+        id={id}
+        ref={focusTargetRef}
+        style={
+          inGrid ? undefined : boxStyle(descriptor.surface, selectStyle, dirty)
+        }
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">{prompt ?? "Select"}</option>
+        {inGrid &&
+        value !== "" &&
+        !options.some((option) => option.value === value) ? (
+          <option value={value}>{value}</option>
+        ) : null}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {inGrid ? (
+        <Icon id="expand" className={gridCellEditorIndicatorClassName()} />
       ) : null}
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+    </>
   );
 }
 
@@ -249,9 +282,11 @@ function GenericTextInputControl({
   ariaLabel,
   describedBy,
   invalid,
+  dirty,
   descriptor,
   focusTargetRef,
   id,
+  prompt,
   testId,
   value,
   onChange,
@@ -272,10 +307,16 @@ function GenericTextInputControl({
       id={id}
       inputMode={descriptor.kind === "number" ? "numeric" : undefined}
       placeholder={
-        descriptor.kind === "text" ? descriptor.placeholder : undefined
+        prompt ??
+        (descriptor.kind === "text" ? descriptor.placeholder : undefined)
       }
+      className={gridEditorClassName(descriptor.surface)}
       ref={focusTargetRef}
-      style={inputControlStyle(descriptor.surface)}
+      style={
+        descriptor.surface === "grid"
+          ? undefined
+          : boxStyle(descriptor.surface, inputStyle, dirty)
+      }
       type={descriptor.kind === "number" ? descriptor.inputType : "text"}
       value={value}
       onChange={(event) => onChange(event.target.value)}
@@ -289,9 +330,11 @@ function GenericTextareaControl({
   ariaLabel,
   describedBy,
   invalid,
+  dirty,
   descriptor,
   focusTargetRef,
   id,
+  prompt,
   testId,
   value,
   onChange,
@@ -310,25 +353,28 @@ function GenericTextareaControl({
       aria-invalid={invalid}
       data-testid={testId}
       id={id}
+      placeholder={prompt}
       ref={focusTargetRef}
+      className={gridEditorClassName(descriptor.surface)}
       rows={descriptor.rows}
-      style={textareaControlStyle(descriptor.surface)}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
+      style={
+        descriptor.surface === "grid"
+          ? undefined
+          : boxStyle(descriptor.surface, textareaStyle, dirty)
+      }
+      // The control holds line feeds only; the value keeps every line ending
+      // the edit did not change.
+      value={textAreaText(value)}
+      onChange={(event) =>
+        onChange(storedTextAfterEdit(value, event.target.value))
+      }
     />
   );
 }
 
-function inputControlStyle(surface: GenericMutationControlSurface) {
-  return surface === "grid" ? gridInputStyle : inputStyle;
-}
-
-function textareaControlStyle(surface: GenericMutationControlSurface) {
-  return surface === "grid" ? gridTextareaStyle : textareaStyle;
-}
-
-function selectControlStyle(surface: GenericMutationControlSurface) {
-  return surface === "grid" ? gridSelectStyle : selectStyle;
+// The grid adapter's stylesheet owns the box of a text control in a cell.
+function gridEditorClassName(surface: GenericMutationControlSurface) {
+  return surface === "grid" ? gridCellEditorControlClassName() : undefined;
 }
 
 const textareaStyle = {
@@ -336,12 +382,39 @@ const textareaStyle = {
   resize: "vertical",
 } satisfies CSSProperties;
 
+// A property row's one-line box is as tall as the field actions beside it,
+// so attaching the control leaves its row's height alone at any line height.
+const propertyBoxStyle = {
+  minBlockSize: cartularyDesignPresentation.inspector.fieldActionMinSizePx,
+  paddingBlock: `max(1px, calc((${cartularyDesignPresentation.inspector.fieldActionMinSizePx}px - 1lh) / 2 - 1px))`,
+  resize: "none",
+} satisfies CSSProperties;
+
+// Design's dirty text input: a dashed caution border, named by its group.
+const dirtyBoxStyle = {
+  border: "1px dashed var(--ct-colors-semantic-caution)",
+} satisfies CSSProperties;
+
+function boxStyle(
+  surface: GenericMutationControlSurface,
+  base: CSSProperties,
+  dirty: boolean | undefined,
+): CSSProperties {
+  return {
+    ...base,
+    ...(surface === "property" ? propertyBoxStyle : {}),
+    ...(dirty ? dirtyBoxStyle : {}),
+  };
+}
+
 const selectStyle = {
   ...inputStyle,
   appearance: "auto",
 } satisfies CSSProperties;
 
-const gridInputStyle = {
+// A listbox or a checkbox fills its cell; it shows no line of text to hold
+// in place.
+const gridListboxStyle = {
   ...inputStyle,
   position: "absolute" as const,
   inset: 0,
@@ -356,21 +429,11 @@ const gridInputStyle = {
   fontSize: "var(--cartulary-grid-font-size)",
   lineHeight: "var(--cartulary-grid-line-height)",
   color: "var(--ct-colors-ink)",
-} satisfies CSSProperties;
-
-const gridTextareaStyle = {
-  ...gridInputStyle,
-  resize: "none",
-  overflow: "auto",
-} satisfies CSSProperties;
-
-const gridSelectStyle = {
-  ...gridInputStyle,
   appearance: "auto",
 } satisfies CSSProperties;
 
 const gridCheckboxStyle = {
-  ...gridInputStyle,
+  ...gridListboxStyle,
   inlineSize: "100%",
   margin: 0,
   padding: "calc(var(--cartulary-grid-row-height) / 4)",

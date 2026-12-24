@@ -7,6 +7,7 @@ import type {
   ViewContract,
 } from "@cartulary/view-contracts";
 import { getReferenceFieldContract } from "@cartulary/view-contracts";
+import { Button } from "../../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import { WorkbookReferenceControl } from "../../components/WorkbookReferenceControl";
 import {
@@ -17,7 +18,6 @@ import {
   workbookFormHeadingStyle,
 } from "../../components/workbookFormStyles";
 import { admitCanonicalInspectorFeature } from "../../inspector/canonicalInspectorAdmission";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   workbookInspectorDisabledReason,
   workbookInspectorDisabledReasonText,
@@ -216,10 +216,18 @@ function TaskLifecycleEditor(
         <div key={field} role="status">
           Saved {props.contract.fieldMap[field]?.label ?? field} changed to{" "}
           {taskValue(props.row, field) || "empty"}. Your draft is retained.
-          <Button type="button" onClick={() => editor.review(field, false)}>
+          <Button
+            tone="secondary"
+            type="button"
+            onClick={() => editor.review(field, false)}
+          >
             Use saved {props.contract.fieldMap[field]?.label}
           </Button>
-          <Button type="button" onClick={() => editor.review(field, true)}>
+          <Button
+            tone="secondary"
+            type="button"
+            onClick={() => editor.review(field, true)}
+          >
             Keep draft {props.contract.fieldMap[field]?.label}
           </Button>
         </div>

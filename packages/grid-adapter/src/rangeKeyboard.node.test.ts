@@ -37,7 +37,7 @@ const columns: GridColumn<string>[] = ["a", "b", "c"].map((fieldKey) => ({
       : {
           clearDraftValue: "",
           initialDraftValue: (row) => row,
-          commit: async () => ({ kind: "accepted" }),
+          commit: () => ({ kind: "admitted" as const }),
           renderEditor: () => null,
         },
 }));

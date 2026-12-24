@@ -1,9 +1,4 @@
-import type {
-  GridCellAnchor,
-  GridDataRow,
-  GridHandle,
-  GridRowStateInput,
-} from "@cartulary/grid-adapter";
+import type { GridCellAnchor, GridHandle } from "@cartulary/grid-adapter";
 import {
   gridGroupRowTestId,
   timelineMutationSubstrateReadyTestId,
@@ -120,12 +115,6 @@ export function useTimelineWorkbookPresentation({
   const browser = mutation.commands.query.browser;
   const rows = foundation.snapshot.rows;
   const fileOwner = composition.fileOwner;
-  const getTimelineRowState = useCallback(
-    (row: GridDataRow<WorkbookRow>): GridRowStateInput => ({
-      pending: row.data.pendingSignature !== null,
-    }),
-    [],
-  );
   const editorDraftRegistry = foundation.refs.editorDraftRegistry;
   const currentRows = foundation.refs.rows;
   const readCurrentRow = useCallback(
@@ -142,6 +131,7 @@ export function useTimelineWorkbookPresentation({
   const {
     activateConflictCell,
     commitScalarGridEdit,
+    discardScalarGridEdit,
     handleBlur,
     handleCollectionKeyDown,
     handleKeyDown,
@@ -183,7 +173,8 @@ export function useTimelineWorkbookPresentation({
 
   const closeInspector = workflow.commands.closeInspector;
 
-  const { conflictQueue, getCellState } = mutation.snapshot.conflict;
+  const { cellWriteState, conflictQueue, getCellState } =
+    mutation.snapshot.conflict;
   const findCellMatch = find.cellMatch;
   const getFindCellState = useCallback(
     (input: { recordId: string; fieldKey: string }) => ({
@@ -234,6 +225,8 @@ export function useTimelineWorkbookPresentation({
       elementRegistry: inspector.ports.elements,
       handleInspectCollection,
       commitScalarGridEdit,
+      discardScalarGridEdit,
+      cellWriteState,
       conflictQueue,
       editorDraftRegistry,
       editingPresenceForCell,
@@ -471,6 +464,30 @@ export function useTimelineWorkbookPresentation({
       mutation.commands.presence.publishFocusedPresence,
     ],
   );
+  // Every row-menu item opens the Inspector at a panel. The chosen item is gone
+  // once it is open, so focus moves to that panel, and closing returns through
+  // the menu's invoking cell.
+  const focusInspectorFromRowMenu = (
+    recordId: string,
+    panel: "details" | "history",
+  ) => {
+    requestRowPanelFocus(recordId, panel);
+    if (rowContextMenu)
+      inspector.commands.rememberInvokerReturnFocus(
+        rowContextMenu.onRestoreFocus,
+      );
+  };
+  // Both capture actions live in History. One that cannot start dismisses the
+  // menu to its invoking cell like any other dismissal.
+  const startCaptureFromRowMenu = (
+    rowKey: string,
+    action: "mark-reviewed" | "supersede",
+  ) => {
+    const recordId = rowContextMenu?.row?.recordId;
+    if (recordId && captureActions.start(rowKey, action))
+      focusInspectorFromRowMenu(recordId, "history");
+    else rowContextMenu?.onRestoreFocus();
+  };
   const handleInspectorToggle = useCallback(() => {
     setIsInspectorOpen(true);
   }, [setIsInspectorOpen]);
@@ -513,7 +530,6 @@ export function useTimelineWorkbookPresentation({
       getCellState: getFindCellState,
       getGroupLabel: getTimelineGroupLabel,
       getGroupRowTestId: getTimelineGroupRowTestId,
-      getRowState: getTimelineRowState,
       groupBy: queryState.groupBy,
       interactionMode,
       onActiveCellChange: handleActiveCellChange,
@@ -564,17 +580,17 @@ export function useTimelineWorkbookPresentation({
               ),
               onInspectRow: (recordId: string) => {
                 openInspectorForRow(recordId);
-                requestRowPanelFocus(recordId, "details");
+                focusInspectorFromRowMenu(recordId, "details");
               },
               onMarkReviewed: (rowKey: string) => {
-                captureActions.start(rowKey, "mark-reviewed");
+                startCaptureFromRowMenu(rowKey, "mark-reviewed");
               },
               onOpenHistory: (recordId: string) => {
                 openRowHistory(recordId);
-                requestRowPanelFocus(recordId, "history");
+                focusInspectorFromRowMenu(recordId, "history");
               },
               onSupersede: (rowKey: string) => {
-                captureActions.start(rowKey, "supersede");
+                startCaptureFromRowMenu(rowKey, "supersede");
               },
             },
     },

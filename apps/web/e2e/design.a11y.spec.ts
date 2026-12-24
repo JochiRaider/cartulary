@@ -123,9 +123,14 @@ test("a11y.design-readiness.row-01 Verify global accessibility matrix for keyboa
     timelineRow.record_id,
     "timeline.activity_synopsis_text",
   );
+  // Named by its field and its row, never by an identifier (Design §6.2).
   await expect(summaryCell).toHaveAttribute(
     "aria-label",
-    `Activity Synopsis ${timelineRow.record_id}`,
+    /^Activity Synopsis, /,
+  );
+  await expect(summaryCell).not.toHaveAttribute(
+    "aria-label",
+    /[0-9a-f]{8}-[0-9a-f]{4}-/i,
   );
   await summaryCell.fill("a11y.design-readiness edited via keyboard");
   await summaryCell.press("Enter");

@@ -12,6 +12,7 @@ import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestS
 import { historyPresentationFixture } from "../../testing/workbookHistoryTestSupport";
 import type { RecordHistoryData } from "../adapters/workbookHistoryResponse";
 import type {
+  WorkbookContinuityAnchor,
   WorkbookContinuityPort,
   WorkbookContinuityToken,
 } from "../continuity/workbookContinuityPort";
@@ -84,7 +85,7 @@ it("useTimelineGridEnvironment owns rounded measurement and observer cleanup", (
   vi.unstubAllGlobals();
 });
 
-it("useTimelineInspectorStateComposition preserves continuity and resets selection lifecycle", () => {
+it("useTimelineInspectorStateComposition preserves continuity and resets selection lifecycle", async () => {
   const token: WorkbookContinuityToken = { sequence: 1 };
   const capture = vi.fn(() => token);
   const restore = vi.fn(async () => true);
@@ -119,12 +120,13 @@ it("useTimelineInspectorStateComposition preserves continuity and resets selecti
       },
     },
   };
-  const workbookFocusAnchorRef = {
-    current: {
-      fieldKey: "timeline.activity_synopsis_text",
-      recordId: "record-1",
-      viewSchemaId: "core.timeline.v1",
-    },
+  const activeCell: WorkbookContinuityAnchor = {
+    fieldKey: "timeline.activity_synopsis_text",
+    recordId: "record-1",
+    viewSchemaId: "core.timeline.v1",
+  };
+  const workbookFocusAnchorRef: { current: WorkbookContinuityAnchor | null } = {
+    current: activeCell,
   };
   const { result, rerender } = renderHook(
     ({ inspectorResetKey, currentIncidentRole }) =>
@@ -170,6 +172,49 @@ it("useTimelineInspectorStateComposition preserves continuity and resets selecti
     result.current.commands.setOpen(false);
   });
   expect(capture).toHaveBeenLastCalledWith(workbookFocusAnchorRef.current);
+  await expect(result.current.ports.restoreFocus()).resolves.toBe(true);
+  expect(restore).toHaveBeenLastCalledWith(token);
+
+  // An invoker that is gone once the Inspector is open leaves its own way
+  // back. Closing takes it only when no cell is active. An active cell is the
+  // whole return path: its restore can give way to the analyst, so a restore
+  // that reports false is not followed by the invoker.
+  const invokerReturnFocus = vi.fn();
+  const openFromGoneInvoker = () =>
+    act(() => {
+      result.current.commands.setOpen(true);
+      result.current.commands.rememberInvokerReturnFocus(invokerReturnFocus);
+    });
+  const close = () =>
+    act(() => {
+      result.current.commands.setOpen(false);
+    });
+  openFromGoneInvoker();
+  close();
+  await expect(result.current.ports.restoreFocus()).resolves.toBe(true);
+  expect(invokerReturnFocus).not.toHaveBeenCalled();
+  openFromGoneInvoker();
+  close();
+  restore.mockResolvedValueOnce(false);
+  await expect(result.current.ports.restoreFocus()).resolves.toBe(false);
+  expect(invokerReturnFocus).not.toHaveBeenCalled();
+  workbookFocusAnchorRef.current = null;
+  openFromGoneInvoker();
+  close();
+  restore.mockResolvedValueOnce(false);
+  await expect(result.current.ports.restoreFocus()).resolves.toBe(true);
+  expect(invokerReturnFocus).toHaveBeenCalledTimes(1);
+  // A close that restores nothing leaves it behind; the next open drops it.
+  openFromGoneInvoker();
+  close();
+  act(() => {
+    result.current.commands.setOpen(true);
+  });
+  close();
+  restore.mockResolvedValueOnce(false);
+  await expect(result.current.ports.restoreFocus()).resolves.toBe(false);
+  expect(invokerReturnFocus).toHaveBeenCalledTimes(1);
+  workbookFocusAnchorRef.current = activeCell;
 
   rerender({ inspectorResetKey: "inspector-2", currentIncidentRole: "editor" });
   expect(result.current.snapshot.selection.selectedRowId).toBeNull();

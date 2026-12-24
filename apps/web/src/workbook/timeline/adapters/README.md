@@ -21,7 +21,7 @@ tracking.
 | [createTimelineMentionSourceReader.ts](createTimelineMentionSourceReader.ts) | Reads and validates authoritative Timeline sources for mention actions. |
 | [createTimelineRecordActionAdapter.ts](createTimelineRecordActionAdapter.ts) | Executes and normalizes Timeline review and supersede actions. |
 | [createTimelineRowMutationEditorAdapter.ts](createTimelineRowMutationEditorAdapter.ts) | Translates active editor promotion, cancellation and explicit recovery focus; background accepted restoration stays with viewport continuity. |
-| [createTimelineScalarGridCommitAdapter.ts](createTimelineScalarGridCommitAdapter.ts) | Adapts Grid Adapter scalar commits to the Timeline scalar-save command and exact settlement promise. |
+| [createTimelineScalarGridCommitAdapter.ts](createTimelineScalarGridCommitAdapter.ts) | Adapts Grid Adapter scalar commits to the Timeline scalar-save command and returns its admission answer at once; Escape on a cell whose write was rejected discards the rejected value. |
 | [createTimelineSocketTransactionAdapter.ts](createTimelineSocketTransactionAdapter.ts) | Adapts Timeline accepted/action transaction tracking to the shell-lifetime runtime ledger. |
 | [timelineCaptureProtocol.ts](timelineCaptureProtocol.ts) | Private generated Timeline review/supersession receipt contracts. |
 | [timelineEvidenceRequestBuilders.ts](timelineEvidenceRequestBuilders.ts) | Constructs exact Evidence creation and Timeline attachment patch requests. |

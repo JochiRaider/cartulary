@@ -1373,6 +1373,49 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.bars_order_position_and_tone",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-bars.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_browsing_strip_position",
+          "scenario_incident_bar_tones",
+          "scenario_view_bar_order",
+          "scenario_view_bar_positions"
+        ],
+        "titles": [
+          "Controls that surfaces share keep their View-bar positions, and the view group takes its band allocation whatever the view is named",
+          "The View bar holds every command in the Design order with its own icon and label on Timeline, Hosts, Identities and Notes",
+          "The browsing strip centres its controls in its band on every surface and after the window changes size",
+          "The incident bar shows lifecycle and presence as metadata and Work, Recovery and Commands in one quiet tone"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.boolean_support_filters_stage_typed_queries_and_7785af35c2",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",
@@ -1734,6 +1777,119 @@
         ],
         "titles": [
           "Canonical results survive unavailable targets and current editor authority is checked before resolution"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.browser.cell_departure_admission",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-cell-departure.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_cell_departure_admission",
+          "scenario_cell_departure_unanswered"
+        ],
+        "titles": [
+          "A write whose response never arrives leaves other cells reachable and editable on Timeline, Hosts and Identities",
+          "Cell departure opens its destination on admission and shows the write as pending on Timeline, Hosts and Identities"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.browser.cell_departure_reauthentication",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-cell-departure.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_cell_departure_reauthentication"
+        ],
+        "titles": [
+          "A write paused for reauthentication stays pending until it is saved on Timeline, Hosts and Identities"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.browser.cell_departure_rejection",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-cell-departure.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_cell_departure_rejection"
+        ],
+        "titles": [
+          "A rejection released after cell departure marks the cell and moves nothing on Timeline, Hosts and Identities"
         ]
       },
       "evidence_class": "browser",
@@ -2496,7 +2652,7 @@
           "scenario_entity_find_editing"
         ],
         "titles": [
-          "Entity Find borrows exact grid work and gates rejected accepted and superseded destinations on both schemas"
+          "Entity Find borrows exact grid work and departs on admission through accepted late and rejected writes on both schemas"
         ]
       },
       "evidence_class": "browser",
@@ -3066,7 +3222,7 @@
           "scenario_timeline_find_edit_departure"
         ],
         "titles": [
-          "Timeline Find opening preserves exact scalar drafts and explicit navigation gates acceptance rejection and supersession"
+          "Timeline Find opening preserves exact scalar drafts and explicit navigation departs on admission and keeps a refused edit"
         ]
       },
       "evidence_class": "browser",
@@ -4511,6 +4667,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.inspector_editor_in_place",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-inspector-edit.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_inspector_editor_in_place"
+        ],
+        "titles": [
+          "Inspector field editors attach in place and a compact row submits on Enter"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.inspector_exact_replay",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",
@@ -4876,6 +5069,43 @@
         ],
         "titles": [
           "Inspector edits bind the selected record and retain dirty fields through saved changes and explicit return"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.browser.inspector_submission_cell_state",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-inspector-edit.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_inspector_submission_cell_state"
+        ],
+        "titles": [
+          "An inspector submission marks its grid cell until the server answers"
         ]
       },
       "evidence_class": "browser",
@@ -9453,11 +9683,13 @@
           "pending queue unit model keeps pending queues isolated by incident and client instance scope",
           "pending queue unit model preserves FIFO replay order and refuses the 65th non-coalescible unit without eviction",
           "pending queue unit model preserves same-runtime retryable failures and does not survive a new page instance",
+          "pending queue unit model projects queued and rejected patch writes onto their cells",
           "pending queue unit model rejects invalid recovery transitions without changing queue state",
           "pending queue unit model rekeys only a client transaction blocker and preserves FIFO intent",
           "pending queue unit model retains closure blocking through late success and failure settlement",
           "pending queue unit model retires pending replay irreversibly across late outcomes",
           "pending queue unit model transfers late closure conflicts without stranding removed replay units",
+          "pending queue unit model withdraws one rejected cell change from the halted unit and never resends it",
           "prepares only first dispatch and never prepares an uncertain replay",
           "preserves autosave FIFO and prevents coalescing across explicit batch boundaries",
           "retires verified unchanged work only at an authorized never-dispatched FIFO head"

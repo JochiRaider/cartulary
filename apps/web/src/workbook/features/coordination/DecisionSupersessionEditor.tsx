@@ -6,12 +6,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   workbookFormInputStyle as inputStyle,
   workbookFormFieldsStyle as sectionStyle,
   workbookFormHeadingStyle,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import {
   type DecisionSupersessionReview,
@@ -253,24 +253,26 @@ export function DecisionSupersessionEditor({
                 : "No eligible replacement Decisions are available."))}
       </p>
       {candidates.state === "failed" ? (
-        <WorkbookInspectorActionButton onClick={() => void candidates.retry()}>
+        <Button tone="secondary" onClick={() => void candidates.retry()}>
           Retry candidates
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {candidates.hasMore && candidates.nextCursor ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={candidates.state === "loading"}
           onClick={() => void candidates.more()}
         >
           Load more Decisions
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
-      <WorkbookInspectorActionButton
+      <Button
+        tone="secondary"
         disabled={candidates.state === "loading"}
         onClick={() => void candidates.refresh()}
       >
         Refresh candidates
-      </WorkbookInspectorActionButton>
+      </Button>
       {replacementId && !replacement ? (
         <p role="status">
           {candidates.hasMore
@@ -332,16 +334,17 @@ export function DecisionSupersessionEditor({
             checked again by the server.
           </p>
           <p style={{ whiteSpace: "pre-wrap" }}>Reason: {reviewed.reason}</p>
-          <WorkbookInspectorActionButton
+          <Button
             ref={confirmButton}
-            tone="destructive"
+            tone="danger"
             disabled={!eligible}
             data-testid={decisionSupersessionTestId("confirm")}
             onClick={confirm}
           >
             Confirm supersession
-          </WorkbookInspectorActionButton>
-          <WorkbookInspectorActionButton
+          </Button>
+          <Button
+            tone="secondary"
             onClick={() => {
               reviewRef.current = null;
               focusReview.current = true;
@@ -349,26 +352,27 @@ export function DecisionSupersessionEditor({
             }}
           >
             Cancel review
-          </WorkbookInspectorActionButton>
+          </Button>
         </section>
       ) : (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           ref={reviewButton}
           disabled={!eligible}
           data-testid={decisionSupersessionTestId("review-action")}
           onClick={review}
         >
           Review supersession
-        </WorkbookInspectorActionButton>
+        </Button>
       )}
       {notice ? (
         <p ref={noticeElement} tabIndex={-1} role="status">
           {notice}
         </p>
       ) : null}
-      <WorkbookInspectorActionButton onClick={onCancel}>
+      <Button tone="secondary" onClick={onCancel}>
         Close supersession
-      </WorkbookInspectorActionButton>
+      </Button>
     </section>
   );
 }

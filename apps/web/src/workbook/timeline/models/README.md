@@ -36,7 +36,7 @@ Settlement uses that capture to preserve newer authoring.
 | [timelineCommittedVersionLedger.ts](timelineCommittedVersionLedger.ts) | Monotonic committed row/version high-water ledger with reference-preserving acceptance. |
 | [timelineLoadMachine.node.test.ts](timelineLoadMachine.node.test.ts) | Exhaustive load-subject, lifecycle, mutation-race, retry-bound, failure, access-loss, and obligation-join transition evidence. |
 | [timelineLoadMachine.ts](timelineLoadMachine.ts) | Pure incident/surface/query/generation/mutation-epoch/source-obligation transitions with explicit load effects. |
-| [timelineRowModel.ts](timelineRowModel.ts) | Timeline row envelope decoding, normalization, materialization, and sparse-patch application. |
+| [timelineRowModel.ts](timelineRowModel.ts) | Timeline row envelope decoding, normalization, materialization, and sparse-patch application. `timelineCellEditorName` names a grid cell's editor by its field and the row's saved synopsis, never by an identifier. |
 | [timelineRowsModel.node.test.ts](timelineRowsModel.node.test.ts) | Tests for Timeline grid-row materialization. |
 | [timelineRowsModel.ts](timelineRowsModel.ts) | Timeline row collection helpers, stable grid identities, and readable bulk-selection context derived from committed synopsis/time. |
 | [timelineWorkbookRuntime.node.test.ts](timelineWorkbookRuntime.node.test.ts) | Deterministic lifecycle transition traces for load, refresh, save, conflict, and recovery state. |

@@ -354,6 +354,17 @@
       "live": "polite"
     },
     {
+      "family": "terminal_replay_failure",
+      "locus": "affected_cell_marker_status_secondary_and_recovery",
+      "retention": "retain_committed_value_exact_submitted_draft_and_later_fifo_units",
+      "actions": [
+        "correct_from_cell",
+        "discard_blocked_edit"
+      ],
+      "focus_effect": "no_automatic_move_cell_or_recovery_entry_activation_moves_focus",
+      "live": "assertive_once"
+    },
+    {
       "family": "queue_overflow",
       "locus": "status_secondary_and_same_surface_overflow_notice",
       "retention": "retain_64_units_and_refuse_65th",

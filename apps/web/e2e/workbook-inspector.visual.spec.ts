@@ -174,9 +174,7 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
     page,
     "workbook-inspector-attached-edit",
   );
-  await inspector
-    .getByRole("button", { name: "Close editor", exact: true })
-    .click();
+  await inspector.getByRole("button", { name: /^Close editor for / }).click();
   await expect(
     field.getByRole("button", {
       name: "Resume draft for Activity Synopsis",

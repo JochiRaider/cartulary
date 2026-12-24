@@ -15,6 +15,12 @@ The workspace requires a `workAreaFrame` supplied by Workbook composition. It
 has no local host fallback and does not construct a query-navigation runtime.
 Recovery uses the shell auxiliary dock and keeps operation state in its owner.
 
+The status strip also comes from Workbook composition, complete: the workspace
+calls `statusStrip` with its own status (table count, graph state, an error)
+and places the result as its last row. It builds no strip of its own, because
+the More views menu opens upward out of the strip and a container that scrolls
+or clips would hide it.
+
 Extension availability comes from [extensions](../extensions/README.md);
 the shared [collaboration session](../collaboration/README.md) owns the socket.
 Measurement fixtures live in [measurement](../measurement/README.md).
@@ -85,8 +91,8 @@ removable filter. Removing the filter returns the unseeded view.
 
 | File | Responsibility |
 | --- | --- |
-| [NetworkFlowControls.test.tsx](NetworkFlowControls.test.tsx) | Tests native control behavior, visual variants, selected semantics, and accessible icon names. |
-| [NetworkFlowControls.tsx](NetworkFlowControls.tsx) | Shared Network Flow buttons, inputs, and chrome presentation primitives. |
+| [NetworkFlowControls.test.tsx](NetworkFlowControls.test.tsx) | Tests field, invalid and numeric input semantics and the scoped chrome rules. |
+| [NetworkFlowControls.tsx](NetworkFlowControls.tsx) | Shared Network Flow inputs and chrome presentation primitives. Buttons, tabs and list entries are the shared control layer's; this file holds only their layout inside the chrome. |
 | [networkFlowPresentation.node.test.ts](networkFlowPresentation.node.test.ts) | Tests for extension grid metadata, row identities, formatting, diagnostic localization, grouping, and projection reuse. |
 | [networkFlowPresentation.tsx](networkFlowPresentation.tsx) | Extension-owned grid metadata, semantic row projections, value formatting, diagnostic localization, and column compilation. |
 | [NetworkFlowSemanticGrid.test.tsx](NetworkFlowSemanticGrid.test.tsx) | Semantic-grid accessibility tests for focus recovery and keyboard column reordering announcements. |

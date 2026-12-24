@@ -145,16 +145,21 @@ export function gridContentViewport(
       bounds.top,
       Math.min(bounds.bottom, header.getBoundingClientRect().bottom),
     );
-  // A trailing creation row does not obstruct its own editor.
+  // A new row held at the scrollport's lower edge covers the rows scrolled
+  // under it. One that rests after the last committed row covers nothing, and
+  // a new row never obstructs its own editor.
   if (!target?.closest('[data-cartulary-grid-draft-row="true"]')) {
+    const lowerEdge = gridClientRect(root).bottom;
     for (const draft of root.querySelectorAll<HTMLElement>(
       '[data-cartulary-grid-draft-row="true"] [role="gridcell"]',
-    ))
-      if (getComputedStyle(draft).position === "sticky")
-        bounds.bottom = Math.min(
-          bounds.bottom,
-          draft.getBoundingClientRect().top,
-        );
+    )) {
+      const rect = draft.getBoundingClientRect();
+      if (
+        getComputedStyle(draft).position === "sticky" &&
+        rect.bottom >= lowerEdge - 1
+      )
+        bounds.bottom = Math.min(bounds.bottom, rect.top);
+    }
   }
   return bounds;
 }

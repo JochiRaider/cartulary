@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import type {
   AutoResolutionDisclosure,
   WorkbookTimelineMentionOperationOwner,
@@ -18,9 +19,12 @@ import {
   type DisclosureReviewFeedback,
   disclosureReviewKey,
 } from "../models/workbookMentionChips";
-import { actionButtonStyle } from "./TimelineWorkbookStyles";
 
-/** This leaf observes retained disclosure, independently of grid composition. */
+/**
+ * This leaf observes retained disclosure, independently of grid composition.
+ * A disclosure arrives while the analyst works, so the region sits at the
+ * block end of the work area and takes its space from the grid's lower edge.
+ */
 export function TimelineWorkbookNotices({
   owner,
   density,
@@ -129,41 +133,41 @@ export function TimelineWorkbookNotices({
               </div>
               <div style={actionsStyle}>
                 {owner.canSubmit("revert_to_unresolved") ? (
-                  <button
+                  <Button
+                    tone="secondary"
+                    size="compact"
                     data-testid={autoResolutionUndoButtonTestId(notice.itemRef)}
                     aria-disabled={!undoAvailable}
                     aria-busy={undoPending && !retryPending}
-                    style={buttonStyle}
-                    type="button"
                     onClick={() => {
                       if (owner.canUndoDisclosure(notice))
                         onUndoAutoResolution(notice);
                     }}
                   >
                     Undo
-                  </button>
+                  </Button>
                 ) : (
                   <span>Read only</span>
                 )}
-                <button
+                <Button
+                  tone="secondary"
+                  size="compact"
                   data-testid={autoResolutionReviewButtonTestId(notice.itemRef)}
                   data-disclosure-review-key={reviewKey}
                   aria-busy={localReview?.phase === "pending"}
-                  style={buttonStyle}
-                  type="button"
                   onClick={() => onReviewAutoResolution(notice)}
                 >
                   Review
-                </button>
+                </Button>
                 {entry?.phase === "uncertain" || retryPending ? (
-                  <button
-                    type="button"
+                  <Button
+                    tone="secondary"
+                    size="compact"
                     aria-disabled={
                       entry.phase !== "uncertain" ||
                       !owner.canSubmit("revert_to_unresolved")
                     }
                     aria-busy={retryPending}
-                    style={buttonStyle}
                     onClick={() => {
                       if (
                         entry.phase === "uncertain" &&
@@ -173,7 +177,7 @@ export function TimelineWorkbookNotices({
                     }}
                   >
                     Retry Undo
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </li>
@@ -190,7 +194,7 @@ const regionStyle = {
   overflowAnchor: "none",
   boxSizing: "border-box",
   background: "var(--ct-colors-surface-2)",
-  borderBlockEnd: "var(--ct-border-hairline)",
+  borderBlockStart: "var(--ct-border-hairline)",
   padding: "var(--ct-spacing-sm)",
 } satisfies CSSProperties;
 const listStyle = {
@@ -218,8 +222,4 @@ const actionsStyle = {
   flexWrap: "wrap",
   alignItems: "center",
   gap: "var(--ct-spacing-xs)",
-} satisfies CSSProperties;
-const buttonStyle = {
-  ...actionButtonStyle,
-  padding: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
 } satisfies CSSProperties;

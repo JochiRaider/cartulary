@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { Button } from "../../shared/controls/controls";
 import type { InspectorRecordHistoryAction } from "../inspector/inspectorCapabilityResolver";
-import { WorkbookInspectorActionButton } from "../inspector/presentation/WorkbookInspectorActions";
 import { useWorkbookRecordHistoryController } from "../inspector/useWorkbookRecordHistoryController";
 import { useWorkbookRecordHistoryState } from "../inspector/useWorkbookRecordHistoryState";
 import { WorkbookRecordHistoryPanel } from "../inspector/WorkbookInspectorRecordHistory";
@@ -58,9 +58,9 @@ export function WorkbookHistoryReview({
       </h3>
       <p>Record at completion: {locator.label}</p>
       <p>Marked entries belong to this change. Older pages may contain more.</p>
-      <WorkbookInspectorActionButton onClick={onClose}>
+      <Button tone="secondary" onClick={onClose}>
         Close change review
-      </WorkbookInspectorActionButton>
+      </Button>
       <HistoryLookupFeedback
         purpose="change"
         state={controller.locationLookup}
@@ -72,7 +72,8 @@ export function WorkbookHistoryReview({
         <p role="status">Requested change found in this record’s history.</p>
       ) : null}
       {hasLoadedMatch ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           onClick={() => {
             const target = review.current?.querySelector<HTMLElement>(
               "[data-history-requested-change]",
@@ -82,7 +83,7 @@ export function WorkbookHistoryReview({
           }}
         >
           Show requested entries
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       <p>Only the last three pages stay loaded. Refresh history to restart.</p>
       <WorkbookRecordHistoryPanel

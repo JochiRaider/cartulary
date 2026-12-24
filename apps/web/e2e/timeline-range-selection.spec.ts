@@ -44,6 +44,11 @@ import {
   holdBrowserRequest,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
+import {
+  expectCellWriteMarker,
+  expectCellWriteSettled,
+} from "./support/workbook/cellWriteState";
 import { patchRecord, queryViewRows } from "./support/workbook/query";
 import {
   clickTimelineRowAction,
@@ -329,7 +334,7 @@ test("Timeline pointer rectangles retain anchors and match keyboard copy and fil
   ).toHaveLength(4);
 });
 
-test("Timeline range departures retain pending drafts and supersede obsolete destinations", async ({
+test("Timeline range departures select on admission and leave the departed write pending", async ({
   page,
 }) => {
   const f = await seed(page);
@@ -345,23 +350,28 @@ test("Timeline range departures retain pending drafts and supersede obsolete des
     path: `/api/v1/records/${first}`,
   });
   await drag(page, cell(page, second), cell(page, third, source));
+  // The queue took the edit, so the gesture's rectangle is selected while the
+  // server still holds its answer and the departed cell is pending.
+  await dimensions(page, 2, 2);
+  await expect(cell(page, third, source)).toBeFocused();
+  await expect(editor(page, first)).toHaveCount(0);
+  await expectCellWriteMarker(cell(page, first), "pending");
+  await expect(cell(page, first)).toContainText("pending range draft");
+  await expect(preview(page)).toHaveCount(0);
   await held.waitForHit;
-  await expect(editor(page, first)).toBeFocused();
-  await expect(editor(page, first)).toHaveValue("pending range draft");
-  await expect(selected(page)).toHaveCount(0);
-  await expect(preview(page).first()).toBeVisible();
-  // A later range uses the same commit and becomes the only destination.
+  // A later range replaces the first; the departed write is still the only one.
   await cell(page, third).click({ modifiers: ["Shift"] });
+  await dimensions(page, 2, 1);
+  await expect(cell(page, third)).toBeFocused();
   expect(held.hitCount()).toBe(1);
   held.release();
-  await dimensions(page, 3, 1);
+  await expectCellWriteSettled(cell(page, first));
+  await dimensions(page, 2, 1);
   await expect(cell(page, third)).toBeFocused();
-  await expect(editor(page, first)).toHaveCount(0);
-  await expect(preview(page)).toHaveCount(0);
   expect(held.hitCount()).toBe(1);
 
   await held.dispose();
-  // Acceptance before release keeps the live gesture and admits its final endpoint.
+  // Acceptance during the drag leaves the live gesture and its final endpoint alone.
   await cell(page, first).click();
   await editor(page, first).fill("accepted during drag");
   const early = await holdBrowserRequest(page, {
@@ -681,7 +691,7 @@ test("Timeline ranges survive explicit paging appends and invalidate on source e
   const completed = await rangeStatus.textContent();
   for (const count of [200, 300]) {
     await more.click();
-    await expect(controls).toContainText(`${count} records loaded`);
+    await expectBrowsingStatus(controls, { rows: count });
     await expect(rangeStatus).toHaveText(required(completed));
   }
   await more.click();
@@ -690,7 +700,7 @@ test("Timeline ranges survive explicit paging appends and invalidate on source e
   await expect(selected(page)).toHaveCount(0);
   await expect(rangeStatus).toHaveCount(0);
   await earlier.click();
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   expect(queries).toHaveLength(4);
 });
 
@@ -787,10 +797,12 @@ test("Timeline ranges respect columns groups inspector context and bulk checkbox
   await page
     .getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId))
     .click();
-  await expect(inspector).toHaveAttribute(
-    "data-inspector-state",
-    "no_row_selected",
-  );
+  // Inspect names no row of its own, so it opens the active cell's row
+  // (Core 03 REQ-03-292). The collapsed range left that cell on the second row.
+  const second = required(f.ids[1]);
+  await expect(inspector).toHaveAttribute("data-inspector-state", "ready");
+  await expect(inspector).toHaveAttribute("data-record-id", second);
+  await expect(marker(second)).toBeVisible();
   await reveal(page, first, source);
   await drag(page, cell(page, first), cell(page, third, source));
   await dimensions(page, 3, 2);
@@ -800,10 +812,9 @@ test("Timeline ranges respect columns groups inspector context and bulk checkbox
     .check();
   await dimensions(page, 3, 2);
   await expect(inspected).toHaveAttribute("aria-selected", "true");
-  await expect(inspector).toHaveAttribute(
-    "data-inspector-state",
-    "no_row_selected",
-  );
+  // Neither the range nor the bulk checkbox retargets the inspector.
+  await expect(inspector).toHaveAttribute("data-record-id", second);
+  await expect(marker(second)).toBeVisible();
   await expect(marker(first)).toBeHidden();
   await openTimelineInspector(page, first);
   await expect(inspected).toHaveAttribute("aria-selected", "true");
@@ -889,7 +900,7 @@ test("Timeline range rejection and accepted query replacement preserve authorita
   await reveal(page, first);
   const patches = await installPatchController(page);
   {
-    // Escape cancels the tentative destination without discarding the active draft.
+    // Escape cancels the live range only: the admitted edit stays on its cell.
     await cell(page, first).click();
     await editor(page, first).fill("accepted after range cancellation");
     const held = patches.holdNextPatch({ recordId: first });
@@ -897,11 +908,16 @@ test("Timeline range rejection and accepted query replacement preserve authorita
     await held.waitForHit;
     await page.keyboard.press("Escape");
     await page.mouse.up();
-    await expect(editor(page, first)).toHaveValue(
-      "accepted after range cancellation",
-    );
+    await expect(editor(page, first)).toHaveCount(0);
+    await expectCellWriteMarker(cell(page, first), "pending");
+    await expect(preview(page)).toHaveCount(0);
+    await expect(selected(page)).toHaveCount(0);
     held.release();
     await held.waitForCompletion;
+    await expectCellWriteSettled(cell(page, first));
+    await expect(cell(page, first)).toContainText(
+      "accepted after range cancellation",
+    );
     await expect(preview(page)).toHaveCount(0);
     await expect(selected(page)).toHaveCount(0);
 
@@ -926,11 +942,20 @@ test("Timeline range rejection and accepted query replacement preserve authorita
   await cell(page, first).click();
   await editor(page, first).fill("  exact rejected Ω draft  ");
   rejected.failNextPatch(400, "invalid_mutation_payload", { recordId: first });
-  await drag(page, cell(page, second), cell(page, third), true, false);
-  await expect(editor(page, first)).toBeFocused();
+  await drag(page, cell(page, second), cell(page, third));
+  await dimensions(page, 2, 1);
+  // The rejection arrives while the range is being dragged. It marks the
+  // departed cell and moves no row, so the gesture ends where it was aimed.
+  await expectCellWriteMarker(cell(page, first), "invalid");
+  await expect(editor(page, first)).toHaveCount(0);
+  await dimensions(page, 2, 1);
+  await expect(cell(page, third)).toBeFocused();
+  expect(rejected.calls).toHaveLength(1);
+  // Activating the marked cell restores the exact draft; Escape discards it.
+  await cell(page, first).click();
   await expect(editor(page, first)).toHaveValue("  exact rejected Ω draft  ");
-  await expect(preview(page)).toHaveCount(0);
-  await expect(selected(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expectCellWriteSettled(cell(page, first));
   expect(rejected.calls).toHaveLength(1);
 
   await rejected.dispose();
@@ -1176,7 +1201,7 @@ test("Timeline range entry cycles both orders preserves geometry and exits acces
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
 });
 
-test("Timeline retained range editing gates rejection latest keys and newer focus with one write", async ({
+test("Timeline retained range editing departs on admission and keeps late outcomes off newer focus with one write", async ({
   page,
 }) => {
   const f = await seed(page, 3);
@@ -1219,12 +1244,21 @@ test("Timeline retained range editing gates rejection latest keys and newer focu
       submitted.push(request.postDataJSON());
   });
   await page.keyboard.press("Enter");
+  // Enter leaves on admission, and each later key moves from where focus is:
+  // down the column, then on through the retained rectangle.
+  await expect(cell(page, b)).toBeFocused();
+  await expect(editor(page, a)).toHaveCount(0);
+  await expectCellWriteMarker(cell(page, a), "pending");
   await held.waitForHit;
   await page.keyboard.press("Tab");
+  await expect(cell(page, b, source)).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(editor(page, a)).toBeFocused();
+  await expect(cell(page, a)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(cell(page, a, source)).toBeFocused();
   expect(held.hitCount()).toBe(1);
   held.release();
+  await expectCellWriteSettled(cell(page, a));
   await expect(cell(page, a, source)).toBeFocused();
   await dimensions(page, 2, 2);
   expect(held.hitCount()).toBe(1);
@@ -1279,10 +1313,22 @@ test("Timeline retained range editing gates rejection latest keys and newer focu
   const patches = await installPatchController(page);
   patches.failNextPatch(400, "invalid_mutation_payload", { recordId: a });
   await page.keyboard.press("Tab");
-  await expect(editor(page, a)).toBeFocused();
-  await expect(editor(page, a)).toHaveValue(" rejected exact Ω ");
+  await expect(cell(page, a, source)).toBeFocused();
   await expect.poll(() => patches.calls.length).toBe(1);
+  // The late rejection marks the departed cell and keeps focus and the
+  // rectangle where they are.
+  await expectCellWriteMarker(cell(page, a), "invalid");
+  await expect(editor(page, a)).toHaveCount(0);
+  await expect(cell(page, a, source)).toBeFocused();
   await dimensions(page, 2, 2);
+  await page.keyboard.press("Shift+Tab");
+  await expect(cell(page, a)).toBeFocused();
+  await page.keyboard.press("F2");
+  await expect(editor(page, a)).toHaveValue(" rejected exact Ω ");
+  await page.keyboard.press("Escape");
+  await expectCellWriteSettled(cell(page, a));
+  await dimensions(page, 2, 2);
+  expect(patches.calls).toHaveLength(1);
 
   await patches.dispose();
 });
@@ -1342,7 +1388,7 @@ test("Timeline range entry preserves multiline composition Find restoration and 
   await expect(cell(page, a, raw)).toContainText("first");
 });
 
-test("Timeline pending range entry retains conflicts and cancels deleted destinations and lost authority", async ({
+test("Timeline range entry keeps a late conflict on its cell through deleted rows and lost authority", async ({
   page,
 }) => {
   for (const transition of ["conflict", "deletion", "closure"] as const) {
@@ -1360,8 +1406,11 @@ test("Timeline pending range entry retains conflicts and cancels deleted destina
       path: `/api/v1/records/${a}`,
     });
     await page.keyboard.press("Enter");
+    // Enter leaves on admission for the next cell of the rectangle.
+    await expect(cell(page, b)).toBeFocused();
+    await expect(editor(page, a)).toHaveCount(0);
+    await expectCellWriteMarker(cell(page, a), "pending");
     await held.waitForHit;
-    await expect(editor(page, a)).toBeFocused();
     await dimensions(page, 2, 1);
     if (transition === "conflict") {
       await patchRecord(page, a, {
@@ -1384,7 +1433,8 @@ test("Timeline pending range entry retains conflicts and cancels deleted destina
       });
       expect(removed.ok).toBe(true);
       await expect(cell(page, b)).toHaveCount(0);
-      await expect(selected(page)).toHaveCount(0);
+      // The rectangle lost a row, so no multi-cell range remains.
+      await expect.poll(() => selected(page).count()).toBeLessThanOrEqual(1);
     } else {
       const before = await currentLifecycle(page, f.incident);
       expect(
@@ -1402,21 +1452,23 @@ test("Timeline pending range entry retains conflicts and cancels deleted destina
     }
     held.release();
     if (transition === "conflict") {
-      await expect(editor(page, a)).toHaveValue(" exact conflict draft ");
-      await expect(editor(page, a)).toBeFocused();
+      // The conflict marks the departed cell; focus and the rectangle stay.
+      await expectCellWriteMarker(cell(page, a), "conflicted");
+      await expect(editor(page, a)).toHaveCount(0);
+      await expect(cell(page, b)).toBeFocused();
       await dimensions(page, 2, 1);
       await expect(
         page.getByTestId(conflictMarkerTestId(a, synopsis)),
       ).toBeVisible();
     } else if (transition === "deletion") {
+      await expectCellWriteSettled(cell(page, a));
       await expect(cell(page, a)).toContainText("exact deletion draft");
       await expect(editor(page, a)).toHaveCount(0);
-      await expect(cell(page, required(f.ids[2]))).not.toBeFocused();
-      await expect(selected(page)).toHaveCount(0);
+      await expect.poll(() => selected(page).count()).toBeLessThanOrEqual(1);
     } else {
       await expect(grid(page)).toHaveAttribute("aria-readonly", "true");
       await expect(editor(page, a)).toHaveCount(0);
-      await expect(cell(page, b)).not.toBeFocused();
+      await expect(selected(page)).toHaveCount(0);
     }
     expect(held.hitCount()).toBe(1);
     await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
@@ -1773,6 +1825,11 @@ test("Timeline clear waits for captured autosave predecessors", async ({
   await editor(page, first).fill("Prior autosave");
   await page.keyboard.press("Tab");
   await held.waitForHit;
+  // Tab left on admission. Back on the pending cell, its clear waits for the
+  // write it follows.
+  await page.keyboard.press("Shift+Tab");
+  await expect(cell(page, first)).toBeFocused();
+  await expectCellWriteMarker(cell(page, first), "pending");
   await page
     .getByRole("button", { name: "Clear contents", exact: true })
     .click();

@@ -34,6 +34,7 @@ import type {
   WorkbookReadScopeSource,
 } from "../query/WorkbookQueryRow";
 import { applyWorkbookQueryRowPatch } from "../query/workbookQueryRowPatch";
+import { pendingCellWriteKey } from "./pending/workbookPendingQueue";
 import type { WorkbookConflictRegistration } from "./WorkbookConflictStore";
 import type { WorkbookConflictResolutionKind } from "./workbookConflictModel";
 
@@ -94,6 +95,12 @@ type Snapshot = Readonly<{
   authority: ExplicitPatchAuthority | null;
   entries: readonly ExplicitPatchOperation[];
 }>;
+
+const unsettledPhases: ReadonlySet<ExplicitPatchOperation["phase"]> = new Set([
+  "coordinating",
+  "submitting",
+  "uncertain",
+]);
 
 /** Retained explicit PATCH lifetime, separate from the grid autosave FIFO. */
 export class WorkbookExplicitPatchOwner {
@@ -189,6 +196,14 @@ export class WorkbookExplicitPatchOwner {
   private readonly versions = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
   private snapshot: Snapshot = { revision: 0, authority: null, entries: [] };
+  private pendingCellKeys: ReadonlySet<string> = new Set();
+  /**
+   * The committed cells an admitted patch has yet to write, from its
+   * reservation until the server acknowledges or refuses it. An uncertain
+   * patch may have been applied, so its cells stay. The set keeps its identity
+   * until a cell enters or leaves it.
+   */
+  pendingCells = (): ReadonlySet<string> => this.pendingCellKeys;
   constructor(
     private readonly incidentId: string,
     private readonly transactionIds: SecureTransactionIdPort,
@@ -239,6 +254,24 @@ export class WorkbookExplicitPatchOwner {
       authority: this.authority,
       entries: this.canRead() ? [...this.entries.values()] : [],
     };
+    const cells = new Set(
+      this.snapshot.entries.flatMap((entry) =>
+        entry.receipt === null && unsettledPhases.has(entry.phase)
+          ? entry.intent.changes.map((change) =>
+              pendingCellWriteKey(
+                entry.intent.viewSchemaId,
+                entry.intent.baseline.record_id,
+                change.field_key,
+              ),
+            )
+          : [],
+      ),
+    );
+    if (
+      cells.size !== this.pendingCellKeys.size ||
+      [...cells].some((key) => !this.pendingCellKeys.has(key))
+    )
+      this.pendingCellKeys = cells;
     for (const listener of this.listeners) listener();
   }
   setAuthority(authority: ExplicitPatchAuthority | null) {
@@ -398,11 +431,7 @@ export class WorkbookExplicitPatchOwner {
   /** Admitted writes awaiting settlement; excludes acknowledged refresh reads. */
   get unsettledMutationCount() {
     return [...this.entries.values()].filter(
-      (entry) =>
-        !entry.receipt &&
-        (entry.phase === "coordinating" ||
-          entry.phase === "submitting" ||
-          entry.phase === "uncertain"),
+      (entry) => !entry.receipt && unsettledPhases.has(entry.phase),
     ).length;
   }
   private update(id: string, update: Partial<ExplicitPatchOperation>) {

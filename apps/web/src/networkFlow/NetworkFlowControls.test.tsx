@@ -1,12 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
-  NetworkFlowButton,
   NetworkFlowChromeStyles,
   NetworkFlowField,
-  NetworkFlowIconButton,
   NetworkFlowNumberInput,
   NetworkFlowSelect,
   NetworkFlowTextInput,
@@ -15,49 +13,6 @@ import {
 } from "./NetworkFlowControls";
 
 describe("Network Flow control presentation seam", () => {
-  it("preserves native button behavior and exposes deterministic variants", () => {
-    const onClick = vi.fn();
-    render(
-      <div className={networkFlowChromeRootClassName}>
-        <NetworkFlowButton onClick={onClick} variant="primary">
-          Apply query
-        </NetworkFlowButton>
-        <NetworkFlowButton pending variant="danger">
-          Retiring graph…
-        </NetworkFlowButton>
-      </div>,
-    );
-
-    const apply = screen.getByRole("button", { name: "Apply query" });
-    fireEvent.click(apply);
-    expect(onClick).toHaveBeenCalledOnce();
-    expect(apply.getAttribute("data-network-flow-variant")).toBe("primary");
-
-    const pending = screen.getByRole("button", { name: "Retiring graph…" });
-    expect(pending.getAttribute("aria-busy")).toBe("true");
-    expect((pending as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("retains selected semantics and requires an accessible icon name", () => {
-    render(
-      <div className={networkFlowChromeRootClassName}>
-        <NetworkFlowButton selected variant="mode">
-          Graph
-        </NetworkFlowButton>
-        <NetworkFlowIconButton aria-label="Refresh graph">
-          ↻
-        </NetworkFlowIconButton>
-      </div>,
-    );
-
-    expect(
-      screen
-        .getByRole("button", { name: "Graph" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
-    expect(screen.getByRole("button", { name: "Refresh graph" })).toBeTruthy();
-  });
-
   it("forwards refs and preserves field, invalid, and numeric semantics", () => {
     const inputRef = createRef<HTMLInputElement>();
     render(
@@ -96,11 +51,12 @@ describe("Network Flow control presentation seam", () => {
   });
 
   it("ships scoped dark, focus, autofill, dialog, and responsive rules", () => {
+    // The theme owns the colour scheme and the native accent.
+    expect(networkFlowChromeCssText).not.toMatch(/color-scheme|accent-color/u);
     render(<NetworkFlowChromeStyles />);
     expect(document.querySelector("style")?.textContent).toBe(
       networkFlowChromeCssText,
     );
-    expect(networkFlowChromeCssText).toContain("color-scheme: dark");
     expect(networkFlowChromeCssText).toContain(":focus-visible");
     expect(networkFlowChromeCssText).toContain(":-webkit-autofill");
     expect(networkFlowChromeCssText).toContain(".network-flow-dialog");

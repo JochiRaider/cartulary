@@ -16,12 +16,13 @@ mutation state in [runtime](../runtime/README.md), and geometry in
 | [WorkbookBooleanFilterOperand.tsx](WorkbookBooleanFilterOperand.tsx) | Shared native boolean select and checkbox choices over FilterDraft; no query or retained state owner. |
 | [WorkbookEnumFilterOperand.tsx](WorkbookEnumFilterOperand.tsx) | Shared native enum equality choices and explicit literal editor over FilterDraft; local disclosure only. |
 | [ActiveSurfaceSavedViewSelector.test.tsx](ActiveSurfaceSavedViewSelector.test.tsx) | Tests saved-view dialog focus restoration and late confirmation after surface changes. |
-| [ActiveSurfaceSavedViewSelector.tsx](ActiveSurfaceSavedViewSelector.tsx) | Saved-view selector for the active workbook surface. |
-| [SavedViewBrowser.tsx](SavedViewBrowser.tsx) | Bounded saved-view discovery, explicit resource activation and keyboard/focus behavior in a compact popover. |
+| [ActiveSurfaceSavedViewSelector.tsx](ActiveSurfaceSavedViewSelector.tsx) | Saved-view selector for the active workbook surface. Lays the group out as tracks that state what gives way when the view bar is short of room: the name down to its room, then the scope label, then the Modified mark or a status message; never the actions control. |
+| [SavedViewBrowser.tsx](SavedViewBrowser.tsx) | Bounded saved-view discovery, explicit resource activation and keyboard/focus behavior in a compact popover. Its trigger keeps room for four characters of the view's name; the scope label beside the name gives way to it. |
 | [SavedViewActionPanel.tsx](SavedViewActionPanel.tsx) | Saved-view create/update/delete action authoring and review controls. |
 | [WorkbookActiveQueryChips.tsx](WorkbookActiveQueryChips.tsx) | Responsive canonical group/sort/filter chip presentation over semantic command descriptors. |
 | [WorkbookColumnsControl.tsx](WorkbookColumnsControl.tsx) | Registered-focus semantic column visibility, ordering, and reset menu. |
 | [WorkbookFiltersControl.tsx](WorkbookFiltersControl.tsx) | Registered-focus filter draft dialog with exact field/value parsing and invalid-draft feedback. |
+| [useFilterDraftFeedback.ts](useFilterDraftFeedback.ts) | How a filter form states what its draft still needs, for this dialog and the candidate query form: a neutral hint until the analyst edits the operand of the chosen field and operator, the same text as an error with `aria-invalid` after. |
 | [WorkbookGridControls.test.tsx](WorkbookGridControls.test.tsx) | Tests filter-chip editing and roving keyboard navigation in active query controls. |
 | [WorkbookGridControls.tsx](WorkbookGridControls.tsx) | Active-surface query-control composition over one transient reducer and semantic command port. |
 | [workbookGridControlStyles.ts](workbookGridControlStyles.ts) | Shared workbook query/menu control frames, labels, inputs, and styles. |
@@ -29,7 +30,7 @@ mutation state in [runtime](../runtime/README.md), and geometry in
 | [WorkbookGroupControl.tsx](WorkbookGroupControl.tsx) | Exact contract-declared grouping selector. |
 | [WorkbookShellViewBarControls.tsx](WorkbookShellViewBarControls.tsx) | Stateless query-to-view-bar binding shared by the shell and Timeline fixture; shell-only Saved View, preset, subject and visibility composition. |
 | [WorkbookSortControl.tsx](WorkbookSortControl.tsx) | Complete ordered-sort add, direction, priority, removal, and limit menu. |
-| [WorkbookViewBar.tsx](WorkbookViewBar.tsx) | Shared saved-view, query, inspector, and create control composition. |
+| [WorkbookViewBar.tsx](WorkbookViewBar.tsx) | The one owner of the view bar's order and allocation: a leading group (Return, the view group at its one size in every band, Sort, Filters, Group, Columns), one flexible gap, and a trailing group (Clear contents, Find, Inspect value, Inspect, Add row). Surfaces pass bindings and never place a control themselves. |
 
 Query and View options composition keeps one command/draft owner. Panels use
 native manual top-layer popovers and the existing viewport-placement port with
@@ -47,12 +48,12 @@ lifetime and placement.
 | [GenericWorkbookSurface.tsx](GenericWorkbookSurface.tsx) | Contract-backed grid presentation borrowing retained ordinary drafts, local recovery and source command ports. |
 | [IncidentControlsDrawer.tsx](IncidentControlsDrawer.tsx) | Shell-level incident controls drawer presentation and focus boundary. |
 | [SystemViewSwitcher.tsx](SystemViewSwitcher.tsx) | System-view switcher UI and grouped surface navigation. |
-| [WorkbookActiveSurfaceFrame.tsx](WorkbookActiveSurfaceFrame.tsx) | Active-surface recovery boundary and desktop built-in tab panels, preserving rejected editors' accessibility and the single active surface mount. |
+| [WorkbookActiveSurfaceFrame.tsx](WorkbookActiveSurfaceFrame.tsx) | Active-surface recovery boundary and desktop built-in tab panels, keeping the surface operable beside an open recovery detail and the single active surface mount. |
 | [WorkbookActiveSurfaceFrame.test.tsx](WorkbookActiveSurfaceFrame.test.tsx) | Keeps the original editor accessible and checks grouped conflict selection, drafts, feedback and focus through delayed resolution and projection refresh. |
 | [WorkbookActiveSurfacePresentation.tsx](WorkbookActiveSurfacePresentation.tsx) | Exact built-in or extension renderer selection with lazy extension lifecycle binding. |
 | [WorkbookIncidentControlsPresentation.tsx](WorkbookIncidentControlsPresentation.tsx) | Incident-controls drawer content and lazy Import Assistant renderer selection. |
 | [WorkbookPresenceMarkers.tsx](WorkbookPresenceMarkers.tsx) | Shared row-gutter and cell presence markers with design-owned capacity and overflow behavior. |
-| [WorkbookShellSlots.tsx](WorkbookShellSlots.tsx) | Stable shell slot IDs, labels, and layout slot helpers. |
+| [WorkbookShellSlots.tsx](WorkbookShellSlots.tsx) | Stable shell slot IDs, labels, and layout slot helpers; `WorkbookStatusStripRegion`, the status strip's one container on every surface. |
 | [WorkbookShellTopBar.test.tsx](WorkbookShellTopBar.test.tsx) | Tests desktop manual navigation, explicit activation, and responsive selector focus ownership. |
 | [WorkbookShellTopBar.tsx](WorkbookShellTopBar.tsx) | Manual desktop built-in tab navigation, responsive selector focus ownership, registered menu focus, incident identity, presence, and account presentation. |
 | [WorkbookIncidentIdentityDisclosure.tsx](WorkbookIncidentIdentityDisclosure.tsx) | Shared native incident h1 around the full-identity disclosure button; the disclosed region is outside the heading. Retains pointer, keyboard, Escape and focus departure behavior. |
@@ -67,9 +68,9 @@ confirmation remain in their existing controllers.
 
 | File | Responsibility |
 | --- | --- |
-| [GenericMutationControl.node.test.ts](GenericMutationControl.node.test.ts) | Tests field-control descriptors, variants, options, sizing, and form/grid presentation. |
-| [GenericMutationControl.tsx](GenericMutationControl.tsx) | Renders descriptor-driven field editors for generic form and grid mutation surfaces. |
-| [genericMutationControlModel.ts](genericMutationControlModel.ts) | Pure field-control descriptors for generic form and grid mutation editors. |
+| [GenericMutationControl.node.test.ts](GenericMutationControl.node.test.ts) | Tests field-control descriptors, variants, options, sizing, and form, grid and property presentation. |
+| [GenericMutationControl.tsx](GenericMutationControl.tsx) | Renders descriptor-driven field editors for form fields, grid cells and inspector property rows, with the dirty state of a text box. A text area reports its value through `workbookLineEndings`, so an edit keeps the line endings it did not change. |
+| [genericMutationControlModel.ts](genericMutationControlModel.ts) | Pure field-control descriptors. The kind of control depends only on the field; the surface decides its box, and source-preserving text is multiline on every surface. |
 | [WorkbookAuthoringReferenceControl.tsx](WorkbookAuthoringReferenceControl.tsx) | Shared staged/paged reference picker, with compact grid popover geometry and keyboard exit; selection identities belong to the authoring owner. |
 | [WorkbookGridEditorControl.tsx](WorkbookGridEditorControl.tsx) | Contract-field grid editor adapter, mutation controls, commit/cancel behavior, and editor-kind selection. |
 | [WorkbookReferenceControl.tsx](WorkbookReferenceControl.tsx) | Existing-record exact-ID input, staged top-layer picker, and authorized selected presentation; no mutation owner. |
@@ -77,7 +78,7 @@ confirmation remain in their existing controllers.
 | [WorkbookRecordCandidatePicker.tsx](WorkbookRecordCandidatePicker.tsx) | Bounded native radios with wrapping labels and full IDs for shared single selection and Party linking. |
 | [WorkbookMultiCandidatePicker.tsx](WorkbookMultiCandidatePicker.tsx) | Bounded checkbox presentation with complete wrapped labels and stable identities; explicit identity toggles only. |
 | [WorkbookRelationshipChip.test.tsx](WorkbookRelationshipChip.test.tsx) | Tests relationship-chip state details, semantic selectors, and optional selection behavior. |
-| [WorkbookRelationshipChip.tsx](WorkbookRelationshipChip.tsx) | Shared relationship-chip presentation over an explicit label, state, detail, selector identity, selection, and command model. |
+| [WorkbookRelationshipChip.tsx](WorkbookRelationshipChip.tsx) | Shared relationship-chip presentation over an explicit label, state, detail, selector identity, selection, and command model. A pressable chip is the control layer's `Chip` and a read-only one its `InformationChip`, both toned by the mention's state. |
 
 ## Status and recovery
 
@@ -91,7 +92,7 @@ confirmation remain in their existing controllers.
 | [WorkbookQueueOverflowNotice.tsx](WorkbookQueueOverflowNotice.tsx) | Pending mutation queue overflow feedback and recovery affordances. |
 | [WorkbookSameFieldConflictResolver.tsx](WorkbookSameFieldConflictResolver.tsx) | Same-field comparison, grouped navigation and explicit resolution controls with conflict-specific pending/feedback and revocable focus intent. |
 | [WorkbookSaveAnnouncements.tsx](WorkbookSaveAnnouncements.tsx) | Accessible announcements derived from workbook save and recovery state. |
-| [WorkbookStatusStrip.tsx](WorkbookStatusStrip.tsx) | Status strip presentation for save/load/selection state. |
+| [WorkbookStatusStrip.tsx](WorkbookStatusStrip.tsx) | Status strip presentation for save/load/selection state; `WorkbookExtensionStatusStrip`, the complete strip an extension workspace receives. |
 
 ## Batch recovery
 
@@ -138,7 +139,13 @@ WorkbookReferenceControl keeps exact-ID typing in cells and stages candidate sel
 Shell recovery consumers register safe summaries through the shared recovery
 boundary. Their former independent triggers and panel placement are retired.
 `WorkbookActiveSurfaceFrame` contributes FIFO/overflow/conflict obligations and
-keeps urgent notices visible independently of the selected detail. Explicit
+keeps urgent notices visible independently of the selected detail. Its
+work-area notice covers same-field conflicts, a transaction-identity blocker
+and queue overflow; a write the server refused is shown on its cell, in the
+status strip and in Recovery instead. The notice is portalled into the surface
+layout's host at the block end of the work area, above the footer, so its
+arrival moves no row and no persistent band; with no surface layout mounted it
+renders in place at the frame's block end. Explicit
 status actions use semantic keys, including parent batch/compound operations.
 Opening never submits; closing never discards. Completed-notice suppression does
 not delete a receipt. Inspector and workspace dialog activation detach recovery.

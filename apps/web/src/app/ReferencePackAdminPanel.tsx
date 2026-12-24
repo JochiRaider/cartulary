@@ -26,6 +26,7 @@ import {
   referencePackValidationRef,
   referencePackVersionRoute,
 } from "../services/referencePacks";
+import { Button } from "../shared/controls/controls";
 import type { ReferencePackAdminController } from "./referencePackAdminController";
 import {
   emptyReferencePackQuery,
@@ -43,7 +44,6 @@ import { useReferencePackAdminPresentation } from "./useReferencePackAdmin";
 
 const referencePackStyles = `
 [data-reference-pack-admin] :is(button,input,select,summary):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-component-focus-ring-offset); }
-[data-reference-pack-admin] button:is(:disabled,[aria-disabled="true"]) { color: var(--ct-colors-ink-subtle) !important; background: var(--ct-colors-surface-3) !important; cursor: not-allowed; }
 [data-reference-pack-admin] progress { appearance: none; box-sizing: border-box; height: var(--ct-spacing-sm); border: var(--ct-border-hairline); border-radius: var(--ct-rounded-pill); background: var(--ct-colors-surface-3); }
 [data-reference-pack-admin] progress:indeterminate { background: repeating-linear-gradient(135deg, var(--ct-colors-accent) 0, var(--ct-colors-accent) var(--ct-spacing-xs), var(--ct-colors-surface-3) var(--ct-spacing-xs), var(--ct-colors-surface-3) var(--ct-spacing-sm)); }
 [data-reference-pack-admin] progress::-webkit-progress-bar { background: inherit; border-radius: inherit; }
@@ -126,9 +126,8 @@ function ValidationDetails({
   const ready = diagnostic?.phase === "ready";
   return (
     <section aria-label="Validation details">
-      <button
-        type="button"
-        style={buttonStyle}
+      <Button
+        tone="secondary"
         data-rp-recovery
         aria-disabled={!available || reading || ready}
         onClick={(event) => {
@@ -138,7 +137,7 @@ function ValidationDetails({
         {diagnostic?.phase === "failed" || diagnostic?.phase === "paused"
           ? "Retry validation details"
           : "View validation details"}
-      </button>
+      </Button>
       {reading ? <p>Loading validation details.</p> : null}
       {diagnostic?.phase === "paused" ? (
         <p>Validation detail loading paused. Retry to inspect this outcome.</p>
@@ -187,15 +186,14 @@ export function ReferencePackAdminPanel({
       <style>{referencePackStyles}</style>
       <header style={rowStyle}>
         <h2 style={titleStyle}>Reference packs</h2>
-        <button
-          type="button"
-          style={buttonStyle}
+        <Button
+          tone="secondary"
           data-testid={referencePackReloadButtonTestId()}
           disabled={state.access !== "ready"}
           onClick={() => void controller.reload()}
         >
           Reload catalog
-        </button>
+        </Button>
       </header>
       {state.authority === null ? (
         <p>
@@ -212,16 +210,15 @@ export function ReferencePackAdminPanel({
             </p>
           ) : null}
           {state.access === "unavailable" ? (
-            <button
-              type="button"
+            <Button
+              tone="secondary"
               data-rp-recovery
-              style={buttonStyle}
               onClick={(event) =>
                 binding.run(event.currentTarget, controller.retryAccess)
               }
             >
               Retry access
-            </button>
+            </Button>
           ) : null}
           <form
             aria-label="Reference pack catalog query"
@@ -283,18 +280,17 @@ export function ReferencePackAdminPanel({
                 <option value="false">Inactive</option>
               </select>
             </label>
-            <button type="submit" style={buttonStyle}>
+            <Button tone="secondary" type="submit">
               Search
-            </button>
-            <button
-              type="button"
-              style={buttonStyle}
+            </Button>
+            <Button
+              tone="secondary"
               onClick={() =>
                 controller.setQuery({ ...emptyReferencePackQuery })
               }
             >
               Clear filters
-            </button>
+            </Button>
           </form>
           <p role="status" data-testid={referencePackListStatusTestId()}>
             {referencePackListStatus(state)}
@@ -303,13 +299,12 @@ export function ReferencePackAdminPanel({
             {state.catalog.problem ? (
               <p style={errorStyle}>
                 {referencePackProblemText(state.catalog.problem)}{" "}
-                <button
-                  type="button"
-                  style={buttonStyle}
+                <Button
+                  tone="secondary"
                   onClick={() => void controller.reload()}
                 >
                   Retry catalog
-                </button>
+                </Button>
               </p>
             ) : null}
           </div>
@@ -348,23 +343,22 @@ export function ReferencePackAdminPanel({
                   }
                 />
               </label>
-              <button
+              <Button
+                tone="primary"
                 type="submit"
-                style={primaryButtonStyle}
                 data-testid={referencePackImportButtonTestId()}
                 aria-disabled={!canStart || !state.file}
               >
                 Import
-              </button>
+              </Button>
               {state.file ? (
-                <button
-                  type="button"
-                  style={buttonStyle}
+                <Button
+                  tone="secondary"
                   disabled={busy}
                   onClick={() => controller.setFile(null)}
                 >
                   Clear file
-                </button>
+                </Button>
               ) : null}
             </div>
             {state.file ? (
@@ -373,9 +367,8 @@ export function ReferencePackAdminPanel({
           </form>
           <section aria-label="Refresh scope" style={sectionStyle}>
             <div style={rowStyle}>
-              <button
-                type="button"
-                style={buttonStyle}
+              <Button
+                tone="secondary"
                 data-testid={referencePackRefreshAllButtonTestId()}
                 aria-disabled={!canStart}
                 onClick={(event) => {
@@ -384,10 +377,9 @@ export function ReferencePackAdminPanel({
                 }}
               >
                 Refresh all
-              </button>
-              <button
-                type="button"
-                style={buttonStyle}
+              </Button>
+              <Button
+                tone="secondary"
                 data-testid={referencePackRefreshSelectedButtonTestId()}
                 aria-disabled={!canStart || !state.selectedKeys.length}
                 onClick={(event) => {
@@ -399,19 +391,18 @@ export function ReferencePackAdminPanel({
                 }}
               >
                 Refresh selected
-              </button>
+              </Button>
               <span>
                 {state.selectedKeys.length} pack keys selected ·{" "}
                 {loadedKeys.size} pack keys loaded
               </span>
-              <button
-                type="button"
-                style={buttonStyle}
+              <Button
+                tone="secondary"
                 disabled={!state.selectedKeys.length}
                 onClick={() => controller.clearSelection()}
               >
                 Clear selection
-              </button>
+              </Button>
             </div>
             <p style={mutedStyle}>
               Refresh verifies imported packs. Refresh all covers the server's
@@ -427,14 +418,13 @@ export function ReferencePackAdminPanel({
                   {hiddenKeys.map((key) => (
                     <li key={key} style={rowStyle}>
                       <span style={identityStyle}>{key}</span>
-                      <button
-                        type="button"
-                        style={buttonStyle}
+                      <Button
+                        tone="secondary"
                         aria-label={`Deselect ${key}`}
                         onClick={() => controller.setSelected(key, false)}
                       >
                         Deselect
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -467,9 +457,8 @@ export function ReferencePackAdminPanel({
                 ) : null}
                 {operation.phase === "uncertain" ||
                 operation.phase === "replaying" ? (
-                  <button
-                    type="button"
-                    style={buttonStyle}
+                  <Button
+                    tone="secondary"
                     data-rp-recovery
                     onClick={(event) =>
                       binding.run(event.currentTarget, controller.retryAttempt)
@@ -479,19 +468,18 @@ export function ReferencePackAdminPanel({
                     }
                   >
                     Retry exact request
-                  </button>
+                  </Button>
                 ) : null}
                 {operation.phase === "rejected" ? (
-                  <button
-                    type="button"
-                    style={buttonStyle}
+                  <Button
+                    tone="secondary"
                     data-rp-recovery
                     onClick={(event) =>
                       binding.run(event.currentTarget, controller.reload)
                     }
                   >
                     Review current catalog
-                  </button>
+                  </Button>
                 ) : null}
                 {busy ? (
                   <p style={mutedStyle}>
@@ -577,9 +565,8 @@ export function ReferencePackAdminPanel({
                       job.observation === "failed" ||
                       job.observation === "unavailable" ||
                       job.observation === "paused" ? (
-                        <button
-                          type="button"
-                          style={buttonStyle}
+                        <Button
+                          tone="secondary"
                           data-rp-recovery
                           aria-disabled={
                             !available || job.observation === "reading"
@@ -591,13 +578,12 @@ export function ReferencePackAdminPanel({
                           }
                         >
                           Retry observation
-                        </button>
+                        </Button>
                       ) : null}
                       {job.snapshot.cancelable &&
                       !terminalCommonJob(job.snapshot) ? (
-                        <button
-                          type="button"
-                          style={buttonStyle}
+                        <Button
+                          tone="secondary"
                           data-testid={referencePackCancelButtonTestId()}
                           data-job-cancel="true"
                           aria-disabled={
@@ -614,7 +600,7 @@ export function ReferencePackAdminPanel({
                           }}
                         >
                           Cancel operation
-                        </button>
+                        </Button>
                       ) : null}
                       {job.cancellation ? (
                         <p>
@@ -625,9 +611,8 @@ export function ReferencePackAdminPanel({
                         </p>
                       ) : null}
                       {job.cancellation?.phase === "uncertain" ? (
-                        <button
-                          type="button"
-                          style={buttonStyle}
+                        <Button
+                          tone="secondary"
                           data-rp-recovery
                           disabled={!available}
                           onClick={(event) =>
@@ -637,12 +622,11 @@ export function ReferencePackAdminPanel({
                           }
                         >
                           Retry cancellation request
-                        </button>
+                        </Button>
                       ) : null}
                       {terminalCommonJob(job.snapshot) ? (
-                        <button
-                          type="button"
-                          style={buttonStyle}
+                        <Button
+                          tone="secondary"
                           onClick={(event) =>
                             binding.run(event.currentTarget, () =>
                               controller.dismissJob(id),
@@ -650,7 +634,7 @@ export function ReferencePackAdminPanel({
                           }
                         >
                           Dismiss operation
-                        </button>
+                        </Button>
                       ) : null}
                     </section>
                   </li>
@@ -762,10 +746,9 @@ export function ReferencePackAdminPanel({
                       <span style={rowStyle}>
                         {(["activate", "disable", "reverify"] as const).map(
                           (action) => (
-                            <button
+                            <Button
+                              tone="secondary"
                               key={action}
-                              type="button"
-                              style={buttonStyle}
                               disabled={!referencePackEligible(pack, action)}
                               aria-disabled={!canStart}
                               onClick={(event) => {
@@ -780,7 +763,7 @@ export function ReferencePackAdminPanel({
                               }}
                             >
                               {actionLabels[action]}
-                            </button>
+                            </Button>
                           ),
                         )}
                       </span>
@@ -810,14 +793,13 @@ export function ReferencePackAdminPanel({
             exact pack set.
           </p>
           {state.catalog.paging.has_more ? (
-            <button
-              type="button"
-              style={buttonStyle}
+            <Button
+              tone="secondary"
               disabled={state.catalog.pending !== null || state.catalog.dirty}
               onClick={() => void controller.loadMore()}
             >
               Load more
-            </button>
+            </Button>
           ) : null}
         </>
       )}
@@ -915,9 +897,8 @@ function RemovalForm({
           disabled={!enabled}
         />
       </label>
-      <button
-        type="button"
-        style={buttonStyle}
+      <Button
+        tone="secondary"
         disabled={!enabled || !reason.trim()}
         onClick={(event) => {
           if (enabled && reason.trim())
@@ -932,7 +913,7 @@ function RemovalForm({
         }}
       >
         Remove this version
-      </button>
+      </Button>
     </details>
   );
 }
@@ -1049,23 +1030,6 @@ const inputStyle: CSSProperties = {
   background: "var(--ct-component-text-input-backgroundColor)",
   color: "var(--ct-component-text-input-textColor)",
   padding: "var(--ct-component-text-input-padding)",
-};
-const buttonStyle: CSSProperties = {
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  border: "var(--ct-component-button-secondary-border)",
-  padding: "var(--ct-component-button-secondary-padding)",
-  font: "inherit",
-  maxInlineSize: "100%",
-  whiteSpace: "normal",
-  overflowWrap: "anywhere",
-};
-const primaryButtonStyle: CSSProperties = {
-  ...buttonStyle,
-  background: "var(--ct-component-button-primary-backgroundColor)",
-  color: "var(--ct-component-button-primary-textColor)",
-  border: "var(--ct-border-hairline)",
 };
 const sectionStyle: CSSProperties = {
   borderBlockStart: "var(--ct-border-hairline)",

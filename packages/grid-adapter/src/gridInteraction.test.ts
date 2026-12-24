@@ -72,14 +72,6 @@ function harness() {
   };
 }
 
-function deferred() {
-  let resolve!: (value: boolean) => void;
-  const promise = new Promise<boolean>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
   document.body.replaceChildren();
@@ -155,90 +147,73 @@ describe("semantic range interaction", () => {
     h.controller.release(point, anchor("draft"));
     expect(h.read().range).toEqual({ start: a, end: c });
   });
-  it("keeps pending editor selection tentative and retains the rejected draft attachment", async () => {
-    const h = harness(),
-      pending = deferred();
+  it("spends the pointer on a refused edit and retains the draft attachment", () => {
+    const h = harness();
     const editor = {
       target: {
         ...a,
         mutationIdentity: { kind: "core_row_version", baseRowVersion: 1 },
       } as GridCellTarget,
-      requestCommit: vi.fn(() => pending.promise),
+      requestCommit: vi.fn(() => false),
       focus: vi.fn(),
       cancel: vi.fn(),
       detach: vi.fn(),
     };
     h.patch({ editor });
-    h.controller.begin(b, input);
+    // The grid owns the pointer, yet no gesture begins behind a refused edit.
+    expect(h.controller.begin(b, input)).toBe(true);
+    expect(h.controller.active).toBe(false);
     h.controller.move(point, c);
     expect(h.controller.scrolling).toBe(false);
     h.controller.release(point, c);
     expect(h.accept).not.toHaveBeenCalled();
     expect(h.read().range).toEqual(prior);
     expect(editor.requestCommit).toHaveBeenCalledTimes(1);
-    pending.resolve(false);
-    await pending.promise;
     expect(editor.focus).toHaveBeenCalledTimes(1);
     expect(editor.cancel).not.toHaveBeenCalled();
-    expect(h.preview).toHaveBeenLastCalledWith(null);
+    expect(h.preview.mock.calls.every(([range]) => range === null)).toBe(true);
+    expect(h.announce).not.toHaveBeenCalledWith("Selection canceled.");
+    // Only an extension is a range gesture for the refusal to cancel.
+    expect(h.controller.begin(c, { ...input, shiftKey: true })).toBe(true);
+    expect(h.announce).toHaveBeenLastCalledWith("Selection canceled.");
+    expect(editor.focus).toHaveBeenCalledTimes(2);
     expect(h.read().range).toEqual(prior);
   });
-  it("applies only a current accepted destination and never discards superseded writes", async () => {
-    const h = harness(),
-      pending = deferred();
+  it("begins the gesture at once behind an admitted edit and never cancels the write", () => {
+    const h = harness();
     const editor = {
       target: {
         ...a,
         mutationIdentity: { kind: "core_row_version", baseRowVersion: 1 },
       } as GridCellTarget,
-      requestCommit: vi.fn(() => pending.promise),
+      requestCommit: vi.fn(() => {
+        // An admitted commit closes its editor before it answers.
+        h.patch({ editor: null });
+        return true;
+      }),
       focus: vi.fn(),
       cancel: vi.fn(),
       detach: vi.fn(),
     };
     h.patch({ editor });
-    h.controller.begin(b, input);
+    expect(h.controller.begin(b, input)).toBe(true);
+    expect(h.controller.active).toBe(true);
+    expect(h.announce).not.toHaveBeenCalledWith(
+      "Waiting for the edit to save.",
+    );
     h.controller.move(point, c);
-    h.controller.release(point, c);
-    h.controller.begin(c, { ...input, shiftKey: true });
-    h.controller.release(input, c);
-    h.patch({ editor: null });
-    pending.resolve(true);
-    await pending.promise;
-    expect(h.accept).toHaveBeenCalledTimes(1);
-    expect(h.read().range).toEqual({ start: a, end: c });
-    expect(editor.cancel).not.toHaveBeenCalled();
-  });
-  it("resumes scrolling after acceptance and cancels a released destination on newer authoring", async () => {
-    const h = harness(),
-      pending = deferred();
-    const editor = {
-      target: {
-        ...a,
-        mutationIdentity: { kind: "core_row_version", baseRowVersion: 1 },
-      } as GridCellTarget,
-      requestCommit: () => pending.promise,
-      focus: vi.fn(),
-      cancel: vi.fn(),
-      detach: vi.fn(),
-    };
-    h.patch({ editor });
-    h.controller.begin(b, input);
-    h.controller.move(point, c);
-    h.patch({ editor: null });
-    pending.resolve(true);
-    await pending.promise;
     expect(h.controller.scrolling).toBe(true);
     expect(h.accept).not.toHaveBeenCalled();
     h.controller.release(point, c);
+    expect(h.accept).toHaveBeenCalledTimes(1);
     expect(h.accept).toHaveBeenCalledWith({ start: b, end: c }, false, false);
-    const next = deferred();
-    h.patch({ editor: { ...editor, requestCommit: () => next.promise } });
+    expect(editor.requestCommit).toHaveBeenCalledTimes(1);
+    expect(editor.focus).not.toHaveBeenCalled();
+    expect(editor.cancel).not.toHaveBeenCalled();
+    // A cancelled later gesture publishes nothing.
     h.controller.begin(b, input);
-    h.controller.release(input, b);
     h.controller.cancel();
-    next.resolve(true);
-    await next.promise;
+    h.controller.release(input, b);
     expect(h.accept).toHaveBeenCalledTimes(1);
   });
   it("restores prior selection on cancellation without retaining invalid or substituted membership", () => {

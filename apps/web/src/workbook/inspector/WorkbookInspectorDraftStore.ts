@@ -111,6 +111,14 @@ export class WorkbookInspectorDraftStore {
     const key = inspectorEditKey(identity),
       previous = this.drafts.get(key);
     if (previous && previous.attachment !== attachment) return;
+    // A draft is an unsaved change. A first value equal to the accepted one
+    // changes nothing, so it makes none.
+    if (
+      !previous &&
+      !references &&
+      value === (row.cells[identity.fieldKey]?.value ?? null)
+    )
+      return;
     this.drafts.set(key, {
       identity: structuredClone(identity),
       baseline: previous?.baseline ?? structuredClone(row),

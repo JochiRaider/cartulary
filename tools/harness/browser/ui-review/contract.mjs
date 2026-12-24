@@ -4,7 +4,7 @@ import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { validateBundleSemantics } from "./bundle-semantics.mjs";
 
-export const schemaID = (name) => `cartulary.ui_review_${name}.v${["action", "bundle"].includes(name) ? 4 : ["command_result", "receipt"].includes(name) ? 2 : 1}`;
+export const schemaID = (name) => `cartulary.ui_review_${name}.v${["action", "bundle"].includes(name) ? 5 : ["command_result", "receipt"].includes(name) ? 2 : 1}`;
 export const commandID = (name) => `cartulary.harness.command.${name.replaceAll("-", "_")}.v1`;
 export const commands = Object.freeze(["ui-review", "ui-review-status", "ui-browser", "ui-capture", "ui-analyze", "ui-review-report", "ui-review-stop"]);
 export const limits = Object.freeze(lifecyclePolicy.limits);

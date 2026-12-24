@@ -56,7 +56,7 @@ const pasteColumns: readonly GridColumn<PasteHarnessRow>[] = [
   {
     contractWritable: true,
     editor: {
-      commit: async () => ({ kind: "accepted" }),
+      commit: () => ({ kind: "admitted" as const }),
       initialDraftValue: (row) => row.label,
       renderEditor: () => null,
     },
@@ -67,7 +67,7 @@ const pasteColumns: readonly GridColumn<PasteHarnessRow>[] = [
   {
     contractWritable: true,
     editor: {
-      commit: async () => ({ kind: "accepted" }),
+      commit: () => ({ kind: "admitted" as const }),
       initialDraftValue: (row) => row.state,
       renderEditor: () => null,
     },

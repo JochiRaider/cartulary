@@ -68,19 +68,22 @@ export function useWorkbookWorkbench(options: {
   const { incidentId, query, locator, readable } = options;
   const registry = useWorkbookBrowsingRegistry();
   const session = options.session;
-  const navigation = useSyncExternalStore(
-    session.subscribe,
-    session.getSnapshot,
-  );
   useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const presentation = useMemo(
     () => new WorkbookNavigationPresentation(registry),
     [registry],
   );
   useLayoutEffect(() => presentation.connect(), [presentation]);
+  // A destination waits on three things, and each one resumes it: the
+  // registry (through connect), the session's admission, and host state,
+  // which arrives as props. The workbench itself reads nothing from the
+  // session, so the session's changes render only the components that show
+  // them.
+  useLayoutEffect(
+    () => session.subscribe(presentation.resume),
+    [session, presentation],
+  );
   useLayoutEffect(() => presentation.resume());
-  const navigationReady =
-    navigation.outcome === "succeeded" && presentation.isCurrent();
   // A field-value seed travels only in this memory slot (Core 03 REQ-03-321).
   const seeds = useMemo(() => new WorkbookWorkspaceSeedHandOff(), []);
   const [inspectValue, setInspectValue] = useState<WorkbookInspectValue | null>(
@@ -535,7 +538,6 @@ export function useWorkbookWorkbench(options: {
     );
   };
   return {
-    navigationReady,
     inspectValue,
     acknowledgeInspectValue: (revision) =>
       setInspectValue((current) =>

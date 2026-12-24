@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../../shared/controls/controls";
 import { AnchoredEvidenceForm } from "./AnchoredEvidenceForm";
 import { AnchoredEvidenceOutcome } from "./AnchoredEvidenceOutcome";
 import type { WorkbookAnchoredEvidenceOwner } from "./WorkbookAnchoredEvidenceOwner";
@@ -28,10 +28,14 @@ export function AnchoredEvidenceInspectorWork({
           {state.attachment === null ? (
             <>
               <p>Evidence metadata started from this record is retained.</p>
-              <Button onClick={() => owner.resume(token)}>
+              <Button tone="secondary" onClick={() => owner.resume(token)}>
                 Resume Evidence draft
               </Button>
-              <Button disabled={owner.busy} onClick={() => owner.discard()}>
+              <Button
+                tone="secondary"
+                disabled={owner.busy}
+                onClick={() => owner.discard()}
+              >
                 Discard Evidence draft
               </Button>
             </>

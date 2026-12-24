@@ -425,9 +425,7 @@ test("Inspector header remains reachable while the body scrolls at supported nar
   await page
     .getByTestId(genericEditValueTestId(evidenceViewSchemaId))
     .fill("Unfinished title");
-  await shell
-    .getByRole("button", { name: "Close editor", exact: true })
-    .click();
+  await shell.getByRole("button", { name: /^Close editor for / }).click();
   await expect(
     shell.getByRole("button", { name: /^View:/, exact: true }),
   ).toBeVisible();

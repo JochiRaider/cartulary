@@ -1,7 +1,7 @@
 import type { ViewContract } from "@cartulary/view-contracts";
+import { Button } from "../../shared/controls/controls";
 import { genericCellLabel } from "../models/genericWorkbookModel";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
-import { WorkbookInspectorActionButton as Button } from "./presentation/WorkbookInspectorActions";
 import type { WorkbookInspectorEditDraft } from "./useWorkbookInspectorEditDraft";
 
 export function WorkbookInspectorDraftFeedback({

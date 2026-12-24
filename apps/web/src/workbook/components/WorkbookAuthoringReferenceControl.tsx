@@ -7,8 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import { WorkbookCandidateAuthorityContext } from "../hooks/useWorkbookCandidateDiscovery";
-import { WorkbookInspectorActionButton as Button } from "../inspector/presentation/WorkbookInspectorActions";
 import type {
   WorkbookAuthoringReadPort,
   WorkbookAuthoringSelection,
@@ -167,6 +167,8 @@ export function WorkbookAuthoringReferenceControl(props: Props) {
         style={
           props.compact
             ? {
+                // An ellipsis needs a block box, not the button's flex box.
+                display: "inline-block",
                 maxWidth: "6rem",
                 whiteSpace: "nowrap",
                 overflow: "hidden",

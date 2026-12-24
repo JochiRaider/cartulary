@@ -1,10 +1,10 @@
 import { useRef, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
 } from "../../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryItem } from "../../../shared/workbookRecoveryNavigation";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import { ContextualCreateForm } from "./ContextualCreateForm";
 import { contextualCreateSourceLabel } from "./contextualCreateModel";
 import type { WorkbookContextualTaskDecisionCreateOwner } from "./WorkbookContextualTaskDecisionCreateOwner";
@@ -97,21 +97,21 @@ export function ContextualCreateRecovery({
               {snapshot.draft.target.title} draft retained from{" "}
               {snapshot.draft.presentation.surfaceLabel}.
             </p>
-            <WorkbookInspectorActionButton
+            <Button
               tone="secondary"
               type="button"
               onClick={() => owner.resume(token)}
             >
               Resume contextual draft
-            </WorkbookInspectorActionButton>{" "}
-            <WorkbookInspectorActionButton
+            </Button>{" "}
+            <Button
               tone="secondary"
               type="button"
               disabled={owner.busy}
               onClick={() => owner.discard()}
             >
               Discard draft
-            </WorkbookInspectorActionButton>
+            </Button>
           </div>
         ) : null}
         {snapshot.draft ? (
@@ -147,7 +147,7 @@ export function ContextualCreateRecovery({
                 </details>
               ) : null}
               {entry.phase === "uncertain" ? (
-                <WorkbookInspectorActionButton
+                <Button
                   tone="secondary"
                   type="button"
                   disabled={
@@ -158,10 +158,10 @@ export function ContextualCreateRecovery({
                   onClick={() => void owner.replay(entry.attempt.clientTxnId)}
                 >
                   Recover original creation
-                </WorkbookInspectorActionButton>
+                </Button>
               ) : null}
               {entry.receipt && entry.refresh !== "complete" ? (
-                <WorkbookInspectorActionButton
+                <Button
                   tone="secondary"
                   type="button"
                   disabled={entry.refresh === "refreshing"}
@@ -170,7 +170,7 @@ export function ContextualCreateRecovery({
                   }
                 >
                   Retry creation refresh
-                </WorkbookInspectorActionButton>
+                </Button>
               ) : null}
             </li>
           ))}

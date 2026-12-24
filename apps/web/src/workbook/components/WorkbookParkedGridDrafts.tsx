@@ -7,6 +7,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import type { WorkbookGridDraftStore } from "../models/WorkbookGridDraftStore";
 import { focusWorkbookShellFallback } from "./workbookFocusFallback";
 
@@ -249,9 +250,9 @@ export function WorkbookParkedGridDrafts({
               }}
             />
             {draft.value === null ? <span>Explicit clear</span> : null}
-            <button type="button" onClick={draft.discard}>
+            <Button tone="secondary" onClick={draft.discard}>
               Discard {draft.label} draft
-            </button>
+            </Button>
           </section>
         ))}
       </div>

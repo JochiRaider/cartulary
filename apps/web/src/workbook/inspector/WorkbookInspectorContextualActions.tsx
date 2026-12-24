@@ -147,18 +147,8 @@ export function WorkbookInspectorContextualActions({
           binding.featureGroup.featureGroupKey,
         )}
         onInvoke={() => onAction(binding.capability)}
+        content={featureContent[binding.featureGroup.featureGroupKey]}
       />
-      {featureContent[binding.featureGroup.featureGroupKey] !== undefined ? (
-        <div
-          data-inspector-feature-content={binding.featureGroup.featureGroupKey}
-          style={{
-            paddingBlock: "var(--ct-spacing-sm)",
-            minInlineSize: 0,
-          }}
-        >
-          {featureContent[binding.featureGroup.featureGroupKey]}
-        </div>
-      ) : null}
     </li>
   );
   // Scope shared copy to the commands it describes. Open-in entries and

@@ -1,7 +1,10 @@
 import {
   gridShellTestId,
+  saveStateTestId,
   surfaceTabTestId,
+  systemViewSwitcherMenuTestId,
   systemViewSwitcherTriggerTestId,
+  workbookShellSlotTestId,
   workbookSurfacesMenuOptionTestId,
   workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
@@ -138,4 +141,61 @@ export async function showInspectorSection(
   )
     await chooser.click();
   await sections.getByRole("button", { name: label, exact: true }).click();
+}
+
+/**
+ * The status strip of the surface on screen, which is the last row of every
+ * surface, an extension workspace included: the save status is on the line
+ * of More views, a pointer reaches every entry of the More views menu, and
+ * the surface has one strip, which holds both.
+ */
+export async function expectStatusStripIntact(page: Page) {
+  const trigger = page.getByTestId(systemViewSwitcherTriggerTestId());
+  const saveState = page.getByTestId(saveStateTestId());
+  const line = await trigger.boundingBox();
+  const status = await saveState.boundingBox();
+  if (line === null || status === null)
+    throw new Error("The status strip shows no More views or no save status");
+  expect(
+    {
+      aboveTheLine: Math.max(0, Math.round(line.y - status.y)),
+      belowTheLine: Math.max(
+        0,
+        Math.round(status.y + status.height - (line.y + line.height)),
+      ),
+    },
+    "save status outside the line of More views, in px",
+  ).toEqual({ aboveTheLine: 0, belowTheLine: 0 });
+
+  await trigger.click();
+  const menu = page.getByTestId(systemViewSwitcherMenuTestId());
+  await expect(menu).toBeVisible();
+  const unreachable = await menu.evaluate((element) =>
+    Array.from(
+      element.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
+    ).flatMap((entry) => {
+      // The menu scrolls its own entries; a pointer reaches one once it is
+      // scrolled into the menu.
+      entry.scrollIntoView({ block: "nearest" });
+      const box = entry.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      return hit !== null && entry.contains(hit)
+        ? []
+        : [entry.textContent ?? ""];
+    }),
+  );
+  expect(unreachable, "More views entries a pointer cannot reach").toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  const strip = page.getByTestId(workbookShellSlotTestId("status-strip"));
+  await expect(strip, "one status strip on the surface").toHaveCount(1);
+  await expect(strip.getByTestId(saveStateTestId())).toBeVisible();
+  await expect(
+    strip.getByTestId(systemViewSwitcherTriggerTestId()),
+  ).toBeVisible();
 }

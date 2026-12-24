@@ -12,6 +12,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import {
   workbookFormFieldsStyle,
@@ -19,10 +20,7 @@ import {
 } from "../components/workbookFormStyles";
 import type { WorkbookRecordReference } from "../ports/WorkbookRecordReferencePort";
 import { admitCanonicalInspectorFeature } from "./canonicalInspectorAdmission";
-import {
-  WorkbookInspectorActionButton as Button,
-  inspectorCommandRowStyle,
-} from "./presentation/WorkbookInspectorActions";
+import { inspectorCommandRowStyle } from "./presentation/WorkbookInspectorActions";
 import {
   workbookInspectorDisabledReason,
   workbookInspectorDisabledReasonText,

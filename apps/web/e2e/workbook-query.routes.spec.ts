@@ -34,6 +34,7 @@ import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { rejectUnexpectedPageErrors } from "./support/runtime/observations";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import { observeQuery, seed } from "./support/workbook/queryBrowsing";
 import {
   openGenericInspectorForRecord,
@@ -66,7 +67,7 @@ async function exerciseContinuation(page: Page, view: string, actorId: string) {
     `/?incident_id=${incident}&view_schema_id=${encodeURIComponent(view)}`,
   );
   const controls = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   expect(reads.length).toBeLessThanOrEqual(3);
   const first = reads.at(-1);
   if (!first) throw new Error("Missing first production response");
@@ -83,9 +84,7 @@ async function exerciseContinuation(page: Page, view: string, actorId: string) {
   const more = controls.getByRole("button", { name: "Load more", exact: true });
   await more.focus();
   await more.press("Enter");
-  await expect(controls).toContainText(
-    `${Math.min(200, count)} records loaded`,
-  );
+  await expectBrowsingStatus(controls, { rows: Math.min(200, count) });
   await expect(more).toBeFocused();
   if (view === timelineViewSchemaId)
     await expect(
@@ -116,9 +115,7 @@ async function exerciseContinuation(page: Page, view: string, actorId: string) {
     row,
     String(row.cells[fixture.field]?.value),
   );
-  await expect(controls).toContainText(
-    "101 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(controls, { rows: 101, continuation: "end" });
   // Inspector departure releases the exhausted continuation action's focus.
   await expect(more).toHaveCount(0);
   await expect(
@@ -208,9 +205,10 @@ async function exercisePublicSurface(
   await page.goto(
     `/?incident_id=${incident}&view_schema_id=${encodeURIComponent(view)}`,
   );
-  await expect(
+  await expectBrowsingStatus(
     page.getByRole("group", { name: "Workbook browsing" }),
-  ).toContainText("2 records loaded; end of current results.");
+    { rows: 2, continuation: "end" },
+  );
   const read = reads.at(-1);
   if (!read) throw new Error("Missing public surface query response");
   expect(read.response.data.incident_id).toBe(incident);

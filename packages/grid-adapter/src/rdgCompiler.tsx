@@ -22,7 +22,8 @@ import type {
   GridCoreRecordBulkSelection,
   GridDataRow,
   GridDraftRow,
-  GridEditCommitOutcome,
+  GridEditCommitRefusal,
+  GridEditCommitResult,
   GridEditorActivation,
   GridEditorAdapter,
   GridEditorFocusTarget,
@@ -30,7 +31,7 @@ import type {
   GridSemanticStateInput,
   GridSurfaceIdentity,
 } from "./core";
-import { gridRowGutterLabel } from "./core";
+import { gridNewRowGutterName, gridRowGutterLabel } from "./core";
 import {
   gridEditorDepartureChord,
   nativeEditorOwnsKey,
@@ -38,6 +39,8 @@ import {
 import { bindGridEditorReveal } from "./editorReveal";
 import {
   type GridResolvedSemanticState,
+  type GridSemanticMarker,
+  gridRowGutterMarkers,
   gridSemanticStateClassNames,
   mergeGridSemanticState,
   resolveGridSemanticState,
@@ -77,6 +80,10 @@ type CompileGridColumnsInput<Row> = {
     row: GridDataRow<Row>,
     column: GridColumn<Row>,
   ) => GridSemanticStateInput;
+  /** The row state its owner reports, shown as markers in the gutter. */
+  readonly rowOwnerStateFor: (
+    row: GridDataRow<Row>,
+  ) => GridSemanticStateInput | undefined;
   readonly editable: boolean;
   readonly isCellRangeSelected: (
     row: GridDataRow<Row>,
@@ -114,7 +121,7 @@ type CompileGridColumnsInput<Row> = {
       readonly detach: () => void;
       readonly cancel: (shouldFocusCell?: boolean) => void;
       readonly focus: () => void;
-      readonly requestCommit: () => Promise<boolean>;
+      readonly requestCommit: () => boolean;
       readonly target: Parameters<
         GridEditorAdapter<Row>["commit"]
       >[0]["target"];
@@ -172,16 +179,12 @@ export function compileGridColumns<Row>({
   registerEditorSession,
   registerSemanticCell,
   rowGutter,
+  rowOwnerStateFor,
   surface,
 }: CompileGridColumnsInput<Row>): readonly Column<
   GridDataRow<Row>,
   GridDraftRow<Row>
 >[] {
-  const firstColumnKey =
-    rowGutter !== undefined
-      ? gridRowGutterColumnKey
-      : (columns[0]?.fieldKey ??
-        (actionsColumn === undefined ? undefined : gridActionsColumnKey));
   const compiled: Array<Column<GridDataRow<Row>, GridDraftRow<Row>>> = [];
 
   if (bulkSelection !== undefined) {
@@ -255,6 +258,9 @@ export function compileGridColumns<Row>({
       renderSummaryCell: () => null,
       resizable: false,
       sortable: false,
+      // A creation-row cell carries its column's class, so the column's
+      // boundary, padding and frozen paint order hold in that row too.
+      summaryCellClass: "cartulary-grid-selection-cell",
       width: 42,
     });
   }
@@ -288,19 +294,29 @@ export function compileGridColumns<Row>({
           data-grid-field-key={gridRowGutterColumnKey}
           ref={(node) => markSemanticGutterCell(node, row.gutterTestId)}
         >
+          <GridStateMarkers
+            markers={gridRowGutterMarkers(rowOwnerStateFor(row), "data row")}
+          />
           {row.gutterContent ?? row.gutterLabel ?? ""}
         </span>
       ),
       renderSummaryCell: ({ row }) => (
         <span
-          {...draftMarker(row, gridRowGutterColumnKey, firstColumnKey)}
+          {...draftMarker(row, gridNewRowGutterName)}
           className="cartulary-grid-gutter-content"
           data-grid-field-key={gridRowGutterColumnKey}
         >
-          {row.gutterContent ?? row.gutterLabel ?? ""}
+          <GridStateMarkers
+            markers={gridRowGutterMarkers(
+              { pending: row.pending },
+              gridNewRowGutterName.toLowerCase(),
+            )}
+          />
+          {row.gutterContent}
         </span>
       ),
       resizable: false,
+      summaryCellClass: "cartulary-grid-gutter-cell",
       width: rowGutter.width,
     });
   }
@@ -334,7 +350,9 @@ export function compileGridColumns<Row>({
           semanticState={semanticState}
           committed={
             column.isCellContentCommitted?.(row.data) !== false &&
-            !semanticState.stateIds.includes("pending")
+            // A waiting or rejected value is not the saved content.
+            !semanticState.stateIds.includes("pending") &&
+            !semanticState.stateIds.includes("invalid")
           }
           onPaste={(clipboardText, delivery) =>
             onPasteCellContent?.(
@@ -470,7 +488,7 @@ export function compileGridColumns<Row>({
       renderSummaryCell: ({ row }) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: RDG owns this private bottom-draft cell; the wrapper only prevents duplicate vendor navigation after a nested control handles the key.
         <span
-          {...draftMarker(row, column.fieldKey, firstColumnKey)}
+          {...draftMarker(row)}
           className="cartulary-grid-cell-content"
           data-grid-field-key={column.fieldKey}
           onKeyDown={stopVendorNavigationForInteractiveContent}
@@ -487,7 +505,12 @@ export function compileGridColumns<Row>({
         </span>
       ),
       resizable: false,
-      summaryCellClass: "cartulary-grid-data-cell cartulary-grid-draft-cell",
+      summaryCellClass: [
+        frozenClasses,
+        "cartulary-grid-data-cell cartulary-grid-draft-cell",
+      ]
+        .filter(Boolean)
+        .join(" "),
       sortable:
         column.sortableFieldKey !== null &&
         column.sortableFieldKey !== undefined &&
@@ -532,7 +555,7 @@ export function compileGridColumns<Row>({
       renderSummaryCell: ({ row }) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: RDG owns this private bottom-draft cell; the wrapper only prevents duplicate vendor navigation after a nested action handles the key.
         <span
-          {...draftMarker(row, gridActionsColumnKey, firstColumnKey)}
+          {...draftMarker(row)}
           className="cartulary-grid-cell-content"
           data-grid-field-key={gridActionsColumnKey}
           onKeyDown={stopVendorNavigationForInteractiveContent}
@@ -542,6 +565,7 @@ export function compileGridColumns<Row>({
         </span>
       ),
       resizable: false,
+      summaryCellClass: "cartulary-grid-actions-cell",
       width: actionsColumn.width,
     });
   }
@@ -584,7 +608,7 @@ function SemanticGridEditor<Row>({
       readonly detach: () => void;
       readonly cancel: (shouldFocusCell?: boolean) => void;
       readonly focus: () => void;
-      readonly requestCommit: () => Promise<boolean>;
+      readonly requestCommit: () => boolean;
       readonly target: Parameters<
         GridEditorAdapter<Row>["commit"]
       >[0]["target"];
@@ -621,8 +645,15 @@ function SemanticGridEditor<Row>({
       ? editorSeed.value
       : adapter.initialDraftValue(row),
   );
-  const [outcome, setOutcome] = useState<GridEditCommitOutcome | null>(null);
+  // An editor opened on a cell whose write was rejected starts with that
+  // rejection, the way a refused commit shows its reason (Design §8.2).
+  const [outcome, setOutcome] = useState<GridEditCommitRefusal | null>(() =>
+    baseState.invalid === undefined || baseState.invalid === false
+      ? null
+      : { kind: "validation_error", message: baseState.invalid.message },
+  );
   const cancelledRef = useRef(false);
+  const closedRef = useRef(false);
   const attachedRef = useRef(false);
   useLayoutEffect(() => {
     attachedRef.current = true;
@@ -630,24 +661,16 @@ function SemanticGridEditor<Row>({
       attachedRef.current = false;
     };
   }, []);
-  const navigationSequenceRef = useRef(0);
   const cancel = useCallback(
     (shouldFocusCell = true) => {
       cancelledRef.current = true;
-      navigationSequenceRef.current += 1;
       onClose(false, shouldFocusCell);
     },
     [onClose],
   );
   const latestDraftRef = useRef(draftValue);
-  const draftRevisionRef = useRef(0);
   const updateDraftValue = useCallback(
     (value: unknown, options?: { readonly advanceRevision?: boolean }) => {
-      if (
-        options?.advanceRevision ||
-        gridEditorDraftKey(latestDraftRef.current) !== gridEditorDraftKey(value)
-      )
-        draftRevisionRef.current += 1;
       latestDraftRef.current = value;
       adapter.retainDraft?.(row, value, target, options);
       const element = focusTargetRef.current;
@@ -666,12 +689,6 @@ function SemanticGridEditor<Row>({
     },
     [adapter, row, retainEditorDraft, target],
   );
-  const [pending, setPending] = useState(false);
-  const commitPromisesRef = useRef(
-    new Map<string, Promise<GridEditCommitOutcome>>(),
-  );
-  const latestCommitSequenceRef = useRef(0);
-  const closedCommitSequenceRef = useRef<number | null>(null);
   const focusTargetRef = useRef<GridEditorFocusTarget | null>(null);
   const revealRef = useRef<ReturnType<typeof bindGridEditorReveal> | null>(
     null,
@@ -754,78 +771,48 @@ function SemanticGridEditor<Row>({
         mergeGridSemanticState(baseState, {
           conflicted: outcome?.kind === "conflict",
           invalid: outcome?.kind === "validation_error" ? outcome : false,
-          pending,
           stale: outcome?.kind === "stale_target",
         }),
         fieldLabel,
       ),
-    [baseState, fieldLabel, outcome, pending],
+    [baseState, fieldLabel, outcome],
   );
+  // The owner answers at once. An admitted write closes the editor here; what
+  // the server later says about it belongs to the cell, not to this editor.
   const commitDraft = useCallback(
     (
       draftValueOverride?: unknown,
       shouldFocusCell = true,
-    ): Promise<GridEditCommitOutcome> => {
-      if (!attachedRef.current || !isCurrent())
-        return Promise.resolve({
+    ): GridEditCommitResult => {
+      // This editor's write was already taken: a later request, such as the
+      // blur that follows a key or pointer departure, has nothing to add.
+      if (closedRef.current) return { kind: "admitted" };
+      if (cancelledRef.current || !attachedRef.current || !isCurrent())
+        return {
           kind: "stale_target",
           message: "The editor is detached. Your draft is retained.",
-        });
+        };
       const requestedDraft =
         draftValueOverride === undefined
           ? latestDraftRef.current
           : draftValueOverride;
-      const draftRevision = draftRevisionRef.current;
-      const navigationSequence = navigationSequenceRef.current;
-      const draftKey = `${draftRevision}:${gridEditorDraftKey(requestedDraft)}`;
-      const duplicate = commitPromisesRef.current.get(draftKey);
-      if (duplicate !== undefined) return duplicate;
-      const sequence = latestCommitSequenceRef.current + 1;
-      latestCommitSequenceRef.current = sequence;
-      setPending(true);
-      setOutcome(null);
-      const request = (async (): Promise<GridEditCommitOutcome> => {
-        let next: GridEditCommitOutcome;
-        try {
-          next = await adapter.commit({
-            draftValue: requestedDraft,
-            row,
-            target,
-          });
-        } catch (error) {
-          next = {
-            kind: "rejected_mutation",
-            message:
-              error instanceof Error ? error.message : "Mutation was rejected.",
-          };
-        }
-        commitPromisesRef.current.delete(draftKey);
-        if (!attachedRef.current) return next;
-        setPending(commitPromisesRef.current.size > 0);
-        const isLatest = latestCommitSequenceRef.current === sequence;
-        if (isLatest && draftRevisionRef.current === draftRevision)
-          setOutcome(next);
-        if (
-          next.kind === "accepted" &&
-          !cancelledRef.current &&
-          isLatest &&
-          draftRevisionRef.current === draftRevision &&
-          commitPromisesRef.current.size === 0
-        ) {
-          if (
-            onClose(
-              true,
-              shouldFocusCell &&
-                navigationSequence === navigationSequenceRef.current,
-              requestedDraft,
-            )
-          )
-            closedCommitSequenceRef.current = sequence;
-        }
+      let next: GridEditCommitResult;
+      try {
+        next = adapter.commit({ draftValue: requestedDraft, row, target });
+      } catch (error) {
+        next = {
+          kind: "rejected_mutation",
+          message:
+            error instanceof Error ? error.message : "Mutation was rejected.",
+        };
+      }
+      if (next.kind !== "admitted") {
+        setOutcome(next);
         return next;
-      })();
-      commitPromisesRef.current.set(draftKey, request);
-      return request;
+      }
+      setOutcome(null);
+      closedRef.current = onClose(true, shouldFocusCell, requestedDraft);
+      return next;
     },
     [adapter, isCurrent, onClose, row, target],
   );
@@ -833,22 +820,12 @@ function SemanticGridEditor<Row>({
     registerEditorSession({
       detach: () => {
         attachedRef.current = false;
-        navigationSequenceRef.current += 1;
         onDetach();
       },
       cancel,
       focus: focusEditor,
-      requestCommit: async () => {
-        navigationSequenceRef.current += 1;
-        const revision = draftRevisionRef.current;
-        const result = await commitDraft(undefined, false);
-        return (
-          result.kind === "accepted" &&
-          !cancelledRef.current &&
-          closedCommitSequenceRef.current === latestCommitSequenceRef.current &&
-          revision === draftRevisionRef.current
-        );
-      },
+      requestCommit: () =>
+        commitDraft(undefined, false).kind === "admitted" && closedRef.current,
       target,
     });
     return () => registerEditorSession(null);
@@ -860,8 +837,8 @@ function SemanticGridEditor<Row>({
     registerEditorSession,
     target,
   ]);
-  const commit = async (draftValueOverride?: unknown) => {
-    await commitDraft(draftValueOverride);
+  const commit = (draftValueOverride?: unknown) => {
+    commitDraft(draftValueOverride);
   };
   return (
     <SemanticGridCellContent
@@ -956,19 +933,16 @@ function SemanticGridEditor<Row>({
           event.relatedTarget.closest(
             '[data-grid-editor-external-action="true"]',
           ) !== null
-        ) {
-          navigationSequenceRef.current += 1;
+        )
           return;
-        }
-        const revision = draftRevisionRef.current;
-        const navigation = ++navigationSequenceRef.current;
-        void commitDraft(undefined, false).then((next) => {
+        if (commitDraft(undefined, false).kind === "admitted") return;
+        // A refused commit keeps the editor and its focus. The focus change
+        // under way completes first, so the editor takes focus back after it.
+        queueMicrotask(() => {
           if (
-            next.kind !== "accepted" &&
             attachedRef.current &&
             !cancelledRef.current &&
-            revision === draftRevisionRef.current &&
-            navigation === navigationSequenceRef.current
+            !closedRef.current
           )
             focusEditor();
         });
@@ -981,12 +955,11 @@ function SemanticGridEditor<Row>({
         draftValue,
         focusTargetRef: registerFocusTarget,
         outcome,
-        pending,
         row,
         setDraftValue: updateDraftValue,
         target,
       })}
-      {outcome === null || outcome.kind === "accepted" ? null : (
+      {outcome === null ? null : (
         <span aria-live="assertive" role="alert">
           {outcome.message}
         </span>
@@ -1090,21 +1063,29 @@ function SemanticGridCellContent({
       }}
       role="presentation"
     >
-      {semanticState.markers.map((marker) => (
-        <span
-          aria-label={marker.accessibleLabel}
-          className={`cartulary-grid-state-marker cartulary-grid-state-marker-${marker.kind}`}
-          data-grid-state-marker={marker.kind}
-          key={marker.kind}
-          role="img"
-          title={marker.accessibleLabel}
-        >
-          {marker.glyph}
-        </span>
-      ))}
+      <GridStateMarkers markers={semanticState.markers} />
       {children}
     </span>
   );
+}
+
+function GridStateMarkers({
+  markers,
+}: {
+  readonly markers: readonly GridSemanticMarker[];
+}) {
+  return markers.map((marker) => (
+    <span
+      aria-label={marker.accessibleLabel}
+      className={`cartulary-grid-state-marker cartulary-grid-state-marker-${marker.kind}`}
+      data-grid-state-marker={marker.kind}
+      key={marker.kind}
+      role="img"
+      title={marker.accessibleLabel}
+    >
+      {marker.glyph}
+    </span>
+  ));
 }
 
 function isInteractiveEditorTarget(target: EventTarget): boolean {
@@ -1196,22 +1177,20 @@ function markSemanticHeaderCell(
   if (options.title !== undefined) header.title = options.title;
 }
 
-function draftMarker<Row>(
-  row: GridDraftRow<Row>,
-  columnKey: string,
-  firstColumnKey: string | undefined,
-) {
-  const isMarkerCell = columnKey === firstColumnKey;
+/**
+ * Marks the library's bottom row as the new row from one of its cells, and
+ * names that cell when it is the row's gutter.
+ */
+function draftMarker<Row>(row: GridDraftRow<Row>, cellName?: string) {
   return {
-    "data-cartulary-grid-draft-row": isMarkerCell ? "true" : undefined,
     ref: (node: HTMLSpanElement | null) => {
       const semanticRow = node?.closest<HTMLElement>('[role="row"]');
       if (semanticRow === undefined || semanticRow === null) return;
+      const semanticCell = node?.closest<HTMLElement>('[role="gridcell"]');
       // Draft focus is native editor focus; it is never accepted range membership.
-      node
-        ?.closest('[role="gridcell"]')
-        ?.setAttribute("aria-selected", "false");
-      semanticRow.classList.add("cartulary-grid-draft-row");
+      semanticCell?.setAttribute("aria-selected", "false");
+      if (cellName !== undefined)
+        semanticCell?.setAttribute("aria-label", cellName);
       semanticRow.dataset.cartularyGridDraftRow = "true";
       semanticRow.dataset.gridPrimaryState = "draft";
       if (row.testId === undefined) {

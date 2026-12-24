@@ -22,7 +22,7 @@ here and are consumed by Timeline as well as other surfaces.
 | [WorkbookViewQueryPort.ts](WorkbookViewQueryPort.ts) | Shared abortable query capability returning correlated, contract-normalized rows. |
 | [WorkbookQueryBrowser.ts](WorkbookQueryBrowser.ts) | Staged complete-result admission, bounded windows, request checkpoints, continuation and restart. |
 | [WorkbookQuerySurfaceLayout.tsx](WorkbookQuerySurfaceLayout.tsx) | Explicit query-provider adapter for the reusable frame, presentation binding and browsing controls. |
-| [WorkbookQueryBrowsingControls.tsx](WorkbookQueryBrowsingControls.tsx) | Explicit keyboard continuation, earlier checkpoints, cursor-free refresh, and local query Retry/Revert. |
+| [WorkbookQueryBrowsingControls.tsx](WorkbookQueryBrowsingControls.tsx) | Explicit keyboard continuation, earlier checkpoints, cursor-free refresh, and local query Retry/Revert. `workbookBrowsingStatus` derives the strip's row-count sentence together with the facts it states (`data-browsing-rows`, `data-browsing-continuation`, `data-browsing-pending` on the status element), which are what tests read; `data-browsing-status` marks the element in every state. A continuation is stated only while no read is in flight, so a test that expects one waits for the read to settle. |
 | [WorkbookQueryBrowsingContext.tsx](WorkbookQueryBrowsingContext.tsx) | Workbook-scoped browsing lifetimes and accepted query presentation. |
 | [workbookQueryMetadata.ts](workbookQueryMetadata.ts) | Canonical metadata validation and authored-intent preservation. |
 

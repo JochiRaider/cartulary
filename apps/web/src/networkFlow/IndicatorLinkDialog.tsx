@@ -1,5 +1,6 @@
 import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { Button } from "../shared/controls/controls";
 import {
   useWorkbookRecoveryPresentation,
   useWorkbookRecoverySource,
@@ -7,7 +8,6 @@ import {
 } from "../shared/WorkbookRecoveryBoundary";
 import {
   NetworkFlowActionGroup,
-  NetworkFlowButton,
   NetworkFlowChoice,
   NetworkFlowChromeStyles,
   NetworkFlowField,
@@ -145,9 +145,9 @@ function IndicatorLinkDialog({
         {state.limitError !== null ? (
           <div>
             <p role="alert">{state.limitError}</p>
-            <NetworkFlowButton onClick={controller.loadLimit}>
+            <Button tone="secondary" onClick={controller.loadLimit}>
               Retry link limits
-            </NetworkFlowButton>
+            </Button>
           </div>
         ) : null}
         {editing ? (
@@ -168,9 +168,9 @@ function IndicatorLinkDialog({
                   An earlier link request is unresolved. Recover it before
                   submitting another link.
                 </p>
-                <NetworkFlowButton onClick={controller.reopen}>
+                <Button tone="secondary" onClick={controller.reopen}>
                   Review earlier request
-                </NetworkFlowButton>
+                </Button>
               </div>
             ) : null}
             <fieldset className="network-flow-link-targets">
@@ -250,21 +250,22 @@ function IndicatorLinkDialog({
                 {discovery.error ? <p role="alert">{discovery.error}</p> : null}
                 <NetworkFlowActionGroup>
                   {discovery.phase === "failed" ? (
-                    <NetworkFlowButton onClick={controller.targets.retry}>
+                    <Button tone="secondary" onClick={controller.targets.retry}>
                       Retry indicator page
-                    </NetworkFlowButton>
+                    </Button>
                   ) : null}
                   {discovery.nextCursor !== null ? (
-                    <NetworkFlowButton onClick={controller.targets.next}>
+                    <Button tone="secondary" onClick={controller.targets.next}>
                       Check next indicator page
-                    </NetworkFlowButton>
+                    </Button>
                   ) : null}
                   {discovery.phase === "ready" ? (
-                    <NetworkFlowButton
+                    <Button
+                      tone="secondary"
                       onClick={() => controller.targets.load()}
                     >
                       Check first indicator page
-                    </NetworkFlowButton>
+                    </Button>
                   ) : null}
                 </NetworkFlowActionGroup>
                 <NetworkFlowField
@@ -337,20 +338,21 @@ function IndicatorLinkDialog({
               </p>
             )}
             <NetworkFlowActionGroup>
-              <NetworkFlowButton
+              <Button
+                tone="secondary"
                 data-testid={networkAnalysisTestId("indicator-link-cancel")}
                 onClick={controller.dismiss}
               >
                 Close
-              </NetworkFlowButton>
-              <NetworkFlowButton
+              </Button>
+              <Button
+                tone="primary"
                 data-testid={networkAnalysisTestId("indicator-link-submit")}
                 type="submit"
-                variant="primary"
                 disabled={!state.writable || !draft.applicable || unresolved}
               >
                 Link Indicator
-              </NetworkFlowButton>
+              </Button>
             </NetworkFlowActionGroup>
           </form>
         ) : (
@@ -430,30 +432,31 @@ function IndicatorLinkDialog({
             ) : null}
             <NetworkFlowActionGroup>
               {confirmed ? (
-                <NetworkFlowButton variant="primary" onClick={controller.done}>
+                <Button tone="primary" onClick={controller.done}>
                   Done
-                </NetworkFlowButton>
+                </Button>
               ) : (
-                <NetworkFlowButton
+                <Button
+                  tone="secondary"
                   data-testid={networkAnalysisTestId("indicator-link-cancel")}
                   onClick={controller.dismiss}
                 >
                   Close
-                </NetworkFlowButton>
+                </Button>
               )}
               {!pending && !confirmed ? (
-                <NetworkFlowButton
+                <Button
+                  tone="primary"
                   disabled={!state.writable}
-                  variant="primary"
                   onClick={controller.replay}
                 >
                   Replay exact request
-                </NetworkFlowButton>
+                </Button>
               ) : null}
               {!confirmed && draft !== null ? (
-                <NetworkFlowButton onClick={controller.showDraft}>
+                <Button tone="secondary" onClick={controller.showDraft}>
                   Edit draft
-                </NetworkFlowButton>
+                </Button>
               ) : null}
             </NetworkFlowActionGroup>
             {!confirmed && !pending ? (
@@ -464,12 +467,9 @@ function IndicatorLinkDialog({
                   Indicators or bindings may already exist on the server. It
                   does not undo linking.
                 </p>
-                <NetworkFlowButton
-                  variant="danger"
-                  onClick={controller.abandonRecovery}
-                >
+                <Button tone="danger" onClick={controller.abandonRecovery}>
                   Forget this request locally
-                </NetworkFlowButton>
+                </Button>
               </details>
             ) : null}
           </div>

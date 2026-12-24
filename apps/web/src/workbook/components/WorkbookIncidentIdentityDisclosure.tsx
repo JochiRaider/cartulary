@@ -1,11 +1,11 @@
-import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import {
   shellIncidentTitleStyle,
   shellTopBarValueStyle,
 } from "../layout/workbookShellStyles";
-import { workbookQuietCommandStyle } from "./workbookFormStyles";
 import { menuStyle } from "./workbookGridControlStyles";
 
 export function WorkbookIncidentIdentityDisclosure({
@@ -60,15 +60,14 @@ export function WorkbookIncidentIdentityDisclosure({
       }}
     >
       <h1 style={{ margin: 0, minWidth: 0, font: "inherit" }}>
-        <button
+        <Button
+          tone="quiet"
           ref={trigger}
-          type="button"
           aria-label={`Incident details: ${incidentKey}, ${title}`}
           aria-expanded={open}
           aria-controls={open ? id : undefined}
           onClick={() => setOpen(!open)}
           style={{
-            ...workbookQuietCommandStyle,
             width: "100%",
             minWidth: 0,
             justifyContent: "flex-start",
@@ -82,12 +81,8 @@ export function WorkbookIncidentIdentityDisclosure({
             {incidentKey}
           </strong>
           <span style={shellIncidentTitleStyle}>{title}</span>
-          <ChevronDown
-            aria-hidden="true"
-            size={16}
-            style={{ flex: "0 0 auto" }}
-          />
-        </button>
+          <Icon id="expand" style={{ flex: "0 0 auto" }} />
+        </Button>
       </h1>
       {open ? (
         <section

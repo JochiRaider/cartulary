@@ -495,6 +495,8 @@ export class WorkbookTimelineMutationOwner {
   readonly retryBlockedEdit = (id: string) => this.driver.retryBlockedEdit(id);
   readonly discardBlockedEdit = (id: string) =>
     this.driver.discardBlockedEdit(id);
+  readonly withdrawRejectedCellWrite = (recordId: string, fieldKey: string) =>
+    this.driver.withdrawRejectedCellWrite(recordId, fieldKey);
   setAuthority(
     authority: Parameters<TimelineBulkTagAuthoring["setAuthority"]>[0],
   ) {
@@ -515,10 +517,12 @@ export class WorkbookTimelineMutationOwner {
     for (const read of this.reads) read.abort();
     this.reads.clear();
     this.receipts.clear();
-    timelinePendingSavesRefsFor(
+    const pendingSaves = timelinePendingSavesRefsFor(
       this.runtime,
       this.runtime.pendingQueue(),
-    ).scalarCommits.clear();
+    );
+    pendingSaves.scalarCommits.clear();
+    pendingSaves.freshDraftDepartures.clear();
     this.batchSources.clear();
     this.promotions.clear();
     this.capture.clear();

@@ -39,6 +39,7 @@ import {
   holdBrowserRequest,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import {
   authorLiteralMembers,
   expectLiteralMembership,
@@ -110,9 +111,7 @@ async function dateFilterCorrection(page: Page, view: string) {
     `/?incident_id=${incident}&view_schema_id=${encodeURIComponent(view)}`,
   );
   const browsing = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(browsing).toContainText(
-    "2 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 2, continuation: "end" });
   const firstRow = page.getByTestId(gridRowTestId(view, first.record_id));
   const secondRow = page.getByTestId(gridRowTestId(view, second.record_id));
   await expect(firstRow).toBeVisible();
@@ -131,7 +130,7 @@ async function dateFilterCorrection(page: Page, view: string) {
         targetTestId: draftCellTestId("timeline.analyst_text"),
       });
       await page
-        .getByRole("textbox", { name: "Analyst draft row", exact: true })
+        .getByRole("textbox", { name: "Analyst, new row", exact: true })
         .fill("Independent raw draft");
       await heldDraft.waitForHit;
       await page
@@ -146,7 +145,20 @@ async function dateFilterCorrection(page: Page, view: string) {
     const trigger = page.getByTestId(workbookFilterPopoverTriggerTestId(view));
     await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
+    // The form opens without an error. What the draft still needs is a hint
+    // until the analyst enters a value (Design §12.8).
+    const addFilter = page.getByRole("dialog", { name: "Add filter" });
+    await expect(addFilter).toBeVisible();
+    await expect(
+      addFilter.locator('[data-filter-feedback="error"]'),
+    ).toHaveCount(0);
+    await expect(addFilter.locator('[aria-invalid="true"]')).toHaveCount(0);
+    if (view === timelineViewSchemaId)
+      await expect(
+        addFilter.locator('[data-filter-feedback="hint"]'),
+      ).toHaveText(/\S/);
     await page.getByTestId(gridFilterFieldTestId(view)).selectOption(dateField);
+    await expect(addFilter.locator('[aria-invalid="true"]')).toHaveCount(0);
     const value = page.getByRole("textbox", {
       name: "Date value",
       exact: true,
@@ -172,6 +184,10 @@ async function dateFilterCorrection(page: Page, view: string) {
     await expect(page.locator(`[id="${feedback}"]`)).toContainText(
       "YYYY-MM-DD",
     );
+    await expect(page.locator(`[id="${feedback}"]`)).toHaveAttribute(
+      "data-filter-feedback",
+      "error",
+    );
     await value.press("Enter");
     await value.press("Tab");
     await expect(
@@ -186,7 +202,7 @@ async function dateFilterCorrection(page: Page, view: string) {
     ).toBeVisible();
     if (view === timelineViewSchemaId) {
       await expect(
-        page.getByRole("textbox", { name: "Analyst draft row", exact: true }),
+        page.getByRole("textbox", { name: "Analyst, new row", exact: true }),
       ).toHaveValue("Independent raw draft");
       await expect(
         page.getByText("2 records selected.", { exact: true }),
@@ -207,9 +223,7 @@ async function dateFilterCorrection(page: Page, view: string) {
     await acceptedResponse;
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(trigger).toBeFocused();
-    await expect(browsing).toContainText(
-      "1 records loaded; end of current results.",
-    );
+    await expectBrowsingStatus(browsing, { rows: 1, continuation: "end" });
     await expect(firstRow).toBeVisible();
     await expect(secondRow).toHaveCount(0);
     const chip = page.getByTestId(
@@ -499,9 +513,7 @@ test("Timestamp drafts correct locally and fractional ranges select exact popula
   const reads = await observeQuery(page, incident, taskRequestsViewSchemaId);
   await switchOrdinarySheet(page, taskRequestsViewSchemaId);
   const browsing = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(browsing).toContainText(
-    "5 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 5, continuation: "end" });
   const trigger = page.getByTestId(
     workbookFilterPopoverTriggerTestId(taskRequestsViewSchemaId),
   );
@@ -580,7 +592,7 @@ test("Timestamp drafts correct locally and fractional ranges select exact popula
     browsing.getByRole("button", { name: "Retry", exact: true }),
   ).toBeVisible();
   await expect(chip).toContainText("2026-04-18T00:00:00.1Z");
-  await expect(browsing).toContainText("1 records loaded");
+  await expectBrowsingStatus(browsing, { rows: 1 });
   await browsing.getByRole("button", { name: "Revert", exact: true }).click();
   await page.setViewportSize({ width: 768, height: 640 });
   await expect(
@@ -654,9 +666,7 @@ test("Boolean filters preserve typed saved and accepted operands across matching
     `/?incident_id=${incident}&view_schema_id=${timelineViewSchemaId}`,
   );
   const browsing = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(browsing).toContainText(
-    "1 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 1, continuation: "end" });
   const trigger = page.getByTestId(
     workbookFilterPopoverTriggerTestId(timelineViewSchemaId),
   );
@@ -675,9 +685,7 @@ test("Boolean filters preserve typed saved and accepted operands across matching
     await expect
       .poll(() => reads.at(-1)?.response.meta.query.filters[0]?.arg)
       .toEqual(arg);
-    await expect(browsing).toContainText(
-      `${count} records loaded; end of current results.`,
-    );
+    await expectBrowsingStatus(browsing, { rows: count, continuation: "end" });
   };
   await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
@@ -786,9 +794,7 @@ test("Boolean filters preserve typed saved and accepted operands across matching
   await page.setViewportSize({ width: 1440, height: 900 });
   const tasks = await observeQuery(page, incident, taskRequestsViewSchemaId);
   await switchOrdinarySheet(page, taskRequestsViewSchemaId);
-  await expect(browsing).toContainText(
-    "1 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 1, continuation: "end" });
   await page
     .getByTestId(workbookFilterPopoverTriggerTestId(taskRequestsViewSchemaId))
     .click();
@@ -863,9 +869,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
     `/?incident_id=${incident}&view_schema_id=${timelineViewSchemaId}`,
   );
   const browsing = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(browsing).toContainText(
-    "1 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 1, continuation: "end" });
   const trigger = page.getByTestId(
     workbookFilterPopoverTriggerTestId(timelineViewSchemaId),
   );
@@ -889,9 +893,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
   await expect(value).toHaveValue("disabled");
   expect(requests.length).toBe(start);
   await apply.click();
-  await expect(browsing).toContainText(
-    "1 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 1, continuation: "end" });
   await expect
     .poll(() => requests.at(-1)?.filters)
     .toEqual([{ field_key: field, op: "eq", arg: { value: "disabled" } }]);
@@ -915,9 +917,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
   await expect
     .poll(() => requests.at(-1)?.filters?.[0]?.arg)
     .toEqual({ values: ["disabled", "empty"] });
-  await expect(browsing).toContainText(
-    "1 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 1, continuation: "end" });
   await chip().click();
   await page
     .getByRole("button", { name: "Custom literals", exact: true })
@@ -936,9 +936,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
     .toEqual(
       expect.arrayContaining(["disabled", "empty", "Disabled", "custom,token"]),
     );
-  await expect(browsing).toContainText(
-    "1 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 1, continuation: "end" });
   await chip().click();
   await expect(
     page.getByRole("button", { name: "Custom literals", exact: true }),
@@ -986,9 +984,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
     browsing.getByRole("button", { name: "Retry", exact: true }),
   ).toBeVisible();
   await browsing.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(browsing).toContainText(
-    "0 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 0, continuation: "end" });
   await expect(chip()).toHaveAccessibleName(
     "Filter 1, Activity Time Pair State, equals disable",
   );
@@ -1009,9 +1005,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
   await expect(chip()).toHaveAccessibleName(
     "Filter 1, Activity Time Pair State, equals Disabled",
   );
-  await expect(browsing).toContainText(
-    "0 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 0, continuation: "end" });
   await page.setViewportSize({ width: 768, height: 640 });
   await expect(
     page.getByRole("button", { name: "Query controls", exact: true }),
@@ -1075,9 +1069,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
   await expect
     .poll(() => partyReads.at(-1)?.request.filters?.[0]?.arg)
     .toEqual({ value: "person" });
-  await expect(browsing).toContainText(
-    "1 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(browsing, { rows: 1, continuation: "end" });
 });
 
 test("Timeline date filter drafts remain locally correctable before query admission", async ({

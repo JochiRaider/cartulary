@@ -13,6 +13,7 @@ import { runPrivateCapturedProcess } from "../../runtime/private-child-process.m
 import { hostCapacity } from "../../runtime/harness-binary.mjs";
 import { atomicLocalFile, privateDirectory, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { ReviewBrowser } from "../ui-review/browser.mjs";
+import { holdBounds } from "../ui-review/write-hold.mjs";
 import { schemaID, validate } from "../ui-review/contract.mjs";
 import { inputPath } from "../ui-review/input-files.mjs";
 import { repoRoot } from "../ui-review/policy.mjs";
@@ -231,6 +232,134 @@ test("browser actions use exact handles, epochs and isolated contexts without mo
 
 
 
+test("hover rests the pointer without focus or button events, and a write hold only delays delivery", async (t) => {
+  const sent = [], delays = { a: 150, b: 10, c: 70 };
+  const fixturePage = `<!doctype html><html lang="en"><title>Hover and hold fixture</title><style>button{background-color:rgb(0,0,255)}button:hover{background-color:rgb(255,0,0)}</style><body style="margin:40px"><input data-testid="entry" aria-label="Entry"><button data-testid="plain">Plain</button><button data-testid="off" disabled>Off</button><script>
+    window.heard = []; window.arrived = [];
+    for (const type of ["pointerdown", "mousedown", "mouseup", "click", "focusin", "focusout"]) document.addEventListener(type, () => heard.push(type), true);
+    window.write = (label, method = "POST", base = "") => fetch(base + "/write/" + label, method === "GET" ? {} : { method, body: label }).then((response) => {
+      const entry = [label, response.status, response.headers.get("x-fixture")]; arrived.push(entry);
+      return response.text().then((body) => { entry.push(body); });
+    });
+  </script></body></html>`;
+  const serve = (request, response) => {
+    const label = /^\/write\/([a-z]+)$/u.exec(request.url)?.[1];
+    if (request.url === "/api/v1/auth/login") { request.resume(); response.end("{}"); return; }
+    if (!label) { response.setHeader("content-type", "text/html"); response.end(fixturePage); return; }
+    let body = ""; request.setEncoding("utf8"); request.on("data", (chunk) => { body += chunk; });
+    request.on("end", () => setTimeout(() => {
+      sent.push(label);
+      response.writeHead(request.method === "GET" ? 200 : 201, { "content-type": "text/plain", "x-fixture": label, "access-control-allow-origin": "*", "access-control-expose-headers": "x-fixture" });
+      response.end(`${request.method}:${body}`);
+    }, delays[label] ?? 0));
+  };
+  const server = createServer(serve), elsewhere = createServer(serve);
+  let browser, admission;
+  t.after(async () => {
+    try { await closeReviewBrowserFixture({ browser, admission, server }); }
+    finally { elsewhere.closeAllConnections(); await new Promise((resolve) => elsewhere.close(resolve)); }
+  });
+  for (const listener of [server, elsewhere]) await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`, otherOrigin = `http://127.0.0.1:${elsewhere.address().port}`;
+  browser = new ReviewBrowser({ origin, mode: "dev", actors: { editor: { email: "editor@example.test", password: "fixture" } } });
+  const action = (name, parameters = {}) => ({ schema_id: schemaID("action"), expected_epoch: browser.epoch, action: name, parameters });
+  const target = (value) => ({ kind: "test_id", value });
+  admission = await acquireHostAdmission({ parent: inheritedHostLease(), claims: { browser_stack: 1 }, capacities: hostCapacity({ root: repoRoot }).capacities });
+  await browser.start();
+  const settle = async (check) => { for (let attempt = 0; attempt < 500; attempt++) { if (await check()) return; await pause(10); } assert.fail("the fixture did not settle"); };
+  const paint = (id) => browser.page.getByTestId(id).evaluate((node) => getComputedStyle(node).backgroundColor);
+  const underPointer = () => browser.page.evaluate(() => document.querySelectorAll("button:hover, input:hover").length);
+  const resting = "rgb(0, 0, 255)", hovered = "rgb(255, 0, 0)";
+
+  await browser.action(action("focus", { target: target("entry") }));
+  await browser.page.evaluate(() => { window.heard.length = 0; });
+  const beforeHover = browser.epoch;
+  const observed = await browser.action(action("hover", { target: target("plain") }));
+  assert.equal(browser.epoch, beforeHover + 1);
+  assert.equal(observed.elements[0].style.background_color, hovered);
+  assert.equal(browser.hovering, true);
+  assert.deepEqual(await browser.page.evaluate(() => ({ heard: window.heard, focused: document.activeElement.dataset.testid })), { heard: [], focused: "entry" });
+  // A key is no pointer action, so the pointer stays where hover left it.
+  await browser.action(action("press", { target: null, key: "ArrowRight" }));
+  assert.equal(await paint("plain"), hovered); assert.equal(browser.hovering, true);
+  // A click, a resize and a navigation each leave the pointer parked at the viewport origin.
+  for (const [name, parameters] of [["click", { target: target("entry") }], ["resize", { width: 1024, height: 720 }], ["navigate", { path: "/" }]]) {
+    await browser.action(action("hover", { target: target("plain") })); assert.equal(await paint("plain"), hovered);
+    await browser.action(action(name, parameters));
+    assert.equal(browser.hovering, false, name); assert.equal(await paint("plain"), resting, name); assert.equal(await underPointer(), 0, name);
+  }
+  await browser.action(action("hover", { target: target("plain") }));
+  let generation = browser.generation;
+  await browser.page.evaluate(() => { location.assign("/again"); });
+  await settle(() => browser.generation > generation); await browser.page.waitForLoadState("domcontentloaded"); await browser.parking;
+  assert.equal(browser.hovering, false); assert.equal(await underPointer(), 0);
+  // The pointer can rest on a disabled control, which no other action accepts.
+  await browser.action(action("hover", { target: target("off") })); assert.equal(await paint("off"), hovered);
+  await assert.rejects(browser.action(action("click", { target: target("off") })), /target_unavailable/u);
+
+  assert.deepEqual(holdBounds, { responses: 64, duration: 120000 });
+  const heads = () => browser.page.evaluate(() => window.arrived.map(([label]) => label));
+  const complete = (count) => settle(async () => await browser.page.evaluate(() => window.arrived.filter((entry) => entry.length === 4).length) === count);
+  const records = async () => (await browser.action(action("snapshot"))).network.records.filter((record) => record.url.includes("/write/")).map((record) => `${record.method} ${new URL(record.url).pathname.slice(7)} ${record.status}`);
+  const beforeHold = browser.epoch;
+  await browser.action(action("hold_writes", { held: true }));
+  assert.equal(browser.epoch, beforeHold + 1); assert.equal(browser.hold.held, true);
+  const session = browser.hold.session;
+  await browser.action(action("hold_writes", { held: true })); assert.equal(browser.hold.session, session);
+  await browser.page.evaluate((base) => { void window.write("a"); void window.write("b"); void window.write("c", "PUT"); void window.write("g", "GET"); void window.write("o", "POST", base); }, otherOrigin);
+  await settle(() => sent.length === 5 && browser.hold.withheld === 3);
+  await pause(100);
+  // A read and a write to another origin arrive; no same-origin write reaches the page.
+  assert.deepEqual((await heads()).sort(), ["g", "o"]);
+  assert.deepEqual((await records()).sort(), ["GET g 200", "POST o 201"]);
+  assert.deepEqual(sent.filter((label) => !["g", "o"].includes(label)), ["b", "c", "a"]);
+  await browser.action(action("hold_writes", { held: false }));
+  assert.equal(browser.hold.held, false); assert.equal(browser.hold.withheld, 0);
+  await complete(5);
+  // Each withheld response arrives unchanged, in the order the server sent it.
+  assert.deepEqual((await browser.page.evaluate(() => window.arrived)).filter(([label]) => !["g", "o"].includes(label)), [["b", 201, "b", "POST:b"], ["c", 201, "c", "PUT:c"], ["a", 201, "a", "POST:a"]]);
+  assert.deepEqual((await records()).filter((record) => !/ [go] /u.test(record)), ["POST b 201", "PUT c 201", "POST a 201"]);
+
+  // One response past the bound ends the hold, and that response keeps its place.
+  browser.hold.bounds = { responses: 2, duration: 60000 };
+  await browser.page.evaluate(() => { window.arrived.length = 0; });
+  await browser.action(action("hold_writes", { held: true }));
+  await browser.page.evaluate(() => { void window.write("a"); void window.write("b"); void window.write("c"); });
+  await complete(3);
+  assert.deepEqual(await heads(), ["b", "c", "a"]); assert.equal(browser.hold.held, false);
+  // A hold left alone ends at its time bound.
+  browser.hold.bounds = { responses: 64, duration: 1500 };
+  await browser.page.evaluate(() => { window.arrived.length = 0; });
+  const heldAt = performance.now();
+  await browser.action(action("hold_writes", { held: true }));
+  await browser.page.evaluate(() => { void window.write("b"); });
+  await settle(() => browser.hold.withheld === 1); assert.deepEqual(await heads(), []);
+  await complete(1);
+  assert.ok(performance.now() - heldAt >= 1500); assert.equal(browser.hold.held, false);
+  browser.hold.bounds = holdBounds;
+
+  // A navigation, by the adapter or by the page, ends the hold; the adapter's own delivers first.
+  const delivered = []; browser.page.on("response", (response) => { if (response.url().includes("/write/")) delivered.push(response.status()); });
+  await browser.action(action("hold_writes", { held: true }));
+  await browser.page.evaluate(() => { void window.write("b"); });
+  await settle(() => browser.hold.withheld === 1);
+  await browser.action(action("navigate", { path: "/" }));
+  assert.equal(browser.hold.held, false); assert.deepEqual(delivered, [201]);
+  await browser.action(action("hold_writes", { held: true }));
+  generation = browser.generation;
+  await browser.page.evaluate(() => { location.assign("/again"); });
+  await settle(() => browser.generation > generation && !browser.hold.held); await browser.page.waitForLoadState("domcontentloaded");
+  // Signing in as another actor ends it too, and later writes arrive at once.
+  await browser.action(action("hover", { target: target("plain") })); await browser.action(action("hold_writes", { held: true }));
+  await browser.authenticate("editor");
+  assert.equal(browser.hold.held, false); assert.equal(browser.hovering, false);
+  await browser.page.evaluate(() => { void window.write("b"); });
+  await complete(1);
+  // Replacing the context ends the hold itself, before any page loads.
+  await browser.action(action("hold_writes", { held: true }));
+  await browser.newContext();
+  assert.equal(browser.hold.held, false);
+});
 test("browser timeout requires a fresh snapshot, redirects stay at the borrowed origin, and browser loss is reported", async (t) => {
   const server = createServer((request, response) => {
     if (request.url === "/redirect") { response.writeHead(302, { location: "https://example.invalid/private" }); response.end(); return; }

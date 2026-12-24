@@ -685,6 +685,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.timeline.browser.batch_cell_state",
+      "owner_id": "module.timeline",
+      "family_id": "module.timeline.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.timeline.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/timeline-grid-entry.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_timeline_batch_cell_state"
+        ],
+        "titles": [
+          "Timeline paste, fill, Clear contents and tag assignment mark each target cell until the server answers"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.timeline.browser.batch_history_review_clear",
       "owner_id": "module.timeline",
       "family_id": "module.timeline.browser",
@@ -2040,6 +2077,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.timeline.browser.inspector_close_keeps_viewport",
+      "owner_id": "module.timeline",
+      "family_id": "module.timeline.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.timeline.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/timeline-grid-entry.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_timeline_inspector_close_keeps_viewport"
+        ],
+        "titles": [
+          "Closing the Inspector returns focus to its cell without moving the grid"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.timeline.browser.pending_capture_composition",
       "owner_id": "module.timeline",
       "family_id": "module.timeline.browser",
@@ -2281,7 +2355,7 @@
           "scenario_timeline_range_departure"
         ],
         "titles": [
-          "Timeline range departures retain pending drafts and supersede obsolete destinations"
+          "Timeline range departures select on admission and leave the departed write pending"
         ]
       },
       "evidence_class": "browser",
@@ -2355,7 +2429,7 @@
           "scenario_timeline_range_entry_lifecycle"
         ],
         "titles": [
-          "Timeline pending range entry retains conflicts and cancels deleted destinations and lost authority"
+          "Timeline range entry keeps a late conflict on its cell through deleted rows and lost authority"
         ]
       },
       "evidence_class": "browser",
@@ -2429,7 +2503,7 @@
           "scenario_timeline_range_entry_settlement"
         ],
         "titles": [
-          "Timeline retained range editing gates rejection latest keys and newer focus with one write"
+          "Timeline retained range editing departs on admission and keeps late outcomes off newer focus with one write"
         ]
       },
       "evidence_class": "browser",
@@ -3018,6 +3092,80 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.timeline.browser.shrinking_grid_keeps_focused_cell",
+      "owner_id": "module.timeline",
+      "family_id": "module.timeline.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.timeline.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/timeline-grid-entry.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_timeline_shrinking_grid_keeps_focused_cell"
+        ],
+        "titles": [
+          "A shrinking grid keeps its focused cell in view"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.timeline.browser.source_line_breaks",
+      "owner_id": "module.timeline",
+      "family_id": "module.timeline.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.timeline.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/timeline-grid-entry.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_timeline_source_line_breaks"
+        ],
+        "titles": [
+          "Timeline text cells keep their line breaks through a grid edit"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.timeline.browser.spreadsheet_batch_bulk_conflicts",
       "owner_id": "module.timeline",
       "family_id": "module.timeline.browser",
@@ -3333,7 +3481,7 @@
           "scenario_timeline_spreadsheet_pointer"
         ],
         "titles": [
-          "Timeline pointer transitions preserve one edit and wait for acceptance"
+          "Timeline pointer transitions preserve one edit and open the destination on admission"
         ]
       },
       "evidence_class": "browser",
@@ -4879,12 +5027,14 @@
       "selector": {
         "file": "apps/web/src/workbook/timeline/editing/useTimelineEditorDraftRegistry.test.tsx",
         "titles": [
+          "Timeline editor draft registry admits one collection write per surface revision and refuses a rejected draft until it changes",
           "Timeline editor draft registry exposes retained grid collection work for unavailable targets without empty cancellations or Inspector drafts",
           "Timeline editor draft registry invalidates drafts when the runtime lifetime changes",
           "Timeline editor draft registry joins scalar paste and departure by authoring revision while fencing identical newer edits",
           "Timeline editor draft registry keeps grid and inspector drafts distinct and clears only submitted values",
           "Timeline editor draft registry materializes inspector submissions without unrelated grid authoring",
           "Timeline editor draft registry materializes invalid scalar text across authoritative row replacement",
+          "Timeline editor draft registry never resends a rejected value and withdraws it on correction or cancel",
           "Timeline editor draft registry owns semantic editor registration, unregistration, and row removal",
           "Timeline editor draft registry prefers an explicit commit value over a stale registered draft",
           "Timeline editor draft registry preserves equal-valued collection revisions through recordless promotion",
@@ -4892,8 +5042,7 @@
           "Timeline editor draft registry retains authoring baselines across remount and requires review only for relevant changes",
           "Timeline editor draft registry retains collection text across refresh and clears only the submitted version",
           "Timeline editor draft registry retains refused local values across surface detachment without retaining input references",
-          "Timeline editor draft registry retires only captured revisions in the originating editor context",
-          "Timeline editor draft registry settles repeated collection callers once per surface revision and admits later identical tokens"
+          "Timeline editor draft registry retires only captured revisions in the originating editor context"
         ],
         "project_id": "browser-unit"
       },
@@ -7414,6 +7563,45 @@
       "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.timeline.visual.cell_write_states",
+      "owner_id": "module.timeline",
+      "family_id": "module.timeline.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.timeline.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/grid-interaction.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_timeline_visual_cell_write_states"
+        ],
+        "titles": [
+          "Capture a rejected committed cell and a pending cell queued behind it."
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
     },
     {
       "row_id": "module.timeline.visual.the_visual_harness_captures_a_deterministic_grou_ac01b2d810",

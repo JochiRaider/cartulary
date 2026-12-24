@@ -50,11 +50,11 @@ that startup or another caller left it at zero.
 ## Observe, target, act
 
 Read the selected action variant in the
-[action schema](../../../../tools/schemas/cartulary.ui_review_action.v4.schema.json).
+[action schema](../../../../tools/schemas/cartulary.ui_review_action.v5.schema.json).
 A snapshot request for a session whose current epoch is zero is:
 
 ```json
-{"schema_id":"cartulary.ui_review_action.v4","expected_epoch":0,"action":"snapshot","parameters":{}}
+{"schema_id":"cartulary.ui_review_action.v5","expected_epoch":0,"action":"snapshot","parameters":{}}
 ```
 
 Replace `expected_epoch` with the actual current value, then submit:
@@ -65,7 +65,7 @@ CARTULARY_OUTPUT_MODE=machine make ui-browser UI_SESSION="$review_session" UI_RE
 
 Read the observations through returned `private_refs`. Prefer an observed exact
 test ID or role/name pair; use session element references when necessary. Consult
-the [target definition](../../../../tools/schemas/cartulary.ui_review_bundle.v4.schema.json#/$defs/target)
+the [target definition](../../../../tools/schemas/cartulary.ui_review_bundle.v5.schema.json#/$defs/target)
 for its closed variants. Zero or multiple matches require refining the target;
 there is no first-match, force-click, or arbitrary JavaScript escape hatch.
 Ordinary snapshots replace references, and admitted mutations invalidate them
@@ -75,7 +75,7 @@ guesses. Recovery after uncertain effects requires a fresh snapshot.
 For private CLI diagnostic text of the same page, use the current epoch with:
 
 ```json
-{"schema_id":"cartulary.ui_review_action.v4","expected_epoch":0,"action":"diagnostic_snapshot","parameters":{}}
+{"schema_id":"cartulary.ui_review_action.v5","expected_epoch":0,"action":"diagnostic_snapshot","parameters":{}}
 ```
 
 Submit through the same `make ui-browser` command. The returned observations
@@ -98,6 +98,25 @@ percent and `text_spacing` takes `wcag` (line height 1.5, paragraph spacing 2,
 letter spacing 0.12 and word spacing 0.16 font-size multiples) or `default`. Both
 last until the next full navigation, and each capture records its CSS zoom and
 text spacing in the bundle's observation context.
+
+For a pointer state, `hover` moves the pointer onto a target and presses nothing;
+focus does not change, and the target may be a disabled control. A click, a
+resize and a navigation leave the pointer parked at the viewport origin, so a
+capture shows hover paint only after `hover`. Each capture records `pointer` as
+`hovering` or `parked`.
+
+For a state that lasts only while a write is in flight, send `hold_writes` with
+`held: true`, act, capture, then send it with `held: false`. While held, the page
+does not receive the response of any same-origin request other than a `GET`,
+`HEAD` or `OPTIONS`; the server has already applied the write. Release delivers
+the withheld responses unchanged, in the order they arrived. A hold takes no URL
+or pattern. It ends by itself at `authenticate`, at a navigation (a change of
+route inside the application counts), after 120 seconds and at the 65th withheld
+response, and delivers what it holds. Each
+capture records `writes_held`; read a capture as an in-flight state only when it
+is true. The application reads rows with `POST` queries, and those wait too, so
+show the rows you need before holding. A snapshot lists the first 64 elements;
+after a key press, the action's own observations name the focused element.
 
 ## Capture and assess
 

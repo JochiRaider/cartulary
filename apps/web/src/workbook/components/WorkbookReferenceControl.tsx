@@ -14,9 +14,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import { DecisionSupersessionContext } from "../features/coordination/DecisionSupersessionContext";
 import { NoteCreateContext } from "../features/notes/NoteCreateContext";
-import { WorkbookInspectorActionButton as Button } from "../inspector/presentation/WorkbookInspectorActions";
 import { genericInspectorRowLabel } from "../models/genericWorkbookModel";
 import type { WorkbookOperationFailure } from "../mutations/workbookOperationOutcome";
 import {

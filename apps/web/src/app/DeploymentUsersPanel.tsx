@@ -4,8 +4,14 @@ import {
   publicErrorCodeTestId,
   publicErrorSummaryTestIds,
 } from "@cartulary/ui-contracts";
-import { X } from "lucide-react";
 import { publicErrorView } from "../services/browserApi";
+import {
+  Button,
+  type ControlLayoutStyle,
+  IconButton,
+  MenuItem,
+} from "../shared/controls/controls";
+import { Icon } from "../shared/controls/icons";
 import { DeploymentUserActionDialog } from "./DeploymentUserActionDialog";
 import { DeploymentUserLeaveDialog } from "./DeploymentUserLeaveDialog";
 import type { DeploymentUsersController } from "./deploymentUsersModel";
@@ -21,7 +27,6 @@ type DeploymentUsersPanelProps = {
 import type { CSSProperties, RefObject } from "react";
 import {
   buttonRowStyle,
-  buttonStyle,
   cardHeaderStyle,
   cardStyle,
   detailGridStyle,
@@ -31,7 +36,6 @@ import {
   labelBlockStyle,
   labelStyle,
   monoTextStyle,
-  secondaryButtonStyle,
   sectionTitleStyle,
   statusTextStyle,
   subsectionTitleStyle,
@@ -107,15 +111,14 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
           these controls.
         </p>
         {feedback}
-        <button
-          type="button"
-          style={secondaryButtonStyle}
+        <Button
+          tone="secondary"
           onClick={() => {
             void controller.refreshUsers();
           }}
         >
           Check administration access
-        </button>
+        </Button>
       </section>
     );
   }
@@ -138,19 +141,18 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
           <p style={sectionEyebrowStyle}>Deployment users</p>
           <h2 style={sectionTitleStyle}>User administration</h2>
         </div>
-        <button
+        <Button
+          tone="primary"
           data-testid={
             createOpen ? undefined : deploymentAdminTestId("create-user")
           }
           disabled={targetOperationPending}
-          style={buttonStyle}
-          type="button"
           onClick={() => {
             void commands.createDialog(true);
           }}
         >
           Create user
-        </button>
+        </Button>
       </div>
 
       <div style={adminWorkspaceStyle}>
@@ -160,15 +162,14 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
               <p style={sectionEyebrowStyle}>Directory</p>
               <h3 style={subsectionTitleStyle}>Loaded users</h3>
             </div>
-            <button
-              style={secondaryButtonStyle}
-              type="button"
+            <Button
+              tone="secondary"
               onClick={() => {
                 void commands.refreshUsers();
               }}
             >
               Refresh users
-            </button>
+            </Button>
           </div>
           {queryStatus === "loading" || queryStatus === "pending" ? (
             <p>Updating users. The last accepted results remain visible.</p>
@@ -257,14 +258,11 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
             {users.map((user) => {
               const isSelected = selected?.user_id === user.user_id;
               return (
-                <button
+                <MenuItem
                   key={user.user_id}
                   aria-pressed={isSelected}
                   data-testid={deploymentUserRowTestId(user.user_id)}
-                  style={
-                    isSelected ? selectedUserRowButtonStyle : userRowButtonStyle
-                  }
-                  type="button"
+                  style={userRowLayoutStyle}
                   onClick={() => {
                     void commands.select(user.user_id);
                   }}
@@ -278,24 +276,23 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                       ? "deployment admin"
                       : "standard user"}
                   </span>
-                </button>
+                </MenuItem>
               );
             })}
             {users.length === 0 ? (
               <p style={bodyStyle}>No deployment users loaded.</p>
             ) : null}
           </div>
-          <button
+          <Button
+            tone="secondary"
             data-testid={deploymentAdminTestId("load-more-users")}
             disabled={!canPage}
-            style={secondaryButtonStyle}
-            type="button"
             onClick={() => {
               void commands.loadMore();
             }}
           >
             Load more users
-          </button>
+          </Button>
         </section>
 
         <div style={userInspectorPaneStyle}>
@@ -324,15 +321,14 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                       {selected.display_name}
                     </h3>
                   </div>
-                  <button
-                    style={secondaryButtonStyle}
-                    type="button"
+                  <Button
+                    tone="secondary"
                     onClick={() => {
                       void commands.select("");
                     }}
                   >
                     Clear
-                  </button>
+                  </Button>
                 </div>
                 <div style={detailGridStyle}>
                   <div>
@@ -492,41 +488,35 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   </p>
                 ) : null}
                 <div style={buttonRowStyle}>
-                  <button
+                  <Button
+                    tone="primary"
                     data-testid={deploymentAdminTestId("patch-user")}
                     disabled={!canSave}
-                    style={buttonStyle}
                     type="submit"
                   >
                     Save user
-                  </button>
+                  </Button>
                   {dirty ? (
-                    <button
-                      type="button"
-                      style={secondaryButtonStyle}
-                      onClick={controller.discard}
-                    >
+                    <Button tone="secondary" onClick={controller.discard}>
                       Discard user edits
-                    </button>
+                    </Button>
                   ) : null}
-                  <button
-                    type="button"
-                    style={secondaryButtonStyle}
+                  <Button
+                    tone="secondary"
                     onClick={() => {
                       void controller.refreshTarget();
                     }}
                   >
                     Refresh current user
-                  </button>
+                  </Button>
                   {reviewRequired ? (
-                    <button
-                      type="button"
-                      style={secondaryButtonStyle}
+                    <Button
+                      tone="secondary"
                       disabled={targetOperationPending || transportPending}
                       onClick={controller.review}
                     >
                       Review remaining edits
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               </form>
@@ -538,51 +528,48 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   active sessions for the selected user.
                 </p>
                 <div style={buttonRowStyle}>
-                  <button
+                  <Button
+                    tone="danger"
                     data-testid={
                       credentialDialog === "password"
                         ? undefined
                         : deploymentAdminTestId("password-reset")
                     }
                     disabled={!canSubmitTargetAction}
-                    style={destructiveButtonStyle}
-                    type="button"
                     onClick={() => {
                       commands.credentialDialog("password");
                     }}
                   >
                     Reset password
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    tone="danger"
                     data-testid={
                       credentialDialog === "totp"
                         ? undefined
                         : deploymentAdminTestId("totp-reset")
                     }
                     disabled={!canSubmitTargetAction}
-                    style={destructiveButtonStyle}
-                    type="button"
                     onClick={() => {
                       commands.credentialDialog("totp");
                     }}
                   >
                     Reset TOTP
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    tone="danger"
                     data-testid={
                       credentialDialog === "revoke"
                         ? undefined
                         : deploymentAdminTestId("revoke-all")
                     }
                     disabled={!canSubmitTargetAction}
-                    style={destructiveButtonStyle}
-                    type="button"
                     onClick={() => {
                       commands.credentialDialog("revoke");
                     }}
                   >
                     Revoke all sessions
-                  </button>
+                  </Button>
                 </div>
               </section>
 
@@ -625,8 +612,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                         key={binding.auth_binding_id}
                         style={
                           bindingDraft.target === binding.auth_binding_id
-                            ? selectedUserRowButtonStyle
-                            : userRowButtonStyle
+                            ? selectedBindingChoiceStyle
+                            : bindingChoiceStyle
                         }
                       >
                         <span style={checkboxLabelStyle}>
@@ -762,40 +749,37 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     </label>
                   </div>
                   <div style={buttonRowStyle}>
-                    <button
+                    <Button
+                      tone="primary"
                       disabled={!canSubmitTargetAction}
-                      style={buttonStyle}
-                      type="button"
                       onClick={() => {
                         void commands.safeAction("bindingCreate");
                       }}
                     >
                       Create binding
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      tone="primary"
                       disabled={
                         !canSubmitTargetAction || bindingDraft.target === ""
                       }
-                      style={buttonStyle}
-                      type="button"
                       onClick={() => {
                         void commands.safeAction("bindingRotate");
                       }}
                     >
                       Rotate subject
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      tone="secondary"
                       disabled={
                         !canSubmitTargetAction || bindingDraft.target === ""
                       }
-                      style={secondaryButtonStyle}
-                      type="button"
                       onClick={() => {
                         void commands.safeAction("bindingRetire");
                       }}
                     >
                       Retire binding
-                    </button>
+                    </Button>
                   </div>
                 </section>
               ) : null}
@@ -827,19 +811,17 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
       {operation.kind === "uncertain" ? (
         <div style={buttonRowStyle}>
           {operation.recovery.kind === "exact_replay" ? (
-            <button
-              type="button"
-              style={buttonStyle}
+            <Button
+              tone="primary"
               disabled={transportPending}
               onClick={controller.replay}
             >
               Replay exact action
-            </button>
+            </Button>
           ) : (
             <>
-              <button
-                type="button"
-                style={secondaryButtonStyle}
+              <Button
+                tone="secondary"
                 onClick={() => {
                   if (operation.intent.target)
                     void controller.select(operation.intent.target);
@@ -847,44 +829,43 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 }}
               >
                 Inspect previous action target
-              </button>
-              <button
-                type="button"
-                style={secondaryButtonStyle}
+              </Button>
+              <Button
+                tone="secondary"
                 disabled={
                   operation.recovery.observation !== "ready" || transportPending
                 }
                 onClick={controller.review}
               >
                 Review a new action
-              </button>
+              </Button>
             </>
           )}
         </div>
       ) : null}
       {operation.kind === "confirmed" && operation.propagation === "failed" ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
+        <Button
+          tone="secondary"
           onClick={() => {
             void controller.retryRefresh();
           }}
         >
           Retry session refresh
-        </button>
+        </Button>
       ) : null}
       {enterpriseClaimed && providersStatus === "failed" ? (
         <p>
           Provider suggestions could not be loaded. Configured provider keys can
           still be entered.{" "}
-          <button
-            type="button"
+          <Button
+            tone="secondary"
+            size="compact"
             onClick={() => {
               void controller.discoverProviders();
             }}
           >
             Retry provider suggestions
-          </button>
+          </Button>
         </p>
       ) : null}
       {createOpen ? (
@@ -906,14 +887,9 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   <p style={sectionEyebrowStyle}>Deployment users</p>
                   <h3 style={subsectionTitleStyle}>Create local user</h3>
                 </div>
-                <button
-                  aria-label="Close create user"
-                  style={iconButtonStyle}
-                  type="button"
-                  onClick={dismiss}
-                >
-                  <X aria-hidden="true" size={16} />
-                </button>
+                <IconButton label="Close create user" onClick={dismiss}>
+                  <Icon id="close" />
+                </IconButton>
               </header>
               <div style={formGridStyle}>
                 <div>
@@ -1041,21 +1017,17 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 </label>
               </div>
               <div style={dialogButtonRowStyle}>
-                <button
-                  style={secondaryButtonStyle}
-                  type="button"
-                  onClick={dismiss}
-                >
+                <Button tone="secondary" onClick={dismiss}>
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
+                  tone="primary"
                   data-testid={deploymentAdminTestId("create-user")}
                   disabled={targetOperationPending}
-                  style={buttonStyle}
                   type="submit"
                 >
                   Create user
-                </button>
+                </Button>
               </div>
               {feedback}
             </>
@@ -1089,14 +1061,9 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                         : "Revoke all sessions"}
                   </h3>
                 </div>
-                <button
-                  aria-label="Close credential action"
-                  style={iconButtonStyle}
-                  type="button"
-                  onClick={dismiss}
-                >
-                  <X aria-hidden="true" size={16} />
-                </button>
+                <IconButton label="Close credential action" onClick={dismiss}>
+                  <Icon id="close" />
+                </IconButton>
               </header>
               <p style={bodyStyle}>
                 {credentialDialog === "password"
@@ -1148,14 +1115,11 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 </label>
               </div>
               <div style={dialogButtonRowStyle}>
-                <button
-                  style={secondaryButtonStyle}
-                  type="button"
-                  onClick={dismiss}
-                >
+                <Button tone="secondary" onClick={dismiss}>
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
+                  tone="danger"
                   data-testid={
                     credentialDialog === "password"
                       ? deploymentAdminTestId("password-reset")
@@ -1164,11 +1128,10 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                         : deploymentAdminTestId("revoke-all")
                   }
                   disabled={!canSubmitTargetAction}
-                  style={destructiveButtonStyle}
                   type="submit"
                 >
                   Confirm
-                </button>
+                </Button>
               </div>
               {feedback}
             </>
@@ -1219,13 +1182,6 @@ const compactPanelHeaderStyle: CSSProperties = {
   marginBottom: "1rem",
 };
 
-const destructiveButtonStyle: CSSProperties = {
-  ...buttonStyle,
-  background: "var(--ct-colors-semantic-conflict)",
-  color: "var(--ct-colors-surface-1)",
-  border: "none",
-};
-
 const dialogButtonRowStyle: CSSProperties = {
   display: "flex",
   justifyContent: "flex-end",
@@ -1269,20 +1225,15 @@ const emptyInspectorStyle: CSSProperties = {
   alignContent: "center",
 };
 
-const iconButtonStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "2rem",
-  height: "2rem",
-  borderRadius: "var(--ct-rounded-sm)",
-  border: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-2)",
-  color: "var(--ct-colors-ink)",
-  cursor: "pointer",
+// Layout only: a user entry stacks its name, address and details.
+const userRowLayoutStyle: ControlLayoutStyle = {
+  display: "grid",
+  gap: "var(--ct-spacing-xs)",
+  minWidth: 0,
 };
 
-const userRowButtonStyle: CSSProperties = {
+// A binding choice is a label around a radio, so it paints its own box.
+const bindingChoiceStyle: CSSProperties = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
   width: "100%",
@@ -1296,8 +1247,8 @@ const userRowButtonStyle: CSSProperties = {
   cursor: "pointer",
 };
 
-const selectedUserRowButtonStyle: CSSProperties = {
-  ...userRowButtonStyle,
+const selectedBindingChoiceStyle: CSSProperties = {
+  ...bindingChoiceStyle,
   border: "var(--ct-border-strong)",
   background: "var(--ct-colors-surface-3)",
   boxShadow: "inset 3px 0 0 var(--ct-colors-accent)",
@@ -1321,9 +1272,11 @@ const userListStyle: CSSProperties = {
   margin: "var(--ct-spacing-md) 0",
 };
 
+// The lines under a name keep their weight when the entry is the chosen one.
 const userRowMetaStyle: CSSProperties = {
   color: "var(--ct-colors-ink-subtle)",
   fontSize: "0.82rem",
+  fontWeight: 400,
 };
 
 const userRowPrimaryStyle: CSSProperties = {
@@ -1333,5 +1286,6 @@ const userRowPrimaryStyle: CSSProperties = {
 
 const userRowSecondaryStyle: CSSProperties = {
   color: "var(--ct-colors-ink-muted)",
+  fontWeight: 400,
   overflowWrap: "anywhere",
 };

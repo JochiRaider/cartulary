@@ -310,7 +310,7 @@ test(exactScenarioTitle, async ({ page }) => {
     page.getByTestId(
       relationshipItemsTestId(manualRow.record_id, hostRefsFieldKey),
     ),
-  ).toContainText("No items");
+  ).toContainText("No active host mentions.");
   await expect(
     page.getByTestId(mentionItemTestId(String(manualMention.item_ref))),
   ).toHaveAccessibleName(`Dismissed mention: ${manualRawText}`);

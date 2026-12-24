@@ -20,19 +20,13 @@ const model = (): GridPresentationSnapshot => ({
   rowIdentities: [anchor.rowIdentity],
   revision: 1,
 });
-function fixture() {
-  let settle: (value: boolean) => void = () => {};
+function fixture(admitted = true) {
   const session: ActiveEditorSession = {
     target: anchor,
     detach: vi.fn(),
     cancel: vi.fn(),
     focus: vi.fn(),
-    requestCommit: vi.fn(
-      () =>
-        new Promise<boolean>((resolve) => {
-          settle = resolve;
-        }),
-    ),
+    requestCommit: vi.fn(() => admitted),
   };
   const state = {
     available: true,
@@ -47,58 +41,69 @@ function fixture() {
     session,
     focus,
     owner: createSemanticCellNavigation(driver),
-    settle: (value: boolean) => settle(value),
   };
 }
 
 describe("semantic cell navigation", () => {
-  it("waits for the existing editor gate and passes the abort signal to virtualized focus", async () => {
-    const { owner, session, focus, settle } = fixture();
+  it("commits the open editor at once and passes the abort signal to virtualized focus", async () => {
+    const { owner, session, focus } = fixture();
     const beforeFocus = vi.fn();
     const result = owner.navigate(anchor, { beforeFocus });
-    expect(focus).not.toHaveBeenCalled();
-    expect(session.focus).toHaveBeenCalledOnce();
-    settle(true);
-    expect(await result).toBe("focused");
+    // Nothing is awaited between the commit and the destination: departure
+    // is gated on local admission alone.
     expect(session.requestCommit).toHaveBeenCalledOnce();
     expect(beforeFocus).toHaveBeenCalledOnce();
     expect(focus).toHaveBeenCalledWith(
       { kind: "cell", anchor },
       { signal: expect.any(AbortSignal) },
     );
+    expect(await result).toBe("focused");
+    expect(session.focus).not.toHaveBeenCalled();
   });
-  it("retains the original editor on rejection and never reveals the destination", async () => {
-    const { owner, session, focus, settle } = fixture();
-    const result = owner.navigate(anchor);
-    settle(false);
-    expect(await result).toBe("rejected");
+  it("retains the original editor on refusal and never reveals the destination", async () => {
+    const { owner, session, focus } = fixture(false);
+    const beforeFocus = vi.fn();
+    expect(await owner.navigate(anchor, { beforeFocus })).toBe("rejected");
     expect(focus).not.toHaveBeenCalled();
-    expect(session.focus).toHaveBeenCalledTimes(2);
+    expect(beforeFocus).not.toHaveBeenCalled();
+    expect(session.focus).toHaveBeenCalledOnce();
     expect(session.cancel).not.toHaveBeenCalled();
   });
-  it("cancels intentions without cancelling the editor write settlement", async () => {
-    const { owner, session, focus, settle } = fixture();
+  it("cancels an older intention without cancelling its admitted edit", async () => {
+    const { owner, session, focus, state } = fixture();
     const abort = new AbortController();
-    const result = owner.navigate(anchor, { signal: abort.signal });
     abort.abort();
-    expect(await result).toBe("cancelled");
-    settle(true);
-    await Promise.resolve();
-    expect(focus).not.toHaveBeenCalled();
+    expect(await owner.navigate(anchor, { signal: abort.signal })).toBe(
+      "cancelled",
+    );
+    expect(session.requestCommit).not.toHaveBeenCalled();
+    const first = owner.navigate(anchor);
+    state.editor = null;
+    const second = owner.navigate(anchor);
+    const signals = focus.mock.calls.map(
+      (call) =>
+        (call as unknown as [unknown, { signal: AbortSignal }])[1].signal,
+    );
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+    await Promise.all([first, second]);
+    expect(session.requestCommit).toHaveBeenCalledOnce();
     expect(session.cancel).not.toHaveBeenCalled();
     expect(session.detach).not.toHaveBeenCalled();
   });
-  it("rejects membership authority and source-text changes after delayed acceptance", async () => {
+  it("does not open the destination when the commit changes membership authority or source text", async () => {
     for (const change of ["membership", "authority", "source"] as const) {
-      const { owner, state, focus, settle } = fixture();
+      const { owner, state, session, focus } = fixture();
       let valid = true;
-      const result = owner.navigate(anchor, { isCurrent: () => valid });
-      if (change === "membership")
-        state.presentation = { ...model(), fieldKeys: [] };
-      if (change === "authority") state.authority = "read_only";
-      if (change === "source") valid = false;
-      settle(true);
-      expect(await result).toBe("unavailable");
+      vi.mocked(session.requestCommit).mockImplementation(() => {
+        if (change === "membership")
+          state.presentation = { ...model(), fieldKeys: [] };
+        if (change === "authority") state.authority = "read_only";
+        if (change === "source") valid = false;
+        return true;
+      });
+      expect(await owner.navigate(anchor, { isCurrent: () => valid })).toBe(
+        "unavailable",
+      );
       expect(focus).not.toHaveBeenCalled();
     }
   });
@@ -146,16 +151,16 @@ it("retains a captured range across compatible appends and cancels changed membe
       rowIdentity: { kind: "core_record" as const, recordId: "second" },
     };
     const range: GridCellRange = { start: anchor, end: second };
-    let accept: (accepted: boolean) => void = () => {};
+    let commitEffects: () => void = () => {};
     const session: ActiveEditorSession = {
       target: anchor,
       focus: vi.fn(),
       cancel: vi.fn(),
       detach: vi.fn(),
-      requestCommit: () =>
-        new Promise((resolve) => {
-          accept = resolve;
-        }),
+      requestCommit: () => {
+        commitEffects();
+        return true;
+      },
     };
     const state = {
       available: true,
@@ -176,26 +181,28 @@ it("retains a captured range across compatible appends and cancels changed membe
       changeRange,
       cancelInteraction: vi.fn(),
     });
+    // The admitted commit's own local effects arrive before the destination.
+    commitEffects = () => {
+      if (change === "append")
+        state.presentation = {
+          ...state.presentation,
+          rowIdentities: [
+            ...state.presentation.rowIdentities,
+            { kind: "core_record", recordId: "outside" },
+          ],
+        };
+      if (change === "reorder")
+        state.presentation = {
+          ...state.presentation,
+          rowIdentities: [second.rowIdentity, anchor.rowIdentity],
+        };
+      if (change === "range") state.range = { start: anchor, end: anchor };
+      if (change === "scope") state.scope = "replacement";
+      if (change === "authority") state.authority = "read_only";
+      if (change === "unavailable") state.available = false;
+      owner.reconcile();
+    };
     const result = owner.depart({ kind: "cell", anchor: second }, { range });
-    if (change === "append")
-      state.presentation = {
-        ...state.presentation,
-        rowIdentities: [
-          ...state.presentation.rowIdentities,
-          { kind: "core_record", recordId: "outside" },
-        ],
-      };
-    if (change === "reorder")
-      state.presentation = {
-        ...state.presentation,
-        rowIdentities: [second.rowIdentity, anchor.rowIdentity],
-      };
-    if (change === "range") state.range = { start: anchor, end: anchor };
-    if (change === "scope") state.scope = "replacement";
-    if (change === "authority") state.authority = "read_only";
-    if (change === "unavailable") state.available = false;
-    owner.reconcile();
-    accept(true);
     expect(await result).toBe(change === "append" ? "focused" : "cancelled");
     expect(focus).toHaveBeenCalledTimes(change === "append" ? 1 : 0);
     expect(changeRange).toHaveBeenCalledTimes(change === "append" ? 1 : 0);

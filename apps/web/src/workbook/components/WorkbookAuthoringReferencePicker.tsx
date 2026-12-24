@@ -11,13 +11,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import { useWorkbookAuthoringInventory } from "../hooks/useWorkbookAuthoringInventory";
 import {
   candidatePagePending,
   useWorkbookCandidateDiscovery,
   WorkbookCandidateAuthorityContext,
 } from "../hooks/useWorkbookCandidateDiscovery";
-import { WorkbookInspectorActionButton as Button } from "../inspector/presentation/WorkbookInspectorActions";
 import { emptyWorkbookQueryState } from "../models/workbookQuery";
 import type {
   WorkbookAuthoringReadPort,

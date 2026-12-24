@@ -50,6 +50,11 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
+import {
+  expectCellWriteMarker,
+  expectCellWriteSettled,
+} from "./support/workbook/cellWriteState";
 import { moveColumnToEdge } from "./support/workbook/columnOrder";
 import { navigateFind } from "./support/workbook/find";
 import {
@@ -230,7 +235,7 @@ const input = (page: Page) =>
 const status = (page: Page) =>
   page.getByRole("status").filter({
     hasText:
-      /(?:matching cell|No matches in loaded rows|Enter text to find|Finding in loaded rows|Waiting for the edit)/,
+      /(?:matching cell|No matches in loaded rows|Enter text to find|Finding in loaded rows|The edit needs attention)/,
   });
 async function find(page: Page, term: string, count: number) {
   await entry(page).click();
@@ -437,7 +442,7 @@ test("Entity Find reveals offscreen rows and columns with semantic focus and bou
   }
 });
 
-test("Entity Find borrows exact grid work and gates rejected accepted and superseded destinations on both schemas", async ({
+test("Entity Find borrows exact grid work and departs on admission through accepted late and rejected writes on both schemas", async ({
   page,
 }) => {
   for (const schema of surfaces) {
@@ -460,17 +465,18 @@ test("Entity Find borrows exact grid work and gates rejected accepted and supers
     expect(hold.hitCount()).toBe(0);
     await find(page, "0002 needle", 1);
     await input(page).press("Enter");
+    // Find leaves once the write queue takes the edit: the match has focus
+    // and the departed cell is pending while the server holds its answer.
+    await expect(input(page)).toHaveCount(0);
+    await expect(focusCell(page, f.last, field)).toBeFocused();
+    await expect(raw).toHaveCount(0);
+    await expectCellWriteMarker(focusCell(page, f.first, field), "pending");
     await hold.waitForHit;
-    await expect(raw).toHaveValue("  Exact unfinished draft  ");
-    await expect(status(page)).toContainText("Waiting for the edit to save");
-    await page.getByRole("button", { name: "Close Find" }).click();
-    await expect(raw).toBeFocused();
     hold.release();
+    await expectCellWriteSettled(focusCell(page, f.first, field));
     await expect(cell(page, f.first, field)).toHaveText(
       "Exact unfinished draft",
     );
-    await find(page, "0002 needle", 1);
-    await navigate(page);
     await expect(focusCell(page, f.last, field)).toBeFocused();
     expect(hold.hitCount()).toBe(1);
 
@@ -491,9 +497,14 @@ test("Entity Find borrows exact grid work and gates rejected accepted and supers
     {
       await find(page, "0002 needle", 1);
       await input(page).press("Enter");
+      await expect(focusCell(page, f.last, field)).toBeFocused();
       await replacement.waitForHit;
+      // Find is on newer work when the held write is accepted; the
+      // acceptance takes neither focus nor the open panel.
+      await entry(page).click();
       await input(page).fill("0001 needle");
       replacement.release();
+      await expectCellWriteSettled(focusCell(page, f.first, field));
       await expect(cell(page, f.first, field)).toHaveText(
         "Superseded destination edit",
       );
@@ -518,10 +529,22 @@ test("Entity Find borrows exact grid work and gates rejected accepted and supers
     });
     await find(page, "0002 needle", 1);
     await input(page).press("Enter");
+    // The rejection arrives after Find has left. It marks the departed cell
+    // and moves nothing.
+    await expectCellWriteMarker(focusCell(page, f.first, field), "invalid");
+    await expect(raw).toHaveCount(0);
+    await expect(focusCell(page, f.last, field)).toBeFocused();
+    // Activating the marked cell restores the exact draft. Committing it
+    // unchanged is refused before admission, so Find keeps the editor.
+    await cell(page, f.first, field).click();
     await expect(raw).toHaveValue("  rejected raw work  ");
-    await expect(raw).toBeFocused();
-    await expect(status(page)).toContainText("Correct the original edit");
+    await find(page, "0002 needle", 1);
+    await input(page).press("Enter");
+    await expect(status(page)).toContainText("The edit needs attention");
+    await expect(raw).toHaveValue("  rejected raw work  ");
+    await expect(focusCell(page, f.last, field)).not.toBeFocused();
     await raw.press("Escape");
+    await expectCellWriteSettled(focusCell(page, f.first, field));
 
     await rejected.dispose();
   }
@@ -728,9 +751,7 @@ test("Entity Find searches accepted bounded windows through continuation evictio
     // exclude the accepted window and the creation receipt below.
     const stateField = `${f.type}.${f.type}_state`;
     await applyFilterChip(page, f.view, stateField, "canonical");
-    await expect(browsing).toContainText(
-      "0 records loaded; end of current results.",
-    );
+    await expectBrowsingStatus(browsing, { rows: 0, continuation: "end" });
     await entry(page).click();
     await expect(status(page)).toHaveText("No matches in loaded rows.");
     const createdName = "0000 creation-only needle";
@@ -804,7 +825,7 @@ test("Entity Find accepted edits retain newer work through failed refresh and re
       await find(page, "0002 needle", 1);
       await input(page).press("Enter");
       await expect.poll(() => committed).toBe(true);
-      await raw.click();
+      await cell(page, f.first, field).click();
       await expect(raw).toBeFocused();
       await raw.fill("  newer exact raw work  ");
       release();

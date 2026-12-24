@@ -25,7 +25,7 @@ import {
   installOwnedRoute,
   installPublicErrorResponse,
 } from "./support/transport/requestInterception";
-
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import { observeQuery, seed } from "./support/workbook/queryBrowsing";
 
 test("Workbook continuation revalidates role and membership and fences a late authorized page", async ({
@@ -65,9 +65,9 @@ test("Workbook continuation revalidates role and membership and fences a late au
   await sockets.waitForAcceptedSocket();
   const controls = page.getByRole("group", { name: "Workbook browsing" });
   const more = controls.getByRole("button", { name: "Load more", exact: true });
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   await more.click();
-  await expect(controls).toContainText("200 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 200, continuation: "more" });
   const membershipPath = `/api/v1/incidents/${incident}/memberships/${member.user_id}`;
   expect(
     (
@@ -77,7 +77,7 @@ test("Workbook continuation revalidates role and membership and fences a late au
     ).ok(),
   ).toBe(true);
   await more.click();
-  await expect(controls).toContainText("300 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 300, continuation: "more" });
   const later = reads.at(-1)?.response.data.rows[0];
   if (!later) throw new Error("Missing live-authorized later row");
   const deniedWrite = await publicHttpOperation({
@@ -177,11 +177,11 @@ test("Workbook expiry clears continuation and account replacement starts a reada
     `/?incident_id=${incident}&view_schema_id=${encodeURIComponent(view)}`,
   );
   const controls = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   await controls
     .getByRole("button", { name: "Load more", exact: true })
     .click();
-  await expect(controls).toContainText("200 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 200, continuation: "more" });
   const sessionExpiry = await installPublicErrorResponse(page, {
     method: "GET",
     path: "/api/v1/auth/session",
@@ -220,7 +220,7 @@ test("Workbook expiry clears continuation and account replacement starts a reada
     await page.goto(
       `/?incident_id=${incident}&view_schema_id=${encodeURIComponent(view)}`,
     );
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   expect(
     reads
       .slice(beforeReplacement)
@@ -229,5 +229,5 @@ test("Workbook expiry clears continuation and account replacement starts a reada
   await controls
     .getByRole("button", { name: "Load more", exact: true })
     .click();
-  await expect(controls).toContainText("200 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 200, continuation: "more" });
 });

@@ -38,6 +38,7 @@ type WorkspaceHarnessProps = Omit<
   | "importController"
   | "savedGraphController"
   | "indicatorLinkController"
+  | "statusStrip"
   | "tableController"
   | "workAreaFrame"
 > & {
@@ -145,6 +146,7 @@ function NetworkAnalysisWorkspaceOwner({
       <ExtensionAvailabilityProvider controller={availability}>
         <ProductionNetworkAnalysisWorkspace
           workAreaFrame={WorkbookExtensionWorkArea}
+          statusStrip={(workspaceStatus) => <footer>{workspaceStatus}</footer>}
           importController={controller}
           tableController={tableController}
           savedGraphController={savedGraphController}

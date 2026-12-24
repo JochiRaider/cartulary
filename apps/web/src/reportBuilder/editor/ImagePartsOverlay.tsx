@@ -364,6 +364,7 @@ export function ImagePartsOverlay({
             ? arrowEnds(at, mark).end
             : { x: rect.x + rect.width, y: rect.y + rect.height };
         return (
+          // biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command
           <button
             aria-label={partLabel(body, part)}
             aria-pressed={isSelected}

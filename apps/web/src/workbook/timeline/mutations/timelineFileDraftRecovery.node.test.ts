@@ -143,7 +143,8 @@ function fixture() {
         allowZeroFieldCreate: true,
       });
     if (!payloadIntent) throw new Error("Expected qualifying draft input");
-    owner.enqueuePendingReplayUnit(
+    // True when the queue took the unit.
+    return owner.enqueuePendingReplayUnit(
       {
         id: `pending-${clientTxnId}`,
         kind: "create",
@@ -656,11 +657,10 @@ it("retains admission-refused capture authoring through acceptance at queue capa
       enqueueOrder: index + 1,
       status: "queued",
     });
-  const refused = vi.fn();
-  f.type(refused, "B refused Ω");
-  expect(refused).toHaveBeenCalledWith(
-    expect.objectContaining({ kind: "rejected_mutation" }),
-  );
+  // Admission answers at once; a refused unit never settles later.
+  const settled = vi.fn();
+  expect(f.type(settled, "B refused Ω")).toBe(false);
+  expect(settled).not.toHaveBeenCalled();
   expect(f.runtime.pendingQueue().model.snapshot().units).toHaveLength(64);
   // Fixture ballast has no source driver; keep dispatch fenced to the real create.
   f.runtime

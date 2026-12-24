@@ -4,26 +4,25 @@ import type {
   InspectorFeatureGroup,
 } from "@cartulary/view-contracts";
 import {
-  type ComponentPropsWithRef,
   type CSSProperties,
   type ReactNode,
+  useCallback,
   useContext,
   useId,
+  useRef,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import { useWorkbookCommand } from "../../commands/WorkbookCommands";
 import type {
   WorkbookCommandDescriptor,
   WorkbookCommandFamily,
 } from "../../commands/workbookCommandIndex";
-import {
-  workbookFormButtonStyle,
-  workbookQuietCommandStyle,
-  workbookTypography,
-} from "../../components/workbookFormStyles";
+import { workbookTypography } from "../../components/workbookFormStyles";
 import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
 import {
   WorkbookInspectorCommandSubject,
+  WorkbookInspectorFeatureCommandFocus,
   WorkbookInspectorSectionReveal,
 } from "./WorkbookInspectorCommandSubject";
 import type { WorkbookInspectorActionBinding } from "./workbookInspectorPresentationModel";
@@ -76,6 +75,7 @@ export function WorkbookInspectorContextualAction({
   descriptionId,
   outcomeDescriptionId,
   onInvoke,
+  content,
 }: {
   readonly binding: WorkbookInspectorActionBinding;
   readonly currentIncidentRole: WorkbookIncidentRole | null;
@@ -86,8 +86,22 @@ export function WorkbookInspectorContextualAction({
   readonly descriptionId?: string | undefined;
   readonly outcomeDescriptionId?: string | undefined;
   readonly onInvoke: () => void;
+  /** Active authoring and feedback bound to this command. */
+  readonly content?: ReactNode | undefined;
 }) {
   const subject = useContext(WorkbookInspectorCommandSubject);
+  const reveal = useContext(WorkbookInspectorSectionReveal);
+  const command = useRef<HTMLButtonElement>(null);
+  const { featureGroupKey, panelId } = binding.featureGroup;
+  const returnFocus = useCallback(() => {
+    const button = command.current;
+    if (button === null || button.disabled) {
+      reveal?.(panelId);
+      return;
+    }
+    button.focus({ preventScroll: true });
+    button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [reveal, panelId]);
   const reasonId = useId();
   const outcomeId = useId();
   const reason =
@@ -112,34 +126,47 @@ export function WorkbookInspectorContextualAction({
     }),
   );
   return (
-    <div style={contextualActionStyle}>
-      <WorkbookInspectorActionButton
-        {...workbookInspectorActionSemanticProps(
-          binding,
-          [
-            outcomeDescriptionId ?? outcomeId,
-            ...(reason === null ? [] : [descriptionId ?? reasonId]),
-          ].join(" "),
+    <>
+      <div style={contextualActionStyle}>
+        <Button
+          {...workbookInspectorActionSemanticProps(
+            binding,
+            [
+              outcomeDescriptionId ?? outcomeId,
+              ...(reason === null ? [] : [descriptionId ?? reasonId]),
+            ].join(" "),
+          )}
+          ref={command}
+          disabled={reason !== null}
+          tone="quiet"
+          style={inspectorCommandRowStyle}
+          onClick={onInvoke}
+        >
+          {binding.featureGroup.label}
+        </Button>
+        {outcomeDescriptionId ? null : (
+          <WorkbookInspectorActionOutcome
+            id={outcomeId}
+            outcome={binding.outcome}
+          />
         )}
-        disabled={reason !== null}
-        tone="quiet"
-        style={inspectorCommandRowStyle}
-        onClick={onInvoke}
-      >
-        {binding.featureGroup.label}
-      </WorkbookInspectorActionButton>
-      {outcomeDescriptionId ? null : (
-        <WorkbookInspectorActionOutcome
-          id={outcomeId}
-          outcome={binding.outcome}
-        />
+        {reason === null || descriptionId ? null : (
+          <WorkbookInspectorDisabledReasonMessage id={reasonId}>
+            {workbookInspectorDisabledReasonText(reason)}
+          </WorkbookInspectorDisabledReasonMessage>
+        )}
+      </div>
+      {content === undefined ? null : (
+        <div
+          data-inspector-feature-content={featureGroupKey}
+          style={featureContentStyle}
+        >
+          <WorkbookInspectorFeatureCommandFocus value={returnFocus}>
+            {content}
+          </WorkbookInspectorFeatureCommandFocus>
+        </div>
       )}
-      {reason === null || descriptionId ? null : (
-        <WorkbookInspectorDisabledReasonMessage id={reasonId}>
-          {workbookInspectorDisabledReasonText(reason)}
-        </WorkbookInspectorDisabledReasonMessage>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -178,7 +205,7 @@ export function WorkbookInspectorRecordContextEntryAction({
   );
   return (
     <div style={contextualActionStyle}>
-      <WorkbookInspectorActionButton
+      <Button
         aria-describedby={outcomeId}
         data-record-context-entry={identity}
         tone="quiet"
@@ -186,7 +213,7 @@ export function WorkbookInspectorRecordContextEntryAction({
         onClick={(event) => onInvoke(event.currentTarget)}
       >
         {label}
-      </WorkbookInspectorActionButton>
+      </Button>
       <p id={outcomeId} style={outcomeStyle}>
         {outcome}
       </p>
@@ -277,32 +304,6 @@ function inspectorRecordCommand(
   };
 }
 
-export function WorkbookInspectorActionButton({
-  children,
-  tone = "ordinary",
-  type = "button",
-  ...props
-}: ComponentPropsWithRef<"button"> & {
-  readonly tone?:
-    | "quiet"
-    | "ordinary"
-    | "primary"
-    | "secondary"
-    | "destructive"
-    | undefined;
-}) {
-  return (
-    <button
-      {...props}
-      data-inspector-action-tone={tone}
-      style={{ ...buttonStyleByTone[tone], ...props.style }}
-      type={type}
-    >
-      {children}
-    </button>
-  );
-}
-
 function workbookInspectorActionSemanticProps(
   binding: WorkbookInspectorActionBinding,
   descriptionId?: string,
@@ -343,39 +344,16 @@ const contextualActionStyle = {
   gap: "var(--ct-spacing-xs)",
   justifyItems: "stretch",
 } satisfies CSSProperties;
+const featureContentStyle = {
+  paddingBlock: "var(--ct-spacing-sm)",
+  minInlineSize: 0,
+} satisfies CSSProperties;
 const outcomeStyle = {
   ...workbookTypography("metadata"),
   color: "var(--ct-colors-ink-muted)",
   margin: 0,
   paddingInlineStart: "var(--ct-spacing-sm)",
 } satisfies CSSProperties;
-const baseButtonStyle = {
-  ...workbookFormButtonStyle,
-} satisfies CSSProperties;
-const buttonStyleByTone = {
-  quiet: { ...workbookQuietCommandStyle, whiteSpace: "normal" },
-  ordinary: {
-    ...baseButtonStyle,
-  },
-  secondary: {
-    ...baseButtonStyle,
-  },
-  primary: {
-    ...baseButtonStyle,
-    background: "var(--ct-component-button-primary-backgroundColor)",
-    color: "var(--ct-component-button-primary-textColor)",
-    padding: "var(--ct-component-button-primary-padding)",
-    borderRadius: "var(--ct-component-button-primary-rounded)",
-  },
-  destructive: {
-    ...baseButtonStyle,
-    borderColor: "var(--ct-colors-semantic-destructive)",
-    background: "var(--ct-component-button-danger-backgroundColor)",
-    color: "var(--ct-component-button-danger-textColor)",
-    padding: "var(--ct-component-button-danger-padding)",
-    borderRadius: "var(--ct-component-button-danger-rounded)",
-  },
-} as const satisfies Record<string, CSSProperties>;
 const disabledReasonStyle = {
   ...workbookTypography("metadata"),
   flexBasis: "100%",

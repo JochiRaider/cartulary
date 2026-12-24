@@ -37,6 +37,7 @@ import {
   extractTimelineConflictResolutionBody,
   extractTimelineRecordPatchBody,
   findWorkbookCell,
+  flushWorkbookAsync,
   installTimelineWorkbookTestGlobals,
   latestTimelineWebSocket,
   routeTimelineWorkbookFetchMock,
@@ -45,6 +46,7 @@ import {
   waitForPendingQueueState,
   waitForTimelineConflictResolutionCalls,
   waitForTimelineRecordPatchCalls,
+  workbookDisplayCell,
 } from "../testing/timelineWorkbookTestSupport";
 import {
   buildRecordChangedPayload,
@@ -553,9 +555,10 @@ describe("workbook collaboration coverage", () => {
       screen.getByTestId(workbookConflictLocalValueTestId()),
     ).toHaveProperty("value", "Unsaved local value");
     expect(
-      screen.getByTestId(workbookConflictControlTestId("use-merged")).style
-        .background,
-    ).toBe("var(--ct-component-button-secondary-backgroundColor)");
+      screen
+        .getByTestId(workbookConflictControlTestId("use-merged"))
+        .getAttribute("data-ct-tone"),
+    ).toBe("secondary");
 
     fireEvent.keyDown(screen.getByTestId(workbookConflictSummaryTestId()), {
       key: "Enter",
@@ -769,7 +772,8 @@ describe("workbook collaboration coverage", () => {
         base_row_version: 6,
         current_row_version: 7,
         base_value: "Merge base",
-        server_value: "Merge server",
+        // A Windows line ending the analyst does not edit is kept.
+        server_value: "Merge\r\nserver",
         client_value: "Merge local",
         suggested_merged_value: "Merge server\nMerge local",
       }),
@@ -803,11 +807,11 @@ describe("workbook collaboration coverage", () => {
     await screen.findByTestId(workbookConflictResolverTestId());
     expect(
       screen.getByTestId(workbookConflictControlTestId("merged-value")),
-    ).toHaveProperty("value", "Merge server");
+    ).toHaveProperty("value", "Merge\nserver");
     fireEvent.change(
       screen.getByTestId(workbookConflictControlTestId("merged-value")),
       {
-        target: { value: "Merge final" },
+        target: { value: "Merge\nserver final" },
       },
     );
     fireEvent.click(
@@ -833,7 +837,7 @@ describe("workbook collaboration coverage", () => {
       conflict_token: "conflict-token-merged",
       resolution_kind: "merged_value",
       client_txn_id: expect.any(String),
-      resolved_value: "Merge final",
+      resolved_value: "Merge\r\nserver final",
     });
   });
 
@@ -883,7 +887,19 @@ describe("workbook collaboration coverage", () => {
       expect(screen.getByTestId(saveStateTestId()).textContent).toBe("Syncing");
     });
 
-    fireEvent.blur(await changeQueuedCellValue(firstInput, "One queued final"));
+    // The cell was left at admission. Reopened while its write is in flight,
+    // it starts from the submitted value and takes a newer edit.
+    await waitFor(() => expect(firstInput.isConnected).toBe(false));
+    const reopenedInput = (await findWorkbookCell(
+      document.body,
+      timelineViewSchemaId,
+      "20000000-0000-4000-8000-000000000001",
+      "timeline.activity_synopsis_text",
+    )) as HTMLInputElement;
+    expect(reopenedInput.value).toBe("One in flight");
+    fireEvent.blur(
+      await changeQueuedCellValue(reopenedInput, "One queued final"),
+    );
     await waitForPendingQueueState({
       expectedPendingUnits: 2,
       expectedSaveState: "Syncing",
@@ -1187,26 +1203,23 @@ describe("workbook collaboration coverage", () => {
     )) as HTMLInputElement;
     fireEvent.blur(await changeQueuedCellValue(retryFirstInput, "Retry head"));
     await waitForTimelineRecordPatchCalls(fetchMock, 2);
-    const pendingEditor = screen.getByTestId(
-      timelineScalarEditorTestId({
-        fieldKey: "timeline.activity_synopsis_text",
-        recordId: "20000000-0000-4000-8000-000000000001",
-        surface: "grid",
-      }),
+    // No editor waits on the retry: the cell was left at admission and shows
+    // the submitted value as pending.
+    expect(
+      screen.queryByTestId(
+        timelineScalarEditorTestId({
+          fieldKey: "timeline.activity_synopsis_text",
+          recordId: "20000000-0000-4000-8000-000000000001",
+          surface: "grid",
+        }),
+      ),
+    ).toBeNull();
+    const pendingCell = workbookDisplayCell(
+      "20000000-0000-4000-8000-000000000001",
+      "timeline.activity_synopsis_text",
     );
-    expect(pendingEditor).toHaveProperty("value", "Retry head");
-    fireEvent.keyDown(pendingEditor, { key: "Escape" });
-    await waitFor(() => {
-      expect(
-        screen.queryByTestId(
-          timelineScalarEditorTestId({
-            fieldKey: "timeline.activity_synopsis_text",
-            recordId: "20000000-0000-4000-8000-000000000001",
-            surface: "grid",
-          }),
-        ),
-      ).toBeNull();
-    });
+    expect(pendingCell.display.textContent).toContain("Retry head");
+    expect(pendingCell.gridCell.dataset.gridPrimaryState).toBe("pending");
     const retrySecondInput = (await findWorkbookCell(
       document.body,
       timelineViewSchemaId,
@@ -1301,7 +1314,7 @@ describe("workbook collaboration coverage", () => {
     });
     expect(recoveryPanel.textContent).toContain("Queued edits");
     expect(recoveryPanel.textContent).toContain(
-      "A queued edit could not be completed safely. Discard the blocked edit to continue with later queued edits.",
+      "A queued edit was not saved. Correct it in its cell, or discard the blocked edit to continue with later queued edits.",
     );
     expect(recoveryPanel.textContent).not.toContain("illegal_transition");
     expect(document.body.textContent).not.toMatch(
@@ -1321,6 +1334,80 @@ describe("workbook collaboration coverage", () => {
         ) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+
+    // The rejection stays on its cell: the refused value, marked, with no
+    // editor reopened. Its reason holds no server text.
+    const haltRecord = "20000000-0000-4000-8000-000000000102";
+    const haltField = "timeline.activity_synopsis_text";
+    const patchCount = () =>
+      fetchMock.mock.calls.filter(
+        ([, init]) => (init as RequestInit | undefined)?.method === "PATCH",
+      ).length;
+    const marked = workbookDisplayCell(haltRecord, haltField);
+    expect(marked.display.textContent).toBe("Halt local");
+    expect(marked.gridCell.dataset.gridPrimaryState).toBe("invalid");
+    expect(marked.gridCell.getAttribute("aria-description")).toContain(
+      "This edit was not saved.",
+    );
+    expect(patchCount()).toBe(1);
+
+    // Activating the cell restores the refused draft. Committing it again
+    // unchanged sends nothing and keeps the editor.
+    const reopened = (await findWorkbookCell(
+      document.body,
+      timelineViewSchemaId,
+      haltRecord,
+      haltField,
+    )) as HTMLInputElement;
+    expect(reopened.value).toBe("Halt local");
+    fireEvent.keyDown(reopened, { key: "Enter" });
+    await flushWorkbookAsync();
+    expect(patchCount()).toBe(1);
+    expect(
+      (
+        (await findWorkbookCell(
+          document.body,
+          timelineViewSchemaId,
+          haltRecord,
+          haltField,
+        )) as HTMLInputElement
+      ).value,
+    ).toBe("Halt local");
+
+    // A correction replaces the refused value: one new request carries only
+    // the correction, and the save state recovers without Recovery.
+    routedFetch.mockRecordPatchOnce(
+      successEnvelope({
+        view_schema_id: timelineViewSchemaId,
+        change_set_id: "30000000-0000-4000-8000-000000000002",
+        row: timelineRow({
+          recordId: haltRecord,
+          rowVersion: 2,
+          summary: "Halt corrected",
+          captureState: "rough",
+        }),
+      }),
+    );
+    fireEvent.blur(await changeQueuedCellValue(reopened, "Halt corrected"));
+    await waitFor(() => {
+      expect(patchCount()).toBe(2);
+      expect(screen.getByTestId(saveStateTestId()).textContent).toBe("Saved");
+    });
+    const corrected = fetchMock.mock.calls
+      .filter(
+        ([, init]) => (init as RequestInit | undefined)?.method === "PATCH",
+      )
+      .at(-1);
+    const correctedBody = String(
+      (corrected?.[1] as RequestInit | undefined)?.body,
+    );
+    expect(correctedBody).toContain("Halt corrected");
+    expect(correctedBody).not.toContain("Halt local");
+    await waitFor(() => {
+      const saved = workbookDisplayCell(haltRecord, haltField);
+      expect(saved.display.textContent).toBe("Halt corrected");
+      expect(saved.gridCell.dataset.gridPrimaryState).not.toBe("invalid");
+    });
   });
 
   it("recovers a Timeline client transaction conflict with a fresh opaque request ID", async () => {

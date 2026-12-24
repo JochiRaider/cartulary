@@ -119,12 +119,11 @@ export function useWorkbookGridContinuity<Row>({
             privateSnapshot.focusTarget.focus({ preventScroll: true });
             return document.activeElement === privateSnapshot.focusTarget;
           }
-          const gridAnchor = continuityGridAnchor(target);
-          gridHandleRef?.current?.scrollToAnchor(gridAnchor);
+          // A return leaves the grid at the snapshot's scroll position.
           return (
             (await gridHandleRef?.current?.requestFocus(
-              { kind: "cell", anchor: gridAnchor },
-              { signal },
+              { kind: "cell", anchor: continuityGridAnchor(target) },
+              { signal, preserveViewport: true },
             )) === "focused"
           );
         },

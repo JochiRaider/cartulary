@@ -3,6 +3,10 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { type SheetRef, sheetRefKey } from "../../../shared/sheetRef";
 import type { WorkbookCollaborationCoordinator } from "../../collaboration/WorkbookCollaborationCoordinator";
+import {
+  useWorkbookCellWriteState,
+  workbookCellWriteGridState,
+} from "../../hooks/useWorkbookCellWriteState";
 import type { WorkbookQueryState } from "../../models/workbookQuery";
 import { buildQueryRequest } from "../../models/workbookQuery";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
@@ -82,6 +86,7 @@ type TimelineMutationCompositionInput = {
     ) => void;
     readonly editorPort: TimelineRowMutationEditorPort;
     readonly failViewportContinuity: (token: number) => void;
+    readonly viewportContinuityCurrent: (token: number) => boolean;
     readonly viewportContinuityRequest: { readonly token: number } | null;
   };
   readonly incident: {
@@ -141,6 +146,7 @@ export function useTimelineMutationComposition({
     committedRows: foundation.committedRows,
     sheetRef: incident.sheetRef,
     completeAcceptedViewportContinuity: grid.completeAcceptedViewportContinuity,
+    viewportContinuityCurrent: grid.viewportContinuityCurrent,
     createdRowPresentationScopeKey,
     editorDraftRegistry: foundation.editorDraftRegistry,
     editorPort: grid.editorPort,
@@ -162,17 +168,9 @@ export function useTimelineMutationComposition({
       ),
     [commonConflicts],
   );
-  const conflictCellKeys = useMemo(
-    () =>
-      new Set(
-        commonConflicts
-          .filter((entry) => entry.origin.viewSchemaId === timelineViewSchemaId)
-          .map(
-            (entry) =>
-              `${entry.conflict.record_id}\u0000${entry.conflict.field_key}`,
-          ),
-      ),
-    [commonConflicts],
+  const cellWriteState = useWorkbookCellWriteState(
+    mutationRuntime.cellWrites,
+    timelineViewSchemaId,
   );
   const getCellState = useCallback(
     ({
@@ -181,10 +179,9 @@ export function useTimelineMutationComposition({
     }: {
       readonly fieldKey: string;
       readonly recordId: string;
-    }): GridCellStateInput => ({
-      conflicted: conflictCellKeys.has(`${recordId}\u0000${fieldKey}`),
-    }),
-    [conflictCellKeys],
+    }): GridCellStateInput =>
+      workbookCellWriteGridState(cellWriteState(recordId, fieldKey)),
+    [cellWriteState],
   );
   useEffect(() => {
     if (
@@ -363,6 +360,7 @@ export function useTimelineMutationComposition({
     conflictQueueRef: rowMutations.refs.conflictQueueRef,
     editorDraftRegistry: foundation.editorDraftRegistry,
     enqueuePendingReplayUnit: replay.enqueuePendingReplayUnit,
+    withdrawRejectedCellWrite: replay.withdrawRejectedCellWrite,
     incidentId: incident.id,
     latestCommittedTimelineRow:
       rowMutations.commands.latestCommittedTimelineRow,
@@ -401,6 +399,7 @@ export function useTimelineMutationComposition({
         activeConflict,
         commonConflicts,
         conflictQueue,
+        cellWriteState,
         getCellState,
       },
       presence: presence.snapshot,

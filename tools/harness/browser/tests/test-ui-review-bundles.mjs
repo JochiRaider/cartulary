@@ -241,6 +241,38 @@ test("multiple captures in one failed producer result keep exact images and comp
     assert.ok(Object.isFrozen(canonicalComparison(selected.metadata.source)));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+test("page capture reports where the pointer rests and whether writes are held", async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cartulary-capture-pointer-"));
+  const server = createServer((_request, response) => { response.setHeader("content-type", "text/html"); response.end('<html lang="en"><title>Pointer fixture</title><style>button{background-color:rgb(0,0,255)}button:hover{background-color:rgb(255,0,0)}</style><body style="margin:40px"><button data-testid="box" style="width:120px;height:40px">Capture</button></body></html>'); });
+  let admission, browser;
+  t.after(async () => {
+    await closeReviewBrowserFixture({ browser, admission, server });
+    rmSync(root, { recursive: true, force: true });
+  });
+  const session = sessionAt(root);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  admission = await acquireHostAdmission({ parent: inheritedHostLease(), claims: { browser_stack: 1 }, capacities: hostCapacity({ root: repoRoot }).capacities });
+  browser = new ReviewBrowser({ origin: `http://127.0.0.1:${server.address().port}`, mode: "dev" });
+  await browser.start();
+  session.mode = "dev"; session.browser = browser;
+  const target = { kind: "test_id", value: "box" };
+  const action = (name, parameters) => browser.action({ schema_id: schemaID("action"), expected_epoch: browser.epoch, action: name, parameters });
+  // Reads the context, the target's computed paint and one pixel of its background from the capture itself.
+  const capture = async (operation) => {
+    const request = parseRequest(Buffer.from(JSON.stringify({ schema_id: schemaID("capture_request"), source: "page", expected_epoch: browser.epoch, scope: { kind: "viewport" }, targets: [target], include_axe: false })), "capture_request");
+    const produced = await execute(session, request, operation), { bundle } = await session.store.loadBundle(produced.bundle_id);
+    const directory = path.dirname(produced.private_refs[0].absolute_path);
+    const [element] = JSON.parse(readFileSync(path.join(directory, "observations.json"), "utf8")).elements;
+    const image = await decodePNG(readFileSync(path.join(directory, "original.png")));
+    const at = (Math.round(element.rect.y + element.rect.height / 2) * image.width + Math.round(element.rect.x + 5)) * 4;
+    return [bundle.observation.pointer, bundle.observation.writes_held, element.style.background_color, [...image.data.subarray(at, at + 3)]];
+  };
+  assert.deepEqual(await capture(1), ["parked", false, "rgb(0, 0, 255)", [0, 0, 255]]);
+  await action("hover", { target }); await action("hold_writes", { held: true });
+  assert.deepEqual(await capture(2), ["hovering", true, "rgb(255, 0, 0)", [255, 0, 0]]);
+  await action("click", { target }); await action("hold_writes", { held: false });
+  assert.deepEqual(await capture(3), ["parked", false, "rgb(0, 0, 255)", [0, 0, 255]]);
+});
 test("page capture preserves focus and scroll, crops exactly, and rejects post-screenshot geometry changes", async (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), "cartulary-capture-"));
   const server = createServer((_request, response) => { response.setHeader("content-type", "text/html"); response.end('<html lang="en"><title>Capture fixture</title><body style="margin:0;height:3000px"><button data-testid="box" style="position:fixed;left:10.25px;top:20.5px;width:31px;height:22px">Capture</button><div data-testid="scrollport" style="position:fixed;left:200px;top:100px;width:100px;height:100px;overflow:scroll"><div style="width:300px;height:300px">Scrollable</div></div></body></html>'); });

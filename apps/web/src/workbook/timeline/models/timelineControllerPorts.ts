@@ -1,6 +1,6 @@
 import type {
   GridCellAnchor,
-  GridEditCommitOutcome,
+  GridEditCommitResult,
   GridPasteTargetResolution,
 } from "@cartulary/grid-adapter";
 import type { SheetRef } from "../../../shared/sheetRef";
@@ -71,6 +71,12 @@ export type TimelinePasteTargetResolution = {
 export type TimelineScalarSaveOptions = {
   readonly allowZeroFieldCreate?: boolean | undefined;
   readonly continueOnFreshDraft: boolean;
+  /**
+   * The caller leaves the creation row for the next one, which exists only
+   * once this row's create is accepted: the accepted create gives that row's
+   * same field the focus, unless the analyst has done something newer.
+   */
+  readonly departsToNextCreationRow?: boolean;
   readonly preserveInputFocus: boolean;
   readonly surface: TimelineScalarEditorSurface;
 };
@@ -112,13 +118,34 @@ export type TimelineReplayContext = TimelineReplayAdmissionContext & {
   sheetRef: SheetRef;
 };
 
-/** Source-owned editor settlement, shared by keyboard departure and local Find. */
+export type TimelineCollectionSaveOptions = {
+  /**
+   * The caller moves focus itself once the save is admitted, so the save
+   * restores no viewport or focus of its own after acceptance.
+   */
+  readonly callerDeparts?: boolean;
+  /**
+   * The caller leaves the creation row for the next one, which exists only
+   * once this row's create is accepted: the accepted create gives that row's
+   * same field the focus, unless the analyst has done something newer.
+   */
+  readonly departsToNextCreationRow?: boolean;
+};
+
+/**
+ * Source-owned saves, shared by keyboard departure, paste and local Find. Each
+ * answers at once: the queue took the write, or the reason it did not.
+ */
 export type TimelineQueueScalarSave = (
   rowKey: string,
   field: keyof RowValues,
   options: TimelineScalarSaveOptions,
   currentValue?: string,
-  onSettled?: (outcome: GridEditCommitOutcome) => void,
+) => GridEditCommitResult;
+/** Discards the action its cell's rejection refused, if there is one. */
+export type TimelineDiscardRejectedCollectionEdit = (
+  rowKey: string,
+  field: CollectionFieldKey,
 ) => void;
 export type TimelineQueueCollectionSave = (
   rowKey: string,
@@ -126,5 +153,5 @@ export type TimelineQueueCollectionSave = (
   draft: CollectionDraftKey,
   currentValue?: string,
   surface?: TimelineScalarEditorSurface,
-  onSettled?: (outcome: GridEditCommitOutcome) => void,
-) => void;
+  options?: TimelineCollectionSaveOptions,
+) => GridEditCommitResult;

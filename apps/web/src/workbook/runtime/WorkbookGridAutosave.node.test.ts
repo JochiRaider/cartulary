@@ -464,4 +464,75 @@ describe("Committed grid autosave", () => {
     expect(await b.completion).toEqual({ kind: "accepted" });
     f.runtime.invalidate({ kind: "runtime_disposed" });
   });
+
+  it("corrects or discards a rejected value from its cell and never resends it", async () => {
+    const f = fixture();
+    const queue = () => f.runtime.pendingQueue().model.snapshot();
+    const cell = () =>
+      f.runtime.cellWrites.surface(timelineViewSchemaId)(recordId, fieldKey);
+    const shown = () =>
+      f.runtime.visibleEdit(timelineViewSchemaId, recordId, fieldKey);
+    f.edit("Too long");
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(1));
+    f.reject(0, "validation");
+    await vi.waitFor(() => expect(cell()?.kind).toBe("rejected"));
+    expect(shown()).toBe("Too long");
+    // The rejection is announced once, by field and row, without identifiers.
+    const announced = f.runtime.takeSaveAnnouncement();
+    expect(announced).toMatchObject({
+      priority: "assertive",
+      message: "Activity Synopsis, Timeline row: edit not saved.",
+    });
+    expect(announced?.message).not.toContain(recordId);
+    expect(f.runtime.takeSaveAnnouncement()).toBeNull();
+
+    // The value the rejection refused is refused at the cell: nothing is
+    // admitted or sent, and the rejected write keeps its place.
+    expect(f.edit("Too long")).toEqual({
+      kind: "validation_error",
+      message: "Test rejection",
+    });
+    expect(queue().units).toHaveLength(1);
+    expect(queue().halted).not.toBeNull();
+    expect(f.execute).toHaveBeenCalledTimes(1);
+
+    // A correction is admitted, and the rejected value leaves the queue.
+    const corrected = f.edit("Short");
+    if (corrected.kind !== "admitted") throw new Error("Expected admission");
+    expect(queue().halted).toBeNull();
+    expect(queue().units).toHaveLength(1);
+    expect(cell()?.kind).toBe("pending");
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(2));
+    expect(f.execute.mock.calls[1]?.[0].unit.identity).toMatchObject({
+      changes: [{ field_key: fieldKey, value: "Short" }],
+    });
+    f.accept(1, 2);
+    expect(await corrected.completion).toEqual({ kind: "accepted" });
+    expect(cell()).toBeNull();
+
+    // Cancelling the editor of a rejected cell discards the value there:
+    // the cell shows the saved value again and later work resumes.
+    f.edit("Refused again");
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(3));
+    const later = f.edit("Later", "timeline.source_text");
+    f.reject(2, "validation");
+    await vi.waitFor(() => expect(cell()?.kind).toBe("rejected"));
+    f.runtime.gridDrafts.discard(f.identity());
+    f.runtime.discardRejectedCellWrite(f.identity());
+    expect(cell()).toBeNull();
+    expect(shown()).toBeUndefined();
+    expect(queue().halted).toBeNull();
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(4));
+    expect(JSON.stringify(f.execute.mock.calls[3]?.[0].unit)).not.toContain(
+      "Refused again",
+    );
+    f.accept(3, 3);
+    if (later.kind !== "admitted") throw new Error("Expected admission");
+    expect(await later.completion).toEqual({ kind: "accepted" });
+
+    // A cell with nothing rejected has nothing to discard.
+    f.runtime.discardRejectedCellWrite(f.identity());
+    expect(queue().units).toEqual([]);
+    f.runtime.invalidate({ kind: "runtime_disposed" });
+  });
 });

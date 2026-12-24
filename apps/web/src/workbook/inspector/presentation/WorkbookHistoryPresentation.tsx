@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ListTimestamp, listTimestamp } from "../../../shared/listTimestamp";
 import { workbookTypography } from "../../components/workbookFormStyles";
 import {
   dismissWorkbookDisclosure,
@@ -41,7 +42,7 @@ export function WorkbookHistoryEvent({
   readonly onClose?: () => void;
 }) {
   const summary = useRef<HTMLElement>(null);
-  const timestamp = formatHistoryTimestamp(event.committedAt);
+  const timestamp = listTimestamp(event.committedAt, "utc_offset");
   const position = tiedPosition === undefined ? "" : ` · Event ${tiedPosition}`;
   return (
     <li
@@ -65,12 +66,11 @@ export function WorkbookHistoryEvent({
         <span data-generated-metadata="history-actor">{event.actorLabel}</span>
       </p>
       <p style={metadataStyle}>
-        <time
+        <ListTimestamp
           data-generated-metadata="history-time"
-          dateTime={event.committedAt}
-        >
-          {timestamp}
-        </time>
+          form="utc_offset"
+          value={event.committedAt}
+        />
         {position}
       </p>
       <details
@@ -353,15 +353,6 @@ function HistoryText({ value }: { readonly value: string }) {
       </span>
     </span>
   );
-}
-
-function formatHistoryTimestamp(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  // Date converts the offset to UTC but drops precision beyond milliseconds.
-  const seconds = date.toISOString().slice(0, 19).replace("T", " ");
-  const fraction = value.match(/\.\d+/)?.[0] ?? "";
-  return `${seconds}${fraction} UTC +00:00`;
 }
 
 const listStyle = {

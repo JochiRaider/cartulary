@@ -21,6 +21,22 @@ export type WorkbookBatchPlan = WorkbookBatchRequest & {
   readonly recordIds: readonly string[];
   readonly entityType?: "host" | "identity";
 };
+/**
+ * The fields a batch writes on each of its record targets: a paste's columns,
+ * the cleared or filled fields, or the Timeline tag collection.
+ */
+export function workbookBatchFieldKeys(
+  plan: WorkbookBatchPlan,
+): readonly string[] {
+  if (plan.operation === "pasteWorkbookClipboard") return plan.request.columns;
+  if (plan.request.kind === "clear_cells_v1")
+    return plan.request.field_keys ?? [];
+  return [
+    plan.request.kind === "fill_down_v1"
+      ? (plan.request.field_key ?? "")
+      : "timeline.tags",
+  ];
+}
 export type WorkbookBatchReceipt = {
   readonly viewSchemaId: string;
   readonly changeSetId: string | null;

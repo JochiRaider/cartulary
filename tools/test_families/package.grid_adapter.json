@@ -3,6 +3,48 @@
   "owner_id": "package.grid_adapter",
   "rows": [
     {
+      "row_id": "package.grid_adapter.accessibility.cell_geometry_and_boundaries",
+      "owner_id": "package.grid_adapter",
+      "family_id": "package.grid_adapter.accessibility",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "package.grid_adapter.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/grid-geometry.a11y.spec.ts",
+        "project_id": "chromium",
+        "stage": "accessibility",
+        "scenario_ids": [
+          "scenario_a11y_grid_boundaries",
+          "scenario_a11y_grid_cell_text_position",
+          "scenario_a11y_grid_new_row"
+        ],
+        "titles": [
+          "a11y.grid boundaries surfaces and overflow follow the design registry",
+          "a11y.grid cell text is centred and keeps its position through edit in every density",
+          "a11y.grid new row follows the last row and is identified without the caret"
+        ]
+      },
+      "evidence_class": "accessibility",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "package.grid_adapter.accessibility.verify_grid_cells_editors_group_rows_active_cell_3156bd379d",
       "owner_id": "package.grid_adapter",
       "family_id": "package.grid_adapter.accessibility",
@@ -903,6 +945,59 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "package.grid_adapter.regression.focus_return_preserves_viewport",
+      "owner_id": "package.grid_adapter",
+      "family_id": "package.grid_adapter.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "package.grid_adapter.verification.adapter_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/grid-adapter/src/index.test.tsx",
+        "titles": [
+          "grid-adapter returns focus to a cell outside the viewport without moving the scrollport"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "package.grid_adapter.regression.focused_cell_retention",
+      "owner_id": "package.grid_adapter",
+      "family_id": "package.grid_adapter.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "package.grid_adapter.verification.adapter_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/grid-adapter/src/focusedCellRetention.test.ts",
+        "titles": [
+          "focused cell retention leaves the grid alone unless the focused cell was in view and lost it",
+          "focused cell retention scrolls by the least amount when a shrinking scrollport would hide the focused cell"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "package.grid_adapter.regression.frozen_column_placement",
       "owner_id": "package.grid_adapter",
       "family_id": "package.grid_adapter.regression",
@@ -940,19 +1035,19 @@
       "selector": {
         "file": "packages/grid-adapter/src/index.test.tsx",
         "titles": [
-          "cycles a retained rectangle through production editing rejection latest departure and Escape",
+          "cycles a retained rectangle through production editing refusal departure and Escape",
           "grid-adapter captures clear from Delete and the action handle while retaining the range and native keys",
           "grid-adapter compiles semantic row and cell state into private classes, markers, and ARIA",
           "grid-adapter detaches an unsubmitted editor for explicit browsing without committing or reopening it on return",
-          "grid-adapter does not repeat seed retention on rerender or navigate after focus leaves a pending editor",
+          "grid-adapter does not repeat seed retention on rerender and closes at once on an admitted commit",
           "grid-adapter does not republish an unchanged semantic anchor when the active record updates",
           "grid-adapter fails closed when untyped callers attach Core mutation capabilities to extension grids",
           "grid-adapter fills available inline space",
           "grid-adapter forwards caller cancellation through the production focus wrapper before late registration",
-          "grid-adapter gates completed ranges through the production editor and preserves rejection and supersession",
+          "grid-adapter gates range gestures on the production editor and keeps a refused draft",
           "grid-adapter groups extension resources in the live grid without changing their identities",
           "grid-adapter keeps RDG row identity stable across reorder, sort, rerender, and editable cells",
-          "grid-adapter keeps a rejected inter-cell transition on its semantic draft and opens the destination only after acceptance",
+          "grid-adapter keeps a refused inter-cell transition on its semantic draft and opens the destination on admission",
           "grid-adapter keeps action focus pending across replacement presentation callbacks and cancels on departure",
           "grid-adapter keeps editable cells mounted across repeated parent renders with an actions column",
           "grid-adapter keeps embedded actions independent and routes labeled pointer and keyboard fill through semantic targets",
@@ -962,6 +1057,7 @@
           "grid-adapter keeps readable record selection presentation bound to identity through updates and reorder in both bindings",
           "grid-adapter keeps standalone block sizing by default and supports shell-owned fill block sizing",
           "grid-adapter keeps the bottom create draft recordless and usable with zero committed rows",
+          "grid-adapter keeps the create draft's control, focus and text as committed rows arrive",
           "grid-adapter owns semantic navigation, range extension, keyboard entry, cancellation, and grid exit",
           "grid-adapter presents explicit action authoring independently of scalar editing and current read-only authority",
           "grid-adapter preserves typed bucket order, scoped expansion, and draft exclusion",
@@ -973,7 +1069,7 @@
           "grid-adapter renders stable semantic row attributes, sort translation, and presentation-only group rows",
           "grid-adapter renders the production DataGrid with bounded fixed-height row output",
           "grid-adapter renders, selects, and focuses extension resources without Core identities",
-          "grid-adapter retains semantic editor drafts for validation outcomes and closes only after acceptance",
+          "grid-adapter retains semantic editor drafts on a refused commit and closes on admission",
           "grid-adapter returns concealed rows to their former place without moving focus",
           "grid-adapter returns focus to the semantic grid root when an activated state action is replaced without owner focus",
           "grid-adapter runs active-cell, navigation, range, copy, paste, fill, and handle behavior through both semantic bindings",
@@ -1094,15 +1190,14 @@
       "selector": {
         "file": "packages/grid-adapter/src/gridInteraction.test.ts",
         "titles": [
-          "semantic range interaction applies only a current accepted destination and never discards superseded writes",
+          "semantic range interaction begins the gesture at once behind an admitted edit and never cancels the write",
           "semantic range interaction bounds edge speed and elapsed work on both axes including narrow viewports",
           "semantic range interaction classifies tolerance once and shares pointer and keyboard anchors through reversal",
           "semantic range interaction edits stationary clicks immediately and uses active or destination fallback for extension",
-          "semantic range interaction keeps pending editor selection tentative and retains the rejected draft attachment",
           "semantic range interaction preserves exact members on append and invalidates accepted scope and authority intentions",
           "semantic range interaction requires pointer adoption and rejects missing structural or hidden destinations",
           "semantic range interaction restores prior selection on cancellation without retaining invalid or substituted membership",
-          "semantic range interaction resumes scrolling after acceptance and cancels a released destination on newer authoring"
+          "semantic range interaction spends the pointer on a refused edit and retains the draft attachment"
         ],
         "project_id": "browser-unit"
       },
@@ -1188,10 +1283,10 @@
         "titles": [
           "retains a captured range across compatible appends and cancels changed membership scope or authority",
           "semantic cell navigation allows read-only navigation without an editor or mutation capability",
-          "semantic cell navigation cancels intentions without cancelling the editor write settlement",
-          "semantic cell navigation rejects membership authority and source-text changes after delayed acceptance",
-          "semantic cell navigation retains the original editor on rejection and never reveals the destination",
-          "semantic cell navigation waits for the existing editor gate and passes the abort signal to virtualized focus",
+          "semantic cell navigation cancels an older intention without cancelling its admitted edit",
+          "semantic cell navigation commits the open editor at once and passes the abort signal to virtualized focus",
+          "semantic cell navigation does not open the destination when the commit changes membership authority or source text",
+          "semantic cell navigation retains the original editor on refusal and never reveals the destination",
           "semantic presentation port publishes ordered identity-only membership without changing revision for value-only refresh"
         ],
         "project_id": "node-unit"

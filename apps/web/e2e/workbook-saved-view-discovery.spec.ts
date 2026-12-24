@@ -183,7 +183,7 @@ test("Saved-view discovery publishes bounded pages and preserves addressed selec
   });
   await expect.poll(() => firstPending).toBe(true);
   await expect(
-    choices.getByRole("option", { name: "Unsaved view", exact: true }),
+    choices.getByRole("option", { name: "Base surface", exact: true }),
   ).toBeVisible();
   await expect(trigger).toContainText(startup.display_name);
   first.release();
@@ -211,7 +211,7 @@ test("Saved-view discovery publishes bounded pages and preserves addressed selec
     ),
   ).toHaveCount(0);
   const base = choices.getByRole("option", {
-    name: "Unsaved view",
+    name: "Base surface",
     exact: true,
   });
   await expect(base).toBeFocused();
@@ -255,6 +255,8 @@ test("Saved-view discovery publishes bounded pages and preserves addressed selec
   expect(continuationAttempts).toBe(2);
   retryFailure.release();
   await expect(retry).toBeFocused();
+  // Retry page takes no press until the failed read has settled.
+  await expect(retry).not.toHaveAttribute("aria-busy", "true");
   await page.keyboard.press("Enter");
   await expect.poll(() => laterPending).toBe(true);
   await expect(retry).toBeFocused();

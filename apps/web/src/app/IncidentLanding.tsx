@@ -5,9 +5,11 @@ import {
   publicErrorCodeTestId,
   publicErrorSummaryTestIds,
 } from "@cartulary/ui-contracts";
-import { ChevronRight, RefreshCw, Search } from "lucide-react";
 import { useRef } from "react";
 import { publicErrorView } from "../services/browserApi";
+import { Button } from "../shared/controls/controls";
+import { Icon } from "../shared/controls/icons";
+import { ListTimestamp } from "../shared/listTimestamp";
 import { IncidentCreationForm } from "./IncidentCreationForm";
 import {
   directoryCanLoadMore,
@@ -15,7 +17,6 @@ import {
   incidentDirectoryStatusText,
 } from "./incidentDirectoryModel";
 import {
-  formatNullableDateTime,
   MutedUnset,
   PublicErrorSummary,
   StatusBadge,
@@ -33,11 +34,9 @@ import {
   labelBlockStyle,
   metadataTextStyle,
   monoMutedStyle,
-  primaryButtonStyle,
   primaryCellStyle,
   searchInputShellStyle,
   searchInputStyle,
-  secondaryButtonStyle,
   sectionEyebrowStyle,
   sectionTitleStyle,
   statusTextStyle,
@@ -48,9 +47,9 @@ import {
   tableCellStyle,
   tableHeaderActionCellStyle,
   tableHeaderCellStyle,
-  tableLinkButtonStyle,
   tableRowStyle,
   tableShellStyle,
+  titleOpenLayoutStyle,
   toolbarGridStyle,
 } from "./landingAdminStyles";
 import type {
@@ -104,23 +103,21 @@ export function IncidentLanding({
           >
             {incidents.length} loaded{hasMoreIncidents ? " +" : ""}
           </p>
-          <button
+          <Button
+            tone="secondary"
             data-testid={incidentLandingTestId("refresh")}
-            style={secondaryButtonStyle}
-            type="button"
             onClick={() => {
               controller.refresh();
             }}
           >
-            <RefreshCw size={15} />
+            <Icon id="refresh" size={15} />
             Refresh
-          </button>
+          </Button>
           {!creation.state.open ? (
-            <button
+            <Button
+              tone="primary"
               ref={createTriggerRef}
               data-testid={incidentLandingTestId("create-open-button")}
-              style={primaryButtonStyle}
-              type="button"
               onClick={() => {
                 creation.controller.open();
               }}
@@ -128,7 +125,7 @@ export function IncidentLanding({
               {creation.state.operation.kind === "editing"
                 ? "New incident"
                 : "Resume incident creation"}
-            </button>
+            </Button>
           ) : null}
         </div>
       </header>
@@ -145,7 +142,7 @@ export function IncidentLanding({
             <label htmlFor="incident-filter" style={labelBlockStyle}>
               Search visible incidents
               <span style={searchInputShellStyle}>
-                <Search size={16} />
+                <Icon id="search" />
                 <input
                   id="incident-filter"
                   data-testid={incidentLandingTestId("search")}
@@ -201,15 +198,11 @@ export function IncidentLanding({
             </p>
           ) : null}
           {state.failure !== null ? (
-            <button
-              style={secondaryButtonStyle}
-              type="button"
-              onClick={() => controller.retry()}
-            >
+            <Button tone="secondary" onClick={() => controller.retry()}>
               {state.failure.restart
                 ? "Refresh first page"
                 : "Retry loading incidents"}
-            </button>
+            </Button>
           ) : null}
 
           {state.phase === "ready" && !hasIncidents ? (
@@ -257,7 +250,15 @@ export function IncidentLanding({
                         >
                           {incident.incident_key}
                         </p>
-                        <p style={strongTextStyle}>{incident.title}</p>
+                        <Button
+                          tone="ghost"
+                          style={titleOpenLayoutStyle}
+                          onClick={() => {
+                            onOpenIncident(incident.incident_id);
+                          }}
+                        >
+                          <span style={strongTextStyle}>{incident.title}</span>
+                        </Button>
                         <p style={metadataTextStyle}>
                           v{incident.incident_version}
                         </p>
@@ -279,27 +280,25 @@ export function IncidentLanding({
                           value={incident.primary_external_case_ref}
                         />
                       </td>
-                      <td
-                        data-generated-metadata="directory-updated-at"
-                        style={tableCellStyle}
-                        title={incident.updated_at}
-                      >
-                        {formatNullableDateTime(incident.updated_at)}
+                      <td style={tableCellStyle}>
+                        <ListTimestamp
+                          data-generated-metadata="directory-updated-at"
+                          value={incident.updated_at}
+                        />
                       </td>
                       <td style={tableActionCellStyle}>
-                        <button
+                        <Button
+                          tone="quiet"
                           data-testid={landingIncidentOpenButtonTestId(
                             incident.incident_id,
                           )}
-                          style={tableLinkButtonStyle}
-                          type="button"
                           onClick={() => {
                             onOpenIncident(incident.incident_id);
                           }}
                         >
                           Open
-                          <ChevronRight size={15} />
-                        </button>
+                          <Icon id="go" size={15} />
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -309,16 +308,15 @@ export function IncidentLanding({
           ) : null}
 
           {hasMoreIncidents ? (
-            <button
+            <Button
+              tone="secondary"
               disabled={!directoryCanLoadMore(state)}
-              style={secondaryButtonStyle}
-              type="button"
               onClick={() => {
                 controller.loadMore();
               }}
             >
               Load more incidents
-            </button>
+            </Button>
           ) : null}
         </section>
       </div>

@@ -3,11 +3,11 @@ import {
   networkAnalysisTableTabTestId,
   networkAnalysisTestId,
 } from "@cartulary/ui-contracts";
-import { Link2, Network, RefreshCw, Table2, Upload } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   type ComponentType,
   type CSSProperties,
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -17,11 +17,11 @@ import {
 } from "react";
 import { IncidentCollaborationBoundary } from "../collaboration/IncidentCollaborationSession";
 import { useExtensionAvailabilityController } from "../extensions/ExtensionAvailabilityContext";
+import { Button, IconButton, Tab } from "../shared/controls/controls";
+import { Icon } from "../shared/controls/icons";
 import type { WorkbookIncidentRole } from "../shared/workbookShellContracts";
 import {
-  NetworkFlowButton,
   NetworkFlowChromeStyles,
-  NetworkFlowIconButton,
   networkFlowChromeRootClassName,
 } from "./NetworkFlowControls";
 import { NetworkFlowExplorationPanel } from "./NetworkFlowExplorationPanel";
@@ -105,7 +105,11 @@ export type NetworkAnalysisWorkspaceProps = {
   readonly indicatorLinkController: NetworkFlowIndicatorLinkController;
   readonly savedGraphController: SavedGraphController;
   readonly importController: NetworkFlowImportController;
-  readonly workbookStatus?: ReactNode;
+  /**
+   * The workspace's status strip, complete, holding the status passed to it.
+   * Workbook composition supplies it; the workspace places it as its last row.
+   */
+  readonly statusStrip: (workspaceStatus?: ReactNode) => ReactNode;
   readonly workAreaFrame: ComponentType<{ readonly children: ReactNode }>;
   readonly workbookNavigation?: ReactNode;
   readonly apiBase?: string | undefined;
@@ -131,7 +135,7 @@ function NetworkAnalysisWorkspaceContent({
   indicatorLinkController: indicatorLinkOperation,
   importController: importOperation,
   savedGraphController: savedGraphOperation,
-  workbookStatus,
+  statusStrip,
   workbookNavigation,
   workAreaFrame,
   apiBase,
@@ -520,6 +524,8 @@ function NetworkAnalysisWorkspaceContent({
   const empty =
     tableController.loadState === "ready" &&
     tableController.tables.length === 0;
+  // A notice from the table operation, else the workspace's own message.
+  const statusNotice = tableController.notice || message || null;
   const visibleError =
     protectedStateError ?? errorMessage ?? tableController.error;
   const blockingState = networkFlowWorkspaceBlockingState({
@@ -557,16 +563,15 @@ function NetworkAnalysisWorkspaceContent({
         </div>
         <div style={viewActionsStyle}>
           <TableLifecycleControls controller={tableOperation} />
-          <NetworkFlowIconButton
-            aria-label="Refresh tables"
+          <IconButton
+            label="Refresh tables"
             data-testid={networkAnalysisTestId("refresh")}
-            title="Refresh"
             onClick={() => {
               void tableController.loadTables();
             }}
           >
-            <RefreshCw aria-hidden="true" size={16} />
-          </NetworkFlowIconButton>
+            <Icon id="refresh" />
+          </IconButton>
           <input
             ref={fileInputRef}
             accept=".csv,text/csv"
@@ -576,9 +581,9 @@ function NetworkAnalysisWorkspaceContent({
             onChange={importController.handleImportChange}
           />
           {canImport || importController.hasWork ? (
-            <NetworkFlowButton
+            <Button
+              tone="primary"
               data-testid={networkAnalysisTestId("import-trigger")}
-              variant="primary"
               disabled={
                 !importController.state.canWrite && !importController.hasWork
               }
@@ -588,11 +593,11 @@ function NetworkAnalysisWorkspaceContent({
                   : fileInputRef.current?.click()
               }
             >
-              <Upload aria-hidden="true" size={16} />
+              <Icon id="import" />
               {importController.hasWork
                 ? "Review current import"
                 : "Import NetFlow CSV"}
-            </NetworkFlowButton>
+            </Button>
           ) : null}
         </div>
       </header>
@@ -602,7 +607,7 @@ function NetworkAnalysisWorkspaceContent({
             const selected =
               table.network_flow_table_id === tableController.activeTableId;
             return (
-              <NetworkFlowButton
+              <Tab
                 key={table.network_flow_table_id}
                 aria-controls="network-flow-work-area"
                 data-network-flow-table-id={table.network_flow_table_id}
@@ -611,9 +616,7 @@ function NetworkAnalysisWorkspaceContent({
                   table.network_flow_table_id,
                 )}
                 role="tab"
-                selected={selected}
                 tabIndex={selected ? 0 : -1}
-                variant="mode"
                 onKeyDown={(event) => {
                   if (
                     event.key !== "ArrowLeft" &&
@@ -654,7 +657,7 @@ function NetworkAnalysisWorkspaceContent({
                   {table.display_name}
                 </span>
                 <small style={tabCountStyle}>{index + 1}</small>
-              </NetworkFlowButton>
+              </Tab>
             );
           })}
         </div>
@@ -662,38 +665,32 @@ function NetworkAnalysisWorkspaceContent({
 
       <div style={modeBarStyle}>
         {workbookNavigation}
-        <NetworkFlowButton
+        <Tab
           aria-pressed={mode === "rows"}
           data-testid={networkAnalysisTestId("mode-rows")}
           disabled={tableController.activeTable === null}
-          selected={mode === "rows"}
-          variant="mode"
           onClick={() => setMode("rows")}
         >
-          <Table2 aria-hidden="true" size={15} />
+          <Icon id="rows" size={15} />
           Rows
-        </NetworkFlowButton>
-        <NetworkFlowButton
+        </Tab>
+        <Tab
           aria-pressed={mode === "rejected"}
           data-testid={networkAnalysisTestId("mode-rejected")}
           disabled={tableController.activeTable === null}
-          selected={mode === "rejected"}
-          variant="mode"
           onClick={() => setMode("rejected")}
         >
           Rejected
-        </NetworkFlowButton>
-        <NetworkFlowButton
+        </Tab>
+        <Tab
           aria-pressed={mode === "graph"}
           data-testid={networkAnalysisTestId("mode-graph")}
           disabled={tableController.tables.length === 0}
-          selected={mode === "graph"}
-          variant="mode"
           onClick={() => setMode("graph")}
         >
-          <Network aria-hidden="true" size={15} />
+          <Icon id="graph" size={15} />
           Graph
-        </NetworkFlowButton>
+        </Tab>
       </div>
 
       <div style={queryBandsStyle}>
@@ -707,12 +704,9 @@ function NetworkAnalysisWorkspaceContent({
               The selected record could not be applied as a Network Flow filter,
               so Network Analysis opened without one.
             </span>
-            <NetworkFlowButton
-              variant="secondary"
-              onClick={() => setSeedRejected(false)}
-            >
+            <Button tone="secondary" onClick={() => setSeedRejected(false)}>
               Dismiss
-            </NetworkFlowButton>
+            </Button>
           </p>
         ) : null}
         {tableController.activeTable === null ? null : (
@@ -797,24 +791,20 @@ function NetworkAnalysisWorkspaceContent({
                 <legend style={visuallyHiddenStyle}>
                   Graph workspace mode
                 </legend>
-                <NetworkFlowButton
+                <Tab
                   aria-pressed={graphSurface === "explore"}
                   data-testid={networkAnalysisTestId("graph-surface-explore")}
-                  selected={graphSurface === "explore"}
-                  variant="mode"
                   onClick={() => changeGraphSurface("explore")}
                 >
                   Unsaved exploration
-                </NetworkFlowButton>
-                <NetworkFlowButton
+                </Tab>
+                <Tab
                   aria-pressed={graphSurface === "saved"}
                   data-testid={networkAnalysisTestId("graph-surface-saved")}
-                  selected={graphSurface === "saved"}
-                  variant="mode"
                   onClick={() => changeGraphSurface("saved")}
                 >
                   Saved graphs
-                </NetworkFlowButton>
+                </Tab>
               </fieldset>
               {graphSurface === "saved" ? (
                 <NetworkFlowSavedGraphPanel
@@ -925,59 +915,79 @@ function NetworkAnalysisWorkspaceContent({
         </WorkAreaFrame>
       </div>
 
-      <div
-        data-testid={networkAnalysisTestId("status-strip")}
-        style={statusStripStyle}
-      >
-        {workbookStatus}
-        <span
-          style={{
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-          aria-atomic="true"
-          aria-live="polite"
-          role="status"
-        >
-          <span>
-            {tableController.loadState === "loading"
-              ? "Loading"
-              : tableController.loadState === "refreshing"
-                ? "Refreshing table metadata"
-                : `${tableController.tables.length} active table${
-                    tableController.tables.length === 1 ? "" : "s"
-                  }`}
-          </span>
-          {tableController.notice || message ? (
-            <span data-testid={networkAnalysisTestId("stale-state")}>
-              {tableController.notice ?? message}
-              {tableController.operation?.status === "acknowledged" &&
-              tableController.loadState === "error"
-                ? " Completed; current table metadata could not be refreshed."
-                : null}
+      {statusStrip(
+        statusParts([
+          <span
+            key="status"
+            aria-atomic="true"
+            aria-live="polite"
+            data-testid={networkAnalysisTestId("status")}
+            role="status"
+          >
+            {statusParts([
+              <span key="tables">
+                {tableController.loadState === "loading"
+                  ? "Loading"
+                  : tableController.loadState === "refreshing"
+                    ? "Refreshing table metadata"
+                    : `${tableController.tables.length} active table${
+                        tableController.tables.length === 1 ? "" : "s"
+                      }`}
+              </span>,
+              statusNotice === null ? null : (
+                <span
+                  key="notice"
+                  data-testid={networkAnalysisTestId("stale-state")}
+                >
+                  {statusNotice}
+                  {tableController.operation?.status === "acknowledged" &&
+                  tableController.loadState === "error"
+                    ? " Completed; current table metadata could not be refreshed."
+                    : null}
+                </span>
+              ),
+              effectiveStatus === null ? null : (
+                <span key="state" data-network-flow-state={effectiveStatus}>
+                  {effectiveStatus.replaceAll("_", " ")}
+                </span>
+              ),
+              effectiveStatus !== null &&
+              importController.hasWork &&
+              networkFlowImportStatus(importController.state) !== null ? (
+                <span key="import">{importController.state.message}</span>
+              ) : null,
+            ])}
+          </span>,
+          visibleError ? (
+            <span
+              key="error"
+              aria-atomic="true"
+              role="alert"
+              style={errorTextStyle}
+            >
+              Error: {networkFlowErrorMessage(visibleError)}
             </span>
-          ) : null}
-          {effectiveStatus !== null ? (
-            <span data-network-flow-state={effectiveStatus}>
-              {" · "}
-              {effectiveStatus.replaceAll("_", " ")}
-              {importController.hasWork &&
-              networkFlowImportStatus(importController.state) !== null
-                ? ` · ${importController.state.message}`
-                : ""}
-            </span>
-          ) : null}
-        </span>
-        {visibleError ? (
-          <span aria-atomic="true" role="alert" style={errorTextStyle}>
-            Error: {networkFlowErrorMessage(visibleError)}
-          </span>
-        ) : null}
-      </div>
+          ) : null,
+        ]),
+      )}
     </section>
   );
+}
+
+/**
+ * The parts of a status line that are present, each apart from the next by
+ * one mark. No part carries a separator of its own, so any of them can be
+ * absent.
+ */
+function statusParts(parts: readonly (ReactElement | null)[]): ReactNode {
+  return parts
+    .filter((part) => part !== null)
+    .map((part, index) => (
+      <Fragment key={part.key}>
+        {index === 0 ? null : " · "}
+        {part}
+      </Fragment>
+    ));
 }
 
 export function NetworkAnalysisWorkspace(props: NetworkAnalysisWorkspaceProps) {
@@ -1063,9 +1073,9 @@ function NetworkFlowBlockingState({
       </strong>
       <span>{state.message}</span>
       {state.kind === "unavailable" ? (
-        <NetworkFlowButton variant="secondary" onClick={onRetry}>
+        <Button tone="secondary" onClick={onRetry}>
           Retry
-        </NetworkFlowButton>
+        </Button>
       ) : null}
     </section>
   );
@@ -1086,14 +1096,15 @@ function EmptyNetworkAnalysisState({
       style={emptyStateStyle}
     >
       {canImport ? (
-        <NetworkFlowButton
-          pending={importing}
-          variant="primary"
+        <Button
+          tone="primary"
+          aria-busy={importing || undefined}
+          disabled={importing}
           onClick={onImport}
         >
-          <Upload aria-hidden="true" size={16} />
+          <Icon id="import" />
           Import NetFlow CSV
-        </NetworkFlowButton>
+        </Button>
       ) : (
         <span style={mutedTextStyle}>No active Network Flow tables.</span>
       )}
@@ -1166,23 +1177,23 @@ function RowsPanel({
           {linkLimitError !== null ? (
             <>
               <span role="alert">{linkLimitError}</span>
-              <NetworkFlowButton onClick={onRetryLinkLimit}>
+              <Button tone="secondary" onClick={onRetryLinkLimit}>
                 Retry link limits
-              </NetworkFlowButton>
+              </Button>
             </>
           ) : null}
-          <NetworkFlowButton
+          <Button
+            tone="secondary"
             disabled={rowLinkSelection === null}
-            variant="secondary"
             onClick={onBeginLink}
           >
-            <Link2 aria-hidden="true" size={15} />
+            <Icon id="link" size={15} />
             {rowLinkSelection === null
               ? "Select one IP cell or same-value IP range"
               : `Link ${rowLinkSelection.rows.length} selected row${
                   rowLinkSelection.rows.length === 1 ? "" : "s"
                 }`}
-          </NetworkFlowButton>
+          </Button>
         </div>
       ) : null}
       <NetworkFlowAcceptedGrid
@@ -1255,13 +1266,13 @@ function SeededResultsPanel({
             <legend style={visuallyHiddenStyle}>Further table scopes</legend>
             {scopes.map((candidate, index) =>
               index === scopeIndex ? null : (
-                <NetworkFlowButton
+                <Button
+                  tone="secondary"
                   key={candidate.first}
-                  variant="secondary"
                   onClick={() => controller.selectScope(index)}
                 >
                   Search {seededScopeLabel(candidate, tables.length)}
-                </NetworkFlowButton>
+                </Button>
               ),
             )}
           </fieldset>
@@ -1533,20 +1544,6 @@ const panelHeaderStyle = {
   padding: "var(--ct-spacing-sm) var(--ct-spacing-md)",
   borderBlockEnd: "var(--ct-border-hairline)",
   background: "var(--ct-colors-surface-1)",
-} satisfies CSSProperties;
-
-const statusStripStyle = {
-  display: "flex",
-  alignItems: "center",
-  gap: "var(--ct-spacing-md)",
-  minBlockSize: "var(--ct-layout-statusStripHeight)",
-  paddingInline: "var(--ct-spacing-md)",
-  borderBlockStart: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-1)",
-  color: "var(--ct-colors-ink-muted)",
-  fontSize: "0.75rem",
-  overflowX: "auto",
-  whiteSpace: "nowrap",
 } satisfies CSSProperties;
 
 const linkActionsStyle = {

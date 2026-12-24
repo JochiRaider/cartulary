@@ -29,9 +29,14 @@ installs packages, downloads tools/browsers, or pulls service images. Use the
 closed recovery guidance printed with the failure's phase, subject, and condition.
 A missing or stale frontend installation proof requires `make bootstrap PART=frontend`.
 
-Command results and receipts use v2; browser action requests use v3. The action
-contract retains `zoom` with `percent` of 100 or 125 and adds `diagnostic_snapshot`. Capture/analysis
-requests, bundles and locators retain their existing versions. Before upgrading or rolling back, stop each active session
+Command results and receipts use v2; browser action requests and bundles use v5.
+The action contract takes `zoom` with `percent` of 100, 125 or 200, `text_spacing`
+and `diagnostic_snapshot`, and adds `hover` and `hold_writes`. `hover` rests the
+pointer on a target, so a capture shows its hover state. `hold_writes` withholds
+write responses from the page, so a capture shows the state while a write is in
+flight. Each capture records the pointer state and whether writes were held.
+Capture and analysis requests and locators retain their existing versions.
+Before upgrading or rolling back, stop each active session
 through its exact locator using the currently running implementation and confirm
 complete cleanup. Upgrade producers and consumers together, run explicit setup
 when requested by readiness, then start fresh sessions. Never translate historical
@@ -68,7 +73,7 @@ Create request files outside documentation paths, with directories 0700 and file
 request is:
 
 ```json
-{"schema_id":"cartulary.ui_review_action.v4","expected_epoch":0,"action":"snapshot","parameters":{}}
+{"schema_id":"cartulary.ui_review_action.v5","expected_epoch":0,"action":"snapshot","parameters":{}}
 ```
 
 Submit it using `make ui-browser UI_SESSION=<exact-session.json>
@@ -82,7 +87,7 @@ take a fresh snapshot before deciding what to do next; never blindly replay an
 action with uncertain effects.
 
 For a bundled-CLI accessibility snapshot of the current page, submit the same
-`ui-browser` command with a v3 request containing `action: "diagnostic_snapshot"`
+`ui-browser` command with a request containing `action: "diagnostic_snapshot"`
 and `parameters: {}`. It preserves the epoch, existing actionable references,
 focus, scroll and viewport. Read its text through the returned observations link.
 CLI reference labels in that text are diagnostic only: obtain actionable

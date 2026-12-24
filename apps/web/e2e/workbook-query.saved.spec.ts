@@ -28,6 +28,7 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import {
   authorLiteralMembers,
   expectLiteralMembership,
@@ -126,9 +127,10 @@ test("Timestamp saved queries reload and reopen without losing fractional instan
   await page.goto(
     `/?incident_id=${incident}&view_schema_id=${taskRequestsViewSchemaId}`,
   );
-  await expect(
+  await expectBrowsingStatus(
     page.getByRole("group", { name: "Workbook browsing" }),
-  ).toContainText("5 records loaded");
+    { rows: 5 },
+  );
   await page
     .getByTestId(workbookFilterPopoverTriggerTestId(taskRequestsViewSchemaId))
     .click();
@@ -172,9 +174,10 @@ test("Timestamp saved queries reload and reopen without losing fractional instan
     { field_key: "task.due_at", op: "range", arg },
   ]);
   await page.reload();
-  await expect(
+  await expectBrowsingStatus(
     page.getByRole("group", { name: "Workbook browsing" }),
-  ).toContainText("3 records loaded");
+    { rows: 3 },
+  );
   await page
     .getByTestId(
       workbookQueryEntryTestId(
@@ -266,9 +269,10 @@ test("Timestamp saved queries reload and reopen without losing fractional instan
   await page
     .getByTestId(gridFilterApplyTestId(taskRequestsViewSchemaId))
     .click();
-  await expect(
+  await expectBrowsingStatus(
     page.getByRole("group", { name: "Workbook browsing" }),
-  ).toContainText("3 records loaded");
+    { rows: 3 },
+  );
   await removeOwnedRoute(page, savedReads, olderRead);
   await removeOwnedRoute(page, startupRead, olderRead);
   const updated = page.waitForResponse(
@@ -326,7 +330,7 @@ test("Workbook canonical filters continue without feedback and saved views retai
     `/?incident_id=${incident}&view_schema_id=${encodeURIComponent(notesViewSchemaId)}`,
   );
   const controls = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   const before = notes.length;
   await applyFilterChip(
     page,
@@ -337,7 +341,7 @@ test("Workbook canonical filters continue without feedback and saved views retai
   await expect
     .poll(() => notes.at(-1)?.response.meta.query.filters.length)
     .toBe(1);
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   let normalized = notes.at(-1);
   if (!normalized) throw new Error("Missing canonical read");
   const arg = normalized.response.meta.query.filters[0]?.arg;
@@ -362,7 +366,7 @@ test("Workbook canonical filters continue without feedback and saved views retai
   await expect
     .poll(() => notes.at(-1)?.response.meta.query.filters.length)
     .toBe(2);
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   normalized = notes.at(-1);
   if (!normalized) throw new Error("Missing set-like canonical read");
   expect(
@@ -374,9 +378,7 @@ test("Workbook canonical filters continue without feedback and saved views retai
   await controls
     .getByRole("button", { name: "Load more", exact: true })
     .click();
-  await expect(controls).toContainText(
-    "105 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(controls, { rows: 105, continuation: "end" });
   expect(notes.at(-1)?.request.filters).toEqual(
     normalized.response.meta.query.filters,
   );
@@ -406,7 +408,7 @@ test("Workbook canonical filters continue without feedback and saved views retai
   await switchOrdinarySheet(page, timelineViewSchemaId);
   await selectSavedView(page, timelineViewSchemaId, grouped.saved_view_id);
   await expect.poll(() => timeline.at(-1)?.request.sort).toEqual(sorts);
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   expect(timeline.at(-1)?.request.group_by).toBe("timeline.capture_state");
   expect(timeline.at(-1)?.response.meta.query.sort).toHaveLength(10);
   await expect(
@@ -415,9 +417,7 @@ test("Workbook canonical filters continue without feedback and saved views retai
   await controls
     .getByRole("button", { name: "Load more", exact: true })
     .click();
-  await expect(controls).toContainText(
-    "105 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(controls, { rows: 105, continuation: "end" });
   expect(timeline.at(-1)?.request.sort).toEqual(sorts);
   await page
     .getByTestId(workbookSortMenuTriggerTestId(timelineViewSchemaId))
@@ -449,7 +449,7 @@ test("Workbook canonical filters continue without feedback and saved views retai
   expect(cleared.query_json.sort).toEqual([]);
   expect(cleared.query_json.group_by).toBeUndefined();
   await switchOrdinarySheet(page, evidenceView);
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   await page
     .getByTestId(workbookFilterPopoverTriggerTestId(evidenceView))
     .click();
@@ -464,7 +464,7 @@ test("Workbook canonical filters continue without feedback and saved views retai
   await expect
     .poll(() => evidenceReads.at(-1)?.response.meta.query.filters.length)
     .toBe(1);
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   const prefix = evidenceReads.at(-1);
   if (!prefix) throw new Error("Missing prefix response");
   expect(prefix.response.meta.query.filters[0]?.arg).toEqual({
@@ -482,9 +482,7 @@ test("Workbook canonical filters continue without feedback and saved views retai
   await controls
     .getByRole("button", { name: "Load more", exact: true })
     .click();
-  await expect(controls).toContainText(
-    "105 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(controls, { rows: 105, continuation: "end" });
   expect(evidenceReads.at(-1)?.request.filters).toEqual(
     prefix.response.meta.query.filters,
   );

@@ -1,3 +1,4 @@
+import { Button } from "../../shared/controls/controls";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // The deck list (Design §13.2, tracker BW-6.4): one dense row per
 // deck, in the server's order, with Create, Rename, Copy and Retire for
@@ -733,14 +734,9 @@ export function DeckList({ onOpen }: DeckListProps) {
   };
 
   const createButton = (
-    <button
-      className="rb-button rb-button--primary"
-      data-testid={createTestId}
-      onClick={openCreate}
-      type="button"
-    >
+    <Button tone="primary" data-testid={createTestId} onClick={openCreate}>
       Create deck
-    </button>
+    </Button>
   );
   const dialogOpen = writable && (creating || retiring !== null);
 
@@ -778,13 +774,9 @@ export function DeckList({ onOpen }: DeckListProps) {
                 : "Decks could not be refreshed."}{" "}
               The list may be out of date.
             </p>
-            <button
-              className="rb-button"
-              onClick={() => retry("refresh")}
-              type="button"
-            >
+            <Button tone="secondary" onClick={() => retry("refresh")}>
               Retry
-            </button>
+            </Button>
           </div>
         ) : null}
         {notice?.urgent ? (
@@ -803,13 +795,9 @@ export function DeckList({ onOpen }: DeckListProps) {
                 ? temporaryUnavailabilityText()
                 : "Decks could not be loaded."}
             </p>
-            <button
-              className="rb-button"
-              onClick={() => retry("initial")}
-              type="button"
-            >
+            <Button tone="secondary" onClick={() => retry("initial")}>
               Retry
-            </button>
+            </Button>
           </div>
         ) : listing.kind === "denied" ? (
           <p className="rb-deck-list__state rb-muted" role="alert">
@@ -863,16 +851,15 @@ export function DeckList({ onOpen }: DeckListProps) {
             </ul>
             {listing.next === null ? null : (
               <div className="rb-deck-list__more">
-                <button
+                <Button
+                  tone="secondary"
                   aria-busy={more === "loading" || undefined}
                   aria-disabled={more === "loading" || undefined}
-                  className="rb-button"
                   data-testid={reportBuilderTestId("deck-list-more")}
                   onClick={() => void showMore()}
-                  type="button"
                 >
                   Show more
-                </button>
+                </Button>
               </div>
             )}
           </>

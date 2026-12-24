@@ -1,5 +1,5 @@
 import { type CSSProperties, forwardRef } from "react";
-import { WorkbookInspectorActionButton as Button } from "../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../shared/controls/controls";
 
 export const WorkbookQueueOverflowNotice = forwardRef<
   HTMLElement,

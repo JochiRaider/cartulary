@@ -3,13 +3,13 @@ import {
   timelineDraftEvidenceAttachSectionTestId,
   timelineDraftEvidenceFileInputTestId,
 } from "@cartulary/ui-contracts";
-import { Paperclip } from "lucide-react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from "react";
+import { IconButton } from "../../../shared/controls/controls";
+import { Icon } from "../../../shared/controls/icons";
 import { useEvidenceFilePicker } from "../../features/evidence/EvidenceAttachmentEntry";
 import type { TimelineFileSource } from "../../features/evidence/timelineFileOperation";
 import { captureTimelineFileSource } from "../models/timelineEvidenceAttachmentPlan";
 import type { WorkbookRow } from "../models/timelineRowModel";
-import { actionButtonStyle } from "./TimelineWorkbookStyles";
 
 export function DraftRowCreateButton({
   onCreate,
@@ -47,12 +47,11 @@ export function DraftRowCreateButton({
       data-testid={timelineDraftEvidenceAttachSectionTestId()}
       style={draftRowActionsStyle}
     >
-      <button
-        aria-label="Create timeline row"
+      <IconButton
+        label="Create timeline row"
         data-testid={draftRowCreateButtonTestId()}
         disabled={row.pendingSignature !== null}
         style={draftRowCreateButtonStyle}
-        type="button"
         onClick={handleCreateClick}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -72,29 +71,23 @@ export function DraftRowCreateButton({
           event.stopPropagation();
         }}
       >
-        +
-      </button>
+        <Icon id="add_row" size={12} />
+      </IconButton>
       {onFilesSelected ? (
         <>
-          <button
+          <IconButton
             data-grid-editor-external-action="true"
-            aria-label="Attach evidence to draft timeline row"
+            label="Attach evidence to draft timeline row"
             disabled={row.pendingSignature !== null}
-            style={{
-              ...draftRowCreateButtonStyle,
-              cursor: row.pendingSignature === null ? "pointer" : "not-allowed",
-              opacity: row.pendingSignature === null ? 1 : 0.55,
-            }}
-            title="Attach evidence"
-            type="button"
+            style={draftRowCreateButtonStyle}
             onClick={openDraftEvidencePicker}
             onMouseDown={(event) => {
               event.preventDefault();
               event.stopPropagation();
             }}
           >
-            <Paperclip aria-hidden="true" size={12} />
-          </button>
+            <Icon id="evidence_attach" size={12} />
+          </IconButton>
           <input
             ref={picker.input}
             aria-label="Attach evidence to draft timeline row"
@@ -111,17 +104,12 @@ export function DraftRowCreateButton({
   );
 }
 
+// Layout only: both gutter controls are squares of the draft row's height.
 const draftRowCreateButtonStyle = {
-  ...actionButtonStyle,
-  display: "inline-grid",
-  placeItems: "center",
   inlineSize: "1.4rem",
   blockSize: "1.4rem",
   minInlineSize: "1.4rem",
-  padding: 0,
-  fontSize: "0.9rem",
-  fontWeight: 700,
-  lineHeight: 1,
+  minBlockSize: 0,
 };
 
 const draftRowActionsStyle = {

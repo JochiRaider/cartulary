@@ -46,6 +46,10 @@ import {
 import { disableWorkbookSockets } from "./support/transport/socketIsolation";
 import { activateSemanticGridCell } from "./support/workbook/authoring";
 import {
+  committedGridCell,
+  expectCellWriteMarker,
+} from "./support/workbook/cellWriteState";
+import {
   createViewRow,
   patchRecord,
   queryViewRows,
@@ -449,8 +453,9 @@ test("Timeline scalar clipboard production characterization", async ({
         });
         await selection(input, 0);
         await paste(page, '雪\t"quoted"\r\nline\n');
-        const prefix =
-          fieldKey === source ? '雪\t"quoted" line' : '雪\t"quoted"\nline\n';
+        // Both fields keep the pasted line breaks; the browser's own paste
+        // writes each as a line feed.
+        const prefix = '雪\t"quoted"\nline\n';
         await record("beginning delimiters", {
           value: `${prefix} B🙂Z gamma`,
           start: prefix.length,
@@ -545,8 +550,12 @@ test("Timeline scalar native paste joins rapid departure and retains rejected dr
           surface === "grid" &&
           (departure === "Enter" || departure === "Tab")
         ) {
-          await expect(input).toBeFocused();
-          await expect(input).toHaveValue("alpha pasted Ω gamma");
+          // The key left on admission; the cell carries the pasted value.
+          await expect(input).toHaveCount(0);
+          await expectCellWriteMarker(
+            committedGridCell(page, recordId, synopsis),
+            "pending",
+          );
         }
         held.release();
         await held.waitForCompletion;
@@ -579,16 +588,22 @@ test("Timeline scalar native paste joins rapid departure and retains rejected dr
     patches.failNextPatch(400, "invalid_mutation_payload", { recordId });
     await selection(input, 0, originalText.length);
     await paste(page, "  exact rejected Ω\t\n  ");
-    await input.press(surface === "grid" ? "Tab" : "Control+Enter");
-    if (surface === "grid")
+    if (surface === "grid") {
+      // The paste's own write is rejected while its editor is still attached.
+      // Once the rejection has arrived, the editor keeps the exact draft and
+      // Tab is refused before admission. A Tab handled before the rejection
+      // leaves on admission instead, so the key waits for it.
       await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
-    else
+      await input.press("Tab");
+    } else {
+      await input.press("Control+Enter");
       await expect(
         page
           .locator("[data-inspector-editor-field]")
           .getByRole("alert")
           .first(),
       ).toBeVisible();
+    }
     await expect(input).toHaveValue("  exact rejected Ω\t\n  ");
     await input.focus();
     await page.keyboard.press(surface === "grid" ? "Enter" : "Tab");
@@ -624,8 +639,8 @@ test("Timeline scalar older receipts preserve newer equal edits and independent 
       await paste(page, "same paste Ω");
       if (surface === "inspector") await input.press("Control+Enter");
       await held.waitForHit;
-      if (surface === "grid") await input.press("Enter");
-      // A later equal-text replacement fences this pending departure.
+      // A later equal-text replacement is newer authoring that the older
+      // receipt must leave alone.
       await selection(input, 0, "same paste Ω".length);
       await paste(page, "same paste Ω");
       await page.keyboard.type(" newer");

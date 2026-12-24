@@ -61,6 +61,10 @@ The adopted owner governs behavior; schemas are its machine projections.
   page. Its reference labels are diagnostic text; use ordinary snapshots for
   actionable Cartulary references. The harness owns attachment and cleanup; do
   not run raw CLI commands, create CLI sessions, or install upstream skills.
+- For a hover state, send `hover` and then capture. For a state that lasts only
+  while a write is in flight, send `hold_writes` with `held: true`, act, capture,
+  then release it. Confirm both in the capture's observation context (`pointer`,
+  `writes_held`) before reading the image as that state.
 - Write requests as UTF-8 JSON in unique caller-owned scratch storage: directories
   `0700`, files `0600`, outside documentation paths. Keep private text in request
   files, not command arguments. Do not tee transient results into retained logs.

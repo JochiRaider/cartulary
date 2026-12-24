@@ -4,9 +4,9 @@ import {
   isRecordReferenceField,
 } from "@cartulary/view-contracts";
 import { type CSSProperties, useContext } from "react";
+import { Button } from "../../shared/controls/controls";
 import { useWorkbookWorkbench } from "../navigation/WorkbookWorkbenchContext";
 import { admitCanonicalInspectorFeature } from "./canonicalInspectorAdmission";
-import { WorkbookInspectorActionButton as Button } from "./presentation/WorkbookInspectorActions";
 import { WorkbookInspectorCommandSubject } from "./presentation/WorkbookInspectorCommandSubject";
 
 /** One related record and the base surface its own reference supplies. */

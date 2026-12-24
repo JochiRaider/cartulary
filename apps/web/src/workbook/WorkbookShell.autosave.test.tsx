@@ -539,8 +539,17 @@ describe("Timeline workbook autosave coverage", () => {
       ],
     });
 
-    await changeInputValue(summaryInput, "Second pending summary");
-    fireEvent.blur(summaryInput);
+    // The first edit left its cell at admission. The cell takes a newer edit
+    // while that write is still in flight.
+    await waitFor(() => expect(summaryInput.isConnected).toBe(false));
+    const followUpInput = (await findWorkbookCell(
+      document.body,
+      timelineViewSchemaId,
+      "20000000-0000-4000-8000-000000000001",
+      "timeline.activity_synopsis_text",
+    )) as HTMLInputElement;
+    await changeInputValue(followUpInput, "Second pending summary");
+    fireEvent.blur(followUpInput);
 
     await flushWorkbookAsync();
     expect(fetchMock).toHaveBeenCalledTimes(2);

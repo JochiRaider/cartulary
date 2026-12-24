@@ -33,6 +33,7 @@ import {
 } from "./support/transport/requestInterception";
 import { settledRequest } from "./support/transport/settledRequest";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
+import { expectStatusStripIntact } from "./support/workbook/responsiveControls";
 
 const test = base.extend<NetworkFlowFixtureFields>(networkFlowFixtureSetup);
 
@@ -525,7 +526,7 @@ test("Network Analysis claimed empty state exposes import entry", async ({
   ).toBeVisible();
   await expect(
     page.getByTestId(networkAnalysisTestId("import-trigger")),
-  ).toHaveAttribute("data-network-flow-variant", "primary");
+  ).toHaveAttribute("data-ct-tone", "primary");
   const duplicate = await page.context().newPage();
   try {
     await duplicate.goto(`/?incident_id=${incidentId}`);
@@ -568,9 +569,9 @@ test("Network Analysis import creates one inner table tab", async ({
   await expect(
     page.getByRole("tab", { name: /cisco-sna-minimal/ }),
   ).toHaveCount(1);
-  await expect(
-    page.getByTestId(networkAnalysisTestId("status-strip")),
-  ).toContainText("1 active table");
+  await expect(page.getByTestId(networkAnalysisTestId("status"))).toContainText(
+    "1 active table",
+  );
   await expect(
     page.getByTestId(networkAnalysisTestId("accepted-grid")),
   ).toBeVisible();
@@ -791,9 +792,10 @@ test("Network Analysis soft delete removes active table tab", async ({
   await expect(
     page.getByLabel("Empty Network Analysis workspace"),
   ).toBeVisible();
-  await expect(
-    page.getByTestId(networkAnalysisTestId("status-strip")),
-  ).toContainText("delete-me was deleted");
+  // The status states its parts apart: the table count, then the notice.
+  await expect(page.getByTestId(networkAnalysisTestId("status"))).toHaveText(
+    "0 active tables · delete-me was deleted.",
+  );
 });
 
 test("Network Analysis graph mode exposes table selection controls", async ({
@@ -809,6 +811,9 @@ test("Network Analysis graph mode exposes table selection controls", async ({
     displayName: "scope-b",
     file: networkFlowMinimalCSV,
   });
+  // The rows view, then the graph view: the workbook's status strip is whole
+  // on both, and More views can leave the workspace by pointer.
+  await expectStatusStripIntact(page);
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
 
   const scope = page.getByTestId(networkAnalysisTestId("graph-scope"));
@@ -818,6 +823,7 @@ test("Network Analysis graph mode exposes table selection controls", async ({
   await scope.getByRole("checkbox", { name: "scope-a" }).check();
   await expect(scope.getByRole("checkbox", { name: "scope-a" })).toBeChecked();
   await page.getByRole("button", { name: "Apply query", exact: true }).click();
+  await expectStatusStripIntact(page);
 });
 
 test("Network Analysis table graph defaults to active-table scope", async ({
@@ -1637,9 +1643,9 @@ test("Verify Network Analysis clears protected grid, inspector, graph, contribut
   await expect(
     page.getByTestId(networkAnalysisTestId("mode-graph")),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    page.getByTestId(networkAnalysisTestId("status-strip")),
-  ).toContainText("graph stale");
+  await expect(page.getByTestId(networkAnalysisTestId("status"))).toContainText(
+    "graph stale",
+  );
   await page
     .getByRole("button", { name: "Recompute graph", exact: true })
     .click();
@@ -1693,16 +1699,16 @@ test("Verify claimed Network Analysis discovery, import, mapping approval, seman
   await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
   await expect(
     page.getByTestId(networkAnalysisTestId("rename-trigger")),
-  ).toHaveAttribute("data-network-flow-variant", "secondary");
+  ).toHaveAttribute("data-ct-tone", "secondary");
   await expect(
     page.getByTestId(networkAnalysisTestId("delete-trigger")),
-  ).toHaveAttribute("data-network-flow-variant", "danger");
+  ).toHaveAttribute("data-ct-tone", "danger");
   await expect(
     page.getByTestId(networkAnalysisTestId("mode-graph")),
   ).toHaveAttribute("aria-pressed", "true");
   const appearances = await page
     .getByTestId(networkAnalysisTestId("workspace"))
-    .locator("[data-network-flow-control]:visible")
+    .locator(":is([data-network-flow-control], [data-ct-control]):visible")
     .evaluateAll((controls) =>
       controls.map((control) => {
         const style = getComputedStyle(control);

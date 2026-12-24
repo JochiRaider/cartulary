@@ -10,6 +10,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import type {
   WorkbookColumnSizingControls,
@@ -24,7 +26,6 @@ import type {
   WorkbookGridQueryControlProjection,
 } from "../models/workbookGridQueryControls";
 import {
-  controlButtonStyle,
   fixedMenuFrameStyle,
   inputStyle,
   menuStyle,
@@ -229,15 +230,14 @@ export function WorkbookColumnsControl({
       style={fixedMenuFrameStyle}
       data-grid-editor-external-action="true"
     >
-      <button
-        style={controlButtonStyle}
+      <Button
+        tone="quiet"
         ref={trigger}
         aria-controls={isOpen ? workbookColumnsMenuTestId(surface) : undefined}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         title={freezeMessage || undefined}
         data-testid={workbookColumnsMenuTriggerTestId(surface)}
-        type="button"
         onClick={() => {
           if (isOpen) close();
           else onToggle();
@@ -249,8 +249,9 @@ export function WorkbookColumnsControl({
           }
         }}
       >
+        <Icon id="columns" />
         Columns
-      </button>
+      </Button>
       {isOpen ? (
         <div
           ref={panel}
@@ -320,14 +321,13 @@ export function WorkbookColumnsControl({
                     />{" "}
                     {column.label}
                   </label>
-                  <button
-                    style={controlButtonStyle}
+                  <Button
+                    tone="quiet"
                     ref={(node) => {
                       if (node)
                         earlierButtons.current.set(column.fieldKey, node);
                       else earlierButtons.current.delete(column.fieldKey);
                     }}
-                    type="button"
                     aria-label={`Move ${column.label} earlier`}
                     disabled={column.position === 0}
                     onClick={(event) =>
@@ -344,14 +344,13 @@ export function WorkbookColumnsControl({
                     }
                   >
                     ↑
-                  </button>
-                  <button
-                    style={controlButtonStyle}
+                  </Button>
+                  <Button
+                    tone="quiet"
                     ref={(node) => {
                       if (node) laterButtons.current.set(column.fieldKey, node);
                       else laterButtons.current.delete(column.fieldKey);
                     }}
-                    type="button"
                     aria-label={`Move ${column.label} later`}
                     disabled={column.position === projection.columns.length - 1}
                     onClick={(event) =>
@@ -368,14 +367,13 @@ export function WorkbookColumnsControl({
                     }
                   >
                     ↓
-                  </button>
-                  <button
-                    style={controlButtonStyle}
+                  </Button>
+                  <Button
+                    tone="quiet"
                     ref={(node) => {
                       if (node) widthButtons.current.set(column.fieldKey, node);
                       else widthButtons.current.delete(column.fieldKey);
                     }}
-                    type="button"
                     aria-label={`Width for ${column.label}`}
                     onClick={() => {
                       if (panel.current)
@@ -390,10 +388,10 @@ export function WorkbookColumnsControl({
                     }}
                   >
                     Width
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    tone="quiet"
                     style={{
-                      ...controlButtonStyle,
                       gridColumn: "1 / -1",
                       justifySelf: "start",
                     }}
@@ -402,7 +400,6 @@ export function WorkbookColumnsControl({
                         freezeButtons.current.set(column.fieldKey, node);
                       else freezeButtons.current.delete(column.fieldKey);
                     }}
-                    type="button"
                     aria-label={`Freeze through ${column.label}`}
                     disabled={
                       projection.frozenThroughFieldKey === column.fieldKey
@@ -420,13 +417,12 @@ export function WorkbookColumnsControl({
                     }
                   >
                     Freeze through this column
-                  </button>
+                  </Button>
                 </div>
               ))}
               <div style={actionsStyle}>
-                <button
-                  style={controlButtonStyle}
-                  type="button"
+                <Button
+                  tone="quiet"
                   disabled={!boundary}
                   onClick={(event) => {
                     if (boundary)
@@ -443,10 +439,9 @@ export function WorkbookColumnsControl({
                   }}
                 >
                   Unfreeze columns
-                </button>
-                <button
-                  style={controlButtonStyle}
-                  type="button"
+                </Button>
+                <Button
+                  tone="quiet"
                   onClick={() => {
                     onCommand({ kind: "columns_reset" });
                     setNotice(
@@ -455,14 +450,10 @@ export function WorkbookColumnsControl({
                   }}
                 >
                   Reset columns
-                </button>
-                <button
-                  style={controlButtonStyle}
-                  type="button"
-                  onClick={close}
-                >
+                </Button>
+                <Button tone="quiet" onClick={close}>
                   Close columns
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -634,13 +625,12 @@ function ColumnWidthPanel({
         </p>
       ) : null}
       <div style={actionsStyle}>
-        <button style={controlButtonStyle} type="submit">
+        <Button tone="quiet" type="submit">
           Apply width
-        </button>
-        <button
+        </Button>
+        <Button
+          tone="quiet"
           ref={fitButton}
-          style={controlButtonStyle}
-          type="button"
           disabled={!fitting && descriptor.unavailableReason !== null}
           aria-busy={fitting || undefined}
           aria-describedby={
@@ -672,11 +662,10 @@ function ColumnWidthPanel({
           }}
         >
           Fit visible content
-        </button>
-        <button
+        </Button>
+        <Button
+          tone="quiet"
           ref={restoreButton}
-          style={controlButtonStyle}
-          type="button"
           onClick={() => {
             const outcome = sizing.restoreDefault(fieldKey);
             if (outcome.kind === "completed") {
@@ -687,10 +676,10 @@ function ColumnWidthPanel({
           }}
         >
           Restore default
-        </button>
-        <button style={controlButtonStyle} type="button" onClick={onCancel}>
+        </Button>
+        <Button tone="quiet" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
       <p>
         Fit measures the header and committed cells currently visible in the

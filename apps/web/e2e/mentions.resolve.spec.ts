@@ -367,7 +367,7 @@ test("collection chips disclose exact members without edits across keyboard and 
     await expect(tagOverflow).toBeFocused();
   }
   const draftHosts = page.getByRole("textbox", {
-    name: "Hosts draft row",
+    name: "Hosts, new row",
     exact: true,
   });
   await draftHosts.fill("recordless local Ω");
@@ -584,11 +584,18 @@ test("collection chips disclose exact members without edits across keyboard and 
         exact: true,
       }),
     ).toBeFocused();
+    // A closed incident omits the tag entry point and says why
+    // (Core 03 REQ-03-287, Design §12.8).
     await expect(
       page.getByTestId(
         timelineCollectionInputTestId(row.record_id, "timeline.tags"),
       ),
-    ).toHaveAttribute("readonly", "");
+    ).toHaveCount(0);
+    await expect(
+      page
+        .getByTestId(timelineInspectorTestId())
+        .getByText("This incident is closed. Mentions and tags are read-only."),
+    ).toBeVisible();
     await close.click();
     await hostOverflow.click();
     await expect(hiddenHost).toBeFocused();

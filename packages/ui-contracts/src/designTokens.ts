@@ -1,16 +1,42 @@
 import { cartularyDesignPresentation } from "./generated/design-presentation";
 import {
+  type CartularyDefaultThemeId,
   type CartularyDesignTokenVarName,
+  cartularyDefaultThemeId,
   cartularyDesignTokenVars,
+  cartularyDesignThemeCssText as themeTokenCssText,
 } from "./generated/design-tokens";
 
 export {
   type CartularyDefaultThemeId,
   type CartularyDesignTokenVarName,
   cartularyDefaultThemeId,
-  cartularyDesignThemeCssText,
   cartularyDesignTokenVars,
 } from "./generated/design-tokens";
+
+/**
+ * The CSS colour scheme each theme declares (Design §3.8). It is not a token:
+ * it tells the browser which native controls, scrollbars and form widgets to
+ * draw for the theme.
+ */
+export const cartularyThemeColorSchemes = {
+  dark_graphite: "dark",
+} as const satisfies Record<CartularyDefaultThemeId, "dark" | "light">;
+
+/**
+ * A theme's token variables, then its colour scheme and the accent of native
+ * checked, selected and progress indicators, on the document root and on any
+ * subtree that names the theme. A subtree that presents foreign content, such
+ * as the evidence preview frame, may declare a scheme of its own.
+ */
+export const cartularyDesignThemeCssText = `${themeTokenCssText}\n${(
+  Object.keys(cartularyThemeColorSchemes) as CartularyDefaultThemeId[]
+)
+  .map(
+    (themeId) =>
+      `${themeId === cartularyDefaultThemeId ? ":root,\n" : ""}[data-cartulary-theme="${themeId}"] {\n  color-scheme: ${cartularyThemeColorSchemes[themeId]};\n  accent-color: var(--ct-colors-accent);\n}`,
+  )
+  .join("\n")}\n`;
 
 export type WorkbookGridDensity = "compact" | "default" | "comfortable";
 
@@ -28,6 +54,8 @@ export type WorkbookGridDensityMetrics = {
   readonly cellPaddingInlineCssPx: number;
   readonly fontSizeCssPx: number;
   readonly lineHeight: number;
+  /** Width of the boundary a row draws along its lower edge, inside its height. */
+  readonly rowBoundaryCssPx: number;
   readonly rowHeightCssPx: number;
 };
 
@@ -47,8 +75,21 @@ export function workbookGridDensityMetrics(
     cellPaddingInlineCssPx: Number(paddingMatch[2]),
     fontSizeCssPx: fixedDensityMetricPx(`${prefix}-fontSize`),
     lineHeight: unitlessDensityMetric(`${prefix}-lineHeight`),
+    rowBoundaryCssPx: gridRowBoundaryCssPx(),
     rowHeightCssPx: fixedDensityMetricPx(`${prefix}-rowHeight`),
   };
+}
+
+/** A grid row draws the hairline border along its lower edge. */
+function gridRowBoundaryCssPx(): number {
+  const token = cartularyDesignTokenVars["--ct-border-hairline"];
+  const match = /^(0|[1-9]\d*)px solid /.exec(token);
+  if (match === null) {
+    throw new Error(
+      `Invalid grid row boundary token --ct-border-hairline: ${token}`,
+    );
+  }
+  return Number(match[1]);
 }
 
 export function workbookGridRowHeightPx(density: WorkbookGridDensity): number {
@@ -103,7 +144,6 @@ export type WorkbookLayoutMetrics = {
   readonly inspectorDefaultWidthCssPx: number;
   readonly inspectorEffectiveMaxWidthCssPx: number;
   readonly inspectorMinWidthCssPx: number;
-  readonly inspectorOverlayWidthCssPx: number;
   readonly narrowMinWidthCssPx: number;
 };
 
@@ -138,10 +178,6 @@ export function workbookLayoutMetrics(
     ),
     inspectorEffectiveMaxWidthCssPx,
     inspectorMinWidthCssPx,
-    inspectorOverlayWidthCssPx: Math.min(
-      inspectorMaximum.maximumCssPx,
-      finiteViewportWidth,
-    ),
     narrowMinWidthCssPx: fixedLayoutMetricPx("--ct-layout-narrowMinWidth"),
   };
 }

@@ -58,7 +58,6 @@ function fixture(
   for (const pin of pins) session.pin(pin);
   const value: WorkbookWorkbench = {
     session,
-    navigationReady: false,
     inspectValue: null,
     requestInspectValue: () => false,
     acknowledgeInspectValue: vi.fn(),

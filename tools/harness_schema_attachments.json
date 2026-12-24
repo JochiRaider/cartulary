@@ -1927,8 +1927,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.ui_review_action.v4",
-      "path": "tools/schemas/cartulary.ui_review_action.v4.schema.json",
+      "schema_id": "cartulary.ui_review_action.v5",
+      "path": "tools/schemas/cartulary.ui_review_action.v5.schema.json",
       "classification": "owner_input",
       "producer": "UI review harness",
       "validation": "harness.json_shape_check",
@@ -1943,8 +1943,8 @@
       "foundation_runtime": true
     },
     {
-      "schema_id": "cartulary.ui_review_bundle.v4",
-      "path": "tools/schemas/cartulary.ui_review_bundle.v4.schema.json",
+      "schema_id": "cartulary.ui_review_bundle.v5",
+      "path": "tools/schemas/cartulary.ui_review_bundle.v5.schema.json",
       "classification": "public_contract",
       "producer": "UI review harness",
       "validation": "harness.json_shape_check"

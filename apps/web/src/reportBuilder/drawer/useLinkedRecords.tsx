@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from "react";
 import { recordReadLimit } from "../../services/incidentRecordCatalog";
+import { Button } from "../../shared/controls/controls";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 import { useBuilder } from "../builderContext";
 
@@ -82,9 +83,9 @@ export function LinkedReadFailure({
       {temporary
         ? temporaryUnavailabilityText()
         : "Attached screenshots could not be loaded."}{" "}
-      <button className="rb-button" type="button" onClick={retry}>
+      <Button tone="secondary" onClick={retry}>
         Retry attached screenshots
-      </button>
+      </Button>
     </div>
   ) : null;
 }

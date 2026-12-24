@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
 } from "../../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryItem } from "../../../shared/workbookRecoveryNavigation";
-import { secondaryButtonStyle } from "../../components/workbookGridControlStyles";
 import type { WorkbookAssessmentAuthoringOwner } from "./WorkbookAssessmentAuthoringOwner";
 export function AssessmentAppendRecovery({
   owner,
@@ -74,9 +74,8 @@ export function AssessmentAppendRecovery({
                   </p>
                 ) : null}
                 {entry.phase === "uncertain" ? (
-                  <button
-                    style={secondaryButtonStyle}
-                    type="button"
+                  <Button
+                    tone="quiet"
                     disabled={
                       entry.transportPending ||
                       snapshot.preparing ||
@@ -85,19 +84,18 @@ export function AssessmentAppendRecovery({
                     onClick={() => void owner.replay(entry.attempt.clientTxnId)}
                   >
                     Recover assessment append
-                  </button>
+                  </Button>
                 ) : null}
                 {entry.receipt && entry.refresh !== "complete" ? (
-                  <button
-                    style={secondaryButtonStyle}
-                    type="button"
+                  <Button
+                    tone="quiet"
                     disabled={entry.refresh === "refreshing"}
                     onClick={() =>
                       void owner.retryRefresh(entry.attempt.clientTxnId)
                     }
                   >
                     Retry assessment refresh
-                  </button>
+                  </Button>
                 ) : null}
               </li>
             ))}

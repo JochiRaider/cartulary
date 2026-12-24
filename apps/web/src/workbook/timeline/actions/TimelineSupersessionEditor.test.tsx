@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { deferred } from "../../../testing/fetchMockTestSupport";
+import { WorkbookInspectorFeatureCommandFocus } from "../../inspector/presentation/WorkbookInspectorCommandSubject";
 import type { TimelineCandidatePort } from "./TimelineCandidatePort";
 import { TimelineSupersessionEditor } from "./TimelineSupersessionEditor";
 import {
@@ -337,7 +338,12 @@ it("Timeline supersession Cancel or unmount aborts only its held preparation", a
     const input = props();
     const pending = deferred<boolean>();
     input.onPrepare.mockReturnValue(pending.promise);
-    const view = render(<TimelineSupersessionEditor {...input} />);
+    const returnToCommand = vi.fn();
+    const view = render(
+      <WorkbookInspectorFeatureCommandFocus value={returnToCommand}>
+        <TimelineSupersessionEditor {...input} />
+      </WorkbookInspectorFeatureCommandFocus>,
+    );
     fireEvent.change(screen.getByLabelText("Reason for supersession"), {
       target: { value: "Retained until departure" },
     });
@@ -352,6 +358,10 @@ it("Timeline supersession Cancel or unmount aborts only its held preparation", a
       );
       expect(input.onCancel).toHaveBeenCalledTimes(1);
     } else view.unmount();
+    // Cancel is the analyst leaving, so it alone returns focus to the command.
+    expect(returnToCommand).toHaveBeenCalledTimes(
+      departure === "cancel" ? 1 : 0,
+    );
     expect(signal?.aborted).toBe(true);
     pending.resolve(true);
     await waitFor(() =>

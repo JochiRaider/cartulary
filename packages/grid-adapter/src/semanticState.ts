@@ -84,6 +84,21 @@ export function resolveGridSemanticState(
   };
 }
 
+/**
+ * The markers a row shows in its gutter. A row carries no pattern: a pending
+ * or stale row is told apart by these and by its accessible description.
+ */
+export function gridRowGutterMarkers(
+  input: Pick<GridSemanticStateInput, "pending" | "stale"> | undefined,
+  label: string,
+): readonly GridSemanticMarker[] {
+  const markers: GridSemanticMarker[] = [];
+  if (input?.pending) markers.push(marker(`Pending ${label}`, "…", "pending"));
+  if (input?.stale)
+    markers.push(marker(`Stale ${label}; refresh required`, "↻", "stale"));
+  return markers;
+}
+
 function resolvePrimaryState(
   input: GridSemanticStateInput,
   invalid: boolean,

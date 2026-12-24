@@ -18,6 +18,7 @@ import {
   useMemo,
   useRef,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import type {
   RecordHistoryData,
   RecordHistoryItem,
@@ -36,10 +37,7 @@ import {
   WorkbookHistoryEvent,
   WorkbookHistoryList,
 } from "./presentation/WorkbookHistoryPresentation";
-import {
-  WorkbookInspectorActionButton,
-  WorkbookInspectorDisabledReasonMessage,
-} from "./presentation/WorkbookInspectorActions";
+import { WorkbookInspectorDisabledReasonMessage } from "./presentation/WorkbookInspectorActions";
 import {
   WorkbookInspectorConfirmation,
   WorkbookInspectorTechnicalDetails,
@@ -177,7 +175,7 @@ function WorkbookRecordHistoryDestructiveActions({
     <section aria-label="Record actions" style={recordActionsStyle}>
       <h3 style={recordActionsTitleStyle}>Record actions</h3>
       <div style={actionsStyle}>
-        <WorkbookInspectorActionButton
+        <Button
           data-testid={
             operation === "delete"
               ? rowHistoryDeleteButtonTestId()
@@ -186,14 +184,14 @@ function WorkbookRecordHistoryDestructiveActions({
           disabled={!canMutate || busy || !permitted}
           aria-describedby={reason ? reasonId : undefined}
           ref={(element) => focus.register(identity, element)}
-          tone={operation === "delete" ? "destructive" : "ordinary"}
+          tone={operation === "delete" ? "danger" : "secondary"}
           onClick={(event) => {
             focus.capture(identity, operation, event.currentTarget);
             onPreviewDeleteRestore(operation);
           }}
         >
           {operation === "delete" ? "Soft-delete row" : "Restore deleted row"}
-        </WorkbookInspectorActionButton>
+        </Button>
       </div>
       {reason ? (
         <WorkbookInspectorDisabledReasonMessage id={reasonId}>
@@ -511,7 +509,7 @@ function WorkbookRecordHistoryRollbackActions({
         );
         return (
           <div key={action} style={rollbackChoiceStyle}>
-            <WorkbookInspectorActionButton
+            <Button
               data-testid={rowHistoryActionTestId({
                 action,
                 historyItemRef: item.history_item_ref,
@@ -519,7 +517,7 @@ function WorkbookRecordHistoryRollbackActions({
               disabled={!canMutate || busy || !permitted}
               aria-describedby={reason ? `${scopeId} ${reasonId}` : scopeId}
               ref={(element) => focus.register(identity, element)}
-              tone={action === "row_restore" ? "ordinary" : "secondary"}
+              tone="secondary"
               onClick={(event) => {
                 focus.capture(
                   identity,
@@ -531,7 +529,7 @@ function WorkbookRecordHistoryRollbackActions({
               }}
             >
               {workbookHistoryRollbackLabel(action)}
-            </WorkbookInspectorActionButton>
+            </Button>
             <p id={scopeId} style={scopeStyle}>
               {rollbackScope[action]}
             </p>

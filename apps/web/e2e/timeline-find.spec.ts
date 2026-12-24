@@ -15,6 +15,7 @@ import {
   gridScrollportSelector,
   relationshipItemsTestId,
   rowCellTestId,
+  saveStateActionButtonTestId,
   timelineCollectionInputTestId,
   timelineInspectorTestId,
   timelineMutationSubstrateReadyTestId,
@@ -51,6 +52,11 @@ import {
   holdBrowserRequest,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
+import { expectWorkbookSaved } from "./support/workbook/authoring";
+import {
+  expectCellWriteMarker,
+  expectCellWriteSettled,
+} from "./support/workbook/cellWriteState";
 import { moveColumnToEdge } from "./support/workbook/columnOrder";
 import { navigateFind } from "./support/workbook/find";
 import { switchOrdinarySheet } from "./support/workbook/ordinaryCreate";
@@ -88,7 +94,7 @@ const input = (page: Page) =>
 const status = (page: Page) =>
   page.getByRole("status").filter({
     hasText:
-      /(?:matching cell|No matches in loaded rows|Enter text to find|Finding in loaded rows|Waiting for the edit)/,
+      /(?:matching cell|No matches in loaded rows|Enter text to find|Finding in loaded rows|The edit needs attention)/,
   });
 async function find(page: Page, term: string, count: number) {
   await entry(page).click();
@@ -246,6 +252,8 @@ async function leaveFindWithKeyboard(page: Page, key: "Tab" | "Shift+Tab") {
 
 async function findDepartureGeometry(page: Page) {
   return grid(page).evaluate((element) => ({
+    // A notice that arrives above the rows would move them under the pointer.
+    blockStart: Math.round(element.getBoundingClientRect().top),
     scrollLeft: element.scrollLeft,
     scrollTop: element.scrollTop,
     range: Array.from(
@@ -433,7 +441,7 @@ test("Timeline Find literal case Unicode multiline and empty feedback preserve e
   expect(requests).toEqual([]);
 });
 
-test("Timeline Find opening preserves exact scalar drafts and explicit navigation gates acceptance rejection and supersession", async ({
+test("Timeline Find opening preserves exact scalar drafts and explicit navigation departs on admission and keeps a refused edit", async ({
   page,
 }) => {
   const f = await seed(page);
@@ -447,19 +455,22 @@ test("Timeline Find opening preserves exact scalar drafts and explicit navigatio
   expect(hold.hitCount()).toBe(0);
   await expect(editor(page, f.first)).toHaveValue("Exact unfinished draft");
   await input(page).press("Enter");
-  await hold.waitForHit;
-  await expect(status(page)).toContainText("Waiting for the edit to save");
-  await expect(editor(page, f.first)).toHaveValue("Exact unfinished draft");
-  await page.getByRole("button", { name: "Close Find" }).click();
-  await expect(editor(page, f.first)).toBeFocused();
-  hold.release();
-  // Request arrival precedes acknowledgement. Reopen only after the committed
-  // edit has settled, so its completion cannot supersede the next Find intent.
+  // Find leaves once the write queue takes the edit: the match has focus and
+  // the departed cell is pending while the server still holds its answer.
+  await expect(input(page)).toHaveCount(0);
+  await expect(cell(page, f.last)).toBeFocused();
   await expect(editor(page, f.first)).toHaveCount(0);
-  await expect(cell(page, f.first)).toHaveText("Exact unfinished draft");
+  await expectCellWriteMarker(cell(page, f.first), "pending");
+  await expect(page.getByTestId(rowCellTestId(f.first, synopsis))).toHaveText(
+    "Exact unfinished draft",
+  );
+  await hold.waitForHit;
+  hold.release();
+  await expectCellWriteSettled(cell(page, f.first));
+  await expect(page.getByTestId(rowCellTestId(f.first, synopsis))).toHaveText(
+    "Exact unfinished draft",
+  );
   expect(hold.hitCount()).toBe(1);
-  await find(page, "0002 needle", 1);
-  await navigate(page);
   await expect(cell(page, f.last)).toBeFocused();
 
   await hold.dispose();
@@ -473,9 +484,23 @@ test("Timeline Find opening preserves exact scalar drafts and explicit navigatio
   });
   await find(page, "0002 needle", 1);
   await input(page).press("Enter");
+  // The rejection arrives after Find has left. It marks the departed cell
+  // with the value that was not saved, and moves nothing.
+  await expectCellWriteMarker(cell(page, f.first), "invalid");
+  await expect(page.getByTestId(rowCellTestId(f.first, synopsis))).toHaveText(
+    "rejected exact draft",
+  );
+  await expect(editor(page, f.first)).toHaveCount(0);
+  await expect(cell(page, f.last)).toBeFocused();
+  // Activating the marked cell restores the draft. Committing it unchanged is
+  // refused before admission, so Find keeps the editor and says why.
+  await cell(page, f.first).click();
   await expect(editor(page, f.first)).toHaveValue("rejected exact draft");
-  await expect(editor(page, f.first)).toBeFocused();
-  await expect(status(page)).toContainText("Correct the original edit");
+  await find(page, "0002 needle", 1);
+  await input(page).press("Enter");
+  await expect(status(page)).toContainText("The edit needs attention");
+  await expect(editor(page, f.first)).toHaveValue("rejected exact draft");
+  await expect(cell(page, f.last)).not.toBeFocused();
 
   await rejected.dispose();
 });
@@ -777,12 +802,16 @@ test("Timeline Find borrows collection and inspector editors without writes and 
   await input(page).fill("0084 needle");
   await expect(status(page)).toContainText("1 matching cell");
   await input(page).press("Enter");
-  await gate.waitForHit;
-  expect(gate.hitCount()).toBe(1);
-  gate.release();
+  // The borrowed collection edit is admitted, so Find reveals its match
+  // before the server answers.
   await expect(input(page)).toHaveCount(0);
   await expect(cell(page, f.last)).toBeFocused();
   await expect(cell(page, f.last)).toBeInViewport({ ratio: 1 });
+  await gate.waitForHit;
+  expect(gate.hitCount()).toBe(1);
+  gate.release();
+  await expectWorkbookSaved(page);
+  await expect(cell(page, f.last)).toBeFocused();
 
   await gate.dispose();
   await scrollGridTargetIntoView({
@@ -799,19 +828,29 @@ test("Timeline Find borrows collection and inspector editors without writes and 
   {
     await find(page, "0084 needle", 1);
     await input(page).press("Enter");
+    await expect(input(page)).toHaveCount(0);
+    await expect(cell(page, f.last)).toBeFocused();
     await delayed.waitForHit;
-    await expect(status(page)).toContainText("Waiting for the edit to save");
+    // The analyst moves on while the server holds the write. Its acceptance
+    // settles once and moves neither focus nor the viewport.
+    await entry(page).click();
     const outside = await leaveFindWithKeyboard(page, "Tab");
     await expect(entry(page)).toHaveAttribute("aria-expanded", "false");
     const before = await findDepartureGeometry(page);
     delayed.release();
-    await expect(tags).toContainText("+1");
+    await expectWorkbookSaved(page);
     expect(delayed.hitCount()).toBe(1);
     expect(
       await outside.evaluate((element) => document.activeElement === element),
     ).toBe(true);
     expect(await findDepartureGeometry(page)).toEqual(before);
     await expect(cell(page, f.last)).not.toBeFocused();
+    await scrollGridTargetIntoView({
+      page,
+      surface: timelineViewSchemaId,
+      targetTestId: relationshipItemsTestId(f.first, "timeline.tags", "grid"),
+    });
+    await expect(tags).toContainText("+1");
 
     await delayed.dispose();
   }
@@ -852,15 +891,22 @@ test("Timeline Find borrows collection and inspector editors without writes and 
   {
     await find(page, "0084 needle", 1);
     await input(page).press("Enter");
+    await expect(input(page)).toHaveCount(0);
+    await expect(cell(page, f.last)).toBeFocused();
     await rejectedGate.waitForHit;
+    await entry(page).click();
     const outside = await leaveFindWithKeyboard(page, "Shift+Tab");
     await expect(entry(page)).toHaveAttribute("aria-expanded", "false");
     const before = await findDepartureGeometry(page);
     rejectedGate.release();
-    await expect(tagInput).toHaveValue("Find delayed rejected tag");
+    // The late rejection reaches the status strip and Recovery, adds no
+    // work-area notice and moves nothing.
+    await expect(
+      page.getByTestId(saveStateActionButtonTestId()),
+    ).toHaveAccessibleDescription(/A queued edit was not saved/);
     await expect(
       page.getByRole("region", { name: "Recovery attention" }),
-    ).toContainText("A queued edit could not be completed safely");
+    ).toHaveCount(0);
     expect(rejectedGate.hitCount()).toBe(1);
     expect(
       await outside.evaluate((element) => document.activeElement === element),

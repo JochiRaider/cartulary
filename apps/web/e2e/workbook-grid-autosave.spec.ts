@@ -64,6 +64,11 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import {
+  committedGridCell,
+  expectCellWriteMarker,
+  expectCellWriteSettled,
+} from "./support/workbook/cellWriteState";
 import { moveColumnToEdge } from "./support/workbook/columnOrder";
 import { fetchRecordHistoryCount } from "./support/workbook/history";
 import { switchOrdinarySheet } from "./support/workbook/ordinaryCreate";
@@ -254,18 +259,30 @@ test("Committed grid A acknowledgement preserves B authoring and sequences real 
       },
     );
     try {
-      const input = await activate(page, view, f.row.record_id, f.field);
-      await input.fill("First accepted value");
-      await input.press("Enter");
+      const cell = committedGridCell(page, f.row.record_id, f.field);
+      const below = committedGridCell(page, f.other.record_id, f.field);
+      const first = await activate(page, view, f.row.record_id, f.field);
+      await first.fill("First accepted value");
+      await first.press("Enter");
+      // The queue took the write, so the editor closes and the row below
+      // takes focus while the server still holds its answer.
+      await expect(first).toHaveCount(0);
+      await expect(below).toBeFocused();
+      await expectCellWriteMarker(cell, "pending");
       await expect.poll(() => receipts.length).toBe(1);
-      await expect(input).toBeFocused();
+      const input = await activate(page, view, f.row.record_id, f.field);
+      await expect(input).toHaveValue("First accepted value");
       await input.fill("Newer second value");
       await input.press("Enter");
+      await expect(input).toHaveCount(0);
+      await expect(below).toBeFocused();
       expect(bodies).toHaveLength(1);
       a.release();
       await expect.poll(() => receipts.length).toBe(2);
-      await expect(input).toHaveValue("Newer second value");
-      await expect(input).toBeFocused();
+      await expectCellWriteMarker(cell, "pending");
+      await expect(
+        page.getByTestId(rowCellTestId(f.row.record_id, f.field)),
+      ).toHaveText("Newer second value");
       const requests = bodies.map((body) => JSON.parse(body));
       expect(requests.map((body) => body.base_row_version)).toEqual([1, 2]);
       expect(new Set(requests.map((body) => body.client_txn_id)).size).toBe(2);
@@ -280,7 +297,7 @@ test("Committed grid A acknowledgement preserves B authoring and sequences real 
         new Set(receipts.map((receipt) => receipt.data.change_set_id)).size,
       ).toBe(2);
       b.release();
-      await expect(input).toHaveCount(0);
+      await expectCellWriteSettled(cell);
       await expect(
         page.getByTestId(rowCellTestId(f.row.record_id, f.field)),
       ).toHaveText("Newer second value");
@@ -293,11 +310,7 @@ test("Committed grid A acknowledgement preserves B authoring and sequences real 
       expect(
         rows.find((row) => row.record_id === f.other.record_id)?.row_version,
       ).toBe(1);
-      await expect(
-        page
-          .getByTestId(rowCellTestId(f.other.record_id, f.field))
-          .locator("xpath=ancestor::*[@role='gridcell'][1]"),
-      ).toBeFocused();
+      await expect(below).toBeFocused();
 
       a.release();
       b.release();
@@ -350,7 +363,8 @@ test("Committed grid response loss replays exact real commits while retaining de
       await input.fill("One durable change");
       await input.press("Enter");
       await expect.poll(() => changes.length).toBe(1);
-      await input.fill("  unfinished newer text  ");
+      const newer = await activate(page, view, f.row.record_id, f.field);
+      await newer.fill("  unfinished newer text  ");
       const away =
         view === timelineViewSchemaId
           ? hostsViewSchemaId
@@ -434,6 +448,9 @@ test("Committed grid invalid timestamps survive detachment and clear only with e
   expect(JSON.parse(bodies[1] ?? "{}").changes).toEqual([
     { field_key: field, value: null },
   ]);
+  // The editor closed when the queue took the write. The history read waits
+  // for the server's answer.
+  await expectCellWriteSettled(committedGridCell(page, f.row.record_id, field));
   expect(await fetchRecordHistoryCount(page, f.row.record_id)).toBe(3);
 });
 
@@ -560,21 +577,24 @@ test("Committed grid direct editors cover all fifteen adopted surfaces", async (
         row.record_id,
         entry.field,
       );
-      const request = page.waitForRequest(
-        (request) =>
-          request.method() === "PATCH" &&
-          request.url().endsWith(`/records/${row.record_id}`),
+      const response = page.waitForResponse(
+        (response) =>
+          response.request().method() === "PATCH" &&
+          response.url().endsWith(`/records/${row.record_id}`),
       );
       await input.fill("Edited directly in the grid");
       await input.press("Enter");
-      expect((await request).postDataJSON()).toMatchObject({
+      await expect(input).toHaveCount(0);
+      expect((await response).request().postDataJSON()).toMatchObject({
         view_schema_id: entry.view,
         base_row_version: 1,
         changes: [
           { field_key: entry.field, value: "Edited directly in the grid" },
         ],
       });
-      await expect(input).toHaveCount(0);
+      await expectCellWriteSettled(
+        committedGridCell(page, row.record_id, entry.field),
+      );
       await expect(
         page.getByTestId(rowCellTestId(row.record_id, entry.field)),
       ).toHaveText("Edited directly in the grid");
@@ -688,23 +708,26 @@ test("Committed grid numeric boolean enum multiline and stable-reference input r
       else if (entry.field === "forensic_keyword.case_sensitive")
         await input.check();
       else await input.fill(entry.raw);
-      const request = page.waitForRequest(
-        (request) =>
-          request.method() === "PATCH" &&
-          request.url().endsWith(`/records/${entry.row.record_id}`),
+      const response = page.waitForResponse(
+        (response) =>
+          response.request().method() === "PATCH" &&
+          response.url().endsWith(`/records/${entry.row.record_id}`),
       );
       if (tag === "SELECT") {
         await input.press("Enter");
         await expect(input).toBeFocused();
-        // Native picker dismissal precedes acceptance-gated Tab departure.
+        // Native picker dismissal precedes the Tab departure.
         await input.press("Escape");
         await expect(input).toBeFocused();
         await input.press("Tab");
       } else await input.press("Enter");
-      expect((await request).postDataJSON().changes).toEqual([
+      await expect(input).toHaveCount(0);
+      expect((await response).request().postDataJSON().changes).toEqual([
         { field_key: entry.field, value: entry.expected },
       ]);
-      await expect(input).toHaveCount(0);
+      await expectCellWriteSettled(
+        committedGridCell(page, entry.row.record_id, entry.field),
+      );
       const saved = (await queryViewRows(page, incident, entry.view)).find(
         (row) => row.record_id === entry.row.record_id,
       );
@@ -765,10 +788,11 @@ test("Committed grid accepted rows survive failed stale and missing refresh with
       },
     );
     try {
-      const input = await activate(page, view, f.row.record_id, f.field);
-      await input.fill("Accepted despite refresh");
-      await input.press("Enter");
+      const first = await activate(page, view, f.row.record_id, f.field);
+      await first.fill("Accepted despite refresh");
+      await first.press("Enter");
       await expect.poll(() => committed).toBe(true);
+      const input = await activate(page, view, f.row.record_id, f.field);
       await input.fill("  newer local text  ");
       ack.release();
       await expect.poll(() => reads).toBeGreaterThan(1);
@@ -1042,6 +1066,11 @@ test("Committed grid dependent inspector writes wait for the accepted row versio
     await input.fill("Grid first");
     await input.press("Enter");
     await expect.poll(() => committed).toBe(true);
+    // Enter left for the row below; the inspector follows the active row.
+    await page.keyboard.press("ArrowUp");
+    await expect(
+      committedGridCell(page, f.row.record_id, f.field),
+    ).toBeFocused();
     await page.getByTestId(workbookInspectorToggleTestId(f.view)).click();
     await page
       .locator(`[data-inspector-edit-field="${"host.location"}"]`)
@@ -1354,13 +1383,20 @@ test("a11y.grid-autosave correction access survives viewport column and oversize
   await page.mouse.down();
   await page.mouse.move(box.x + box.width + 78, box.y + box.height / 2);
   await page.mouse.up();
+  // The column is 300 px wide and the editor fills its cell inside the
+  // column boundary.
   await expect
     .poll(() =>
-      input.evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element).width),
-      ),
+      input.evaluate((element) => {
+        const cell = element.closest('[role="gridcell"]');
+        if (!cell) throw new Error("Editor is outside a grid cell");
+        return [
+          cell.getBoundingClientRect().width,
+          cell.clientWidth - Number.parseFloat(getComputedStyle(element).width),
+        ];
+      }),
     )
-    .toBe(300);
+    .toEqual([300, 0]);
   await page.setViewportSize({ width: 390, height: 720 });
   await expect(input).toBeFocused();
   await expect(input).toBeInViewport({ ratio: 1 });
@@ -1378,7 +1414,17 @@ test("a11y.grid-autosave correction access survives viewport column and oversize
     .locator(gridScrollportSelector());
   const geometry = await input.boundingBox();
   const available = await scrollport.boundingBox();
-  expect(geometry?.width).toBe(300);
+  // The editor still fills the 300 px column and is wider than the grid.
+  expect(
+    await input.evaluate((element) => {
+      const cell = element.closest('[role="gridcell"]');
+      if (!cell) throw new Error("Editor is outside a grid cell");
+      return [
+        cell.getBoundingClientRect().width,
+        cell.clientWidth - element.getBoundingClientRect().width,
+      ];
+    }),
+  ).toEqual([300, 0]);
   expect(geometry?.width).toBeGreaterThan(available?.width ?? 0);
   await info.attach("oversized-editor-geometry", {
     body: JSON.stringify(
@@ -1416,6 +1462,12 @@ test("a11y.grid-autosave correction actions remain visible at a virtualized bott
   });
   await page.reload();
   await sortByHeader(page, f.view, "evidence.title");
+  // The sorted rows arrive after the click. Until they do, the last-created
+  // row is still rendered where the default order put it, and the scan
+  // below would take it for found.
+  const frame = page.locator(`[data-workbook-view-schema-id="${f.view}"]`);
+  await expect(frame).toHaveAttribute("data-workbook-query-sort-count", "1");
+  await expect(frame).toHaveAttribute("data-workbook-query-pending", "false");
   await page.setViewportSize({ width: 390, height: 480 });
   const field = "evidence.requested_at";
   const targetId = `grid-editor-${last.record_id}-${field}`;
@@ -1558,9 +1610,12 @@ test("Committed grid different-field successors preserve collaboration versions 
     );
     await expect(restored).toHaveValue("Different field B");
     await restored.press("Enter");
+    await expect(restored).toHaveCount(0);
     expect(bodies).toHaveLength(1);
     ack.release();
-    await expect(restored).toHaveCount(0);
+    const location = committedGridCell(page, f.row.record_id, "host.location");
+    await expect.poll(() => bodies.length).toBe(2);
+    await expectCellWriteSettled(location);
     expect(bodies.map((body) => JSON.parse(body).base_row_version)).toEqual([
       1, 3,
     ]);
@@ -1602,6 +1657,8 @@ test("Committed grid different-field successors preserve collaboration versions 
       .click();
     await review.press("Enter");
     await expect(review).toHaveCount(0);
+    await expect.poll(() => bodies.length).toBe(3);
+    await expectCellWriteSettled(location);
     expect(JSON.parse(bodies[2] ?? "{}").base_row_version).toBe(5);
     expect(
       new Set(bodies.map((body) => JSON.parse(body).client_txn_id)).size,
@@ -1883,7 +1940,8 @@ test("Committed grid CSRF denial recovers current authorization and replays the 
     await input.fill("Accepted after CSRF recovery");
     await input.press("Enter");
     await expect.poll(() => denied).toBe(true);
-    await input.fill("  newer local after denial  ");
+    const newer = await activate(page, f.view, f.row.record_id, f.field);
+    await newer.fill("  newer local after denial  ");
     ack.release();
     await expect.poll(() => accepted).toBe(true);
     await expect(page.getByTestId(authTestId("shell"))).toHaveCount(0);
@@ -1932,10 +1990,11 @@ test("Committed Timeline preparation reconciles collaboration between a real com
     },
   );
   try {
-    const input = await activate(page, f.view, f.row.record_id, f.field);
-    await input.fill("Committed A");
-    await input.press("Enter");
+    const first = await activate(page, f.view, f.row.record_id, f.field);
+    await first.fill("Committed A");
+    await first.press("Enter");
     await expect.poll(() => committed).toBe(true);
+    const input = await activate(page, f.view, f.row.record_id, f.field);
     await input.fill("Later B");
     await patchRecord(page, f.row.record_id, {
       view_schema_id: f.view,
@@ -1954,9 +2013,13 @@ test("Committed Timeline preparation reconciles collaboration between a real com
         message.payload.row_version === 3,
     });
     await input.press("Enter");
+    await expect(input).toHaveCount(0);
     expect(bodies).toHaveLength(1);
     ack.release();
-    await expect(input).toHaveCount(0);
+    await expect.poll(() => bodies.length).toBe(2);
+    await expectCellWriteSettled(
+      committedGridCell(page, f.row.record_id, f.field),
+    );
     expect(bodies.map((body) => JSON.parse(body).base_row_version)).toEqual([
       1, 3,
     ]);

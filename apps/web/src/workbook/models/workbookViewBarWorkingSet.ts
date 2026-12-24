@@ -192,7 +192,7 @@ export function projectWorkbookViewBarWorkingSet(
     : input.availableActions.createSavedView
       ? "create"
       : null;
-  const displayName = input.selectedSavedView?.display_name ?? "Unsaved view";
+  const displayName = input.selectedSavedView?.display_name ?? "Base surface";
 
   return {
     availableActions: input.availableActions,

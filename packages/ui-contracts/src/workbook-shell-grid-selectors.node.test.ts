@@ -347,6 +347,7 @@ describe("@cartulary/ui-contracts workbook shell and grid selectors", () => {
       cellPaddingInlineCssPx: 5,
       fontSizeCssPx: 12,
       lineHeight: 1.2,
+      rowBoundaryCssPx: 1,
       rowHeightCssPx: 24,
     });
     expect([
@@ -389,7 +390,6 @@ describe("@cartulary/ui-contracts workbook shell and grid selectors", () => {
       inspectorDefaultWidthCssPx: 420,
       inspectorEffectiveMaxWidthCssPx: 560,
       inspectorMinWidthCssPx: 360,
-      inspectorOverlayWidthCssPx: 560,
       narrowMinWidthCssPx: 1024,
     });
     expect(workbookLayoutMetrics(1024).inspectorEffectiveMaxWidthCssPx).toBe(

@@ -792,8 +792,9 @@ describe("Declared inspector panels", () => {
             ).getAllByRole("listitem"),
           ].map((item) => within(item).getByRole("button").textContent ?? ""),
         );
-        const next = screen.getByRole("button", { name: "Next commands" });
-        if ((next as HTMLButtonElement).disabled) break;
+        // One page of results has no paging control (Design §8.3A).
+        const next = screen.queryByRole("button", { name: "Next commands" });
+        if (next === null || (next as HTMLButtonElement).disabled) break;
         fireEvent.click(next);
       }
       expect([...listed].sort(), surface.viewSchemaId).toEqual(

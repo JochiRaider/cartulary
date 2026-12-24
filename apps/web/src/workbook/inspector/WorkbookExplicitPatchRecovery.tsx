@@ -1,8 +1,8 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useId, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import { Button } from "../../shared/controls/controls";
 import { genericInspectorRowLabel } from "../models/genericWorkbookModel";
 import type { WorkbookExplicitPatchOwner } from "../runtime/WorkbookExplicitPatchOwner";
-import { WorkbookInspectorActionButton as Button } from "./presentation/WorkbookInspectorActions";
 import { WorkbookInspectorNoticeView } from "./presentation/WorkbookInspectorFeedback";
 import { workbookInspectorErrorPresentation } from "./workbookInspectorErrorModel";
 
@@ -133,6 +133,7 @@ export function WorkbookExplicitPatchRecovery({
           />
           {entry.phase === "uncertain" ? (
             <Button
+              tone="secondary"
               type="button"
               disabled={!owner.canSubmit()}
               onClick={() => void owner.replay(entry.id)}
@@ -141,14 +142,22 @@ export function WorkbookExplicitPatchRecovery({
             </Button>
           ) : null}
           {entry.receipt && entry.reconciliation === "required" ? (
-            <Button type="button" onClick={() => void owner.refresh(entry.id)}>
+            <Button
+              tone="secondary"
+              type="button"
+              onClick={() => void owner.refresh(entry.id)}
+            >
               Refresh saved change
             </Button>
           ) : null}
           {entry.phase === "preparation_failed" ||
           entry.phase === "rejected" ||
           (entry.receipt && entry.reconciliation === "complete") ? (
-            <Button type="button" onClick={() => owner.dismiss(entry.id)}>
+            <Button
+              tone="secondary"
+              type="button"
+              onClick={() => owner.dismiss(entry.id)}
+            >
               Dismiss change notice
             </Button>
           ) : null}

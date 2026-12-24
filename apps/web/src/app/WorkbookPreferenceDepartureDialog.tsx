@@ -1,8 +1,8 @@
 import type { RefObject } from "react";
+import { Button } from "../shared/controls/controls";
 import type { WorkbookPreferenceController } from "../workbook/preferences/WorkbookPreferenceController";
 import { useWorkbookPreferencesSnapshot } from "../workbook/preferences/WorkbookPreferencesPanel";
 import { AccountDialog } from "./AccountDialog";
-import { secondaryButtonStyle } from "./landingAdminStyles";
 export function WorkbookPreferenceDepartureDialog({
   controller,
   fallbackFocusRef,
@@ -38,16 +38,15 @@ export function WorkbookPreferenceDepartureDialog({
             incident. It cannot cancel a server request or establish whether an
             uncertain update succeeded.
           </p>
-          <button type="button" style={secondaryButtonStyle} onClick={dismiss}>
+          <Button tone="secondary" onClick={dismiss}>
             Stay
-          </button>
-          <button
-            type="button"
-            style={secondaryButtonStyle}
+          </Button>
+          <Button
+            tone="secondary"
             onClick={() => controller.resolveDeparture("discard")}
           >
             Leave and forget recovery
-          </button>
+          </Button>
         </>
       )}
     </AccountDialog>

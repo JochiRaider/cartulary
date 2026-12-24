@@ -136,6 +136,34 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "package.ui.frontend_unit.control_layer_stylesheet",
+      "owner_id": "package.ui",
+      "family_id": "package.ui.frontend_unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "package.ui.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/ui-contracts/src/control-layer.node.test.ts",
+        "titles": [
+          "Cartulary control layer declares rest, hover, pressed and disabled paint for every family and tone",
+          "Cartulary control layer keeps pointer states off disabled and loading controls and hover off inputs that cannot hover",
+          "Cartulary control layer transitions only paint, caps it under reduced motion and names no colour of its own"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "package.ui.frontend_unit.design_presentation_projection_8e15b85b40",
       "owner_id": "package.ui",
       "family_id": "package.ui.frontend_unit",

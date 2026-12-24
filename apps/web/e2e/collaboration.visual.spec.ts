@@ -60,6 +60,10 @@ import {
   normalizeWorkbookGridVisualState,
   readWorkbookGridScroll,
 } from "./support/visual/workbookGeometry";
+import {
+  committedGridCell,
+  expectCellWriteMarker,
+} from "./support/workbook/cellWriteState";
 import { mountedGridCell } from "./support/workbook/keyboardGrid";
 
 async function prepareFeP7ConflictVisual(
@@ -99,20 +103,19 @@ async function prepareFeP7ConflictVisual(
     remoteValue: "Conflict visual server",
     txnPrefix: `${options.incidentKeyPrefix.toLowerCase()}-conflict`,
   });
-  const originalEditor = page.getByTestId(
-    timelineScalarEditorTestId({
-      fieldKey: "timeline.activity_synopsis_text",
-      recordId: conflictRow.record_id,
-      surface: "grid",
-    }),
+  const conflictedCell = committedGridCell(
+    page,
+    conflictRow.record_id,
+    "timeline.activity_synopsis_text",
   );
   await expect(
     page
       .getByRole("region", { name: "Recovery navigation", exact: true })
       .locator(":scope > h2"),
   ).toBeFocused();
+  await expectCellWriteMarker(conflictedCell, "conflicted");
   expect(
-    await originalEditor.evaluate(
+    await conflictedCell.evaluate(
       (element) => element.closest('[inert], [aria-hidden="true"]') === null,
     ),
   ).toBe(true);
@@ -381,15 +384,15 @@ test("Capture same-field conflict resolver.", async ({ page }) => {
         fixture.conflictRow.record_id,
       ),
     });
+    // The conflicted cell keeps the saved value in view (Design §10.4); the
+    // local draft is in the resolver.
     await expect(
-      page.getByTestId(
-        timelineScalarEditorTestId({
-          fieldKey: "timeline.activity_synopsis_text",
-          recordId: fixture.conflictRow.record_id,
-          surface: "grid",
-        }),
+      committedGridCell(
+        page,
+        fixture.conflictRow.record_id,
+        "timeline.activity_synopsis_text",
       ),
-    ).toHaveValue("Conflict visual local");
+    ).toContainText("Conflict visual server");
     await stabilizeConflictResolverVisual(page);
     await normalizeWorkbookGridVisualState(page, timelineViewSchemaId, {
       scroll: { top: 0, left: "right" },

@@ -23,6 +23,10 @@ inside private continuity/grid-adapter implementations.
 | [gridViewportContinuity.node.test.ts](gridViewportContinuity.node.test.ts) | Tests for viewport capture, restoration, and visibility helpers. |
 | [workbookContinuityPort.node.test.ts](workbookContinuityPort.node.test.ts) | Tests for opaque capture tokens, stable semantic identities, one-shot restoration, and idempotent cleanup. |
 
+A restore returns focus to its cell at the captured scroll position. It does not
+reveal the cell: a cell the grid's edge cuts off, or one scrolled out of view,
+takes focus where it is, and the next navigation key reveals the active cell.
+
 Pointer range gestures remain within Grid Adapter. Continuity does not retain
 another selection model or editor draft. Explicit focus commands replace a range
 when targeting a different endpoint; returning focus to the completed endpoint

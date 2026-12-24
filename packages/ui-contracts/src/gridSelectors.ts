@@ -8,6 +8,13 @@ import { viewFirstTestId, viewScopedTestId } from "./viewSchemaSelectors";
 
 export const gridRowVersionAttribute = "data-grid-row-version";
 
+/**
+ * On a grid cell: its primary semantic state. `pending`, `invalid` and
+ * `conflicted` are the unsaved-work states of a committed cell whose editor has
+ * closed.
+ */
+export const gridCellPrimaryStateAttribute = "data-grid-primary-state";
+
 export function workbookGridEditorTestId(
   recordId: string,
   fieldKey: string,
@@ -26,6 +33,21 @@ export function gridScrollportClassName(): string {
 
 export function gridScrollportSelector(): string {
   return `.${gridScrollportClassName()}`;
+}
+
+/**
+ * Class of a text control that edits a whole grid cell in place: an input, a
+ * one-row textarea or a single-value select. The grid adapter's stylesheet
+ * gives it the cell's box, so its text keeps the position of the read state.
+ * Such a control carries no box style of its own.
+ */
+export function gridCellEditorControlClassName(): string {
+  return "cartulary-grid-cell-editor-control";
+}
+
+/** Class of the icon drawn at the inline end of a select that edits a cell. */
+export function gridCellEditorIndicatorClassName(): string {
+  return "cartulary-grid-cell-editor-indicator";
 }
 
 export function gridFillHandleSelector(): string {

@@ -14,6 +14,7 @@ import {
   ObservationStopped,
 } from "../../../services/asyncObservation";
 import { resolvePublicEvidenceHandleHref } from "../../../services/workbookEvidence";
+import { Button } from "../../../shared/controls/controls";
 import {
   type EvidenceOperationState,
   evidenceOperationFeedback,
@@ -24,10 +25,7 @@ import type {
   EvidenceHandleOutcome,
 } from "../../mutations/workbookMutationCommandPorts";
 import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
-import {
-  evidenceButtonStyle,
-  evidenceMessageStyle,
-} from "./EvidenceAccessActions";
+import { evidenceMessageStyle } from "./EvidenceAccessActions";
 
 export type EvidenceAccessTarget = Readonly<{
   recordId: string;
@@ -399,14 +397,13 @@ export function useEvidenceHandleAccess(input: {
     >
       <div style={previewHeaderStyle}>
         <h2 style={previewTitleStyle}>{preview.ticket.target.title}</h2>
-        <button
+        <Button
+          tone="secondary"
           ref={closeButtonRef}
-          type="button"
-          style={evidenceButtonStyle}
           onClick={() => clearPreview(true)}
         >
           Close
-        </button>
+        </Button>
       </div>
       {preview.href === null ? (
         <p style={evidenceMessageStyle}>Opening preview…</p>

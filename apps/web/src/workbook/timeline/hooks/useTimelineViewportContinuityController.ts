@@ -363,6 +363,14 @@ export function useTimelineViewportContinuityController({
     },
     [updateRequest],
   );
+  // False once a newer pointer, key or input interrupted the request.
+  const viewportContinuityCurrent = useCallback(
+    (token: number) => {
+      const restoration = active.current;
+      return restoration?.request.token === token && isCurrent(restoration);
+    },
+    [isCurrent],
+  );
   const completeAcceptedViewportContinuity = useCallback(
     (token: number | undefined, continuity: TimelineAcceptedContinuity) => {
       if (continuity.kind === "advance") {
@@ -650,6 +658,7 @@ export function useTimelineViewportContinuityController({
       failViewportContinuity,
       requireViewportContinuitySourceRecord,
       settleViewportContinuityFollowUp,
+      viewportContinuityCurrent,
     },
   };
 }

@@ -320,6 +320,92 @@ describe("grid-adapter", () => {
       cleanup();
     }
   });
+  it("returns focus to a cell outside the viewport without moving the scrollport", async () => {
+    const handle = createRef<GridHandle>();
+    const wideColumns: readonly GridColumn<HarnessRow>[] = Array.from(
+      { length: 24 },
+      (_, index) => ({
+        fieldKey: `wide-${index}`,
+        label: `Wide ${index}`,
+        renderCell: ({ row }) => `${row.label} ${index}`,
+        width: 180,
+      }),
+    );
+    render(
+      <GridViewport testId="focus-return-grid-shell">
+        <SemanticDataGrid
+          ref={handle}
+          surface={testSurface}
+          columns={wideColumns}
+          dataRows={Array.from({ length: 200 }, (_, index) => ({
+            kind: "data" as const,
+            rowIdentity: {
+              kind: "core_record" as const,
+              recordId: `return-${index}`,
+            },
+            data: { label: `Record ${index}`, state: "open" },
+          }))}
+        />
+      </GridViewport>,
+    );
+    const scrollport = handle.current?.getScrollElement();
+    if (!scrollport) throw new Error("Missing grid viewport");
+    const scrollTo = vi.fn((options?: ScrollToOptions | number) => {
+      if (typeof options !== "object") return;
+      scrollport.scrollLeft = options.left ?? scrollport.scrollLeft;
+      scrollport.scrollTop = options.top ?? scrollport.scrollTop;
+    });
+    scrollport.scrollTo = scrollTo;
+    const scrollIntoView = vi
+      .spyOn(HTMLElement.prototype, "scrollIntoView")
+      .mockImplementation(() => {
+        scrollport.scrollLeft = 830;
+      });
+    const hidden = gridAnchor("return-199", "wide-23");
+    const requestReturn = async () => {
+      // The request settles after the render that mounts its cell.
+      let result: ReturnType<GridHandle["requestFocus"]> | undefined;
+      await act(async () => {
+        result = handle.current?.requestFocus(
+          { kind: "cell", anchor: hidden },
+          { preserveViewport: true },
+        );
+      });
+      await act(async () => {
+        expect(await result).toBe("focused");
+      });
+    };
+
+    // The vendor mounts the cell it has selected, so nothing has to scroll.
+    expect(handle.current?.isAnchorRendered(hidden)).toBe(false);
+    await requestReturn();
+    expect(handle.current?.isAnchorRendered(hidden)).toBe(true);
+    expect(document.activeElement?.textContent).toBe("Record 199 23");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scrollport.scrollLeft).toBe(0);
+
+    // Selecting the vendor's selected cell again scrolls it into view. A
+    // return puts the scrollport back.
+    scrollport.focus();
+    await requestReturn();
+    expect(document.activeElement?.textContent).toBe("Record 199 23");
+    expect(scrollport.scrollLeft).toBe(0);
+
+    // Any other request reveals its target.
+    scrollIntoView.mockClear();
+    scrollTo.mockClear();
+    await act(async () => {
+      void handle.current?.requestFocus({
+        kind: "cell",
+        anchor: gridAnchor("return-150", "wide-20"),
+      });
+    });
+    expect(
+      scrollIntoView.mock.calls.length + scrollTo.mock.calls.length,
+    ).toBeGreaterThan(0);
+    scrollIntoView.mockRestore();
+  });
   it("captures clear from Delete and the action handle while retaining the range and native keys", async () => {
     for (const { Grid } of semanticContractBindings) {
       const handle = createRef<GridHandle>();
@@ -383,7 +469,7 @@ describe("grid-adapter", () => {
   });
   it("detaches an unsubmitted editor for explicit browsing without committing or reopening it on return", async () => {
     const handle = createRef<GridHandle>();
-    const commit = vi.fn(async () => ({ kind: "accepted" as const }));
+    const commit = vi.fn(() => ({ kind: "admitted" as const }));
     const retainDraft = vi.fn();
     const cancel = vi.fn();
     const editable: readonly GridColumn<HarnessRow>[] = [
@@ -696,7 +782,7 @@ describe("grid-adapter", () => {
           {
             contractWritable: true,
             editor: {
-              commit: async () => ({ kind: "accepted" as const }),
+              commit: () => ({ kind: "admitted" as const }),
               initialDraftValue: (row: HarnessRow) => row.label,
               renderEditor: ({
                 focusTargetRef,
@@ -795,7 +881,7 @@ describe("grid-adapter", () => {
             />
           ),
           editor: {
-            commit: async () => ({ kind: "accepted" }),
+            commit: () => ({ kind: "admitted" as const }),
             initialDraftValue: (row) => row.label,
             renderEditor: () => <input aria-label={`Committed ${name}`} />,
           },
@@ -892,7 +978,7 @@ describe("grid-adapter", () => {
         {
           contractWritable: true,
           editor: {
-            commit: async () => ({ kind: "accepted" }),
+            commit: () => ({ kind: "admitted" as const }),
             initialDraftValue: (row) => row.label,
             renderEditor: ({ focusTargetRef }) => (
               <input
@@ -1128,11 +1214,11 @@ describe("grid-adapter", () => {
       const handle = createRef<GridHandle>();
       const commit = vi
         .fn()
-        .mockResolvedValueOnce({
+        .mockReturnValueOnce({
           kind: "validation_error",
           message: "Correct the contract value.",
         })
-        .mockResolvedValueOnce({ kind: "accepted" });
+        .mockReturnValueOnce({ kind: "admitted" });
       const view = render(
         <Grid
           ref={handle}
@@ -1188,6 +1274,7 @@ describe("grid-adapter", () => {
             data: { label: "", state: "open" },
             kind: "draft",
           }}
+          getCellState={() => ({ invalid: { message: "Earlier rejection." } })}
           surface={testSurface}
         />,
       );
@@ -1212,12 +1299,17 @@ describe("grid-adapter", () => {
       expect(
         await screen.findByRole("textbox", { name: `Contract editor ${name}` }),
       ).toBeTruthy();
+      // An editor opened on a rejected cell starts with that rejection.
+      expect(screen.getAllByText("Earlier rejection.").length).toBeGreaterThan(
+        0,
+      );
       fireEvent.click(
         screen.getByRole("button", { name: "Save contract value" }),
       );
       expect(
         (await screen.findAllByText("Correct the contract value.")).length,
       ).toBeGreaterThan(0);
+      expect(screen.queryByText("Earlier rejection.")).toBeNull();
       expect(
         screen.getByRole("textbox", { name: `Contract editor ${name}` }),
       ).toBeTruthy();
@@ -1781,6 +1873,7 @@ describe("grid-adapter", () => {
         }
         getRowState={() => ({ pending: true })}
         dataRows={[statefulRow]}
+        rowGutter={{ label: "Row", width: 48 }}
         surface={{ kind: "view_schema", viewSchemaId: "test.view" }}
       />,
     );
@@ -1793,6 +1886,17 @@ describe("grid-adapter", () => {
       expect(row.className).toContain("cartulary-grid-row-is-pending");
       expect(row.className).toContain("cartulary-grid-row-is-stale");
     });
+    // What the owner reports for a row shows as one marker in its gutter. A
+    // stale block is told by the grid's body state, not on every row.
+    const gutter = row.querySelector<HTMLElement>(
+      '[data-grid-field-key="__cartulary_row_gutter__"]',
+    );
+    expect(
+      gutter?.querySelector('[role="img"][aria-label="Pending data row"]'),
+    ).toBeTruthy();
+    expect(
+      gutter?.querySelector('[data-grid-state-marker="stale"]'),
+    ).toBeNull();
 
     const labelContent = row.querySelector<HTMLElement>(
       '[data-grid-field-key="label"]',
@@ -1863,10 +1967,22 @@ describe("grid-adapter", () => {
         onActiveCellChange={onSupportActiveCellChange}
         onSelectRow={onSupportSelectRow}
         dataRows={[{ ...statefulRow, testId: "stateful-row-test-support" }]}
+        rowGutter={{ label: "Row", width: 48 }}
         surface={{ kind: "view_schema", viewSchemaId: "test.view" }}
       />,
     );
     const supportRow = screen.getByTestId("stateful-row-test-support");
+    const supportGutter = supportRow.querySelector<HTMLElement>(
+      '[data-grid-field-key="__cartulary_row_gutter__"]',
+    );
+    expect(
+      supportGutter?.querySelector(
+        '[role="img"][aria-label="Pending data row"]',
+      ),
+    ).toBeTruthy();
+    expect(
+      supportGutter?.querySelector('[data-grid-state-marker="stale"]'),
+    ).toBeNull();
     const supportLabelCell = supportRow.querySelector<HTMLElement>(
       '[role="gridcell"][data-grid-field-key="label"]',
     );
@@ -1934,7 +2050,7 @@ describe("grid-adapter", () => {
       {
         contractWritable: true,
         editor: {
-          commit: async () => ({ kind: "accepted" }),
+          commit: () => ({ kind: "admitted" as const }),
           initialDraftValue: () => "",
           renderEditor: () => null,
         },
@@ -2208,6 +2324,7 @@ describe("grid-adapter", () => {
         draftRow={{
           data: { label: "", state: "open" },
           kind: "draft",
+          pending: true,
           testId: "zero-row-create-draft",
         }}
         clipboardPaste={{
@@ -2215,6 +2332,7 @@ describe("grid-adapter", () => {
           onPaste: onPasteCell,
         }}
         dataRows={[]}
+        rowGutter={{ label: "Row", width: 48 }}
         surface={{ kind: "view_schema", viewSchemaId: "test.view" }}
       />,
     );
@@ -2228,6 +2346,10 @@ describe("grid-adapter", () => {
       "true",
     );
     expect(draftRow?.getAttribute("data-grid-record-id")).toBeNull();
+    // A creation in flight is one pending marker in the row's gutter.
+    expect(
+      draftRow?.querySelectorAll('[role="img"][aria-label="Pending new row"]'),
+    ).toHaveLength(1);
     expect(draftRow?.querySelectorAll('input[type="checkbox"]')).toHaveLength(
       0,
     );
@@ -2254,6 +2376,69 @@ describe("grid-adapter", () => {
       },
     });
     expect(onPasteCell).not.toHaveBeenCalled();
+  });
+
+  it("keeps the create draft's control, focus and text as committed rows arrive", async () => {
+    const handle = createRef<GridHandle>();
+    const grid = (committed: number) => (
+      <SemanticDataGrid
+        ref={handle}
+        columns={[
+          {
+            fieldKey: "label",
+            label: "Label",
+            renderCell: ({ row }) => row.label,
+            draftWritable: true,
+            renderDraftCell: ({ focusTargetRef }) => (
+              <input
+                aria-label="Arriving-row create draft"
+                defaultValue=""
+                ref={focusTargetRef}
+              />
+            ),
+          },
+        ]}
+        draftRow={{ data: { label: "", state: "open" }, kind: "draft" }}
+        dataRows={Array.from({ length: committed }, (_, index) => ({
+          data: { label: `Arrived ${index}`, state: "open" },
+          kind: "data" as const,
+          rowIdentity: {
+            kind: "core_record" as const,
+            recordId: `arrived-${index}`,
+          },
+        }))}
+        surface={{ kind: "view_schema", viewSchemaId: "test.view" }}
+      />
+    );
+    const view = render(grid(0));
+    const draftInput = await screen.findByRole<HTMLInputElement>("textbox", {
+      name: "Arriving-row create draft",
+    });
+    expect(
+      await handle.current?.requestFocus({ kind: "draft", fieldKey: "label" }),
+    ).toBe("focused");
+    fireEvent.change(draftInput, {
+      target: { value: "Typed before rows arrive" },
+    });
+    draftInput.setSelectionRange(2, 5);
+
+    // The draft row is one row however many committed rows precede it.
+    for (const committed of [1, 3]) {
+      view.rerender(grid(committed));
+      await waitFor(() =>
+        expect(document.querySelectorAll("[data-grid-record-id]")).toHaveLength(
+          committed,
+        ),
+      );
+      expect(
+        screen.getByRole("textbox", { name: "Arriving-row create draft" }),
+      ).toBe(draftInput);
+      expect(document.activeElement).toBe(draftInput);
+      expect(draftInput.value).toBe("Typed before rows arrive");
+      expect([draftInput.selectionStart, draftInput.selectionEnd]).toEqual([
+        2, 5,
+      ]);
+    }
   });
 
   it("keeps test-support draft focus and committed measurement semantic", async () => {
@@ -2331,20 +2516,11 @@ describe("grid-adapter", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("gates completed ranges through the production editor and preserves rejection and supersession", async () => {
-    let finish: (
-      outcome:
-        | { kind: "accepted" }
-        | { kind: "validation_error"; message: string },
-    ) => void = () => {};
-    const commit = vi.fn(
-      () =>
-        new Promise<
-          { kind: "accepted" } | { kind: "validation_error"; message: string }
-        >((resolve) => {
-          finish = resolve;
-        }),
-    );
+  it("gates range gestures on the production editor and keeps a refused draft", async () => {
+    const commit = vi
+      .fn()
+      .mockReturnValueOnce({ kind: "validation_error", message: "Rejected" })
+      .mockReturnValue({ kind: "admitted" });
     const onRange = vi.fn();
     const inspect = vi.fn();
     const rows: readonly GridDataRow<HarnessRow>[] = ["a", "b", "c"].map(
@@ -2393,27 +2569,30 @@ describe("grid-adapter", () => {
     fireEvent.change(input, { target: { value: " exact rejected draft " } });
     onRange.mockClear();
     inspect.mockClear();
+    // A refused commit spends the gesture: no preview, no range, and the
+    // editor keeps its exact draft and its focus.
     fireEvent.click(screen.getByTestId("gate-b"), { shiftKey: true });
     expect(commit).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(input);
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll(".cartulary-grid-cell-is-range-preview")
-          .length,
-      ).toBeGreaterThan(0),
-    );
-    expect(onRange).not.toHaveBeenCalled();
-    await act(async () =>
-      finish({ kind: "validation_error", message: "Rejected" }),
-    );
     expect((input as HTMLInputElement).value).toBe(" exact rejected draft ");
-    expect(document.activeElement).toBe(input);
+    expect(
+      document.querySelectorAll(".cartulary-grid-cell-is-range-preview"),
+    ).toHaveLength(0);
     expect(onRange).not.toHaveBeenCalled();
+    expect(screen.getByText("Selection canceled.")).toBeTruthy();
+    // An admitted commit lets the gesture complete at once.
     fireEvent.change(input, { target: { value: "accepted draft" } });
     fireEvent.click(screen.getByTestId("gate-b"), { shiftKey: true });
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Waiting for the edit to save.")).toBeNull();
+    await waitFor(() =>
+      expect(onRange.mock.calls.at(-1)?.[0]).toEqual({
+        start: gridAnchor("a", "label"),
+        end: gridAnchor("b", "label"),
+      }),
+    );
     fireEvent.click(screen.getByTestId("gate-c"), { shiftKey: true });
     expect(commit).toHaveBeenCalledTimes(2);
-    await act(async () => finish({ kind: "accepted" }));
     await waitFor(() =>
       expect(onRange.mock.calls.at(-1)?.[0]).toEqual({
         start: gridAnchor("a", "label"),
@@ -2454,7 +2633,7 @@ describe("grid-adapter", () => {
               </span>
             ),
             editor: {
-              commit: async () => ({ kind: "accepted" }),
+              commit: () => ({ kind: "admitted" as const }),
               initialDraftValue: (row) => row.label,
               renderEditor: ({ cancel, draftValue, focusTargetRef }) => (
                 <input
@@ -2623,7 +2802,7 @@ describe("grid-adapter", () => {
 
   it("owns semantic navigation, range extension, keyboard entry, cancellation, and grid exit", async () => {
     const onActiveCellChange = vi.fn();
-    const commit = vi.fn().mockResolvedValue({ kind: "accepted" });
+    const commit = vi.fn().mockReturnValue({ kind: "admitted" });
     const keyboardColumns: readonly GridColumn<HarnessRow>[] = [
       {
         contractWritable: true,
@@ -2796,7 +2975,7 @@ describe("grid-adapter", () => {
       {
         contractWritable: true,
         editor: {
-          commit: async () => ({ kind: "accepted" }),
+          commit: () => ({ kind: "admitted" as const }),
           initialDraftValue: (row) => row.label,
           renderEditor: (context) => (
             <input
@@ -3026,20 +3205,14 @@ describe("grid-adapter", () => {
     expect(onActiveCellChange).toHaveBeenCalledTimes(1);
   });
 
-  it("does not repeat seed retention on rerender or navigate after focus leaves a pending editor", async () => {
+  it("does not repeat seed retention on rerender and closes at once on an admitted commit", async () => {
     let retained: unknown;
     const handle = createRef<GridHandle>(),
       retainDraft = vi.fn((_row: HarnessRow, value: unknown) => {
         retained = value;
       }),
       discardDraft = vi.fn();
-    let acknowledge: (value: { kind: "accepted" }) => void = () => {};
-    const commit = vi.fn(
-      () =>
-        new Promise<{ kind: "accepted" }>((resolve) => {
-          acknowledge = resolve;
-        }),
-    );
+    const commit = vi.fn(() => ({ kind: "admitted" as const }));
     const grid = (readOnly = false) => (
       <>
         <button type="button">Inspector destination</button>
@@ -3101,27 +3274,25 @@ describe("grid-adapter", () => {
     expect(retainDraft).toHaveBeenCalledTimes(1);
     rendered.rerender(grid());
     expect(retainDraft).toHaveBeenCalledTimes(1);
+    // The commit answers locally, so Enter closes the editor in the same
+    // dispatch: nothing waits on the write's authoritative outcome.
     fireEvent.keyDown(input, { key: "Enter" });
-    // Equal-text native replacements are new authoring and fence the older
-    // departure even though React does not need a different displayed value.
-    fireEvent.input(input, {
-      target: { value: "Seed" },
-      inputType: "insertFromPaste",
-    });
-    await act(async () => acknowledge({ kind: "accepted" }));
-    expect(screen.getByRole("textbox", { name: "Generation draft" })).toBe(
-      input,
-    );
-    expect(document.activeElement).toBe(input);
     expect(commit).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(input, { key: "Enter" });
+    expect(
+      screen.queryByRole("textbox", { name: "Generation draft" }),
+    ).toBeNull();
+    // Focus that leaves the editor commits it and is not pulled back.
+    act(() => handle.current?.activateEdit(gridAnchor("record-1", "label")));
+    await screen.findByRole("textbox", { name: "Generation draft" });
     const outside = screen.getByRole("button", {
       name: "Inspector destination",
     });
     act(() => outside.focus());
-    await act(async () => acknowledge({ kind: "accepted" }));
-    expect(document.activeElement).toBe(outside);
     expect(commit).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).toBe(outside);
+    expect(
+      screen.queryByRole("textbox", { name: "Generation draft" }),
+    ).toBeNull();
     act(() => handle.current?.activateEdit(gridAnchor("record-1", "label")));
     fireEvent.input(
       await screen.findByRole("textbox", { name: "Generation draft" }),
@@ -3147,15 +3318,15 @@ describe("grid-adapter", () => {
     ).toBe("  retained on closure  ");
   });
 
-  it("retains semantic editor drafts for validation outcomes and closes only after acceptance", async () => {
+  it("retains semantic editor drafts on a refused commit and closes on admission", async () => {
     const handle = createRef<GridHandle>();
     const commit = vi
       .fn()
-      .mockResolvedValueOnce({
+      .mockReturnValueOnce({
         kind: "validation_error",
         message: "Enter a valid value.",
       })
-      .mockResolvedValueOnce({ kind: "accepted" });
+      .mockReturnValueOnce({ kind: "admitted" });
     render(
       <SemanticDataGrid
         ref={handle}
@@ -3251,38 +3422,36 @@ describe("grid-adapter", () => {
         surface: testSurface,
       },
     });
-    let acknowledge!: (outcome: { kind: "accepted" }) => void;
-    commit.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          acknowledge = resolve;
-        }),
-    );
+    // An editor that loses focus commits and closes at once.
+    commit.mockReturnValue({ kind: "admitted" });
+    const beforeBlur = commit.mock.calls.length;
     act(() => handle.current?.activateEdit(gridAnchor("record-1", "label")));
     const oldEditor = await screen.findByRole("textbox", {
       name: "Retained semantic draft",
     });
     fireEvent.blur(oldEditor);
+    expect(commit.mock.calls.length).toBe(beforeBlur + 1);
+    expect(oldEditor.isConnected).toBe(false);
     act(() => handle.current?.activateEdit(gridAnchor("record-2", "label")));
     const nextEditor = await screen.findByRole("textbox", {
       name: "Retained semantic draft",
     });
     expect((nextEditor as HTMLInputElement).value).toBe("Beta");
-    await act(async () => acknowledge({ kind: "accepted" }));
     expect(document.activeElement).toBe(nextEditor);
-    expect(nextEditor.isConnected).toBe(true);
-    let settleSameTarget!: (outcome: { kind: "accepted" }) => void;
-    commit.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          settleSameTarget = resolve;
-        }),
-    );
+    // A commit refused on blur keeps the editor, its draft and its focus.
+    commit.mockReturnValueOnce({
+      kind: "validation_error",
+      message: "Still invalid.",
+    });
     fireEvent.change(nextEditor, { target: { value: "Repeated text" } });
-    const beforeCommit = commit.mock.calls.length;
     fireEvent.blur(nextEditor);
-    fireEvent.blur(nextEditor);
-    expect(commit.mock.calls.length).toBe(beforeCommit + 1);
+    expect(commit.mock.calls.length).toBe(beforeBlur + 2);
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Still invalid.",
+    );
+    expect(nextEditor.isConnected).toBe(true);
+    expect((nextEditor as HTMLInputElement).value).toBe("Repeated text");
+    await waitFor(() => expect(document.activeElement).toBe(nextEditor));
     const recoveryHeading = document.createElement("h2");
     recoveryHeading.tabIndex = -1;
     recoveryHeading.textContent = "Recovery";
@@ -3300,11 +3469,7 @@ describe("grid-adapter", () => {
       name: "Retained semantic draft",
     });
     expect(replacement).not.toBe(nextEditor);
-    await act(async () => settleSameTarget({ kind: "accepted" }));
-    expect(document.activeElement).toBe(replacement);
-    expect(replacement.isConnected).toBe(true);
     expect((replacement as HTMLInputElement).value).toBe("Repeated text");
-    commit.mockResolvedValueOnce({ kind: "accepted" });
     act(() =>
       handle.current?.moveFocus(gridAnchor("record-2", "label"), {
         key: "Tab",
@@ -3317,14 +3482,14 @@ describe("grid-adapter", () => {
     );
   });
 
-  it("keeps a rejected inter-cell transition on its semantic draft and opens the destination only after acceptance", async () => {
+  it("keeps a refused inter-cell transition on its semantic draft and opens the destination on admission", async () => {
     const commit = vi
       .fn()
-      .mockResolvedValueOnce({
+      .mockReturnValueOnce({
         kind: "validation_error",
         message: "Keep the original draft.",
       })
-      .mockResolvedValueOnce({ kind: "accepted" });
+      .mockReturnValueOnce({ kind: "admitted" });
     const transitionColumns: readonly GridColumn<HarnessRow>[] = [
       {
         contractWritable: true,
@@ -4112,6 +4277,9 @@ describe("grid-adapter", () => {
     expect(
       grid.style.getPropertyValue("--cartulary-grid-cell-padding-inline"),
     ).toBe("7px");
+    expect(grid.style.getPropertyValue("--cartulary-grid-row-boundary")).toBe(
+      "1px",
+    );
     expect(grid.style.getPropertyValue("--cartulary-grid-font-size")).toBe(
       "var(--ct-density-default-fontSize)",
     );
@@ -4147,6 +4315,9 @@ describe("grid-adapter", () => {
     expect(
       grid.style.getPropertyValue("--cartulary-grid-cell-padding-inline"),
     ).toBe("5px");
+    expect(grid.style.getPropertyValue("--cartulary-grid-row-boundary")).toBe(
+      "1px",
+    );
     expect(grid.style.getPropertyValue("--cartulary-grid-font-size")).toBe(
       "var(--ct-density-compact-fontSize)",
     );
@@ -4171,6 +4342,9 @@ describe("grid-adapter", () => {
     expect(
       grid.style.getPropertyValue("--cartulary-grid-cell-padding-inline"),
     ).toBe("9px");
+    expect(grid.style.getPropertyValue("--cartulary-grid-row-boundary")).toBe(
+      "1px",
+    );
     expect(grid.style.getPropertyValue("--cartulary-grid-font-size")).toBe(
       "var(--ct-density-comfortable-fontSize)",
     );
@@ -4279,7 +4453,7 @@ describe("grid-adapter", () => {
 
   it("keeps RDG row identity stable across reorder, sort, rerender, and editable cells", async () => {
     const handle = createRef<GridHandle>();
-    const commit = vi.fn(async () => ({ kind: "accepted" as const }));
+    const commit = vi.fn(() => ({ kind: "admitted" as const }));
     type EditableHarnessRow = HarnessRow & {
       readonly recordId: string;
     };
@@ -4792,8 +4966,8 @@ it("defers nested editor navigation and dismissal without submitting the parent 
     );
   }
   for (const Grid of [SemanticDataGrid, SemanticDataGridDomUnit]) {
-    const commit = vi.fn(async (_intent: unknown) => ({
-      kind: "accepted" as const,
+    const commit = vi.fn((_intent: unknown) => ({
+      kind: "admitted" as const,
     }));
     render(
       <Grid
@@ -4857,21 +5031,12 @@ it("defers nested editor navigation and dismissal without submitting the parent 
   }
 });
 
-it("cycles a retained rectangle through production editing rejection latest departure and Escape", async () => {
+it("cycles a retained rectangle through production editing refusal departure and Escape", async () => {
   const handle = createRef<GridHandle>();
-  let acknowledge: (
-    result:
-      | { kind: "accepted" }
-      | { kind: "validation_error"; message: string },
-  ) => void = () => {};
-  const commit = vi.fn(
-    () =>
-      new Promise<
-        { kind: "accepted" } | { kind: "validation_error"; message: string }
-      >((resolve) => {
-        acknowledge = resolve;
-      }),
-  );
+  const commit = vi
+    .fn()
+    .mockReturnValueOnce({ kind: "validation_error", message: "Rejected" })
+    .mockReturnValue({ kind: "admitted" });
   const rangeChange = vi.fn();
   const shellEscape = vi.fn();
   render(
@@ -4956,19 +5121,17 @@ it("cycles a retained rectangle through production editing rejection latest depa
     input.closest('[role="gridcell"]')?.getAttribute("aria-selected"),
   ).toBe("true");
   fireEvent.change(input, { target: { value: " raw rejected " } });
+  // A refused commit keeps the editor, its exact draft and the rectangle.
   fireEvent.keyDown(input, { key: "Tab" });
-  await act(async () =>
-    acknowledge({ kind: "validation_error", message: "Rejected" }),
-  );
+  expect(commit).toHaveBeenCalledTimes(1);
   expect(document.activeElement).toBe(input);
   expect(input.value).toBe(" raw rejected ");
   expect(rangeChange).toHaveBeenLastCalledWith(range);
-  fireEvent.keyDown(input, { key: "Enter" });
-  fireEvent.keyDown(input, { key: "Tab" });
+  // An admitted commit departs at once, inside the retained rectangle.
   fireEvent.keyDown(input, { key: "Tab" });
   expect(commit).toHaveBeenCalledTimes(2);
-  await act(async () => acknowledge({ kind: "accepted" }));
   await waitFor(() => expect(document.activeElement).toBe(cell("A", "state")));
+  expect(screen.queryByRole("textbox", { name: "Range entry" })).toBeNull();
   expect(rangeChange).toHaveBeenLastCalledWith(range);
   expect(commit.mock.calls[1]).toEqual([
     expect.objectContaining({
@@ -4992,7 +5155,7 @@ it("cycles a retained rectangle through production editing rejection latest depa
 
 it("keeps multiline select and composition keys local in the production editor", async () => {
   for (const kind of ["text", "select"] as const) {
-    const commit = vi.fn(async () => ({ kind: "accepted" as const }));
+    const commit = vi.fn(() => ({ kind: "admitted" as const }));
     const handle = createRef<GridHandle>();
     render(
       <SemanticDataGrid
@@ -5071,7 +5234,7 @@ it("keeps multiline select and composition keys local in the production editor",
 });
 
 it("keeps modified departure chords out of the production editor acceptance gate", async () => {
-  const commit = vi.fn(async () => ({ kind: "accepted" as const }));
+  const commit = vi.fn(() => ({ kind: "admitted" as const }));
   const handle = createRef<GridHandle>();
   render(
     <SemanticDataGrid

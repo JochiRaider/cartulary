@@ -10,6 +10,25 @@ string labels render `Row`; explicit React content remains intact. Content stays
 in the compiled column name so grouping can replace it with the grouping label
 or field-key fallback. The header's accessible name comes from that content.
 
+## Creation draft row
+
+A grid with a `draftRow` renders one creation draft row, and the adapter
+places it: directly after the last loaded committed row while those rows leave
+room in the scrollport, and at the scrollport's lower edge once they fill it.
+The row is the same element in both positions and as committed rows arrive, so
+a control in it keeps focus, text and selection.
+
+The adapter names the row's gutter cell with `gridNewRowGutterName` in the
+production and test bindings. The owner supplies `gutterContent`, which shows
+the `add_row` icon alone or on the owner's create control. The row draws its
+own upper boundary and carries no pattern.
+
+A draft row held at the lower edge paints over the cells that scroll under it
+and bounds the work area of an editor above it. A draft row that rests after
+the last row does neither: it lies under that row's active cell and under an
+open editor's toolbar, like any next row. While a control in the draft row has
+focus, the committed active cell keeps its place and shows no indicator.
+
 ## Record-selection presentation
 
 The opt-in `GridCoreRecordBulkSelection` requires
@@ -41,6 +60,13 @@ the record at the top of the scrollport and its offset. When rows return after a
 concealment, the scrollport returns to that record, or to its former position if
 the record left, and focus stays where it is. Rows withdrawn without concealment
 return at the top.
+
+`focusedCellRetention.ts` keeps the focused cell in view when the scrollport
+loses space, for example to a notice that arrives beside the grid. If the cell
+was in view on the axis that lost space, the grid scrolls by the least amount
+that shows it again. A cell that was already out of view, a scrollport that
+grows and a grid without focus move nothing, and an open editor keeps its own
+reveal.
 
 Reordering reconciles the vendor editor position by semantic record and field
 even when an external control owns focus. Reattachment retains the exact draft
@@ -120,9 +146,13 @@ only when `retainGridCellRange` accepts it. Value/version refreshes and appends
 outside the range can preserve selection. Group headers, collapsed rows, hidden
 fields and drafts are excluded. Read-only members gain no mutation rights.
 
-The existing editor session remains the commit gate. A rejected departure retains
-the exact draft; superseding gestures abandon only destinations, never write
-settlement. The old mouse-down/window mouse-up timer, vendor click activation and
+The editor session is the commit gate, and its answer is immediate:
+`GridEditCommitResult` is `admitted` or a refusal. An admitted edit closes its
+editor and the gesture begins at once; a refused edit keeps its exact draft, its
+editor and focus, and spends the pointer. The adapter waits for no server
+outcome and holds no pending destination. What happens to an admitted write
+afterwards is cell state, which the owner supplies through `getCellState`
+(`pending`, `invalid`, `conflicted`). The old mouse-down/window mouse-up timer, vendor click activation and
 unconditional vendor range collapse have been retired. Native editors, embedded
 actions, column sizing/reordering and fill handles keep their separate ownership.
 
@@ -130,13 +160,15 @@ actions, column sizing/reordering and fill handles keep their separate ownership
 
 `GridHandle.presentation` publishes ordered visible semantic field keys and
 presented row identities, including virtualized membership and excluding collapsed
-records. It contains no cell values. `navigateToCell` departs through the active
-scalar editor's deduplicated commit gate, then invokes the existing cancellable
-reveal/focus owner. `requestFocus` remains a restoration command and forwards its
+records. It contains no cell values. `navigateToCell` commits the active
+scalar editor, and on admission invokes the existing cancellable
+reveal/focus owner in the same call; on a refusal it reveals nothing. `requestFocus` remains a restoration command and forwards its
 AbortSignal without adding an editor commit. Overlay owners can opt into
 `preserveSelection` to restore a cell outside a completed range without replacing
-that range; ordinary navigation keeps its existing selection policy. New interactions cancel pending
-destinations, never authoritative settlement. `ownsNavigationFocus` keeps callers
+that range; ordinary navigation keeps its existing selection policy. A request
+reveals its target. A focus return opts into `preserveViewport`: the cell takes
+focus where it is, in view or not, and the scrollport does not move. New interactions cancel an
+older destination, never an admitted write. `ownsNavigationFocus` keeps callers
 out of vendor DOM details when deciding focus-scoped application shortcuts.
 
 Sources provide the optional `findMatch` semantic state. Its accessible marker
@@ -149,10 +181,10 @@ Timeline uses this capability. Omission retains each consumer's existing policy.
 `semanticKeyboardPolicy` computes Tab row-major and Enter column-major cycles
 from `resolveSemanticCellRange`, with Shift reversing the order. Active identity
 moves independently of the original endpoints. `semanticCellNavigation` captures
-the same decision before the existing editor session settles; exact membership,
-accepted scope, authority and newer input determine whether focus may apply.
-Rejection retains the original editor. Abandoning a destination does not cancel
-an accepted write. No traversal fetches records or includes creation drafts.
+the same decision before it commits the open editor; exact membership,
+scope, authority and newer input determine whether focus may apply.
+A refusal retains the original editor. Abandoning a destination does not cancel
+an admitted write. No traversal fetches records or includes creation drafts.
 
 Printable entry and F2 retain valid geometry; F2 preserves the value and puts a
 supported text caret at the end. Multiline Shift+Enter, native select Enter,
@@ -163,10 +195,10 @@ Explicit replacement navigation (including Find) still replaces selection;
 restoring focus within a retained range does not. Delete/Backspace retain their
 single-cell policy. Managed editor focus does not request Inspector selection.
 
-The retired editor-completion calculation is now a pre-settlement semantic plan;
-there is no second traversal session or mutation gate. `rangeKeyboard.test.ts`,
-`semanticCellNavigation.test.ts` and the production binding tests establish the
-neutral policy and settlement boundary; Timeline browser rows establish physical
+The retired editor-completion calculation is now a semantic plan taken before the commit;
+there is no second traversal session or mutation gate. `rangeKeyboard.node.test.ts`,
+`semanticCellNavigation.node.test.ts` and the production binding tests establish the
+neutral policy and the admission boundary; Timeline browser rows establish physical
 focus, native editing, virtualization and layout behavior.
 
 `GridHandle.setAccessibleDescription` accepts caller context such as loaded-window

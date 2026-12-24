@@ -19,7 +19,8 @@ export type ActiveEditorSession = {
   readonly detach: () => void;
   readonly cancel: (shouldFocusCell?: boolean) => void;
   readonly focus: () => void;
-  readonly requestCommit: () => Promise<boolean>;
+  /** True when the owner took the write and the editor closed. */
+  readonly requestCommit: () => boolean;
   readonly target: PendingEditorSeed["anchor"];
 };
 

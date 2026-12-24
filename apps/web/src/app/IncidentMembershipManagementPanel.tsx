@@ -19,6 +19,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../shared/controls/controls";
 import { stillUnconfirmedText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type {
@@ -34,7 +35,6 @@ import {
   membershipProblemText,
   membershipRoles,
 } from "./incidentMembershipManagementModel";
-import { primaryButtonStyle, secondaryButtonStyle } from "./landingAdminStyles";
 
 export function IncidentMembershipManagementFeature({
   controller,
@@ -54,8 +54,7 @@ export function IncidentMembershipManagementFeature({
 }
 const css = `
 [data-membership-management] :is(input,select,button):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); }
-[data-membership-management] :is(input,select,button) { font: inherit; max-inline-size: 100%; }
-[data-membership-management] button[aria-disabled="true"] { cursor: not-allowed; color: var(--ct-colors-ink-muted) !important; background: var(--ct-colors-surface-2) !important; border: var(--ct-border-hairline) !important; }
+[data-membership-management] :is(input,select) { font: inherit; max-inline-size: 100%; }
 [data-membership-management] :is(input,select) { box-sizing: border-box; min-inline-size: 0; inline-size: 100%; }
 `;
 const stack: CSSProperties = {
@@ -87,13 +86,6 @@ const inputStyle: CSSProperties = {
   background: "var(--ct-component-text-input-backgroundColor)",
   color: "var(--ct-component-text-input-textColor)",
 };
-const danger: CSSProperties = {
-  ...secondaryButtonStyle,
-  background: "var(--ct-component-button-danger-backgroundColor)",
-  color: "var(--ct-component-button-danger-textColor)",
-  border: "var(--ct-border-hairline)",
-};
-
 export function IncidentMembershipManagementPanel({
   controller,
   density = "default",
@@ -169,32 +161,29 @@ export function IncidentMembershipManagementPanel({
     : "existing account";
   const nav = (
     <nav aria-label="Membership pages" style={actions}>
-      <button
-        type="button"
-        style={secondaryButtonStyle}
+      <Button
+        tone="secondary"
         aria-disabled={!allowed || busy}
         onClick={() => {
           if (allowed && !busy) controller.refresh();
         }}
       >
         First page
-      </button>
-      <button
-        type="button"
-        style={secondaryButtonStyle}
+      </Button>
+      <Button
+        tone="secondary"
         aria-disabled={!controller.canPage() || state.history.length === 0}
         onClick={controller.previous}
       >
         Previous page
-      </button>
-      <button
-        type="button"
-        style={secondaryButtonStyle}
+      </Button>
+      <Button
+        tone="secondary"
         aria-disabled={!controller.canPage() || !page?.paging.has_more}
         onClick={controller.next}
       >
         Next page
-      </button>
+      </Button>
     </nav>
   );
   return (
@@ -220,16 +209,15 @@ export function IncidentMembershipManagementPanel({
         <h3 ref={heading} tabIndex={-1} style={text}>
           Incident memberships
         </h3>
-        <button
-          type="button"
-          style={secondaryButtonStyle}
+        <Button
+          tone="secondary"
           aria-disabled={!state.authority || busy}
           onClick={() => {
             if (state.authority && !busy) controller.refresh();
           }}
         >
           Refresh
-        </button>
+        </Button>
       </header>
       <p style={muted}>
         Browse incident access in join order. Add an existing account by email,
@@ -247,25 +235,17 @@ export function IncidentMembershipManagementPanel({
       </p>
       {read.kind === "failed" ? (
         <div style={actions}>
-          <button
-            type="button"
-            style={secondaryButtonStyle}
-            onClick={controller.retryRead}
-          >
+          <Button tone="secondary" onClick={controller.retryRead}>
             {read.reason === "access"
               ? "Check access and reload"
               : "Retry membership read"}
-          </button>
+          </Button>
         </div>
       ) : null}
       {read.kind === "cursor_rejected" ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
-          onClick={controller.refresh}
-        >
+        <Button tone="secondary" onClick={controller.refresh}>
           Reload first page
-        </button>
+        </Button>
       ) : null}
       {state.access === "unavailable" && read.kind !== "failed" ? (
         <div style={card}>
@@ -273,15 +253,14 @@ export function IncidentMembershipManagementPanel({
             Current access is unavailable. Membership editing is suspended; your
             draft is retained.
           </p>
-          <button
-            type="button"
-            style={secondaryButtonStyle}
+          <Button
+            tone="secondary"
             onClick={() => {
               void controller.recoverAccess();
             }}
           >
             Check access
-          </button>
+          </Button>
         </div>
       ) : null}
       {state.transportPending &&
@@ -306,16 +285,15 @@ export function IncidentMembershipManagementPanel({
             </p>
           ) : (
             <div style={actions}>
-              <button
-                type="button"
-                style={primaryButtonStyle}
+              <Button
+                tone="primary"
                 aria-disabled={editBlocked}
                 onClick={() => {
                   if (!editBlocked) controller.openAdd();
                 }}
               >
                 Add existing account
-              </button>
+              </Button>
             </div>
           )}
           {admin && editor ? (
@@ -438,16 +416,11 @@ export function IncidentMembershipManagementPanel({
                     The saved membership changed. Your draft is retained and
                     needs review against current membership.
                   </p>
-                  <button
-                    type="button"
-                    style={secondaryButtonStyle}
-                    onClick={controller.refresh}
-                  >
+                  <Button tone="secondary" onClick={controller.refresh}>
                     Observe current membership
-                  </button>
-                  <button
-                    type="button"
-                    style={secondaryButtonStyle}
+                  </Button>
+                  <Button
+                    tone="secondary"
                     aria-disabled={
                       !page?.rows.some(
                         (r) => r.user_id === editor.base?.user_id,
@@ -456,13 +429,13 @@ export function IncidentMembershipManagementPanel({
                     onClick={controller.reviewObserved}
                   >
                     Review observed membership
-                  </button>
+                  </Button>
                 </div>
               ) : null}
               <div style={actions}>
-                <button
+                <Button
+                  tone={editor.kind === "remove" ? "danger" : "primary"}
                   type="submit"
-                  style={editor.kind === "remove" ? danger : primaryButtonStyle}
                   aria-disabled={!controller.canSubmit()}
                   data-testid={
                     editor.kind === "add"
@@ -479,10 +452,9 @@ export function IncidentMembershipManagementPanel({
                     : editor.kind === "role"
                       ? "Save role"
                       : "Confirm removal"}
-                </button>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
+                </Button>
+                <Button
+                  tone="secondary"
                   aria-disabled={
                     operation.kind === "pending" ||
                     operation.kind === "uncertain" ||
@@ -491,7 +463,7 @@ export function IncidentMembershipManagementPanel({
                   onClick={controller.cancelEditor}
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             </form>
           ) : null}
@@ -533,9 +505,8 @@ export function IncidentMembershipManagementPanel({
                 </span>
                 {admin ? (
                   <div style={actions}>
-                    <button
-                      type="button"
-                      style={secondaryButtonStyle}
+                    <Button
+                      tone="secondary"
                       aria-label={`Change role for ${member.display_name} (${member.user_id})`}
                       aria-disabled={editBlocked}
                       onClick={() => {
@@ -543,10 +514,9 @@ export function IncidentMembershipManagementPanel({
                       }}
                     >
                       Change role
-                    </button>
-                    <button
-                      type="button"
-                      style={secondaryButtonStyle}
+                    </Button>
+                    <Button
+                      tone="secondary"
                       data-testid={incidentMembershipDeleteButtonTestId(
                         member.user_id,
                       )}
@@ -558,7 +528,7 @@ export function IncidentMembershipManagementPanel({
                       }}
                     >
                       Remove incident access
-                    </button>
+                    </Button>
                   </div>
                 ) : null}
               </article>
@@ -652,24 +622,19 @@ function MembershipOperationFeedback({
               </p>
               <div style={actions}>
                 {op.listRefresh === "failed" ? (
-                  <button
-                    type="button"
-                    style={secondaryButtonStyle}
-                    onClick={controller.refresh}
-                  >
+                  <Button tone="secondary" onClick={controller.refresh}>
                     Retry member refresh
-                  </button>
+                  </Button>
                 ) : null}
                 {op.accessRefresh === "failed" ? (
-                  <button
-                    type="button"
-                    style={secondaryButtonStyle}
+                  <Button
+                    tone="secondary"
                     onClick={() => {
                       void controller.recoverAccess();
                     }}
                   >
                     Retry access check
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </div>
@@ -697,45 +662,38 @@ function MembershipOperationFeedback({
           </p>
           <div style={actions}>
             {op.kind === "uncertain" && op.attempt.input.kind === "add" ? (
-              <button
-                type="button"
-                style={secondaryButtonStyle}
+              <Button
+                tone="secondary"
                 aria-disabled={!canRecover}
                 onClick={() => {
                   if (canRecover) controller.replay();
                 }}
               >
                 Replay exact add request
-              </button>
+              </Button>
             ) : (
               <>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
-                  onClick={controller.observeCurrent}
-                >
+                <Button tone="secondary" onClick={controller.observeCurrent}>
                   Observe current membership
-                </button>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
+                </Button>
+                <Button
+                  tone="secondary"
                   aria-disabled={!canRecover || !op.observed}
                   onClick={controller.reviewObserved}
                 >
                   Review observed membership
-                </button>
+                </Button>
               </>
             )}
-            <button
-              type="button"
-              style={secondaryButtonStyle}
+            <Button
+              tone="secondary"
               aria-disabled={!canRecover}
               onClick={() => {
                 if (canRecover) controller.forgetRecovery();
               }}
             >
               Discard draft and dismiss recovery
-            </button>
+            </Button>
           </div>
           {op.attempt.input.kind !== "add" ? (
             <p style={muted}>
@@ -791,20 +749,15 @@ export function IncidentMembershipDepartureDialog({
               : "Stay to continue editing, or discard this draft before changing the active editor. Saving is an explicit action in the form."}
           </p>
           <div style={actions}>
-            <button
-              type="button"
-              style={secondaryButtonStyle}
-              onClick={dismiss}
-            >
+            <Button tone="secondary" onClick={dismiss}>
               Stay
-            </button>
-            <button
-              type="button"
-              style={danger}
+            </Button>
+            <Button
+              tone="danger"
               onClick={() => controller.resolveDeparture("discard")}
             >
               {kind === "route" ? "Leave and forget recovery" : "Discard draft"}
-            </button>
+            </Button>
           </div>
         </>
       )}

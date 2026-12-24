@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   type IndicatorLifecycleInterval,
   indicatorLifecycleConstraints,
@@ -19,7 +20,6 @@ import {
   workbookFormFieldsStyle as lifecycleStack,
   workbookFormPreservedTextStyle as lifecycleText,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   inspectorReadData,
   WorkbookInspectorRegionContent,
@@ -297,7 +297,8 @@ function LifecycleContent({
               before appending.
             </p>
           ) : null}
-          <WorkbookInspectorActionButton
+          <Button
+            tone="secondary"
             disabled={busy || reviewing || !owner.canSubmit()}
             onClick={() => {
               if (reviewing) return;
@@ -321,15 +322,16 @@ function LifecycleContent({
             }}
           >
             Refresh and review Indicator
-          </WorkbookInspectorActionButton>
-          <WorkbookInspectorActionButton
+          </Button>
+          <Button
             tone="primary"
             type="submit"
             disabled={busy || stale || reviewing || !owner.canSubmit()}
           >
             Append lifecycle interval
-          </WorkbookInspectorActionButton>
-          <WorkbookInspectorActionButton
+          </Button>
+          <Button
+            tone="secondary"
             disabled={busy}
             onClick={() => {
               owner.drafts.discard(subject.recordId);
@@ -339,7 +341,7 @@ function LifecycleContent({
             }}
           >
             Discard interval draft
-          </WorkbookInspectorActionButton>
+          </Button>
         </form>
       ) : null}
       {message ? <p role="status">{message}</p> : null}

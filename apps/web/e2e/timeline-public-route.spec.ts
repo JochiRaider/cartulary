@@ -45,6 +45,10 @@ import {
   removeOwnedRoute as safeUnroute,
 } from "./support/transport/requestInterception";
 import {
+  committedGridCell,
+  expectCellWriteSettled,
+} from "./support/workbook/cellWriteState";
+import {
   createViewRow,
   patchRecord,
   readWorkbookMutation,
@@ -1230,8 +1234,20 @@ test(recoveryScenarioTitle, async ({ browserScope, page }) => {
         surface: "grid",
       }),
     );
-    await expect(restoredEditor).toHaveValue(
-      "end-to-end.mutation-lifecycle.row-01 discard base",
+    // The editor closed when the queue took the write, so the discarded
+    // edit leaves the committed value on a cell that carries no write.
+    await expect(restoredEditor).toHaveCount(0);
+    await expect(
+      page.getByTestId(
+        rowCellTestId(discardRow.record_id, "timeline.activity_synopsis_text"),
+      ),
+    ).toHaveText("end-to-end.mutation-lifecycle.row-01 discard base");
+    await expectCellWriteSettled(
+      committedGridCell(
+        page,
+        discardRow.record_id,
+        "timeline.activity_synopsis_text",
+      ),
     );
     await expectRecoveryFocus(page, "Recovery");
     expect(patchController.calls).toHaveLength(5);

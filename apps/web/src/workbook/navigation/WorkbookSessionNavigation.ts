@@ -21,6 +21,16 @@ export function workbookPinIdentity(pin: WorkbookSessionPin) {
     pin.recordId ?? null,
   ]);
 }
+/**
+ * `shown` when `next` holds the same items in the same order, so a list that
+ * did not change keeps its identity.
+ */
+function unchangedList<T>(shown: readonly T[], next: readonly T[]) {
+  return shown.length === next.length &&
+    shown.every((item, index) => item === next[index])
+    ? shown
+    : next;
+}
 type WorkbookNavigationOutcome =
   | "idle"
   | "pending"
@@ -52,6 +62,10 @@ export class WorkbookSessionNavigation {
     intent: WorkbookNavigationIntent;
     promise: Promise<boolean>;
   } | null = null;
+  private attemptId = 0;
+  private outcome: WorkbookNavigationOutcome = "idle";
+  private readable = false;
+  // What subscribers last saw. Only publish() replaces it.
   private snapshot: Snapshot = {
     attemptId: 0,
     outcome: "idle",
@@ -69,27 +83,40 @@ export class WorkbookSessionNavigation {
       this.listeners.delete(listener);
     };
   };
+  /**
+   * Shows subscribers the session as it now is, with `message`. A snapshot
+   * equal to the one they hold is not published: a call that changes nothing
+   * is silent, and every snapshot a subscriber receives is a change.
+   */
   private publish(message: string | null = this.snapshot.message) {
-    this.snapshot = {
-      ...this.snapshot,
-      pins: this.snapshot.readable ? this.pins : [],
-      trail: this.snapshot.readable ? this.trail : [],
-      pending:
-        this.snapshot.outcome === "pending" ||
-        this.snapshot.outcome === "admitted",
-      message: this.snapshot.readable ? message : null,
+    const shown = this.snapshot;
+    const next: Snapshot = {
+      attemptId: this.attemptId,
+      outcome: this.outcome,
+      pins: unchangedList(shown.pins, this.readable ? this.pins : []),
+      trail: unchangedList(shown.trail, this.readable ? this.trail : []),
+      message: this.readable ? message : null,
+      readable: this.readable,
+      pending: this.outcome === "pending" || this.outcome === "admitted",
     };
+    if (
+      (Object.keys(next) as (keyof Snapshot)[]).every(
+        (field) => next[field] === shown[field],
+      )
+    )
+      return;
+    this.snapshot = next;
     for (const listener of this.listeners) listener();
   }
   setReadable(readable: boolean) {
-    if (this.snapshot.readable === readable) return;
+    if (this.readable === readable) return;
     if (!readable) this.cancel();
-    this.snapshot = { ...this.snapshot, readable };
+    this.readable = readable;
     this.publish(null);
   }
   pin(pin: WorkbookSessionPin) {
     if (
-      !this.snapshot.readable ||
+      !this.readable ||
       pin.incidentId !== this.incidentId ||
       (pin.recordId && pin.sheetRef.kind !== "view_schema")
     )
@@ -128,21 +155,18 @@ export class WorkbookSessionNavigation {
     outcome: "succeeded" | "failed" | "cancelled" = "succeeded",
   ) {
     if (
-      this.snapshot.attemptId !== attemptId ||
-      this.snapshot.outcome !== "admitted" ||
-      !this.snapshot.readable
+      this.attemptId !== attemptId ||
+      this.outcome !== "admitted" ||
+      !this.readable
     )
       return;
-    this.snapshot = { ...this.snapshot, outcome };
+    this.outcome = outcome;
     this.pending = null;
     this.publish();
   }
   cancel() {
-    if (
-      this.snapshot.outcome === "pending" ||
-      this.snapshot.outcome === "admitted"
-    )
-      this.snapshot = { ...this.snapshot, outcome: "cancelled" };
+    if (this.outcome === "pending" || this.outcome === "admitted")
+      this.outcome = "cancelled";
     this.intent?.abort();
     this.intent = null;
     this.pending = null;
@@ -157,7 +181,7 @@ export class WorkbookSessionNavigation {
   }
   /** Remembers the label a pivot's subject was shown with when it began. */
   nameSubject(recordId: string, label: string) {
-    if (!this.snapshot.readable || !label.trim()) return;
+    if (!this.readable || !label.trim()) return;
     this.subjects.delete(recordId);
     this.subjects.set(recordId, label);
     for (const oldest of this.subjects.keys()) {
@@ -166,15 +190,14 @@ export class WorkbookSessionNavigation {
     }
   }
   subjectLabel = (recordId: string): string | null =>
-    this.snapshot.readable ? (this.subjects.get(recordId) ?? null) : null;
+    this.readable ? (this.subjects.get(recordId) ?? null) : null;
   /**
    * Records where a hand-off began when its destination leaves the surface in
    * place (Core 03 REQ-03-321). Repeating the hand-off from the same origin
    * adds no second entry.
    */
   pushOrigin(origin: WorkbookReturnOrigin) {
-    if (!this.snapshot.readable || origin.incidentId !== this.incidentId)
-      return;
+    if (!this.readable || origin.incidentId !== this.incidentId) return;
     const last = this.trail.at(-1);
     if (last && workbookReturnOriginsEqual(last, origin)) return;
     this.trail = [...this.trail, structuredClone(origin)].slice(
@@ -189,7 +212,7 @@ export class WorkbookSessionNavigation {
     commit: (signal: AbortSignal) => Promise<"changed" | "same" | "failed">,
     returning = false,
   ): Promise<boolean> {
-    if (!this.snapshot.readable || origin.incidentId !== this.incidentId)
+    if (!this.readable || origin.incidentId !== this.incidentId)
       return Promise.resolve(false);
     if (
       this.pending &&
@@ -205,38 +228,34 @@ export class WorkbookSessionNavigation {
       promise: Promise.resolve(false),
     };
     this.pending = request;
-    this.snapshot = {
-      ...this.snapshot,
-      attemptId: this.snapshot.attemptId + 1,
-      outcome: "pending",
-    };
+    this.attemptId += 1;
+    this.outcome = "pending";
     request.promise = Promise.resolve()
       .then(() => commit(controller.signal))
       .then((result) => {
         if (
           this.pending !== request ||
           controller.signal.aborted ||
-          !this.snapshot.readable
+          !this.readable
         )
           return false;
         if (result === "failed") {
-          this.snapshot = { ...this.snapshot, outcome: "failed" };
+          this.outcome = "failed";
           return false;
         }
-        this.snapshot = { ...this.snapshot, outcome: "admitted" };
+        this.outcome = "admitted";
         if (returning) this.trail = this.trail.slice(0, -1);
         else if (result === "changed")
           this.trail = [...this.trail, captured].slice(-limits.return_limit);
         return true;
       })
       .catch(() => {
-        if (this.pending === request)
-          this.snapshot = { ...this.snapshot, outcome: "failed" };
+        if (this.pending === request) this.outcome = "failed";
         return false;
       })
       .finally(() => {
         if (this.pending === request) {
-          if (this.snapshot.outcome !== "admitted") this.pending = null;
+          if (this.outcome !== "admitted") this.pending = null;
           this.publish(null);
         }
       });

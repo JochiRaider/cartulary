@@ -19,6 +19,10 @@ import {
 } from "react";
 
 import {
+  Button,
+  MenuItem as MenuItemControl,
+} from "../shared/controls/controls";
+import {
   type RegisteredOverlayNavigation,
   useRegisteredOverlayNavigation,
 } from "../shared/useRegisteredOverlayNavigation";
@@ -137,25 +141,24 @@ function MenuList({
           "data-testid": item.testId,
           ref: navigation.registerItem(item.key),
           tabIndex: navigation.tabIndexFor(item.key),
-          type: "button",
           onClick: () => choose(item),
           onKeyDown: (event: KeyboardEvent<HTMLElement>) =>
             navigation.onItemKeyDown(event, item.key),
           onMouseDown: (event: MouseEvent) => event.preventDefault(),
         } as const;
         return item.checked === undefined ? (
-          <button key={item.key} role="menuitem" {...shared}>
+          <MenuItemControl key={item.key} role="menuitem" {...shared}>
             {item.label}
-          </button>
+          </MenuItemControl>
         ) : (
-          <button
+          <MenuItemControl
             aria-checked={item.checked}
             key={item.key}
             role="menuitemradio"
             {...shared}
           >
             {item.label}
-          </button>
+          </MenuItemControl>
         );
       })}
     </div>
@@ -172,6 +175,7 @@ export function MenuButton({
   menuTestId,
   enabled = true,
   className,
+  markerClassName,
 }: {
   readonly label: string;
   /** The button's accessible name when its label alone is ambiguous. */
@@ -182,8 +186,13 @@ export function MenuButton({
   readonly testId?: StableTestId;
   readonly menuTestId?: StableTestId;
   readonly enabled?: boolean;
-  /** Another look for the button, in place of the ribbon's quiet one. */
+  /** A layout or status class for the ribbon button. */
   readonly className?: string;
+  /**
+   * The class of a trigger that is not a ribbon button, such as a marker on
+   * the slide. It is a plain button and not on the control layer.
+   */
+  readonly markerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -201,31 +210,43 @@ export function MenuButton({
     navigation.prepareOpen(items[0]?.key ?? null);
     setOpen(true);
   };
+  const trigger = {
+    "aria-controls": shown ? id : undefined,
+    "aria-disabled": usable ? undefined : true,
+    "aria-expanded": shown,
+    "aria-haspopup": "menu",
+    "aria-label": ariaLabel,
+    "data-testid": testId,
+    ref: triggerRef,
+    onClick: () => {
+      if (!usable) return;
+      if (shown) navigation.close({ restoreTriggerFocus: false });
+      else show();
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (!usable || event.key !== "ArrowDown" || shown) return;
+      event.preventDefault();
+      show();
+    },
+  } as const;
   return (
     <span className="rb-menu-anchor">
-      <button
-        aria-controls={shown ? id : undefined}
-        aria-disabled={usable ? undefined : true}
-        aria-expanded={shown}
-        aria-haspopup="menu"
-        aria-label={ariaLabel}
-        className={className ?? "rb-button rb-button--quiet rb-menu-button"}
-        data-testid={testId}
-        ref={triggerRef}
-        type="button"
-        onClick={() => {
-          if (!usable) return;
-          if (shown) navigation.close({ restoreTriggerFocus: false });
-          else show();
-        }}
-        onKeyDown={(event) => {
-          if (!usable || event.key !== "ArrowDown" || shown) return;
-          event.preventDefault();
-          show();
-        }}
-      >
-        {label}
-      </button>
+      {markerClassName === undefined ? (
+        <Button
+          tone="quiet"
+          className={
+            className ? `rb-menu-button ${className}` : "rb-menu-button"
+          }
+          {...trigger}
+        >
+          {label}
+        </Button>
+      ) : (
+        // biome-ignore lint/correctness/noRestrictedElements: a marker on the slide is a part of the slide's picture, painted by the slide's stylesheet
+        <button className={markerClassName} type="button" {...trigger}>
+          {label}
+        </button>
+      )}
       {shown ? (
         <MenuList
           id={id}

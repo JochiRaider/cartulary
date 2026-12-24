@@ -3,7 +3,8 @@ import { ensureTimelineDraftRow } from "./timelineRowsModel";
 
 export type TimelineAcceptedProjection = {
   readonly createdFromDraft: boolean;
-  readonly draftFocusKey: string | null;
+  /** The creation row this projection added, or null when one remained. */
+  readonly draftRowKey: string | null;
   readonly previousRow: WorkbookRow | undefined;
   readonly rows: WorkbookRow[];
 };
@@ -48,7 +49,7 @@ export function projectAcceptedTimelineRow({
   const hydrated = ensureTimelineDraftRow({ nextDraftIndex, rows: nextRows });
   return {
     createdFromDraft: previousRow?.recordId === null,
-    draftFocusKey: hydrated.draftFocusKey,
+    draftRowKey: hydrated.draftRowKey,
     previousRow,
     rows: hydrated.rows,
   };

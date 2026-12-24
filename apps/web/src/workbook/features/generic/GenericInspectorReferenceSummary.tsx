@@ -2,7 +2,7 @@ import {
   getReferenceFieldContract,
   type ViewContract,
 } from "@cartulary/view-contracts";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../../shared/controls/controls";
 import {
   inspectorRelatedRecords,
   type WorkbookInspectorReferenceCell,

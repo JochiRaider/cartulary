@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import { Button } from "../shared/controls/controls";
 
 /** Immutable source identity only; this port owns no import workflow state. */
 export const CommittedSourceContext = createContext<{
@@ -12,11 +13,11 @@ export function CommittedSourceButton({
 }) {
   const inspection = useContext(CommittedSourceContext);
   return inspection ? (
-    <button
-      type="button"
+    <Button
+      tone="secondary"
       onClick={(event) => inspection.open(sourceId, event.currentTarget)}
     >
       Inspect original source
-    </button>
+    </Button>
   ) : null;
 }

@@ -4,6 +4,7 @@ import {
   cartularyDesignThemeCssText,
   cartularyDesignTokenReference,
   cartularyDesignTokenVars,
+  cartularyThemeColorSchemes,
 } from ".";
 
 describe("Cartulary design token exports", () => {
@@ -50,6 +51,13 @@ describe("Cartulary design token exports", () => {
       "--ct-component-button-primary-backgroundColor: #FACC15;",
     );
     expect(cartularyDesignThemeCssText).not.toContain("[object Object]");
+    // The theme sets its colour scheme and the native accent where it sets
+    // its variables: on the root and on a subtree that names the theme.
+    expect(cartularyThemeColorSchemes).toEqual({ dark_graphite: "dark" });
+    expect(cartularyDesignThemeCssText).toContain(
+      ':root,\n[data-cartulary-theme="dark_graphite"] {\n  color-scheme: dark;\n  accent-color: var(--ct-colors-accent);\n}',
+    );
+    expect(cartularyDesignThemeCssText.match(/color-scheme/gu)).toHaveLength(1);
   });
 
   it("builds typed references to authored design-token variables", () => {

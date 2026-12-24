@@ -5,6 +5,7 @@ import {
   cellPresenceMarkerTestId,
   conflictMarkerTestId,
   currentIncidentRoleTestId,
+  gridCellPrimaryStateAttribute,
   gridRowTestId,
   gridRowVersionAttribute,
   gridShellTestId,
@@ -219,13 +220,24 @@ async function timelineAdmissions(page: Page, recordId: string) {
   );
 }
 
-/** Queue admission is local retention. Only accepted observes an authoritative response. */
+/**
+ * Queue admission is local retention, and it closes the editor: the cell then
+ * carries the write. Only `accepted` observes an authoritative response, and
+ * `rejected` observes the cell marked with the value that was not saved. A
+ * commit `refused` before admission keeps its editor, draft and focus.
+ */
 export async function editTimelineSummary(
   page: Page,
   recordId: string,
   value: string,
   options: {
-    readonly outcome: "accepted" | "queued" | "rejected";
+    readonly outcome: "accepted" | "queued" | "rejected" | "refused";
+    /**
+     * What a rejected write leaves on its cell. A failure that names the
+     * value marks the cell `invalid`; one that names none, such as a
+     * transaction-id conflict, leaves the halted write `pending`.
+     */
+    readonly rejectedMarker?: "invalid" | "pending";
     readonly expectedQueueCount?: number;
     readonly iteration?: number;
     readonly commit?: "Enter" | "Tab";
@@ -274,17 +286,25 @@ export async function editTimelineSummary(
       await expect
         .poll(() => timelineAdmissions(page, recordId), { timeout: 25_000 })
         .toBe(admissionCount + 1);
-    } else {
-      await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
+      await expect(input).toHaveCount(0);
+    } else if (outcome === "refused") {
       await expect(input).toHaveValue(value);
       await expect(input).toBeFocused();
+    } else {
+      await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
+      await expect(input).toHaveCount(0);
+      await expect(
+        display.locator("xpath=ancestor::*[@role='gridcell'][1]"),
+      ).toHaveAttribute(
+        gridCellPrimaryStateAttribute,
+        options.rejectedMarker ?? "invalid",
+      );
+      await expect(display).toHaveText(value);
     }
     if (options.expectedQueueCount !== undefined) {
       await expect
         .poll(() => pendingReplayCount(page))
         .toBe(options.expectedQueueCount);
-      await expect(input).toHaveValue(value);
-      await expect(input).toBeFocused();
     }
   } catch (cause) {
     const diagnostics = {
@@ -387,7 +407,6 @@ export async function driveRealTimelineSummaryConflict({
   afterLocalPatchHeld,
   baseRowVersion,
   expectConflictMarker = true,
-  expectEditedCellMounted = true,
   conflictTokenOverride,
   localValue,
   page,
@@ -399,8 +418,8 @@ export async function driveRealTimelineSummaryConflict({
 }: {
   afterLocalPatchHeld?: () => Promise<void>;
   baseRowVersion: number;
+  /** False when the conflicted row is outside the rendered window. */
   expectConflictMarker?: boolean;
-  expectEditedCellMounted?: boolean;
   conflictTokenOverride?: string;
   localValue: string;
   page: Page;
@@ -434,12 +453,23 @@ export async function driveRealTimelineSummaryConflict({
   if (!primaryPatch) throw new Error("Patch completion was cancelled");
   expect(primaryPatch.status).toBe(409);
   await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
-  if (expectConflictMarker && !expectEditedCellMounted) {
+  // The editor closed when the queue took the write, so the conflict shows on
+  // the cell and its value in the resolver.
+  if (expectConflictMarker) {
     await expect(
       page.getByTestId(
         conflictMarkerTestId(recordId, "timeline.activity_synopsis_text"),
       ),
     ).toBeVisible();
+    await expect(
+      page.getByTestId(
+        timelineScalarEditorTestId({
+          fieldKey: "timeline.activity_synopsis_text",
+          recordId,
+          surface: "grid",
+        }),
+      ),
+    ).toHaveCount(0);
   }
   await page
     .getByRole("button", { name: "Open conflict recovery", exact: true })
@@ -447,14 +477,6 @@ export async function driveRealTimelineSummaryConflict({
   await expect(
     page.getByTestId(workbookConflictResolverTestId()),
   ).toBeVisible();
-  if (expectEditedCellMounted) {
-    const editorTestId = timelineScalarEditorTestId({
-      fieldKey: "timeline.activity_synopsis_text",
-      recordId,
-      surface: "grid",
-    });
-    await expect(page.getByTestId(editorTestId)).toHaveValue(localValue);
-  }
   await expect(
     page.getByTestId(workbookConflictSavedValueTestId()),
   ).toHaveValue(remoteValue);

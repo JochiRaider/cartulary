@@ -372,6 +372,7 @@ export function DrawingOverlay({
         const key = drawingPartKey(part);
         const chosen = selected.has(key);
         return (
+          // biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command
           <button
             aria-label={name(part)}
             aria-pressed={chosen}

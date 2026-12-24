@@ -53,6 +53,8 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
+import { expectCellWriteMarker } from "./support/workbook/cellWriteState";
 import { showTimelineCollectionColumns } from "./support/workbook/collections";
 import {
   createViewRow,
@@ -68,7 +70,7 @@ const fields = [
 ] as const;
 
 // This collection-only check follows the painted surface-1 grid/inspector stack.
-// Viewer cells add the Grid Adapter's read-only stripe over that surface.
+// No layer of that stack paints a pattern: a read-only cell is plain.
 async function expectCollectionCueContrast(cue: Locator) {
   const paint = await cue.evaluate((element) => {
     type Color = { r: number; g: number; b: number; a: number };
@@ -104,7 +106,7 @@ async function expectCollectionCueContrast(cue: Locator) {
       b: top.b * top.a + bottom.b * (1 - top.a),
       a: 1,
     });
-    const layers: { color: string; image: string; readOnly: boolean }[] = [];
+    const layers: { color: string; image: string }[] = [];
     for (let node: Element | null = element; node; node = node.parentElement) {
       const style = getComputedStyle(node);
       if (style.opacity !== "1")
@@ -114,9 +116,6 @@ async function expectCollectionCueContrast(cue: Locator) {
       layers.push({
         color: style.backgroundColor,
         image: style.backgroundImage,
-        readOnly: node.classList.contains(
-          "cartulary-grid-cell-state-read-only",
-        ),
       });
       if (parse(style.backgroundColor).a === 1) break;
     }
@@ -135,33 +134,11 @@ async function expectCollectionCueContrast(cue: Locator) {
       background.b !== surface1.b
     )
       throw new Error(`Unexpected collection paint base: ${base.color}`);
-    let backgrounds = [background];
+    let under = background;
     for (const layer of [...layers].reverse()) {
-      const color = parse(layer.color);
-      backgrounds = backgrounds.map((under) => blend(color, under));
-      if (layer.image === "none") continue;
-      const stops = [
-        ...layer.image.matchAll(
-          /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+) \/ ([\d.]+)\)/g,
-        ),
-      ];
-      if (
-        !layer.readOnly ||
-        !layer.image.startsWith("repeating-linear-gradient") ||
-        stops.length !== 2 ||
-        stops[0]?.[0] !== stops[1]?.[0]
-      )
+      under = blend(parse(layer.color), under);
+      if (!/^none(, none)*$/.test(layer.image))
         throw new Error(`Unexpected collection paint image: ${layer.image}`);
-      const stripe: Color = {
-        r: Number(stops[0]?.[1]) * 255,
-        g: Number(stops[0]?.[2]) * 255,
-        b: Number(stops[0]?.[3]) * 255,
-        a: Number(stops[0]?.[4]),
-      };
-      backgrounds = backgrounds.flatMap((under) => [
-        under,
-        blend(stripe, under),
-      ]);
     }
     const foreground = parse(getComputedStyle(element).color);
     if (foreground.a !== 1)
@@ -179,21 +156,37 @@ async function expectCollectionCueContrast(cue: Locator) {
         0.0722 * channel(color.b)
       );
     };
-    const ratios = backgrounds.map((under) => {
-      const light = Math.max(luminance(foreground), luminance(under));
-      const dark = Math.min(luminance(foreground), luminance(under));
-      return (light + 0.05) / (dark + 0.05);
-    });
+    const light = Math.max(luminance(foreground), luminance(under));
+    const dark = Math.min(luminance(foreground), luminance(under));
     return {
       foreground: getComputedStyle(element).color,
       fontSize: getComputedStyle(element).fontSize,
       base: base.color,
       layers,
-      minimumRatio: Math.min(...ratios),
+      minimumRatio: (light + 0.05) / (dark + 0.05),
     };
   });
   expect(paint.minimumRatio, JSON.stringify(paint)).toBeGreaterThanOrEqual(4.5);
   return paint;
+}
+
+/**
+ * A collection input that its Enter or Tab left keeps the submitted text
+ * until the write settles. Only one collection input is open at a time, so
+ * when the destination opened one, the departed input waits behind its Add
+ * control. Each step below knows which of the two it meets.
+ */
+async function refocusRetainedCollectionInput(input: Locator) {
+  await expect(input).not.toBeFocused();
+  await input.focus();
+  await expect(input).toBeFocused();
+}
+
+/** Enter from the last committed row opens the creation row's input. */
+async function reopenReleasedCollectionInput(input: Locator, add: Locator) {
+  await expect(input).toHaveCount(0);
+  await add.click();
+  await expect(input).toBeFocused();
 }
 
 test("Timeline saved tag removal preserves capture and exact collection identity at supported viewports", async ({
@@ -851,11 +844,16 @@ test("Timeline collection identical native replacement survives older settlement
       await input.fill(token);
       await input.press(field === "timeline.identity_refs" ? "Tab" : "Enter");
       await responseHeld;
-      // The real blur joins the same departure; the next input is a new edit.
-      await input.evaluate((element: HTMLInputElement) => element.blur());
-      await input.focus();
+      // Focus left when the queue took the token. Back in the input, the same
+      // text typed again is a new edit.
+      if (field === "timeline.identity_refs")
+        await refocusRetainedCollectionInput(input);
+      else
+        await reopenReleasedCollectionInput(
+          input,
+          cell.getByRole("button", { name: `Add ${label} token` }),
+        );
       expect(patches).toBe(1);
-      await expect(input).toBeFocused();
       await input.evaluate((element: HTMLInputElement) => {
         element.dataset.nativeInputCount = "0";
         element.addEventListener("input", () => {
@@ -947,9 +945,6 @@ test("Timeline collection newer native authoring fences an older rejection", asy
   const input = page.getByTestId(
     timelineCollectionInputTestId(row.record_id, field, "grid"),
   );
-  const overflow = page.getByTestId(
-    relationshipOverflowButtonTestId(row.record_id, field),
-  );
   let release = () => {};
   const gateBarrier = responseBarrier(page);
   release = gateBarrier.release;
@@ -979,12 +974,18 @@ test("Timeline collection newer native authoring fences an older rejection", asy
     await input.fill("seed");
     await input.press("Enter");
     await responseHeld;
+    // Focus left when the queue took the token. Back in the input, the same
+    // text typed again is newer authoring that the older rejection must
+    // leave alone.
+    await reopenReleasedCollectionInput(
+      input,
+      page.getByRole("button", { name: "Add tags token" }),
+    );
     await input.press("ControlOrMeta+A");
     await page.keyboard.insertText("seed");
     await input.evaluate((element: HTMLInputElement) =>
       element.setSelectionRange(1, 3, "backward"),
     );
-    await overflow.focus();
     expect(patches).toBe(1);
     release();
     await expect.poll(() => receipts).toBe(1);
@@ -994,7 +995,7 @@ test("Timeline collection newer native authoring fences an older rejection", asy
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
-    await expect(overflow).toBeFocused();
+    await expect(input).toBeFocused();
     await expect(input).toHaveValue("seed");
     expect(
       await input.evaluate((element: HTMLInputElement) => [
@@ -1265,7 +1266,7 @@ test("Timeline collection input production characterization", async ({
           .getByRole("button", { name: "Load more", exact: true })
           .click();
       }
-      await expect(browsing).toContainText(`${loaded} records loaded`);
+      await expectBrowsingStatus(browsing, { rows: loaded });
       for (const inspectorOpen of [false, true]) {
         if (inspectorLeftOpen) {
           await close.click();
@@ -1609,9 +1610,12 @@ test("Timeline collection authoring isolates surfaces and settles native departu
       await grid.fill(token);
       await grid.press("Enter");
       await expect.poll(() => patches).toBe(1);
-      await expect(grid).toBeFocused();
-      // Real DOM blur repeats the departure without another keyboard action.
-      await grid.evaluate((element: HTMLInputElement) => element.blur());
+      // Focus left when the queue took the token. Back in the input, newer
+      // authoring is something the older settlement must leave alone.
+      await reopenReleasedCollectionInput(
+        grid,
+        cell.getByRole("button", { name: `Add ${label} token` }),
+      );
       await grid.fill("newer unsubmitted Ω?");
       await grid.evaluate((element: HTMLInputElement) =>
         element.setSelectionRange(2, 7, "backward"),
@@ -1686,8 +1690,15 @@ test("Timeline collection authoring isolates surfaces and settles native departu
       await expect.poll(() => receipts).toBe(3);
       await expect.poll(tokenCount).toBe(field === "timeline.tags" ? 1 : 2);
       if (field === "timeline.tags") {
+        // Tab left on admission. The duplicate tag is refused afterwards:
+        // the cell is marked, keeps the exact token and takes no focus.
+        await expectCellWriteMarker(
+          cell.locator('xpath=ancestor::*[@role="gridcell"][1]'),
+          "invalid",
+        );
         await expect(grid).toHaveValue(token);
-        await expect(grid).toBeFocused();
+        await expect(grid).not.toBeFocused();
+        await grid.focus();
         await grid.press("Escape");
       }
       await expect(grid).toHaveCount(0);

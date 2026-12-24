@@ -9,6 +9,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import type { SheetRef } from "../../shared/sheetRef";
 import {
   useWorkbookRecoveryActivation,
@@ -20,7 +21,7 @@ import {
   type WorkbookRecoveryItem,
   workbookConflictRecoveryKey,
 } from "../../shared/workbookRecoveryNavigation";
-import { WorkbookInspectorActionButton } from "../inspector/presentation/WorkbookInspectorActions";
+import { WorkbookWorkAreaAttention } from "../layout/WorkbookAuxiliaryDock";
 import { shellActiveSurfaceStyle } from "../layout/workbookShellStyles";
 import {
   builtInWorkbookSurfacePanelId,
@@ -190,11 +191,14 @@ export function WorkbookActiveSurfaceFrame({
           selectedEntry?.operationIds?.includes(entry.compoundOperationId)) ||
         `conflict:${entry.key}` === selected,
   );
+  // A write the server refused is shown on its cell, in the status strip and
+  // in Recovery (Design §10.8): it gets no work-area notice. The notice is for
+  // the states whose recovery is a same-surface panel or notice.
   const notice = mutationSnapshot.authPaused
     ? null
     : mutationSnapshot.secondary?.kind === "same_field_conflict" ||
         mutationSnapshot.secondary?.kind === "queue_overflow" ||
-        blocked
+        blocked?.kind === "client_txn_conflict"
       ? mutationSnapshot.secondary?.message
       : null;
   const panelSurfaceId =
@@ -222,30 +226,27 @@ export function WorkbookActiveSurfaceFrame({
         role={panelSurfaceId === null ? undefined : "tabpanel"}
         data-testid={workbookActiveSurfaceFocusTargetTestId()}
         ref={activeSurfaceRef}
-        style={{
-          ...shellActiveSurfaceStyle,
-          gridTemplateRows: notice ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)",
-        }}
+        style={shellActiveSurfaceStyle}
         tabIndex={-1}
       >
-        {notice ? (
-          <section
-            aria-label="Recovery attention"
-            style={{
-              padding: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
-              overflowWrap: "anywhere",
-            }}
-          >
-            {notice}{" "}
-            <WorkbookInspectorActionButton
-              tone="secondary"
-              onClick={() => activateRecovery()}
-            >
-              Review recovery
-            </WorkbookInspectorActionButton>
-          </section>
-        ) : null}
         {activeContent}
+        {notice ? (
+          <WorkbookWorkAreaAttention>
+            <section
+              aria-label="Recovery attention"
+              style={{
+                padding: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
+                borderBlockStart: "var(--ct-border-hairline)",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {notice}{" "}
+              <Button tone="secondary" onClick={() => activateRecovery()}>
+                Review recovery
+              </Button>
+            </section>
+          </WorkbookWorkAreaAttention>
+        ) : null}
         <WorkbookRecoveryDetail source="core" item={selected}>
           {blocked && selected === `fifo:${blocked.unitId}` ? (
             <WorkbookEditRecoveryPanel

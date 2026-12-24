@@ -1,3 +1,5 @@
+import { workbookTypography } from "../components/workbookFormStyles";
+
 export const panelStyle = {
   boxSizing: "border-box" as const,
   display: "grid",
@@ -61,6 +63,14 @@ export const shellTopBarActionsStyle = {
   flex: "0 0 auto",
   minWidth: 0,
   order: 5,
+};
+
+// Design §7.1: in the incident bar, lifecycle state and presence are
+// information. They take the metadata role and no control chrome.
+export const shellTopBarInformationStyle = {
+  ...workbookTypography("metadata"),
+  flex: "0 0 auto",
+  whiteSpace: "nowrap" as const,
 };
 
 export const shellTopBarValueStyle = {
@@ -182,28 +192,11 @@ export const builtInSurfaceFocusStyles = `
 }
 `;
 
-export const surfaceTabStyle = {
-  borderRadius: 0,
-  border: 0,
-  borderBottom: "2px solid transparent",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
+// Layout only: the control layer paints a tab and its selected indicator.
+export const surfaceTabLayoutStyle = {
   padding: "0 0.35rem",
-  font: "inherit",
-  cursor: "pointer",
   whiteSpace: "nowrap" as const,
   minBlockSize: "var(--ct-layout-statusStripHeight)",
-};
-
-export const surfaceTabActiveStyle = {
-  background: "transparent",
-  color: "var(--ct-colors-ink)",
-  borderBottomColor: "var(--ct-colors-accent)",
-};
-
-export const unavailableNavigationControlStyle = {
-  color: "var(--ct-component-button-quiet-disabledTextColor)",
-  cursor: "not-allowed",
 };
 
 export const systemViewSlotStyle = {
@@ -235,18 +228,12 @@ export const surfacesMenuFrameStyle = {
   minWidth: 0,
 };
 
-export const surfaceMenuTriggerStyle = {
-  borderRadius: "var(--ct-rounded-xs)",
-  border: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-1)",
-  color: "var(--ct-colors-ink)",
-  padding: "0.35rem 0.55rem",
-  font: "inherit",
-  cursor: "pointer",
+// Layout only: an ellipsis needs a block box, not the button's flex box.
+export const surfaceMenuTriggerLayoutStyle = {
+  display: "inline-block",
   minWidth: 0,
   overflow: "hidden",
   textOverflow: "ellipsis",
-  whiteSpace: "nowrap" as const,
 };
 
 export const surfacesMenuStyle = {
@@ -262,21 +249,4 @@ export const surfacesMenuStyle = {
   background: "var(--ct-colors-surface-1)",
   boxShadow: "var(--ct-elevation-popover)",
   padding: "0.45rem",
-};
-
-export const surfacesMenuItemStyle = {
-  border: 0,
-  borderRadius: "var(--ct-rounded-xs)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  cursor: "pointer",
-  font: "inherit",
-  padding: "0.45rem 0.5rem",
-  textAlign: "left" as const,
-};
-
-export const surfacesMenuItemSelectedStyle = {
-  background: "var(--ct-colors-surface-3)",
-  color: "var(--ct-colors-ink)",
-  fontWeight: 700,
 };

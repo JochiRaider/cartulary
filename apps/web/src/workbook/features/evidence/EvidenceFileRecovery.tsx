@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
-import {
-  evidenceButtonStyle,
-  evidenceMessageStyle,
-} from "./EvidenceAccessActions";
+import { Button } from "../../../shared/controls/controls";
+import { evidenceMessageStyle } from "./EvidenceAccessActions";
 import type { EvidenceUploadSession } from "./EvidenceUploadSession";
 import type { EvidenceWorkAttention } from "./evidenceWorkAttention";
 
@@ -89,55 +87,42 @@ export function EvidenceFileRecovery({
         }}
       >
         {needsReview && canResume ? (
-          <button type="button" style={evidenceButtonStyle} onClick={onReview}>
+          <Button tone="secondary" onClick={onReview}>
             Review original source
-          </button>
+          </Button>
         ) : null}
         {reviewText && canResume ? (
           <span>
             {reviewText}{" "}
-            <button
-              type="button"
-              style={evidenceButtonStyle}
-              onClick={onConfirmReview}
-            >
+            <Button tone="secondary" onClick={onConfirmReview}>
               Use reviewed source
-            </button>
+            </Button>
           </span>
         ) : null}
         {canResume ? (
-          <button type="button" style={evidenceButtonStyle} onClick={onResume}>
+          <Button tone="secondary" onClick={onResume}>
             Resume
-          </button>
+          </Button>
         ) : null}
         {canFreshSlot ? (
-          <button
-            type="button"
-            style={evidenceButtonStyle}
-            onClick={onFreshSlot}
-          >
+          <Button tone="secondary" onClick={onFreshSlot}>
             Start fresh upload
-          </button>
+          </Button>
         ) : null}
         {canNewId ? (
-          <button type="button" style={evidenceButtonStyle} onClick={onNewId}>
+          <Button tone="secondary" onClick={onNewId}>
             Use new request
-          </button>
+          </Button>
         ) : null}
         {refreshRequired ? (
-          <button
-            type="button"
-            disabled={busy}
-            style={evidenceButtonStyle}
-            onClick={onRefresh}
-          >
+          <Button tone="secondary" disabled={busy} onClick={onRefresh}>
             Refresh
-          </button>
+          </Button>
         ) : null}
         {canDiscard ? (
-          <button type="button" style={evidenceButtonStyle} onClick={onDiscard}>
+          <Button tone="secondary" onClick={onDiscard}>
             Discard retained file work
-          </button>
+          </Button>
         ) : null}
       </div>
     </fieldset>
@@ -207,16 +192,11 @@ export function EvidenceVerificationProgress({
         />
       ) : null}
       {verification.canCancel || verification.cancelUncertain ? (
-        <button
-          type="button"
-          data-job-cancel="true"
-          style={evidenceButtonStyle}
-          onClick={onCancel}
-        >
+        <Button tone="secondary" data-job-cancel="true" onClick={onCancel}>
           {verification.cancelUncertain
             ? "Recover cancellation"
             : "Cancel verification"}
-        </button>
+        </Button>
       ) : null}
     </fieldset>
   );

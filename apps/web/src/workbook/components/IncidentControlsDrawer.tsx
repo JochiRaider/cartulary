@@ -3,8 +3,9 @@ import {
   incidentControlsPanelTestId,
   incidentControlsScrollportTestId,
 } from "@cartulary/ui-contracts";
-import { X } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
+import { IconButton } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import type { WorkbookIncidentControlsMenuItem } from "../../shared/workbookShellContracts";
 
 type IncidentControlsDrawerProps = {
@@ -53,18 +54,17 @@ export function IncidentControlsDrawer({
             {activeMenuItem.label}
           </h2>
         </div>
-        <button
+        <IconButton
           ref={closeButtonRef}
-          aria-label="Close incident controls"
+          label="Close incident controls"
           data-testid={incidentControlsCloseButtonTestId()}
-          style={supportRegionCloseButtonStyle}
-          type="button"
+          style={{ flex: "0 0 auto" }}
           onClick={() => {
             onClose({ restoreTriggerFocus: true });
           }}
         >
-          <X aria-hidden="true" size={16} />
-        </button>
+          <Icon id="close" />
+        </IconButton>
       </header>
       <div
         data-testid={incidentControlsScrollportTestId()}
@@ -120,20 +120,6 @@ const supportRegionTitleStyle = {
   margin: "0.15rem 0 0",
   fontSize: "1rem",
   lineHeight: 1.2,
-};
-
-const supportRegionCloseButtonStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  flex: "0 0 auto",
-  width: "1.75rem",
-  height: "1.75rem",
-  borderRadius: "var(--ct-rounded-sm)",
-  border: "var(--ct-border-hairline)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  cursor: "pointer",
 };
 
 const supportRegionBodyStyle = {

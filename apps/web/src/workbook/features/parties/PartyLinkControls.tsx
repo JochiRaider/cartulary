@@ -4,12 +4,12 @@ import {
 } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
 import { WorkbookRecordCandidatePicker } from "../../components/WorkbookRecordCandidatePicker";
 import { workbookReferenceIdentityStyle } from "../../components/workbookFormStyles";
 import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import { WorkbookInspectorConfirmation } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { extractEmailFromPartyText } from "../../models/genericWorkbookModel";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
@@ -138,7 +138,7 @@ export function PartyLinkControls({
     if (!offered.includes(mode)) return null;
     const [id, label] = modeControls[mode];
     return (
-      <WorkbookInspectorActionButton
+      <Button
         tone="secondary"
         ref={controlFocus.ref(mode)}
         data-testid={coordinationWorkflowTestId(id)}
@@ -146,7 +146,7 @@ export function PartyLinkControls({
         onClick={action}
       >
         {label}
-      </WorkbookInspectorActionButton>
+      </Button>
     );
   };
   const clear = (mode: PartyMode, action: PartyAction) => {
@@ -279,7 +279,7 @@ export function PartyLinkControls({
               </div>
             </details>
           </fieldset>
-          <WorkbookInspectorActionButton
+          <Button
             tone="secondary"
             disabled={
               disabled ||
@@ -288,10 +288,10 @@ export function PartyLinkControls({
             onClick={save}
           >
             Save Party and link
-          </WorkbookInspectorActionButton>
-          <WorkbookInspectorActionButton tone="secondary" onClick={cancel}>
+          </Button>
+          <Button tone="secondary" onClick={cancel}>
             Cancel Party review
-          </WorkbookInspectorActionButton>
+          </Button>
         </form>
       ) : null}
       <label style={stackStyle}>
@@ -339,7 +339,7 @@ export function PartyLinkControls({
             )}
           </span>
           <span style={workbookReferenceIdentityStyle}>{target}</span>
-          <WorkbookInspectorActionButton
+          <Button
             ref={removalFocus.buttonRef(target)}
             type="button"
             tone="secondary"
@@ -351,7 +351,7 @@ export function PartyLinkControls({
             }
           >
             Clear selected party
-          </WorkbookInspectorActionButton>
+          </Button>
         </div>
       ) : (
         <span>No party selected.</span>
@@ -365,7 +365,7 @@ export function PartyLinkControls({
               : "No eligible Parties found."))}
       </p>
       {candidates.phase === "failed" ? (
-        <WorkbookInspectorActionButton
+        <Button
           ref={controlFocus.ref("retry")}
           tone="secondary"
           onClick={() => {
@@ -374,19 +374,19 @@ export function PartyLinkControls({
           }}
         >
           Retry Party read
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {candidates.hasMore ? (
-        <WorkbookInspectorActionButton
+        <Button
           ref={controlFocus.ref("load_more")}
           tone="secondary"
           disabled={candidates.phase !== "ready"}
           onClick={() => void candidates.loadMore()}
         >
           Load more Parties
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
-      <WorkbookInspectorActionButton
+      <Button
         ref={controlFocus.ref("reload")}
         tone="secondary"
         disabled={candidates.phase === "loading"}
@@ -396,7 +396,7 @@ export function PartyLinkControls({
         }}
       >
         Reload Parties
-      </WorkbookInspectorActionButton>
+      </Button>
       {button(
         "link_existing",
         !target ||

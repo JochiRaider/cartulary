@@ -81,6 +81,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.entities.browser.auto_resolution_disclosure_placement",
+      "owner_id": "module.entities",
+      "family_id": "module.entities.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.entities.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/autoresolve.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_auto_resolution_disclosure_placement"
+        ],
+        "titles": [
+          "an auto-resolution disclosure moves no row and hides no focused cell"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.entities.browser.contextual_task_replay",
       "owner_id": "module.entities",
       "family_id": "module.entities.browser",

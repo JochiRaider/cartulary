@@ -8,6 +8,7 @@ import { ReviewFailure, limits, schemaID, validate } from "./contract.mjs";
 import { reviewTotp } from "../design-review-seed.mjs";
 import { ownedProcess } from "./ownership.mjs";
 import { readRendererAttachment } from "../renderer-attachment.mjs";
+import { WriteHold } from "./write-hold.mjs";
 
 export function browserReady() {
   try { browserReadiness(); }
@@ -30,6 +31,7 @@ export class ReviewBrowser {
     this.environment = environment;
     this.epoch = 0; this.generation = 0; this.references = new Map(); this.sequence = 0; this.needsSnapshot = false; this.closing = false;
     this.channels = { console: { records: [], truncated: false }, network: { records: [], truncated: false } };
+    this.hold = new WriteHold({ origin }); this.hovering = false; this.parking = Promise.resolve();
   }
   async start() {
     browserReady();
@@ -52,7 +54,10 @@ export class ReviewBrowser {
     return this;
   }
   async newContext() {
+    await this.hold.end();
     await this.context?.close(); this.references.clear(); this.fault = null;
+    // A new page has its pointer at the viewport origin.
+    this.hovering = false; this.parking = Promise.resolve();
     this.context = await this.browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: "en-US", colorScheme: "light", acceptDownloads: false, serviceWorkers: "block" });
     await this.context.route("**/*", async (route) => {
       const request = route.request();
@@ -79,6 +84,7 @@ export class ReviewBrowser {
     this.page.on("framenavigated", (frame) => {
       if (frame !== this.page.mainFrame()) return;
       this.generation++; this.references.clear();
+      void this.hold.end(); if (this.hovering) void this.park();
       this.channels = { console: { records: [], truncated: false }, network: { records: [], truncated: false } };
       if (frame.url() !== "about:blank" && new URL(frame.url()).origin !== this.origin) { this.fault = new ReviewFailure("navigation_boundary"); this.onLost(this.fault); }
     });
@@ -96,6 +102,10 @@ export class ReviewBrowser {
     if (collection.records.length > 200) { collection.records.shift(); collection.truncated = true; }
     collection.truncated ||= truncated;
   }
+  // Parked is the viewport origin. Every pointer action but hover, a resize and a
+  // navigation leave the pointer there, so no capture shows a hover nobody asked for.
+  // The navigation listener parks for every navigation, the adapter's own included.
+  park() { this.hovering = false; this.parking = this.page.mouse.move(0, 0).catch(() => {}); return this.parking; }
   checkFault() { if (this.fault) { const error = this.fault; this.fault = null; throw error; } }
   validateAction(request) {
     if (request.expected_epoch !== this.epoch || (request.parameters.target?.kind === "element_ref" && request.parameters.target.epoch !== this.epoch)) throw new ReviewFailure("session_mismatch");
@@ -121,16 +131,20 @@ export class ReviewBrowser {
   }
   async action(request) {
     this.validateAction(request);
+    await this.parking;
     const { action, parameters } = request;
     let target;
     try { target = parameters.target ? await this.resolve(parameters.target) : null; }
     finally { if (action !== "snapshot") { this.epoch++; await this.clearReferences(target); } }
     try {
-      if (target && (!await target.isVisible() || !await target.isEnabled())) throw new ReviewFailure("target_unavailable");
+      // The pointer can rest on a disabled control; every other action needs an enabled one.
+      if (target && (!await target.isVisible() || (action !== "hover" && !await target.isEnabled()))) throw new ReviewFailure("target_unavailable");
       switch (action) {
         case "snapshot": return await this.snapshot();
-        case "navigate": await this.page.goto(new URL(parameters.path, this.origin).href, { timeout: limits.operation, waitUntil: "domcontentloaded" }); break;
-        case "click": await target.click({ timeout: limits.action }); break;
+        case "navigate": await this.hold.end(); await this.page.goto(new URL(parameters.path, this.origin).href, { timeout: limits.operation, waitUntil: "domcontentloaded" }); await this.parking; break;
+        case "click": await target.click({ timeout: limits.action }); await this.park(); break;
+        case "hover": await target.hover({ timeout: limits.action }); this.hovering = true; break;
+        case "hold_writes": if (parameters.held) await this.hold.start(this.context, this.page); else await this.hold.end(); break;
         case "fill": await target.fill(parameters.text, { timeout: limits.action }); break;
         case "select": await target.selectOption(parameters.values.map((value) => ({ value })), { timeout: limits.action }); break;
         case "focus": await target.focus(); if (!await target.evaluate((node) => document.activeElement === node)) throw new ReviewFailure("target_unavailable"); break;
@@ -144,7 +158,7 @@ export class ReviewBrowser {
           const style = document.createElement("style"); style.setAttribute(attribute, ""); style.textContent = stylesheet;
           (document.head ?? document.documentElement).append(style);
         }, { spacing: parameters.spacing, attribute: textSpacingAttribute, stylesheet: textSpacingStylesheet }); break;
-        case "resize": await this.page.setViewportSize({ width: parameters.width, height: parameters.height }); break;
+        case "resize": await this.page.setViewportSize({ width: parameters.width, height: parameters.height }); await this.park(); break;
         case "authenticate": await this.authenticate(parameters.actor); break;
         default: throw new ReviewFailure("invalid_request");
       }
@@ -222,9 +236,10 @@ export class ReviewBrowser {
   }
   async capture(request, context, operationID, stage) {
     if (request.expected_epoch !== this.epoch || this.needsSnapshot) throw new ReviewFailure("session_mismatch");
+    await this.parking;
     // Only this adapter grants driver access to its observation implementation.
     const owner = this;
-    const capability = Object.freeze({ page: this.page, get epoch() { return owner.epoch; }, get generation() { return owner.generation; }, resolve: (target) => owner.resolve(target), observe: (entries) => owner.observe(entries) });
+    const capability = Object.freeze({ page: this.page, get epoch() { return owner.epoch; }, get generation() { return owner.generation; }, get pointer() { return owner.hovering ? "hovering" : "parked"; }, get writesHeld() { return owner.hold.held; }, resolve: (target) => owner.resolve(target), observe: (entries) => owner.observe(entries) });
     return captureObservation(capability, request, context, operationID, stage);
   }
 

@@ -197,7 +197,7 @@ test("dismisses and ordinarily restores a mention without relinking", async ({
 
     await expect(
       page.getByTestId(relationshipItemsTestId(row.record_id, fieldKey)),
-    ).toContainText("No items");
+    ).toContainText(`No active ${entityType} mentions.`);
     await expect(
       page.getByTestId(mentionItemTestId(String(seededMention.item_ref))),
     ).toHaveAccessibleName(`Dismissed mention: ${rawText}`);

@@ -16,11 +16,21 @@ export type PendingReplaySettlementCode =
       "pending_runtime_metadata_missing" | "transport_failure"
     >;
 
+/**
+ * True when the server refused the submitted value itself, so its message
+ * tells the analyst what to correct in the cell.
+ */
+export function refusesSubmittedValue(
+  settlement: PendingReplaySettlementCode,
+): boolean {
+  return settlement === "validation";
+}
+
 const clientTransactionRecoveryMessage =
   "A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.";
 
 const terminalReplayRecoveryMessage =
-  "A queued edit could not be completed safely. Discard the blocked edit to continue with later queued edits.";
+  "A queued edit was not saved. Correct it in its cell, or discard the blocked edit to continue with later queued edits.";
 
 export type WorkbookEditRecoveryPresentation =
   | {

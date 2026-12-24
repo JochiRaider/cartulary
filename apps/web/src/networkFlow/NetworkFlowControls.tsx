@@ -3,7 +3,6 @@ import {
   cartularyDesignTokenReference as token,
 } from "@cartulary/ui-contracts";
 import {
-  type ButtonHTMLAttributes,
   forwardRef,
   type HTMLAttributes,
   type InputHTMLAttributes,
@@ -12,83 +11,6 @@ import {
 } from "react";
 
 export const networkFlowChromeRootClassName = "network-flow-chrome";
-
-type NetworkFlowButtonVariant =
-  | "primary"
-  | "secondary"
-  | "danger"
-  | "ghost"
-  | "mode";
-
-type NetworkFlowButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  readonly pending?: boolean;
-  readonly selected?: boolean;
-  readonly variant?: NetworkFlowButtonVariant;
-};
-
-export const NetworkFlowButton = forwardRef<
-  HTMLButtonElement,
-  NetworkFlowButtonProps
->(function NetworkFlowButton(
-  {
-    children,
-    className,
-    disabled,
-    pending = false,
-    selected,
-    type = "button",
-    variant = "secondary",
-    ...props
-  },
-  ref,
-) {
-  return (
-    <button
-      {...props}
-      aria-busy={pending || undefined}
-      aria-pressed={
-        selected === undefined ||
-        props["aria-pressed"] !== undefined ||
-        props.role === "tab"
-          ? props["aria-pressed"]
-          : selected
-      }
-      className={joinClassNames(
-        "network-flow-control network-flow-button",
-        `network-flow-button--${variant}`,
-        selected && "is-selected",
-        className,
-      )}
-      data-network-flow-control="button"
-      data-network-flow-variant={variant}
-      disabled={disabled || pending}
-      ref={ref}
-      type={type}
-    >
-      {pending ? (
-        <span aria-hidden="true" className="network-flow-pending-mark" />
-      ) : null}
-      {children}
-    </button>
-  );
-});
-
-type NetworkFlowIconButtonProps = Omit<NetworkFlowButtonProps, "aria-label"> & {
-  readonly "aria-label": string;
-};
-
-export const NetworkFlowIconButton = forwardRef<
-  HTMLButtonElement,
-  NetworkFlowIconButtonProps
->(function NetworkFlowIconButton({ className, ...props }, ref) {
-  return (
-    <NetworkFlowButton
-      {...props}
-      className={joinClassNames("network-flow-icon-button", className)}
-      ref={ref}
-    />
-  );
-});
 
 export const NetworkFlowTextInput = forwardRef<
   HTMLInputElement,
@@ -228,7 +150,6 @@ function joinClassNames(
 
 export const networkFlowChromeCssText = `
 .${networkFlowChromeRootClassName} {
-  color-scheme: dark;
   color: ${cssToken("--ct-colors-ink")};
   font-family: ${cssToken("--ct-typography-ui-fontFamily")};
 }
@@ -243,106 +164,30 @@ export const networkFlowChromeCssText = `
   font: inherit;
 }
 
-.${networkFlowChromeRootClassName} .network-flow-button {
+/* The control layer paints buttons, tabs and list entries. These rules are
+   layout only: a control is as tall as the 32 px inputs beside it. */
+.${networkFlowChromeRootClassName} :is([data-ct-control="button"], [data-ct-control="icon_button"], [data-ct-control="tab"]) {
   min-block-size: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: ${cssToken("--ct-spacing-xs")};
-  border: ${cssToken("--ct-component-button-secondary-border")};
-  border-radius: ${cssToken("--ct-component-button-secondary-rounded")};
-  padding: ${cssToken("--ct-component-button-secondary-padding")};
-  background: ${cssToken("--ct-component-button-secondary-backgroundColor")};
-  color: ${cssToken("--ct-component-button-secondary-textColor")};
-  font-family: ${cssToken("--ct-typography-button-fontFamily")};
-  font-size: ${cssToken("--ct-typography-button-fontSize")};
-  font-weight: ${cssToken("--ct-typography-button-fontWeight")};
-  line-height: ${cssToken("--ct-typography-button-lineHeight")};
-  letter-spacing: ${cssToken("--ct-typography-button-letterSpacing")};
   white-space: nowrap;
-  cursor: pointer;
 }
 
-.${networkFlowChromeRootClassName} .network-flow-button:hover:not(:disabled):not([aria-disabled="true"]) {
-  border-color: ${cssToken("--ct-colors-hairline-strong")};
-  background: ${cssToken("--ct-colors-surface-3")};
+.${networkFlowChromeRootClassName} [data-ct-control="icon_button"] {
+  min-inline-size: 32px;
 }
 
-.${networkFlowChromeRootClassName} .network-flow-button:focus-visible,
 .${networkFlowChromeRootClassName} .network-flow-input:focus-visible,
 .${networkFlowChromeRootClassName} .network-flow-select:focus-visible,
-.${networkFlowChromeRootClassName} .network-flow-choice:focus-visible,
-.${networkFlowChromeRootClassName} .network-flow-list-action:focus-visible {
+.${networkFlowChromeRootClassName} .network-flow-choice:focus-visible {
   outline: ${cssToken("--ct-component-focus-ring-border")};
   outline-offset: ${cssToken("--ct-component-focus-ring-offset")};
 }
 
-.${networkFlowChromeRootClassName} .network-flow-button:disabled,
-.${networkFlowChromeRootClassName} .network-flow-pagination .network-flow-button[aria-disabled="true"],
 .${networkFlowChromeRootClassName} .network-flow-input:disabled,
 .${networkFlowChromeRootClassName} .network-flow-select:disabled {
   border-color: ${cssToken("--ct-colors-hairline")};
   background: ${cssToken("--ct-colors-surface-2")};
   color: ${cssToken("--ct-colors-ink-tertiary")};
   cursor: not-allowed;
-}
-
-.${networkFlowChromeRootClassName} .network-flow-button--primary {
-  border-color: ${cssToken("--ct-component-button-primary-backgroundColor")};
-  border-radius: ${cssToken("--ct-component-button-primary-rounded")};
-  padding: ${cssToken("--ct-component-button-primary-padding")};
-  background: ${cssToken("--ct-component-button-primary-backgroundColor")};
-  color: ${cssToken("--ct-component-button-primary-textColor")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-button--primary:hover:not(:disabled):not([aria-disabled="true"]) {
-  border-color: ${cssToken("--ct-colors-accent-hover")};
-  background: ${cssToken("--ct-colors-accent-hover")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-button--danger {
-  border-color: ${cssToken("--ct-colors-semantic-destructive")};
-  border-radius: ${cssToken("--ct-component-button-danger-rounded")};
-  padding: ${cssToken("--ct-component-button-danger-padding")};
-  background: ${cssToken("--ct-component-button-danger-backgroundColor")};
-  color: ${cssToken("--ct-component-button-danger-textColor")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-button--danger:hover:not(:disabled):not([aria-disabled="true"]) {
-  background: ${cssToken("--ct-colors-surface-3")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-button--ghost,
-.${networkFlowChromeRootClassName} .network-flow-button--mode {
-  background: transparent;
-}
-
-.${networkFlowChromeRootClassName} .network-flow-button--mode {
-  position: relative;
-  border-color: transparent;
-  border-radius: 0;
-}
-
-.${networkFlowChromeRootClassName} .network-flow-button--mode.is-selected,
-.${networkFlowChromeRootClassName} .network-flow-button--mode[aria-selected="true"],
-.${networkFlowChromeRootClassName} .network-flow-button--mode[aria-pressed="true"] {
-  border-color: ${cssToken("--ct-colors-hairline-strong")};
-  background: ${cssToken("--ct-colors-surface-2")};
-  font-weight: 700;
-  box-shadow: inset 0 -3px ${cssToken("--ct-colors-accent")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-icon-button {
-  min-inline-size: 32px;
-  padding-inline: ${cssToken("--ct-spacing-sm")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-pending-mark {
-  inline-size: 0.55em;
-  block-size: 0.55em;
-  border: ${cssToken("--ct-border-strong")};
-  border-color: currentColor;
-  transform: rotate(45deg);
 }
 
 .${networkFlowChromeRootClassName} .network-flow-input,
@@ -380,7 +225,6 @@ export const networkFlowChromeCssText = `
   inline-size: 16px;
   block-size: 16px;
   margin: 0;
-  accent-color: ${cssToken("--ct-colors-accent")};
 }
 
 .${networkFlowChromeRootClassName} .network-flow-choice:disabled {
@@ -470,10 +314,12 @@ export const networkFlowChromeCssText = `
   outline-offset: ${cssToken("--ct-component-focus-ring-offset")};
 }
 
+/* The editor floats at the block end of the work area, clear of the status
+   strip, which is the workspace's last row and stacks above the work area. */
 .${networkFlowChromeRootClassName} .network-flow-advanced__editor {
   position: fixed;
   inset-block-start: auto;
-  inset-block-end: ${cssToken("--ct-spacing-lg")};
+  inset-block-end: calc(${cssToken("--ct-layout-statusStripHeight")} + ${cssToken("--ct-spacing-sm")});
   inset-inline: max(${cssToken("--ct-spacing-lg")}, calc((100vw - 50rem) / 2));
   z-index: 4;
   inline-size: auto;
@@ -632,7 +478,7 @@ export const networkFlowChromeCssText = `
   background: ${cssToken("--ct-colors-surface-1")};
 }
 
-.${networkFlowChromeRootClassName} .network-flow-object-list .network-flow-button {
+.${networkFlowChromeRootClassName} .network-flow-object-list [data-ct-control] {
   inline-size: 100%;
   min-inline-size: 0;
   justify-content: flex-start;
@@ -646,24 +492,9 @@ export const networkFlowChromeCssText = `
 }
 
 .${networkFlowChromeRootClassName} .network-flow-list-action {
-  inline-size: 100%;
   min-inline-size: 0;
   display: grid;
   gap: ${cssToken("--ct-spacing-xs")};
-  border: ${cssToken("--ct-border-hairline")};
-  border-inline-start-width: 3px;
-  border-radius: ${cssToken("--ct-rounded-sm")};
-  padding: ${cssToken("--ct-spacing-sm")};
-  background: ${cssToken("--ct-colors-surface-1")};
-  color: ${cssToken("--ct-colors-ink")};
-  text-align: start;
-  cursor: pointer;
-}
-
-.${networkFlowChromeRootClassName} .network-flow-list-action[aria-current="true"] {
-  border-inline-start-color: ${cssToken("--ct-colors-accent")};
-  background: ${cssToken("--ct-colors-surface-2")};
-  font-weight: 700;
 }
 
 .${networkFlowChromeRootClassName} .network-flow-status {
@@ -699,11 +530,7 @@ export const networkFlowChromeCssText = `
   }
 
   .${networkFlowChromeRootClassName} .network-flow-advanced__editor {
-    position: fixed;
-    inset-block-start: auto;
-    inset-block-end: ${cssToken("--ct-spacing-lg")};
     inset-inline: ${cssToken("--ct-spacing-lg")};
-    inline-size: auto;
   }
 
   .${networkFlowChromeRootClassName} .network-flow-saved-workspace {

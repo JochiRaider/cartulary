@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
 import {
-  workbookFormButtonStyle,
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
   workbookFormInputStyle,
@@ -27,17 +26,7 @@ export const timelineGridShellStyle = {
   ...workbookSurfaceGridShellStyle,
 } satisfies CSSProperties;
 
-export const actionButtonStyle = {
-  ...workbookFormButtonStyle,
-  cursor: "pointer",
-};
-
 export const inputStyle = workbookFormInputStyle;
-
-export const secondaryActionButtonStyle = {
-  ...actionButtonStyle,
-  background: "var(--ct-colors-surface-3)",
-};
 
 export const labelStyle = {
   ...workbookFormFieldStackStyle,

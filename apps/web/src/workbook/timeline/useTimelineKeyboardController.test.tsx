@@ -1,4 +1,7 @@
-import type { GridCellAnchor } from "@cartulary/grid-adapter";
+import type {
+  GridCellAnchor,
+  GridEditCommitResult,
+} from "@cartulary/grid-adapter";
 import { requireViewContract } from "@cartulary/view-contracts";
 import { act, renderHook } from "@testing-library/react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -6,7 +9,6 @@ import { describe, expect, it, vi } from "vitest";
 import { fullWorkbookViewRow } from "../../testing/workbookFixtureData";
 import { initialWorkbookRecordHistoryState } from "../inspector/workbookRecordHistoryModel";
 import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
-import { createTimelineEditorDraftRegistry } from "./editing/useTimelineEditorDraftRegistry";
 import { useTimelineKeyboardController } from "./hooks/useTimelineKeyboardController";
 import {
   normalizeTimelineFullRow,
@@ -70,6 +72,8 @@ function keyboardEvent<ElementType extends HTMLElement>({
 
 function controller(
   overrides: {
+    /** What the save commands answer; the queue takes the write by default. */
+    readonly admission?: GridEditCommitResult;
     readonly currentTimelineAnchorFor?: () => GridCellAnchor | null;
     readonly row?: ReturnType<typeof workbookRow> | null;
     readonly selectedRowId?: string | null;
@@ -82,7 +86,6 @@ function controller(
 ) {
   const calls: string[] = [];
   const mocks = {
-    editorDraftRegistry: createTimelineEditorDraftRegistry(),
     clearRowHistory: vi.fn(() => calls.push("clear-history")),
     currentTimelineAnchorFor: vi.fn(
       overrides.currentTimelineAnchorFor ?? (() => anchor),
@@ -109,11 +112,20 @@ function controller(
     prepareTimelineCollectionNavigation: vi.fn(
       () => () => calls.push("collection-navigate"),
     ),
-    queueCollectionSave: vi.fn(() => calls.push("save-collection")),
+    discardRejectedCollectionEdit: vi.fn(() =>
+      calls.push("discard-rejected-collection"),
+    ),
+    queueCollectionSave: vi.fn<
+      Parameters<typeof useTimelineKeyboardController>[0]["queueCollectionSave"]
+    >(() => {
+      calls.push("save-collection");
+      return overrides.admission ?? { kind: "admitted" };
+    }),
     queueScalarSave: vi.fn<
       Parameters<typeof useTimelineKeyboardController>[0]["queueScalarSave"]
     >(() => {
       calls.push("save-scalar");
+      return overrides.admission ?? { kind: "admitted" };
     }),
     recordTiming: vi.fn(() => calls.push("timing")),
     restoreTimelineFocusAnchor: vi.fn(() => calls.push("restore-focus")),
@@ -162,23 +174,23 @@ describe("useTimelineKeyboardController", () => {
         "row-key",
         "activitySynopsisText",
         "grid",
+        input.value,
       ),
     );
     expect(enter.preventDefault).toHaveBeenCalledOnce();
     expect(enter.stopPropagation).toHaveBeenCalledOnce();
-    expect(calls).toEqual(["save-scalar"]);
-    act(() => mocks.queueScalarSave.mock.calls[0]?.[4]?.({ kind: "accepted" }));
+    // Departure follows local admission in the same dispatch.
     expect(calls).toEqual(["save-scalar", "navigate-Enter-false"]);
     expect(mocks.queueScalarSave).toHaveBeenCalledWith(
       "row-key",
       "activitySynopsisText",
       {
         continueOnFreshDraft: false,
+        departsToNextCreationRow: false,
         preserveInputFocus: false,
         surface: "grid",
       },
       "Edited summary",
-      expect.any(Function),
     );
 
     calls.length = 0;
@@ -189,9 +201,25 @@ describe("useTimelineKeyboardController", () => {
         "row-key",
         "activitySynopsisText",
         "grid",
+        input.value,
       ),
     );
-    expect(calls).toEqual(["save-scalar"]);
+    expect(calls).toEqual(["save-scalar", "navigate-Tab-false"]);
+
+    // A refused commit stays where it is.
+    const refused = controller({
+      admission: { kind: "validation_error", message: "Refused" },
+    });
+    act(() =>
+      refused.result.current.commands.onScalarEditorKeyDown(
+        keyboardEvent({ currentTarget: input, key: "Enter" }),
+        "row-key",
+        "activitySynopsisText",
+        "grid",
+        input.value,
+      ),
+    );
+    expect(refused.calls).toEqual(["save-scalar"]);
 
     calls.length = 0;
     const range = keyboardEvent({
@@ -205,6 +233,7 @@ describe("useTimelineKeyboardController", () => {
         "row-key",
         "activitySynopsisText",
         "grid",
+        input.value,
       ),
     );
     expect(range.preventDefault).not.toHaveBeenCalled();
@@ -221,20 +250,40 @@ describe("useTimelineKeyboardController", () => {
         "draft-1",
         "activitySynopsisText",
         "grid",
+        input.value,
       ),
     );
+    // The creation row has no row below it until its create is accepted: the
+    // accepted create hands Enter's destination to the next new row, and
+    // nothing moves at admission.
     expect(draftController.calls).toEqual(["save-scalar"]);
     expect(draftController.mocks.queueScalarSave).toHaveBeenCalledWith(
       "draft-1",
       "activitySynopsisText",
       {
         continueOnFreshDraft: false,
+        departsToNextCreationRow: true,
         preserveInputFocus: false,
         surface: "grid",
       },
       "Edited summary",
-      expect.any(Function),
     );
+    const draftTab = keyboardEvent({ currentTarget: input, key: "Tab" });
+    act(() =>
+      draftController.result.current.commands.onScalarEditorKeyDown(
+        draftTab,
+        "draft-1",
+        "activitySynopsisText",
+        "grid",
+        input.value,
+      ),
+    );
+    expect(
+      draftController.mocks.queueScalarSave.mock.calls.at(-1)?.[2],
+    ).toMatchObject({
+      continueOnFreshDraft: false,
+      departsToNextCreationRow: false,
+    });
 
     calls.length = 0;
     const unavailable = keyboardEvent({
@@ -248,6 +297,7 @@ describe("useTimelineKeyboardController", () => {
         "row-key",
         "activitySynopsisText",
         "grid",
+        input.value,
       ),
     );
     expect(unavailable.preventDefault).not.toHaveBeenCalled();
@@ -272,6 +322,7 @@ describe("useTimelineKeyboardController", () => {
         "row-key",
         "activitySynopsisText",
         "inspector",
+        input.value,
       ),
     );
     expect(escapeEvent.preventDefault).not.toHaveBeenCalled();
@@ -304,6 +355,7 @@ describe("useTimelineKeyboardController", () => {
                 "row-key",
                 "activitySynopsisText",
                 "grid",
+                input.value,
               ),
             );
             expect(
@@ -322,7 +374,7 @@ describe("useTimelineKeyboardController", () => {
     input.remove();
   });
 
-  it("owns collection settlement and cancellation without unreachable editor shortcuts", () => {
+  it("owns collection departure and cancellation without unreachable editor shortcuts", () => {
     const input = document.createElement("input");
     input.value = "host mention";
     const { calls, mocks, result } = controller({ selectedRowId: recordId });
@@ -337,15 +389,50 @@ describe("useTimelineKeyboardController", () => {
     );
     expect(enter.preventDefault).toHaveBeenCalledOnce();
     expect(enter.stopPropagation).toHaveBeenCalledOnce();
-    expect(calls).toEqual(["save-collection"]);
+    expect(calls).toEqual(["save-collection", "collection-navigate"]);
     expect(mocks.queueCollectionSave).toHaveBeenCalledWith(
       "row-key",
       "timeline.host_refs",
       "hostRefs",
       "host mention",
       "grid",
-      expect.any(Function),
+      { callerDeparts: true, departsToNextCreationRow: false },
     );
+    // Enter from the creation row moves nothing at admission either.
+    const creationRow = controller({ currentTimelineAnchorFor: () => null });
+    act(() =>
+      creationRow.result.current.commands.onCollectionEditorKeyDown(
+        keyboardEvent({ currentTarget: input, key: "Enter" }),
+        "draft-1",
+        "timeline.host_refs",
+        "hostRefs",
+      ),
+    );
+    expect(creationRow.calls).toEqual(["save-collection"]);
+    expect(creationRow.mocks.queueCollectionSave).toHaveBeenCalledWith(
+      "draft-1",
+      "timeline.host_refs",
+      "hostRefs",
+      "host mention",
+      "grid",
+      { callerDeparts: true, departsToNextCreationRow: true },
+    );
+    // A refused commit keeps the input and its focus.
+    const refused = controller({
+      admission: { kind: "validation_error", message: "Refused" },
+      selectedRowId: recordId,
+    });
+    const focus = vi.spyOn(input, "focus");
+    act(() =>
+      refused.result.current.commands.onCollectionEditorKeyDown(
+        keyboardEvent({ currentTarget: input, key: "Enter" }),
+        "row-key",
+        "timeline.host_refs",
+        "hostRefs",
+      ),
+    );
+    expect(refused.calls).toEqual(["save-collection"]);
+    expect(focus).toHaveBeenCalledOnce();
 
     calls.length = 0;
     const escapeEvent = keyboardEvent({
@@ -362,7 +449,8 @@ describe("useTimelineKeyboardController", () => {
     );
     expect(escapeEvent.preventDefault).toHaveBeenCalledOnce();
     expect(escapeEvent.stopPropagation).toHaveBeenCalledOnce();
-    expect(calls).toEqual(["restore-focus"]);
+    // Escape also discards an action the cell's rejection refused.
+    expect(calls).toEqual(["discard-rejected-collection", "restore-focus"]);
 
     calls.length = 0;
     const quickLink = keyboardEvent({

@@ -1,5 +1,7 @@
 import { type CSSProperties, useSyncExternalStore } from "react";
 import { terminalCommonJob } from "../services/commonJobContract";
+import { Button, type ControlLayoutStyle } from "../shared/controls/controls";
+import { ListTimestamp, listTimestamp } from "../shared/listTimestamp";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type { WorkbookIncidentControlsRendererProps } from "../shared/workbookShellContracts";
 import type { AttachWorkflow } from "../shared/workflowAttachment";
@@ -13,19 +15,12 @@ const stack: CSSProperties = {
   gap: "var(--ct-spacing-md)",
   minWidth: 0,
 };
+// Layout only: a command keeps its own width in the panel's grid.
+const actionLayoutStyle: ControlLayoutStyle = { justifySelf: "start" };
 const actions: CSSProperties = {
   display: "flex",
   flexWrap: "wrap",
   gap: "var(--ct-spacing-sm)",
-};
-const button: CSSProperties = {
-  justifySelf: "start",
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  border: "var(--ct-component-button-secondary-border)",
-  padding: "var(--ct-component-button-secondary-padding)",
-  font: "inherit",
 };
 const fileLink: CSSProperties = {
   color: "var(--ct-colors-ink)",
@@ -59,15 +54,6 @@ function releaseLabel(release: ReportingReleaseItem) {
   if (release.release_state === "invalidated") return `${scope}, invalidated`;
   if (release.release_scope === "internal_draft") return scope;
   return `${scope}, ${release.release_state.replaceAll("_", " ")}`;
-}
-function releaseTime(value: string) {
-  const time = new Date(value);
-  return Number.isNaN(time.getTime())
-    ? value
-    : time.toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      });
 }
 /**
  * Opens a release from browser memory. A PDF goes to the browser's PDF viewer
@@ -133,22 +119,22 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
         does not approve or publish it.
       </p>
       <div style={actions}>
-        <button
-          type="button"
-          style={button}
+        <Button
+          tone="secondary"
+          style={actionLayoutStyle}
           disabled={!canStart}
           onClick={() => void controller.createSnapshot()}
         >
           Create snapshot
-        </button>
-        <button
-          type="button"
-          style={button}
+        </Button>
+        <Button
+          tone="secondary"
+          style={actionLayoutStyle}
           disabled={!canStart || !state.snapshotId}
           onClick={() => void controller.createReport()}
         >
           Render internal report
-        </button>
+        </Button>
       </div>
       {!state.available && (
         <p role="status">
@@ -164,14 +150,14 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
       {state.busy && !job && <p role="status">Submitting request…</p>}
       {state.problem && <p role="alert">{state.problem}</p>}
       {state.attempt && !state.busy && (
-        <button
-          type="button"
-          style={button}
+        <Button
+          tone="secondary"
+          style={actionLayoutStyle}
           disabled={!admitted || !state.writable}
           onClick={() => void controller.replay()}
         >
           Recover request
-        </button>
+        </Button>
       )}
       {job && (
         <div
@@ -190,17 +176,17 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
             .
           </p>
           <div style={actions}>
-            <button
-              type="button"
-              style={button}
+            <Button
+              tone="secondary"
+              style={actionLayoutStyle}
               disabled={!admitted || state.busy || !!state.attempt}
               onClick={() => void controller.refresh()}
             >
               Refresh job status
-            </button>
-            <button
-              type="button"
-              style={button}
+            </Button>
+            <Button
+              tone="secondary"
+              style={actionLayoutStyle}
               disabled={
                 !admitted ||
                 !state.writable ||
@@ -211,7 +197,7 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
               onClick={() => void controller.cancel()}
             >
               {state.cancellation ? "Recover cancellation" : "Cancel job"}
-            </button>
+            </Button>
           </div>
           {state.paused && (
             <p>
@@ -234,14 +220,14 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
       {admitted && (
         <section aria-label="Reports" style={stack}>
           <h3>Reports</h3>
-          <button
-            type="button"
-            style={button}
+          <Button
+            tone="secondary"
+            style={actionLayoutStyle}
             disabled={state.releasesBusy}
             onClick={() => void controller.loadReleases()}
           >
             Refresh reports
-          </button>
+          </Button>
           {state.releasesBusy && <p role="status">Loading reports…</p>}
           {state.releasesProblem && <p role="alert">{state.releasesProblem}</p>}
           {state.openProblem && <p role="alert">{state.openProblem}</p>}
@@ -253,7 +239,7 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
           {state.releases && state.releases.length > 0 && (
             <ul style={stack}>
               {state.releases.map((release) => {
-                const label = `${releaseLabel(release)}, ${releaseTime(release.created_at)}`;
+                const label = `${releaseLabel(release)}, ${listTimestamp(release.created_at)}`;
                 return (
                   <li
                     key={release.release_id}
@@ -264,15 +250,13 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
                     <span>
                       {releaseLabel(release)} ·{" "}
                       {outputLabels[release.output_kind]} ·{" "}
-                      <time dateTime={release.created_at}>
-                        {releaseTime(release.created_at)}
-                      </time>
+                      <ListTimestamp value={release.created_at} />
                     </span>
                     {release.file ? (
                       <span style={actions}>
-                        <button
-                          type="button"
-                          style={button}
+                        <Button
+                          tone="secondary"
+                          style={actionLayoutStyle}
                           aria-label={`Open ${label}`}
                           disabled={state.opening !== null}
                           onClick={() => openRelease(controller, release)}
@@ -280,7 +264,7 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
                           {state.opening === release.release_id
                             ? "Opening…"
                             : "Open"}
-                        </button>
+                        </Button>
                         <a
                           href={release.file.downloadHref}
                           download={release.file.filename}
@@ -299,14 +283,14 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
             </ul>
           )}
           {state.releasesNext && (
-            <button
-              type="button"
-              style={button}
+            <Button
+              tone="secondary"
+              style={actionLayoutStyle}
               disabled={state.releasesBusy}
               onClick={() => void controller.loadReleases(true)}
             >
               Load more reports
-            </button>
+            </Button>
           )}
           {state.imageView && (
             <figure
@@ -318,13 +302,13 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
                 alt="Report diagram"
                 style={releaseImage}
               />
-              <button
-                type="button"
-                style={button}
+              <Button
+                tone="secondary"
+                style={actionLayoutStyle}
                 onClick={controller.closeImage}
               >
                 Close diagram
-              </button>
+              </Button>
             </figure>
           )}
         </section>
@@ -336,16 +320,16 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
             These files preserve report inputs and outputs from the source
             incident. Their approval status is historical.
           </p>
-          <button
-            type="button"
-            style={button}
+          <Button
+            tone="secondary"
+            style={actionLayoutStyle}
             disabled={state.retainedBusy}
             onClick={() => void controller.loadRetainedArtifacts()}
           >
             {state.retainedArtifacts === null
               ? "Load transferred report files"
               : "Refresh transferred report files"}
-          </button>
+          </Button>
           {state.retainedBusy && <p role="status">Loading report files…</p>}
           {state.retainedProblem && <p role="alert">{state.retainedProblem}</p>}
           {state.retainedArtifacts?.length === 0 && (

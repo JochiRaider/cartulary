@@ -1,3 +1,5 @@
+import { gridEditorDepartureChord } from "@cartulary/grid-adapter";
+import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import type {
   ViewContract,
   ViewFieldContract,
@@ -5,15 +7,17 @@ import type {
 import {
   type CSSProperties,
   type FocusEvent,
+  type KeyboardEvent,
   type ReactNode,
   type RefObject,
   useId,
   useLayoutEffect,
   useRef,
 } from "react";
+import { Button, IconButton } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { workbookTypography } from "../components/workbookFormStyles";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
-import { WorkbookInspectorActionButton as Button } from "./presentation/WorkbookInspectorActions";
 import {
   revealWorkbookInspectorField,
   revealWorkbookInspectorTarget,
@@ -23,7 +27,10 @@ import {
   workbookInspectorDisabledReasonKey,
   workbookInspectorDisabledReasonText,
 } from "./presentation/workbookInspectorPresentationModel";
-import { WorkbookInspectorSavedDetails } from "./WorkbookInspectorSavedDetails";
+import {
+  inspectorFieldLayout,
+  WorkbookInspectorSavedDetails,
+} from "./WorkbookInspectorSavedDetails";
 
 type WorkbookInspectorEditorSlots = {
   readonly content: ReactNode;
@@ -48,6 +55,8 @@ type WorkbookInspectorEditPresentation = {
   readonly activeField: string;
   readonly activeAction: string;
   readonly attachmentId: string;
+  /** The attached editor holds a draft: an unsaved change to its field. */
+  readonly unsaved: boolean;
   readonly controlRef: RefObject<HTMLElement | null>;
   readonly focusRequest?: WorkbookInspectorFieldFocusRequest | null | undefined;
   readonly onEdit: (fieldKey: string) => void;
@@ -77,6 +86,7 @@ export function WorkbookInspectorDetails({
   activeField,
   activeAction,
   attachmentId,
+  unsaved,
   controlRef,
   focusRequest,
   onEdit,
@@ -280,6 +290,21 @@ export function WorkbookInspectorDetails({
     };
     onDetach();
   };
+  // An editor that cannot edit and holds no unsaved change has nothing to
+  // show that the saved value does not, so its row reads as saved.
+  const attachedField = disabledReason && !unsaved ? "" : activeField;
+  const active = contract.fieldMap[activeField];
+  // A compact row holds the control the grid uses for the field, so the same
+  // Enter submits there; a narrative row keeps Enter for its text.
+  const compact =
+    !!active &&
+    inspectorFieldLayout(contract.viewSchemaId, active) === "property";
+  const submitsLikeGridEditor = (event: KeyboardEvent<HTMLElement>) =>
+    gridEditorDepartureChord(event) === "Enter" &&
+    !event.shiftKey &&
+    event.target === controlRef.current &&
+    !(event.target instanceof HTMLSelectElement) &&
+    !(event.target instanceof HTMLButtonElement);
   const fields = new Map(
     contract.fields.map((field) => {
       const cell = row.cells[field.fieldKey];
@@ -294,7 +319,9 @@ export function WorkbookInspectorDetails({
         {
           controls: (
             <>
-              {editable && field.fieldKey !== activeField && retained.length ? (
+              {editable &&
+              field.fieldKey !== attachedField &&
+              retained.length ? (
                 retained.map((work) => (
                   <Button
                     key={work.identity.action}
@@ -318,21 +345,36 @@ export function WorkbookInspectorDetails({
                     {retained.length > 1 ? `${work.identity.action} ` : ""}draft
                   </Button>
                 ))
-              ) : editable && field.fieldKey !== activeField ? (
-                <Button
-                  tone="quiet"
-                  aria-label={`${field.readKind === "collection" ? "Manage" : "Edit"} ${field.label}`}
-                  data-inspector-edit-field={field.fieldKey}
-                  ref={(element) =>
-                    registerEditButton(field.fieldKey, "value", element)
-                  }
-                  disabled={!cell || !!disabledReason}
-                  aria-describedby={disabledReason ? reasonId : undefined}
-                  title={reasonText ?? undefined}
-                  onClick={() => onEdit(field.fieldKey)}
-                >
-                  {field.readKind === "collection" ? "Manage" : "Edit"}
-                </Button>
+              ) : editable && field.fieldKey !== attachedField ? (
+                field.readKind === "collection" ? (
+                  <Button
+                    tone="quiet"
+                    aria-label={`Manage ${field.label}`}
+                    data-inspector-edit-field={field.fieldKey}
+                    ref={(element) =>
+                      registerEditButton(field.fieldKey, "value", element)
+                    }
+                    disabled={!cell || !!disabledReason}
+                    aria-describedby={disabledReason ? reasonId : undefined}
+                    title={reasonText ?? undefined}
+                    onClick={() => onEdit(field.fieldKey)}
+                  >
+                    Manage
+                  </Button>
+                ) : (
+                  <IconButton
+                    label={`Edit ${field.label}`}
+                    data-inspector-edit-field={field.fieldKey}
+                    ref={(element) =>
+                      registerEditButton(field.fieldKey, "value", element)
+                    }
+                    disabled={!cell || !!disabledReason}
+                    aria-describedby={disabledReason ? reasonId : undefined}
+                    onClick={() => onEdit(field.fieldKey)}
+                  >
+                    <Icon id="edit_field" />
+                  </IconButton>
+                )
               ) : collectionDestinations?.[field.fieldKey] ? (
                 <Button
                   tone="quiet"
@@ -347,7 +389,7 @@ export function WorkbookInspectorDetails({
           ),
           attachment: (
             <>
-              {field.fieldKey !== activeField && retained.length ? (
+              {field.fieldKey !== attachedField && retained.length ? (
                 <dd style={fullRowStyle}>
                   {retained.map((work) => (
                     <span key={work.identity.action}>
@@ -364,13 +406,21 @@ export function WorkbookInspectorDetails({
                   ))}
                 </dd>
               ) : null}
-              {field.fieldKey === activeField ? (
-                <dd style={fullRowStyle}>
+            </>
+          ),
+          editor:
+            field.fieldKey === attachedField
+              ? (accepted: ReactNode) => (
                   <fieldset
-                    aria-label={`Unsaved change: ${field.label}`}
+                    aria-label={
+                      unsaved
+                        ? `Unsaved change: ${field.label}`
+                        : `${field.label} editor`
+                    }
                     ref={attachment}
                     style={editorStyle}
                     data-inspector-editor-field={field.fieldKey}
+                    data-inspector-editor-unsaved={unsaved ? "true" : undefined}
                     aria-describedby={disabledReason ? reasonId : undefined}
                     onKeyDown={(event) => {
                       if (
@@ -383,8 +433,9 @@ export function WorkbookInspectorDetails({
                         event.stopPropagation();
                         detach();
                       } else if (
-                        event.key === "Enter" &&
-                        (event.ctrlKey || event.metaKey)
+                        (event.key === "Enter" &&
+                          (event.ctrlKey || event.metaKey)) ||
+                        (compact && submitsLikeGridEditor(event))
                       ) {
                         event.preventDefault();
                         event.stopPropagation();
@@ -392,27 +443,50 @@ export function WorkbookInspectorDetails({
                       }
                     }}
                   >
-                    <legend style={labelStyle}>
-                      Unsaved change: {field.label}
-                    </legend>
-                    {editor.content}
-                    <div style={actionsStyle}>
-                      {editor.actions}
-                      <Button tone="quiet" onClick={detach}>
-                        Close editor
-                      </Button>
+                    <div
+                      style={compact ? compactLineStyle : narrativeLineStyle}
+                    >
+                      <div style={controlStyle}>{editor.content}</div>
+                      <div style={compact ? compactActionsStyle : actionsStyle}>
+                        {editor.actions}
+                        <Button
+                          tone="quiet"
+                          aria-label={`Close editor for ${field.label}`}
+                          title={compact ? "Close editor" : undefined}
+                          style={compact ? iconCommandStyle : undefined}
+                          onClick={detach}
+                        >
+                          {compact ? (
+                            <Icon id="close_editor" />
+                          ) : (
+                            "Close editor"
+                          )}
+                        </Button>
+                      </div>
                     </div>
-                    <p style={retentionStyle}>
-                      Update saves this field. Closing keeps unfinished work in
-                      this session.
-                    </p>
+                    {unsaved ? (
+                      <div data-inspector-unsaved-change style={unsavedStyle}>
+                        <div style={unsavedTitleStyle}>
+                          Unsaved change: {field.label}
+                        </div>
+                        <div style={labelStyle}>Saved value</div>
+                        <div
+                          data-inspector-accepted-value
+                          style={acceptedStyle}
+                        >
+                          {accepted}
+                        </div>
+                        <p style={retentionStyle}>
+                          Update saves this field. Closing keeps unfinished work
+                          in this session.
+                        </p>
+                      </div>
+                    ) : null}
                     {editor.feedback}
                     {editor.retainedDraft}
                   </fieldset>
-                </dd>
-              ) : null}
-            </>
-          ),
+                )
+              : undefined,
         },
       ] as const;
     }),
@@ -469,13 +543,33 @@ const fullRowStyle = {
   gridColumn: "1 / -1",
   minInlineSize: 0,
 } satisfies CSSProperties;
+// The editor's boundary is an outline, which takes no room: attaching the
+// editor leaves its row, and the rows below, where they were.
 const editorStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
   margin: 0,
-  padding: "var(--ct-spacing-sm)",
-  border: "var(--ct-border-hairline)",
+  padding: 0,
+  border: 0,
+  outline: "var(--ct-border-hairline)",
+  outlineOffset: "2px",
   borderRadius: "var(--ct-component-text-input-rounded)",
+  minInlineSize: 0,
+} satisfies CSSProperties;
+const compactLineStyle = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "start",
+  gap: "var(--ct-spacing-xs)",
+  minInlineSize: 0,
+} satisfies CSSProperties;
+const narrativeLineStyle = {
+  display: "grid",
+  gap: "var(--ct-spacing-xs)",
+  minInlineSize: 0,
+} satisfies CSSProperties;
+const controlStyle = {
+  flex: "1 1 8rem",
   minInlineSize: 0,
 } satisfies CSSProperties;
 const actionsStyle = {
@@ -483,6 +577,33 @@ const actionsStyle = {
   flexWrap: "wrap",
   gap: "var(--ct-spacing-xs)",
   alignItems: "center",
+} satisfies CSSProperties;
+// The commands sit on the control's line and never make that line taller.
+const compactActionsStyle = {
+  ...actionsStyle,
+  flexWrap: "nowrap",
+  blockSize: cartularyDesignPresentation.inspector.fieldActionMinSizePx,
+} satisfies CSSProperties;
+const iconCommandStyle = {
+  minInlineSize: cartularyDesignPresentation.inspector.fieldActionMinSizePx,
+  minBlockSize: cartularyDesignPresentation.inspector.fieldActionMinSizePx,
+  padding: 0,
+} satisfies CSSProperties;
+const unsavedStyle = {
+  display: "grid",
+  gap: "var(--ct-spacing-xs)",
+  minInlineSize: 0,
+} satisfies CSSProperties;
+const unsavedTitleStyle = {
+  ...workbookTypography("metadata"),
+  color: "var(--ct-colors-ink)",
+  fontWeight: "var(--ct-typography-section-heading-fontWeight)",
+  minInlineSize: 0,
+  overflowWrap: "anywhere",
+} satisfies CSSProperties;
+const acceptedStyle = {
+  ...workbookTypography("ui"),
+  minInlineSize: 0,
 } satisfies CSSProperties;
 const retentionStyle = {
   ...workbookTypography("metadata"),

@@ -22,6 +22,7 @@ import {
 import type { WorkbookPendingMutationPort } from "../ports/WorkbookPendingMutationPort";
 import type { WorkbookSourceWriteSettlement } from "../ports/WorkbookSourceWriteCoordination";
 import { createWorkbookMutationRuntime } from "./createWorkbookMutationRuntime";
+import { pendingCellWriteKey } from "./pending/workbookPendingQueue";
 import { WorkbookExplicitPatchOwner } from "./WorkbookExplicitPatchOwner";
 
 function deferred<T>() {
@@ -123,6 +124,54 @@ it("coordinates disjoint writes but preserves drafts when guard siblings moved",
   expect(rejected?.phase).toBe("preparation_failed");
   expect(next.send).not.toHaveBeenCalled();
   expect(rejected?.intent.changes).toEqual(taskIntent().changes);
+});
+it("marks the patched cells from reservation until the server answers", async () => {
+  const cells = taskIntent().changes.map((change) =>
+    pendingCellWriteKey(taskViewId, taskRecordId, change.field_key),
+  );
+  const f = fixture(),
+    gate = deferred<WorkbookSourceWriteSettlement>(),
+    answer = deferred<RecordPatchOutcome>(),
+    changed = vi.fn();
+  f.owner.subscribe(changed);
+  f.coordinate.mockReturnValue(gate.promise);
+  f.send.mockReturnValueOnce(answer.promise);
+  const idle = f.owner.pendingCells();
+  expect(idle.size).toBe(0);
+  // Reservation is synchronous, so the cells are marked before any wait.
+  const first = f.owner.submit(taskIntent());
+  const reserved = f.owner.pendingCells();
+  expect([...reserved]).toEqual(cells);
+  expect(changed).toHaveBeenCalled();
+  gate.resolve({ kind: "settled", minimumRowVersion: 0 });
+  await vi.waitFor(() => expect(f.send).toHaveBeenCalledTimes(1));
+  // Coordination and dispatch change no cell, so the set keeps its identity.
+  expect(f.owner.getSnapshot().entries[0]?.phase).toBe("submitting");
+  expect(f.owner.pendingCells()).toBe(reserved);
+  answer.resolve({ kind: "acknowledged", receipt: taskReceipt() });
+  expect((await first)?.phase).toBe("acknowledged");
+  expect(f.owner.pendingCells().size).toBe(0);
+
+  // A lost response may have been applied: its cells stay marked.
+  const lost = fixture();
+  lost.send.mockResolvedValueOnce({ kind: "uncertain" });
+  expect((await lost.owner.submit(taskIntent()))?.phase).toBe("uncertain");
+  expect([...lost.owner.pendingCells()]).toEqual(cells);
+  // Session loss conceals admitted work, and its return shows it again.
+  lost.owner.suspend();
+  expect(lost.owner.pendingCells().size).toBe(0);
+  lost.owner.setAuthority(taskAuthority);
+  expect([...lost.owner.pendingCells()]).toEqual(cells);
+
+  // A refused patch wrote nothing and leaves no mark; its draft owner
+  // presents the refusal.
+  const refused = fixture();
+  refused.send.mockResolvedValueOnce({
+    kind: "rejected",
+    failure: { kind: "validation", message: "Refused" },
+  });
+  expect((await refused.owner.submit(taskIntent()))?.phase).toBe("rejected");
+  expect(refused.owner.pendingCells().size).toBe(0);
 });
 it("retains exact identity for precommit loss and committed lost responses", async () => {
   for (const loss of ["precommit", "committed"]) {

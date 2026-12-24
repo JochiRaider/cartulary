@@ -384,10 +384,29 @@ test("a11y.grid editing and grouped navigation preserve keyboard semantics", asy
     betaRow.record_id,
     "timeline.activity_synopsis_text",
   );
+  // Named by its field and its row, never by an identifier (Design §6.2).
   await expect(betaSummary).toHaveAttribute(
     "aria-label",
-    `Activity Synopsis ${betaRow.record_id}`,
+    /^Activity Synopsis, /,
   );
+  await expect(betaSummary).not.toHaveAttribute(
+    "aria-label",
+    /[0-9a-f]{8}-[0-9a-f]{4}-/i,
+  );
+  // No name in the grid is a record identifier, with an editor open or not.
+  expect(
+    await page
+      .locator('[role="grid"] [aria-label]')
+      .evaluateAll((elements) =>
+        elements
+          .map((element) => element.getAttribute("aria-label") ?? "")
+          .filter((name) =>
+            /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(
+              name,
+            ),
+          ),
+      ),
+  ).toEqual([]);
   await betaSummary.fill("Beta accessibility active edit");
   await expect(betaSummary).toHaveValue("Beta accessibility active edit");
   await expectWorkbookSavePresentation(page);

@@ -4,9 +4,9 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import type { WorkbookRecoveryNavigation } from "../../shared/workbookRecoveryNavigation";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
-import { WorkbookInspectorActionButton as Button } from "../inspector/presentation/WorkbookInspectorActions";
 import { WorkbookAuxiliaryDock } from "../layout/WorkbookAuxiliaryDock";
 
 export function WorkbookRecoveryEntry({
@@ -34,6 +34,7 @@ export function WorkbookRecoveryEntry({
   });
   return (
     <Button
+      tone="quiet"
       style={{ whiteSpace: "nowrap", flexShrink: 0 }}
       aria-expanded={state.open}
       aria-controls="workbook-recovery-panel"
@@ -44,10 +45,23 @@ export function WorkbookRecoveryEntry({
         else navigation.openList();
       }}
     >
-      Recovery ({state.count})
+      {/* One box, so the label keeps its word space and reads "Recovery (3)". */}
+      <span>
+        {"Recovery "}
+        <span style={state.count > 0 ? recoveryCountEmphasisStyle : undefined}>
+          ({state.count})
+        </span>
+      </span>
     </Button>
   );
 }
+
+// Unfinished recovery work is the one count in the incident bar that asks for
+// attention, and only while there is some.
+const recoveryCountEmphasisStyle = {
+  color: "var(--ct-colors-ink)",
+  fontWeight: 700,
+} as const;
 
 /** One non-modal shell attachment. Background publications never request focus. */
 export function WorkbookRecoveryPanel({
@@ -161,6 +175,7 @@ export function WorkbookRecoveryPanel({
               }}
             >
               <Button
+                tone="secondary"
                 aria-describedby={`recovery-summary-${encodeURIComponent(entry.key)}`}
                 onClick={() => navigation.activate(entry.key)}
               >
@@ -173,7 +188,10 @@ export function WorkbookRecoveryPanel({
                 {entry.summary}
               </p>
               {attention === "completed" ? (
-                <Button onClick={() => navigation.dismissCompleted(entry.key)}>
+                <Button
+                  tone="secondary"
+                  onClick={() => navigation.dismissCompleted(entry.key)}
+                >
                   Dismiss notice for {entry.label}
                 </Button>
               ) : null}
@@ -249,10 +267,16 @@ export function WorkbookRecoveryPanel({
           }}
         >
           {selected ? (
-            <Button onClick={navigation.openList}>All recovery</Button>
+            <Button tone="secondary" onClick={navigation.openList}>
+              All recovery
+            </Button>
           ) : null}
-          <Button onClick={navigation.close}>Close recovery</Button>
-          <Button onClick={focusWorkbook}>Return to workbook</Button>
+          <Button tone="secondary" onClick={navigation.close}>
+            Close recovery
+          </Button>
+          <Button tone="secondary" onClick={focusWorkbook}>
+            Return to workbook
+          </Button>
         </div>
         <style>{`.workbook-recovery-heading:focus { outline: var(--ct-component-focus-ring-border); outline-offset: var(--ct-component-focus-ring-offset); }`}</style>
         <h2 className="workbook-recovery-heading" ref={heading} tabIndex={-1}>

@@ -2,6 +2,7 @@ import { bindGridEditorControlReveal } from "@cartulary/grid-adapter";
 import {
   draftRelationshipItemsTestId,
   draftTimelineCollectionInputTestId,
+  gridCellEditorControlClassName,
   relationshipItemsTestId,
   relationshipOverflowButtonTestId,
   timelineCollectionInputTestId,
@@ -14,6 +15,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { Chip, InformationChip } from "../../../shared/controls/controls";
 import {
   WorkbookRelationshipChip,
   workbookRelationshipChipBaseStyle,
@@ -35,6 +37,7 @@ import { buildTagRemovalChange } from "../models/timelineMutationIntents";
 import {
   normalizeTimelineFullRow,
   readTimelineTagItems,
+  timelineCellEditorName,
   type WorkbookRow,
 } from "../models/timelineRowModel";
 import type { TimelineInspectorDetailsOwner } from "./TimelineInspectorDetails";
@@ -246,7 +249,15 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
     }
     event.stopPropagation();
   };
-  const showSummary = !isInspector || presentation.kind === "tag";
+  // A new-row cell without items is its token input alone: the input takes
+  // the grid's editor box, and the field label starts where the column's text
+  // does.
+  const wholeCellInput =
+    surface === "grid" &&
+    row.recordId === null &&
+    presentation.items.length === 0;
+  const showSummary =
+    !wholeCellInput && (!isInspector || presentation.kind === "tag");
   const tagItems =
     presentation.kind === "tag"
       ? isInspector
@@ -436,7 +447,13 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
           ? `${label} (read-only)`
           : `${label} collection ${isInspector ? "editor" : "cell"}`
       }
-      style={isInspector ? inspectorCollectionStyle : collectionCellStyle}
+      style={
+        isInspector
+          ? inspectorCollectionStyle
+          : wholeCellInput
+            ? wholeCellInputCellStyle
+            : collectionCellStyle
+      }
     >
       {showSummary ? (
         <div
@@ -480,7 +497,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
               ))
             : tagItems.map((item) =>
                 isInspector ? (
-                  <span
+                  <InformationChip
                     key={item.itemRef}
                     role="note"
                     aria-label={`Tag: ${item.displayText}`}
@@ -495,19 +512,11 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
                           element,
                         );
                     }}
-                    style={{
-                      ...tagChipStyle,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "0.35rem",
-                      whiteSpace: "pre-wrap",
-                      overflowWrap: "anywhere",
-                    }}
+                    style={inspectorTagStyle}
                   >
                     <span style={tagLabelStyle}>{item.displayText}</span>
                     {canRemoveTags && row.recordId !== null ? (
-                      <button
-                        type="button"
+                      <Chip
                         aria-label={`Remove tag: ${item.displayText}`}
                         aria-disabled={patchState.blocked || undefined}
                         style={tagRemoveButtonStyle}
@@ -537,13 +546,12 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
                         }}
                       >
                         Remove
-                      </button>
+                      </Chip>
                     ) : null}
-                  </span>
+                  </InformationChip>
                 ) : (
-                  <button
+                  <Chip
                     key={item.itemRef}
-                    type="button"
                     aria-label={`Inspect tag: ${item.displayText}`}
                     style={tagChipStyle}
                     ref={(element) => registerControl(item.itemRef, element)}
@@ -558,15 +566,14 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
                     }}
                   >
                     {item.displayText}
-                  </button>
+                  </Chip>
                 ),
               )}
           {!isInspector &&
           row.recordId !== null &&
           presentation.hiddenItemCount > 0 &&
           presentation.firstHiddenItemRef !== null ? (
-            <button
-              type="button"
+            <Chip
               aria-label={`Inspect ${presentation.hiddenItemCount} more ${label.toLowerCase()}`}
               data-testid={relationshipOverflowButtonTestId(
                 row.recordId,
@@ -586,7 +593,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
               }}
             >
               +{presentation.hiddenItemCount}
-            </button>
+            </Chip>
           ) : null}
         </div>
       ) : null}
@@ -594,8 +601,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
       row.recordId !== null &&
       !props.readOnly &&
       !isInputActive ? (
-        <button
-          type="button"
+        <Chip
           style={collectionOverflowButtonStyle}
           aria-label={`Add ${label.toLowerCase()} token`}
           onClick={(event) => {
@@ -612,7 +618,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
           }}
         >
           Add
-        </button>
+        </Chip>
       ) : null}
       {!isInputActive && draft !== "" ? (
         <span
@@ -628,7 +634,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
           aria-label={
             isInspector
               ? `${addLabel} for ${row.values.activitySynopsisText.trim() || "the selected Timeline record"}`
-              : `${label} ${row.recordId ?? "draft row"}`
+              : timelineCellEditorName(label, row)
           }
           data-testid={
             row.recordId === null
@@ -642,7 +648,16 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
           key={focusKey}
           ref={register}
           readOnly={props.readOnly}
-          style={isInspector ? inputStyle : collectionCellInputStyle}
+          className={
+            wholeCellInput ? gridCellEditorControlClassName() : undefined
+          }
+          style={
+            wholeCellInput
+              ? undefined
+              : isInspector
+                ? inputStyle
+                : collectionCellInputStyle
+          }
           type="text"
           defaultValue={draft}
           onCompositionStart={(event) => {
@@ -731,7 +746,11 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
               event.stopPropagation();
           }}
           placeholder={
-            isInspector ? addLabel : `Add ${label.toLowerCase()} token`
+            isInspector
+              ? addLabel
+              : row.recordId === null
+                ? label
+                : `Add ${label.toLowerCase()} token`
           }
         />
       ) : null}
@@ -780,18 +799,20 @@ const tagChipStyle = {
   ...workbookRelationshipChipBaseStyle,
   flex: "0 1 auto",
   minWidth: 0,
-  border: "var(--ct-component-chip-border)",
-  background: "var(--ct-component-chip-backgroundColor)",
-  color: "var(--ct-component-chip-textColor)",
   textOverflow: "ellipsis",
 };
+// Layout only: an Inspector tag is read, not pressed, and the control layer
+// paints it as an information chip.
+const inspectorTagStyle = {
+  ...tagChipStyle,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "0.35rem",
+  whiteSpace: "pre-wrap" as const,
+  overflowWrap: "anywhere" as const,
+};
+// Layout only.
 const tagRemoveButtonStyle = {
-  appearance: "none" as const,
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-pill)",
-  background: "var(--ct-colors-surface-2)",
-  color: "var(--ct-colors-ink)",
-  cursor: "pointer",
   flex: "0 0 auto",
   font: "inherit",
   padding: "0.1rem 0.45rem",
@@ -829,6 +850,11 @@ const collectionCellStyle = {
   overflow: "hidden",
   whiteSpace: "nowrap" as const,
 };
+// The grid's editor box is laid out against the cell, not against this group.
+const wholeCellInputCellStyle = {
+  ...collectionCellStyle,
+  position: "static" as const,
+};
 const collectionCellInputStyle = {
   ...gridCellInputStyle,
   flex: "1 1 4.5rem",
@@ -838,22 +864,14 @@ const collectionCellInputStyle = {
   paddingBlock: 0,
   paddingInline: "0.1rem",
 };
-const collectionOverflowStyle = {
+// Layout only: the count is set in the row's own type size.
+const collectionOverflowButtonStyle = {
   flex: "0 0 auto",
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-pill)",
-  background: "var(--ct-colors-surface-2)",
-  color: "var(--ct-colors-ink-muted)",
   fontFamily: "var(--ct-typography-mono-fontFamily)",
   fontSize: "inherit",
   fontWeight: 700,
   lineHeight: "inherit",
   padding: "0 var(--ct-spacing-xs)",
-};
-const collectionOverflowButtonStyle = {
-  ...collectionOverflowStyle,
-  appearance: "none" as const,
-  cursor: "pointer",
 };
 
 const inspectorCollectionStyle = {

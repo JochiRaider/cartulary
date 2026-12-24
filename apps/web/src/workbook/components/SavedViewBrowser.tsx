@@ -12,6 +12,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import {
+  Button,
+  type ControlLayoutStyle,
+  MenuItem,
+} from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import type { ActiveSurfaceSavedViewProjection } from "../models/workbookSavedViewControl";
 import {
   useWorkbookWorkbench,
@@ -20,7 +26,7 @@ import {
 import type { SavedViewDiscoveryAction } from "../savedviews/SavedViewDiscovery";
 import type { WorkbookSavedViewController } from "../savedviews/WorkbookSavedViewController";
 import { visuallyHiddenStyle } from "../utils/workbookStyles";
-import { controlButtonStyle, menuStyle } from "./workbookGridControlStyles";
+import { menuStyle } from "./workbookGridControlStyles";
 
 /** Focus moves through candidates; only activation resolves and applies a resource. */
 export function SavedViewBrowser({
@@ -29,6 +35,7 @@ export function SavedViewBrowser({
   schema,
   projection,
   triggerRef,
+  showIcon,
   triggerStyle,
   navigation,
 }: {
@@ -37,7 +44,9 @@ export function SavedViewBrowser({
   schema: string;
   projection: ActiveSurfaceSavedViewProjection;
   triggerRef: RefObject<HTMLButtonElement | null>;
-  triggerStyle: CSSProperties;
+  /** Whether the trigger leads with its icon: the View bar's base width. */
+  showIcon: boolean;
+  triggerStyle: ControlLayoutStyle;
   navigation: WorkbookNavigationActions;
 }) {
   const workbench = useWorkbookWorkbench();
@@ -157,30 +166,14 @@ export function SavedViewBrowser({
   ) => {
     const busy = page.pendingAction === action;
     const unavailable = !busy && (page.pending || !available);
-    const stateStyle = busy
-      ? {
-          background: "var(--ct-colors-surface-2)",
-          color: "var(--ct-colors-ink-muted)",
-          border: "var(--ct-border-hairline)",
-          cursor: "progress",
-        }
-      : unavailable
-        ? {
-            background: "var(--ct-colors-surface-2)",
-            color: "var(--ct-colors-ink-tertiary)",
-            border: "var(--ct-border-hairline)",
-            cursor: "not-allowed",
-          }
-        : {};
     return (
-      <button
+      <Button
+        tone="quiet"
         ref={(node) => {
           if (node) actions.current.set(action, node);
           else actions.current.delete(action);
         }}
-        type="button"
         data-discovery-action={action}
-        style={{ ...controlButtonStyle, ...stateStyle }}
         disabled={unavailable}
         aria-disabled={unavailable || undefined}
         aria-busy={busy || undefined}
@@ -191,12 +184,12 @@ export function SavedViewBrowser({
       >
         {label}
         {busy ? <span aria-hidden="true">…</span> : null}
-      </button>
+      </Button>
     );
   };
   const label =
     projection.selectedSavedView?.display_name ??
-    (projection.selectedSavedViewId ? "Selected saved view" : "Unsaved view");
+    (projection.selectedSavedViewId ? "Selected saved view" : "Base surface");
   const status = page.problem
     ? `${page.accepted ? "Showing the previously accepted page. " : ""}${page.problem.message}`
     : page.pending
@@ -208,13 +201,13 @@ export function SavedViewBrowser({
           ? `${page.candidates.length} saved views on this page.${page.nextCursor ? " More pages are available." : " End of results."}`
           : page.cursor
             ? "No saved views on this page. First refreshes discovery."
-            : "No saved views for this surface. Unsaved view remains available."
+            : "No saved views for this surface. Base surface remains available."
         : "";
   return (
     <>
-      <button
+      <Button
+        tone="quiet"
         ref={triggerRef}
-        type="button"
         aria-label="Saved view"
         aria-describedby={`${savedViewSelectorTestId(schema)}-description`}
         aria-haspopup="dialog"
@@ -230,34 +223,26 @@ export function SavedViewBrowser({
         title={label}
         style={{
           ...triggerStyle,
-          display: "flex",
-          alignItems: "center",
+          justifyContent: "flex-start",
           gap: "0.25rem",
           overflow: "hidden",
-          whiteSpace: "nowrap",
           textAlign: "start",
         }}
         onClick={() => (open ? close(false) : controller.openDiscovery())}
       >
-        <span
-          style={{
-            minInlineSize: 0,
-            flex: "1 1 auto",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-          }}
-        >
-          {label}
+        {showIcon ? <Icon id="saved_view" style={{ flexShrink: 0 }} /> : null}
+        <span style={triggerLabelStyle}>
+          <span style={triggerNameStyle}>{label}</span>
+          {projection.selectedSavedView ? (
+            <span style={triggerScopeStyle}>
+              {projection.selectedSavedView.scope}
+            </span>
+          ) : null}
         </span>
-        {projection.selectedSavedView ? (
-          <span style={{ ...scopeStyle, fontSize: "0.7rem" }}>
-            {projection.selectedSavedView.scope}
-          </span>
-        ) : null}
         <span aria-hidden="true" style={{ flexShrink: 0 }}>
           ▾
         </span>
-      </button>
+      </Button>
       <span
         id={`${savedViewSelectorTestId(schema)}-description`}
         style={visuallyHiddenStyle}
@@ -321,13 +306,9 @@ export function SavedViewBrowser({
           }}
         >
           {workbench ? (
-            <button
-              type="button"
-              style={controlButtonStyle}
-              onClick={workbench.pinCurrentView}
-            >
+            <Button tone="quiet" onClick={workbench.pinCurrentView}>
               {workbench.pinViewLabel}
-            </button>
+            </Button>
           ) : null}
           {presets}
           <div
@@ -356,21 +337,17 @@ export function SavedViewBrowser({
               options.current.get(id)?.focus();
             }}
           >
-            <button
+            <MenuItem
               ref={(node) => {
                 if (node) options.current.set("base", node);
                 else options.current.delete("base");
               }}
-              type="button"
               role="option"
               data-saved-view-choice-id="base"
               data-testid={savedViewOptionTestId(schema, "base")}
               aria-selected={!projection.selectedSavedViewId}
               tabIndex={focusedCandidateId === "base" ? 0 : -1}
-              style={{
-                ...optionStyle,
-                ...(!projection.selectedSavedViewId ? selectedOptionStyle : {}),
-              }}
+              style={optionLayoutStyle}
               onFocus={() => {
                 setFocusedCandidateId("base");
                 focusedCandidateIndex.current = 0;
@@ -382,16 +359,15 @@ export function SavedViewBrowser({
                 close(true);
               }}
             >
-              Unsaved view
-            </button>
+              Base surface
+            </MenuItem>
             {page.candidates.map((candidate, index) => (
-              <button
+              <MenuItem
                 key={candidate.saved_view_id}
                 ref={(node) => {
                   if (node) options.current.set(candidate.saved_view_id, node);
                   else options.current.delete(candidate.saved_view_id);
                 }}
-                type="button"
                 role="option"
                 data-saved-view-choice-id={candidate.saved_view_id}
                 aria-selected={
@@ -400,12 +376,7 @@ export function SavedViewBrowser({
                 tabIndex={
                   focusedCandidateId === candidate.saved_view_id ? 0 : -1
                 }
-                style={{
-                  ...optionStyle,
-                  ...(projection.selectedSavedViewId === candidate.saved_view_id
-                    ? selectedOptionStyle
-                    : {}),
-                }}
+                style={optionLayoutStyle}
                 onFocus={() => {
                   setFocusedCandidateId(candidate.saved_view_id);
                   focusedCandidateIndex.current = index + 1;
@@ -430,7 +401,7 @@ export function SavedViewBrowser({
                   {candidate.display_name}
                 </span>
                 <span style={scopeStyle}>{candidate.scope}</span>
-              </button>
+              </MenuItem>
             ))}
           </div>
           <p
@@ -469,33 +440,20 @@ export function SavedViewBrowser({
                   void controller.discovery.retry();
                 })
               : null}
-            <button
-              type="button"
-              style={controlButtonStyle}
-              onClick={() => close(true)}
-            >
+            <Button tone="quiet" onClick={() => close(true)}>
               Close
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
     </>
   );
 }
-const optionStyle = {
-  display: "flex",
+// Layout only: the name and its scope sit at the two ends of the item.
+const optionLayoutStyle = {
   alignItems: "baseline",
   justifyContent: "space-between",
   gap: "0.6rem",
-  width: "100%",
-  textAlign: "start" as const,
-  padding: "0.3rem 0.45rem",
-  border: "none",
-  borderRadius: "var(--ct-rounded-xs)",
-  background: "var(--ct-colors-surface-1)",
-  color: "var(--ct-colors-ink)",
-  font: "inherit",
-  cursor: "pointer",
 };
 const scopeStyle = {
   color: "var(--ct-colors-ink-muted)",
@@ -503,7 +461,35 @@ const scopeStyle = {
   flexShrink: 0,
 };
 
-const selectedOptionStyle = {
-  background: "var(--ct-colors-surface-3)",
-  fontWeight: 700,
-};
+// The trigger's label is the view's name and, for a saved view, its scope.
+// The name keeps room for four characters of its own font whatever else is
+// shown. The label's least size is that room and it grows from nothing, so
+// the trigger's least size is the same whatever the view is called. Inside
+// the label the name takes what the scope leaves, and once the name is down
+// to its room the scope gives way to it.
+const triggerNameRoom = "4ch";
+const triggerLabelStyle = {
+  display: "flex",
+  alignItems: "center",
+  gap: "0.25rem",
+  flex: "1 1 0",
+  inlineSize: 0,
+  minInlineSize: triggerNameRoom,
+  overflow: "hidden",
+} satisfies CSSProperties;
+// The name is the surface title, so it keeps the title's ink.
+const triggerNameStyle = {
+  flex: "1 1 0",
+  minInlineSize: triggerNameRoom,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  color: "var(--ct-colors-ink)",
+} satisfies CSSProperties;
+const triggerScopeStyle = {
+  ...scopeStyle,
+  fontSize: "0.7rem",
+  flex: "0 1 auto",
+  minInlineSize: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+} satisfies CSSProperties;

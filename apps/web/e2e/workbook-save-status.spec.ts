@@ -2,6 +2,8 @@ import { scrollGridCellIntoView } from "@cartulary/test-utils/grid";
 import {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
+  gridRowTestId,
+  gridRowVersionAttribute,
   gridShellTestId,
   rowCellTestId,
   saveStateActionButtonTestId,
@@ -11,12 +13,14 @@ import {
   workbookConflictControlTestId,
   workbookConflictResolverTestId,
   workbookEditRecoveryDiscardButtonTestId,
+  workbookGridEditorTestId,
   workbookInspectorToggleTestId,
   workbookShellSlotTestId,
 } from "@cartulary/ui-contracts";
 import {
   assessmentsViewSchemaId,
   hostsViewSchemaId,
+  identitiesViewSchemaId,
   notesViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
@@ -144,6 +148,12 @@ test("Preserve save transitions and exact saved-view conflict scope across workb
           },
         ],
       });
+      // The remote change and the refusal reach the client on two channels.
+      // The refusal is released once the client has the remote row, so the
+      // row is known by its remote text when the refusal is announced.
+      await expect(
+        page.getByTestId(gridRowTestId(timelineViewSchemaId, row.record_id)),
+      ).toHaveAttribute(gridRowVersionAttribute, "3");
       conflicted.release();
       await conflicted.waitForCompletion;
       await openRecoveryItem(page, /^Same-field conflict ·/);
@@ -188,7 +198,13 @@ test("Preserve save transitions and exact saved-view conflict scope across workb
           { priority: "polite", message: "Syncing changes" },
           { priority: "polite", message: "Saved" },
           { priority: "polite", message: "Syncing changes" },
-          { priority: "assertive", message: "Conflict. 1 unresolved" },
+          // The conflict arrives after its editor closed, so the one
+          // assertive announcement names the cell in place of the save state.
+          {
+            priority: "assertive",
+            // The row is named by its newest known text.
+            message: "Activity Synopsis, Saved remote value: edit not saved.",
+          },
           // REQ-03-089: conflict takes precedence until settlement. The inactive
           // Timeline no longer runs a query that prolongs a syncing phase.
           { priority: "polite", message: "Saved" },
@@ -246,6 +262,7 @@ test("Keep a global FIFO blocker above concurrent local work and activate its ex
     });
     await editTimelineSummary(page, row.record_id, "Blocked queued write", {
       outcome: "rejected",
+      rejectedMarker: "pending",
     });
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
     await selectSurface(page, hostsViewSchemaId);
@@ -340,7 +357,7 @@ test("Keep a global FIFO blocker above concurrent local work and activate its ex
     await selectSurface(page, assessmentsViewSchemaId);
     const terminalAction = page.getByTestId(saveStateActionButtonTestId());
     await expect(terminalAction).toHaveAccessibleDescription(
-      "Conflict A queued edit could not be completed safely. Discard the blocked edit to continue with later queued edits.",
+      "Conflict A queued edit was not saved. Correct it in its cell, or discard the blocked edit to continue with later queued edits.",
     );
     await terminalAction.click();
     await expectRecoveryFocus(page, "Queued edit recovery");
@@ -371,6 +388,28 @@ test("Keep queue overflow globally accessible after real editor admission reache
       }),
     );
   }
+  // One row on each entity surface, to attempt a sixty-fifth unit there too.
+  const entities = [];
+  for (const entity of [
+    {
+      view: hostsViewSchemaId,
+      field: "host.display_name",
+      identity: "host.hostname",
+    },
+    {
+      view: identitiesViewSchemaId,
+      field: "identity.display_name",
+      identity: "identity.upn",
+    },
+  ] as const)
+    entities.push({
+      ...entity,
+      row: await createViewRow(page, incidentId, entity.view, {
+        client_txn_id: uniqueTxn("overflow-entity"),
+        [entity.field]: "Overflow entity",
+        [entity.identity]: "overflow.example",
+      }),
+    });
   await page.reload();
   await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
   await observeSaveEvents(page);
@@ -383,7 +422,7 @@ test("Keep queue overflow globally accessible after real editor admission reache
         target.record_id,
         `Queued edit ${index}`,
         {
-          outcome: index < 64 ? "queued" : "rejected",
+          outcome: index < 64 ? "queued" : "refused",
           expectedQueueCount: Math.min(index + 1, 64),
           iteration: index + 1,
         },
@@ -392,22 +431,35 @@ test("Keep queue overflow globally accessible after real editor admission reache
         await selectSurface(page, notesViewSchemaId);
         await expect.poll(() => pendingReplayCount(page)).toBe(1);
         await selectSurface(page, timelineViewSchemaId);
-      } else if (index < 64) {
-        // Admission owns the queued mutation; finish this local editor before
-        // opening another cell while transport remains disconnected.
-        const editor = page.getByTestId(
-          timelineScalarEditorTestId({
-            fieldKey: "timeline.activity_synopsis_text",
-            recordId: target.record_id,
-            surface: "grid",
-          }),
-        );
-        await editor.press("Escape");
-        await expect(editor).toHaveCount(0);
-        await expect.poll(() => pendingReplayCount(page)).toBe(index + 1);
       }
     }
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
+    // The queue is one FIFO for every surface. Hosts and Identities refuse
+    // their own sixty-fifth unit before admission: the editor keeps its
+    // draft and focus, and Enter opens no destination.
+    for (const entity of entities) {
+      await selectSurface(page, entity.view);
+      await scrollGridCellIntoView({
+        page,
+        surface: entity.view,
+        recordId: entity.row.record_id,
+        cellKey: entity.field,
+      });
+      await page
+        .getByTestId(rowCellTestId(entity.row.record_id, entity.field))
+        .click();
+      const refusedEntityEditor = page.getByTestId(
+        workbookGridEditorTestId(entity.row.record_id, entity.field),
+      );
+      await refusedEntityEditor.fill("Refused entity edit");
+      await refusedEntityEditor.press("Enter");
+      await expect(refusedEntityEditor).toBeFocused();
+      await expect(refusedEntityEditor).toHaveValue("Refused entity edit");
+      await expect.poll(() => pendingReplayCount(page)).toBe(64);
+      // Escape drops the unsent draft, so the queue keeps its 64 units.
+      await refusedEntityEditor.press("Escape");
+      await expect(refusedEntityEditor).toHaveCount(0);
+    }
     await selectSurface(page, notesViewSchemaId);
     const action = page.getByTestId(saveStateActionButtonTestId());
     await expect(action).toHaveAccessibleDescription(

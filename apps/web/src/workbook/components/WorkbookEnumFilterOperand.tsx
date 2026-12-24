@@ -1,4 +1,5 @@
 import { type AriaAttributes, type RefCallback, useId, useState } from "react";
+import { Button } from "../../shared/controls/controls";
 import {
   type EqualityFilterDraft,
   enumFilterHasCustomLiteral,
@@ -7,11 +8,7 @@ import {
 } from "../models/workbookEnumFilterOperand";
 import type { FilterDraftControl } from "../models/workbookQuery";
 import { WorkbookLiteralSetFilterOperand } from "./WorkbookLiteralSetFilterOperand";
-import {
-  inputStyle,
-  secondaryButtonStyle,
-  stackedLabelStyle,
-} from "./workbookGridControlStyles";
+import { inputStyle, stackedLabelStyle } from "./workbookGridControlStyles";
 
 /** Presentation disclosure is scoped; all operands remain in FilterDraft. */
 export function useEnumLiteralDisclosure(
@@ -130,16 +127,15 @@ export function WorkbookEnumFilterOperand({
           ))}
         </fieldset>
       )}
-      <button
-        type="button"
+      <Button
+        tone="quiet"
         ref={registerItem?.("enum_literals")}
         aria-expanded={disclosure.open}
         aria-controls={literalsId}
-        style={secondaryButtonStyle}
         onClick={() => disclosure.setOpen(!disclosure.open)}
       >
         Custom literals
-      </button>
+      </Button>
       {disclosure.open ? (
         <div
           id={literalsId}

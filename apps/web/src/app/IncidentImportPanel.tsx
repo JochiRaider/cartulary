@@ -3,6 +3,7 @@ import {
   incidentImportTestId,
 } from "@cartulary/ui-contracts";
 import { useId } from "react";
+import { Button, MenuItem } from "../shared/controls/controls";
 import { notAppliedText, stillUnconfirmedText } from "../shared/publicError";
 import {
   importedIncidentTarget,
@@ -21,8 +22,6 @@ import {
   jobPanelStyle,
   labelBlockStyle,
   metadataTextStyle,
-  primaryButtonStyle,
-  secondaryButtonStyle,
   sectionEyebrowStyle,
   sectionTitleStyle,
   statusTextStyle,
@@ -41,8 +40,6 @@ const actionsStyle = {
 } as const;
 const localStyles = `
 [data-incident-import] :is(button,input):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-component-focus-ring-offset); }
-[data-incident-import] button:is(:disabled,[aria-disabled="true"]) { cursor: not-allowed !important; color: var(--ct-colors-ink-subtle) !important; background: var(--ct-colors-surface-3) !important; }
-[data-incident-import] button { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 [data-incident-import] input { box-sizing: border-box; min-width: 0; max-width: 100%; }
 [data-incident-import], [data-incident-import] :is(section,form) { min-width: 0; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 [data-incident-import] progress { appearance: none; box-sizing: border-box; height: var(--ct-spacing-sm); border: var(--ct-border-hairline); border-radius: var(--ct-rounded-pill); background: var(--ct-colors-surface-3); }
@@ -123,36 +120,34 @@ export function IncidentImportPanel({
           </p>
         ) : null}
         <div style={actionsStyle}>
-          <button
-            style={primaryButtonStyle}
+          <Button
+            tone="primary"
             type="submit"
             disabled={uploadLocked}
             aria-busy={admission.kind === "pending"}
           >
             Start import
-          </button>
+          </Button>
           {state.selectedFile && !unresolved ? (
-            <button
-              style={secondaryButtonStyle}
-              type="button"
+            <Button
+              tone="secondary"
               onClick={() => controller.selectFile(null)}
             >
               Clear selection
-            </button>
+            </Button>
           ) : null}
         </div>
       </form>
       {state.access === "unavailable" ? (
         <div style={formGridStyle}>
           <p style={statusTextStyle}>Import access could not be confirmed.</p>
-          <button
-            type="button"
-            style={secondaryButtonStyle}
+          <Button
+            tone="secondary"
             ref={binding.retryAccessRef}
             onClick={binding.retryAccess}
           >
             Retry access
-          </button>
+          </Button>
         </div>
       ) : null}
       {state.access === "lost" ? (
@@ -188,14 +183,13 @@ export function IncidentImportPanel({
               retain recovery.
             </p>
             <div style={actionsStyle}>
-              <button
-                type="button"
-                style={primaryButtonStyle}
+              <Button
+                tone="primary"
                 onClick={retryAdmission}
                 ref={retryAdmissionRef}
               >
                 Retry admission
-              </button>
+              </Button>
             </div>
           </>
         ) : null}
@@ -226,13 +220,12 @@ export function IncidentImportPanel({
         ) : (
           <>
             <div style={actionsStyle}>
-              <button
-                type="button"
-                style={secondaryButtonStyle}
+              <Button
+                tone="secondary"
                 onClick={state.paused ? controller.resume : controller.pause}
               >
                 {state.paused ? "Resume updates" : "Pause updates"}
-              </button>
+              </Button>
               {state.paused ? <span>Automatic updates paused.</span> : null}
             </div>
             <ul
@@ -250,19 +243,12 @@ export function IncidentImportPanel({
                 if (!item) return null;
                 return (
                   <li key={jobId}>
-                    <button
-                      type="button"
+                    <MenuItem
                       data-testid={incidentImportJobTestId(jobId)}
                       aria-current={
                         jobId === state.selectedJobId ? "true" : undefined
                       }
                       onClick={() => controller.selectJob(jobId)}
-                      style={{
-                        ...secondaryButtonStyle,
-                        width: "100%",
-                        justifyContent: "flex-start",
-                        textAlign: "left",
-                      }}
                     >
                       {item.filename} — {importStatusLabel[item.job.status]}
                       {item.availability === "unavailable"
@@ -271,7 +257,7 @@ export function IncidentImportPanel({
                             item.observation.kind === "stale"
                           ? " (last observed)"
                           : ""}
-                    </button>
+                    </MenuItem>
                   </li>
                 );
               })}
@@ -310,10 +296,7 @@ export function IncidentImportPanel({
                     : job.progress.completed
                 }
                 max={job.progress.total ?? undefined}
-                style={{
-                  width: "100%",
-                  accentColor: "var(--ct-colors-accent)",
-                }}
+                style={{ width: "100%" }}
               />
               <p style={metadataTextStyle}>
                 {job.progress.total === null
@@ -401,9 +384,8 @@ export function IncidentImportPanel({
           ) : null}
           <div style={actionsStyle}>
             {target ? (
-              <button
-                type="button"
-                style={primaryButtonStyle}
+              <Button
+                tone="primary"
                 aria-disabled={
                   opening ||
                   checking ||
@@ -419,23 +401,21 @@ export function IncidentImportPanel({
                 onClick={controller.open}
               >
                 Open imported incident
-              </button>
+              </Button>
             ) : null}
-            <button
-              type="button"
-              style={secondaryButtonStyle}
+            <Button
+              tone="secondary"
               disabled={entry.reading || opening}
               onClick={() => controller.refresh()}
             >
               {entry.observation.kind === "failed"
                 ? "Retry observation"
                 : "Refresh job status"}
-            </button>
+            </Button>
             {(job.status === "queued" || job.status === "running") &&
             job.cancelable ? (
-              <button
-                type="button"
-                style={secondaryButtonStyle}
+              <Button
+                tone="secondary"
                 aria-disabled={
                   checking ||
                   state.access !== "ready" ||
@@ -451,7 +431,7 @@ export function IncidentImportPanel({
                 {entry.cancellation.kind === "uncertain"
                   ? "Retry cancellation"
                   : "Cancel import"}
-              </button>
+              </Button>
             ) : null}
           </div>
         </section>

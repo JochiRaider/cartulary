@@ -1,5 +1,6 @@
 import { relationshipChipTestId } from "@cartulary/ui-contracts";
 import type { CSSProperties, KeyboardEvent, RefCallback } from "react";
+import { Button, Chip, InformationChip } from "../../shared/controls/controls";
 import {
   relationshipChipAccessibleName,
   type WorkbookRelationshipChipPresentation,
@@ -28,17 +29,10 @@ export function WorkbookRelationshipChip({
   readonly decorative?: boolean | undefined;
 }) {
   const { label, onSelect, selected, selectorIdentity, state } = presentation;
+  // Layout only: the control layer paints the chip by its mention's state.
   const chipStyle = {
     ...workbookRelationshipChipBaseStyle,
     ...(expanded ? null : { paddingBlock: 0 }),
-    ...(state === "dismissed"
-      ? dismissedChipStyle
-      : state === "auto_resolved"
-        ? autoResolvedChipStyle
-        : state === "resolved"
-          ? resolvedChipStyle
-          : unresolvedChipStyle),
-    ...(selected ? selectedChipStyle : null),
   };
   const marker =
     state === "unresolved"
@@ -62,17 +56,18 @@ export function WorkbookRelationshipChip({
   );
   const accessibleName = relationshipChipAccessibleName(presentation);
   return onSelect === undefined ? (
-    <span
+    <InformationChip
       aria-label={decorative ? undefined : accessibleName}
       data-relationship-chip="true"
       data-testid={relationshipChipTestId(selectorIdentity)}
       role="note"
       style={chipStyle}
+      tone={state}
     >
       {content}
-    </span>
+    </InformationChip>
   ) : (
-    <button
+    <Chip
       aria-label={accessibleName}
       aria-pressed={selected}
       data-relationship-chip="true"
@@ -80,7 +75,7 @@ export function WorkbookRelationshipChip({
       ref={elementRef}
       tabIndex={tabIndex}
       style={chipStyle}
-      type="button"
+      tone={state}
       onClick={(event) => {
         event.stopPropagation();
         onSelect();
@@ -92,7 +87,7 @@ export function WorkbookRelationshipChip({
       }}
     >
       {content}
-    </button>
+    </Chip>
   );
 }
 
@@ -159,8 +154,8 @@ export function WorkbookRelationshipChipDetails({
   return (
     <>
       {workbench && presentation.targetRecordId ? (
-        <button
-          type="button"
+        <Button
+          tone="secondary"
           data-workbook-navigation="true"
           onClick={() => {
             if (presentation.targetRecordId)
@@ -177,7 +172,7 @@ export function WorkbookRelationshipChipDetails({
           }}
         >
           Open {presentation.entityType}
-        </button>
+        </Button>
       ) : null}
       <dl style={{ margin: 0, display: "grid", gap: "0.4rem", minWidth: 0 }}>
         {entries.map(([term, value]) => (
@@ -198,34 +193,6 @@ export function WorkbookRelationshipChipDetails({
     </>
   );
 }
-
-const unresolvedChipStyle = {
-  border: "1px dashed var(--ct-colors-semantic-caution)",
-  background: "var(--ct-component-chip-backgroundColor)",
-  color: "var(--ct-colors-semantic-caution)",
-};
-
-const resolvedChipStyle = {
-  border: "var(--ct-component-chip-border)",
-  background: "var(--ct-component-chip-backgroundColor)",
-  color: "var(--ct-colors-ink)",
-};
-
-const autoResolvedChipStyle = {
-  border: "var(--ct-component-chip-border)",
-  background: "var(--ct-component-chip-backgroundColor)",
-  color: "var(--ct-colors-semantic-info)",
-};
-
-const dismissedChipStyle = {
-  border: "var(--ct-border-hairline)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-};
-
-const selectedChipStyle = {
-  boxShadow: "0 0 0 2px var(--ct-colors-accent)",
-};
 
 const chipStateMarkerStyle = {
   display: "inline-grid",

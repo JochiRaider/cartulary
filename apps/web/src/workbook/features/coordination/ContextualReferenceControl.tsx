@@ -1,10 +1,10 @@
 import type { ViewFieldContract } from "@cartulary/view-contracts";
 import { useContext, useEffect, useRef, useState } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
 import { WorkbookAuthoringReferencePicker } from "../../components/WorkbookAuthoringReferencePicker";
 import { workbookReferenceIdentityStyle } from "../../components/workbookFormStyles";
 import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   type ContextualCreateDraft,
   contextualReferenceIds,
@@ -79,7 +79,7 @@ export function ContextualReferenceControl({
               {draft.seeds[field.fieldKey]?.split("\n").includes(id)
                 ? " (source context)"
                 : ""}{" "}
-              <WorkbookInspectorActionButton
+              <Button
                 ref={removalFocus.buttonRef(id)}
                 tone="secondary"
                 type="button"
@@ -92,7 +92,7 @@ export function ContextualReferenceControl({
                 }
               >
                 Remove
-              </WorkbookInspectorActionButton>
+              </Button>
               {authority.canRead ? (
                 field.readKind === "collection" ? (
                   <details>
@@ -119,7 +119,7 @@ export function ContextualReferenceControl({
             : "No references selected."}
         </span>
       )}
-      <WorkbookInspectorActionButton
+      <Button
         tone="secondary"
         ref={trigger}
         type="button"
@@ -127,7 +127,7 @@ export function ContextualReferenceControl({
         onClick={() => setOpen(true)}
       >
         Choose {field.label}
-      </WorkbookInspectorActionButton>
+      </Button>
       {open && !disabled ? (
         <ReferencePicker
           key={`${draft.id}:${field.fieldKey}`}

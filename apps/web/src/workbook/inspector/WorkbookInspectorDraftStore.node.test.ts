@@ -112,6 +112,23 @@ it("clears only the dispatched authoring revision and preserves later typing", (
   expect(store.read(identity)?.value).toBe("newer");
   store.acknowledge(store.capture(identity));
   expect(store.read(identity)).toBeNull();
+  // A draft is an unsaved change: a first value equal to the accepted one
+  // makes none, and a draft that returns to it stays until it is retired.
+  const accepted = row.cells["task.title"].value;
+  store.update(identity, row, accepted, "form");
+  expect(store.read(identity)).toBeNull();
+  const unset = { ...identity, fieldKey: "task.unset" };
+  const unsetRow = {
+    ...row,
+    cells: { ...row.cells, [unset.fieldKey]: { value: null } },
+  };
+  store.update(unset, unsetRow, null, "form");
+  expect(store.read(unset)).toBeNull();
+  store.update(unset, unsetRow, "", "form");
+  expect(store.read(unset)?.value).toBe("");
+  store.update(identity, row, `${accepted} changed`, "form");
+  store.update(identity, row, accepted, "form");
+  expect(store.read(identity)?.value).toBe(accepted);
 });
 it("conceals suspended drafts and retires them across incident or account replacement", () => {
   for (const replacement of [

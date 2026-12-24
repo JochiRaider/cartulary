@@ -1,11 +1,11 @@
 import { timelineCaptureActionTestId } from "@cartulary/ui-contracts";
 import { useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
 } from "../../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryItem } from "../../../shared/workbookRecoveryNavigation";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { TimelineCaptureOperation } from "../ports/TimelineRecordActionPort";
 import type { WorkbookTimelineCaptureActionOwner } from "./WorkbookTimelineCaptureActionOwner";
 
@@ -116,7 +116,8 @@ export function TimelineCaptureRecovery({
                     The outcome remains unknown. Retry sends the exact original
                     request and transaction identity.
                   </p>
-                  <WorkbookInspectorActionButton
+                  <Button
+                    tone="secondary"
                     disabled={!owner.canSubmit()}
                     title={owner.unavailableReason() ?? undefined}
                     data-testid={timelineCaptureActionTestId(
@@ -128,11 +129,12 @@ export function TimelineCaptureRecovery({
                     }}
                   >
                     Retry exact action
-                  </WorkbookInspectorActionButton>
+                  </Button>
                 </>
               ) : null}
               {entry.receipt && entry.reconciliation !== "complete" ? (
-                <WorkbookInspectorActionButton
+                <Button
+                  tone="secondary"
                   disabled={entry.reconciliation === "refreshing"}
                   data-testid={timelineCaptureActionTestId(
                     "refresh",
@@ -143,16 +145,17 @@ export function TimelineCaptureRecovery({
                   }}
                 >
                   Refresh result
-                </WorkbookInspectorActionButton>
+                </Button>
               ) : null}
               {["preparation_failed", "rejected"].includes(entry.phase) ||
               entry.reconciliation === "complete" ? (
-                <WorkbookInspectorActionButton
+                <Button
+                  tone="secondary"
                   disabled={entry.transportPending}
                   onClick={() => owner.dismiss(entry.key)}
                 >
                   Dismiss action
-                </WorkbookInspectorActionButton>
+                </Button>
               ) : null}
             </article>
           ))}

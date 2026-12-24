@@ -67,7 +67,6 @@ export function findCellMatches(
 
 export function workbookFindStatus(snapshot: WorkbookFindSnapshot): string {
   if (snapshot.status === "unavailable") return snapshot.message;
-  if (snapshot.navigating) return "Waiting for the edit to save.";
   if (snapshot.status === "computing") return "Finding in loaded rows…";
   if (snapshot.term === "") return "Enter text to find in loaded rows.";
   if (snapshot.matches.length === 0)
@@ -353,7 +352,7 @@ export class WorkbookFindController {
         : {
             message:
               result === "rejected"
-                ? "Correct the original edit before navigating."
+                ? "The edit needs attention."
                 : "Matching cell no longer available.",
           }),
     });

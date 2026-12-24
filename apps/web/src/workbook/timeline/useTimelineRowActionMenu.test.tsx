@@ -118,21 +118,29 @@ describe("Timeline row menu lifetime", () => {
     Object.defineProperty(editorScroll, "target", { value: input });
     act(() => h.result.current.menu?.onExternalScroll(editorScroll));
     expect(h.result.current.menu).not.toBeNull();
-    for (const tag of ["input", "textarea"]) {
-      // Borrowed Inspector focus can reset a native editor's own text offset.
-      // The invoking grid anchor does not move when that external editor scrolls.
-      const inspectorEditor = document.createElement(tag);
-      document.body.append(inspectorEditor);
-      const inspectorTextScroll = new Event("scroll");
-      Object.defineProperty(inspectorTextScroll, "target", {
-        value: inspectorEditor,
+    for (const tag of ["input", "textarea", "div"]) {
+      // Borrowed Inspector focus can reset a native editor's own text offset,
+      // and the Inspector body scrolls to keep its reading position. The
+      // invoking grid anchor does not move when either scrolls.
+      const inspectorScroller = document.createElement(tag);
+      document.body.append(inspectorScroller);
+      const inspectorScroll = new Event("scroll");
+      Object.defineProperty(inspectorScroll, "target", {
+        value: inspectorScroller,
       });
-      act(() => h.result.current.menu?.onExternalScroll(inspectorTextScroll));
+      act(() => h.result.current.menu?.onExternalScroll(inspectorScroll));
       expect(h.result.current.menu).not.toBeNull();
-      inspectorEditor.remove();
+      inspectorScroller.remove();
     }
     h.grid.scrollTop = 80;
     act(() => h.result.current.menu?.onExternalScroll(queuedScroll));
+    expect(h.result.current.menu).toBeNull();
+    // A container around the grid moves the invoking cell as the grid does.
+    h.open();
+    h.focusMenu();
+    const containerScroll = new Event("scroll");
+    Object.defineProperty(containerScroll, "target", { value: document });
+    act(() => h.result.current.menu?.onExternalScroll(containerScroll));
     expect(h.result.current.menu).toBeNull();
     h.open();
     h.focusMenu();
@@ -141,7 +149,10 @@ describe("Timeline row menu lifetime", () => {
     expect(h.result.current.menu).toBeNull();
     expect(h.requestFocus).toHaveBeenCalledWith(
       { kind: "cell", anchor: expect.objectContaining({ fieldKey: "source" }) },
-      expect.objectContaining({ preserveSelection: true }),
+      expect.objectContaining({
+        preserveSelection: true,
+        preserveViewport: true,
+      }),
     );
     h.publish({ fieldKeys: ["summary"] });
     h.open();
@@ -210,7 +221,10 @@ describe("Timeline row menu lifetime", () => {
           rowIdentity: { kind: "core_record", recordId: "saved" },
         }),
       },
-      expect.objectContaining({ preserveSelection: true }),
+      expect.objectContaining({
+        preserveSelection: true,
+        preserveViewport: true,
+      }),
     );
     await act(async () => {});
     // Without the invoking row, the same return falls back to the grid.
@@ -235,7 +249,10 @@ describe("Timeline row menu lifetime", () => {
     await act(async () => restore?.());
     expect(h.requestFocus).toHaveBeenLastCalledWith(
       { kind: "cell", anchor: expect.objectContaining({ fieldKey: "source" }) },
-      expect.objectContaining({ preserveSelection: true }),
+      expect.objectContaining({
+        preserveSelection: true,
+        preserveViewport: true,
+      }),
     );
     // Source removal can render before the adapter publishes its next snapshot.
     h.rerender({ ...h.initialProps, rows: [] });

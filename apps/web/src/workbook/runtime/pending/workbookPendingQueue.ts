@@ -3,6 +3,7 @@ import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
 import {
   type PendingReplaySettlementCode,
+  refusesSubmittedValue,
   workbookEditRecoveryPresentation,
 } from "../../utils/workbookEditRecoveryPresentation";
 import {
@@ -215,7 +216,14 @@ export type WorkbookSaveStatePresentation = {
 export type PendingReplayHalt = {
   unit_id: string;
   error_code: PendingReplaySettlementCode;
+  /** What to do about the blocked unit, for Recovery. */
   message: string;
+  /**
+   * Why the value was refused, for its cell. Only a validation failure states
+   * a reason written for the analyst; every other failure leaves this null,
+   * so no other server text reaches the halt.
+   */
+  rejection: string | null;
   anchor: PendingReplayPublicAnchor;
 };
 
@@ -252,6 +260,113 @@ export type PendingQueueStatusFacts = Readonly<
 type PendingUnitFact = Readonly<
   Pick<PendingReplayUnitState, "id" | "status" | "enqueueOrder">
 >;
+
+/**
+ * What the queue knows about one committed cell: its write is waiting, or the
+ * write that carried it was rejected and replay is halted on it. `submitted`
+ * holds the value of a scalar change and is null for an action payload. A
+ * same-field conflict leaves the queue and is not here.
+ */
+export type PendingCellWriteFact = Readonly<{
+  viewSchemaId: string;
+  recordId: string;
+  fieldKey: string;
+  unitId: string;
+  state: "pending" | "rejected";
+  message: string | null;
+  submitted: Readonly<{ value: unknown }> | null;
+}>;
+
+export function pendingCellWriteKey(
+  viewSchemaId: string,
+  recordId: string,
+  fieldKey: string,
+): string {
+  return `${viewSchemaId}\u0000${recordId}\u0000${fieldKey}`;
+}
+
+/** Whether a key of `pendingCellWriteKey` names a cell of the surface. */
+export function pendingCellWriteKeyIsOn(
+  key: string,
+  viewSchemaId: string,
+): boolean {
+  return key.startsWith(`${viewSchemaId}\u0000`);
+}
+
+/**
+ * The changes a halted patch unit's rejection is shown on: the one the
+ * failure names when the unit carries it, otherwise every change it carries.
+ * An uncertain transaction is not a rejection of the value.
+ */
+function rejectedChanges(
+  unit: PendingReplayUnitState,
+  halted: PendingReplayHalt,
+): readonly PendingReplayCanonicalChange[] {
+  if (
+    unit.identity.kind !== "patch" ||
+    halted.error_code === "client_txn_conflict"
+  )
+    return [];
+  const changes = unit.identity.changes;
+  const named =
+    halted.anchor.kind === "cell" &&
+    (halted.anchor.record_id === null ||
+      halted.anchor.record_id === unit.recordId)
+      ? halted.anchor.field_key
+      : null;
+  const namedChanges = changes.filter((change) => change.field_key === named);
+  return namedChanges.length > 0 ? namedChanges : changes;
+}
+
+/** The wording for a rejected value whose failure states no reason. */
+export const unexplainedRejectionMessage = "This edit was not saved.";
+
+type PendingCellIdentity = {
+  readonly viewSchemaId: string;
+  readonly recordId: string;
+  readonly fieldKey: string;
+};
+
+/** The rejected write replay is halted on for one cell, if there is one. */
+export function rejectedCellWrite(
+  facts: ReadonlyMap<string, PendingCellWriteFact>,
+  cell: PendingCellIdentity,
+): PendingCellWriteFact | null {
+  const fact = facts.get(
+    pendingCellWriteKey(cell.viewSchemaId, cell.recordId, cell.fieldKey),
+  );
+  return fact?.state === "rejected" ? fact : null;
+}
+
+/**
+ * True when a change would send the value its cell's rejection refused. An
+ * action payload is new work each time and never matches.
+ */
+export function resubmitsRejectedValue(
+  fact: PendingCellWriteFact,
+  change: Readonly<Record<string, unknown>>,
+): boolean {
+  return (
+    fact.submitted !== null &&
+    Object.hasOwn(change, "value") &&
+    stableStringify(fact.submitted.value) === stableStringify(change.value)
+  );
+}
+
+export type PendingRejectedChangeWithdrawal =
+  | {
+      withdrawn: false;
+      reason: "invalid_client_txn_id" | "not_rejected";
+    }
+  | {
+      withdrawn: true;
+      /** The halted unit before the change left it. */
+      unit: PendingReplayUnitState;
+      /** The unit as it stays queued; null when this was its last change. */
+      remaining: PendingReplayUnitState | null;
+      /** True while another rejected change still halts replay on the unit. */
+      halted: boolean;
+    };
 
 export type PendingQueueAdmissionResult =
   | {
@@ -673,6 +788,7 @@ function cloneHalt(value: PendingReplayHalt): PendingReplayHalt {
     unit_id: value.unit_id,
     error_code: value.error_code,
     message: value.message,
+    rejection: value.rejection,
     anchor: cloneAnchor(value.anchor),
   };
 }
@@ -1031,6 +1147,10 @@ class WorkbookPendingQueueState {
     readonly snapshot: PendingQueueStatusFacts;
   } | null = null;
   private pendingUnitObservation: readonly PendingUnitFact[] = [];
+  private cellWriteObservation: {
+    readonly signature: string;
+    readonly facts: ReadonlyMap<string, PendingCellWriteFact>;
+  } = { signature: "", facts: new Map() };
 
   constructor(scope: PendingReplayScope) {
     this.scope = { ...scope };
@@ -1136,6 +1256,60 @@ class WorkbookPendingQueueState {
         ),
       );
     return this.pendingUnitObservation;
+  }
+
+  /** Per-cell state of queued and rejected patch writes, in FIFO order. */
+  cellWriteFacts(): ReadonlyMap<string, PendingCellWriteFact> {
+    const facts = new Map<string, PendingCellWriteFact>();
+    const record = (
+      unit: PendingReplayUnitState,
+      change: PendingReplayCanonicalChange,
+      state: PendingCellWriteFact["state"],
+      message: string | null,
+    ) => {
+      if (unit.recordId === null || change.field_key === "") return;
+      facts.set(
+        pendingCellWriteKey(unit.viewSchemaId, unit.recordId, change.field_key),
+        Object.freeze({
+          viewSchemaId: unit.viewSchemaId,
+          recordId: unit.recordId,
+          fieldKey: change.field_key,
+          unitId: unit.id,
+          state,
+          message,
+          submitted: Object.hasOwn(change, "value")
+            ? Object.freeze({ value: change.value })
+            : null,
+        }),
+      );
+    };
+    // A later unit's change to the same cell is the newer pending value.
+    for (const unit of this.units) {
+      if (unit.identity.kind !== "patch") continue;
+      for (const change of unit.identity.changes)
+        record(unit, change, "pending", null);
+    }
+    // The rejection blocks replay, so it stays on its cell over newer work.
+    const halted = this.halted;
+    const haltedUnit =
+      halted === null
+        ? undefined
+        : this.units.find((unit) => unit.id === halted.unit_id);
+    if (halted !== null && haltedUnit !== undefined)
+      for (const change of rejectedChanges(haltedUnit, halted))
+        record(haltedUnit, change, "rejected", halted.rejection);
+    const signature = JSON.stringify(
+      [...facts].map(([key, fact]) => [
+        key,
+        fact.unitId,
+        fact.state,
+        fact.message,
+        fact.submitted,
+      ]),
+    );
+    if (signature !== this.cellWriteObservation.signature)
+      this.cellWriteObservation = { signature, facts };
+    return this.cellWriteObservation.facts;
   }
 
   private isReplayBlocked(): boolean {
@@ -1352,6 +1526,7 @@ class WorkbookPendingQueueState {
       unit_id: unit.id,
       error_code: "stale_target",
       message,
+      rejection: message,
       anchor: failureAnchor(unit, {
         code: "stale_target",
         message,
@@ -1472,6 +1647,9 @@ class WorkbookPendingQueueState {
       unit_id: unit.id,
       error_code: result.error.code,
       message: recoveryPresentation.message,
+      rejection: refusesSubmittedValue(result.error.code)
+        ? (result.error.message ?? null)
+        : null,
       anchor: failureAnchor(unit, result.error),
     };
     return {
@@ -1555,6 +1733,66 @@ class WorkbookPendingQueueState {
       status: "retried",
       unit: cloneUnit(unit),
       snapshot: this.snapshot(),
+    };
+  }
+
+  /**
+   * Takes one cell's rejected change out of the halted unit, because its
+   * analyst corrected or discarded it at the cell. A rejected value is never
+   * sent again: replay resumes only when no rejected change is left, and the
+   * unit's other changes then go under a new transaction identity, since the
+   * server has seen the old one with a different body.
+   */
+  withdrawRejectedChange(
+    cell: PendingCellIdentity,
+    newClientTxnId: string,
+  ): PendingRejectedChangeWithdrawal {
+    const halted = this.halted;
+    const unit =
+      halted === null
+        ? undefined
+        : this.units.find((candidate) => candidate.id === halted.unit_id);
+    if (
+      halted === null ||
+      unit === undefined ||
+      unit.viewSchemaId !== cell.viewSchemaId ||
+      unit.recordId !== cell.recordId
+    )
+      return { withdrawn: false, reason: "not_rejected" };
+    const rejected = rejectedChanges(unit, halted);
+    if (!rejected.some((change) => change.field_key === cell.fieldKey))
+      return { withdrawn: false, reason: "not_rejected" };
+    const replacement = newClientTxnId.trim();
+    if (replacement === "" || replacement === unit.clientTxnId)
+      return { withdrawn: false, reason: "invalid_client_txn_id" };
+    const before = cloneUnit(unit);
+    const changes = (
+      Array.isArray(unit.payloadIntent.changes)
+        ? unit.payloadIntent.changes.filter(isRecord)
+        : []
+    ).filter((change) => change.field_key !== cell.fieldKey);
+    if (changes.length === 0) {
+      this.units = this.units.filter((candidate) => candidate !== unit);
+      this.halted = null;
+      this.describeIncidentClosureWork();
+      return { withdrawn: true, unit: before, remaining: null, halted: false };
+    }
+    unit.payloadIntent = { ...unit.payloadIntent, changes };
+    unit.mutationSignature = buildStableMutationSignature(unit.payloadIntent);
+    const stillHalted = rejected.some(
+      (change) => change.field_key !== cell.fieldKey,
+    );
+    if (!stillHalted) {
+      unit.clientTxnId = replacement;
+      this.dispatchedUnits.delete(unit);
+      this.halted = null;
+    }
+    unit.identity = buildPendingReplayMutationIdentity(unit);
+    return {
+      withdrawn: true,
+      unit: before,
+      remaining: cloneUnit(unit),
+      halted: stillHalted,
     };
   }
 
@@ -1652,6 +1890,7 @@ class WorkbookPendingQueueState {
           message: workbookEditRecoveryPresentation({
             errorCode: "incident_closed",
           }).message,
+          rejection: null,
           anchor: failureAnchor(unit, {
             code: "incident_closed",
             message: "Incident closed",
@@ -1719,6 +1958,7 @@ export function createWorkbookPendingQueueModel(scope: PendingReplayScope) {
     snapshot: () => state.snapshot(),
     statusFacts: () => state.statusFacts(),
     pendingUnitFacts: () => state.pendingUnitFacts(),
+    cellWriteFacts: () => state.cellWriteFacts(),
     admit: (input: PendingReplayUnitInput) => publish(() => state.admit(input)),
     peekNextQueued: () => state.peekNextQueued(),
     wasDispatched: (unitId: string) => state.wasDispatched(unitId),
@@ -1739,6 +1979,10 @@ export function createWorkbookPendingQueueModel(scope: PendingReplayScope) {
       publish(() =>
         state.retryHaltedWithNewClientTxnId(unitId, newClientTxnId),
       ),
+    withdrawRejectedChange: (
+      cell: PendingCellIdentity,
+      newClientTxnId: string,
+    ) => publish(() => state.withdrawRejectedChange(cell, newClientTxnId)),
     discardHaltedUnit: (unitId: string) =>
       publish(() => state.discardHaltedUnit(unitId)),
     resumeAfterAuthRecovery: () =>

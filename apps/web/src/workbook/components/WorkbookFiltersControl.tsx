@@ -9,8 +9,9 @@ import {
   workbookQueryOverflowEntryTestId,
 } from "@cartulary/ui-contracts";
 import type { ViewContract } from "@cartulary/view-contracts";
-import { SlidersHorizontal } from "lucide-react";
-import { type AriaAttributes, type RefObject, useId, useRef } from "react";
+import { type RefObject, useRef } from "react";
+import { Button, MenuItem } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import {
@@ -31,14 +32,16 @@ import {
 import {
   changeFilterDraftOperandKind,
   type FilterDraft,
-  type FilterDraftControl,
   type FilterDraftValidation,
   filterDraftForField,
   filterMemberControlKeys,
   isWorkbookFilterOperator,
-  validateFilterDraft,
   type WorkbookFilter,
 } from "../models/workbookQuery";
+import {
+  type FilterFeedbackFor,
+  useFilterDraftFeedback,
+} from "./useFilterDraftFeedback";
 import { WorkbookBooleanFilterOperand } from "./WorkbookBooleanFilterOperand";
 import {
   useEnumLiteralDisclosure,
@@ -47,15 +50,10 @@ import {
 import { WorkbookLiteralSetFilterOperand } from "./WorkbookLiteralSetFilterOperand";
 import {
   clearButtonStyle,
-  controlButtonStyle,
-  filterValidationStyle,
   fixedMenuFrameStyle,
   inputStyle,
   menuStyle,
-  primaryButtonStyle,
-  queryListButtonStyle,
   queryListStyle,
-  secondaryButtonStyle,
   selectStyle,
   stackedLabelStyle,
 } from "./workbookGridControlStyles";
@@ -111,7 +109,13 @@ export function WorkbookFiltersControl({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   useWorkbookMenuPlacement(isOpen, panel, triggerRef);
-  const feedbackId = useId();
+  // A stored filter opened for editing holds a value entered before; a new
+  // filter does not.
+  const feedback = useFilterDraftFeedback(contract, draft, {
+    key: isOpen ? `open:${editingFieldKey ?? ""}` : "closed",
+    entered: editingFieldKey !== null,
+  });
+  const { validation, feedbackFor } = feedback;
   const fieldKeys = workbookFilterControlFields(contract, draft.fieldKey);
   const isBoolean = isBooleanEqualityFilter(contract, draft.fieldKey, draft.op);
   const enumChoices = enumFilterChoices(contract, draft);
@@ -192,15 +196,6 @@ export function WorkbookFiltersControl({
     trapTab: true,
     triggerRef,
   });
-  const validation = validateFilterDraft(contract, draft);
-  const feedbackFor: FilterFeedbackFor = (control) =>
-    validation.kind === "invalid" &&
-    (validation.controls.includes(control) ||
-      (control.startsWith("member:") &&
-        validation.controls.includes("value") &&
-        !validation.controls.some((key) => key.startsWith("member:"))))
-      ? { "aria-invalid": true, "aria-describedby": feedbackId }
-      : {};
   const hiddenCount = projection.hiddenChips.length;
   const field = contract.fieldMap[draft.fieldKey];
   const declaredOperators =
@@ -208,7 +203,8 @@ export function WorkbookFiltersControl({
 
   return (
     <div style={fixedMenuFrameStyle}>
-      <button
+      <Button
+        tone="quiet"
         ref={triggerRef}
         aria-controls={
           isOpen ? workbookFilterPopoverTestId(surface) : undefined
@@ -221,17 +217,15 @@ export function WorkbookFiltersControl({
             : `Filters, ${filterCount} active filters${requestedChanges.length > 0 ? ", Unapplied changes" : ""}`
         }
         data-testid={workbookFilterPopoverTriggerTestId(surface)}
-        style={controlButtonStyle}
-        type="button"
         onClick={() => {
           if (!isOpen) navigation.prepareOpen(initialKey);
           onToggle();
         }}
       >
-        <SlidersHorizontal aria-hidden="true" size={15} />
+        <Icon id="filter" />
         Filters{filterCount > 0 ? ` ${filterCount}` : ""}
         {requestedChanges.length > 0 ? " · Unapplied" : ""}
-      </button>
+      </Button>
       {isOpen ? (
         <div
           ref={panel}
@@ -315,17 +309,13 @@ export function WorkbookFiltersControl({
             feedbackFor={feedbackFor}
             draft={draft}
             navigation={navigation}
-            onChangeDraft={onChangeDraft}
+            onChangeDraft={(next) => {
+              feedback.operandEdited();
+              onChangeDraft(next);
+            }}
             surface={surface}
           />
-          <p
-            id={feedbackId}
-            role="status"
-            aria-atomic="true"
-            style={filterValidationStyle}
-          >
-            {validation.kind === "invalid" ? validation.message : ""}
-          </p>
+          <p {...feedback.messageProps}>{feedback.message}</p>
           <FilterQueryActions
             filterCount={filterCount}
             requestedFilterCount={requestedFilterCount}
@@ -341,10 +331,10 @@ export function WorkbookFiltersControl({
           />
           <div style={popoverActionsStyle}>
             {editingFieldKey === null ? null : (
-              <button
+              <Button
+                tone="quiet"
                 ref={navigation.registerItem("remove_editing")}
                 style={clearButtonStyle}
-                type="button"
                 onClick={() => {
                   onCommand({
                     kind: "filter_remove",
@@ -354,22 +344,21 @@ export function WorkbookFiltersControl({
                 }}
               >
                 Remove filter
-              </button>
+              </Button>
             )}
-            <button
+            <Button
+              tone="quiet"
               ref={navigation.registerItem("cancel")}
-              style={secondaryButtonStyle}
-              type="button"
               onClick={() => navigation.close({ restoreTriggerFocus: true })}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
+              tone="primary"
+              size="compact"
               ref={navigation.registerItem("apply")}
               data-testid={gridFilterApplyTestId(surface)}
               disabled={validation.kind === "invalid"}
-              style={primaryButtonStyle}
-              type="button"
               onClick={() => {
                 if (
                   validation.kind === "valid" &&
@@ -381,17 +370,13 @@ export function WorkbookFiltersControl({
               }}
             >
               Apply
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
     </div>
   );
 }
-
-type FilterFeedbackFor = (
-  control: FilterDraftControl,
-) => Pick<AriaAttributes, "aria-invalid" | "aria-describedby">;
 
 function FilterOperandControl({
   enumChoices,
@@ -688,25 +673,23 @@ function FilterQueryActions({
         change.kind === "removed" ? (
           <div key={change.filter.fieldKey} style={appliedRowStyle}>
             <span>Remove {change.label} · Unapplied</span>
-            <button
+            <Button
+              tone="quiet"
               ref={navigation.registerItem(`restore:${change.filter.fieldKey}`)}
               aria-label={`Restore ${change.label}`}
               style={clearButtonStyle}
-              type="button"
               onClick={() => onRestoreFilter(change.filter)}
             >
               Restore
-            </button>
+            </Button>
           </div>
         ) : (
           <div key={change.filter.fieldKey} style={appliedRowStyle}>
-            <button
+            <MenuItem
               ref={navigation.registerItem(
                 `edit_requested:${change.filter.fieldKey}`,
               )}
               aria-label={`Edit unapplied ${change.label}`}
-              style={queryListButtonStyle}
-              type="button"
               onClick={() => {
                 onEditRequestedFilter(change.filter.fieldKey);
                 navigation.focusItem("operator");
@@ -714,15 +697,15 @@ function FilterQueryActions({
             >
               {change.kind === "added" ? "Add" : "Change"} {change.label} ·
               Unapplied
-            </button>
+            </MenuItem>
             {change.kind === "added" ? (
-              <button
+              <Button
+                tone="quiet"
                 ref={navigation.registerItem(
                   `remove_requested:${change.filter.fieldKey}`,
                 )}
                 aria-label={`Remove unapplied ${change.label}`}
                 style={clearButtonStyle}
-                type="button"
                 onClick={() =>
                   onCommand({
                     kind: "filter_remove",
@@ -731,7 +714,7 @@ function FilterQueryActions({
                 }
               >
                 ×
-              </button>
+              </Button>
             ) : null}
           </div>
         ),
@@ -739,7 +722,7 @@ function FilterQueryActions({
       {filterEntries.length === 0 ? null : <strong>Applied filters</strong>}
       {filterEntries.map((chip) => (
         <div key={chip.key} style={appliedRowStyle}>
-          <button
+          <MenuItem
             ref={navigation.registerItem(`edit:${chip.key}`)}
             aria-label={`Edit ${chip.accessibleName}`}
             data-testid={workbookQueryOverflowEntryTestId(
@@ -747,24 +730,22 @@ function FilterQueryActions({
               "filter",
               chip.identity.fieldKey,
             )}
-            style={queryListButtonStyle}
-            type="button"
             onClick={() => {
               onEditFilter(chip.identity.fieldKey);
               navigation.focusItem("operator");
             }}
           >
             {chip.label}
-          </button>
-          <button
+          </MenuItem>
+          <Button
+            tone="quiet"
             ref={navigation.registerItem(`remove:${chip.key}`)}
             aria-label={`Remove ${chip.accessibleName}`}
             style={clearButtonStyle}
-            type="button"
             onClick={() => onCommand(chip.removeCommand)}
           >
             ×
-          </button>
+          </Button>
           {chip.scopeNote ? (
             <span data-query-entry-scope-note style={scopeNoteStyle}>
               {chip.scopeNote}
@@ -773,20 +754,20 @@ function FilterQueryActions({
         </div>
       ))}
       {filterCount > 0 || requestedFilterCount > 0 ? (
-        <button
+        <Button
+          tone="quiet"
           ref={navigation.registerItem("clear")}
           data-testid={workbookFilterClearButtonTestId(surface)}
           disabled={requestedFilterCount === 0}
           style={clearButtonStyle}
-          type="button"
           onClick={() => onCommand({ kind: "filters_clear" })}
         >
           Clear filters
-        </button>
+        </Button>
       ) : null}
       {otherOverflow.length === 0 ? null : <strong>More applied query</strong>}
       {otherOverflow.map((chip) => (
-        <button
+        <MenuItem
           key={chip.key}
           ref={navigation.registerItem(`overflow:${chip.key}`)}
           aria-label={`Edit ${chip.accessibleName}, hidden from the view bar`}
@@ -795,12 +776,10 @@ function FilterQueryActions({
             chip.identity.kind,
             chip.identity.fieldKey,
           )}
-          style={queryListButtonStyle}
-          type="button"
           onClick={() => onEditQueryEntry(chip)}
         >
           {chip.label}
-        </button>
+        </MenuItem>
       ))}
     </section>
   );

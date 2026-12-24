@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import {
   useWorkbookRecoveryNavigation,
   useWorkbookRecoverySource,
@@ -20,7 +21,6 @@ import {
   type HistoryReviewLocator,
   historyReviewAuthorized,
 } from "../history/workbookHistoryReview";
-import { WorkbookInspectorActionButton } from "../inspector/presentation/WorkbookInspectorActions";
 import type { WorkbookMutationRuntime } from "../runtime/WorkbookMutationRuntime";
 import type { WorkbookBatchSnapshot } from "../runtime/workbookBatchOperation";
 import { workbookBatchOutcome } from "../runtime/workbookBatchOutcome";
@@ -311,7 +311,8 @@ export function WorkbookBatchRecovery({
                   </label>
                 ) : null}
                 {entry.phase === "uncertain" || replayRetry ? (
-                  <WorkbookInspectorActionButton
+                  <Button
+                    tone="secondary"
                     aria-busy={replayPending}
                     aria-disabled={
                       !owner.canWrite() ||
@@ -326,11 +327,12 @@ export function WorkbookBatchRecovery({
                     }
                   >
                     Retry {label.toLowerCase()}
-                  </WorkbookInspectorActionButton>
+                  </Button>
                 ) : null}
                 {entry.phase === "acknowledged" &&
                 (entry.reconciliation === "required" || refreshRetry) ? (
-                  <WorkbookInspectorActionButton
+                  <Button
+                    tone="secondary"
                     aria-busy={refreshPending}
                     aria-disabled={
                       refreshPending || entry.reconciliation !== "required"
@@ -345,10 +347,11 @@ export function WorkbookBatchRecovery({
                     }
                   >
                     Retry refresh
-                  </WorkbookInspectorActionButton>
+                  </Button>
                 ) : null}
                 {firstConflict ? (
-                  <WorkbookInspectorActionButton
+                  <Button
+                    tone="secondary"
                     onClick={(event) => {
                       activateConflict?.(event.currentTarget, {
                         kind: "same_field_resolver",
@@ -357,14 +360,15 @@ export function WorkbookBatchRecovery({
                     }}
                   >
                     Review conflicts
-                  </WorkbookInspectorActionButton>
+                  </Button>
                 ) : null}
                 {entry.phase === "rejected" || entry.phase === "waiting" ? (
-                  <WorkbookInspectorActionButton
+                  <Button
+                    tone="secondary"
                     onClick={() => owner.discard(entry.id)}
                   >
                     Discard this action
-                  </WorkbookInspectorActionButton>
+                  </Button>
                 ) : null}
                 {outcome.canReview && entry.receipt ? (
                   <div hidden={currentReview?.batchId === entry.id}>

@@ -57,7 +57,8 @@ import {
   type GridCoreRecordBulkSelection,
   type GridDataRow,
   type GridDraftRow,
-  type GridEditCommitOutcome,
+  type GridEditCommitRefusal,
+  type GridEditCommitResult,
   type GridEditorActivation,
   type GridEditorAdapter,
   type GridEditorFocusTarget,
@@ -68,6 +69,7 @@ import {
   type GridSemanticStateInput,
   type GridSortEntry,
   type GridViewportProps,
+  gridNewRowGutterName,
   gridRowGutterLabel,
   gridRowIdentitiesEqual,
   gridRowIdentityKey,
@@ -130,6 +132,8 @@ import {
   toggleSemanticRecordRange,
 } from "./semanticSelectionPolicy";
 import {
+  type GridSemanticMarker,
+  gridRowGutterMarkers,
   gridSemanticStateClassNames,
   mergeGridSemanticState,
   resolveGridSemanticState,
@@ -307,7 +311,7 @@ function useTestSupportGridHandle<Row>({
     () =>
       createSemanticFocusRequests({
         prepare: () => {},
-        resolve: (target) => {
+        resolve: (target, preserveViewport) => {
           if (target.kind === "draft") {
             const current = latest.current;
             if (
@@ -337,7 +341,7 @@ function useTestSupportGridHandle<Row>({
             const element = cellElements.current.get(
               gridAnchorKey(target.anchor),
             );
-            if (element && scrollElement.current)
+            if (!preserveViewport && element && scrollElement.current)
               revealGridCell(scrollElement.current, element);
             return element ? { kind: "target", element } : { kind: "pending" };
           }
@@ -600,7 +604,10 @@ function createTestSupportSemanticState<Row>({
       },
     );
   };
-  return { bulkSelectionState, cellStateFor, rowStateFor };
+  // What the owner reports for the row itself, shown in its gutter. A stale
+  // block is told by the grid's body state, not by a marker on every row.
+  const rowOwnerStateFor = (row: GridDataRow<Row>) => getRowState?.(row);
+  return { bulkSelectionState, cellStateFor, rowOwnerStateFor, rowStateFor };
 }
 
 export type {
@@ -627,7 +634,8 @@ export type {
   GridDraftCellRenderContext,
   GridDraftRow,
   GridEditCommitIntent,
-  GridEditCommitOutcome,
+  GridEditCommitRefusal,
+  GridEditCommitResult,
   GridEditorActivation,
   GridEditorAdapter,
   GridEditorFocusTarget,
@@ -814,6 +822,7 @@ function TestGridBody<Row>({
   rangeRef,
   renderedRows,
   rowGutter,
+  rowOwnerStateFor,
   rowStateFor,
   setActiveEditor,
   setKeyboardAnnouncement,
@@ -850,6 +859,9 @@ function TestGridBody<Row>({
   readonly rangeRef: MutableRefObject<GridCellRange | null>;
   readonly renderedRows: readonly TestPresentationRow<Row>[];
   readonly rowGutter: GridRowGutter | undefined;
+  readonly rowOwnerStateFor: (
+    row: GridDataRow<Row>,
+  ) => GridSemanticStateInput | undefined;
   readonly rowStateFor: (row: GridDataRow<Row>) => GridSemanticStateInput;
   readonly setActiveEditor: (editor: TestActiveEditor | null) => void;
   readonly setKeyboardAnnouncement: (announcement: string) => void;
@@ -892,6 +904,7 @@ function TestGridBody<Row>({
             publishActiveCell={publishActiveCell}
             rangeRef={rangeRef}
             rowGutter={rowGutter}
+            rowOwnerState={rowOwnerStateFor(row.gridRow)}
             rowState={rowStateFor(row.gridRow)}
             setActiveEditor={setActiveEditor}
             setKeyboardAnnouncement={setKeyboardAnnouncement}
@@ -963,12 +976,14 @@ function TestGridDataRow<Row>({
   publishActiveCell,
   rangeRef,
   rowGutter,
+  rowOwnerState,
   rowState,
   setActiveEditor,
   setKeyboardAnnouncement,
   surface,
   updateRange,
 }: {
+  readonly rowOwnerState: GridSemanticStateInput | undefined;
   readonly actionsColumn: GridActionsColumn<Row> | undefined;
   readonly activeEditor: TestActiveEditor | null;
   readonly bulkSelection: GridCoreRecordBulkSelection<Row> | undefined;
@@ -1060,6 +1075,9 @@ function TestGridDataRow<Row>({
           data-testid={gridRow.gutterTestId}
           scope="row"
         >
+          <TestStateMarkers
+            markers={gridRowGutterMarkers(rowOwnerState, "data row")}
+          />
           {gridRow.gutterContent ?? gridRow.gutterLabel ?? ""}
         </th>
       )}
@@ -1228,21 +1246,13 @@ function TestGridDataCell<Row>({
         })
       }
     >
-      {semanticState.markers.map((marker) => (
-        <span
-          aria-label={marker.accessibleLabel}
-          data-grid-state-marker={marker.kind}
-          key={marker.kind}
-          role="img"
-        >
-          {marker.glyph}
-        </span>
-      ))}
+      <TestStateMarkers markers={semanticState.markers} />
       {editorActive &&
       surface.kind === "view_schema" &&
       gridRow.mutationIdentity !== undefined &&
       column.editor !== undefined ? (
         <TestGridEditor
+          invalid={cellState.invalid}
           prepareNavigation={(key, shiftKey) => {
             const decision = decideSpreadsheetNavigation(
               presentation,
@@ -1339,8 +1349,18 @@ function TestGridDraftRow<Row>({
           <td role="gridcell" />
         ) : null
       ) : (
-        <th data-grid-field-key="__cartulary_row_gutter__" scope="row">
-          {draftRow.gutterContent ?? draftRow.gutterLabel ?? ""}
+        <th
+          aria-label={gridNewRowGutterName}
+          data-grid-field-key="__cartulary_row_gutter__"
+          scope="row"
+        >
+          <TestStateMarkers
+            markers={gridRowGutterMarkers(
+              { pending: draftRow.pending },
+              gridNewRowGutterName.toLowerCase(),
+            )}
+          />
+          {draftRow.gutterContent}
         </th>
       )}
       {columns.map((column) => (
@@ -1700,7 +1720,7 @@ function useSemanticDataGridTestSupport<Row>(
   focusCommand.current = focusRequests.requestFocus;
   assertGridRows(ownerDataRows);
 
-  const { bulkSelectionState, cellStateFor, rowStateFor } =
+  const { bulkSelectionState, cellStateFor, rowOwnerStateFor, rowStateFor } =
     createTestSupportSemanticState({
       activeRowIdentity,
       bulkSelection: effectiveBulkSelection,
@@ -1864,6 +1884,7 @@ function useSemanticDataGridTestSupport<Row>(
                 rangeRef={rangeRef}
                 renderedRows={renderedRows}
                 rowGutter={rowGutter}
+                rowOwnerStateFor={rowOwnerStateFor}
                 rowStateFor={rowStateFor}
                 setActiveEditor={setActiveEditor}
                 setKeyboardAnnouncement={setKeyboardAnnouncement}
@@ -2054,7 +2075,25 @@ export const SemanticDataGrid = forwardRef(SemanticDataGridInner) as <Row>(
   props: SemanticDataGridProps<Row> & RefAttributes<GridHandle>,
 ) => ReactElement;
 
+function TestStateMarkers({
+  markers,
+}: {
+  readonly markers: readonly GridSemanticMarker[];
+}) {
+  return markers.map((marker) => (
+    <span
+      aria-label={marker.accessibleLabel}
+      data-grid-state-marker={marker.kind}
+      key={marker.kind}
+      role="img"
+    >
+      {marker.glyph}
+    </span>
+  ));
+}
+
 function TestGridEditor<Row>({
+  invalid,
   seed,
   activation,
   keyboardNavigation,
@@ -2064,6 +2103,8 @@ function TestGridEditor<Row>({
   target,
   onClose,
 }: {
+  /** The cell's rejection, which an editor opened on it starts with. */
+  readonly invalid: GridSemanticStateInput["invalid"];
   readonly seed?: unknown;
   readonly keyboardNavigation: "region" | "spreadsheet";
   readonly activation?: GridEditorActivation | undefined;
@@ -2080,38 +2121,19 @@ function TestGridEditor<Row>({
     seed === undefined ? adapter.initialDraftValue(row) : seed,
   );
   const closed = useRef(false);
-  const revision = useRef(0);
-  const latestDraft = useRef(draftValue);
   const updateDraftValue = (
     value: unknown,
     options?: { readonly advanceRevision?: boolean },
   ) => {
-    if (
-      options?.advanceRevision ||
-      testGridEditorDraftKey(latestDraft.current) !==
-        testGridEditorDraftKey(value)
-    )
-      revision.current += 1;
-    latestDraft.current = value;
     adapter.retainDraft?.(row, value, target, options);
     setDraftValue(value);
   };
-  const [outcome, setOutcome] = useState<GridEditCommitOutcome | null>(null);
-  const [pending, setPending] = useState(false);
-  const focusTarget = useRef<GridEditorFocusTarget | null>(null);
-  const commitPromises = useRef(
-    new Map<string, Promise<GridEditCommitOutcome>>(),
+  const [outcome, setOutcome] = useState<GridEditCommitRefusal | null>(() =>
+    invalid === undefined || invalid === false
+      ? null
+      : { kind: "validation_error", message: invalid.message },
   );
-  const latestCommitSequence = useRef(0);
-  const cancelled = useRef(false);
-  const attached = useRef(false);
-  useLayoutEffect(() => {
-    attached.current = true;
-    return () => {
-      attached.current = false;
-    };
-  }, []);
-  const navigationSequence = useRef(0);
+  const focusTarget = useRef<GridEditorFocusTarget | null>(null);
   const focusTargetRef = useCallback(
     (element: GridEditorFocusTarget | null) => {
       focusTarget.current = element;
@@ -2131,44 +2153,23 @@ function TestGridEditor<Row>({
       element.setSelectionRange(end, end);
     }
   }, []);
+  // The owner answers at once; an admitted write closes the editor.
   const commit = useCallback(
-    (draftValueOverride?: unknown) => {
-      const submittedRevision = revision.current;
-      const requestedDraft =
-        draftValueOverride === undefined ? draftValue : draftValueOverride;
-      const draftKey = `${submittedRevision}:${testGridEditorDraftKey(requestedDraft)}`;
-      const duplicate = commitPromises.current.get(draftKey);
-      if (duplicate !== undefined) return duplicate;
-      const sequence = latestCommitSequence.current + 1;
-      latestCommitSequence.current = sequence;
-      setPending(true);
-      setOutcome(null);
-      const request = adapter
-        .commit({
-          draftValue: requestedDraft,
-          row,
-          target,
-        })
-        .then((next) => {
-          commitPromises.current.delete(draftKey);
-          if (!attached.current) return next;
-          setPending(commitPromises.current.size > 0);
-          const isLatest = latestCommitSequence.current === sequence;
-          if (isLatest) setOutcome(next);
-          if (
-            next.kind === "accepted" &&
-            isLatest &&
-            !closed.current &&
-            revision.current === submittedRevision &&
-            commitPromises.current.size === 0
-          ) {
-            closed.current = true;
-            onClose();
-          }
-          return next;
-        });
-      commitPromises.current.set(draftKey, request);
-      return request;
+    (draftValueOverride?: unknown): GridEditCommitResult => {
+      if (closed.current) return { kind: "admitted" };
+      const next = adapter.commit({
+        draftValue:
+          draftValueOverride === undefined ? draftValue : draftValueOverride,
+        row,
+        target,
+      });
+      if (next.kind !== "admitted") {
+        setOutcome(next);
+        return next;
+      }
+      closed.current = true;
+      onClose();
+      return next;
     },
     [adapter, draftValue, onClose, row, target],
   );
@@ -2182,11 +2183,9 @@ function TestGridEditor<Row>({
     if (
       event.relatedTarget instanceof Element &&
       event.relatedTarget.closest('[data-grid-editor-external-action="true"]')
-    ) {
-      navigationSequence.current += 1;
+    )
       return;
-    }
-    void commit();
+    commit();
   };
   return (
     <div
@@ -2237,23 +2236,11 @@ function TestGridEditor<Row>({
           const key = event.key;
           const shiftKey = event.shiftKey;
           const applyNavigation = prepareNavigation(key, shiftKey);
-          const sequence = ++navigationSequence.current;
-          const submittedRevision = revision.current;
-          void commit().then((result) => {
-            if (
-              result.kind === "accepted" &&
-              !cancelled.current &&
-              (attached.current || closed.current) &&
-              sequence === navigationSequence.current &&
-              submittedRevision === revision.current
-            )
-              queueMicrotask(applyNavigation);
-          });
+          if (commit().kind === "admitted") queueMicrotask(applyNavigation);
           return;
         }
         if (event.key === "Escape") {
           event.preventDefault();
-          cancelled.current = true;
           closed.current = true;
           adapter.discardDraft?.(row);
           onClose();
@@ -2267,18 +2254,16 @@ function TestGridEditor<Row>({
             source: "pointer",
           },
           cancel: () => {
-            cancelled.current = true;
             closed.current = true;
             adapter.discardDraft?.(row);
             onClose();
           },
-          commit: async (draftValueOverride) => {
-            await commit(draftValueOverride);
+          commit: (draftValueOverride) => {
+            commit(draftValueOverride);
           },
           draftValue,
           focusTargetRef,
           outcome,
-          pending,
           row,
           setDraftValue: updateDraftValue,
           target,
@@ -2286,18 +2271,6 @@ function TestGridEditor<Row>({
       }
     </div>
   );
-}
-
-function testGridEditorDraftKey(value: unknown): string {
-  if (value === undefined) return "undefined";
-  if (typeof value === "string") return `string:${value}`;
-  if (typeof value === "number") return `number:${String(value)}`;
-  if (typeof value === "boolean") return `boolean:${String(value)}`;
-  try {
-    return `json:${JSON.stringify(value)}`;
-  } catch {
-    return `opaque:${String(value)}`;
-  }
 }
 
 function testSemanticAttributes(

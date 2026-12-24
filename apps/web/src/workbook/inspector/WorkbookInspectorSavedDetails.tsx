@@ -13,11 +13,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button, IconButton } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { workbookTypography } from "../components/workbookFormStyles";
 import { genericCellLabelForField } from "../models/genericWorkbookModel";
 import { useWorkbookWorkbench } from "../navigation/WorkbookWorkbenchContext";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
-import { WorkbookInspectorActionButton as Button } from "./presentation/WorkbookInspectorActions";
 import { revealWorkbookInspectorTarget } from "./presentation/workbookInspectorFieldReveal";
 import {
   inspectorRelatedRecords,
@@ -29,11 +30,17 @@ const systemTimestampMetadata: Readonly<Record<string, string>> = {
   "timeline.recorded_at": "timeline-recorded-at",
   "timeline.edited_at": "timeline-edited-at",
   "evidence.edited_at": "evidence-inspector-edited-at",
+  "decision.updated_at": "decision-inspector-updated-at",
 };
 
 type FieldPresentation = {
   readonly controls: ReactNode;
   readonly attachment: ReactNode;
+  /**
+   * The field's attached editor. It takes the value's place in the row and
+   * receives the accepted value to show beside an unsaved change.
+   */
+  readonly editor?: ((accepted: ReactNode) => ReactNode) | undefined;
 };
 /** Reads only accepted values. Optional presentation slots do not own editing state. */
 export function WorkbookInspectorSavedDetails({
@@ -59,6 +66,12 @@ export function WorkbookInspectorSavedDetails({
     recordId: string;
     fieldKey: string;
   } | null>(null);
+  // Which value each field was expanded for. It is kept here because a saved
+  // value is drawn anew when its editor attaches, shows it or detaches.
+  const [expansion, setExpansion] = useState<{
+    readonly recordId: string;
+    readonly values: Readonly<Record<string, string>>;
+  }>({ recordId: row.record_id, values: {} });
   const request = workbench?.inspectValue;
   useLayoutEffect(() => {
     if (
@@ -84,11 +97,15 @@ export function WorkbookInspectorSavedDetails({
       <style>{`
         [data-inspector-field-layout="property"] { grid-template-columns: 30% minmax(0, 1fr) fit-content(40%); }
         [data-inspector-field-layout="property"] > [data-inspector-field-actions] { grid-column: 3; grid-row: 1; }
+        [data-inspector-field-layout="property"][data-inspector-field-editing] > [data-inspector-field-value] { grid-column: 2 / -1; }
+        [data-inspector-field-editing] textarea { field-sizing: content; max-block-size: 24lh; }
+        [data-inspector-field-layout="narrative"][data-inspector-field-editing] textarea { min-block-size: 4lh; }
         @container inspector-fields (width < ${cartularyDesignPresentation.inspector.propertyStackBelowPx}px) {
           [data-inspector-field-layout="property"] { grid-template-columns: minmax(0, 1fr) fit-content(45%); }
           [data-inspector-field-layout="property"] > dt { grid-column: 1 / -1; }
           [data-inspector-field-layout="property"] > [data-inspector-field-value] { grid-column: 1; grid-row: 2; }
           [data-inspector-field-layout="property"] > [data-inspector-field-actions] { grid-column: 2; grid-row: 2; }
+          [data-inspector-field-layout="property"][data-inspector-field-editing] > [data-inspector-field-value] { grid-column: 1 / -1; grid-row: 2; }
         }
       `}</style>
       {contract.fields.map((field) => {
@@ -117,16 +134,44 @@ export function WorkbookInspectorSavedDetails({
                           value,
                         );
         const kind = inspectorSavedValueKind(field);
-        const override =
-          cartularyDesignPresentation.inspector.fieldLayoutOverrides.find(
-            (layout) =>
-              layout.viewSchemaId === contract.viewSchemaId &&
-              layout.fieldKey === field.fieldKey,
-          );
-        const property = override
-          ? override.layout === "property"
-          : kind === "scalar";
+        const property =
+          inspectorFieldLayout(contract.viewSchemaId, field) === "property";
         const slots = fields?.get(field.fieldKey);
+        const savedValue = (
+          <SavedValue
+            key={JSON.stringify([row.record_id, field.fieldKey])}
+            full={
+              fullField?.recordId === row.record_id &&
+              fullField.fieldKey === field.fieldKey
+            }
+            value={saved}
+            expandedValue={
+              expansion.recordId === row.record_id
+                ? (expansion.values[field.fieldKey] ?? null)
+                : null
+            }
+            onExpandedValue={(expanded) =>
+              setExpansion((current) => {
+                const { [field.fieldKey]: _previous, ...rest } =
+                  current.recordId === row.record_id ? current.values : {};
+                return {
+                  recordId: row.record_id,
+                  values:
+                    expanded === null
+                      ? rest
+                      : { ...rest, [field.fieldKey]: expanded },
+                };
+              })
+            }
+            raw={field.fieldKey === "timeline.raw_activity_text"}
+            label={field.label}
+            generatedMetadata={
+              field.writeKind === "read_only"
+                ? systemTimestampMetadata[field.fieldKey]
+                : undefined
+            }
+          />
+        );
         // A reference offers the open-record command beside each related
         // record it names (Core 03 REQ-03-319).
         const related = inspectorRelatedRecords(field, cell);
@@ -143,6 +188,7 @@ export function WorkbookInspectorSavedDetails({
             data-inspector-field-write-kind={field.writeKind}
             data-inspector-value-kind={kind}
             data-inspector-field-layout={property ? "property" : "narrative"}
+            data-inspector-field-editing={slots?.editor ? "true" : undefined}
             style={{
               ...fieldStyle,
               ...(!property
@@ -158,30 +204,18 @@ export function WorkbookInspectorSavedDetails({
                 ...(!property ? { gridColumn: "1 / -1", gridRow: 2 } : {}),
               }}
             >
-              <SavedValue
-                key={JSON.stringify([row.record_id, field.fieldKey])}
-                full={
-                  fullField?.recordId === row.record_id &&
-                  fullField.fieldKey === field.fieldKey
-                }
-                value={saved}
-                raw={field.fieldKey === "timeline.raw_activity_text"}
-                label={field.label}
-                generatedMetadata={
-                  field.writeKind === "read_only"
-                    ? systemTimestampMetadata[field.fieldKey]
-                    : undefined
-                }
-              />
+              {slots?.editor ? slots.editor(savedValue) : savedValue}
             </dd>
-            <SavedFieldActions
-              key={row.record_id}
-              property={property}
-              label={field.label}
-              copyValue={typeof value === "string" ? value : undefined}
-            >
-              {slots?.controls}
-            </SavedFieldActions>
+            {slots?.editor ? null : (
+              <SavedFieldActions
+                key={row.record_id}
+                property={property}
+                label={field.label}
+                copyValue={typeof value === "string" ? value : undefined}
+              >
+                {slots?.controls}
+              </SavedFieldActions>
+            )}
             {related.length > 0 ? (
               <dd
                 data-inspector-field-related
@@ -208,6 +242,29 @@ export function WorkbookInspectorSavedDetails({
       })}
     </dl>
   );
+}
+
+/**
+ * Whether a field reads as a compact property row or a full-width narrative.
+ * The saved value and its attached editor take the same answer.
+ */
+export function inspectorFieldLayout(
+  viewSchemaId: string,
+  field: ViewFieldContract,
+): "property" | "narrative" {
+  const override =
+    cartularyDesignPresentation.inspector.fieldLayoutOverrides.find(
+      (layout) =>
+        layout.viewSchemaId === viewSchemaId &&
+        layout.fieldKey === field.fieldKey,
+    );
+  return (
+    override
+      ? override.layout === "property"
+      : inspectorSavedValueKind(field) === "scalar"
+  )
+    ? "property"
+    : "narrative";
 }
 
 /** Consume semantic source metadata; never infer field meaning from its label. */
@@ -259,9 +316,8 @@ function SavedFieldActions({
         }}
       >
         {copyValue !== undefined ? (
-          <Button
-            tone="quiet"
-            aria-label={`Copy ${label}`}
+          <IconButton
+            label={`Copy ${label}`}
             onClick={() => {
               if (!navigator.clipboard) return copyFailed();
               void navigator.clipboard
@@ -269,8 +325,8 @@ function SavedFieldActions({
                 .then(() => setCopyMessage("Copied saved value"), copyFailed);
             }}
           >
-            Copy
-          </Button>
+            <Icon id="copy_value" />
+          </IconButton>
         ) : null}
         {children}
       </dd>
@@ -295,16 +351,19 @@ function SavedValue({
   generatedMetadata,
   raw,
   full,
+  expandedValue,
+  onExpandedValue,
 }: {
   readonly full: boolean;
   readonly raw: boolean;
   readonly value: string;
+  readonly expandedValue: string | null;
+  readonly onExpandedValue: (value: string | null) => void;
   readonly label: string;
   readonly generatedMetadata?: string | undefined;
 }) {
   const id = useId();
   const text = useRef<HTMLDivElement>(null);
-  const [expandedValue, setExpandedValue] = useState<string | null>(null);
   const [wrap, setWrap] = useState(true);
   const [overflow, setOverflow] = useState(false);
   const expanded = raw || full || expandedValue === value;
@@ -382,9 +441,10 @@ function SavedValue({
       ) : null}
       {!raw && !full && (overflow || expanded) ? (
         <Button
+          tone="secondary"
           aria-expanded={expanded}
           aria-controls={id}
-          onClick={() => setExpandedValue(expanded ? null : value)}
+          onClick={() => onExpandedValue(expanded ? null : value)}
         >
           {expanded ? "Show less" : "Show full value"} for {label}
         </Button>

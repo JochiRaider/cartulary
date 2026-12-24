@@ -42,7 +42,10 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
-import { semanticGridCell } from "./support/workbook/keyboardGrid";
+import {
+  committedGridCell,
+  expectCellWriteMarker,
+} from "./support/workbook/cellWriteState";
 import { expectResolverSurfaceGeometry } from "./support/workbook/presentationGeometry";
 import { createViewRow } from "./support/workbook/query";
 import { observeSaveEvents, saveEvents } from "./support/workbook/saveStatus";
@@ -382,16 +385,17 @@ test("a11y.conflict recovery retains values focus and reachable controls", async
   await summary.press("Enter");
   await expect(resolver).toBeVisible();
   await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
-  const retainedConflictEditor = page.getByTestId(
-    timelineScalarEditorTestId({
-      fieldKey: "timeline.activity_synopsis_text",
-      recordId,
-      surface: "grid",
-    }),
+  // The editor closed when the queue took the write: the conflict is on the
+  // committed cell.
+  const conflictedCell = committedGridCell(
+    page,
+    recordId,
+    "timeline.activity_synopsis_text",
   );
-  const retainedConflictMarker = semanticGridCell(
-    retainedConflictEditor,
-  ).locator('[data-grid-state-marker="conflicted"]');
+  await expectCellWriteMarker(conflictedCell, "conflicted");
+  const retainedConflictMarker = conflictedCell.locator(
+    '[data-grid-state-marker="conflicted"]',
+  );
   await expect(retainedConflictMarker).toBeVisible();
   await expect(retainedConflictMarker).toHaveAttribute(
     "aria-label",
@@ -413,7 +417,7 @@ test("a11y.conflict recovery retains values focus and reachable controls", async
   await expect(resolver).toHaveCount(0);
   await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
   await expect(
-    semanticGridCell(retainedConflictEditor).getByRole("img", {
+    conflictedCell.getByRole("img", {
       name: "Conflict on Activity Synopsis",
     }),
   ).toBeVisible();

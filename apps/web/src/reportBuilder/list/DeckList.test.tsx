@@ -661,7 +661,7 @@ describe("deck list states", () => {
     const create = within(empty).getByTestId(
       reportBuilderTestId("deck-create"),
     );
-    expect(create.className).toContain("rb-button--primary");
+    expect(create.getAttribute("data-ct-tone")).toBe("primary");
     expect(
       screen.getAllByTestId(reportBuilderTestId("deck-create")),
     ).toHaveLength(1);

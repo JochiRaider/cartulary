@@ -207,7 +207,7 @@ describe("ActiveSurfaceSavedViewSelector", () => {
     expect(h.onSelect).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
     open("cartulary.view.hosts.v1");
-    expect(button("Open confirmed saved view")).toBeTruthy();
+    expect(button("Open saved view")).toBeTruthy();
     h.controller.dispose();
   });
   it("keeps write confirmation local when resource refresh fails", async () => {
@@ -434,7 +434,7 @@ describe("ActiveSurfaceSavedViewSelector", () => {
         screen.getByRole("option", { name: /Timeline view/ }),
       ).toBeTruthy(),
     );
-    const base = screen.getByRole("option", { name: "Unsaved view" });
+    const base = screen.getByRole("option", { name: "Base surface" });
     fireEvent.keyDown(base, { key: "End" });
     expect(document.activeElement).toBe(
       screen.getByRole("option", { name: /Replacement view/ }),
@@ -458,7 +458,7 @@ describe("ActiveSurfaceSavedViewSelector", () => {
         screen.getByRole("option", { name: /Timeline view/ }),
       ).toBeTruthy(),
     );
-    fireEvent.keyDown(screen.getByRole("option", { name: "Unsaved view" }), {
+    fireEvent.keyDown(screen.getByRole("option", { name: "Base surface" }), {
       key: "End",
     });
     expect(document.activeElement).toBe(
@@ -467,7 +467,7 @@ describe("ActiveSurfaceSavedViewSelector", () => {
     trigger.focus();
     await act(async () => h.controller.discovery.refresh());
     expect(document.activeElement).toBe(trigger);
-    expect(screen.getByRole("option", { name: "Unsaved view" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Base surface" })).toBeTruthy();
     expect(h.port.listPage).toHaveBeenCalledTimes(5);
     h.controller.dispose();
   });
@@ -483,7 +483,7 @@ describe("ActiveSurfaceSavedViewSelector", () => {
     });
     fireEvent.click(button("Saved view"));
     fireEvent.click(
-      await screen.findByRole("option", { name: "Unsaved view" }),
+      await screen.findByRole("option", { name: "Base surface" }),
     );
     expect(h.navigation.open).toHaveBeenLastCalledWith({
       sheetRef: { kind: "view_schema", id: surface },
@@ -526,7 +526,7 @@ describe("ActiveSurfaceSavedViewSelector", () => {
     await waitFor(() =>
       expect(button("Next")).not.toHaveProperty("disabled", true),
     );
-    const base = screen.getByRole("option", { name: "Unsaved view" });
+    const base = screen.getByRole("option", { name: "Base surface" });
     expect(document.activeElement).toBe(base);
     await user.tab();
     expect(document.activeElement).toBe(button("First"));

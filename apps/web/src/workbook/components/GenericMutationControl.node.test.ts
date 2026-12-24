@@ -85,10 +85,21 @@ describe("GenericMutationControl descriptor", () => {
         },
         kind: "text",
       },
+      {
+        // Source-preserving text keeps its line breaks, which a single-line
+        // input cannot hold.
+        collectionMode: "add" as const,
+        field: {
+          ...baseField,
+          fieldKey: "timeline.analyst_text",
+          stringContractId: "timeline_visible_text_v1",
+        },
+        kind: "multiline_text",
+      },
     ] as const;
 
     for (const testCase of cases) {
-      for (const surface of ["form", "grid"] as const) {
+      for (const surface of ["form", "grid", "property"] as const) {
         expect(
           resolveGenericMutationControl({
             collectionItems:
@@ -168,5 +179,33 @@ describe("GenericMutationControl descriptor", () => {
         surface: "form",
       }),
     ).toMatchObject({ kind: "text", placeholder: "RFC3339 timestamp" });
+    // An inspector property row holds the cell's one-line control.
+    for (const [surface, rows, inputType] of [
+      ["form", 3, "number"],
+      ["grid", 1, "text"],
+      ["property", 1, "text"],
+    ] as const) {
+      expect(
+        resolveGenericMutationControl({
+          collectionItems: [],
+          collectionMode: "add",
+          field: {
+            ...baseField,
+            stringContractId: "timeline_visible_text_v1",
+          },
+          surface,
+        }),
+        surface,
+      ).toMatchObject({ kind: "multiline_text", rows });
+      expect(
+        resolveGenericMutationControl({
+          collectionItems: [],
+          collectionMode: "add",
+          field: { ...baseField, readKind: "number" },
+          surface,
+        }),
+        surface,
+      ).toMatchObject({ kind: "number", inputType });
+    }
   });
 });

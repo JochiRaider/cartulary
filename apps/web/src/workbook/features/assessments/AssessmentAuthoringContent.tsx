@@ -1,12 +1,12 @@
 import { assessmentCreateControlTestId } from "@cartulary/ui-contracts";
 import type { ViewContract } from "@cartulary/view-contracts";
+import { Button } from "../../../shared/controls/controls";
 import {
   workbookFormInputStyle as inputStyle,
   workbookFormFieldStackStyle as labelStyle,
   workbookFormActionsStyle,
 } from "../../components/workbookFormStyles";
 import { relatedCreationFlow } from "../../inspector/inspectorCapabilityResolver";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { isAssessmentConfidenceBand } from "../../models/assessmentWorkbookModel";
 import { enumValuesFor } from "../../models/genericWorkbookModel";

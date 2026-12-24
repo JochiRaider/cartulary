@@ -36,6 +36,7 @@ import {
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
 import { retainAutosaveFeedbackCase } from "./support/workbook/autosaveFeedback";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import { showTimelineCollectionColumns } from "./support/workbook/collections";
 import { createViewRow, waitForViewRow } from "./support/workbook/query";
 import { openRecoveryItem } from "./support/workbook/recovery";
@@ -232,14 +233,12 @@ test("Timeline autosave feedback production characterization", async ({
             // Each navigation starts a query window. Observe accepted pages rather
             // than guessing when its effects or the inspector have settled.
             const firstPage = loaded === 1 ? 1 : 100;
-            await expect(browsing).toContainText(`${firstPage} records loaded`);
+            await expectBrowsingStatus(browsing, { rows: firstPage });
             for (let count = 100; count < loaded; count += 100) {
               await browsing
                 .getByRole("button", { name: "Load more", exact: true })
                 .click();
-              await expect(browsing).toContainText(
-                `${count + 100} records loaded`,
-              );
+              await expectBrowsingStatus(browsing, { rows: count + 100 });
             }
             // Switching surfaces closed the Inspector a previous pass opened.
             const close = page.getByTestId(
@@ -350,7 +349,16 @@ test("Timeline autosave feedback production characterization", async ({
             await expect(page.getByTestId(saveStateTestId())).toHaveText(
               "Syncing",
             );
-            await expect(input).toHaveValue(rawDraft);
+            // Focus left the collection input when the queue took its token.
+            await expect
+              .poll(() =>
+                input.evaluateAll((elements) =>
+                  elements.some(
+                    (element) => element === document.activeElement,
+                  ),
+                ),
+              )
+              .toBe(false);
           });
           await phase("collection-response", async () => {
             releaseCollection();

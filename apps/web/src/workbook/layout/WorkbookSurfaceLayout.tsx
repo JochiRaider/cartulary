@@ -9,9 +9,14 @@ import type {
 } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useWorkbookSecondaryPanel } from "../../shared/WorkbookRecoveryBoundary";
-import { WorkbookShellSlotRegion } from "../components/WorkbookShellSlots";
-import { statusStripStyle } from "../utils/workbookStyles";
-import { useWorkbookAuxiliaryDock } from "./WorkbookAuxiliaryDock";
+import {
+  WorkbookShellSlotRegion,
+  WorkbookStatusStripRegion,
+} from "../components/WorkbookShellSlots";
+import {
+  useWorkbookAuxiliaryDock,
+  WorkbookWorkAreaAttentionHost,
+} from "./WorkbookAuxiliaryDock";
 import { WorkbookQuerySummaryHost } from "./WorkbookQuerySummarySlot";
 import {
   WorkbookInspectorNavigationContext,
@@ -36,6 +41,7 @@ export function WorkbookSurfaceLayout({
   presentationBinding,
   queryObservation,
   workAreaFeedback,
+  workAreaNotices,
   statusStrip,
   testId,
   viewBar,
@@ -73,7 +79,14 @@ export function WorkbookSurfaceLayout({
     ) => void;
     readonly unbind: (token: symbol) => void;
   };
+  /** Contextual actions for the analyst's selection, above the grid. */
   readonly workAreaFeedback?: ReactNode;
+  /**
+   * Notices that arrive while the analyst works. They sit at the block end
+   * of the work area, with the shell's recovery notice, so their arrival
+   * moves no row.
+   */
+  readonly workAreaNotices?: ReactNode;
   readonly statusStrip: ReactNode;
   readonly testId?: string | undefined;
   readonly viewBar: ReactNode;
@@ -299,10 +312,7 @@ export function WorkbookSurfaceLayout({
           boxShadow: "none",
         }
       : chromeMode === "narrow_desktop"
-        ? {
-            ...workbookSurfaceNarrowInspectorSlotStyle,
-            inlineSize: layoutMetrics.inspectorOverlayWidthCssPx,
-          }
+        ? workbookSurfaceNarrowInspectorSlotStyle
         : workbookSurfaceCompactInspectorSlotStyle),
   } satisfies CSSProperties;
 
@@ -358,7 +368,7 @@ export function WorkbookSurfaceLayout({
         <div
           style={{
             ...workbookSurfaceWorkAreaStyle,
-            gridTemplateRows: "auto minmax(0, 1fr)",
+            gridTemplateRows: "auto minmax(0, 1fr) auto",
             containerType: "size",
           }}
         >
@@ -463,17 +473,19 @@ export function WorkbookSurfaceLayout({
               </WorkbookShellSlotRegion>
             )}
           </section>
+          <div style={workbookSurfaceNoticeBandStyle}>
+            {workAreaNotices}
+            <WorkbookWorkAreaAttentionHost />
+          </div>
         </div>
-        <WorkbookShellSlotRegion
-          slot="status-strip"
-          style={{
-            ...workbookSurfaceStatusStripStyle,
-            ...(workAreaOnly ? { display: "none" } : {}),
-          }}
-          viewSchemaId={viewSchemaId}
-        >
-          {statusStrip}
-        </WorkbookShellSlotRegion>
+        {workAreaOnly ? null : (
+          <WorkbookStatusStripRegion
+            style={workbookSurfaceStatusStripPlacement}
+            viewSchemaId={viewSchemaId}
+          >
+            {statusStrip}
+          </WorkbookStatusStripRegion>
+        )}
       </section>
     </WorkbookInspectorNavigationContext>
   );
@@ -492,7 +504,13 @@ export const workbookSurfaceGridShellStyle = {
   background: "var(--ct-colors-surface-1)",
 } satisfies CSSProperties;
 
-/** Bounds contextual actions and notices without taking over grid scrolling. */
+/** The work area's block end: the surface's notices, then the shell's. */
+const workbookSurfaceNoticeBandStyle = {
+  gridRow: 3,
+  minWidth: 0,
+} satisfies CSSProperties;
+
+/** Bounds contextual actions without taking over grid scrolling. */
 export const workbookSurfaceFeedbackStyle = {
   display: "flex",
   flexDirection: "column",
@@ -602,11 +620,13 @@ const workbookSurfaceInspectorSlotStyle = {
   boxSizing: "border-box" as const,
 } satisfies CSSProperties;
 
+// The narrow band's overlay takes the dock's one width rule (Design §7.4).
 const workbookSurfaceNarrowInspectorSlotStyle = {
   position: "absolute" as const,
   gridArea: "1 / 1",
   insetBlock: 0,
   insetInlineEnd: 0,
+  inlineSize: "var(--ct-layout-inspectorMaxWidth)",
   minInlineSize: 0,
   maxInlineSize: "100%",
   boxShadow: "var(--ct-elevation-drawer)",
@@ -637,11 +657,7 @@ const workbookSurfaceInspectorSeparatorStyle = {
   touchAction: "none",
 } satisfies CSSProperties;
 
-const workbookSurfaceStatusStripStyle = {
-  ...statusStripStyle,
-  gridRow: 4,
-  minBlockSize: "var(--ct-layout-statusStripHeight)",
-} satisfies CSSProperties;
+const workbookSurfaceStatusStripPlacement = { gridRow: 4 } as const;
 
 /** Retains a notice slot above the grid without taking over its scrollport. */
 export const workbookGridWithNoticeStyle = {

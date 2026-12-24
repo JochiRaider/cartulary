@@ -2,6 +2,7 @@
 // is announced as unavailable, so focus is not lost.
 
 import type { StableTestId } from "@cartulary/ui-contracts";
+import { Button } from "../../shared/controls/controls";
 
 export function ToolButton({
   testId,
@@ -15,14 +16,13 @@ export function ToolButton({
   readonly onPress: () => void;
 }) {
   return (
-    <button
+    <Button
+      tone="quiet"
       aria-disabled={enabled ? undefined : true}
-      className="rb-button rb-button--quiet"
       data-testid={testId}
       onClick={enabled ? onPress : undefined}
-      type="button"
     >
       {label}
-    </button>
+    </Button>
   );
 }

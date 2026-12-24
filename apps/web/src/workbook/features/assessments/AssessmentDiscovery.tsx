@@ -12,10 +12,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { WorkbookCandidateBrowsing } from "../../components/WorkbookCandidateBrowsing";
 import { WorkbookCandidateQueryControl } from "../../components/WorkbookCandidateQueryControl";
 import { WorkbookCandidateSelection } from "../../components/WorkbookCandidateSelection";
-import { secondaryButtonStyle } from "../../components/workbookGridControlStyles";
 import {
   candidatePagePending,
   useWorkbookCandidateDiscovery,
@@ -132,10 +132,9 @@ export function AssessmentSupportPicker({
           ))}
         </ul>
       )}
-      <button
+      <Button
+        tone="quiet"
         ref={trigger}
-        style={secondaryButtonStyle}
-        type="button"
         disabled={disabled}
         onClick={() =>
           setStaged({
@@ -153,7 +152,7 @@ export function AssessmentSupportPicker({
         }}
       >
         Choose support
-      </button>
+      </Button>
       {staged && !disabled && (
         <fieldset
           style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
@@ -183,9 +182,8 @@ export function AssessmentSupportPicker({
           {staged.ids.length > 64 && (
             <p role="alert">Choose at most 64 supporting records.</p>
           )}
-          <button
-            style={secondaryButtonStyle}
-            type="button"
+          <Button
+            tone="quiet"
             disabled={
               disabled ||
               concealed ||
@@ -202,10 +200,10 @@ export function AssessmentSupportPicker({
             }}
           >
             Apply support selection
-          </button>
-          <button style={secondaryButtonStyle} type="button" onClick={close}>
+          </Button>
+          <Button tone="quiet" onClick={close}>
             Cancel support selection
-          </button>
+          </Button>
         </fieldset>
       )}
     </section>

@@ -1,5 +1,4 @@
 import type { CSSProperties } from "react";
-import { workbookQuietCommandStyle } from "./workbookFormStyles";
 
 export const menuFrameStyle = {
   position: "relative" as const,
@@ -10,10 +9,6 @@ export const fixedMenuFrameStyle = {
   ...menuFrameStyle,
   flex: "0 0 auto",
   minInlineSize: "max-content",
-};
-
-export const controlButtonStyle = {
-  ...workbookQuietCommandStyle,
 };
 
 export const immutableControlLabelStyle = {
@@ -63,31 +58,6 @@ export const menuStyle = {
   padding: "0.45rem",
 };
 
-export const menuItemStyle = {
-  border: 0,
-  borderRadius: "var(--ct-rounded-xs)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  cursor: "pointer",
-  font: "inherit",
-  padding: "0.45rem 0.5rem",
-  textAlign: "left" as const,
-  overflowWrap: "anywhere" as const,
-};
-
-export const menuItemSelectedStyle = {
-  background: "var(--ct-colors-surface-3)",
-  color: "var(--ct-colors-ink)",
-  fontWeight: 700,
-};
-
-export const filterValidationStyle = {
-  margin: 0,
-  color: "var(--ct-colors-semantic-conflict)",
-  fontSize: "0.8rem",
-  fontWeight: 700,
-};
-
 export const queryListStyle = {
   display: "grid",
   gap: "0.25rem",
@@ -95,30 +65,7 @@ export const queryListStyle = {
   paddingBlockStart: "0.45rem",
 } satisfies CSSProperties;
 
-export const queryListButtonStyle = {
-  ...menuItemStyle,
-  maxInlineSize: "100%",
-  whiteSpace: "normal" as const,
-  overflowWrap: "anywhere" as const,
-} satisfies CSSProperties;
-
-export const secondaryButtonStyle = {
-  ...controlButtonStyle,
-  background: "transparent",
-};
-
-export const primaryButtonStyle = {
-  ...controlButtonStyle,
-  borderColor: "var(--ct-colors-accent-active)",
-  background: "var(--ct-colors-accent)",
-  color: "var(--ct-colors-on-accent)",
-  fontWeight: 700,
-};
-
+// Layout only: a clear command does not shrink beside its field.
 export const clearButtonStyle = {
-  ...controlButtonStyle,
   flex: "0 0 auto",
-  borderColor: "transparent",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
 };

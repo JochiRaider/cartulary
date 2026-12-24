@@ -147,16 +147,6 @@ export const shownTitle = (title: string) =>
 export const copyTitle = (title: string) =>
   [...`Copy of ${shownTitle(title)}`].slice(0, titleLimit).join("");
 
-export function lastChange(updatedAt: string): string {
-  const time = new Date(updatedAt);
-  return Number.isNaN(time.getTime())
-    ? updatedAt
-    : time.toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      });
-}
-
 /** A deck resource as a list item: the same members without the document. */
 export function listItem(deck: DeckResource): DeckListItem {
   return {

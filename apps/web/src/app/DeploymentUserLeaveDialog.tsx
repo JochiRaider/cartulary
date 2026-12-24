@@ -1,7 +1,7 @@
 import { type RefObject, useSyncExternalStore } from "react";
+import { Button } from "../shared/controls/controls";
 import { AccountDialog } from "./AccountDialog";
 import type { DeploymentUsersController } from "./deploymentUsersModel";
-import { primaryButtonStyle, secondaryButtonStyle } from "./landingAdminStyles";
 
 const keys = ["stay", "discard", "save"] as const;
 export function DeploymentUserLeaveDialog({
@@ -49,13 +49,10 @@ export function DeploymentUserLeaveDialog({
             }}
           >
             {keys.map((key) => (
-              <button
+              <Button
+                tone={key === "save" ? "primary" : "secondary"}
                 key={key}
-                type="button"
                 disabled={key === "save" && !controller.canSave()}
-                style={
-                  key === "save" ? primaryButtonStyle : secondaryButtonStyle
-                }
                 onClick={() => {
                   if (key === "stay") dismiss();
                   else void controller.resolveLeave(key);
@@ -66,7 +63,7 @@ export function DeploymentUserLeaveDialog({
                   : key === "discard"
                     ? "Discard and leave"
                     : "Save and leave"}
-              </button>
+              </Button>
             ))}
           </div>
           {state.operation.kind === "pending" ? (

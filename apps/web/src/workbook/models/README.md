@@ -94,6 +94,8 @@ App workflow state remains in [app](../../app/README.md), operation lifetime in
 | File | Responsibility |
 | --- | --- |
 | [workbookAuthoringValues.ts](workbookAuthoringValues.ts) | Neutral declared writable-string and timestamp normalization, separate from raw authoring. |
+| [workbookLineEndings.ts](workbookLineEndings.ts) | The relation between a stored value and the text of the text area that edits it: the text area holds line feeds only, and an edit changes only the span the analyst changed. |
+| [workbookLineEndings.node.test.ts](workbookLineEndings.node.test.ts) | Kept carriage returns outside an edit, and every edit of every short value reading back as the text the analyst sees. |
 
 [workbookSavedValues.ts](workbookSavedValues.ts) compares canonical saved field
 values for independent draft review and explicit patch preparation.

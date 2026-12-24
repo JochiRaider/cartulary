@@ -44,7 +44,6 @@ export type TimelineScalarBinding = {
   readonly kind: "scalar";
   readonly fieldKey: TimelineEditableFieldKey;
   readonly key: keyof RowValues;
-  readonly multiline?: boolean;
 };
 
 export type TimelineRelationshipBinding = {
@@ -121,13 +120,11 @@ export const timelineScalarBindings = [
     kind: "scalar",
     fieldKey: "timeline.raw_activity_text",
     key: "rawActivityText",
-    multiline: true,
   },
   {
     kind: "scalar",
     fieldKey: "timeline.activity_synopsis_text",
     key: "activitySynopsisText",
-    multiline: true,
   },
   {
     kind: "scalar",

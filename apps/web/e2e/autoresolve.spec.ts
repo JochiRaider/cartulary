@@ -86,13 +86,24 @@ test("auto-resolves only eligible exact-match Timeline tokens", async ({
     "host.aliases": aliasCollectionActionsPayload(["WS-023"]),
   });
 
-  await createTimelineFillers(page, incidentId, "entity-resolution filler", 32);
+  // Undated rows sort by record identifier, which differs in every run. The
+  // rows are dated so that the two rows under test are always the first two.
+  await createTimelineFillers(
+    page,
+    incidentId,
+    "entity-resolution filler",
+    32,
+    {
+      occurredAtStart: "2026-04-02T00:00:00Z",
+    },
+  );
   const suppressedRow = await createViewRow(
     page,
     incidentId,
     timelineViewSchemaId,
     {
       client_txn_id: uniqueTxn("e404-suppressed"),
+      "timeline.activity_utc_text": "2026-04-01T00:00:00.000Z",
       "timeline.activity_synopsis_text": "entity-resolution suppressed row",
     },
   );
@@ -102,6 +113,7 @@ test("auto-resolves only eligible exact-match Timeline tokens", async ({
     timelineViewSchemaId,
     {
       client_txn_id: uniqueTxn("e404-eligible"),
+      "timeline.activity_utc_text": "2026-04-01T00:01:00.000Z",
       "timeline.activity_synopsis_text": "entity-resolution eligible row",
     },
   );
@@ -258,4 +270,126 @@ test("auto-resolves only eligible exact-match Timeline tokens", async ({
     expect(item.confidence).toBeUndefined();
     expect(item.matched_alias_text).toBeUndefined();
   }
+});
+
+test("an auto-resolution disclosure moves no row and hides no focused cell", async ({
+  page,
+}) => {
+  const synopsis = "timeline.activity_synopsis_text";
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("ENTITY-DISCLOSURE-PLACE"),
+    "Auto-resolution disclosure placement",
+  );
+  await createViewRow(page, incidentId, hostsViewSchemaId, {
+    client_txn_id: uniqueTxn("e404-place-host"),
+    "host.display_name": "Gateway node",
+    "host.hostname": "gateway-node.example.test",
+    "host.aliases": aliasCollectionActionsPayload(["VPN Gateway"]),
+  });
+  // Dated rows have a fixed order: one row first, fillers, then the last row.
+  await createTimelineFillers(page, incidentId, "placement filler", 32, {
+    occurredAtStart: "2026-04-02T00:00:00Z",
+  });
+  const first = await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("e404-place-first"),
+    "timeline.activity_utc_text": "2026-04-01T00:00:00.000Z",
+    [synopsis]: "placement first row",
+  });
+  const lower = await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("e404-place-lower"),
+    "timeline.activity_utc_text": "2026-05-01T00:00:00.000Z",
+    [synopsis]: "placement lower row",
+  });
+  await page.goto(`/?incident_id=${incidentId}`);
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+
+  // A row's place on the page, and the part of the grid that shows rows:
+  // below the column headers and above a new row held at the lower edge.
+  const place = (recordId: string) =>
+    page.getByTestId(rowCellTestId(recordId, synopsis)).evaluate((element) => {
+      const cell = element.closest('[role="gridcell"]');
+      const grid = element.closest('[role="grid"], [role="treegrid"]');
+      if (!(cell instanceof HTMLElement) || !(grid instanceof HTMLElement))
+        throw new Error("Missing the grid cell");
+      const box = cell.getBoundingClientRect();
+      const port = grid.getBoundingClientRect();
+      let viewTop = port.top + grid.clientTop;
+      for (const header of grid.querySelectorAll('[role="columnheader"]'))
+        viewTop = Math.max(viewTop, header.getBoundingClientRect().bottom);
+      let viewBottom = port.top + grid.clientTop + grid.clientHeight;
+      for (const held of grid.querySelectorAll(
+        '[data-cartulary-grid-draft-row="true"] [role="gridcell"]',
+      )) {
+        const rect = held.getBoundingClientRect();
+        if (
+          getComputedStyle(held).position === "sticky" &&
+          rect.bottom >= viewBottom - 1
+        )
+          viewBottom = Math.min(viewBottom, rect.top);
+      }
+      const active = document.activeElement;
+      return {
+        top: box.top,
+        bottom: box.bottom,
+        viewTop,
+        viewBottom,
+        focusInRow:
+          active?.closest('[role="row"]') === cell.closest('[role="row"]'),
+      };
+    });
+  const autoResolve = async (recordId: string) => {
+    const input = page.getByTestId(
+      timelineCollectionInputTestId(recordId, hostRefsFieldKey),
+    );
+    await input.focus();
+    const response = waitForTimelinePatch(page, recordId);
+    await input.fill("vpn gateway");
+    await input.press("Enter");
+    const envelope = await readWorkbookMutation(await response, "patchRecord");
+    const item = requireItemByRawText(
+      collectionItems(envelope.data.row, hostRefsFieldKey),
+      "vpn gateway",
+    );
+    await expect(
+      page.getByTestId(autoResolutionNoticeTestId(String(item.item_ref))),
+    ).toBeVisible();
+  };
+  const region = page.getByRole("complementary", {
+    name: "Auto-resolution disclosures",
+  });
+
+  // The region arrives while the analyst works: no row changes its place.
+  await openTimelineInspector(page, first.record_id);
+  await expect(region).toHaveCount(0);
+  const firstBefore = await place(first.record_id);
+  await autoResolve(first.record_id);
+  const firstAfter = await place(first.record_id);
+  expect(Math.abs(firstAfter.top - firstBefore.top)).toBeLessThan(0.5);
+  // It takes its space from the grid's lower edge.
+  const regionBox = await region.boundingBox();
+  expect(regionBox?.y ?? 0).toBeGreaterThanOrEqual(firstAfter.viewBottom - 1);
+
+  // The last row rests on the grid's lower edge, where the held new row lies
+  // a hairline over it. It stays in view when the region grows and the grid
+  // loses that height.
+  await openTimelineInspector(page, lower.record_id);
+  await page
+    .getByTestId(rowCellTestId(lower.record_id, synopsis))
+    .evaluate((element) => {
+      const grid = element.closest('[role="grid"], [role="treegrid"]');
+      if (!(grid instanceof HTMLElement)) throw new Error("Missing the grid");
+      grid.scrollTop = grid.scrollHeight;
+    });
+  const lowerBefore = await place(lower.record_id);
+  expect(lowerBefore.bottom).toBeLessThanOrEqual(lowerBefore.viewBottom + 1);
+  expect(lowerBefore.bottom).toBeGreaterThan(lowerBefore.viewBottom - 1);
+  await autoResolve(lower.record_id);
+  await expect(region.getByRole("listitem")).toHaveCount(2);
+  const lowerAfter = await place(lower.record_id);
+  expect(lowerAfter.focusInRow).toBe(true);
+  expect(lowerAfter.viewBottom).toBeLessThan(lowerBefore.viewBottom - 1);
+  expect(lowerAfter.top).toBeGreaterThanOrEqual(lowerAfter.viewTop - 0.5);
+  // The hairline again, and a scroll position in whole pixels.
+  expect(lowerAfter.bottom).toBeLessThanOrEqual(lowerAfter.viewBottom + 2);
 });

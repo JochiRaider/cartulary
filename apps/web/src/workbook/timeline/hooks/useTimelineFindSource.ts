@@ -1,7 +1,6 @@
 import type {
   GridCellAnchor,
   GridCellNavigationOptions,
-  GridEditCommitOutcome,
 } from "@cartulary/grid-adapter";
 import { useCallback, useRef } from "react";
 import {
@@ -50,10 +49,6 @@ export function useTimelineFindSource(input: {
 }) {
   const latest = useRef(input);
   latest.current = input;
-  const sourceSettlement = useRef<{
-    key: string;
-    promise: Promise<GridEditCommitOutcome>;
-  } | null>(null);
   const captureFocus = useCallback(
     (target?: EventTarget | null): WorkbookFindFocusLoan | null => {
       if (
@@ -101,55 +96,23 @@ export function useTimelineFindSource(input: {
               const element = current.registry.inputElementForFocusKey(
                 editor.focusKey,
               );
-              const key = `${editor.focusKey}:${current.registry.revisionForFocusKey(editor.focusKey)}`;
-              if (sourceSettlement.current?.key !== key) {
-                const promise = new Promise<GridEditCommitOutcome>(
-                  (resolve) => {
-                    if (collection) {
-                      const value =
-                        current.registry.draftValue(editor) ??
-                        element?.value ??
-                        "";
-                      if (value === "") {
-                        resolve({ kind: "accepted" });
-                        return;
-                      }
-                      current.queueCollectionSave(
-                        editor.rowKey,
-                        collection.fieldKey,
-                        collection.draftKey,
-                        value,
-                        editor.surface,
-                        resolve,
-                      );
-                    }
-                  },
-                ).finally(() => {
-                  if (sourceSettlement.current?.promise === promise)
-                    sourceSettlement.current = null;
-                });
-                sourceSettlement.current = { key, promise };
-              }
-              const outcome = await new Promise<GridEditCommitOutcome | null>(
-                (resolve) => {
-                  const abort = () => resolve(null);
-                  if (options.signal?.aborted) return abort();
-                  options.signal?.addEventListener("abort", abort, {
-                    once: true,
-                  });
-                  void sourceSettlement.current?.promise.then((result) => {
-                    options.signal?.removeEventListener("abort", abort);
-                    resolve(result);
-                  });
-                },
-              );
-              if (
-                !outcome ||
-                options.signal?.aborted ||
-                options.isCurrent?.() === false
-              )
+              const value =
+                current.registry.draftValue(editor) ?? element?.value ?? "";
+              if (options.signal?.aborted || options.isCurrent?.() === false)
                 return "cancelled";
-              if (outcome.kind !== "accepted") {
+              // Find leaves on local admission; a refused edit keeps its
+              // input and its focus (Core 03 REQ-03-300).
+              if (
+                value !== "" &&
+                current.queueCollectionSave(
+                  editor.rowKey,
+                  collection.fieldKey,
+                  collection.draftKey,
+                  value,
+                  editor.surface,
+                  { callerDeparts: true },
+                ).kind !== "admitted"
+              ) {
                 current.registry
                   .inputElementForFocusKey(editor.focusKey)
                   ?.focus();

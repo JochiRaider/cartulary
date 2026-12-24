@@ -453,7 +453,8 @@ describe("support TimelineWorkbookRuntimeFixture", () => {
       timelineRowSupersedeButtonTestId("20000000-0000-4000-8000-000000000601"),
     );
     supersedeShortcut.focus();
-    fireEvent.scroll(window);
+    // A viewport scroll is dispatched at the document.
+    fireEvent.scroll(document);
     expect(
       screen.queryByTestId(
         workbookRowContextMenuTestId(
@@ -464,7 +465,7 @@ describe("support TimelineWorkbookRuntimeFixture", () => {
     ).toBeNull();
 
     supersedeShortcut.blur();
-    fireEvent.scroll(window);
+    fireEvent.scroll(document);
     await waitFor(() => {
       expect(
         screen.queryByTestId(

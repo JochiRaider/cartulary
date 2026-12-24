@@ -30,7 +30,10 @@ import type {
   TimelineRowMutationEditorPort,
   TimelineRowStoreCommands,
 } from "../models/timelineControllerPorts";
-import type { TimelinePendingSavesRefs } from "../models/timelinePendingSaves";
+import type {
+  TimelineFreshDraftDeparture,
+  TimelinePendingSavesRefs,
+} from "../models/timelinePendingSaves";
 import {
   rowFromApi,
   type TimelineApiRow,
@@ -40,6 +43,8 @@ import {
 
 type TimelineMutationApplyOptions = {
   readonly continueOnFreshDraft?: boolean;
+  /** The creation row's departure to the next one, if its row recorded one. */
+  readonly freshDraftDeparture?: TimelineFreshDraftDeparture;
   readonly promoteToCommittedRowInspect?: boolean;
   readonly viewportContinuityToken?: number;
 };
@@ -60,6 +65,7 @@ export function useTimelineRowMutationCoordinator({
   committedRows,
   sheetRef,
   completeAcceptedViewportContinuity,
+  viewportContinuityCurrent,
   createdRowPresentationScopeKey,
   editorDraftRegistry,
   editorPort,
@@ -78,6 +84,7 @@ export function useTimelineRowMutationCoordinator({
     token: number | undefined,
     continuity: TimelineAcceptedContinuity,
   ) => void;
+  readonly viewportContinuityCurrent: (token: number) => boolean;
   readonly createdRowPresentationScopeKey: string;
   readonly editorDraftRegistry: TimelineEditorDraftRegistry;
   readonly editorPort: TimelineRowMutationEditorPort;
@@ -209,9 +216,22 @@ export function useTimelineRowMutationCoordinator({
       if (projection === undefined) {
         throw new Error("Timeline accepted projection was not committed.");
       }
+      // A departure to the next creation row holds only while it is still
+      // the analyst's latest gesture: newer authoring keeps its editor, which
+      // then follows the promoted row.
+      const departure =
+        options.freshDraftDeparture !== undefined &&
+        viewportContinuityCurrent(
+          options.freshDraftDeparture.viewportContinuityToken,
+        )
+          ? options.freshDraftDeparture
+          : undefined;
+      const continueOnFreshDraft =
+        options.continueOnFreshDraft === true || departure !== undefined;
       const effects = planTimelineAcceptedMutationEffects({
         committed,
-        continueOnFreshDraft: options.continueOnFreshDraft === true,
+        continueOnFreshDraft,
+        freshDraftFocusField: departure?.field,
         projection,
         promoteToCommittedRowInspect:
           options.promoteToCommittedRowInspect === true,
@@ -230,7 +250,7 @@ export function useTimelineRowMutationCoordinator({
       if (
         captureEditor !== null &&
         committed.recordId !== null &&
-        options.continueOnFreshDraft !== true
+        !continueOnFreshDraft
       ) {
         const recordId = committed.recordId;
         // Finish the identity handoff before a waiting Enter/Tab completion
@@ -251,7 +271,7 @@ export function useTimelineRowMutationCoordinator({
         }, true);
       }
       completeAcceptedViewportContinuity(
-        options.viewportContinuityToken,
+        departure?.viewportContinuityToken ?? options.viewportContinuityToken,
         effects.continuity,
       );
       recordWorkbookTiming("apply_row_mutation_end", { kind: "row_mutation" });
@@ -260,6 +280,7 @@ export function useTimelineRowMutationCoordinator({
     [
       acceptCommittedTimelineRow,
       completeAcceptedViewportContinuity,
+      viewportContinuityCurrent,
       createdRowPresentationScopeKey,
       editorPort,
       editorDraftRegistry,

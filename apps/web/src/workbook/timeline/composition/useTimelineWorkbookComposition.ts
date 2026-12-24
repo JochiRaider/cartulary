@@ -102,6 +102,8 @@ export function useTimelineWorkbookComposition({
       editorPort: grid.ports.mutationEditor,
       failViewportContinuity:
         grid.commands.viewportContinuity.failViewportContinuity,
+      viewportContinuityCurrent:
+        grid.commands.viewportContinuity.viewportContinuityCurrent,
       viewportContinuityRequest: grid.snapshot.viewportContinuityRequest,
     },
     incident: {
@@ -298,6 +300,9 @@ export function useTimelineWorkbookComposition({
       captureCreatedBatchPresentation:
         mutation.commands.save.captureCreatedBatchPresentation,
       commitScalarGridEdit: mutation.commands.mutation.commitScalarGridEdit,
+      discardRejectedCollectionEdit:
+        mutation.commands.mutation.discardRejectedCollectionEdit,
+      discardScalarGridEdit: mutation.commands.mutation.discardScalarGridEdit,
       mutationCommands: runtime.mutationCommands,
       queueCollectionSave: mutation.commands.mutation.queueCollectionSave,
       queueScalarSave: mutation.commands.mutation.queueScalarSave,
@@ -358,6 +363,11 @@ export function useTimelineWorkbookComposition({
     records: foundation.ports.retainedRecords,
     pending: foundation.refs.pendingSaves,
     openHistory: workflow.commands.history.openRowHistory,
+    focusHistory: (recordId) =>
+      workflow.commands.rowInteractions.requestRowPanelFocus(
+        recordId,
+        "history",
+      ),
     loadRows: mutation.commands.query.loadRows,
     acceptReceipt: (receipt, baseVersion) => {
       const data = receipt.data;
@@ -482,6 +492,8 @@ export function useTimelineWorkbookComposition({
             workflow.commands.history.cancelRowHistoryPendingAction,
         },
         publishFeedback: inspector.commands.publishFeedback,
+        rememberInvokerReturnFocus:
+          inspector.commands.rememberInvokerReturnFocus,
         setOpen: inspector.commands.setOpen,
       },
       ports: {
@@ -517,6 +529,7 @@ export function useTimelineWorkbookComposition({
         },
         conflict: {
           conflictQueue: mutation.snapshot.conflict.conflictQueue,
+          cellWriteState: mutation.snapshot.conflict.cellWriteState,
           getCellState: mutation.snapshot.conflict.getCellState,
         },
         presence: mutation.snapshot.presence,

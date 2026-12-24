@@ -40,6 +40,7 @@ import {
   visibleGridRowRecordIds,
   waitForVisibleGridRowRecordIds,
   workbookAsyncTimeoutMs,
+  workbookDisplayCell,
 } from "../testing/timelineWorkbookTestSupport";
 import {
   errorEnvelope,
@@ -1137,17 +1138,25 @@ describe("workbook history support coverage", () => {
     await changeInputValue(input, "Keyboard local draft");
     fireEvent.blur(input);
 
+    // The conflict arrives after the cell was left: it marks the cell, opens
+    // no editor and takes no focus.
     await waitFor(() => {
-      expect(document.activeElement).toBe(
-        screen.getByTestId(
-          timelineScalarEditorTestId({
-            fieldKey: "timeline.activity_synopsis_text",
-            recordId: "20000000-0000-4000-8000-000000000001",
-            surface: "grid",
-          }),
-        ),
-      );
+      expect(
+        workbookDisplayCell(
+          "20000000-0000-4000-8000-000000000001",
+          "timeline.activity_synopsis_text",
+        ).gridCell.dataset.gridPrimaryState,
+      ).toBe("conflicted");
     });
+    expect(
+      screen.queryByTestId(
+        timelineScalarEditorTestId({
+          fieldKey: "timeline.activity_synopsis_text",
+          recordId: "20000000-0000-4000-8000-000000000001",
+          surface: "grid",
+        }),
+      ),
+    ).toBeNull();
     fireEvent.click(
       screen.getByRole("button", {
         name: "Open conflict recovery",

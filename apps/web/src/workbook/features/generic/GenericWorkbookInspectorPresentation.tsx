@@ -16,6 +16,7 @@ import {
   type SetStateAction,
   useId,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import {
   workbookFormFieldStackStyle,
@@ -26,7 +27,6 @@ import {
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
 import type { GenericSurfaceMutationController } from "../../hooks/useGenericSurfaceMutationController";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import {
   savedInspectorRegion,
@@ -266,6 +266,7 @@ function GenericDetails(props: GenericDetailsProps) {
       activeField={props.editFieldKey}
       activeAction={props.edit.identity.action}
       attachmentId={props.edit.attachment}
+      unsaved={props.edit.draft !== null}
       controlRef={props.edit.controlRef}
       focusRequest={props.focusRequest}
       onEdit={props.setEditFieldKey}

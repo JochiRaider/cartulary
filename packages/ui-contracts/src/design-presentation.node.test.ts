@@ -57,6 +57,7 @@ describe("design presentation projection", () => {
       "local_validation",
       "same_field_conflict",
       "client_txn_conflict",
+      "terminal_replay_failure",
       "queue_overflow",
       "stale_refresh",
       "initial_load_failure",
@@ -67,7 +68,7 @@ describe("design presentation projection", () => {
       "evidence_preview_blocked",
       "unknown_future_error",
     ]);
-    expect(new Set(families).size).toBe(12);
+    expect(new Set(families).size).toBe(13);
     expect(cartularyErrorPresentation("unknown_future_error")).toMatchObject({
       actions: [],
       live: "assertive",

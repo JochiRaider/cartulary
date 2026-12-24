@@ -6,21 +6,20 @@ import {
   incidentControlsTriggerTestId,
   incidentLandingTestId,
 } from "@cartulary/ui-contracts";
-import { ChevronDown, UserRound } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { Button, MenuItem } from "../shared/controls/controls";
+import { Icon } from "../shared/controls/icons";
 import { useRegisteredOverlayNavigation } from "../shared/useRegisteredOverlayNavigation";
 import {
   accountMenuAnchorStyle,
-  accountMenuItemStyle,
   accountMenuSeparatorStyle,
   accountMenuStatusItemStyle,
   accountMenuStyle,
-  accountMenuTriggerStyle,
+  accountMenuTriggerLayoutStyle,
   accountMenuTriggerTextStyle,
   accountSubmenuItemDescriptionStyle,
   accountSubmenuItemLabelStyle,
-  accountSubmenuItemSelectedStyle,
-  accountSubmenuItemStyle,
+  accountSubmenuItemLayoutStyle,
   accountSubmenuStyle,
   visuallyHiddenStyle,
 } from "./landingAdminStyles";
@@ -200,16 +199,16 @@ export function AccountApplicationMenu({
         dismiss();
       }}
     >
-      <button
+      <Button
+        tone="secondary"
         ref={triggerRef}
         aria-controls={isOpen ? menuId : undefined}
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label="Account and application navigation"
         data-testid={triggerTestId}
-        style={accountMenuTriggerStyle}
+        style={accountMenuTriggerLayoutStyle}
         title={currentUserLabel}
-        type="button"
         onClick={() => (isOpen ? dismiss() : openRoot())}
         onKeyDown={(event) => {
           if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -226,15 +225,15 @@ export function AccountApplicationMenu({
             onRootKeyDown(event, "incidents");
         }}
       >
-        <UserRound aria-hidden="true" size={16} />
+        <Icon id="account" />
         <span
           data-generated-metadata="account-actor"
           style={accountMenuTriggerTextStyle}
         >
           {currentUserLabel}
         </span>
-        <ChevronDown aria-hidden="true" size={15} />
-      </button>
+        <Icon id="expand" size={15} />
+      </Button>
       {isOpen ? (
         <div
           ref={panelRef}
@@ -268,13 +267,12 @@ export function AccountApplicationMenu({
                 {key === "account-settings" ? (
                   <hr style={accountMenuSeparatorStyle} />
                 ) : null}
-                <button
+                <MenuItem
                   ref={(element) => {
                     rootNavigation.registerItem(key)(element);
                     if (key === "controls")
                       controlsTriggerRef.current = element;
                   }}
-                  type="button"
                   role="menuitem"
                   aria-current={selectedRoot === key ? "page" : undefined}
                   aria-controls={
@@ -292,15 +290,6 @@ export function AccountApplicationMenu({
                         ? incidentLandingTestId("return")
                         : undefined
                   }
-                  style={
-                    selectedRoot === key
-                      ? {
-                          ...accountMenuItemStyle,
-                          background: "var(--ct-colors-surface-3)",
-                          color: "var(--ct-colors-ink)",
-                        }
-                      : accountMenuItemStyle
-                  }
                   tabIndex={controlsOpen ? -1 : rootNavigation.tabIndexFor(key)}
                   onFocus={() => {
                     rootNavigation.onItemFocus(key);
@@ -313,7 +302,7 @@ export function AccountApplicationMenu({
                   onKeyDown={(event) => onRootKeyDown(event, key)}
                 >
                   {actionLabels[key]}
-                </button>
+                </MenuItem>
                 {key === "controls" && controlsOpen ? (
                   <div
                     id={controlsId}
@@ -323,7 +312,7 @@ export function AccountApplicationMenu({
                     style={accountSubmenuStyle}
                   >
                     {controlItems.map((item) => (
-                      <button
+                      <MenuItem
                         key={item.section}
                         ref={controlsNavigation.registerItem(item.section)}
                         data-testid={incidentControlsMenuItemTestId(
@@ -336,12 +325,7 @@ export function AccountApplicationMenu({
                             : undefined
                         }
                         aria-description="Opens incident Controls drawer"
-                        style={
-                          item.section === incidentControls?.activeSection
-                            ? accountSubmenuItemSelectedStyle
-                            : accountSubmenuItemStyle
-                        }
-                        type="button"
+                        style={accountSubmenuItemLayoutStyle}
                         tabIndex={controlsNavigation.tabIndexFor(item.section)}
                         onFocus={() =>
                           controlsNavigation.onItemFocus(item.section)
@@ -383,7 +367,7 @@ export function AccountApplicationMenu({
                         <span style={accountSubmenuItemDescriptionStyle}>
                           {item.description}
                         </span>
-                      </button>
+                      </MenuItem>
                     ))}
                   </div>
                 ) : null}

@@ -1,6 +1,24 @@
 .cartulary-grid {
+  /* The registry supplies every color the grid library themes with, so none
+     of the library's defaults reaches a rendered surface. Those defaults are
+     light-dark() pairs that the production stylesheet cannot resolve: left in
+     place they void the library's own boundaries and row surfaces. */
+  --rdg-background-color: var(--ct-colors-surface-1);
+  --rdg-border-color: var(--ct-colors-hairline);
+  --rdg-cell-frozen-box-shadow: none;
+  --rdg-checkbox-focus-color: var(--ct-colors-hairline-focus);
+  --rdg-color: var(--ct-colors-ink);
+  --rdg-header-background-color: var(--ct-colors-surface-2);
+  --rdg-header-draggable-background-color: var(--ct-colors-surface-2);
+  --rdg-row-hover-background-color: var(--ct-colors-surface-2);
+  --rdg-row-selected-background-color: var(--ct-colors-surface-3);
+  --rdg-row-selected-hover-background-color: var(--ct-colors-surface-3);
   --rdg-selection-color: var(--ct-colors-accent);
+  /* The new row draws its own upper boundary. */
+  --rdg-summary-border-color: var(--ct-colors-hairline-strong);
+  --rdg-summary-border-width: 0px;
 
+  accent-color: inherit;
   background: var(--ct-colors-surface-1);
   border: 0;
   color: var(--ct-colors-ink);
@@ -90,8 +108,12 @@
 .cartulary-grid-operational-state-plane[data-grid-data-state="filtered_empty"] {
   align-items: flex-start;
   background: var(--ct-colors-surface-1);
-  inset-block-end: var(--cartulary-grid-state-draft-inset, 0px);
-  inset-block-start: var(--cartulary-grid-state-row-height, 32px);
+  inset-block-end: 0;
+  /* Below the header and, where the grid has one, the new row under it. */
+  inset-block-start: calc(
+    var(--cartulary-grid-state-row-height, 32px) +
+    var(--cartulary-grid-state-draft-inset, 0px)
+  );
   justify-content: center;
   padding-block-start: var(--ct-spacing-lg);
 }
@@ -140,7 +162,12 @@
   text-align: left;
 }
 
+/* The one content box of a cell. The density's padding is the inline inset
+   and the least block inset; a single line sits at the centre of the row in
+   the read state and in an editor, and ends in an ellipsis when it is wider
+   than its column. */
 .cartulary-grid-cell-content {
+  align-content: center;
   block-size: 100%;
   box-sizing: border-box;
   display: block;
@@ -149,12 +176,17 @@
   line-height: var(--cartulary-grid-line-height);
   min-block-size: 0;
   min-inline-size: 0;
+  overflow: hidden;
   padding: var(--cartulary-grid-cell-padding);
   position: relative;
+  text-overflow: ellipsis;
 }
 
+/* An editor fills the box and applies the same padding itself. Its
+   correction controls open outside the cell. */
 .cartulary-grid-cell-content[data-grid-editing="true"] {
   background: var(--ct-colors-surface-1);
+  overflow: visible;
   padding: 0;
 }
 
@@ -168,6 +200,70 @@
   min-block-size: 0;
   min-inline-size: 0;
   padding: 0;
+}
+
+/* One box for every text control that edits a whole cell: an input, a
+   one-row textarea or a single-value select. The control starts at the
+   cell's upper edge and takes its height from its own line and the inset
+   that centres one line in the row, the position the read state gives the
+   same text. It is never taller than its content: a browser centres the text
+   of a taller single-line control itself and rounds that to a whole pixel,
+   which moves the text when the cell opens. */
+.cartulary-grid .cartulary-grid-cell-editor-control {
+  appearance: none;
+  background: transparent;
+  block-size: auto;
+  border: 0;
+  border-radius: 0;
+  box-sizing: border-box;
+  color: var(--ct-colors-ink);
+  font: inherit;
+  inline-size: 100%;
+  inset-block-start: 0;
+  inset-inline: 0;
+  letter-spacing: inherit;
+  margin: 0;
+  min-block-size: 0;
+  padding-block: max(
+    var(--cartulary-grid-cell-padding-block),
+    calc(
+      (
+        var(--cartulary-grid-row-height) -
+        var(--cartulary-grid-row-boundary) -
+        1lh
+      ) /
+      2
+    )
+  );
+  padding-inline: var(--cartulary-grid-cell-padding-inline);
+  position: absolute;
+}
+
+.cartulary-grid textarea.cartulary-grid-cell-editor-control {
+  overflow: auto;
+  resize: none;
+}
+
+/* A select gives up the browser's own arrow, which brings a text inset and a
+   line height the cell cannot set. Its owner draws the icon family's
+   indicator in the space kept here. */
+.cartulary-grid select.cartulary-grid-cell-editor-control {
+  padding-inline-end: calc(
+    2 *
+    var(--cartulary-grid-cell-padding-inline) +
+    var(--ct-component-icon-inline-size)
+  );
+}
+
+.cartulary-grid .cartulary-grid-cell-editor-indicator {
+  block-size: var(--ct-component-icon-inline-size);
+  color: var(--ct-colors-ink-muted);
+  inline-size: var(--ct-component-icon-inline-size);
+  inset-block: 0;
+  inset-inline-end: var(--cartulary-grid-cell-padding-inline);
+  margin-block: auto;
+  pointer-events: none;
+  position: absolute;
 }
 
 /* Source-owned correction controls stay within the editor's column and above
@@ -219,14 +315,44 @@
   min-inline-size: 0;
 }
 
-.cartulary-grid [role="columnheader"]:focus {
+/* A focus indicator is drawn inside its cell and never over a neighbor. A
+   cell in edit shows one indicator, its editor's. */
+.cartulary-grid :is([role="columnheader"], [role="gridcell"]):focus,
+.cartulary-grid
+  .cartulary-grid-cell-content
+  :is(input:not([type="checkbox"]), select, textarea):focus,
+.cartulary-grid
+  .cartulary-grid-cell-content[data-grid-editing="true"]
+  input:focus {
   outline: var(--ct-component-focus-ring-border);
   outline-offset: calc(-1 * var(--ct-component-focus-ring-offset));
+}
+
+.cartulary-grid .rdg-cell:has([data-grid-editing="true"]) {
+  outline: none;
 }
 
 .cartulary-grid [data-cartulary-grid-draft-row="true"] [role="gridcell"]:focus {
   outline: var(--ct-component-focus-ring-border);
   outline-offset: calc(-1 * var(--ct-component-focus-ring-offset));
+}
+
+/* A prompt is never a value: it takes the subtle ink. An empty cell of the
+   new row prompts with its field label, and an unset select with its empty
+   option. */
+.cartulary-grid :is(input, textarea)::placeholder {
+  color: var(--ct-colors-ink-subtle);
+  opacity: 1;
+}
+
+.cartulary-grid
+  [data-cartulary-grid-draft-row="true"]
+  select:has(option[value=""]:checked) {
+  color: var(--ct-colors-ink-subtle);
+}
+
+.cartulary-grid [data-cartulary-grid-draft-row="true"] select option {
+  color: var(--ct-colors-ink);
 }
 
 .cartulary-grid-header-row,
@@ -247,13 +373,32 @@
   z-index: 1;
 }
 
+/* Columns and the header's lower edge take the strong boundary; rows take
+   the hairline. */
 .cartulary-grid-header-cell,
 .cartulary-grid-selection-cell,
 .cartulary-grid-gutter-cell,
 .cartulary-grid-actions-cell,
 .cartulary-grid-data-cell,
 .cartulary-grid-draft-cell {
-  border-color: var(--ct-colors-hairline);
+  border-block-end: var(--ct-border-hairline);
+  border-inline-end: var(--ct-border-strong);
+}
+
+.cartulary-grid-header-cell {
+  border-block-end: var(--ct-border-strong);
+  border-inline-end: 0;
+}
+
+/* A header cell draws its column boundary inside its own box, under the
+   resize handle, so pressing the line itself resizes the column. */
+.cartulary-grid-header-cell::after {
+  border-inline-end: var(--ct-border-strong);
+  content: "";
+  inset-block: 0;
+  inset-inline-end: 0;
+  pointer-events: none;
+  position: absolute;
 }
 
 .cartulary-grid .cartulary-grid-header-cell {
@@ -301,28 +446,6 @@
     inset -3px 0 0 var(--ct-colors-accent);
 }
 
-.cartulary-grid-row-is-pending {
-  --cartulary-grid-row-image: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 6px,
-    color-mix(in srgb, var(--ct-colors-semantic-caution) 12%, transparent) 6px,
-    color-mix(in srgb, var(--ct-colors-semantic-caution) 12%, transparent) 12px
-  );
-  background-image: var(--cartulary-grid-row-image);
-}
-
-.cartulary-grid-row-is-stale {
-  --cartulary-grid-row-image: repeating-linear-gradient(
-    45deg,
-    transparent,
-    transparent 8px,
-    color-mix(in srgb, var(--ct-colors-semantic-caution) 10%, transparent) 8px,
-    color-mix(in srgb, var(--ct-colors-semantic-caution) 10%, transparent) 10px
-  );
-  background-image: var(--cartulary-grid-row-image);
-}
-
 .cartulary-grid-cell-state-conflicted {
   box-shadow: inset 3px 0 0 var(--ct-colors-semantic-conflict);
 }
@@ -364,16 +487,6 @@
 .cartulary-grid[data-grid-pointer-selecting="true"]
   :is(input, textarea, [contenteditable]) {
   user-select: text;
-}
-
-.cartulary-grid-cell-state-read-only {
-  --cartulary-grid-cell-image: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 10px,
-    color-mix(in srgb, var(--ct-colors-ink-muted) 6%, transparent) 10px,
-    color-mix(in srgb, var(--ct-colors-ink-muted) 6%, transparent) 11px
-  );
 }
 
 .cartulary-grid-cell-is-stale {
@@ -431,18 +544,32 @@
   font-weight: 700;
 }
 
-.cartulary-grid-draft-row,
-.cartulary-grid [data-cartulary-grid-draft-row="true"] {
-  --cartulary-grid-row-image: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 10px,
-    color-mix(in srgb, var(--ct-colors-accent) 5%, transparent) 10px,
-    color-mix(in srgb, var(--ct-colors-accent) 5%, transparent) 11px
-  );
-  background-image: var(--cartulary-grid-row-image);
-  border-block-start: 1px dashed var(--ct-colors-hairline-strong);
+/* The new row is the next row while committed rows leave room in the grid,
+   and keeps to the scrollport's lower edge once they fill it. The library
+   gives a bottom row an upper offset in the first case and a lower one in the
+   second; only the lower one applies here, so the row rests after the last
+   committed row until that offset holds it. Its upper boundary lies over the
+   lower boundary of whatever precedes it, the last row, a row scrolled under
+   it or the header, so the two never double and the cell keeps the content
+   box of every other row. */
+.cartulary-grid [data-cartulary-grid-draft-row="true"] > [role="gridcell"] {
+  border-block-start: var(--ct-border-strong);
   color: var(--ct-colors-ink);
+  inset-block-start: auto;
+  margin-block-start: -1px;
+}
+
+/* 1 while the library holds the new row at the lower edge and 0 while the row
+   rests after the last committed row. The library sets the row's upper offset
+   in the second case only, so the offset's presence is the state: the
+   fallback length reads as -1 and any offset as 0 or more. */
+.cartulary-grid [data-cartulary-grid-draft-row="true"] {
+  --cartulary-grid-new-row-held: clamp(
+    0,
+    -1 *
+    tan(atan2(var(--rdg-summary-row-top, -1px), 1px)),
+    1
+  );
 }
 
 @media (forced-colors: active) {
@@ -453,10 +580,7 @@
   .cartulary-grid-cell-state-pending,
   .cartulary-grid-cell-is-active,
   .cartulary-grid-cell-is-range-selected,
-  .cartulary-grid-cell-state-read-only,
-  .cartulary-grid-cell-is-stale,
-  .cartulary-grid-draft-row,
-  .cartulary-grid [data-cartulary-grid-draft-row="true"] {
+  .cartulary-grid-cell-is-stale {
     forced-color-adjust: auto;
   }
 }
@@ -483,24 +607,39 @@
   pointer-events: none;
 }
 
-/* Frozen cells need their own painted surface: RDG's inherited body/summary
-   backgrounds are transparent in the production row renderer. Compose row and
-   cell state images over that surface so the existing cues stay visible. */
+/* A row paints its cells: every cell inherits the row surface, so the hover
+   and selected surfaces reach frozen cells too. The one grid pattern, a
+   completed range selection, composes over that surface. A pending or stale
+   row carries a marker in its gutter and no pattern. */
 .cartulary-grid .rdg-cell {
   background-image: var(--cartulary-grid-cell-image, none);
 }
 
-.cartulary-grid
-  .rdg-cell:is(
-    .cartulary-grid-selection-cell,
-    .cartulary-grid-gutter-cell,
-    .cartulary-grid-frozen-data
-  ):not([role="columnheader"]),
 .cartulary-grid [data-cartulary-grid-draft-row="true"] > [role="gridcell"] {
   background-color: var(--ct-colors-surface-1);
-  background-image:
-    var(--cartulary-grid-cell-image, none),
-    var(--cartulary-grid-row-image, none);
+}
+
+/* The new row's gutter holds the add-row icon, alone or on its owner's create
+   controls. They start at the cell's inline inset, sit at the centre of the
+   row and run to the cell's boundary; controls are never elided. */
+.cartulary-grid
+  [data-cartulary-grid-draft-row="true"]
+  > .cartulary-grid-gutter-cell {
+  text-overflow: clip;
+}
+
+.cartulary-grid
+  [data-cartulary-grid-draft-row="true"]
+  .cartulary-grid-gutter-content {
+  align-items: center;
+  display: flex;
+  padding-block: 0;
+  padding-inline-end: 0;
+}
+
+/* A fill drag shows the adapter's range preview, not the library's color. */
+.cartulary-grid .rdg-cell-dragged-over {
+  background-color: inherit;
 }
 
 .cartulary-grid [role="row"][aria-level="1"][aria-expanded] > .rdg-cell-frozen {
@@ -516,7 +655,11 @@
 
 /* Grid-local paint order, from scrolling focus and editor through frozen cells
    to sticky header/creation intersections. Editor overflow stays available in
-   its owned work area; the obscured part of a scrolling cell cannot take hits. */
+   its owned work area; the obscured part of a scrolling cell cannot take hits.
+   A new row held at the lower edge covers what scrolls under it, like the
+   header. One that rests after the last row is the next row: it lies over
+   that row's lower boundary, and under that row's active cell and an open
+   editor's overflow. */
 .cartulary-grid .cartulary-grid-cell-is-active {
   z-index: 2;
 }
@@ -539,13 +682,16 @@
     .cartulary-grid-selection-cell,
     .cartulary-grid-gutter-cell,
     .cartulary-grid-frozen-data
-  ):has([data-grid-editing="true"]) {
+  ):is(.cartulary-grid-cell-is-active, :has([data-grid-editing="true"])) {
   z-index: 6;
 }
 
-.cartulary-grid [role="columnheader"],
-.cartulary-grid [data-cartulary-grid-draft-row="true"] > [role="gridcell"] {
+.cartulary-grid [role="columnheader"] {
   z-index: 7;
+}
+
+.cartulary-grid [data-cartulary-grid-draft-row="true"] > [role="gridcell"] {
+  z-index: calc(1 + 6 * var(--cartulary-grid-new-row-held));
 }
 
 .cartulary-grid
@@ -553,7 +699,10 @@
     .cartulary-grid-selection-header-cell,
     .cartulary-grid-gutter-header-cell,
     .cartulary-grid-frozen-data
-  ),
+  ) {
+  z-index: 8;
+}
+
 .cartulary-grid
   [data-cartulary-grid-draft-row="true"]
   > [role="gridcell"]:is(
@@ -561,5 +710,12 @@
     .cartulary-grid-gutter-cell,
     .cartulary-grid-frozen-data
   ) {
-  z-index: 8;
+  z-index: calc(5 + 3 * var(--cartulary-grid-new-row-held));
+}
+
+/* The grid shows one focus indicator. While the new row holds focus, the
+   committed active cell keeps its place and gives up its indicator. */
+.cartulary-grid:has([data-cartulary-grid-draft-row="true"] :focus)
+  .cartulary-grid-cell-is-active {
+  outline: none;
 }

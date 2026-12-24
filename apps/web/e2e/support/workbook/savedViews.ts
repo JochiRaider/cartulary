@@ -274,15 +274,13 @@ export async function selectSavedView(
       const observed = (await evaluate((element) => ({
         attempt: Number(element.getAttribute("data-navigation-attempt-id")),
         outcome: element.getAttribute("data-navigation-outcome"),
-        ready:
-          element.getAttribute("data-navigation-presentation-ready") === "true",
-      }))) as { attempt: number; outcome: string; ready: boolean };
+      }))) as { attempt: number; outcome: string };
       if (observed.attempt <= Number(previousAttempt)) return false;
       if (observed.attempt !== Number(previousAttempt) + 1)
         throw new Error("Saved-view navigation was superseded");
       if (["failed", "cancelled"].includes(observed.outcome))
         throw new Error(`Saved-view navigation ${observed.outcome}`);
-      return observed.outcome === "succeeded" && observed.ready;
+      return observed.outcome === "succeeded";
     })
     .toBe(true);
   await expect

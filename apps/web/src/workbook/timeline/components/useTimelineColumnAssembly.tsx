@@ -23,6 +23,7 @@ import type {
   RenderTimelineGridEditor,
   RenderTimelineScalarCell,
   TimelineScalarGridCommit,
+  TimelineScalarGridDiscard,
 } from "./TimelineWorkbookRendererTypes";
 import { bodyStyle } from "./TimelineWorkbookStyles";
 
@@ -32,6 +33,7 @@ const timelineVisibleFieldKeys = timelineVisibleBindings.map(
 
 export function useTimelineColumnAssembly({
   commitScalarGridEdit,
+  discardScalarGridEdit,
   editorDraftRegistry,
   gridShellWidth,
   readCurrentRow,
@@ -43,6 +45,7 @@ export function useTimelineColumnAssembly({
   timelineContract,
 }: {
   readonly commitScalarGridEdit: TimelineScalarGridCommit;
+  readonly discardScalarGridEdit: TimelineScalarGridDiscard;
   readonly editorDraftRegistry: TimelineEditorDraftRegistry;
   readonly gridShellWidth: number;
   readonly readCurrentRow?: ((row: WorkbookRow) => WorkbookRow) | undefined;
@@ -207,11 +210,7 @@ export function useTimelineColumnAssembly({
                       surface: "grid",
                     }) ?? readTimelineCellValue(row.rawRow, binding.fieldKey),
                   discardDraft: (row) =>
-                    editorDraftRegistry.deleteDraft({
-                      field: binding.key,
-                      rowKey: row.key,
-                      surface: "grid",
-                    }),
+                    discardScalarGridEdit(row.key, binding.key),
                   retainDraft: (row, value, _target, options) =>
                     editorDraftRegistry.setDraft(
                       { field: binding.key, rowKey: row.key, surface: "grid" },
@@ -224,7 +223,7 @@ export function useTimelineColumnAssembly({
                       context.row,
                       binding,
                       (commit, draftValue) => {
-                        if (commit) void context.commit(draftValue);
+                        if (commit) context.commit(draftValue);
                         else context.cancel();
                       },
                       context.focusTargetRef,
@@ -240,6 +239,7 @@ export function useTimelineColumnAssembly({
       }),
     [
       commitScalarGridEdit,
+      discardScalarGridEdit,
       editorDraftRegistry,
       readCurrentRow,
       renderTimelineCollectionInput,

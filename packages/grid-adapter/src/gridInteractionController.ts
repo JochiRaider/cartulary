@@ -50,8 +50,6 @@ type Gesture = {
   end: GridCellAnchor;
   moved: boolean;
   extending: boolean;
-  pending: boolean;
-  released: boolean;
 };
 
 /** Owns intentions only. Editor drafts and authoritative write outcomes stay source-owned. */
@@ -116,7 +114,6 @@ export function createGridInteractionController(driver: GridInteractionDriver) {
     );
   };
   const publish = (current: Gesture) => {
-    if (gesture !== current || current.pending || !current.released) return;
     if (!valid(current)) {
       cancel();
       return;
@@ -144,17 +141,17 @@ export function createGridInteractionController(driver: GridInteractionDriver) {
       return gesture !== null;
     },
     get scrolling() {
-      return (
-        gesture !== null &&
-        isRange(gesture) &&
-        gesture.moved &&
-        !gesture.pending &&
-        !gesture.released
-      );
+      return gesture !== null && isRange(gesture) && gesture.moved;
     },
     get capturedModel() {
       return gesture?.snapshot.model ?? null;
     },
+    /**
+     * Returns whether the grid owns this pointer. An open editor answers its
+     * commit at once: an admitted edit lets the gesture begin, and a refused
+     * one keeps its editor, draft and focus, so the pointer is spent and no
+     * gesture begins (Core 03 REQ-03-300).
+     */
     begin(origin: GridCellAnchor, input: GridPointerInput): boolean {
       cancel();
       const snapshot = driver.read();
@@ -175,6 +172,20 @@ export function createGridInteractionController(driver: GridInteractionDriver) {
           )
         : { start: origin, end: origin };
       if (range === null) return false;
+      const session = snapshot.editor;
+      if (session !== null && !session.requestCommit()) {
+        if (input.shiftKey && snapshot.enabled)
+          driver.announce("Selection canceled.");
+        // A source may detach on authority loss; never focus that old attachment.
+        const latest = driver.read();
+        if (
+          latest.available &&
+          latest.editor &&
+          sameGridCellAnchor(latest.editor.target, session.target)
+        )
+          latest.editor.focus();
+        return true;
+      }
       const current: Gesture = {
         origin,
         start: range.start,
@@ -190,49 +201,23 @@ export function createGridInteractionController(driver: GridInteractionDriver) {
         },
         moved: false,
         extending: input.shiftKey,
-        pending: snapshot.editor !== null,
-        released: false,
       };
       gesture = current;
       showPreview(current);
-      if (snapshot.editor !== null) {
-        if (isRange(current)) driver.announce("Waiting for the edit to save.");
-        const session = snapshot.editor;
-        void session.requestCommit().then((accepted) => {
-          if (gesture !== current) return;
-          if (!accepted) {
-            cancel();
-            // A source may detach on authority loss; never focus that old attachment.
-            const latest = driver.read();
-            if (
-              latest.available &&
-              latest.editor &&
-              sameGridCellAnchor(latest.editor.target, session.target)
-            )
-              latest.editor.focus();
-            return;
-          }
-          current.pending = false;
-          driver.announce("");
-          publish(current);
-        });
-      }
       return true;
     },
     track(point: GridPointerPosition) {
       const current = gesture;
-      if (current === null || current.released) return;
+      if (current === null) return;
       if (crossesGridDragThreshold(current.input, point) && !current.moved) {
         current.moved = true;
-        if (current.pending && !current.extending && current.snapshot.enabled)
-          driver.announce("Waiting for the edit to save.");
         showPreview(current);
       }
     },
     move(point: GridPointerPosition, destination: GridCellAnchor | null) {
       this.track(point);
       const current = gesture;
-      if (current === null || current.released) return;
+      if (current === null) return;
       if (!valid(current)) {
         cancel();
         return;
@@ -249,7 +234,6 @@ export function createGridInteractionController(driver: GridInteractionDriver) {
       this.move(point, destination);
       const current = gesture;
       if (current === null) return;
-      current.released = true;
       driver.stopped();
       if (!current.moved && !sameGridCellAnchor(current.origin, destination)) {
         cancel();

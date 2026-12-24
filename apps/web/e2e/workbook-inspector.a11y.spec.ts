@@ -231,7 +231,19 @@ async function expectZoomedSectionCapacity(inspector: Locator) {
       const buttons = [...fieldset.querySelectorAll("nav button")];
       const boxes = buttons.map((element) => element.getBoundingClientRect());
       const style = getComputedStyle(buttons.at(-1) ?? fieldset);
+      const extent = (rects: DOMRect[]) =>
+        Math.max(...rects.map((box) => box.right)) -
+        Math.min(...rects.map((box) => box.left));
       return {
+        // Capacity measures a hidden copy of the row, which must be as wide.
+        copy:
+          extent(
+            [
+              ...fieldset.querySelectorAll(
+                "[data-inspector-navigation-measure] > *",
+              ),
+            ].map((element) => element.getBoundingClientRect()),
+          ) - extent(boxes),
         rows: new Set(boxes.map((box) => Math.round(box.top))).size,
         clipped: buttons.some(
           (element) => element.scrollWidth > element.clientWidth,
@@ -245,6 +257,9 @@ async function expectZoomedSectionCapacity(inspector: Locator) {
           scale,
       };
     }, scale);
+    expect(Math.abs(fit.copy), "measured copy against the row").toBeLessThan(
+      0.5,
+    );
     expect(fit.rows).toBe(1);
     expect(fit.clipped).toBe(false);
     expect(fit.start).toBeGreaterThanOrEqual(fit.ring - 0.5);
@@ -511,7 +526,28 @@ async function expectSectionTraversal(
       "History",
       "Workflow",
     ]) {
-      if (folded) await chooser.press(key);
+      if (folded) {
+        await chooser.press(key);
+        // The folded menu shows which section is current by more than an
+        // attribute: its entry alone is bold and outlined.
+        const entries = await navigation
+          .getByRole("button")
+          .evaluateAll((buttons) =>
+            buttons.map((entry) => {
+              const style = getComputedStyle(entry);
+              return {
+                current: entry.getAttribute("aria-current") === "location",
+                marked:
+                  style.fontWeight === "700" && style.borderTopWidth === "1px",
+              };
+            }),
+          );
+        expect(entries.filter((entry) => entry.current)).toHaveLength(1);
+        expect(
+          entries.every((entry) => entry.marked === entry.current),
+          "current section paint",
+        ).toBe(true);
+      }
       await navigation.getByRole("button", { name, exact: true }).press(key);
       const destination =
         name === "History"

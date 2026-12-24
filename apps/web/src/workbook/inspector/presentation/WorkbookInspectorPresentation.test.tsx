@@ -15,7 +15,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useContext } from "react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { RecordHistoryItem } from "../../adapters/workbookHistoryResponse";
 
@@ -49,6 +49,10 @@ import {
   WorkbookHistoryList,
 } from "./WorkbookHistoryPresentation";
 import { WorkbookInspectorContextualAction } from "./WorkbookInspectorActions";
+import {
+  WorkbookInspectorFeatureCommandFocus,
+  WorkbookInspectorSectionReveal,
+} from "./WorkbookInspectorCommandSubject";
 import {
   WorkbookInspectorConfirmation,
   WorkbookInspectorFeedbackView,
@@ -140,6 +144,7 @@ describe("Workbook Inspector presentation", () => {
           activeField="host.location"
           activeAction="value"
           attachmentId={JSON.stringify([subject.record_id, "host.location"])}
+          unsaved={false}
           controlRef={controlRef}
           focusRequest={focusRequest}
           onEdit={vi.fn()}
@@ -229,6 +234,173 @@ describe("Workbook Inspector presentation", () => {
     view.unmount();
     trigger.remove();
     destination.remove();
+  });
+  it("attaches a field editor in its value's place and submits a compact row on Enter", () => {
+    const timeline = requireViewContract("cartulary.view.timeline.v2");
+    const analyst = "timeline.analyst_text";
+    const synopsis = "timeline.activity_synopsis_text";
+    const row = {
+      record_id: "first",
+      row_version: 1,
+      cells: {
+        [analyst]: { value: "Accepted analyst" },
+        [synopsis]: { value: "Accepted synopsis" },
+      },
+    };
+    const controlRef = { current: null as HTMLElement | null };
+    const onSubmit = vi.fn();
+    const onDetach = vi.fn();
+    const present = (
+      fieldKey: string,
+      unsaved: boolean,
+      canSubmit = true,
+      readOnly = false,
+    ) => (
+      <WorkbookInspectorDetails
+        contract={timeline}
+        row={row}
+        editableFields={timeline.fields}
+        activeField={fieldKey}
+        activeAction="value"
+        attachmentId={fieldKey}
+        unsaved={unsaved}
+        controlRef={controlRef}
+        onEdit={vi.fn()}
+        onDetach={onDetach}
+        onSubmit={onSubmit}
+        canSubmit={canSubmit}
+        disabledReason={
+          readOnly
+            ? ownerInspectorDisabledReason(
+                "timeline",
+                "authoring_unavailable",
+                "Current access permits reading only.",
+              )
+            : null
+        }
+        retainedWork={[]}
+        editor={{
+          content: (
+            <textarea
+              aria-label="Field control"
+              ref={(element) => {
+                controlRef.current = element;
+              }}
+            />
+          ),
+          actions: <button type="button">Update</button>,
+          feedback: null,
+          retainedDraft: null,
+        }}
+      />
+    );
+    const view = render(present(analyst, false));
+    const fieldRow = (fieldKey: string) => {
+      const element = view.container.querySelector<HTMLElement>(
+        `[data-inspector-saved-field="${fieldKey}"]`,
+      );
+      if (!element) throw new Error(`Missing field ${fieldKey}`);
+      return element;
+    };
+    // The control stands where the value was; the label and the other rows
+    // keep their saved presentation, and no title claims an unsaved change.
+    const value = fieldRow(analyst).querySelector(
+      "[data-inspector-field-value]",
+    );
+    const group = screen.getByRole("group", { name: "Analyst editor" });
+    const control = screen.getByRole("textbox", { name: "Field control" });
+    expect(value?.contains(group)).toBe(true);
+    expect(group.contains(control)).toBe(true);
+    expect(fieldRow(analyst).dataset.inspectorFieldEditing).toBe("true");
+    expect(fieldRow(analyst).dataset.inspectorFieldLayout).toBe("property");
+    expect(fieldRow(analyst).querySelector("dt")?.textContent).toBe("Analyst");
+    expect(
+      fieldRow(analyst).querySelector("[data-inspector-field-actions]"),
+    ).toBeNull();
+    expect(screen.queryByText("Accepted analyst")).toBeNull();
+    expect(screen.queryByText(/Unsaved change/)).toBeNull();
+    expect(screen.getByText("Accepted synopsis")).toBeTruthy();
+    expect(
+      within(group).getByRole("button", { name: "Update" }).parentElement,
+    ).toBe(
+      within(group).getByRole("button", { name: "Close editor for Analyst" })
+        .parentElement,
+    );
+    // A compact row has no room for the command's label; a narrative row
+    // shows it. Both carry the same accessible name.
+    expect(
+      within(group).getByRole("button", { name: "Close editor for Analyst" })
+        .textContent,
+    ).toBe("");
+    // A compact row takes the grid editor's keys: Enter submits once, and
+    // Shift+Enter, composition and Enter on a command stay with the browser.
+    fireEvent.keyDown(control, { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(control, { key: "Enter", altKey: true });
+    fireEvent.keyDown(control, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(within(group).getByRole("button", { name: "Update" }), {
+      key: "Enter",
+    });
+    fireEvent.keyDown(control, { key: "Tab" });
+    fireEvent.blur(control);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(control, { key: "Enter" })).toBe(false);
+    fireEvent.keyDown(control, { key: "Enter", repeat: true });
+    expect(onSubmit).toHaveBeenCalledOnce();
+    fireEvent.keyDown(control, { key: "Enter", ctrlKey: true });
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    view.rerender(present(analyst, false, false));
+    expect(fireEvent.keyDown(control, { key: "Enter" })).toBe(false);
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    // Once the draft differs, the title and the accepted value appear.
+    view.rerender(present(analyst, true));
+    const unsaved = screen.getByRole("group", {
+      name: "Unsaved change: Analyst",
+    });
+    expect(unsaved).toBe(group);
+    expect(within(unsaved).getByText("Unsaved change: Analyst")).toBeTruthy();
+    expect(
+      unsaved
+        .querySelector("[data-inspector-accepted-value]")
+        ?.textContent?.includes("Accepted analyst"),
+    ).toBe(true);
+    expect(screen.getByRole("textbox", { name: "Field control" })).toBe(
+      control,
+    );
+    fireEvent.keyDown(control, { key: "Escape" });
+    expect(onDetach).toHaveBeenCalledOnce();
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    // An editor that cannot edit and holds no draft gives its row back to
+    // the saved value; one that holds a draft keeps the draft in view.
+    view.rerender(present(analyst, false, false, true));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("Accepted analyst")).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Edit Analyst" })
+        .disabled,
+    ).toBe(true);
+    view.rerender(present(analyst, true, false, true));
+    expect(
+      screen.getByRole("group", { name: "Unsaved change: Analyst" }),
+    ).toBeTruthy();
+    // A narrative row keeps Enter for its text and submits on Ctrl/Cmd+Enter.
+    view.rerender(present(synopsis, false));
+    const narrative = screen.getByRole("textbox", { name: "Field control" });
+    expect(fieldRow(synopsis).dataset.inspectorFieldLayout).toBe("narrative");
+    expect(
+      fieldRow(synopsis)
+        .querySelector("[data-inspector-field-value]")
+        ?.contains(narrative),
+    ).toBe(true);
+    expect(screen.getByText("Accepted analyst")).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Close editor for Activity Synopsis",
+      }).textContent,
+    ).toBe("Close editor");
+    expect(fireEvent.keyDown(narrative, { key: "Enter" })).toBe(true);
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(narrative, { key: "Enter", metaKey: true });
+    expect(onSubmit).toHaveBeenCalledTimes(3);
   });
   it("orders admitted action rows once with explicit outcomes across all configurations", () => {
     let admitted = 0;
@@ -347,8 +519,10 @@ describe("Workbook Inspector presentation", () => {
       "Changed by Identifier actor",
     );
     const time = view.container.querySelector("time");
-    expect(time?.textContent).toBe("2026-09-26 12:00:00.123456789 UTC +00:00");
+    // The list shows seconds; the element keeps the complete value.
+    expect(time?.textContent).toBe("2026-09-26 12:00:00 UTC +00:00");
     expect(time?.dateTime).toBe(item.committed_at);
+    expect(time?.title).toBe(item.committed_at);
     expect(view.container.textContent).not.toContain("Untrusted");
     expect(view.container.textContent).toContain("Before: Old");
     expect(view.container.textContent).toContain("After: New");
@@ -514,9 +688,7 @@ describe("Workbook Inspector presentation", () => {
     expect(container.textContent).toContain(
       "Changed by Identifier imported-actor",
     );
-    expect(container.textContent).toContain(
-      "2026-09-21 00:12:34.123456 UTC +00:00",
-    );
+    expect(container.textContent).toContain("2026-09-21 00:12:34 UTC +00:00");
     expect(container.textContent).toContain("Updated · Changed by");
     const disclosure = container.querySelector("li > details");
     if (!(disclosure instanceof HTMLDetailsElement))
@@ -647,7 +819,9 @@ describe("Workbook Inspector presentation", () => {
     );
     const { rerender } = render(reading("host-a"));
     const copy = screen.getByRole("button", { name: "Copy Location" });
-    expect(copy.textContent).toBe("Copy");
+    expect(copy.textContent).toBe("");
+    expect(copy.getAttribute("title")).toBe("Copy Location");
+    expect(copy.querySelector('[data-icon="copy_value"]')).not.toBeNull();
     await user.tab();
     expect(document.activeElement).toBe(copy);
     await user.keyboard("{Enter}");
@@ -1440,14 +1614,16 @@ describe("Workbook Inspector presentation", () => {
     vi.spyOn(historySection, "getBoundingClientRect").mockImplementation(() =>
       rect(content.history - body.scrollTop),
     );
+    // The History section may scroll its own content, which moves what it
+    // holds and leaves the section's box where it is.
     vi.spyOn(openHistory, "getBoundingClientRect").mockImplementation(() =>
-      rect(content.history - body.scrollTop),
+      rect(content.history - historySection.scrollTop - body.scrollTop),
     );
     const olderHistory = screen.getByRole("button", {
       name: "Show older history",
     });
     vi.spyOn(olderHistory, "getBoundingClientRect").mockImplementation(() =>
-      rect(content.history + 40 - body.scrollTop),
+      rect(content.history + 40 - historySection.scrollTop - body.scrollTop),
     );
     const editor = screen.getByRole("textbox", { name: "History note" });
     vi.spyOn(editor, "getBoundingClientRect").mockImplementation(() =>
@@ -1488,6 +1664,7 @@ describe("Workbook Inspector presentation", () => {
       detailsSection,
       draft,
       editor,
+      historySection,
       olderHistory,
       openHistory,
       rerender: (next: Parameters<typeof view>[0]) => rerender(view(next)),
@@ -1572,6 +1749,47 @@ describe("Workbook Inspector presentation", () => {
     body.scrollTop = 350;
     await commitAbove(420);
     expect(body.scrollTop).toBe(350);
+    // A scrollport inside the body scrolls its own content. That moves the
+    // focused control and changes no content, so the body stays where it is;
+    // content committed above still moves the body by its own height.
+    fireEvent.scroll(body);
+    act(() => reading.olderHistory.focus());
+    expect(reading.historySection.contains(reading.olderHistory)).toBe(true);
+    reading.historySection.scrollTop = 30;
+    await commitAbove(420);
+    expect(body.scrollTop).toBe(350);
+    await commitAbove(450);
+    expect(body.scrollTop).toBe(380);
+    // A press is heard before the focus it causes. With the reading position
+    // above it, content that commits inside the press, before focus reaches
+    // the pressed control, leaves that control where it was pressed.
+    body.scrollTop = 10;
+    fireEvent.scroll(body);
+    await commitAbove(470);
+    expect(body.scrollTop).toBe(10);
+    fireEvent.pointerDown(openHistory);
+    await commitAbove(500);
+    expect(body.scrollTop).toBe(40);
+    // The focus the press causes takes over from the same place.
+    act(() => openHistory.focus());
+    fireEvent.pointerUp(openHistory);
+    await commitAbove(520);
+    expect(body.scrollTop).toBe(60);
+    // A press is also more recent than a body movement whose scroll event is
+    // still to come. A press that moves no focus ends at its release, and the
+    // body stays where the press left it.
+    body.scrollTop = 10;
+    fireEvent.scroll(body);
+    const readerScrolls = reading.cancelPending.mock.calls.length;
+    body.scrollTop = 30;
+    fireEvent.pointerDown(reading.olderHistory);
+    await commitAbove(560);
+    expect(body.scrollTop).toBe(70);
+    fireEvent.scroll(body);
+    expect(reading.cancelPending).toHaveBeenCalledTimes(readerScrolls);
+    fireEvent.pointerUp(reading.olderHistory);
+    reading.settleAbove(560);
+    expect(body.scrollTop).toBe(70);
   });
   it("ends a reading-position placement when the reader, focus, a reveal, navigation, retargeting or concealment takes over", async () => {
     const user = userEvent.setup();
@@ -2325,7 +2543,7 @@ describe("Workbook Inspector presentation", () => {
       hosts.inspectorConfig,
       createCapability,
     );
-    render(
+    const view = render(
       <WorkbookInspectorContextualAction
         binding={binding}
         currentIncidentRole="viewer"
@@ -2339,6 +2557,45 @@ describe("Workbook Inspector presentation", () => {
     expect(
       screen.getByText("Requires the editor incident role."),
     ).not.toBeNull();
+
+    // Content bound to the command returns focus to it. A command that cannot
+    // take focus gives way to its home section (Design §8.4).
+    const reveal = vi.fn(() => true);
+    function Leave() {
+      const returnFocus = useContext(WorkbookInspectorFeatureCommandFocus);
+      return (
+        <button type="button" onClick={() => returnFocus?.()}>
+          Leave authoring
+        </button>
+      );
+    }
+    const withContent = (role: "viewer" | "editor") => (
+      <WorkbookInspectorSectionReveal value={reveal}>
+        <WorkbookInspectorContextualAction
+          binding={binding}
+          currentIncidentRole={role}
+          disabledTokens={new Set()}
+          onInvoke={vi.fn()}
+          content={<Leave />}
+        />
+      </WorkbookInspectorSectionReveal>
+    );
+    const leave = () => {
+      const control = screen.getByRole("button", { name: "Leave authoring" });
+      control.focus();
+      fireEvent.click(control);
+    };
+    view.rerender(withContent("editor"));
+    leave();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: binding.featureGroup.label }),
+    );
+    expect(reveal).not.toHaveBeenCalled();
+    view.rerender(withContent("viewer"));
+    leave();
+    expect(reveal).toHaveBeenCalledExactlyOnceWith(
+      binding.featureGroup.panelId,
+    );
   });
 
   it("focuses the safe confirmation action and consumes Escape locally", () => {

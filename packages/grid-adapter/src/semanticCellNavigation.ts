@@ -20,7 +20,7 @@ type DepartureOptions = GridCellNavigationOptions & {
   readonly range?: GridCellRange | undefined;
 };
 
-/** One destination lifetime; editor sessions alone own write settlement. */
+/** One destination lifetime; an editor session answers its commit at once. */
 export function createSemanticCellNavigation(driver: {
   readonly read: () => {
     readonly available: boolean;
@@ -83,24 +83,16 @@ export function createSemanticCellNavigation(driver: {
     try {
       if (!current()) return "unavailable";
       driver.cancelInteraction();
+      // Departure is gated on local admission: a refused commit keeps the
+      // editor and the destination is never opened (Core 03 REQ-03-300).
       if (captured.editor) {
-        captured.editor.focus();
-        let stop: () => void = () => {};
-        const interrupted = new Promise<false>((resolve) => {
-          stop = () => resolve(false);
-          controller.signal.addEventListener("abort", stop, { once: true });
-        });
-        const accepted = await Promise.race([
-          captured.editor.requestCommit(),
-          interrupted,
-        ]);
-        controller.signal.removeEventListener("abort", stop);
-        if (controller.signal.aborted) return "cancelled";
-        if (!current()) return "unavailable";
-        if (!accepted) {
+        if (!captured.editor.requestCommit()) {
           if (driver.read().editor === captured.editor) captured.editor.focus();
           return "rejected";
         }
+        if (controller.signal.aborted) return "cancelled";
+        // The commit's own local effects may have removed the destination.
+        if (!current()) return "unavailable";
       }
       if (!current()) return "cancelled";
       options.beforeFocus?.();

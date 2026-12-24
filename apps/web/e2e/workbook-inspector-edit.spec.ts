@@ -25,6 +25,7 @@ import {
   lessonViewSchemaId,
   notesViewSchemaId,
   partiesViewSchemaId,
+  requireViewContract,
   taskRequestsViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
@@ -48,8 +49,14 @@ import { publicHttpOperation } from "./support/transport/publicHttpOperationClie
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
   awaitResponseBarrier,
+  holdBrowserRequest,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
+import {
+  committedGridCell,
+  expectCellWriteMarker,
+  expectCellWriteSettled,
+} from "./support/workbook/cellWriteState";
 import { fetchRecordHistoryCount } from "./support/workbook/history";
 import { switchOrdinarySheet } from "./support/workbook/ordinaryCreate";
 import {
@@ -314,7 +321,7 @@ test("a11y.inspector Timeline lower-edge Edit and retained Resume reveal the foc
 
   const raw = "  exact local source\n  ";
   await control.fill(raw);
-  await page.getByRole("button", { name: "Close editor", exact: true }).click();
+  await page.getByRole("button", { name: /^Close editor for / }).click();
   await openTimelineInspector(page, row.record_id);
   const resume = page.getByRole("button", {
     name: "Resume draft for Data Source",
@@ -502,8 +509,7 @@ test("a11y.inspector Entity edit keeps focus and context visible across field ch
       .soft((await inspectorFocusedControlGeometry(update)).contained)
       .toBe(true);
     const close = inspector.getByRole("button", {
-      name: "Close editor",
-      exact: true,
+      name: /^Close editor for /,
     });
     await update.press("Tab");
     await expect(close).toBeFocused();
@@ -654,13 +660,13 @@ test("a11y.generic reference summaries keep Party and Evidence shortcuts semanti
     workbookInspectorPanelTestId(evidenceViewSchemaId, "details"),
   );
   await expect(
-    details.getByRole("group", { name: "Unsaved change: Source Party" }),
+    details.getByRole("group", { name: "Source Party editor", exact: true }),
   ).toBeVisible();
   const input = page.getByTestId(genericEditValueTestId(evidenceViewSchemaId));
   await expect(input).toBeFocused();
   expect(writes).toHaveLength(0);
   await input.fill(party.record_id);
-  await details.getByRole("button", { name: "Close editor" }).click();
+  await details.getByRole("button", { name: /^Close editor for / }).click();
   const resume = details.getByRole("button", {
     name: "Resume draft for Source Party",
   });
@@ -719,13 +725,13 @@ test("a11y.generic reference summaries keep Party and Evidence shortcuts semanti
   await expect(
     page
       .getByTestId(workbookInspectorPanelTestId(lessonViewSchemaId, "details"))
-      .getByRole("group", { name: "Unsaved change: Evidence" }),
+      .getByRole("group", { name: "Evidence editor", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByTestId(genericEditValueTestId(lessonViewSchemaId)),
   ).toBeFocused();
   expect(writes).toHaveLength(0);
-  await page.getByRole("button", { name: "Close editor" }).click();
+  await page.getByRole("button", { name: /^Close editor for / }).click();
 
   for (const [width, zoom] of [
     [1024, 1],
@@ -827,7 +833,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
     page.locator('[data-inspector-edit-field="host.fqdn"]'),
   ).toHaveCount(0);
   await input.fill("  unfinished location  ");
-  await page.getByRole("button", { name: "Close editor", exact: true }).click();
+  await page.getByRole("button", { name: /^Close editor for / }).click();
   await expect(input).toHaveCount(0);
   await page
     .getByRole("button", { name: "Resume draft for Location", exact: true })
@@ -1019,7 +1025,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
     ),
   ).toBe(true);
   await expect(narrativeEditor).toHaveValue("  retained note authoring\n");
-  await page.getByRole("button", { name: "Close editor", exact: true }).click();
+  await page.getByRole("button", { name: /^Close editor for / }).click();
   await expect(
     page.getByRole("button", { name: "Show less for Body", exact: true }),
   ).toBeVisible();
@@ -1101,12 +1107,15 @@ test("Inspector edits bind the selected record and retain dirty fields through s
       name: `Edit ${label}`,
       exact: true,
     });
-    await expect(copy).toHaveText("Copy");
+    await expect(copy.locator('[data-icon="copy_value"]')).toBeVisible();
+    await expect(edit.locator('[data-icon="edit_field"]')).toBeVisible();
     const minimum = inspectorDesign.fieldActionMinSizePx;
     const copyBox = await copy.boundingBox();
     const editBox = await edit.boundingBox();
     expect(copyBox?.height).toBeGreaterThanOrEqual(minimum);
     expect(editBox?.height).toBeGreaterThanOrEqual(minimum);
+    expect(copyBox?.width).toBeGreaterThanOrEqual(minimum);
+    expect(editBox?.width).toBeGreaterThanOrEqual(minimum);
     expect(copyBox?.y).toBe(editBox?.y);
   }
   await test.info().attach("inspector-short-initial", {
@@ -1317,6 +1326,287 @@ test("Inspector uncertain recovery replays exact requests without consuming newe
     ).toBeVisible();
     await expect(input).toHaveValue("Newer unfinished value");
   }
+});
+
+test("An inspector submission marks its grid cell until the server answers", async ({
+  page,
+}) => {
+  for (const view of [hostsViewSchemaId, evidenceViewSchemaId] as const) {
+    const f = await fixture(page, view),
+      input = await editField(page, view, f.field),
+      submitted = committedGridCell(page, f.first.record_id, f.field),
+      other = committedGridCell(page, f.second.record_id, f.field),
+      shown = page.getByTestId(rowCellTestId(f.first.record_id, f.field));
+    await expectCellWriteSettled(submitted);
+    const held = await holdBrowserRequest(page, {
+      method: "PATCH",
+      path: `/api/v1/records/${f.first.record_id}`,
+    });
+    await input.fill("Submitted from the inspector");
+    await page.getByTestId(genericEditSubmitTestId(view)).click();
+    await held.waitForHit;
+    // The cell keeps its saved value under the pending marker until the
+    // server answers; no other cell is marked.
+    await expectCellWriteMarker(submitted, "pending");
+    await expect(submitted).toHaveAttribute("aria-busy", "true");
+    await expect(shown).toHaveText("Inspected A");
+    await expectCellWriteSettled(other);
+    held.release();
+    await expectCellWriteSettled(submitted);
+    await expect(shown).toHaveText("Submitted from the inspector");
+    await held.dispose();
+  }
+});
+
+test("Inspector field editors attach in place and a compact row submits on Enter", async ({
+  page,
+}) => {
+  const analyst = "timeline.analyst_text";
+  const synopsis = "timeline.activity_synopsis_text";
+  const source = "timeline.data_source_text";
+  const incident = await createIncident(
+    page,
+    uniqueIncidentKey("IEIP"),
+    "Inspector editing in place",
+  );
+  const row = await createViewRow(page, incident, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("ieip-timeline"),
+    [analyst]: "Ana Li",
+    [synopsis]: "Accepted synopsis",
+    [source]: "Accepted\r\nsource",
+  });
+  const writes: unknown[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "PATCH" &&
+      new URL(request.url()).pathname.endsWith(`/records/${row.record_id}`)
+    )
+      writes.push(request.postDataJSON().changes);
+  });
+  await page.goto(
+    `/?incident_id=${incident}&view_schema_id=${timelineViewSchemaId}`,
+  );
+  await openTimelineInspector(page, row.record_id);
+  const inspector = page.getByTestId(timelineInspectorTestId());
+  const fieldRow = (key: string) =>
+    inspector.locator(`[data-inspector-saved-field="${key}"]`);
+  const control = (key: string) =>
+    page.getByTestId(
+      timelineScalarEditorTestId({
+        fieldKey: key,
+        recordId: row.record_id,
+        surface: "inspector",
+      }),
+    );
+  const editor = (name: string) =>
+    inspector.getByRole("group", { name, exact: true });
+  // Enter saves when Update can: an earlier write to this record holds the
+  // next one until its refresh has settled.
+  const update = inspector.getByRole("button", { name: "Update", exact: true });
+  // Every field row's box, measured from the Analyst row so that a scroll of
+  // the Inspector body does not count as movement.
+  const layout = () =>
+    inspector
+      .locator("[data-inspector-saved-field]")
+      .evaluateAll((rows, active) => {
+        const origin = rows
+          .find(
+            (element) =>
+              element.getAttribute("data-inspector-saved-field") === active,
+          )
+          ?.getBoundingClientRect();
+        if (!origin) throw new Error("Missing the edited field row");
+        return rows.map((element) => {
+          const box = element.getBoundingClientRect();
+          return {
+            field: element.getAttribute("data-inspector-saved-field") ?? "",
+            top: box.top - origin.top,
+            height: box.height,
+          };
+        });
+      }, analyst);
+  // A value the server writes, such as Edited, changes with every save and
+  // may take another line. Its own row is not held to its height, and the
+  // rows after it are held to their place less that change.
+  const serverWritten = (field: string) =>
+    requireViewContract(timelineViewSchemaId).fieldMap[field]?.writeKind ===
+    "read_only";
+  const expectUnmoved = async (
+    read: Awaited<ReturnType<typeof layout>>,
+    state: string,
+  ) => {
+    const now = await layout();
+    expect(now.map((entry) => entry.field)).toEqual(
+      read.map((entry) => entry.field),
+    );
+    let rewrapped = 0;
+    for (const [index, entry] of now.entries()) {
+      const before = read[index];
+      if (!before) throw new Error("Missing read layout");
+      expect(
+        Math.abs(entry.top - before.top - rewrapped),
+        `${entry.field} top, ${state}`,
+      ).toBeLessThanOrEqual(1);
+      if (serverWritten(entry.field)) {
+        rewrapped += entry.height - before.height;
+        continue;
+      }
+      expect(
+        Math.abs(entry.height - before.height),
+        `${entry.field} height, ${state}`,
+      ).toBeLessThanOrEqual(1);
+    }
+  };
+  // The values here fit the control on one line at the Inspector's minimum
+  // width, so the control's own growth is not what is measured.
+  const read = await layout();
+  const value = fieldRow(analyst).locator("[data-inspector-field-value]");
+  const savedBox = await value.boundingBox();
+
+  // Copy and Edit are icon targets that keep their names and tooltips. Their
+  // column holds no label: two dense targets and the gap between them. Each
+  // sits on the value's line as a labelled command would.
+  const actions = fieldRow(analyst).locator("[data-inspector-field-actions]");
+  const actionBoxes = [];
+  for (const [name, icon] of [
+    ["Copy Analyst", "copy_value"],
+    ["Edit Analyst", "edit_field"],
+  ] as const) {
+    const command = actions.getByRole("button", { name, exact: true });
+    await expect(command).toHaveAttribute("title", name);
+    await expect(command).toHaveText("");
+    await expect(command.locator(`[data-icon="${icon}"]`)).toBeVisible();
+    const box = await command.boundingBox();
+    if (!box) throw new Error(`Missing ${name}`);
+    expect(box.width, name).toBeGreaterThanOrEqual(28);
+    expect(box.height, name).toBeGreaterThanOrEqual(28);
+    actionBoxes.push(box);
+  }
+  const actionGap = await actions.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).columnGap),
+  );
+  const actionColumn = await actions.boundingBox();
+  expect(actionColumn?.width).toBeLessThanOrEqual(2 * 28 + actionGap + 0.5);
+  const valueLine = await value.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const [line] = range.getClientRects();
+    if (!line) throw new Error("Missing the value's text");
+    return line.top + line.height / 2;
+  });
+  for (const box of actionBoxes)
+    expect(Math.abs(box.y + box.height / 2 - valueLine)).toBeLessThanOrEqual(1);
+
+  // One activation attaches the control in the value's place: the label
+  // stays, nothing below moves, and no title claims an unsaved change.
+  await fieldRow(analyst)
+    .getByRole("button", { name: "Edit Analyst", exact: true })
+    .click();
+  await expect(control(analyst)).toBeFocused();
+  await expect(control(analyst)).toHaveValue("Ana Li");
+  await expect(editor("Analyst editor")).toBeVisible();
+  await expect(inspector.getByText(/Unsaved change/)).toHaveCount(0);
+  await expect(value.locator("[data-inspector-saved-text]")).toHaveCount(0);
+  const controlBox = await control(analyst).boundingBox();
+  if (!savedBox || !controlBox) throw new Error("Missing value geometry");
+  expect(Math.abs(controlBox.x - savedBox.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(controlBox.y - savedBox.y)).toBeLessThanOrEqual(8);
+  await expectUnmoved(read, "editor attached");
+
+  // The title and the accepted value appear once the draft differs. Enter
+  // sends exactly one write, and the saved row sits where the read row did.
+  await control(analyst).press("End");
+  await page.keyboard.type(" Jr");
+  const unsaved = editor("Unsaved change: Analyst");
+  await expect(unsaved).toBeVisible();
+  await expect(
+    unsaved.locator("[data-inspector-accepted-value]"),
+  ).toContainText("Ana Li");
+  await expect(
+    unsaved.getByRole("button", { name: "Discard draft", exact: true }),
+  ).toBeVisible();
+  expect(writes).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(editor("Analyst editor")).toBeVisible();
+  await expect(control(analyst)).toHaveValue("Ana Li Jr");
+  expect(writes).toEqual([[{ field_key: analyst, value: "Ana Li Jr" }]]);
+  // The accepted write's receipt stays with the attached editor until it is
+  // dismissed; without it the saved row is the read row again.
+  await editor("Analyst editor")
+    .getByRole("button", { name: "Dismiss change notice", exact: true })
+    .click();
+  await expectUnmoved(read, "saved with the editor attached");
+  await control(analyst).focus();
+  await page.keyboard.press("Escape");
+  await expect(
+    fieldRow(analyst).getByRole("button", {
+      name: "Edit Analyst",
+      exact: true,
+    }),
+  ).toBeFocused();
+  await expect(value).toContainText("Ana Li Jr");
+  await expectUnmoved(read, "saved and closed");
+
+  // A compact value keeps its line breaks: Shift+Enter inserts one, Enter
+  // submits it exactly, and a later edit leaves it in place.
+  await page.keyboard.press("Enter");
+  await expect(control(analyst)).toBeFocused();
+  await control(analyst).press("End");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("second line");
+  expect(writes).toHaveLength(1);
+  await expect(update).toBeEnabled();
+  await page.keyboard.press("Enter");
+  await expect(editor("Analyst editor")).toBeVisible();
+  expect(writes[1]).toEqual([
+    { field_key: analyst, value: "Ana Li Jr\nsecond line" },
+  ]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await expect(control(analyst)).toHaveValue("Ana Li Jr\nsecond line");
+  await control(analyst).press("Control+End");
+  await page.keyboard.type("!");
+  await expect(update).toBeEnabled();
+  await page.keyboard.press("Enter");
+  await expect(editor("Analyst editor")).toBeVisible();
+  expect(writes[2]).toEqual([
+    { field_key: analyst, value: "Ana Li Jr\nsecond line!" },
+  ]);
+  await page.keyboard.press("Escape");
+
+  // A narrative row keeps Enter for its text; Ctrl/Cmd+Enter submits.
+  await fieldRow(synopsis)
+    .getByRole("button", { name: "Edit Activity Synopsis", exact: true })
+    .click();
+  await expect(control(synopsis)).toBeFocused();
+  await control(synopsis).press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("more");
+  await expect(control(synopsis)).toHaveValue("Accepted synopsis\nmore");
+  await expect(editor("Unsaved change: Activity Synopsis")).toBeVisible();
+  expect(writes).toHaveLength(3);
+  await page.keyboard.press("Control+Enter");
+  await expect(editor("Activity Synopsis editor")).toBeVisible();
+  expect(writes).toHaveLength(4);
+  expect(writes[3]).toEqual([
+    { field_key: synopsis, value: "Accepted synopsis\nmore" },
+  ]);
+  await page.keyboard.press("Escape");
+
+  // An edit changes only what was edited: a Windows line ending elsewhere
+  // in the value is submitted as it was stored.
+  await fieldRow(source)
+    .getByRole("button", { name: "Edit Data Source", exact: true })
+    .click();
+  await expect(control(source)).toBeFocused();
+  await expect(control(source)).toHaveValue("Accepted\nsource");
+  await control(source).press("Control+End");
+  await page.keyboard.type("!");
+  await page.keyboard.press("Enter");
+  await expect(editor("Data Source editor")).toBeVisible();
+  expect(writes[4]).toEqual([
+    { field_key: source, value: "Accepted\r\nsource!" },
+  ]);
 });
 
 test("Inspector acknowledged refresh recovery preserves newer grid focus and never dispatches another patch", async ({

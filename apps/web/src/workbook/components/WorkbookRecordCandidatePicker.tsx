@@ -95,7 +95,6 @@ export function WorkbookRecordCandidatePicker({
               }}
               style={{
                 flex: "0 0 auto",
-                accentColor: "var(--ct-colors-ink)",
                 margin: "var(--ct-spacing-xs)",
               }}
             />

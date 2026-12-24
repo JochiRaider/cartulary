@@ -129,8 +129,10 @@ function fixture() {
     admitsPage,
   };
   let registry!: ReturnType<typeof useWorkbookBrowsingRegistry>;
+  let renders = 0;
   const hook = renderHook(
     (props) => {
+      renders += 1;
       registry = useWorkbookBrowsingRegistry();
       return useWorkbookWorkbench(props);
     },
@@ -161,6 +163,7 @@ function fixture() {
     target,
     detachPresentation,
     registry,
+    renders: () => renders,
   };
 }
 
@@ -463,6 +466,10 @@ describe("workbench navigation admission", () => {
     expect(f.session.getSnapshot().trail).toEqual([]);
     expect(selectExtensionWorkspace).not.toHaveBeenCalled();
 
+    // The fixture's host shows the workspace as soon as it is selected.
+    vi.mocked(selectExtensionWorkspace).mockImplementation((sheetRef) => {
+      Object.assign(f.options.host.snapshot, { startupSheetRef: sheetRef });
+    });
     f.hook.rerender({ ...f.options, extensionAvailable: () => true });
     act(() =>
       f.hook.result.current.handOffToWorkspace(
@@ -483,6 +490,21 @@ describe("workbench navigation admission", () => {
     expect(JSON.stringify(f.session.getSnapshot())).not.toContain(seed.value);
     expect(port.take()).toEqual(seed);
     expect(port.take()).toBeNull();
+    await waitFor(() =>
+      expect(f.session.getSnapshot().outcome).toBe("succeeded"),
+    );
+    // Opening the workspace already shown changes no host state and sets no
+    // message, so the session's admission is the only event its presentation
+    // can wait for.
+    const attemptId = f.session.getSnapshot().attemptId + 1;
+    act(() => f.hook.result.current.open({ sheetRef: workspace }, false));
+    await waitFor(() =>
+      expect(f.session.getSnapshot()).toMatchObject({
+        attemptId,
+        outcome: "succeeded",
+      }),
+    );
+    expect(f.session.getSnapshot().trail).toHaveLength(1);
   });
   it("anchors a Record-originated origin on the selected record and names only the filter that record seeds", async () => {
     // The fixture grid holds no active cell, as when Record was opened from a
@@ -636,7 +658,11 @@ describe("workbench navigation admission", () => {
       ...f.target,
       label: "Authorized label",
     };
+    const rendered = f.renders();
     act(() => f.session.pin(pin));
+    // The workbench reads nothing from the session: a pin renders only the
+    // components that show it.
+    expect(f.renders()).toBe(rendered);
     f.locate.mockResolvedValueOnce({
       kind: "rejected",
       failure: { kind: "invalid_contract", message: "Cannot verify response" },

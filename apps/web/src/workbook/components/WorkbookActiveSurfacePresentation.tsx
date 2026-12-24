@@ -27,7 +27,11 @@ import {
 
 /** What every extension workspace receives from the workbook. */
 type SharedWorkspaceProps = {
-  readonly workbookStatus: ReactNode;
+  /**
+   * The workspace's status strip, complete, holding the status the workspace
+   * passes. The workspace places the result as its last row.
+   */
+  readonly statusStrip: (workspaceStatus?: ReactNode) => ReactNode;
   readonly workAreaFrame: ComponentType<{ readonly children: ReactNode }>;
   readonly workbookNavigation?: ReactNode;
   readonly apiBase: string | undefined;

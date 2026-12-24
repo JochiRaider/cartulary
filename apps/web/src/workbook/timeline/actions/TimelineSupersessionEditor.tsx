@@ -1,7 +1,14 @@
 import { timelineCaptureActionTestId } from "@cartulary/ui-contracts";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Button } from "../../../shared/controls/controls";
 import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
+import { WorkbookInspectorFeatureCommandFocus } from "../../inspector/presentation/WorkbookInspectorCommandSubject";
 import type { TimelineCandidatePort } from "./TimelineCandidatePort";
 import {
   normalizeTimelineReason,
@@ -52,6 +59,7 @@ export function TimelineSupersessionEditor({
   readonly onCancel: () => void;
 }) {
   const candidates = useTimelineCandidates(port, `${originKey}:${generation}`);
+  const returnToCommand = useContext(WorkbookInspectorFeatureCommandFocus);
   const [reason, setReason] = useState("");
   const [replacement, setReplacement] = useState<TimelineCaptureSubject | null>(
     null,
@@ -299,9 +307,9 @@ export function TimelineSupersessionEditor({
               History.
             </p>
           </section>
-          <WorkbookInspectorActionButton
+          <Button
             ref={confirmButton}
-            tone="destructive"
+            tone="danger"
             disabled={!eligible}
             data-testid={timelineCaptureActionTestId(
               "confirm",
@@ -310,8 +318,9 @@ export function TimelineSupersessionEditor({
             onClick={confirm}
           >
             Confirm supersede
-          </WorkbookInspectorActionButton>
-          <WorkbookInspectorActionButton
+          </Button>
+          <Button
+            tone="secondary"
             onClick={() => {
               reviewRef.current = null;
               focusBack.current = true;
@@ -319,7 +328,7 @@ export function TimelineSupersessionEditor({
             }}
           >
             Back
-          </WorkbookInspectorActionButton>
+          </Button>
         </>
       ) : (
         <>
@@ -414,27 +423,30 @@ export function TimelineSupersessionEditor({
                   : "No eligible replacements on this page."}
           </p>
           {candidates.state === "failed" ? (
-            <WorkbookInspectorActionButton onClick={candidates.retry}>
+            <Button tone="secondary" onClick={candidates.retry}>
               Retry replacements
-            </WorkbookInspectorActionButton>
+            </Button>
           ) : null}
           <div>
-            <WorkbookInspectorActionButton
+            <Button
+              tone="secondary"
               disabled={
                 candidates.state === "loading" || !candidates.canPrevious
               }
               onClick={candidates.previous}
             >
               Previous replacements
-            </WorkbookInspectorActionButton>
-            <WorkbookInspectorActionButton
+            </Button>
+            <Button
+              tone="secondary"
               disabled={candidates.state !== "ready" || !candidates.nextCursor}
               onClick={candidates.next}
             >
               Next replacements
-            </WorkbookInspectorActionButton>
+            </Button>
           </div>
-          <WorkbookInspectorActionButton
+          <Button
+            tone="secondary"
             ref={reviewButton}
             disabled={!preparing && !eligible}
             aria-busy={preparing}
@@ -443,22 +455,26 @@ export function TimelineSupersessionEditor({
             data-testid={timelineCaptureActionTestId("review", target.recordId)}
           >
             Review supersession
-          </WorkbookInspectorActionButton>
+          </Button>
         </>
       )}
       {problem ? <p>{problem}</p> : null}
       {preparing ? <p role="status">Preparing supersession review…</p> : null}
       {message ? <p role="status">{message}</p> : null}
-      <WorkbookInspectorActionButton
+      <Button
+        tone="secondary"
         onClick={() => {
           preparation.current?.controller.abort();
           preparation.current = null;
           focusConfirm.current = null;
+          // This control leaves with the editor, so focus first returns to
+          // the Supersede command, however the editor was opened.
+          returnToCommand?.();
           onCancel();
         }}
       >
         Cancel supersession
-      </WorkbookInspectorActionButton>
+      </Button>
     </section>
   );
 }

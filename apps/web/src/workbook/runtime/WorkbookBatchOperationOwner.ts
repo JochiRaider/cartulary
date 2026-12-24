@@ -1,16 +1,20 @@
 import { observeAsyncOperation } from "../../services/asyncObservation";
 import type { SecureTransactionIdPort } from "../mutations/secureTransactionId";
 import type { WorkbookMutationAuthority } from "../mutations/workbookMutationAuthority";
-import type { PendingReplayUnitState } from "./pending/workbookPendingQueue";
-import type {
-  WorkbookBatchAdmission,
-  WorkbookBatchAttempt,
-  WorkbookBatchEntry,
-  WorkbookBatchPlan,
-  WorkbookBatchReceipt,
-  WorkbookBatchSnapshot,
-  WorkbookBatchTransport,
-  WorkbookBatchTransportOutcome,
+import {
+  type PendingReplayUnitState,
+  pendingCellWriteKey,
+} from "./pending/workbookPendingQueue";
+import {
+  type WorkbookBatchAdmission,
+  type WorkbookBatchAttempt,
+  type WorkbookBatchEntry,
+  type WorkbookBatchPlan,
+  type WorkbookBatchReceipt,
+  type WorkbookBatchSnapshot,
+  type WorkbookBatchTransport,
+  type WorkbookBatchTransportOutcome,
+  workbookBatchFieldKeys,
 } from "./workbookBatchOperation";
 
 type PendingBatchOverlap = Pick<
@@ -53,6 +57,7 @@ export class WorkbookBatchOperationOwner {
   private authorityGeneration = 0;
   private wakeQueued = false;
   private admissionError: string | null = null;
+  private pendingCellKeys: ReadonlySet<string> = new Set();
   private snapshot: WorkbookBatchSnapshot = {
     authority: null,
     entries: [],
@@ -131,14 +136,17 @@ export class WorkbookBatchOperationOwner {
     this.pruneCompleted();
     this.publish();
   }
+  /**
+   * The committed cells an admitted batch has yet to write: every field of
+   * every record target, from admission until the server acknowledges or
+   * rejects it. An uncertain batch may have been applied, so its cells stay.
+   * The set keeps its identity until a cell enters or leaves it.
+   */
+  pendingCells = (): ReadonlySet<string> => this.pendingCellKeys;
   /** Save-state facts are separate from operation admission and refresh. */
   get unsettledMutationCount() {
     return [...this.entries.values()].filter(
-      ({ entry }) =>
-        !entry.receipt &&
-        ["waiting", "preparing", "submitting", "uncertain"].includes(
-          entry.phase,
-        ),
+      ({ entry }) => !entry.receipt && unsettledPhases.has(entry.phase),
     ).length;
   }
 
@@ -508,8 +516,32 @@ export class WorkbookBatchOperationOwner {
         : [],
       admissionError: this.authority ? this.admissionError : null,
     };
+    const cells = new Set(
+      this.snapshot.entries.flatMap((entry) =>
+        unsettledPhases.has(entry.phase) ? batchCells(entry.plan) : [],
+      ),
+    );
+    if (
+      cells.size !== this.pendingCellKeys.size ||
+      [...cells].some((key) => !this.pendingCellKeys.has(key))
+    )
+      this.pendingCellKeys = cells;
     for (const listener of this.listeners) listener();
   }
+}
+const unsettledPhases: ReadonlySet<WorkbookBatchEntry["phase"]> = new Set([
+  "waiting",
+  "preparing",
+  "submitting",
+  "uncertain",
+]);
+function batchCells(plan: WorkbookBatchPlan): readonly string[] {
+  const fieldKeys = workbookBatchFieldKeys(plan);
+  return plan.recordIds.flatMap((recordId) =>
+    fieldKeys.map((fieldKey) =>
+      pendingCellWriteKey(plan.request.view_schema_id, recordId, fieldKey),
+    ),
+  );
 }
 function affectsUnit(plan: WorkbookBatchPlan, unit: PendingBatchOverlap) {
   return (

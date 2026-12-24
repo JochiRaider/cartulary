@@ -1,8 +1,14 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
-import { Search } from "lucide-react";
-import { type RefObject, useId, useLayoutEffect } from "react";
+import {
+  type CSSProperties,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+} from "react";
+import { Button } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
-import { workbookQuietCommandStyle } from "../components/workbookFormStyles";
+import { workbookTypography } from "../components/workbookFormStyles";
 import { menuStyle } from "../components/workbookGridControlStyles";
 import type { WorkbookChromeMode } from "../layout/workbookResponsiveLayout";
 import {
@@ -66,21 +72,20 @@ export function WorkbookFindControl({
       data-grid-editor-external-action="true"
       style={{ position: "relative" }}
     >
-      <button
+      <Button
+        tone="quiet"
         aria-label={presentation.scopeLabel}
         aria-expanded={snapshot.open}
         aria-controls={`${id}-panel`}
-        type="button"
         title={presentation.scopeLabel}
         disabled={!binding.available}
-        style={buttonStyle}
         onPointerDown={() => binding.capture()}
         onFocus={(event) => binding.capture(event.relatedTarget)}
         onClick={binding.open}
       >
-        <Search aria-hidden="true" size={16} />
+        <Icon id="find" />
         {compact ? null : "Find"}
-      </button>
+      </Button>
       {snapshot.open ? (
         <section
           id={`${id}-panel`}
@@ -127,7 +132,7 @@ export function WorkbookFindControl({
             value={snapshot.term}
             onChange={(event) => binding.changeTerm(event.currentTarget.value)}
             style={{
-              ...buttonStyle,
+              ...findInputStyle,
               boxSizing: "border-box",
               resize: "vertical",
               inlineSize: "100%",
@@ -152,30 +157,27 @@ export function WorkbookFindControl({
               />{" "}
               Match case
             </label>
-            <button
-              type="button"
-              style={buttonStyle}
+            <Button
+              tone="quiet"
               disabled={!canNavigate}
               onClick={() => void binding.navigate(-1)}
             >
               Previous
-            </button>
-            <button
-              type="button"
-              style={buttonStyle}
+            </Button>
+            <Button
+              tone="quiet"
               disabled={!canNavigate}
               onClick={() => void binding.navigate(1)}
             >
               Next
-            </button>
-            <button
-              type="button"
-              style={buttonStyle}
+            </Button>
+            <Button
+              tone="quiet"
               aria-label="Close Find"
               onClick={() => void binding.close()}
             >
               Close
-            </button>
+            </Button>
           </div>
           <p id={`${id}-status`} style={{ margin: 0 }}>
             {status}
@@ -208,4 +210,14 @@ export function WorkbookFindControl({
     </div>
   );
 }
-const buttonStyle = workbookQuietCommandStyle;
+
+// The term field sits among the Find commands and takes their box.
+const findInputStyle = {
+  ...workbookTypography("button"),
+  border: "1px solid transparent",
+  borderRadius: "var(--ct-component-button-quiet-rounded)",
+  background: "var(--ct-component-button-quiet-backgroundColor)",
+  color: "var(--ct-component-button-quiet-textColor)",
+  padding: "var(--ct-component-button-quiet-padding)",
+  minBlockSize: "var(--ct-component-button-quiet-minBlockSize)",
+} satisfies CSSProperties;

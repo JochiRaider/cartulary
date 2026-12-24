@@ -88,7 +88,7 @@ describe("timelineRowsModel", () => {
 
     expect(nextDraftIndex).toHaveBeenCalledOnce();
     expect(added.rows.map((row) => row.key)).toEqual(["row-a", "draft-7"]);
-    expect(added.draftFocusKey).toBe("draft-7:activitySynopsisText:grid");
+    expect(added.draftRowKey).toBe("draft-7");
 
     const existingRows = [
       ...committedRows,
@@ -99,7 +99,7 @@ describe("timelineRowsModel", () => {
       rows: existingRows,
     });
     expect(nextDraftIndex).toHaveBeenCalledOnce();
-    expect(retained).toEqual({ rows: existingRows, draftFocusKey: null });
+    expect(retained).toEqual({ rows: existingRows, draftRowKey: null });
   });
 
   it("builds draft and committed rows with stable semantic identities", () => {
@@ -126,7 +126,7 @@ describe("timelineRowsModel", () => {
     ]);
     expect(gridRows.draftRow).toMatchObject({
       kind: "draft",
-      gutterLabel: "+",
+      gutterContent: "draft:draft",
     });
     expect(gridRows.recordRows.map((row) => row.gutterLabel)).toEqual([
       "2",

@@ -593,8 +593,8 @@
     },
     "error_presentations": {
       "type": "array",
-      "minItems": 12,
-      "maxItems": 12,
+      "minItems": 13,
+      "maxItems": 13,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -612,6 +612,7 @@
               "local_validation",
               "same_field_conflict",
               "client_txn_conflict",
+              "terminal_replay_failure",
               "queue_overflow",
               "stale_refresh",
               "initial_load_failure",

@@ -299,10 +299,13 @@ retargeting MUST clear or replace the previous subject before new-subject conten
 is painted. Design §12.7 owns the presentation vocabulary and composition.
 
 Ordinary Details MUST open with saved values and explicit field-level editing.
-Only `Update` or `Ctrl/Cmd+Enter` submits its attached ordinary editor. Blur,
-Tab, field switching, closing, and navigation MUST NOT submit it. Enter retains
-native control behavior; IME composition and nested picker commands precede
-submission. Escape first detaches the ordinary editor while retaining unfinished
+Its attached ordinary editor is submitted only by `Update`, by
+`Ctrl/Cmd+Enter`, or by `Enter` in a control that uses the field's grid-editor
+key contract under REQ-03-218, where `Shift+Enter` inserts a newline in a field
+that admits one. A control presented for narrative reading keeps native Enter.
+Blur, Tab, field switching, closing, and navigation MUST NOT submit an ordinary
+editor. IME composition and nested picker commands precede submission in every
+control. Escape first detaches the ordinary editor while retaining unfinished
 authoring; a subsequent Escape follows the inspector-close contract. Explicit
 Discard retires the draft. At most one ordinary Details editor is attached at a
 time. These rules apply to Timeline inspector scalar editing as well as other
@@ -475,7 +478,7 @@ raw authoring. Pointer sizing MUST preserve the active editor and caret. Hiding
 an edited field or resetting it out of presentation MUST detach only its editor
 presentation, retaining work under REQ-03-298. Layout actions MUST NOT dispatch
 record mutations. This exception does not alter ordinary editor-to-cell or
-outside-focus acceptance rules in REQ-03-218/300.
+outside-focus departure rules in REQ-03-218/300.
 The existing Columns surface MUST expose Freeze through this column and Unfreeze
 columns. Resolve the prefix against complete semantic order, preserve hidden
 boundary identity and recompute after reorder. All-hidden layouts retain a usable
@@ -853,7 +856,8 @@ A deliberate record-location action MUST capture its semantic destination and
 origin and retain the prior authorized presentation until the destination is
 admissible. Explicit browsing MAY detach invalid/unsubmitted authoring under
 §14.9; omission of detachment leaves the existing attachment. Navigation MUST
-NOT submit or discard authoring or bypass ordinary cell acceptance gates.
+NOT submit or discard authoring or bypass the ordinary cell departure rule of
+REQ-03-300.
 
 | Outcome | Required presentation |
 | --- | --- |
@@ -1783,14 +1787,17 @@ In the base profile, the local pending queue MUST NOT be relied on to survive:
 
 The client MUST support a capacity of exactly `64` replay units per `(incident_id, client_instance_id)`. Replay MUST be FIFO by original enqueue order. The client MUST NOT reorder queued writes by visible row order, sort order, record type, or other presentation-derived state.
 
-Local queue admission is not authoritative acceptance. Ordinary editor-to-cell
-navigation under REQ-03-300 and REQ-03-218 MUST wait for authoritative acceptance.
+Local queue admission is not authoritative acceptance: an admitted write MUST
+NOT be presented as saved. Ordinary editor-to-cell navigation under REQ-03-300
+and REQ-03-218 proceeds on admission and MUST NOT wait for authoritative
+acceptance.
 Explicit sheet or saved-view switching MUST allow presentation to detach while
 retaining admitted work in the same incident and client instance. Returning MUST
 preserve the original edit identity and pending state. Detachment MUST NOT cancel
 an admitted mutation, admit it again, or mark it saved. Completion after
-detachment MUST NOT reopen the old editor or restore its obsolete focus or
-navigation destination. Overflow refusal MUST retain the unsaved local draft
+detachment or departure MUST NOT reopen the old editor, move focus, or restore
+an obsolete focus or navigation destination. Overflow refusal MUST retain the
+unsaved local draft
 across explicit surface detachment within the same live runtime. Dismissing an
 overflow notice changes presentation only; its status action MUST remain
 available until the refused work is explicitly handled.
@@ -3354,9 +3361,11 @@ identity handoff and native composition MUST follow §7 and REQ-03-298 independe
 of mounted controls; capture MUST NOT reset newer input or steal newer focus
 intent. Buttons, checkboxes, relationship chips, overflow controls, collection-token controls, and other owner-declared embedded actions MUST execute only their declared action and MUST NOT activate a parent scalar editor.
 
-Moving from an active editor to another cell or outside focus MUST use one deduplicated commit transition. The destination MAY open only after acceptance. Validation, same-field conflict, stale-target, authorization, and other rejection outcomes MUST retain the exact local draft, semantic target, and focusable original editor. `Escape` MUST cancel the draft and return focus to the same semantic cell anchor. Eligible Timeline keyboard entry, rejection and editor cancellation retain a still-valid completed range under §13.4; editor cancellation MUST NOT also collapse that range. Authority loss remains subject to REQ-03-299/100.
+Moving from an active editor to another cell or outside focus MUST use one deduplicated commit transition. Departure is gated on local admission, not on authoritative acceptance. The destination MAY open as soon as the commit resolves locally: the value is valid for a local commit and either the local pending queue has admitted its write under REQ-03-099 or the commit needs no write. That decision MUST NOT wait for a server response, a retry or a refresh. A commit refused before admission, whether for local validation, an existing same-field conflict, a stale or missing target, lost write authority, a record blocked by another operation, or queue refusal, MUST retain the exact local draft, semantic target, and focusable original editor, and MUST NOT open the destination.
+
+An admitted write's outcome belongs to its semantic cell, identified by `view_schema_id`, `record_id` and `field_key`, and not to a mounted editor. From admission until authoritative acceptance the cell MUST present the submitted value as pending and MUST NOT present it as saved. A validation, same-field conflict, stale-target, authorization, or other rejection that arrives after departure MUST retain the exact submitted draft against that cell under REQ-03-298 and MUST mark the cell. It MUST NOT move focus, reopen an editor, change selection, or scroll. Explicit activation of the marked cell restores the draft inline for correction or discard. A rejection that arrives while the original editor is still attached retains that editor and its exact draft. REQ-03-099 and REQ-03-100 continue to govern queue order, replay and blocking; while replay is halted, later departures remain gated on admission and their cells stay pending. `Escape` MUST cancel the draft and return focus to the same semantic cell anchor. Eligible Timeline keyboard entry, rejection and editor cancellation retain a still-valid completed range under §13.4; editor cancellation MUST NOT also collapse that range. Authority loss remains subject to REQ-03-299/100.
 Profiles: base
-Verified by: AC-485, AC-569
+Verified by: AC-485, AC-569, AC-702
 
 **REQ-03-218**
 Editor-owned departure uses Enter to commit and move vertically and Tab to
@@ -3366,23 +3375,24 @@ next and previous visible row respectively, preserving the field. `Tab` and
 `Shift+Tab` MUST move between visible data fields and wrap across rows. At the
 outer Tab boundary, focus MUST leave for the adjacent shell region. The trailing
 creation draft participates when creation is authorized; navigation alone MUST
-NOT create an empty record. In edit mode, these keys MUST commit once and perform
-the same movement only after acceptance. Rejection MUST retain the exact draft
-and original focusable editor. Arrow keys in an editor retain caret ownership.
+NOT create an empty record. In edit mode, these keys MUST commit once and
+perform the same movement on admission under REQ-03-300. A commit refused
+before admission MUST retain the exact draft and original focusable editor.
+Arrow keys in an editor retain caret ownership.
 With a valid completed multi-cell range, Timeline uses §13.4's cyclic traversal
-for grid navigation and accepted editor departure. Multiline `Shift+Enter` MUST
+for grid navigation and admitted editor departure. Multiline `Shift+Enter` MUST
 insert a newline without committing or traversing. Correction-action access via
 `Alt+ArrowDown` MUST be available from the primary editor,
 including a closed native select; an open native picker retains dismissal.
 Native select `Enter` MUST
-remain native; `Tab`/`Shift+Tab` or explicit Commit controls depart through the
-existing acceptance gate. Native option navigation and picker dismissal, nested
+remain native; `Tab`/`Shift+Tab` or explicit Commit controls depart under the
+same admission rule. Native option navigation and picker dismissal, nested
 reference/collection controls and IME composition retain local ownership. No
 grid command may interpret a composition event as entry, commit, cancellation
 or traversal. This requirement's Timeline rules do not set another surface's
 outer navigation policy.
 Profiles: base
-Verified by: AC-005, AC-043
+Verified by: AC-005, AC-043, AC-702
 
 **REQ-03-219**
 Relationship cells MUST accept raw typing and MUST NOT require picker-first interaction.
@@ -3566,12 +3576,11 @@ new bulk operation or mutation authority.
 
 Tentative gesture, completed selection, active-cell focus, inspector context,
 and editor authoring MUST have separate lifetimes. Leaving an editor uses the
-existing deduplicated acceptance gate. While acceptance is pending, the client
-MUST retain editor focus and exact draft, distinguish the proposed range as
-tentative, and suspend gesture edge scrolling. It MUST NOT publish that range
-as accepted. Rejection retains the original focusable editor. Acceptance may
-complete only the latest still-current gesture whose semantic destination and
-captured membership remain valid. Superseding selection/focus intent MUST NOT
+departure rule of REQ-03-300. A departure refused before admission MUST cancel
+the gesture, retain editor focus and the exact draft, and publish no range. An
+admitted departure completes only the latest still-current gesture whose
+semantic destination and captured membership remain valid. Superseding
+selection/focus intent MUST NOT
 discard an earlier write's authoritative outcome or another authoring revision.
 
 Release outside the grid completes an admitted drag at its last valid bounded
@@ -3619,16 +3628,18 @@ and range-retirement semantics. Selection alone MUST NOT mutate or imply fill-al
 or another multi-record mutation. Ordinary
 stationary clicks retain REQ-03-300's replacement and single-click editing.
 
-Editor departure MUST capture its semantic destination and selection disposition
-against the accepted presentation before awaiting the existing deduplicated
-acceptance gate. Only the latest still-current intent may move after acceptance;
-repeated pending keys replace that destination rather than accumulating skipped
-cells or submitting again. Revalidate exact ordered range membership, destination,
+Editor departure MUST capture its semantic destination and selection
+disposition against the accepted presentation before it commits under
+REQ-03-300. Only the latest still-current intent may move on admission; a
+repeated key during one commit transition replaces that destination rather than
+accumulating skipped cells or submitting again. Revalidate exact ordered range
+membership, destination,
 accepted scope and authority before movement. A compatible value/version update
 or append outside the range may preserve that destination. Membership or scope
 invalidation cancels movement without discarding an authoritative write outcome,
-newer authoring or existing recovery. Rejection keeps the exact draft, original
-eligible focusable editor and still-valid range. Explicit Commit saves without
+newer authoring or existing recovery. A commit refused before admission keeps
+the exact draft, original eligible focusable editor and still-valid range.
+Explicit Commit saves without
 inventing a movement intent. Editor focus MUST NOT silently select an Inspector
 subject; explicit pointer inspection retains its owner.
 
@@ -3698,16 +3709,16 @@ same-schema saved-view replacement.
 
 Opening or refocusing Find MAY borrow focus from unfinished authoring
 without submitting, discarding or copying the draft. This narrow exception uses
-REQ-03-298's retained owner; it creates no second draft store. Explicit movement
-to a match MUST pass the existing deduplicated editor-departure acceptance gate
-under REQ-03-099/218/300. Pending acceptance retains the original accessible
-editor; rejection preserves its exact draft. Find owns no mutation payload,
+REQ-03-298's retained owner; it creates no second draft store. Explicit
+movement to a match MUST use the editor-departure rule of REQ-03-099/218/300. A
+commit refused before admission retains the original accessible editor and its
+exact draft. Find owns no mutation payload,
 retry, transaction identity or write settlement. Recordless authoring remains
 retained, and Find navigation MUST NOT create a record. Ordinary Entity inspector
 scalar and alias drafts remain explicitly submitted under §2.3A: borrowing focus
 and navigating matches MUST NOT submit them or retarget their inspector subject.
-Only an active Grid Adapter editor uses its existing departure acceptance gate
-on Hosts and Identities. Timeline retains its source-owned collection and
+Only an active Grid Adapter editor uses that departure rule on Hosts and
+Identities. Timeline retains its source-owned collection and
 inspector departure settlement.
 
 Successful navigation reveals and focuses the semantic cell in navigation mode,
@@ -3949,7 +3960,8 @@ including cursor checkpoints, under REQ-03-299/100.
 
 Explicit browsing actions MAY detach an invalid or unsubmitted editor while
 retaining its exact authoring state; they MUST NOT submit or discard that state.
-Ordinary cell navigation still follows REQ-03-218/300's acceptance gates. Timeline's
+Ordinary cell navigation still follows REQ-03-218/300's departure rule.
+Timeline's
 trailing creation draft remains after loaded committed rows; navigation alone
 MUST NOT create a record. The single creation pin retains exactly REQ-03-224's
 lifetime. Page eviction MUST NOT retarget or discard drafts, captured operations,

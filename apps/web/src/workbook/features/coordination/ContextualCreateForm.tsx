@@ -3,6 +3,7 @@ import {
   genericCreateSubmitTestId,
 } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import {
   workbookFormActionsStyle,
@@ -12,7 +13,6 @@ import {
   workbookFormHeadingStyle,
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { ContextualReferenceControl } from "./ContextualReferenceControl";
 import {
@@ -156,16 +156,16 @@ export function ContextualCreateForm({
       {snapshot.message ? <p role="status">{snapshot.message}</p> : null}
       <div style={workbookFormActionsStyle}>
         {snapshot.needsReview ? (
-          <WorkbookInspectorActionButton
+          <Button
             tone="secondary"
             type="button"
             disabled={disabled || !owner.canSubmit()}
             onClick={() => void owner.review()}
           >
             Review retained context
-          </WorkbookInspectorActionButton>
+          </Button>
         ) : null}
-        <WorkbookInspectorActionButton
+        <Button
           tone="primary"
           type="button"
           data-testid={genericCreateSubmitTestId(draft.target.viewSchemaId)}
@@ -173,22 +173,22 @@ export function ContextualCreateForm({
           onClick={onSubmit}
         >
           {workbookInspectorCreateCommitLabel(draft.feature.label)}
-        </WorkbookInspectorActionButton>
-        <WorkbookInspectorActionButton
+        </Button>
+        <Button
           tone="secondary"
           type="button"
           onClick={() => owner.detach(attachment)}
         >
           Keep draft and close
-        </WorkbookInspectorActionButton>
-        <WorkbookInspectorActionButton
+        </Button>
+        <Button
           tone="secondary"
           type="button"
           disabled={disabled}
           onClick={() => owner.discard()}
         >
           Discard draft
-        </WorkbookInspectorActionButton>
+        </Button>
       </div>
     </section>
   );

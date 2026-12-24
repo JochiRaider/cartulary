@@ -3,6 +3,7 @@ import {
   genericCreateSubmitTestId,
 } from "@cartulary/ui-contracts";
 import { useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   workbookFormInputStyle as fieldStyle,
   workbookFormActionsStyle,
@@ -12,7 +13,6 @@ import {
   workbookFormHeadingStyle,
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { NoteSourceControl } from "./NoteSourceControl";
 import { noteCreateView } from "./noteCreateModel";

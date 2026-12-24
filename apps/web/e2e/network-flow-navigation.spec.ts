@@ -208,7 +208,7 @@ test("Network Analysis navigates exact temporal contributors and rejects superse
   await expect(page.getByText("Bucket 2 of 3", { exact: true })).toBeVisible();
   await expect(
     page
-      .getByTestId(networkAnalysisTestId("status-strip"))
+      .getByTestId(networkAnalysisTestId("status"))
       .locator("[data-network-flow-state]"),
   ).toHaveAttribute("data-network-flow-state", "graph_available");
   // Sentinel: an app-issued tables read settles through the same request

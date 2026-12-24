@@ -4,7 +4,7 @@ import {
   type GridColumn,
   type GridDataRow,
   type GridDraftRow,
-  type GridEditCommitOutcome,
+  type GridEditCommitResult,
   type GridGroupingDescriptor,
   type GridHandle,
   GridViewport,
@@ -21,7 +21,6 @@ import {
   workbookRowActionMenuButtonTestId,
 } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
-import { MoreHorizontal } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -30,6 +29,12 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  Button,
+  IconButton,
+  InformationChip,
+} from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { type SheetRef, sheetRefKey } from "../../shared/sheetRef";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import { createAssessmentCandidateReader } from "../adapters/createAssessmentCandidateReader";
@@ -56,7 +61,10 @@ import {
   useWorkbookFind,
   type WorkbookFindFocusLoan,
 } from "../find/useWorkbookFind";
-import { WorkbookFindControl } from "../find/WorkbookFindControl";
+import {
+  useWorkbookCellWriteState,
+  workbookCellWriteGridState,
+} from "../hooks/useWorkbookCellWriteState";
 import { useWorkbookSemanticGridFocus } from "../hooks/useWorkbookSemanticGridFocus";
 import { useRetainedInspectorRow } from "../inspector/useRetainedInspectorRow";
 import { WorkbookExplicitPatchRecovery } from "../inspector/WorkbookExplicitPatchRecovery";
@@ -132,6 +140,7 @@ import {
   WorkbookViewBar,
   type WorkbookViewBarWorkingSetBinding,
 } from "./WorkbookViewBar";
+import { workbookGridActionLayoutStyle } from "./workbookFormStyles";
 
 const hostsContract = requireViewContract(hostsViewSchemaId);
 const identitiesContract = requireViewContract(identitiesViewSchemaId);
@@ -177,9 +186,9 @@ function entityCellContent(
     return row.aliasTexts.length > 0 ? (
       <div style={entityAliasListStyle}>
         {row.aliasTexts.map((alias) => (
-          <span key={alias} style={tagChipStyle}>
+          <InformationChip key={alias} style={tagChipStyle}>
             {alias}
-          </span>
+          </InformationChip>
         ))}
       </div>
     ) : (
@@ -337,6 +346,9 @@ export function EntityWorkbookSurface({
       }),
     [rows, surface, collaboration.presence],
   );
+  const creationInFlight = mutationRuntime.ordinaryCreate.busy(
+    contract.viewSchemaId,
+  );
   const entityDraftRow = useMemo<GridDraftRow<EntityRow> | undefined>(
     () =>
       !showOrdinaryDraft
@@ -344,11 +356,11 @@ export function EntityWorkbookSurface({
         : {
             kind: "draft",
             data: draftEntityRow,
-            gutterContent: "+",
-            gutterLabel: "Draft row",
+            gutterContent: <Icon id="add_row" size={14} />,
+            pending: creationInFlight,
             testId: workbookInlineDraftRowTestId(surface),
           },
-    [showOrdinaryDraft, draftEntityRow, surface],
+    [creationInFlight, showOrdinaryDraft, draftEntityRow, surface],
   );
   const compareValues = useGroupComparison(contract, queryState.groupBy);
   const grouping = useMemo<GridGroupingDescriptor<EntityRow> | null>(() => {
@@ -548,15 +560,21 @@ export function EntityWorkbookSurface({
       ),
     [contract.viewSchemaId, mutationRuntime],
   );
+  const cellWriteState = useWorkbookCellWriteState(
+    mutationRuntime.cellWrites,
+    contract.viewSchemaId,
+  );
+  // Answers at once: the queue took the write, or the reason it did not. The
+  // server's later answer reaches the cell through `cellWriteState`.
   const commitGridEdit = useCallback(
-    async (
+    (
       fieldKey: string,
       draftValue: string | null,
       target: {
         readonly baseRowVersion: number;
         readonly recordId: string;
       },
-    ): Promise<GridEditCommitOutcome> => {
+    ): GridEditCommitResult => {
       const field = contract.fieldMap[fieldKey];
       if (field?.gridEditable !== true) {
         return {
@@ -613,7 +631,7 @@ export function EntityWorkbookSurface({
         surfaceLabel: contract.title,
         viewSchemaId: contract.viewSchemaId,
       });
-      return outcome.kind === "admitted" ? outcome.completion : outcome;
+      return outcome.kind === "admitted" ? { kind: "admitted" } : outcome;
     },
     [contract, mutationRuntime, rows, sheetRef],
   );
@@ -670,6 +688,8 @@ export function EntityWorkbookSurface({
         editor:
           field?.gridEditable === true
             ? workbookGridEditorAdapter({
+                discardRejectedWrite: (cell) =>
+                  mutationRuntime.discardRejectedCellWrite(cell),
                 drafts: mutationRuntime.gridDrafts,
                 viewSchemaId: contract.viewSchemaId,
                 readRow: (row: EntityRow) => row.rawRow,
@@ -704,6 +724,7 @@ export function EntityWorkbookSurface({
               collectionMode="add"
               field={writableField}
               focusTargetRef={focusTargetRef}
+              prompt={writableField.label}
               surface="grid"
               testId={genericCreateFieldTestId(writableField.fieldKey)}
               value={createDraft[writableField.fieldKey] ?? ""}
@@ -780,30 +801,28 @@ export function EntityWorkbookSurface({
     width: 76,
     minWidth: 76,
     renderDraftCell: () => (
-      <button
+      <Button
+        tone="secondary"
         data-testid={genericCreateSubmitTestId(contract.viewSchemaId)}
         disabled={
           !canCreateRows ||
           mutationRuntime.ordinaryCreate.busy(contract.viewSchemaId)
         }
-        style={secondaryActionButtonStyle}
-        type="button"
+        style={workbookGridActionLayoutStyle}
         onClick={() => {
           void submitEntityCreate();
         }}
       >
         Commit
-      </button>
+      </Button>
     ),
     renderCell: ({ data: row }) => (
       <span
         data-testid={workbookRowActionMenuButtonTestId(surface, row.recordId)}
       >
-        <button
+        <IconButton
           data-testid={entityInspectButtonTestId(entityType, row.recordId)}
-          aria-label={`Inspect ${row.label}`}
-          style={rowMenuButtonStyle}
-          type="button"
+          label={`Inspect ${row.label}`}
           onClick={() => {
             inspectorContinuityTokenRef.current = entityFocus.port.capture({
               fieldKey:
@@ -816,8 +835,8 @@ export function EntityWorkbookSurface({
             entityInspector.openForRecord(row.recordId);
           }}
         >
-          <MoreHorizontal aria-hidden="true" size={16} />
-        </button>
+          <Icon id="inspector_open" />
+        </IconButton>
       </span>
     ),
   };
@@ -883,6 +902,14 @@ export function EntityWorkbookSurface({
               columns={entityColumns}
               dataState={dataState}
               getCellState={({ anchor }) => ({
+                ...(anchor.rowIdentity.kind === "core_record"
+                  ? workbookCellWriteGridState(
+                      cellWriteState(
+                        anchor.rowIdentity.recordId,
+                        anchor.fieldKey,
+                      ),
+                    )
+                  : {}),
                 findMatch: find.cellMatch(anchor),
               })}
               density={density}
@@ -935,12 +962,7 @@ export function EntityWorkbookSurface({
         <WorkbookViewBar
           addRowDisabled={!canCreateRows}
           chromeMode={chromeMode}
-          findControls={
-            <WorkbookFindControl
-              binding={find.control}
-              chromeMode={chromeMode}
-            />
-          }
+          find={find.control}
           workingSet={viewBarWorkingSet}
           onAddRow={focusEntityDraft}
           onInspectorOpen={() => {
@@ -957,34 +979,6 @@ export function EntityWorkbookSurface({
 
 const gridShellStyle = {
   ...workbookSurfaceGridShellStyle,
-};
-
-const actionButtonStyle = {
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  border: "var(--ct-component-button-secondary-border)",
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  padding: "0.55rem 0.9rem",
-  font: "inherit",
-  cursor: "pointer",
-};
-
-const secondaryActionButtonStyle = {
-  ...actionButtonStyle,
-  background: "var(--ct-colors-surface-3)",
-};
-
-const rowMenuButtonStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "1.75rem",
-  height: "1.75rem",
-  borderRadius: "var(--ct-rounded-sm)",
-  border: "var(--ct-border-hairline)",
-  background: "transparent",
-  color: "var(--ct-colors-ink-muted)",
-  cursor: "pointer",
 };
 
 const draftCellPlaceholderStyle = {
@@ -1010,9 +1004,5 @@ const entityAliasListStyle = {
   gap: "0.35rem",
 };
 
-const tagChipStyle = {
-  ...relationshipChipStyle,
-  border: "var(--ct-component-chip-border)",
-  background: "var(--ct-component-chip-backgroundColor)",
-  color: "var(--ct-component-chip-textColor)",
-};
+// Layout only: the control layer paints an alias chip.
+const tagChipStyle = relationshipChipStyle;

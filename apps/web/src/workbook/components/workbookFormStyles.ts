@@ -9,7 +9,10 @@ export function workbookTypography(
     | "compact-metadata"
     | "button"
     | "mono",
-): CSSProperties {
+): Pick<
+  CSSProperties,
+  "fontFamily" | "fontSize" | "fontWeight" | "lineHeight" | "letterSpacing"
+> {
   return {
     fontFamily: `var(--ct-typography-${role}-fontFamily)`,
     fontSize: `var(--ct-typography-${role}-fontSize)`,
@@ -27,41 +30,11 @@ export const workbookReferenceIdentityStyle = {
   whiteSpace: "normal",
 } satisfies CSSProperties;
 
-export const workbookQuietCommandStyle = {
-  ...workbookTypography("button"),
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: "var(--ct-spacing-xs)",
-  border: "1px solid transparent",
-  borderRadius: "var(--ct-component-button-quiet-rounded)",
-  background:
-    "var(--ct-command-background, var(--ct-component-button-quiet-backgroundColor))",
-  color:
-    "var(--ct-command-foreground, var(--ct-component-button-quiet-textColor))",
-  padding: "var(--ct-component-button-quiet-padding)",
-  minBlockSize: "var(--ct-component-button-quiet-minBlockSize)",
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-} satisfies CSSProperties;
-
-// Only quiet commands consume these local state variables. Feature admission is
-// still expressed by each native control's disabled/aria-disabled/busy state.
-export const workbookCommandStateStyles = `
+// Shell-wide rules that are not a control's paint: the control layer owns the
+// rest, hover, pressed, loading and disabled states of every button.
+export const workbookShellStateStyles = `
 .cartulary-shell .workbook-query-summary:empty { display: none; }
-.cartulary-shell :is(button, summary):hover:not(:disabled):not([aria-disabled="true"]) {
-  --ct-command-background: var(--ct-component-button-quiet-hoverBackgroundColor);
-  --ct-command-foreground: var(--ct-colors-ink);
-}
-.cartulary-shell :is(button, summary):is(:disabled, [aria-disabled="true"]) {
-  --ct-command-foreground: var(--ct-component-button-quiet-disabledTextColor);
-  cursor: not-allowed;
-}
-.cartulary-shell button[aria-busy="true"] {
-  --ct-command-background: var(--ct-component-button-quiet-hoverBackgroundColor);
-  cursor: progress;
-}
-.cartulary-shell :is(button, summary, select):focus-visible {
+.cartulary-shell :is(summary, select):focus-visible {
   outline: var(--ct-component-focus-ring-border);
   outline-offset: var(--ct-component-focus-ring-offset);
 }
@@ -101,20 +74,9 @@ export const workbookFormFieldsStyle = {
 } satisfies CSSProperties;
 export const workbookFormMessageStyle = { margin: 0 } satisfies CSSProperties;
 
-export const workbookFormButtonStyle = {
-  ...workbookTypography("button"),
-  maxInlineSize: "100%",
-  overflowWrap: "anywhere",
-  border: "var(--ct-component-button-secondary-border)",
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  background: "var(--ct-component-button-secondary-backgroundColor)",
-  color: "var(--ct-component-button-secondary-textColor)",
-  padding: "var(--ct-component-button-secondary-padding)",
-} satisfies CSSProperties;
-
 // Grid action controls share button states while fitting the selected row density.
-export const workbookGridActionButtonStyle = {
-  ...workbookFormButtonStyle,
+// Layout only: a grid action fits the row's density and type size.
+export const workbookGridActionLayoutStyle = {
   fontSize: "inherit",
   lineHeight: "inherit",
   padding: "0 var(--ct-spacing-xs)",

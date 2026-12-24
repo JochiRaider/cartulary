@@ -10,12 +10,12 @@ import {
   type RefObject,
   useLayoutEffect,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { useRegisteredOverlayNavigation } from "../../../shared/useRegisteredOverlayNavigation";
 import { workbookViewportOverlayScrollableStyle } from "../../layout/workbookShellStyles";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { TimelineRowContextMenuPosition } from "../models/timelineControllerPorts";
 import type { WorkbookRow } from "../models/timelineRowModel";
-import { actionButtonStyle } from "./TimelineWorkbookStyles";
 
 type TimelineRowContextMenuProps = {
   readonly position: TimelineRowContextMenuPosition;
@@ -169,13 +169,13 @@ export function TimelineRowContextMenu({
         }
       }}
     >
-      <button
+      <Button
+        tone="secondary"
         ref={navigation.registerItem("inspect")}
         aria-description="Opens this record in the Inspector."
         data-testid={rowInspectButtonTestId(availableRecordId)}
         style={timelineActionButtonStyle}
         tabIndex={navigation.tabIndexFor("inspect")}
-        type="button"
         onClick={() => {
           closeAfterAction(() => {
             onInspectRow(availableRecordId);
@@ -185,14 +185,14 @@ export function TimelineRowContextMenu({
         onFocus={() => navigation.onItemFocus("inspect")}
       >
         Inspect
-      </button>
-      <button
+      </Button>
+      <Button
+        tone="secondary"
         ref={navigation.registerItem("history")}
         aria-description="Opens this record’s History in the Inspector."
         data-testid={rowHistoryOpenButtonTestId(availableRecordId)}
         style={timelineActionButtonStyle}
         tabIndex={navigation.tabIndexFor("history")}
-        type="button"
         onClick={() => {
           closeAfterAction(() => {
             onOpenHistory(availableRecordId);
@@ -202,8 +202,9 @@ export function TimelineRowContextMenu({
         onFocus={() => navigation.onItemFocus("history")}
       >
         History
-      </button>
-      <button
+      </Button>
+      <Button
+        tone="secondary"
         ref={navigation.registerItem("mark-reviewed")}
         aria-description="Marks this record reviewed and opens History."
         data-testid={timelineRowMarkReviewedButtonTestId(availableRecordId)}
@@ -211,7 +212,6 @@ export function TimelineRowContextMenu({
         title={reviewDisabledReason ?? undefined}
         style={timelineActionButtonStyle}
         tabIndex={navigation.tabIndexFor("mark-reviewed")}
-        type="button"
         onClick={() => {
           closeAfterAction(() => {
             onMarkReviewed(row.key);
@@ -221,8 +221,9 @@ export function TimelineRowContextMenu({
         onFocus={() => navigation.onItemFocus("mark-reviewed")}
       >
         Mark reviewed
-      </button>
-      <button
+      </Button>
+      <Button
+        tone="secondary"
         ref={navigation.registerItem("supersede")}
         aria-description="Opens review before superseding this record."
         data-testid={timelineRowSupersedeButtonTestId(availableRecordId)}
@@ -230,7 +231,6 @@ export function TimelineRowContextMenu({
         title={supersedeDisabledReason ?? undefined}
         style={timelineActionButtonStyle}
         tabIndex={navigation.tabIndexFor("supersede")}
-        type="button"
         onClick={() => {
           closeAfterAction(() => {
             onSupersede(row.key);
@@ -240,7 +240,7 @@ export function TimelineRowContextMenu({
         onFocus={() => navigation.onItemFocus("supersede")}
       >
         Supersede
-      </button>
+      </Button>
     </div>
   );
 }
@@ -263,9 +263,8 @@ const actionPopoverStyle = {
   boxShadow: "var(--ct-elevation-popover)",
 };
 
+// Layout only: a row action fills its column at the row's type size.
 const timelineActionButtonStyle = {
-  ...actionButtonStyle,
-  boxSizing: "border-box" as const,
   fontSize: "0.85rem",
   lineHeight: 1.1,
   padding: "0.45rem 0.3rem",

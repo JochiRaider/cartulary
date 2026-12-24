@@ -1,6 +1,6 @@
 import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
-import { NetworkFlowButton } from "./NetworkFlowControls";
+import { Button } from "../shared/controls/controls";
 import type { NetworkFlowPageNavigation } from "./useNetworkFlowPagedQuery";
 
 export type NetworkFlowPageFeedback = {
@@ -89,14 +89,14 @@ export function NetworkFlowQueryPagination({
       className="network-flow-pagination"
       style={paginationStyle}
     >
-      <NetworkFlowButton
+      <Button
+        tone="secondary"
         data-testid={networkAnalysisTestId("page-previous")}
         aria-disabled={!page.canPrevious || pending !== null}
-        variant="secondary"
         onClick={page.previousPage}
       >
         Previous
-      </NetworkFlowButton>
+      </Button>
       <span
         aria-live="polite"
         aria-atomic="true"
@@ -105,30 +105,30 @@ export function NetworkFlowQueryPagination({
         {displayed}
         {progress ? ` · ${progress}` : ""}
       </span>
-      <NetworkFlowButton
+      <Button
+        tone="secondary"
         data-testid={networkAnalysisTestId("page-next")}
         aria-disabled={!page.canNext || pending !== null}
-        variant="secondary"
         onClick={page.nextPage}
       >
         Next
-      </NetworkFlowButton>
-      <NetworkFlowButton
+      </Button>
+      <Button
+        tone="secondary"
         aria-disabled={!page.canRefresh || pending !== null}
-        variant="secondary"
         onClick={page.refresh}
       >
         Refresh page
-      </NetworkFlowButton>
-      <NetworkFlowButton
+      </Button>
+      <Button
+        tone="secondary"
         aria-disabled={recoveryDisabled}
-        variant="secondary"
         onClick={() => {
           if (!recoveryDisabled) recovery.invoke();
         }}
       >
         {recovery.label}
-      </NetworkFlowButton>
+      </Button>
     </nav>
   );
 }

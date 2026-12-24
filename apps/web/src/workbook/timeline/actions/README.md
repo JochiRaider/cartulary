@@ -59,9 +59,9 @@ alone enters the retained mutation and exact-replay lifetime.
 | [timelineMentionOperationModel.ts](timelineMentionOperationModel.ts) | Mention subjects, authority, actions, reviews, attempts, and retained resolution state. |
 | [timelineMentionOwnerFor.ts](timelineMentionOwnerFor.ts) | Resolves the Timeline mention-operation owner for a workbook mutation runtime. |
 | [TimelineMentionRecovery.tsx](TimelineMentionRecovery.tsx) | Separate entity-creation and mention-resolution recovery for retained operations. |
-| [TimelineSupersessionEditor.tsx](TimelineSupersessionEditor.tsx) | Timeline supersession reason authoring, replacement selection, and explicit confirmation. |
+| [TimelineSupersessionEditor.tsx](TimelineSupersessionEditor.tsx) | Timeline supersession reason authoring, replacement selection, and explicit confirmation. Cancel returns focus to the Supersede command. |
 | [useTimelineCandidates.ts](useTimelineCandidates.ts) | Paged Timeline replacement candidate reads with authority and request-lifetime fencing. |
-| [useTimelineCaptureActions.ts](useTimelineCaptureActions.ts) | React binding for reviewed Timeline capture actions and retained operation state. |
+| [useTimelineCaptureActions.ts](useTimelineCaptureActions.ts) | React binding for reviewed Timeline capture actions and retained operation state. A submission from the Inspector moves focus to the record's History (Core 03 REQ-03-283). |
 | [WorkbookTimelineCaptureActionOwner.ts](WorkbookTimelineCaptureActionOwner.ts) | Timeline review/supersession admission, captured attempts, acknowledgement, and reconciliation ownership. |
 | [WorkbookTimelineMentionOperationOwner.ts](WorkbookTimelineMentionOperationOwner.ts) | Owns mention resolution and optional Entity creation with independent attempts and receipts. |
 

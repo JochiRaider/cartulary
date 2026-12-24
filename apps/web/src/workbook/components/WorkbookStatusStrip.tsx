@@ -3,7 +3,13 @@ import {
   saveStateTestId,
   workbookPresenceSummaryTestId,
 } from "@cartulary/ui-contracts";
-import { type ComponentProps, type CSSProperties, useId } from "react";
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  useId,
+} from "react";
+import { Button } from "../../shared/controls/controls";
 import type { SheetRef } from "../../shared/sheetRef";
 import {
   emptyPresenceScope,
@@ -31,6 +37,7 @@ import {
   visuallyHiddenStyle,
 } from "../utils/workbookStyles";
 import { presenceAccessibleLabel } from "./WorkbookPresenceMarkers";
+import { WorkbookStatusStripRegion } from "./WorkbookShellSlots";
 
 export type WorkbookConflictActivation = (
   invoker: HTMLButtonElement,
@@ -47,6 +54,36 @@ export function WorkbookObservedStatusStrip({
 }) {
   const status = useWorkbookMutationRuntime(source, sheetRef);
   return <WorkbookStatusStrip {...props} status={status} />;
+}
+
+/**
+ * The status strip of an extension workspace, complete: the strip's one
+ * container, the workbook's navigation and save status, then what the
+ * workspace states about itself. A workspace receives this whole and places it
+ * as its last row, so it has no strip of its own to build.
+ */
+export function WorkbookExtensionStatusStrip({
+  children,
+  ...status
+}: Omit<
+  ComponentProps<typeof WorkbookObservedStatusStrip>,
+  "presence" | "showPresence" | "workbookFocusAnchor"
+> & {
+  /** The workspace's own status. It shortens like the save detail does. */
+  readonly children?: ReactNode;
+}) {
+  return (
+    <WorkbookStatusStripRegion viewSchemaId="extension">
+      <WorkbookObservedStatusStrip
+        {...status}
+        showPresence={false}
+        workbookFocusAnchor={null}
+      />
+      {children === undefined || children === null ? null : (
+        <span style={statusStripSecondaryItemStyle}>{children}</span>
+      )}
+    </WorkbookStatusStripRegion>
+  );
 }
 
 /** Visible status is a projection. Save announcements belong to the shell host. */
@@ -102,7 +139,8 @@ export function WorkbookStatusStrip({
       >
         <span aria-hidden="true" style={statusIconStyle(status.primaryLabel)} />
         {canActivate ? (
-          <button
+          <Button
+            tone="quiet"
             aria-label={
               status.primaryLabel === "Conflict"
                 ? "Open conflict recovery"
@@ -112,11 +150,10 @@ export function WorkbookStatusStrip({
             data-testid={saveStateActionButtonTestId()}
             data-grid-editor-external-action="true"
             style={statusStripActionButtonStyle}
-            type="button"
             onClick={(event) => onActivateConflict(event.currentTarget, action)}
           >
             {label}
-          </button>
+          </Button>
         ) : (
           label
         )}
@@ -198,13 +235,9 @@ export function WorkbookPresenceSummary({
   );
 }
 
+// Layout only: the action sits in the strip's line of status text.
 const statusStripActionButtonStyle = {
-  appearance: "none",
-  border: 0,
-  borderRadius: "var(--ct-rounded-xs)",
-  background: "transparent",
-  color: "inherit",
-  cursor: "pointer",
   font: "inherit",
   padding: "0.1rem 0.2rem",
+  minBlockSize: 0,
 } satisfies CSSProperties;

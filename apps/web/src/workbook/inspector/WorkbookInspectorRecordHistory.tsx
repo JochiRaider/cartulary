@@ -5,6 +5,7 @@ import {
   rowHistoryReadControlTestId,
 } from "@cartulary/ui-contracts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { Button } from "../../shared/controls/controls";
 import type { RecordHistoryItem } from "../adapters/workbookHistoryResponse";
 import { HistoryLookupFeedback } from "../history/HistoryLookupFeedback";
 import {
@@ -16,7 +17,6 @@ import type { RecordHistoryRollbackAction } from "../history/workbookHistoryItem
 
 import type { WorkbookRecordSubject } from "../ports/WorkbookRecordSubject";
 import type { InspectorRecordHistoryAction } from "./inspectorCapabilityResolver";
-import { WorkbookInspectorActionButton } from "./presentation/WorkbookInspectorActions";
 import {
   WorkbookInspectorFeedbackView,
   WorkbookInspectorTechnicalDetails,
@@ -283,13 +283,13 @@ export function WorkbookRecordHistoryPanel({
           <>
             {refreshControl === undefined ||
             browsingControls !== undefined ? null : (
-              <WorkbookInspectorActionButton
+              <Button
                 data-testid={refreshControl.testId}
                 tone="secondary"
                 onClick={refreshControl.onRefresh}
               >
                 {refreshControl.label}
-              </WorkbookInspectorActionButton>
+              </Button>
             )}
             <WorkbookInspectorTechnicalDetails
               label="History request details"
@@ -306,13 +306,14 @@ export function WorkbookRecordHistoryPanel({
               ]}
             />
             {state.phase === "idle" && !browsingControls ? (
-              <WorkbookInspectorActionButton
+              <Button
+                tone="secondary"
                 data-inspector-section-entry
                 data-testid={openTestId}
                 onClick={onOpenHistory}
               >
                 {refreshLabel}
-              </WorkbookInspectorActionButton>
+              </Button>
             ) : null}
             {browsingControls ? (
               <div
@@ -323,7 +324,7 @@ export function WorkbookRecordHistoryPanel({
                   marginBlock: "var(--ct-spacing-xs)",
                 }}
               >
-                <WorkbookInspectorActionButton
+                <Button
                   data-inspector-section-entry={
                     state.phase === "idle" ? true : undefined
                   }
@@ -345,11 +346,12 @@ export function WorkbookRecordHistoryPanel({
                   }}
                 >
                   {state.phase === "idle" ? refreshLabel : "Refresh history"}
-                </WorkbookInspectorActionButton>
+                </Button>
                 {browsing?.accepted &&
                 (browsing.accepted.data.paging.has_more ||
                   browsing.accepted.pages.length > 1) ? (
-                  <WorkbookInspectorActionButton
+                  <Button
+                    tone="secondary"
                     data-testid={rowHistoryReadControlTestId("load-older")}
                     ref={olderButton}
                     aria-disabled={
@@ -374,14 +376,15 @@ export function WorkbookRecordHistoryPanel({
                     }}
                   >
                     Load older entries
-                  </WorkbookInspectorActionButton>
+                  </Button>
                 ) : null}
                 {browsing?.accepted &&
                 !browsing.accepted.data.paging.has_more ? (
                   <span>No older entries.</span>
                 ) : null}
                 {recovery ? (
-                  <WorkbookInspectorActionButton
+                  <Button
+                    tone="secondary"
                     data-testid={rowHistoryReadControlTestId(
                       recovery.restart ? "start-fresh" : "retry",
                     )}
@@ -416,7 +419,7 @@ export function WorkbookRecordHistoryPanel({
                           : recovery.request.kind === "refresh"
                             ? "Retry refresh"
                             : "Retry history"}
-                  </WorkbookInspectorActionButton>
+                  </Button>
                 ) : null}
               </div>
             ) : null}

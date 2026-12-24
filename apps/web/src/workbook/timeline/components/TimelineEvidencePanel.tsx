@@ -14,13 +14,13 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   buildEvidenceMetadataPresentation,
   evidenceOperationFeedback,
 } from "../../evidence/evidenceAccessPresentation";
 import {
   EvidenceHandleButtons,
-  evidenceButtonStyle,
   evidenceMessageStyle,
 } from "../../features/evidence/EvidenceAccessActions";
 import { TimelineFileContext } from "../../features/evidence/EvidenceAttachmentContext";
@@ -140,13 +140,9 @@ export function TimelineEvidencePanel({
           {metadata?.kind === "failed" ? (
             <p role="alert" style={bodyStyle}>
               Evidence information is unavailable.{" "}
-              <button
-                type="button"
-                style={evidenceButtonStyle}
-                onClick={metadata.retry}
-              >
+              <Button tone="secondary" onClick={metadata.retry}>
                 Retry evidence information
-              </button>
+              </Button>
             </p>
           ) : null}
           <ul
@@ -240,26 +236,24 @@ export function TimelineEvidencePanel({
                 gap: "var(--ct-spacing-sm)",
               }}
             >
-              <button
-                type="button"
-                style={evidenceButtonStyle}
+              <Button
+                tone="secondary"
                 disabled={!metadata.previous}
                 onClick={() => metadata.previous?.()}
               >
                 Previous evidence
-              </button>
+              </Button>
               <span style={bodyStyle}>
                 {metadata.start + 1}–{metadata.start + metadata.links.length} of{" "}
                 {metadata.total}
               </span>
-              <button
-                type="button"
-                style={evidenceButtonStyle}
+              <Button
+                tone="secondary"
                 disabled={!metadata.next}
                 onClick={() => metadata.next?.()}
               >
                 Next evidence
-              </button>
+              </Button>
             </nav>
           ) : null}
         </>

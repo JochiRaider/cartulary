@@ -13,6 +13,7 @@ import type {
 import { importFailureMessage } from "../../services/importClient";
 import type { DiscoveredImportUnit } from "../../services/importContractAdapter";
 import { workbookImportTargets } from "../../services/importTargetContractAdapter";
+import { Button } from "../../shared/controls/controls";
 import {
   ImportOperationNotice,
   importActionsStyle,
@@ -92,13 +93,13 @@ export function ImportUnitCard({
         <p role="alert">Preview: {importFailureMessage(item.previewFailure)}</p>
       ) : null}
       {!preview || item.previewFailure ? (
-        <button
-          type="button"
+        <Button
+          tone="secondary"
           disabled={item.previewLoading}
           onClick={() => controller.loadPreview(id)}
         >
           {item.previewFailure ? "Retry unit preview" : "Load unit preview"}
-        </button>
+        </Button>
       ) : null}
       {preview ? (
         <details open={index === 0}>
@@ -242,8 +243,8 @@ export function ImportUnitCard({
                 })}
               </div>
               <div style={importActionsStyle}>
-                <button
-                  type="button"
+                <Button
+                  tone="secondary"
                   disabled={
                     !mutable || selected || Object.keys(errors).length > 0
                   }
@@ -254,14 +255,14 @@ export function ImportUnitCard({
                     : unit.approved_mapping && !draft.dirty
                       ? "Reselect unit"
                       : "Approve mapping and select"}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  tone="secondary"
                   disabled={!mutable || unit.unit_status === "skipped"}
                   onClick={() => void controller.select(id, false)}
                 >
                   Skip unit
-                </button>
+                </Button>
               </div>
               {selected ? (
                 <p>Skip this unit before editing its mapping.</p>
@@ -361,13 +362,13 @@ function OperatorRegionForm({
           </label>
         ))}
       </div>
-      <button
-        type="button"
+      <Button
+        tone="secondary"
         disabled={!enabled || !validImportRegion(rect, unit)}
         onClick={() => create(rect)}
       >
         Create operator region
-      </button>
+      </Button>
     </fieldset>
   );
 }

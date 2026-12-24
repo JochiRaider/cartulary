@@ -1,6 +1,7 @@
 import type { WorkbookImportController } from "../../imports/WorkbookImportController";
 import type { ImportOperation } from "../../imports/workbookImportState";
 import { importFailureMessage } from "../../services/importClient";
+import { Button } from "../../shared/controls/controls";
 
 export function ImportOperationNotice({
   operation,
@@ -31,8 +32,8 @@ export function ImportOperationNotice({
           {operation.failure?.field ? (
             <p>Field: {operation.failure.field}</p>
           ) : null}
-          <button
-            type="button"
+          <Button
+            tone="secondary"
             disabled={!canRetry}
             onClick={() => void controller.retryWrite()}
           >
@@ -41,7 +42,7 @@ export function ImportOperationNotice({
               : operation.attempt.kind === "select"
                 ? "Retry selection"
                 : "Try again"}
-          </button>
+          </Button>
         </>
       )}
     </div>

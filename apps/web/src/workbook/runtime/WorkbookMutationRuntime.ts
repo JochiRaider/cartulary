@@ -1,3 +1,4 @@
+import { getViewContract } from "@cartulary/view-contracts";
 import { type SheetRef, sheetRefKey } from "../../shared/sheetRef";
 import type { AuthorizationRecoveryPort } from "../../shared/workbookShellContracts";
 import { normalizeRecordMutationRow } from "../adapters/workbookRecordPatchTransport";
@@ -30,7 +31,11 @@ import type { WorkbookPartyLinkOperationOwner } from "../features/parties/Workbo
 import type { WorkbookRecordHistoryOwner } from "../history/WorkbookRecordHistoryOwner";
 import { WorkbookInspectorDraftStore } from "../inspector/WorkbookInspectorDraftStore";
 import type { WorkbookMutationInvalidationReason } from "../lifecycle/workbookInvalidation";
-import { WorkbookGridDraftStore } from "../models/WorkbookGridDraftStore";
+import { workbookRowName } from "../models/genericWorkbookModel";
+import {
+  type WorkbookGridDraftIdentity,
+  WorkbookGridDraftStore,
+} from "../models/WorkbookGridDraftStore";
 import { WorkbookLocalDraftStore } from "../models/WorkbookLocalDraftStore";
 import {
   hostsViewSchemaId,
@@ -104,6 +109,10 @@ import {
   type WorkbookSurfaceResolvedMutationApply,
 } from "./WorkbookSurfaceRegistry";
 import { WorkbookWriteCoordinator } from "./WorkbookWriteCoordinator";
+import {
+  createWorkbookCellWriteProjection,
+  type WorkbookCellWriteSource,
+} from "./workbookCellWriteProjection";
 import {
   buildWorkbookConflictResolutionPayload,
   type WorkbookConflictEntry,
@@ -416,6 +425,8 @@ export class WorkbookMutationRuntime {
   private readonly ledger: WorkbookClientTransactionLedger;
   private readonly lifecycle: WorkbookRuntimeLifecycle;
   readonly gridDrafts = new WorkbookGridDraftStore();
+  /** Unsaved work per committed cell, for every surface's cell-state port. */
+  readonly cellWrites: WorkbookCellWriteSource;
   private readonly managedPatches: WorkbookManagedPatchDriver;
   private readonly retryScheduler: WorkbookRetryScheduler;
   private readonly surfaces: WorkbookSurfaceRegistry;
@@ -431,6 +442,7 @@ export class WorkbookMutationRuntime {
   private saveAnnouncement: WorkbookSaveAnnouncement | null = null;
   private announcementSequence = 0;
   private announcedSequence = 0;
+  private announcedRejections: ReadonlySet<string> = new Set();
 
   constructor(
     scope: PendingReplayScope,
@@ -445,6 +457,19 @@ export class WorkbookMutationRuntime {
     this.pendingMutationPort = pendingMutationPort;
     this.pendingRuntime = createWorkbookPendingQueueRuntime(this.scope);
     this.conflicts = createWorkbookConflictStore();
+    this.cellWrites = createWorkbookCellWriteProjection({
+      facts: () => this.pendingRuntime.model.cellWriteFacts(),
+      conflicts: () => this.conflicts.entries(),
+      operations: () => [this.batches, this.explicitPatches],
+      subscribe: (listener) => {
+        const queue = this.pendingRuntime.model.subscribe(listener);
+        const conflicts = this.conflicts.subscribe(listener);
+        return () => {
+          queue();
+          conflicts();
+        };
+      },
+    });
     this.drivers = createWorkbookMutationDriverRegistry();
     this.ledger = new WorkbookClientTransactionLedger();
     this.lifecycle = new WorkbookRuntimeLifecycle(dependencies.scheduler);
@@ -1204,6 +1229,14 @@ export class WorkbookMutationRuntime {
     return this.managedPatches.enqueue(request);
   }
 
+  /**
+   * The analyst discarded a rejected value at its cell: it leaves the halted
+   * write, and replay resumes once that write holds no rejected value.
+   */
+  discardRejectedCellWrite(cell: WorkbookGridDraftIdentity): void {
+    this.managedPatches.discardRejected(cell);
+  }
+
   updateConflictDraft(key: string, mergedDraft: string): void {
     if (this.conflicts.updateDraft(key, mergedDraft)) this.emit();
   }
@@ -1750,7 +1783,16 @@ export class WorkbookMutationRuntime {
     this.batches.wake();
     const previousLabel = this.snapshot.primaryLabel;
     this.snapshot = this.calculateSnapshot();
-    if (this.snapshot.primaryLabel !== previousLabel) {
+    const rejection = this.takeRejectionAnnouncement();
+    // A rejection names its cell, and replaces the save-state announcement
+    // the same rejection would cause.
+    if (rejection !== null) {
+      this.saveAnnouncement = {
+        sequence: ++this.announcementSequence,
+        priority: "assertive",
+        message: rejection,
+      };
+    } else if (this.snapshot.primaryLabel !== previousLabel) {
       const label = this.snapshot.primaryLabel;
       this.saveAnnouncement = {
         sequence: ++this.announcementSequence,
@@ -1765,6 +1807,52 @@ export class WorkbookMutationRuntime {
     }
     this.lifecycle.emit();
     this.writeCoordinator.notifyChanged();
+  }
+
+  /**
+   * One sentence for the cells whose write was rejected or conflicted since
+   * the last emit: field label, row name, and that the edit was not saved.
+   * It holds no identifier and no server text.
+   */
+  private takeRejectionAnnouncement(): string | null {
+    const current = new Map<string, WorkbookGridDraftIdentity>();
+    for (const fact of this.pendingRuntime.model.cellWriteFacts().values())
+      if (fact.state === "rejected")
+        current.set(`halt:${fact.unitId}:${fact.fieldKey}`, fact);
+    for (const entry of this.conflicts.entries())
+      current.set(`conflict:${entry.key}`, {
+        viewSchemaId: entry.origin.viewSchemaId,
+        recordId: entry.conflict.record_id,
+        fieldKey: entry.conflict.field_key,
+      });
+    const fresh = [...current].filter(
+      ([key]) => !this.announcedRejections.has(key),
+    );
+    this.announcedRejections = new Set(current.keys());
+    const first = fresh[0]?.[1];
+    if (first === undefined) return null;
+    const contract = getViewContract(first.viewSchemaId);
+    const rowName =
+      contract === undefined
+        ? "Row"
+        : workbookRowName(
+            contract,
+            this.explicitPatches.latestRow(first.recordId),
+          );
+    const sameRow = fresh
+      .map(([, cell]) => cell)
+      .filter(
+        (cell) =>
+          cell.viewSchemaId === first.viewSchemaId &&
+          cell.recordId === first.recordId,
+      );
+    const fields = sameRow.map(
+      (cell) => contract?.fieldMap[cell.fieldKey]?.label ?? "Field",
+    );
+    const others = fresh.length - sameRow.length;
+    return `${fields.join(", ")}, ${rowName}: ${
+      fields.length === 1 ? "edit" : "edits"
+    } not saved.${others > 0 ? ` ${others} more not saved.` : ""}`;
   }
 
   private async refreshInvalidConflictToken(

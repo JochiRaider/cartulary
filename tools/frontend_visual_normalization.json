@@ -106,6 +106,12 @@
         "expected_count": 1
       },
       {
+        "id": "evidence-inspector-edited-at",
+        "target": "[data-generated-metadata=\"evidence-inspector-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00Z",
+        "expected_count": 1
+      },
+      {
         "id": "incident-key",
         "target": "[data-generated-metadata=\"incident-key\"]",
         "replacement": "IR-VISUAL-FIXTURE",
@@ -303,6 +309,12 @@
         "id": "candidate-reference-id",
         "target": "[data-generated-metadata=\"candidate-reference-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000001",
+        "expected_count": 1
+      },
+      {
+        "id": "evidence-inspector-edited-at",
+        "target": "[data-generated-metadata=\"evidence-inspector-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00Z",
         "expected_count": 1
       },
       {
@@ -540,7 +552,7 @@
       {
         "id": "directory-updated-at",
         "target": "[data-generated-metadata=\"directory-updated-at\"]",
-        "replacement": "2025-01-01T00:00:00Z",
+        "replacement": "2025-01-01 00:00:00 UTC",
         "expected_count": 1
       },
       {
@@ -634,6 +646,12 @@
         "id": "account-actor",
         "target": "[data-generated-metadata=\"account-actor\"]",
         "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "decision-inspector-updated-at",
+        "target": "[data-generated-metadata=\"decision-inspector-updated-at\"]",
+        "replacement": "2025-01-01T00:00:00Z",
         "expected_count": 1
       },
       {
@@ -1536,6 +1554,12 @@
         "expected_count": 1
       },
       {
+        "id": "evidence-inspector-edited-at",
+        "target": "[data-generated-metadata=\"evidence-inspector-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00Z",
+        "expected_count": 1
+      },
+      {
         "id": "incident-key",
         "target": "[data-generated-metadata=\"incident-key\"]",
         "replacement": "IR-VISUAL-FIXTURE",
@@ -1987,6 +2011,12 @@
         "expected_count": 1
       },
       {
+        "id": "evidence-inspector-edited-at",
+        "target": "[data-generated-metadata=\"evidence-inspector-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00Z",
+        "expected_count": 1
+      },
+      {
         "id": "incident-key",
         "target": "[data-generated-metadata=\"incident-key\"]",
         "replacement": "IR-VISUAL-FIXTURE",
@@ -2016,6 +2046,12 @@
         "id": "candidate-reference-id",
         "target": "[data-generated-metadata=\"candidate-reference-id\"]",
         "replacement": "00000000-0000-0000-0000-000000000001",
+        "expected_count": 1
+      },
+      {
+        "id": "evidence-inspector-edited-at",
+        "target": "[data-generated-metadata=\"evidence-inspector-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00Z",
         "expected_count": 1
       },
       {
@@ -2715,6 +2751,12 @@
         "id": "account-actor",
         "target": "[data-generated-metadata=\"account-actor\"]",
         "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "evidence-inspector-edited-at",
+        "target": "[data-generated-metadata=\"evidence-inspector-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00Z",
         "expected_count": 1
       },
       {
@@ -3748,6 +3790,12 @@
         "expected_count": 1
       },
       {
+        "id": "decision-inspector-updated-at",
+        "target": "[data-generated-metadata=\"decision-inspector-updated-at\"]",
+        "replacement": "2025-01-01T00:00:00Z",
+        "expected_count": 1
+      },
+      {
         "id": "incident-key",
         "target": "[data-generated-metadata=\"incident-key\"]",
         "replacement": "IR-VISUAL-FIXTURE",
@@ -3848,6 +3896,20 @@
       }
     ],
     "timeline-grid-adapter-grouped-frozen": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
+    "timeline-grid-cell-write-states": [
       {
         "id": "account-actor",
         "target": "[data-generated-metadata=\"account-actor\"]",
@@ -4170,7 +4232,7 @@
       {
         "id": "report-builder-deck-changed",
         "target": "[data-generated-metadata=\"report-builder-deck-changed\"]",
-        "replacement": "Jan 1, 2025, 12:00 AM",
+        "replacement": "2025-01-01 00:00:00 UTC",
         "expected_count": 2
       }
     ],
@@ -5277,6 +5339,10 @@
     "timeline-grid-adapter-grouped-frozen": {
       "capture_id": "visual.capture.b3e65b362c8595300158",
       "golden_path": "apps/web/e2e/visual-goldens/timeline-grid-adapter-grouped-frozen-linux.png"
+    },
+    "timeline-grid-cell-write-states": {
+      "capture_id": "visual.capture.50e6e84f71ff8c464be4",
+      "golden_path": "apps/web/e2e/visual-goldens/timeline-grid-cell-write-states-linux.png"
     },
     "linked-note-authoring-narrow": {
       "capture_id": "visual.capture.a4c88a201b069940f64b",

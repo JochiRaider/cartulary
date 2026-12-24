@@ -28,6 +28,10 @@ import {
   workbookConflictControlTestId,
   workbookConflictSavedValueTestId,
   workbookEditRecoveryDiscardButtonTestId,
+  workbookFocusAnchorTestId,
+  workbookInspectorCloseButtonTestId,
+  workbookInspectorFeatureActionTestId,
+  workbookInspectorToggleTestId,
   workbookRowContextMenuTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -56,6 +60,11 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
+import {
+  expectCellWriteMarker,
+  expectCellWriteSettled,
+} from "./support/workbook/cellWriteState";
 import { showTimelineCollectionColumns } from "./support/workbook/collections";
 import {
   fetchFullRecordHistory,
@@ -110,6 +119,17 @@ async function seedTimeline(page: Page, count: number) {
   return { incidentId, rows };
 }
 
+/** The data test id inside the focused grid cell, or null outside the grid. */
+function focusedCellTestId(page: Page) {
+  return page.evaluate(
+    () =>
+      document.activeElement
+        ?.closest('[role="gridcell"]')
+        ?.querySelector("[data-testid]")
+        ?.getAttribute("data-testid") ?? null,
+  );
+}
+
 async function selectCell(page: Page, recordId: string, fieldKey = synopsis) {
   await scrollGridCellIntoView({
     page,
@@ -130,6 +150,117 @@ async function clipboard(page: Page, text: string) {
   await page.keyboard.press("Control+v");
 }
 
+test("Closing the Inspector returns focus to its cell without moving the grid", async ({
+  page,
+}) => {
+  // Wide enough for the Inspector to sit beside the grid and leave it usable.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { incidentId, rows } = await seedTimeline(page, 2);
+  const id = required(rows[0]).record_id;
+  const grid = page.locator(gridScrollportSelector());
+  const inspector = page.getByTestId(timelineInspectorTestId());
+  const gridScroll = () =>
+    grid.evaluate((node) => ({ left: node.scrollLeft, top: node.scrollTop }));
+  /** Where the cell and the grid's right edge are, in viewport pixels. */
+  const geometry = () =>
+    cell(page, id).evaluate((node, selector) => {
+      const scrollport = node.closest<HTMLElement>(selector);
+      if (!scrollport) throw new Error("Expected the cell inside its grid");
+      const box = node.getBoundingClientRect();
+      const edge = scrollport.getBoundingClientRect().right;
+      return {
+        left: box.left,
+        right: box.right,
+        y: box.y + box.height / 2,
+        edge,
+      };
+    }, gridScrollportSelector());
+  /** Scroll the grid so its right edge cuts the cell, 80 px of it in view. */
+  const cutCellAtRightEdge = async () => {
+    await scrollGridCellIntoView({
+      page,
+      surface: timelineViewSchemaId,
+      recordId: id,
+      cellKey: synopsis,
+    });
+    const before = await geometry();
+    await grid.evaluate(
+      (node, by) => {
+        node.scrollLeft += by;
+      },
+      before.left - (before.edge - 80),
+    );
+    const cut = await geometry();
+    expect(cut.left).toBeLessThan(cut.edge);
+    expect(cut.right).toBeGreaterThan(cut.edge);
+    return cut;
+  };
+  const closeInspector = async () => {
+    await page
+      .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
+      .click();
+    await expect(inspector).toHaveCount(0);
+    await expect(cell(page, id)).toBeFocused();
+  };
+
+  // A row menu opened on a cell that the grid's edge cuts off.
+  const cut = await cutCellAtRightEdge();
+  const invoked = await gridScroll();
+  await expect(page.getByTestId(workbookFocusAnchorTestId())).toHaveText(
+    "cleared",
+  );
+  await page.mouse.click(cut.left + 20, cut.y, { button: "right" });
+  await page.getByTestId(rowInspectButtonTestId(id)).click();
+  await expect(inspector).toBeVisible();
+  await closeInspector();
+  expect(await gridScroll()).toEqual(invoked);
+
+  // The analyst scrolls the invoking cell out of view while the Inspector is
+  // open. Closing leaves the grid there, and the next arrow key brings the
+  // active cell back.
+  await openTimeline(page, incidentId);
+  await scrollGridCellIntoView({
+    page,
+    surface: timelineViewSchemaId,
+    recordId: id,
+    cellKey: synopsis,
+  });
+  await cell(page, id).click({ button: "right" });
+  await page.getByTestId(rowInspectButtonTestId(id)).click();
+  await expect(inspector).toBeVisible();
+  await grid.evaluate((node) => {
+    node.scrollLeft = 0;
+  });
+  await expect(cell(page, id)).not.toBeInViewport();
+  await closeInspector();
+  expect(await gridScroll()).toEqual({ left: 0, top: 0 });
+  await page.keyboard.press("ArrowLeft");
+  await expect
+    .poll(() =>
+      page.evaluate((selector) => {
+        const active = document.activeElement?.closest('[role="gridcell"]');
+        const scrollport = active?.closest(selector);
+        if (!active || !scrollport) return false;
+        const box = active.getBoundingClientRect();
+        const bounds = scrollport.getBoundingClientRect();
+        return box.left >= bounds.left && box.right <= bounds.right;
+      }, gridScrollportSelector()),
+    )
+    .toBe(true);
+
+  // The Inspect control on an active cell that the grid's edge cuts off.
+  await openTimeline(page, incidentId);
+  await selectCell(page, id);
+  await cutCellAtRightEdge();
+  const active = await gridScroll();
+  await page
+    .getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId))
+    .click();
+  await expect(inspector).toBeVisible();
+  await closeInspector();
+  expect(await gridScroll()).toEqual(active);
+});
+
 test("Timeline row actions preserve native authoring and dismiss to the semantic destination", async ({
   page,
   testActorRequest,
@@ -143,6 +274,76 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
   const menu = page.getByTestId(
     workbookRowContextMenuTestId(timelineViewSchemaId, id),
   );
+  // A chosen row-menu item is gone once the Inspector is open, so focus moves
+  // into the Inspector. With no active cell to return to, closing returns
+  // focus down the fallback ladder to the invoking cell (Design §8.5). The
+  // overlay makes the grid inert meanwhile.
+  const viewport = required(page.viewportSize());
+  const reviewedId = required(rows[2]).record_id;
+  const openedFromMenu = page.getByTestId(timelineInspectorTestId());
+  const focusIsInInspector = () =>
+    openedFromMenu.evaluate((node) => node.contains(document.activeElement));
+  for (const [index, journey] of [
+    { recordId: id, item: rowInspectButtonTestId(id), overlay: true },
+    {
+      recordId: id,
+      item: timelineRowSupersedeButtonTestId(id),
+      // Cancelling the editor returns to the Inspector's Supersede command,
+      // whether the row menu or that command opened it (Design §8.4).
+      cancelsTo: workbookInspectorFeatureActionTestId(
+        timelineViewSchemaId,
+        "timeline.supersede",
+      ),
+    },
+    {
+      recordId: reviewedId,
+      item: timelineRowMarkReviewedButtonTestId(reviewedId),
+      // A completed review keeps focus on an Inspector affordance of the same
+      // record (Core 03 REQ-03-283).
+      settled: "Marked reviewed.",
+    },
+  ].entries()) {
+    if (index > 0) await openTimeline(page, incidentId);
+    if (journey.overlay)
+      await page.setViewportSize({ width: 1024, height: 720 });
+    await scrollGridCellIntoView({
+      page,
+      surface: timelineViewSchemaId,
+      recordId: journey.recordId,
+      cellKey: synopsis,
+    });
+    await expect(page.getByTestId(workbookFocusAnchorTestId())).toHaveText(
+      "cleared",
+    );
+    await cell(page, journey.recordId).click({ button: "right" });
+    await page.getByTestId(journey.item).click();
+    await expect(openedFromMenu).toBeVisible();
+    await expect.poll(focusIsInInspector).toBe(true);
+    if (journey.cancelsTo) {
+      const command = page.getByTestId(journey.cancelsTo);
+      const cancel = openedFromMenu.getByRole("button", {
+        name: "Cancel supersession",
+        exact: true,
+      });
+      await cancel.click();
+      await expect(command).toBeFocused();
+      await command.press("Enter");
+      await cancel.click();
+      await expect(command).toBeFocused();
+    }
+    if (journey.settled) {
+      await expect(
+        openedFromMenu.getByRole("region", { name: "Timeline action result" }),
+      ).toContainText(journey.settled);
+      await expect.poll(focusIsInInspector).toBe(true);
+    }
+    await page
+      .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
+      .click();
+    await expect(openedFromMenu).toHaveCount(0);
+    await expect(cell(page, journey.recordId)).toBeFocused();
+    if (journey.overlay) await page.setViewportSize(viewport);
+  }
   const writes: string[] = [];
   page.on("request", (request) => {
     if (
@@ -477,11 +678,10 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
     authorityRead.cancel();
   }
   expect(authorityReads).toHaveLength(1);
-  await expect(
-    page
-      .getByRole("group", { name: "Workbook browsing", exact: true })
-      .getByRole("status"),
-  ).toHaveText(/^\d+ records loaded; end of current results\.$/);
+  await expectBrowsingStatus(
+    page.getByRole("group", { name: "Workbook browsing", exact: true }),
+    { continuation: "end" },
+  );
   await cell(page, otherId).focus();
   await expect(cell(page, otherId)).toBeFocused();
   await page.keyboard.press("Shift+F10");
@@ -754,7 +954,7 @@ async function externalPatch(
   expect(response.ok()).toBeTruthy();
 }
 
-test("Timeline pointer transitions preserve one edit and wait for acceptance", async ({
+test("Timeline pointer transitions preserve one edit and open the destination on admission", async ({
   page,
 }) => {
   const { incidentId, rows } = await seedTimeline(page, 2);
@@ -794,12 +994,17 @@ test("Timeline pointer transitions preserve one edit and wait for acceptance", a
     path: `/api/v1/records/${id}`,
   });
   await page.getByTestId(rowCellTestId(id, source)).click();
-  await held.waitForHit;
-  await expect(editor(page, id)).toHaveValue(
+  // The queue took the edit, so the clicked cell opens while the server still
+  // holds its answer, and the departed cell carries the pending value.
+  await expect(editor(page, id, source)).toBeFocused();
+  await expect(editor(page, id)).toHaveCount(0);
+  await expectCellWriteMarker(cell(page, id), "pending");
+  await expect(page.getByTestId(rowCellTestId(id, synopsis))).toHaveText(
     `${required(rows[0]).cells[synopsis]?.value} pointer`,
   );
-  await expect(editor(page, id, source)).toHaveCount(0);
+  await held.waitForHit;
   held.release();
+  await expectCellWriteSettled(cell(page, id));
   await expect(editor(page, id, source)).toBeFocused();
   expect(requests).toHaveLength(1);
   await page.keyboard.press("Escape");
@@ -826,8 +1031,16 @@ test("Timeline pointer transitions preserve one edit and wait for acceptance", a
     path: `/api/v1/records/${id}`,
   });
   await page.keyboard.press("Tab");
+  // Tab left on admission; later keys move from its destination while the
+  // departed cell stays pending.
+  const tabbed = await focusedCellTestId(page);
+  expect(tabbed).not.toBeNull();
+  expect(tabbed).not.toBe(rowCellTestId(id, synopsis));
+  await expectCellWriteMarker(cell(page, id), "pending");
   await late.waitForHit;
   await page.keyboard.press("Escape");
+  expect(await focusedCellTestId(page)).toBe(tabbed);
+  await page.keyboard.press("Shift+Tab");
   await expect(cell(page, id)).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(cell(page, required(rows[1]).record_id)).toBeFocused();
@@ -944,8 +1157,13 @@ test("Timeline rejected edits keep correction local and preserve rough date text
   await page.keyboard.type("Unsaved");
   await editor(page, id).fill("Invalid\u0001text");
   await page.keyboard.press("Tab");
-  await expect(editor(page, id)).toBeFocused();
-  await expect(editor(page, id)).toHaveValue("Invalid\u0001text");
+  // The server rejects the value after Tab has left. The rejection marks the
+  // departed cell and leaves focus at Tab's destination.
+  await expectCellWriteMarker(cell(page, id), "invalid");
+  await expect(editor(page, id)).toHaveCount(0);
+  const afterRejection = await focusedCellTestId(page);
+  expect(afterRejection).not.toBeNull();
+  expect(afterRejection).not.toBe(rowCellTestId(id, synopsis));
   expect(
     (await queryViewRows(page, incidentId, timelineViewSchemaId)).find(
       (row) => row.record_id === id,
@@ -956,12 +1174,13 @@ test("Timeline rejected edits keep correction local and preserve rough date text
   await page
     .getByRole("button", { name: "Close recovery", exact: true })
     .click();
-  // Discard reconciles the retained draft back into the active semantic editor.
+  // Discard withdraws the rejected value: the cell carries no write and shows
+  // the committed text again.
+  await expectCellWriteSettled(cell(page, id));
+  await page.getByTestId(rowCellTestId(id, synopsis)).click();
   await expect(editor(page, id)).toHaveValue(
     String(required(rows[0]).cells[synopsis]?.value),
   );
-  await editor(page, id).focus();
-  await expect(editor(page, id)).toBeFocused();
   await editor(page, id).fill("Corrected fact");
   await page.keyboard.press("Enter");
   await waitForViewRowByCell(
@@ -989,10 +1208,15 @@ test("Timeline rejected edits keep correction local and preserve rough date text
   });
   await page.keyboard.press("Tab");
   await held.waitForHit;
+  const destination = await focusedCellTestId(page);
+  expect(destination).not.toBeNull();
   await externalPatch(page, incidentId, id, synopsis, "Concurrent saved fact");
   held.release();
-  await expect(editor(page, id)).toHaveValue("My conflict draft");
-  await expect(editor(page, id)).toBeFocused();
+  // The conflict arrives after the editor closed: it marks the departed cell
+  // and leaves focus where Tab put it.
+  await expectCellWriteMarker(cell(page, id), "conflicted");
+  await expect(editor(page, id)).toHaveCount(0);
+  expect(await focusedCellTestId(page)).toBe(destination);
   await expect(
     page.getByTestId(conflictMarkerTestId(id, synopsis)),
   ).toBeVisible();
@@ -1254,8 +1478,19 @@ test("Timeline spreadsheet keys commit and navigate across multiple rows", async
   await expect(summaryDraft).toHaveValue("\n");
   await summaryDraft.fill("");
   await page.keyboard.press("Tab");
-  await expect(page.getByTestId(draftCellTestId(source))).toBeFocused();
+  // Every Timeline text field admits a line break, so Shift+Enter adds one
+  // in each cell of the new row and moves nowhere.
+  const sourceDraft = page.getByTestId(draftCellTestId(source));
+  await expect(sourceDraft).toBeFocused();
   await page.keyboard.press("Shift+Enter");
+  await expect(sourceDraft).toBeFocused();
+  await expect(sourceDraft).toHaveValue("\n");
+  await sourceDraft.fill("");
+  // From a cell that is not being edited, Shift+Enter moves up a row.
+  await selectCell(page, required(rows[2]).record_id, source);
+  await page.keyboard.press("Shift+Enter");
+  await expect(cell(page, required(rows[1]).record_id, source)).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(cell(page, required(rows[2]).record_id, source)).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(cell(page, required(rows[2]).record_id)).toBeFocused();
@@ -1308,6 +1543,184 @@ test("Timeline spreadsheet keys commit and navigate across multiple rows", async
     expect(row.cells[source]?.value).toBe(`Source ${index}`);
   }
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
+});
+
+test("A shrinking grid keeps its focused cell in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("GRID-SHRINK"),
+    "Timeline grid size regression",
+  );
+  // Dated rows have a fixed order; row 30 of 40 can rest on the lower edge.
+  await createTimelineFillers(page, incidentId, "shrink filler", 40, {
+    occurredAtStart: "2026-04-02T00:00:00Z",
+  });
+  await openTimeline(page, incidentId);
+  const id = required(
+    (await queryViewRows(page, incidentId, timelineViewSchemaId)).find(
+      (row) => row.cells[synopsis]?.value === "shrink filler 30",
+    ),
+  ).record_id;
+  const grid = page.locator(gridScrollportSelector());
+  const gridScroll = () =>
+    grid.evaluate((node) => ({ left: node.scrollLeft, top: node.scrollTop }));
+  /** The cell, and the edges of the grid's rows, in viewport pixels. */
+  const place = () =>
+    cell(page, id).evaluate((node, selector) => {
+      const scrollport = node.closest<HTMLElement>(selector);
+      if (!scrollport) throw new Error("Expected the cell inside its grid");
+      const box = node.getBoundingClientRect();
+      const port = scrollport.getBoundingClientRect();
+      let viewBottom =
+        port.top + scrollport.clientTop + scrollport.clientHeight;
+      // A new row held at the lower edge covers the rows under it.
+      for (const held of scrollport.querySelectorAll(
+        '[data-cartulary-grid-draft-row="true"] [role="gridcell"]',
+      )) {
+        const rect = held.getBoundingClientRect();
+        if (
+          getComputedStyle(held).position === "sticky" &&
+          rect.bottom >= viewBottom - 1
+        )
+          viewBottom = Math.min(viewBottom, rect.top);
+      }
+      return {
+        bottom: box.bottom,
+        right: box.right,
+        viewBottom,
+        viewRight: port.left + scrollport.clientLeft + scrollport.clientWidth,
+      };
+    }, gridScrollportSelector());
+  const scrollBy = (left: number, top: number) =>
+    grid.evaluate(
+      (node, by) => {
+        // The scroll position is a whole number of pixels: round up, so
+        // that an edge the cell is moved to does not cut it.
+        node.scrollLeft = Math.ceil(node.scrollLeft + by.left);
+        node.scrollTop = Math.ceil(node.scrollTop + by.top);
+      },
+      { left, top },
+    );
+
+  // Height. The focused cell rests on the lower edge; the grid loses 60 px
+  // and scrolls just far enough to show the cell.
+  await selectCell(page, id);
+  let now = await place();
+  await scrollBy(0, now.bottom - now.viewBottom);
+  const rested = await place();
+  expect(rested.bottom).toBeLessThanOrEqual(rested.viewBottom);
+  expect(rested.bottom).toBeGreaterThan(rested.viewBottom - 1.5);
+  await page.setViewportSize({ width: 1440, height: 840 });
+  await expect
+    .poll(async () => (await place()).viewBottom)
+    .toBeLessThan(rested.viewBottom - 30);
+  await expect
+    .poll(async () => {
+      const kept = await place();
+      return kept.bottom - kept.viewBottom;
+    })
+    .toBeLessThanOrEqual(1);
+  now = await place();
+  expect(now.bottom).toBeGreaterThan(now.viewBottom - 1.5);
+  await expect(cell(page, id)).toBeFocused();
+
+  // A grid that grows moves nothing.
+  const shrunk = await gridScroll();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect
+    .poll(async () => (await place()).viewBottom)
+    .toBeGreaterThan(now.viewBottom + 30);
+  expect(await gridScroll()).toEqual(shrunk);
+
+  // Width. The grid's inline end would cut 60 px off the focused cell.
+  now = await place();
+  expect(now.right).toBeLessThanOrEqual(now.viewRight);
+  const narrow = Math.round(1440 - (now.viewRight - now.right) - 60);
+  await page.setViewportSize({ width: narrow, height: 900 });
+  await expect
+    .poll(async () => (await place()).viewRight)
+    .toBeLessThan(now.viewRight - 30);
+  await expect
+    .poll(async () => {
+      const kept = await place();
+      return kept.right - kept.viewRight;
+    })
+    .toBeLessThanOrEqual(1);
+  now = await place();
+  expect(now.right).toBeGreaterThan(now.viewRight - 1.5);
+  await expect(cell(page, id)).toBeFocused();
+
+  // A cell the analyst left cut by the grid's edge stays as it is.
+  await scrollBy(-40, 0);
+  now = await place();
+  expect(now.right).toBeGreaterThan(now.viewRight + 30);
+  const cut = await gridScroll();
+  await page.setViewportSize({ width: narrow - 50, height: 900 });
+  await expect
+    .poll(async () => (await place()).viewRight)
+    .toBeLessThan(now.viewRight - 30);
+  expect(await gridScroll()).toEqual(cut);
+});
+
+test("Timeline text cells keep their line breaks through a grid edit", async ({
+  page,
+}) => {
+  const contract = requireViewContract(timelineViewSchemaId);
+  const fields = contract.defaultVisibleFields.filter(
+    (field) =>
+      contract.fieldMap[field]?.stringContractId === "timeline_visible_text_v1",
+  );
+  expect(fields).toHaveLength(10);
+  // Every line ending the contract stores: Windows, old Macintosh and Unix.
+  const seeded = (field: string) => `first ${field}\r\nsecond\rthird\nfourth`;
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("GRID-LINES"),
+    "Timeline source line breaks",
+  );
+  await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("grid-lines-seed"),
+    ...Object.fromEntries(fields.map((field) => [field, seeded(field)])),
+  });
+  await openTimeline(page, incidentId);
+  const id = required(
+    (await queryViewRows(page, incidentId, timelineViewSchemaId))[0],
+  ).record_id;
+  const saved = async (field: string) =>
+    required(
+      (await queryViewRows(page, incidentId, timelineViewSchemaId)).find(
+        (row) => row.record_id === id,
+      ),
+    ).cells[field]?.value;
+  const open = async (field: string) => {
+    await scrollGridCellIntoView({
+      page,
+      surface: timelineViewSchemaId,
+      recordId: id,
+      cellKey: field,
+    });
+    await page.getByTestId(rowCellTestId(id, field)).click();
+    await expect(editor(page, id, field)).toBeFocused();
+  };
+  for (const field of fields) {
+    // One character typed after the existing text changes nothing else.
+    await open(field);
+    await page.keyboard.type("!");
+    await page.keyboard.press("Tab");
+    await expect
+      .poll(() => saved(field), { message: field })
+      .toBe(`${seeded(field)}!`);
+    // Shift+Enter adds a line break in a field that admits one.
+    await open(field);
+    await page.keyboard.press("Shift+Enter");
+    await expect(editor(page, id, field)).toBeFocused();
+    await page.keyboard.type("added");
+    await page.keyboard.press("Tab");
+    await expect
+      .poll(() => saved(field), { message: field })
+      .toBe(`${seeded(field)}!\nadded`);
+  }
 });
 
 test("Timeline first input creates once and retains typing through acknowledgement", async ({
@@ -1410,6 +1823,12 @@ test("Timeline first input creates once and retains typing through acknowledgeme
           );
           await expect(editor(page, capturing.record_id)).toHaveValue(label);
           await expect(editor(page, capturing.record_id)).toBeFocused();
+        } else {
+          // Tab leaves the created row only once typing has been handed to
+          // it; pressed sooner, it moves within the new row.
+          await expect(
+            page.getByTestId(draftCellTestId(synopsis)),
+          ).not.toBeFocused();
         }
         // Tab must join the identical follow-on patch already in flight.
         await page.keyboard.press("Tab");
@@ -2452,4 +2871,148 @@ test("Timeline clear retains partial null conflicts and resolves the captured va
 
     await held.dispose();
   }
+});
+
+test("Timeline paste, fill, Clear contents and tag assignment mark each target cell until the server answers", async ({
+  page,
+}) => {
+  const { incidentId, rows } = await seedTimeline(page, 3);
+  const [first, second, third] = rows.map((row) => row.record_id) as [
+    string,
+    string,
+    string,
+  ];
+  const ids = [first, second, third];
+  const tags = "timeline.tags";
+  const views = `/api/v1/incidents/${incidentId}/views/${timelineViewSchemaId}`;
+  const text = (recordId: string, fieldKey: string) =>
+    page.getByTestId(rowCellTestId(recordId, fieldKey));
+  type Cells = readonly (readonly [string, string])[];
+  const shown = async (cells: Cells) =>
+    Promise.all(
+      cells.map(async ([recordId, fieldKey]) =>
+        text(recordId, fieldKey).innerText(),
+      ),
+    );
+  const scalars: Cells = ids.flatMap((id) => [
+    [id, synopsis] as const,
+    [id, source] as const,
+  ]);
+  const without = (targets: Cells) =>
+    scalars.filter(
+      ([id, field]) =>
+        !targets.some((target) => target[0] === id && target[1] === field),
+    );
+  // While the server holds its answer every target cell carries the pending
+  // marker over its saved value, and no other cell does. The answer clears
+  // them all.
+  const whileHeld = async (
+    path: string,
+    act: () => Promise<void>,
+    targets: () => Cells,
+  ) => {
+    const before = await shown(scalars);
+    const held = await holdBrowserRequest(page, { method: "POST", path });
+    await act();
+    await held.waitForHit;
+    for (const [recordId, fieldKey] of targets()) {
+      await expectCellWriteMarker(cell(page, recordId, fieldKey), "pending");
+      await expect(cell(page, recordId, fieldKey)).toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+    }
+    expect(await shown(scalars)).toEqual(before);
+    for (const [recordId, fieldKey] of without(targets()))
+      await expectCellWriteSettled(cell(page, recordId, fieldKey));
+    await expect(page.getByTestId(saveStateTestId())).toHaveText("Syncing");
+    held.release();
+    for (const [recordId, fieldKey] of targets())
+      await expectCellWriteSettled(cell(page, recordId, fieldKey));
+    await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
+    await held.dispose();
+  };
+
+  // Paste: two rows by two columns over existing records.
+  await selectCell(page, first);
+  await whileHeld(
+    `${views}/clipboard-paste`,
+    () =>
+      clipboard(page, "Pasted one\tShared source\nPasted two\tSecond source"),
+    () => [
+      [first, synopsis],
+      [first, source],
+      [second, synopsis],
+      [second, source],
+    ],
+  );
+  await expect(text(first, synopsis)).toHaveText("Pasted one");
+  await expect(text(second, source)).toHaveText("Second source");
+
+  // Fill: one column over the three rows.
+  await selectCell(page, first, source);
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+  // The marked cells are the request's own targets.
+  const filled: string[] = [];
+  const record = (request: { url(): string; postDataJSON(): unknown }) => {
+    if (!request.url().endsWith("/bulk-mutations")) return;
+    const body = request.postDataJSON() as {
+      targets: { record_id: string }[];
+    };
+    filled.push(...body.targets.map((target) => target.record_id));
+  };
+  page.on("request", record);
+  await whileHeld(
+    `${views}/bulk-mutations`,
+    () => page.keyboard.press("Control+d"),
+    () => filled.map((id) => [id, source] as const),
+  );
+  expect(filled).toEqual(expect.arrayContaining([second, third]));
+  page.off("request", record);
+  for (const id of ids)
+    await expect(text(id, source)).toHaveText("Shared source");
+
+  // Clear contents: one column over the three rows.
+  await selectCell(page, first);
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+  await whileHeld(
+    `${views}/bulk-mutations`,
+    () => page.keyboard.press("Delete"),
+    () => ids.map((id) => [id, synopsis] as const),
+  );
+  for (const id of ids) await expect(text(id, synopsis)).toHaveText("—");
+
+  // Tag assignment: the tag collection of each selected record.
+  await showTimelineCollectionColumns(page, ["Tags"]);
+  const tagCell = (recordId: string) =>
+    page
+      .getByTestId(relationshipItemsTestId(recordId, tags, "grid"))
+      .locator("xpath=ancestor::*[@role='gridcell'][1]");
+  for (const id of [first, third])
+    await page
+      .getByTestId(gridRowTestId(timelineViewSchemaId, id))
+      .getByRole("checkbox")
+      .check();
+  await page
+    .getByRole("textbox", { name: "Tag for selected Timeline records" })
+    .fill("held-tag");
+  const held = await holdBrowserRequest(page, {
+    method: "POST",
+    path: `${views}/bulk-mutations`,
+  });
+  await page.getByRole("button", { name: "Assign tag", exact: true }).click();
+  await held.waitForHit;
+  for (const id of [first, third]) {
+    await expectCellWriteMarker(tagCell(id), "pending");
+    await expect(tagCell(id)).not.toContainText("held-tag");
+  }
+  await expectCellWriteSettled(tagCell(second));
+  held.release();
+  for (const id of [first, third]) {
+    await expectCellWriteSettled(tagCell(id));
+    await expect(tagCell(id)).toContainText("held-tag");
+  }
+  await held.dispose();
 });

@@ -9,6 +9,7 @@ import {
   reportBuilderTestId,
 } from "@cartulary/ui-contracts";
 import type { ReactNode } from "react";
+import { Button } from "../../shared/controls/controls";
 
 import { SlideView } from "../view/SlideView";
 import type { SlideViewContext } from "../view/slideViewContext";
@@ -99,9 +100,9 @@ export function TitleConflictView({
   const keep = (label: string, onClick: () => void) =>
     writable ? (
       <div className="rb-toolbar">
-        <button className="rb-button" type="button" onClick={onClick}>
+        <Button tone="secondary" onClick={onClick}>
           {label}
-        </button>
+        </Button>
       </div>
     ) : null;
   return (
@@ -152,14 +153,13 @@ export function ConflictView({
           action={
             writable ? (
               <div className="rb-toolbar">
-                <button
-                  className="rb-button"
+                <Button
+                  tone="secondary"
                   data-testid={reportBuilderSlideTestId(slideId, "keep-mine")}
-                  type="button"
                   onClick={onKeepMine}
                 >
                   Keep mine
-                </button>
+                </Button>
               </div>
             ) : null
           }
@@ -172,14 +172,13 @@ export function ConflictView({
           action={
             writable ? (
               <div className="rb-toolbar">
-                <button
-                  className="rb-button"
+                <Button
+                  tone="secondary"
                   data-testid={reportBuilderSlideTestId(slideId, "keep-theirs")}
-                  type="button"
                   onClick={onKeepTheirs}
                 >
                   Keep theirs
-                </button>
+                </Button>
               </div>
             ) : null
           }

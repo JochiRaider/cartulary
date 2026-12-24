@@ -215,7 +215,8 @@ describe("Timeline collection inspection", () => {
   it("declares explicit collection authoring without scalar editors for all Timeline action fields", () => {
     const { result } = renderHook(() =>
       useTimelineColumnAssembly({
-        commitScalarGridEdit: async () => ({ kind: "accepted" }),
+        commitScalarGridEdit: () => ({ kind: "admitted" }),
+        discardScalarGridEdit: () => undefined,
         editorDraftRegistry: createTimelineEditorDraftRegistry(),
         gridShellWidth: 1440,
         renderTimelineCollectionInput: () => null,

@@ -12,7 +12,6 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import type { ReactNode } from "react";
 import { compareWorkbookGroupValues } from "../../models/workbookQuery";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
-import { inputFocusKey } from "./timelineFieldRegistry";
 import { createDraftRow, type WorkbookRow } from "./timelineRowModel";
 import type { WorkbookVersionedRecord } from "./workbookRecordFreshness";
 
@@ -73,7 +72,8 @@ export function compareTimelineGroupValues(
 
 type EnsureTimelineDraftRowResult = {
   readonly rows: WorkbookRow[];
-  readonly draftFocusKey: string | null;
+  /** The creation row this call added, or null when one already existed. */
+  readonly draftRowKey: string | null;
 };
 
 export function ensureTimelineDraftRow({
@@ -84,13 +84,10 @@ export function ensureTimelineDraftRow({
   readonly rows: WorkbookRow[];
 }): EnsureTimelineDraftRowResult {
   if (rows.some((row) => row.recordId === null)) {
-    return { rows, draftFocusKey: null };
+    return { rows, draftRowKey: null };
   }
-  const draftIndex = nextDraftIndex();
-  return {
-    rows: [...rows, createDraftRow(draftIndex)],
-    draftFocusKey: inputFocusKey(`draft-${draftIndex}`, "activitySynopsisText"),
-  };
+  const draft = createDraftRow(nextDraftIndex());
+  return { rows: [...rows, draft], draftRowKey: draft.key };
 }
 
 function requireCommittedRowVersion(row: WorkbookVersionedRecord): number {
@@ -120,17 +117,17 @@ export function buildTimelineGridRows<TPresence>({
   let draftRow: GridDraftRow<WorkbookRow> | undefined;
   rows.forEach((row, index) => {
     const rowPresence = presenceForRow(row.recordId);
-    const ordinal = row.recordId === null ? "+" : String(index + 1);
     if (row.recordId === null) {
       draftRow = {
         kind: "draft",
         data: row,
         gutterContent: renderDraftGutterContent(row),
-        gutterLabel: ordinal,
+        pending: row.pendingSignature !== null,
         testId: workbookInlineDraftRowTestId(timelineViewSchemaId),
       };
       return;
     }
+    const ordinal = String(index + 1);
     const rowVersion = requireCommittedRowVersion(row);
     recordRows.push({
       kind: "data",

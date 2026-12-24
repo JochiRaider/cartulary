@@ -1,5 +1,5 @@
+import { Button } from "../../../shared/controls/controls";
 import { workbookFormFieldsStyle as lifecycleStack } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type {
   IndicatorLifecycleOwnerPort,
   LifecycleOperation,
@@ -34,28 +34,31 @@ export function IndicatorLifecycleOperationStatus({
       </p>
       {entry.failure ? <p>{entry.failure.message}</p> : null}
       {entry.phase === "uncertain" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={pending || !owner.canReplay()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
           Replay original interval request
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {entry.receipt && entry.reconciliation !== "complete" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={pending || entry.reconciliation === "refreshing"}
           onClick={() => void owner.refresh(entry.attempt.id)}
         >
           Retry interval refresh
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {!pending &&
       (entry.phase === "rejected" || entry.reconciliation === "complete") ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           onClick={() => owner.dismiss(entry.attempt.id)}
         >
           Dismiss interval result
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </div>
   );

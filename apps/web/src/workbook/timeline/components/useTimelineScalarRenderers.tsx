@@ -5,11 +5,14 @@ import {
   timelineScalarEditorTestId,
 } from "@cartulary/ui-contracts";
 import { useCallback, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import type { PresenceScope } from "../../collaboration/workbookPresencePresentation";
 import {
   WorkbookCellPresenceMarker,
   WorkbookPresenceCellLayout,
 } from "../../components/WorkbookPresenceMarkers";
+import { workbookTypography } from "../../components/workbookFormStyles";
+import type { WorkbookCellWriteReader } from "../../hooks/useWorkbookCellWriteState";
 import { stringifyGridValue } from "../../utils/workbookValueFormat";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import {
@@ -20,6 +23,7 @@ import {
 } from "../models/timelineFieldRegistry";
 import {
   readTimelineCellValue,
+  timelineCellEditorName,
   type WorkbookRow,
 } from "../models/timelineRowModel";
 import { TimelineScalarEditor } from "./TimelineScalarEditor";
@@ -28,12 +32,13 @@ import type {
   TimelineScalarBlurCommit,
   TimelineScalarKeyCommit,
 } from "./TimelineWorkbookRendererTypes";
-import {
-  secondaryActionButtonStyle,
-  timelineGridBodyStyle,
-} from "./TimelineWorkbookStyles";
+import { timelineGridBodyStyle } from "./TimelineWorkbookStyles";
+
+/** These renderers serve the grid; its drafts are keyed by that surface. */
+const gridSurface: TimelineScalarEditorSurface = "grid";
 
 export function useTimelineScalarRenderers({
+  cellWriteState,
   conflictQueue,
   editingPresenceForCell,
   editorDraftRegistry,
@@ -48,6 +53,7 @@ export function useTimelineScalarRenderers({
   timelineBindingLabel,
   updateTimelineSurfaceFocusAnchor,
 }: {
+  readonly cellWriteState: WorkbookCellWriteReader;
   readonly conflictQueue: Record<string, { readonly key: string }>;
   readonly editingPresenceForCell: (
     recordId: string | null,
@@ -73,12 +79,8 @@ export function useTimelineScalarRenderers({
   ) => void;
 }) {
   const timelineScalarControlId = useCallback(
-    (
-      row: WorkbookRow,
-      binding: TimelineScalarBinding,
-      surface: TimelineScalarEditorSurface,
-    ) =>
-      ["timeline-editor", surface, row.key, binding.fieldKey]
+    (row: WorkbookRow, binding: TimelineScalarBinding) =>
+      ["timeline-editor", gridSurface, row.key, binding.fieldKey]
         .map((value) => value.replace(/[^a-zA-Z0-9_-]+/g, "-"))
         .join("-"),
     [],
@@ -88,7 +90,6 @@ export function useTimelineScalarRenderers({
     (
       row: WorkbookRow,
       binding: TimelineScalarBinding,
-      surface: TimelineScalarEditorSurface,
       controlId: string,
       closeGridEditor?:
         | ((commit: boolean, draftValue: string) => void)
@@ -107,7 +108,7 @@ export function useTimelineScalarRenderers({
       const dataTestId = timelineScalarEditorTestId({
         fieldKey: binding.fieldKey,
         recordId: row.recordId,
-        surface,
+        surface: gridSurface,
       });
       const conflictKey =
         row.recordId === null ? null : `${row.recordId}:${binding.fieldKey}`;
@@ -116,12 +117,8 @@ export function useTimelineScalarRenderers({
       const content = (
         <>
           <TimelineScalarEditor
-            key={inputFocusKey(row.key, binding.key, surface)}
-            accessibleLabel={
-              surface === "grid"
-                ? `${label} ${row.recordId ?? "draft row"}`
-                : undefined
-            }
+            key={inputFocusKey(row.key, binding.key, gridSurface)}
+            accessibleLabel={timelineCellEditorName(label, row)}
             blockedByConflict={localConflict !== undefined}
             committedValue={
               (readCurrentRow?.(row) ?? row).committedValues[binding.key]
@@ -131,7 +128,6 @@ export function useTimelineScalarRenderers({
             editorDraftRegistry={editorDraftRegistry}
             field={binding.key}
             focusTargetRef={focusTargetRef}
-            multiline={binding.multiline}
             onBlurCommit={handleBlur}
             onCloseGridEditor={closeGridEditor}
             onDraftChange={(rowKey, field, editorSurface, value, input) => {
@@ -155,7 +151,7 @@ export function useTimelineScalarRenderers({
                 performance.mark(
                   "cartulary.workbook.blank_row_commit_accepted",
                   {
-                    detail: { field: binding.fieldKey, surface },
+                    detail: { field: binding.fieldKey, surface: gridSurface },
                   },
                 );
               }
@@ -172,22 +168,22 @@ export function useTimelineScalarRenderers({
             onFocusRecord={handleSelectRow}
             onKeyCommit={handleKeyDown}
             presenceFieldKey={binding.fieldKey}
+            prompt={row.recordId === null ? label : undefined}
             readOnly={readOnly}
             registerInput={registerInput}
             rowKey={row.key}
             rowRecordId={row.recordId}
-            surface={surface}
           />
           {!readOnly && row.recordId !== null ? (
             <TimelineDraftReview
               registry={editorDraftRegistry}
               row={readCurrentRow?.(row) ?? row}
               field={binding.key}
-              surface={surface}
               label={label}
             />
           ) : null}
           {localConflict ? (
+            // biome-ignore lint/correctness/noRestrictedElements: a cell's conflict mark is drawn in the conflict colour, which no tone of the layer carries
             <button
               data-grid-editor-external-action="true"
               data-testid={conflictMarkerTestId(
@@ -203,7 +199,7 @@ export function useTimelineScalarRenderers({
           ) : null}
         </>
       );
-      return surface !== "grid" || row.recordId === null ? (
+      return row.recordId === null ? (
         content
       ) : (
         <WorkbookPresenceCellLayout
@@ -258,8 +254,7 @@ export function useTimelineScalarRenderers({
       renderTimelineScalarControl(
         row,
         binding,
-        "grid",
-        timelineScalarControlId(row, binding, "grid"),
+        timelineScalarControlId(row, binding),
         closeGridEditor,
         focusTargetRef,
         onControlledDraftChange,
@@ -273,8 +268,16 @@ export function useTimelineScalarRenderers({
         row.recordId === null ? null : `${row.recordId}:${binding.fieldKey}`;
       const localConflict =
         conflictKey === null ? undefined : conflictQueue[conflictKey];
+      // An admitted or rejected write shows what was submitted; the cell's
+      // marker says it is not saved (Design §8.2).
+      const write =
+        row.recordId === null
+          ? null
+          : cellWriteState(row.recordId, binding.fieldKey);
       const text = stringifyGridValue(
-        readTimelineCellValue(row.rawRow, binding.fieldKey),
+        write !== null && write.kind !== "conflicted" && write.submitted
+          ? write.submitted.value
+          : readTimelineCellValue(row.rawRow, binding.fieldKey),
       );
       return (
         <WorkbookPresenceCellLayout
@@ -298,6 +301,7 @@ export function useTimelineScalarRenderers({
             {text === "" ? "—" : text}
           </span>
           {localConflict === undefined ? null : (
+            // biome-ignore lint/correctness/noRestrictedElements: a cell's conflict mark is drawn in the conflict colour, which no tone of the layer carries
             <button
               data-grid-prevent-cell-edit="true"
               data-testid={conflictMarkerTestId(
@@ -315,6 +319,7 @@ export function useTimelineScalarRenderers({
       );
     },
     [
+      cellWriteState,
       conflictQueue,
       editingPresenceForCell,
       setActiveConflictKey,
@@ -332,16 +337,14 @@ function TimelineDraftReview({
   registry,
   row,
   field,
-  surface,
   label,
 }: {
   registry: TimelineEditorDraftRegistry;
   row: WorkbookRow;
   field: keyof RowValues;
-  surface: TimelineScalarEditorSurface;
   label: string;
 }) {
-  const identity = { rowKey: row.key, field, surface };
+  const identity = { rowKey: row.key, field, surface: gridSurface };
   const stale = useSyncExternalStore(
     useCallback(
       (listener: () => void) => registry.subscribeRow(row.key, listener),
@@ -350,20 +353,22 @@ function TimelineDraftReview({
     () => registry.needsReview(identity, row),
   );
   return stale ? (
-    <span
-      data-grid-editor-toolbar={surface === "grid" ? "true" : undefined}
-      role="status"
-    >
+    <span data-grid-editor-toolbar="true" role="status">
       Saved value changed.{" "}
-      <button type="button" onClick={() => registry.review(identity, row)}>
+      <Button tone="secondary" onClick={() => registry.review(identity, row)}>
         Keep draft {label}
-      </button>
+      </Button>
     </span>
   ) : null;
 }
 
+// A status marker in the conflict colour, which no tone of the control layer
+// carries; it is not on the layer.
 const conflictMarkerStyle = {
-  ...secondaryActionButtonStyle,
+  ...workbookTypography("button"),
+  border: "1px solid",
+  borderRadius: "var(--ct-component-button-secondary-rounded)",
+  cursor: "pointer",
   position: "absolute" as const,
   insetBlockStart: "4px",
   insetInlineEnd: "6px",

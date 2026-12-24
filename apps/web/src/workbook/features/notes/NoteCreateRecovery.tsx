@@ -1,9 +1,9 @@
 import { useRef, useSyncExternalStore } from "react";
+import { Button } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
 } from "../../../shared/WorkbookRecoveryBoundary";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { NoteCreateForm } from "./NoteCreateForm";
 import { noteRecoveryItems } from "./noteRecoveryItems";
 import type { WorkbookNoteCreateOwner } from "./WorkbookNoteCreateOwner";

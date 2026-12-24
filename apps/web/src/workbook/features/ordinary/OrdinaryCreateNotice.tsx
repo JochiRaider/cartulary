@@ -1,6 +1,6 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useSyncExternalStore } from "react";
-import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../../shared/controls/controls";
 import type { WorkbookOrdinaryCreateOwner } from "./WorkbookOrdinaryCreateOwner";
 
 /** Local acknowledgement and recovery; technical identities remain internal. */

@@ -9,7 +9,6 @@ import {
   timelineRowMarkReviewedButtonTestId,
   workbookColumnsMenuTestId,
   workbookColumnsMenuTriggerTestId,
-  workbookInspectorCloseButtonTestId,
   workbookShellReadyTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -26,6 +25,10 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import {
+  fulfillOperationError,
+  installOwnedRoute,
+} from "./support/transport/requestInterception";
 import { test } from "./support/visual/fixtures";
 import { clickTimelineRowAction } from "./support/visual/rowActions";
 import {
@@ -34,6 +37,10 @@ import {
   visualTimelineRecord,
 } from "./support/visual/timelineVisualFixture";
 import { assertWorkbookGridVisualRegression } from "./support/visual/workbookCaptures";
+import {
+  committedGridCell,
+  expectCellWriteMarker,
+} from "./support/workbook/cellWriteState";
 import { mountedGridCell } from "./support/workbook/keyboardGrid";
 import { revealViewBarControl } from "./support/workbook/responsiveControls";
 
@@ -83,10 +90,10 @@ test("captures Timeline grouped rows and currently exposed grid chrome", async (
     ),
   ).toHaveText("reviewed");
 
-  // The shortcut opens canonical History; retain this fixture's grid framing.
-  await page
-    .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
-    .click();
+  // The shortcut opens canonical History, and closing it returns to the
+  // invoking cell. This fixture frames the grid alone with no active cell, so
+  // it loads the reviewed row afresh.
+  await navigateVisualApplication(page, `/?incident_id=${incidentId}`);
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
   await changeGrouping(page, timelineViewSchemaId, "timeline.capture_state");
   await expect(
@@ -221,6 +228,100 @@ test("Capture frozen column, resize handle, fill-down handle, edit cell, and gro
   await assertWorkbookGridVisualRegression(
     page,
     "timeline-grid-adapter-grouped-frozen",
+    view,
+    { scroll: { top: 0, left: "left" } },
+  );
+});
+
+test("Capture a rejected committed cell and a pending cell queued behind it.", async ({
+  page,
+}) => {
+  // Both states belong to cells whose editors have closed: the cell carries
+  // its write (Design §8.2). Each marker is asserted before the capture.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const view = timelineViewSchemaId;
+  const field = "timeline.analyst_text";
+  const incidentId = await createRichTimelineIncident(
+    page,
+    uniqueIncidentKey("VISUALCELLWRITES"),
+    "browser.grid-interaction cell write state fixture",
+  );
+  // Scenario rows: the shared investigation's own rows keep their seeded
+  // values in every capture.
+  const refused = await createVisualTimelineRow(
+    page,
+    incidentId,
+    "visualcellwrites-refused",
+    {
+      client_txn_id: uniqueTxn("VISUALCELLWRITES-REFUSED"),
+      "timeline.activity_utc_text": "2025-02-17T11:00:00Z",
+      "timeline.activity_synopsis_text": "Edit the server refused",
+    },
+  );
+  const queued = await createVisualTimelineRow(
+    page,
+    incidentId,
+    "visualcellwrites-queued",
+    {
+      client_txn_id: uniqueTxn("VISUALCELLWRITES-QUEUED"),
+      "timeline.activity_utc_text": "2025-02-17T11:05:00Z",
+      "timeline.activity_synopsis_text": "Edit queued behind it",
+    },
+  );
+
+  await navigateVisualApplication(page, `/?incident_id=${incidentId}`);
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+
+  // The server refuses the first edit, and replay halts on it.
+  await installOwnedRoute(
+    page,
+    `**/api/v1/records/${refused.record_id}`,
+    async (route) => {
+      if (route.request().method() !== "PATCH") {
+        await route.fallback();
+        return;
+      }
+      await fulfillOperationError(
+        route,
+        "patchRecord",
+        400,
+        "invalid_mutation_payload",
+        { requestId: "visual-cell-write-rejection" },
+      );
+    },
+  );
+  const first = await activateTimelineGridEditor(
+    page,
+    refused.record_id,
+    field,
+  );
+  await first.fill("Refused analyst");
+  await first.press("Enter");
+  const refusedCell = committedGridCell(page, refused.record_id, field);
+  await expectCellWriteMarker(refusedCell, "invalid");
+  await expect(refusedCell).toContainText("Refused analyst");
+
+  // A later edit is admitted and waits behind the refused one.
+  const second = await activateTimelineGridEditor(
+    page,
+    queued.record_id,
+    field,
+  );
+  await second.fill("Queued analyst");
+  await second.press("Enter");
+  const queuedCell = committedGridCell(page, queued.record_id, field);
+  await expectCellWriteMarker(queuedCell, "pending");
+  await expect(queuedCell).toContainText("Queued analyst");
+  await expectCellWriteMarker(refusedCell, "invalid");
+  await expect(
+    page
+      .getByTestId(gridShellTestId(view))
+      .locator('[data-grid-editing="true"]'),
+  ).toHaveCount(0);
+
+  await assertWorkbookGridVisualRegression(
+    page,
+    "timeline-grid-cell-write-states",
     view,
     { scroll: { top: 0, left: "left" } },
   );

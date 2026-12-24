@@ -47,7 +47,7 @@ the resulting exact file with the local image viewer. Derived images use
 `derived[].ref` with the same resolution rule. Inspect source and limitations
 before interpreting pixels; a null channel has no image to inspect.
 Only load relevant fields of the
-[bundle schema](../../../../tools/schemas/cartulary.ui_review_bundle.v4.schema.json)
+[bundle schema](../../../../tools/schemas/cartulary.ui_review_bundle.v5.schema.json)
 when interpreting provenance or components.
 
 ## Derive only useful images
@@ -103,7 +103,7 @@ temporary results. Report structural receipt evidence and concise conclusions;
 do not export private bundle contents or promise durable report links.
 
 Canonical visual imports use capture intent v3, reconciliation v4, golden manifest v2,
-and bundle v4. For [retained run analysis](../../cartulary-test-ops/references/result-analysis.md),
+and bundle v5. For [retained run analysis](../../cartulary-test-ops/references/result-analysis.md),
 identify reconciliation by the browser target's `frontend_visual_reconciliation`
 artifact role. Imports verify the selected catalog row and scenario, exact report
 file/title/project, actual spec and capture-helper source hashes, and the authored

@@ -1,3 +1,4 @@
+import { Button } from "../../shared/controls/controls";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // The Incident panel (Design §13.2): finds the incident's events, hosts,
 // accounts, findings, notes and screenshots by search, one kind at a time.
@@ -402,13 +403,12 @@ function RecordResults({
           )}
         </p>
         <div className="rb-toolbar">
-          <button
-            className="rb-button"
-            type="button"
+          <Button
+            tone="secondary"
             onClick={() => setAttempt((value) => value + 1)}
           >
             Retry
-          </button>
+          </Button>
         </div>
       </>
     );
@@ -421,21 +421,19 @@ function RecordResults({
     <>
       {selection !== null ? (
         <div className="rb-toolbar">
-          <button
-            className="rb-button"
+          <Button
+            tone="secondary"
             data-testid={reportBuilderTestId("incident-select-shown")}
-            type="button"
             onClick={() =>
               selection.selectShown(shown.map((record) => record.recordId))
             }
           >
             Select all shown
-          </button>
-          <button
+          </Button>
+          <Button
+            tone="secondary"
             aria-disabled={draftable ? undefined : true}
-            className="rb-button"
             data-testid={reportBuilderTestId("incident-draft-map")}
-            type="button"
             onClick={selection.draft}
           >
             {selection.drafting
@@ -443,7 +441,7 @@ function RecordResults({
               : selection.chosen.length === 0
                 ? "Draft map"
                 : `Draft map (${selection.chosen.length})`}
-          </button>
+          </Button>
         </div>
       ) : null}
       {listing.items.length === 0 ? (
@@ -481,15 +479,14 @@ function RecordResults({
       ) : null}
       {listing.nextCursor !== null ? (
         <div className="rb-toolbar">
-          <button
-            className="rb-button"
+          <Button
+            tone="secondary"
             data-testid={reportBuilderTestId("incident-more")}
             disabled={listing.more === "loading"}
-            type="button"
             onClick={showMore}
           >
             {listing.more === "loading" ? "Loading…" : "Show more"}
-          </button>
+          </Button>
         </div>
       ) : null}
     </>

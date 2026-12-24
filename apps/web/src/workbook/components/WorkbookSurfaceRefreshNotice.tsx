@@ -1,5 +1,6 @@
 import { getViewContract } from "@cartulary/view-contracts";
 import { useState, useSyncExternalStore } from "react";
+import { Button } from "../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
@@ -31,8 +32,8 @@ export function WorkbookSurfaceRefreshNotice({
   return (
     <WorkbookRecoveryDetail source="surface-refresh" item={selected}>
       <p>Saved changes; view refresh pending.</p>
-      <button
-        type="button"
+      <Button
+        tone="secondary"
         disabled={reading}
         onClick={() => {
           if (!selected) return;
@@ -43,7 +44,7 @@ export function WorkbookSurfaceRefreshNotice({
         }}
       >
         {reading ? "Refreshing view…" : "Refresh saved view"}
-      </button>
+      </Button>
     </WorkbookRecoveryDetail>
   );
 }

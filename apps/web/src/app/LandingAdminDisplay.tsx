@@ -52,10 +52,3 @@ export function PublicErrorSummary({
     </div>
   );
 }
-
-export function formatNullableDateTime(value: string | null | undefined) {
-  if (value === null || typeof value === "undefined" || value === "") {
-    return "Not recorded";
-  }
-  return value;
-}

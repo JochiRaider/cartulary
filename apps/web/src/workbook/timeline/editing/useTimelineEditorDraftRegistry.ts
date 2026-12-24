@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { WorkbookLocalDraftStore } from "../../models/WorkbookLocalDraftStore";
+import { storedTextAfterEdit } from "../../models/workbookLineEndings";
 import { TimelineCaptureLifecycle } from "../models/TimelineCaptureLifecycle";
 import {
   type FocusFieldKey,
@@ -224,7 +225,15 @@ export function createTimelineEditorDraftRegistry(
             active = {
               fieldKey: binding.fieldKey,
               ...("key" in binding ? {} : { collectionFocusKey: nextKey }),
-              value: element.value,
+              // A text field's control holds line feeds only; its draft is
+              // the value.
+              value:
+                "key" in binding
+                  ? storedTextAfterEdit(
+                      draftValues.get(oldKey) ?? "",
+                      element.value,
+                    )
+                  : element.value,
               selectionRange: {
                 start: element.selectionStart ?? element.value.length,
                 end: element.selectionEnd ?? element.value.length,

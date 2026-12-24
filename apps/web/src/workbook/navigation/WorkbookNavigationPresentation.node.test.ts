@@ -130,7 +130,6 @@ describe("navigation presentation", () => {
     await settle();
     expect(f.done).toHaveBeenCalledExactlyOnceWith("succeeded");
     expect(f.release).toHaveBeenCalledOnce();
-    expect(f.owner.isCurrent()).toBe(true);
     f.emit();
     await settle();
     expect(inspectorFocus).toHaveBeenCalledOnce();

@@ -3,7 +3,6 @@ import {
   networkAnalysisTestId,
   networkAnalysisVertexTestId,
 } from "@cartulary/ui-contracts";
-import { Link2, Network, RefreshCw, X } from "lucide-react";
 import {
   type CSSProperties,
   useCallback,
@@ -12,11 +11,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button, IconButton, MenuItem } from "../shared/controls/controls";
+import { Icon } from "../shared/controls/icons";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
-import {
-  NetworkFlowButton,
-  NetworkFlowIconButton,
-} from "./NetworkFlowControls";
 import {
   NetworkFlowQueryPagination,
   pageFailureFeedback,
@@ -218,15 +215,15 @@ export function NetworkFlowExplorationPanel({
             aria-label="Time bucket navigation"
             style={boundedNavigationStyle}
           >
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               aria-disabled={bucketIndex === 0}
-              variant="secondary"
               onClick={() =>
                 onNavigate({ type: "bucket", index: bucketIndex - 1 })
               }
             >
               Previous bucket
-            </NetworkFlowButton>
+            </Button>
             <strong>
               Bucket {bucketIndex + 1} of {timeBuckets.length}
             </strong>
@@ -236,19 +233,19 @@ export function NetworkFlowExplorationPanel({
               {selectedBucket.edge_count} edges ·{" "}
               {selectedBucket.contributing_row_count} rows
             </span>
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               aria-disabled={bucketIndex + 1 >= timeBuckets.length}
-              variant="secondary"
               onClick={() =>
                 onNavigate({ type: "bucket", index: bucketIndex + 1 })
               }
             >
               Next bucket
-            </NetworkFlowButton>
+            </Button>
           </nav>
         )}
         <div style={graphSummaryStyle}>
-          <Network aria-hidden="true" size={18} />
+          <Icon id="graph" size={18} />
           <span>
             {graphLoadState === "loading"
               ? "Loading graph…"
@@ -295,10 +292,10 @@ export function NetworkFlowExplorationPanel({
             />
           ) : null}
           {graphStale || graphLoadState === "error" ? (
-            <NetworkFlowButton variant="secondary" onClick={onRefreshGraph}>
-              <RefreshCw aria-hidden="true" size={14} />{" "}
+            <Button tone="secondary" onClick={onRefreshGraph}>
+              <Icon id="refresh" size={14} />{" "}
               {graphStale ? "Recompute graph" : "Retry graph"}
-            </NetworkFlowButton>
+            </Button>
           ) : null}
         </div>
         <div style={tableScrollStyle}>
@@ -351,16 +348,14 @@ export function NetworkFlowExplorationPanel({
                       )}
                     </td>
                     <td style={tdStyle}>
-                      <NetworkFlowButton
+                      <MenuItem
                         data-graph-selector-id={selector.source_vertex_id}
                         aria-label={`Select vertex ${entry.label}`}
                         aria-pressed={selectedVertex === vertex}
-                        selected={selectedVertex === vertex}
-                        variant="mode"
                         onClick={() => onNavigate({ type: "select", selector })}
                       >
                         Select vertex
-                      </NetworkFlowButton>
+                      </MenuItem>
                     </td>
                   </tr>
                 );
@@ -417,12 +412,10 @@ export function NetworkFlowExplorationPanel({
                       {graphScalar(edge.properties.flow_row_count)}
                     </td>
                     <td style={tdStyle}>
-                      <NetworkFlowButton
+                      <MenuItem
                         data-graph-selector-id={entry.selector.source_edge_id}
                         aria-label={`Select edge ${entry.label}`}
                         aria-pressed={selectedEdge === edge}
-                        selected={selectedEdge === edge}
-                        variant="mode"
                         onClick={() =>
                           onNavigate({
                             type: "select",
@@ -431,7 +424,7 @@ export function NetworkFlowExplorationPanel({
                         }
                       >
                         Select edge
-                      </NetworkFlowButton>
+                      </MenuItem>
                     </td>
                   </tr>
                 );
@@ -456,16 +449,15 @@ export function NetworkFlowExplorationPanel({
             <strong>
               {`${selectedVertex ? "Vertex" : "Edge"} ${presentation.selected?.label ?? ""}`}
             </strong>
-            <NetworkFlowIconButton
-              aria-label="Close graph contributors"
+            <IconButton
+              label="Close graph contributors"
               data-testid={networkAnalysisTestId("contributor-close")}
-              title="Close"
               onClick={() => {
                 onNavigate({ type: "close" });
               }}
             >
-              <X aria-hidden="true" size={15} />
-            </NetworkFlowIconButton>
+              <Icon id="close" size={15} />
+            </IconButton>
           </div>
           <div style={linkActionsStyle}>
             <p style={contextStyle}>
@@ -476,21 +468,21 @@ export function NetworkFlowExplorationPanel({
             {presentation.offPage ? (
               <div>
                 <span>Selected object is off-page. </span>
-                <NetworkFlowButton
-                  variant="secondary"
+                <Button
+                  tone="secondary"
                   onClick={() => onNavigate({ type: "reveal" })}
                 >
                   Reveal selected object
-                </NetworkFlowButton>
+                </Button>
               </div>
             ) : null}
             {canLink &&
             graphLoadState === "ready" &&
             networkFlowVertexLinkCandidate(graph, selectedVertex) !== null ? (
-              <NetworkFlowButton variant="secondary" onClick={onLinkVertex}>
-                <Link2 aria-hidden="true" size={15} />
+              <Button tone="secondary" onClick={onLinkVertex}>
+                <Icon id="link" size={15} />
                 Link vertex
-              </NetworkFlowButton>
+              </Button>
             ) : null}
             {(
               [
@@ -505,16 +497,16 @@ export function NetworkFlowExplorationPanel({
                 edge: selectedEdge,
                 fieldKey,
               }) !== null ? (
-                <NetworkFlowButton
+                <Button
+                  tone="secondary"
                   key={fieldKey}
-                  variant="secondary"
                   onClick={() => onLinkEdge(fieldKey)}
                 >
-                  <Link2 aria-hidden="true" size={15} />
+                  <Icon id="link" size={15} />
                   {fieldKey === "network_flow.endpoint_a_ip"
                     ? "Link endpoint A"
                     : "Link endpoint B"}
-                </NetworkFlowButton>
+                </Button>
               ) : null,
             )}
           </div>
@@ -573,20 +565,20 @@ function BoundedGraphNavigation({
       <span>
         {itemLabel} {page + 1}/{pageCount}
       </span>
-      <NetworkFlowButton
+      <Button
+        tone="secondary"
         aria-disabled={page === 0}
-        variant="secondary"
         onClick={() => onPageChange(page - 1)}
       >
         Previous
-      </NetworkFlowButton>
-      <NetworkFlowButton
+      </Button>
+      <Button
+        tone="secondary"
         aria-disabled={page + 1 >= pageCount}
-        variant="secondary"
         onClick={() => onPageChange(page + 1)}
       >
         Next
-      </NetworkFlowButton>
+      </Button>
     </nav>
   );
 }

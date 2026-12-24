@@ -67,6 +67,7 @@ export async function captureObservation(browser, request, context, operationID,
       const { observeAxe } = await import("./axe.mjs"); observed.axe = await observeAxe(page);
     } else observed.axe.status = "disabled";
     const screenshot = await page.screenshot({ type: "png", fullPage: false, animations: "allow", caret: "initial", scale: "device", timeout: Math.max(1, limits.operation - (performance.now() - started)) });
+    const pointer = browser.pointer, writes_held = browser.writesHeld;
     const after = await page.evaluate(geometry, arguments_);
     if (stableJSON(after) !== previous || browser.epoch !== epoch || browser.generation !== generation) throw new ReviewFailure("unstable_capture");
     let visible;
@@ -83,7 +84,7 @@ export async function captureObservation(browser, request, context, operationID,
     bundle.source = attested.source;
     if (attested.receipt) files.set("frontend-receipt.json", attested.receipt);
     bundle.binding = bound?.binding ?? null;
-    bundle.observation = { epoch, started_at, finished_at: stamp(), duration_ms: Math.floor(performance.now() - started), viewport: prepared.viewport, image_dimensions: null, device_scale_factor: prepared.device_scale_factor, visual_viewport_scale: prepared.visual_viewport_scale, css_zoom: prepared.css_zoom, text_spacing: prepared.text_spacing, theme: prepared.theme, density: prepared.density, document_generation: generation, scope: request.scope, coordinate_transform: null };
+    bundle.observation = { epoch, started_at, finished_at: stamp(), duration_ms: Math.floor(performance.now() - started), viewport: prepared.viewport, image_dimensions: null, device_scale_factor: prepared.device_scale_factor, visual_viewport_scale: prepared.visual_viewport_scale, css_zoom: prepared.css_zoom, text_spacing: prepared.text_spacing, pointer, writes_held, theme: prepared.theme, density: prepared.density, document_generation: generation, scope: request.scope, coordinate_transform: null };
     bundle.limitations = ["no_trace", "rendered_nodes_only", ...(bundle.source.kind === "live_unattested" ? ["live_unattested"] : []), ...(!request.include_axe ? ["no_axe"] : []), ...(observed.console.truncated ? ["truncated_console"] : []), ...(observed.network.truncated ? ["truncated_network"] : [])].sort();
     for (const [name, bytes] of files) stage(name, bytes);
     return freeze({ bundle, visible, inputNames: [...files.keys()] });

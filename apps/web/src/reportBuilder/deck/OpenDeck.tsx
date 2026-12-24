@@ -1,3 +1,4 @@
+import { Button } from "../../shared/controls/controls";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // An open deck (Design §13.2, tracker BW-6.5 and BW-6.10): one DeckController,
 // and four regions around it, laid out so the slide has the room: a header
@@ -263,14 +264,13 @@ function Drawer({
         <h2 ref={headingRef} id={headingId} tabIndex={-1}>
           {heading}
         </h2>
-        <button
-          className="rb-button rb-button--quiet"
+        <Button
+          tone="quiet"
           data-testid={reportBuilderTestId("drawer-close")}
-          type="button"
           onClick={onClose}
         >
           Close
-        </button>
+        </Button>
       </header>
       {children}
     </aside>
@@ -291,14 +291,13 @@ function DeckState({
       {children}
       <div className="rb-toolbar">
         {action}
-        <button
-          className="rb-button"
+        <Button
+          tone="secondary"
           data-testid={reportBuilderTestId("back")}
-          type="button"
           onClick={onBack}
         >
           Back to decks
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -1290,13 +1289,9 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
         {snapshot.temporary === "read" ? (
           <>
             {temporaryUnavailabilityText()}{" "}
-            <button
-              type="button"
-              className="rb-button"
-              onClick={() => controller?.retryNow()}
-            >
+            <Button tone="secondary" onClick={() => controller?.retryNow()}>
               Retry
-            </button>
+            </Button>
           </>
         ) : (
           "Loading the deck"
@@ -1307,13 +1302,9 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
     content = (
       <DeckState
         action={
-          <button
-            className="rb-button rb-button--primary"
-            type="button"
-            onClick={() => controller.retryNow()}
-          >
+          <Button tone="primary" onClick={() => controller.retryNow()}>
             Retry
-          </button>
+          </Button>
         }
         onBack={onClose}
       >
@@ -1452,25 +1443,17 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
             {snapshot.temporary && (
               <p role="status" className="rb-error">
                 {temporaryUnavailabilityText()}{" "}
-                <button
-                  className="rb-button"
-                  type="button"
-                  onClick={() => controller.retryNow()}
-                >
+                <Button tone="secondary" onClick={() => controller.retryNow()}>
                   {snapshot.temporary === "save" ? "Retry save" : "Retry read"}
-                </button>
+                </Button>
               </p>
             )}
             {retryRecords && (
               <p role="status" className="rb-error">
                 {temporaryUnavailabilityText()}{" "}
-                <button
-                  className="rb-button"
-                  type="button"
-                  onClick={retryRecords}
-                >
+                <Button tone="secondary" onClick={retryRecords}>
                   Retry record checks
-                </button>
+                </Button>
               </p>
             )}
             {snapshot.problem !== null ? (
@@ -1505,14 +1488,13 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
           >
             {writable ? (
               <fieldset aria-label="Slides" className="rb-ribbon-group">
-                <button
-                  className="rb-button rb-button--quiet"
+                <Button
+                  tone="quiet"
                   data-testid={reportBuilderTestId("slide-add")}
-                  type="button"
                   onClick={actions.add}
                 >
                   New slide
-                </button>
+                </Button>
                 <MenuButton
                   items={slideStarters.map((name) => ({
                     key: name,
@@ -1544,16 +1526,15 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
             ) : null}
             {writable ? (
               <fieldset aria-label="Incident" className="rb-ribbon-group">
-                <button
-                  className="rb-button rb-button--quiet"
+                <Button
+                  tone="quiet"
                   data-testid={reportBuilderTestId("incident-open")}
-                  type="button"
                   onClick={() =>
                     openDrawer({ kind: "incident", initialKind: "event" })
                   }
                 >
                   Incident
-                </button>
+                </Button>
               </fieldset>
             ) : null}
             <div className="rb-ribbon-tools" ref={setToolSlot} />

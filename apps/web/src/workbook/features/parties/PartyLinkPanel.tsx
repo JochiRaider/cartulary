@@ -1,5 +1,5 @@
 import { coordinationWorkflowTestId } from "@cartulary/ui-contracts";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../../shared/controls/controls";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { workbookInspectorErrorPresentation } from "../../inspector/workbookInspectorErrorModel";
 import { PartyLinkControls } from "./PartyLinkControls";
@@ -81,13 +81,13 @@ export function PartyLinkPanel({
             />
           ) : null}
           {entry.phase === "uncertain" ? (
-            <WorkbookInspectorActionButton
+            <Button
               tone="secondary"
               disabled={!owner.canSubmit()}
               onClick={() => void owner.replayCreation(entry.id)}
             >
               Replay Party creation
-            </WorkbookInspectorActionButton>
+            </Button>
           ) : null}
           {entry.receipt &&
           (!entry.linkId ||
@@ -103,7 +103,7 @@ export function PartyLinkPanel({
                 The Party is saved. Review this source and link it without
                 creating again.
               </p>
-              <WorkbookInspectorActionButton
+              <Button
                 tone="secondary"
                 data-testid={coordinationWorkflowTestId(
                   "party-retry-created-link",
@@ -115,7 +115,7 @@ export function PartyLinkPanel({
                 onClick={() => void owner.linkCreated(entry.id, review)}
               >
                 Link saved Party to this source
-              </WorkbookInspectorActionButton>
+              </Button>
             </>
           ) : null}
         </section>

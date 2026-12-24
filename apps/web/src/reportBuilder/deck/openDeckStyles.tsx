@@ -59,6 +59,13 @@ ${root} .rb-ribbon-group {
   padding: 0 ${cssToken("--ct-spacing-xs")} 0 0;
 }
 
+/* Layout only: a ribbon's tab is as tall as its quiet buttons, so a row of
+   mark tools is no taller than a row of commands. */
+${root} .rb-ribbon-group [data-ct-control="tab"] {
+  min-block-size: ${cssToken("--ct-component-button-quiet-minBlockSize")};
+  padding-block: 0;
+}
+
 ${root} .rb-ribbon-steps {
   gap: ${cssToken("--ct-spacing-xs")};
   font-variant-numeric: tabular-nums;
@@ -102,7 +109,7 @@ ${root} .rb-menu {
   flex-direction: column;
   min-inline-size: 12rem;
   padding: ${cssToken("--ct-spacing-xxs")};
-  background: ${cssToken("--ct-colors-surface-2")};
+  background: ${cssToken("--ct-colors-surface-1")};
   border: 1px solid ${cssToken("--ct-colors-hairline-strong")};
   border-radius: ${cssToken("--ct-component-button-secondary-rounded")};
   box-shadow: ${cssToken("--ct-elevation-popover")};
@@ -112,28 +119,15 @@ ${root} .rb-menu--point {
   inset: auto;
 }
 
+/* Layout only: the control layer paints a menu item. */
 ${root} .rb-menu-item {
-  display: flex;
-  align-items: center;
   min-block-size: 32px;
   padding: ${cssToken("--ct-spacing-xxs")} ${cssToken("--ct-spacing-sm")};
-  border: 0;
-  border-radius: ${cssToken("--ct-component-button-quiet-rounded")};
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
   white-space: nowrap;
-  cursor: pointer;
 }
 
-${root} .rb-menu-item:hover:not([aria-disabled="true"]),
+/* The ring sits inside the item, where the menu does not clip it. */
 ${root} .rb-menu-item:focus-visible {
-  background: ${cssToken("--ct-colors-surface-3")};
-}
-
-${root} .rb-menu-item:focus-visible {
-  outline: ${cssToken("--ct-component-focus-ring-border")};
   outline-offset: -2px;
 }
 
@@ -146,11 +140,6 @@ ${root} .rb-menu-item[role="menuitemradio"]::before {
 
 ${root} .rb-menu-item[aria-checked="true"]::before {
   content: "\\2713";
-}
-
-${root} .rb-menu-item[aria-disabled="true"] {
-  color: ${cssToken("--ct-colors-ink-tertiary")};
-  cursor: default;
 }
 
 ${root} .rb-deck-title {
@@ -167,7 +156,7 @@ ${root} .rb-deck-title {
   white-space: nowrap;
 }
 
-${root} .rb-deck-title > .rb-button {
+${root} .rb-deck-title > [data-ct-control] {
   max-inline-size: 100%;
   justify-content: flex-start;
   font: inherit;
@@ -233,6 +222,8 @@ ${root} .rb-slide-list > li {
   border: 0;
 }
 
+/* A slide's entry is a picture of the slide, like the parts of the canvas:
+   it is not on the control layer, and the thumbnail shows which is current. */
 ${root} .rb-slide-select {
   display: grid;
   grid-template-columns: 1.25rem minmax(0, 1fr);

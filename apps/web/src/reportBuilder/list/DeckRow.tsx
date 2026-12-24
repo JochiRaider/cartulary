@@ -4,9 +4,10 @@
 
 import { reportBuilderDeckTestId } from "@cartulary/ui-contracts";
 import { type KeyboardEvent, useEffect, useId, useRef } from "react";
-
 import type { DeckListItem } from "../../services/reportCompositionClient";
-import { lastChange, shownTitle } from "./deckListRequests";
+import { Button } from "../../shared/controls/controls";
+import { ListTimestamp } from "../../shared/listTimestamp";
+import { shownTitle } from "./deckListRequests";
 
 /** The title being typed in a row, and where its save stands. */
 export type RenameDraft = {
@@ -50,57 +51,51 @@ export function DeckRow(props: DeckRowProps) {
             </span>
             <span className="rb-deck-row__changed rb-muted">
               {deck.retired_at !== null && <strong>Retired · </strong>}Changed{" "}
-              <time
+              <ListTimestamp
                 data-generated-metadata="report-builder-deck-changed"
-                dateTime={deck.updated_at}
-              >
-                {lastChange(deck.updated_at)}
-              </time>
+                value={deck.updated_at}
+              />
             </span>
           </div>
           <div className="rb-toolbar rb-deck-row__actions">
-            <button
+            <Button
+              tone="secondary"
               aria-label={`Open ${shown}`}
-              className="rb-button"
               data-testid={reportBuilderDeckTestId(id, "open")}
               onClick={props.onOpen}
-              type="button"
             >
               Open
-            </button>
+            </Button>
             {props.writable && deck.retired_at === null ? (
               <>
-                <button
+                <Button
+                  tone="quiet"
                   aria-label={`Rename ${shown}`}
-                  className="rb-button rb-button--quiet"
                   data-testid={reportBuilderDeckTestId(id, "rename")}
                   onClick={props.onRename}
-                  type="button"
                 >
                   Rename
-                </button>
-                <button
+                </Button>
+                <Button
+                  tone="quiet"
                   aria-busy={props.copying || undefined}
                   aria-disabled={props.copying || undefined}
                   aria-label={`Copy ${shown}`}
-                  className="rb-button rb-button--quiet"
                   data-testid={reportBuilderDeckTestId(id, "copy")}
                   onClick={() => {
                     if (!props.copying) props.onCopy();
                   }}
-                  type="button"
                 >
                   Copy
-                </button>
-                <button
+                </Button>
+                <Button
+                  tone="quiet"
                   aria-label={`Retire ${shown}`}
-                  className="rb-button rb-button--quiet"
                   data-testid={reportBuilderDeckTestId(id, "retire")}
                   onClick={props.onRetire}
-                  type="button"
                 >
                   Retire
-                </button>
+                </Button>
               </>
             ) : null}
           </div>
@@ -161,25 +156,24 @@ function RenameEditor(props: {
         type="text"
         value={rename.draft}
       />
-      <button
+      <Button
+        tone="primary"
         aria-disabled={rename.busy || undefined}
-        className="rb-button rb-button--primary"
         data-testid={reportBuilderDeckTestId(deckId, "rename-submit")}
         type="submit"
       >
         Save
-      </button>
-      <button
+      </Button>
+      <Button
+        tone="secondary"
         aria-disabled={rename.busy || undefined}
-        className="rb-button"
         data-testid={reportBuilderDeckTestId(deckId, "rename-cancel")}
         onClick={() => {
           if (!rename.busy) props.onCancel();
         }}
-        type="button"
       >
         Cancel
-      </button>
+      </Button>
       {rename.problem === null ? null : (
         <p
           className="rb-error rb-deck-row__problem"

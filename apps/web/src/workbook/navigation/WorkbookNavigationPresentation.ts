@@ -42,7 +42,6 @@ type Pending = {
 /** Sequences semantic presentation only. Query pages and source work stay with owners. */
 export class WorkbookNavigationPresentation {
   private active: Pending | null = null;
-  private completed: (() => boolean) | null = null;
   private unsubscribe: (() => void) | null = null;
   private scheduled = false;
   private openers = new Map<string, { open: () => void }>();
@@ -59,7 +58,6 @@ export class WorkbookNavigationPresentation {
       this.unsubscribe = null;
     };
   }
-  isCurrent = () => this.completed?.() ?? false;
   registerInspector = (view: string, open: () => void) => {
     const binding = { open };
     this.openers.set(view, binding);
@@ -111,7 +109,6 @@ export class WorkbookNavigationPresentation {
     this.resume();
   }
   cancel = () => {
-    this.completed = null;
     if (this.active) this.finish(this.active, "cancelled");
   };
   private finish(
@@ -123,8 +120,6 @@ export class WorkbookNavigationPresentation {
     pending.removeAbort();
     pending.focus?.abort();
     pending.destination.acceptance?.release();
-    this.completed =
-      outcome === "succeeded" ? pending.destination.committed : null;
     pending.destination.settled(outcome);
   }
   resume = () => {

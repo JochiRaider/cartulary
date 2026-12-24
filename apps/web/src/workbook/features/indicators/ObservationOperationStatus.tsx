@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { workbookFormFieldsStyle as observationStack } from "../../components/workbookFormStyles";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import type {
   ObservationOperation,
   ObservationOwnerPort,
@@ -42,24 +42,27 @@ export function ObservationOperationStatus({
       </p>
       {entry.failure ? <p>{entry.failure.message}</p> : null}
       {entry.phase === "uncertain" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={pending || !owner.canReplay()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
           Replay original observation request
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {entry.receipt && entry.reconciliation !== "complete" ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           disabled={pending || entry.reconciliation === "refreshing"}
           onClick={() => void owner.refresh(entry.attempt.id)}
         >
           Retry observation refresh
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {!pending &&
       (entry.phase === "rejected" || entry.reconciliation === "complete") ? (
-        <WorkbookInspectorActionButton
+        <Button
+          tone="secondary"
           onClick={() => {
             const heading = container.current
               ?.closest("section")
@@ -69,7 +72,7 @@ export function ObservationOperationStatus({
           }}
         >
           Dismiss observation result
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </div>
   );

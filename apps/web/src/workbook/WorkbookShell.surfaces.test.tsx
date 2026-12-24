@@ -3267,7 +3267,7 @@ describe("WorkbookShell surface selection", () => {
       screen.getByTestId(savedViewSelectorTestId(timelineViewSchemaId)),
     );
     fireEvent.click(
-      await screen.findByRole("option", { name: "Unsaved view" }),
+      await screen.findByRole("option", { name: "Base surface" }),
     );
     await waitFor(() =>
       expect(nav.getAttribute("data-navigation-outcome")).toBe("succeeded"),

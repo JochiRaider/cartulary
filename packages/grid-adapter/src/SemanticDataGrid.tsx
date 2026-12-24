@@ -72,6 +72,7 @@ import {
   editorSeedForTarget,
   type PendingEditorSeed,
 } from "./editorSessionPolicy";
+import { useGridFocusedCellRetention } from "./focusedCellRetention";
 import { GridOperationalStatePlane } from "./GridOperationalStatePlane";
 import type { RegisteredGridCell } from "./gridInteractionDom";
 import {
@@ -585,7 +586,11 @@ function useGridSemanticState<Row>({
     },
     [activeCellAnchor, editable, getCellState, rowStateFor, surface],
   );
-  return { cellStateFor, rowStateFor };
+  const rowOwnerStateFor = useCallback(
+    (row: GridDataRow<Row>) => getRowState?.(row),
+    [getRowState],
+  );
+  return { cellStateFor, rowOwnerStateFor, rowStateFor };
 }
 
 function useGridRegistration<Row>(
@@ -599,7 +604,7 @@ function useGridRegistration<Row>(
   const focusRequests = useMemo(
     () =>
       createSemanticFocusRequests({
-        prepare: (target) => {
+        prepare: (target, preserveViewport) => {
           if (target.kind === "draft") {
             const idx = presentationRef.current.columnKeys.indexOf(
               target.fieldKey,
@@ -610,7 +615,12 @@ function useGridRegistration<Row>(
             const position = presentationRef.current.positions.get(
               gridAnchorKey(target.anchor),
             );
-            if (position) {
+            if (position && preserveViewport) {
+              // The vendor keeps its selected cell mounted outside the
+              // viewport, so selection alone makes the target focusable.
+              if (vendorHandle.current)
+                selectVendorCellInPlace(vendorHandle.current, position);
+            } else if (position) {
               const cell = cellElementsRef.current.get(
                 gridAnchorKey(target.anchor),
               )?.cell;
@@ -624,7 +634,7 @@ function useGridRegistration<Row>(
             }
           }
         },
-        resolve: (target) => {
+        resolve: (target, preserveViewport) => {
           if (target.kind === "draft") {
             if (
               !draftFieldKeysRef.current.includes(target.fieldKey) ||
@@ -650,7 +660,11 @@ function useGridRegistration<Row>(
             const element = cellElementsRef.current.get(
               gridAnchorKey(target.anchor),
             )?.cell;
-            if (element instanceof HTMLElement && vendorHandle.current?.element)
+            if (
+              !preserveViewport &&
+              element instanceof HTMLElement &&
+              vendorHandle.current?.element
+            )
               revealGridCell(vendorHandle.current.element, element);
             return element ? { kind: "target", element } : { kind: "pending" };
           }
@@ -1371,7 +1385,7 @@ function useSemanticDataGrid<Row>(
 
   const { compiled: compiledBulkSelection, selectedRows } =
     useGridBulkSelection(dataRows, coreRecordBulkSelection, editable);
-  const { cellStateFor, rowStateFor } = useGridSemanticState({
+  const { cellStateFor, rowOwnerStateFor, rowStateFor } = useGridSemanticState({
     activeCellAnchor,
     activeRowIdentity,
     columns,
@@ -1414,6 +1428,7 @@ function useSemanticDataGrid<Row>(
         draftFocusTargetRef,
         registerSemanticCell,
         rowGutter,
+        rowOwnerStateFor,
         surface,
       }),
     [
@@ -1437,6 +1452,7 @@ function useSemanticDataGrid<Row>(
       readEditorSeed,
       retainEditorDraft,
       rowGutter,
+      rowOwnerStateFor,
       surface,
     ],
   );
@@ -1487,6 +1503,7 @@ function useSemanticDataGrid<Row>(
   if (ungroupedPresentation !== null) {
     semanticPresentationRef.current = ungroupedPresentation;
   }
+  useGridFocusedCellRetention(() => vendorHandle.current?.element ?? null);
   useConcealedViewportPlace({
     concealed: rowsConcealed,
     getScrollElement: () => vendorHandle.current?.element ?? null,
@@ -2113,6 +2130,7 @@ function useSemanticDataGrid<Row>(
       "--cartulary-grid-density": density,
       "--cartulary-grid-font-size": `var(--ct-density-${density}-fontSize)`,
       "--cartulary-grid-line-height": `var(--ct-density-${density}-lineHeight)`,
+      "--cartulary-grid-row-boundary": `${workbookGridDensityMetrics(density).rowBoundaryCssPx}px`,
       "--cartulary-grid-row-height": `var(--ct-density-${density}-rowHeight)`,
       blockSize: "100%",
       // The scrollport fills its viewport and scrolls inside it. A wider
@@ -2564,6 +2582,22 @@ export const SemanticDataGridDomUnitBinding = forwardRef(
 ) as <Row>(
   props: SemanticDataGridProps<Row> & RefAttributes<GridHandle>,
 ) => ReactElement;
+
+/**
+ * The vendor scrolls a cell it already has selected into view when asked to
+ * select it again. A focus return keeps the scrollport where it is.
+ */
+function selectVendorCellInPlace(
+  vendor: DataGridHandle,
+  position: Parameters<DataGridHandle["selectCell"]>[0],
+) {
+  const root = vendor.element;
+  const left = root?.scrollLeft ?? 0;
+  const top = root?.scrollTop ?? 0;
+  vendor.selectCell(position);
+  if (root && (root.scrollLeft !== left || root.scrollTop !== top))
+    root.scrollTo({ left, top, behavior: "instant" });
+}
 
 function scrollToSemanticAnchor(options: {
   readonly anchor: GridCellAnchor;

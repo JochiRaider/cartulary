@@ -1,5 +1,6 @@
 import { accountTestId } from "@cartulary/ui-contracts";
 import { useEffect, useMemo } from "react";
+import { Button } from "../shared/controls/controls";
 import { notAppliedText, stillUnconfirmedText } from "../shared/publicError";
 import {
   type AccountEditState,
@@ -21,8 +22,6 @@ import {
   formGridStyle,
   inputStyle,
   labelBlockStyle,
-  primaryButtonStyle,
-  secondaryButtonStyle,
   sectionEyebrowStyle,
   sectionTitleStyle,
   statusTextStyle,
@@ -165,11 +164,7 @@ export function AccountAppearancePanel({
                   value={choice.value ?? "surface-default"}
                   checked={state.draft === choice.value}
                   disabled={state.saved === null}
-                  style={{
-                    margin: 0,
-                    flexShrink: 0,
-                    accentColor: "var(--ct-colors-ink)",
-                  }}
+                  style={{ margin: 0, flexShrink: 0 }}
                   onChange={() => commands.change(choice.value)}
                 />
                 <span>{choice.label}</span>
@@ -243,38 +238,25 @@ function AccountEditActions({
     <div
       style={{ display: "flex", flexWrap: "wrap", gap: "var(--ct-spacing-sm)" }}
     >
-      <button
+      <Button
+        tone="primary"
         data-testid={accountTestId(
           kind === "profile" ? "profile-save" : "appearance-save",
         )}
         type="submit"
         disabled={!canSave}
         aria-busy={operation.kind === "saving"}
-        style={
-          canSave
-            ? primaryButtonStyle
-            : {
-                ...secondaryButtonStyle,
-                cursor: "default",
-                color: "var(--ct-colors-ink-muted)",
-              }
-        }
       >
         Save {kind}
-      </button>
+      </Button>
       {actions.replay ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
-          onClick={() => commands.replay()}
-        >
+        <Button tone="secondary" onClick={() => commands.replay()}>
           Retry save
-        </button>
+        </Button>
       ) : null}
-      <button
-        type="button"
+      <Button
+        tone="secondary"
         disabled={loading}
-        style={secondaryButtonStyle}
         onClick={() => {
           void commands.refresh();
         }}
@@ -282,43 +264,33 @@ function AccountEditActions({
         {state.saved === null && state.read === "failed"
           ? "Retry load"
           : `Refresh ${kind}`}
-      </button>
+      </Button>
       {actions.review ? (
         <>
-          <button
-            type="button"
+          <Button
+            tone="secondary"
             disabled={!actions.reviewEnabled}
-            style={secondaryButtonStyle}
             onClick={() => commands.review()}
           >
             Review my edit
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            tone="secondary"
             disabled={!actions.reviewEnabled}
-            style={secondaryButtonStyle}
             onClick={() => commands.discard()}
           >
             Use saved value
-          </button>
+          </Button>
         </>
       ) : actions.discard ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
-          onClick={() => commands.discard()}
-        >
+        <Button tone="secondary" onClick={() => commands.discard()}>
           Discard edits
-        </button>
+        </Button>
       ) : null}
       {actions.publicationRetry ? (
-        <button
-          type="button"
-          style={secondaryButtonStyle}
-          onClick={() => commands.retryPublication()}
-        >
+        <Button tone="secondary" onClick={() => commands.retryPublication()}>
           Retry refresh
-        </button>
+        </Button>
       ) : null}
     </div>
   );

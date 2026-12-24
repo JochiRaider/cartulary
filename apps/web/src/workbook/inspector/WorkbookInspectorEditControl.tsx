@@ -1,18 +1,22 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import { getReferenceFieldContract } from "@cartulary/view-contracts";
 import type { ComponentProps } from "react";
+import { Button } from "../../shared/controls/controls";
 import { GenericMutationControl } from "../components/GenericMutationControl";
 import { WorkbookReferenceControl } from "../components/WorkbookReferenceControl";
-import { WorkbookInspectorActionButton as Button } from "./presentation/WorkbookInspectorActions";
 import type { WorkbookInspectorEditDraft } from "./useWorkbookInspectorEditDraft";
+import { inspectorFieldLayout } from "./WorkbookInspectorSavedDetails";
 
-/** Retains selected identities independently from the current option page. */
+/**
+ * Retains selected identities independently from the current option page. A
+ * compact property row holds the control the grid uses for the field.
+ */
 export function WorkbookInspectorEditControl({
   edit,
   ...props
 }: Omit<
   ComponentProps<typeof GenericMutationControl>,
-  "value" | "onChange" | "disabled"
+  "value" | "onChange" | "disabled" | "surface" | "dirty"
 > & { edit: WorkbookInspectorEditDraft }) {
   const reference = getReferenceFieldContract(
     edit.identity.viewSchemaId,
@@ -57,6 +61,15 @@ export function WorkbookInspectorEditControl({
           ) : (
             <GenericMutationControl
               {...props}
+              surface={
+                inspectorFieldLayout(
+                  edit.identity.viewSchemaId,
+                  props.field,
+                ) === "property"
+                  ? "property"
+                  : "form"
+              }
+              dirty={edit.draft !== null}
               disabled={!edit.canEdit}
               readOnly={!edit.canEdit && !edit.needsResume}
               value={edit.value ?? ""}
@@ -69,7 +82,7 @@ export function WorkbookInspectorEditControl({
         </div>
         {props.field.clearable && props.field.writeKind === "direct_value" ? (
           <Button
-            type="button"
+            tone="quiet"
             disabled={!edit.canEdit}
             style={{
               minInlineSize:
@@ -77,7 +90,6 @@ export function WorkbookInspectorEditControl({
               minBlockSize:
                 cartularyDesignPresentation.inspector.fieldActionMinSizePx,
               padding: "var(--ct-spacing-xs)",
-              background: "transparent",
             }}
             aria-label={`Clear ${props.field.label}`}
             onClick={() => edit.update(null)}

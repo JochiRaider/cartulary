@@ -11,7 +11,10 @@ import {
   type PendingReplayUnitInput,
   type PendingReplayUnitState,
   type PendingReplayVisibleEdit,
+  pendingCellWriteKey,
   pendingReplayCapacity,
+  rejectedCellWrite,
+  resubmitsRejectedValue,
   sameFieldConflictQueueKey,
   workbookSaveStateConflictAnchorIdentity,
 } from "./workbookPendingQueue";
@@ -1313,7 +1316,7 @@ describe("pending queue unit model", () => {
       unit_id: "unit-txn-invalid",
       error_code: "validation",
       message:
-        "A queued edit could not be completed safely. Discard the blocked edit to continue with later queued edits.",
+        "A queued edit was not saved. Correct it in its cell, or discard the blocked edit to continue with later queued edits.",
       anchor: {
         kind: "cell",
         record_id: "record-invalid",
@@ -1395,7 +1398,7 @@ describe("pending queue unit model", () => {
     expect(unknownTerminalQueue.dispatchNext()).toBeNull();
     expect(unknownTerminalResult.halt.error_code).toBe("terminal");
     expect(unknownTerminalResult.halt.message).toBe(
-      "A queued edit could not be completed safely. Discard the blocked edit to continue with later queued edits.",
+      "A queued edit was not saved. Correct it in its cell, or discard the blocked edit to continue with later queued edits.",
     );
 
     const unsafeUnknownTerminalQueue = createQueue();
@@ -1429,7 +1432,7 @@ describe("pending queue unit model", () => {
     }
     expect(unsafeUnknownTerminalResult.halt.error_code).toBe("terminal");
     expect(unsafeUnknownTerminalResult.halt.message).toBe(
-      "A queued edit could not be completed safely. Discard the blocked edit to continue with later queued edits.",
+      "A queued edit was not saved. Correct it in its cell, or discard the blocked edit to continue with later queued edits.",
     );
     expect(JSON.stringify(unsafeUnknownTerminalResult.halt)).not.toContain(
       "/home/cartulary",
@@ -1757,6 +1760,343 @@ describe("pending queue unit model", () => {
     expect(queue.dispatchNext()?.unit.clientTxnId).toBe("txn-later");
   });
 
+  it("projects queued and rejected patch writes onto their cells", () => {
+    const queue = createQueue();
+    const key = (recordId: string, fieldKey: string) =>
+      pendingCellWriteKey(viewSchemaId, recordId, fieldKey);
+    const states = () =>
+      Object.fromEntries(
+        [...queue.cellWriteFacts().values()].map((fact) => [
+          `${fact.recordId}/${fact.fieldKey}`,
+          fact.state,
+        ]),
+      );
+    expect(queue.cellWriteFacts().size).toBe(0);
+
+    // A create has no committed cell; a patch marks each field it changes.
+    expectAccepted(
+      queue.admit(createUnit({ clientTxnId: "create", rowKey: "d", order: 1 })),
+    );
+    const first = expectAccepted(
+      queue.admit(
+        patchUnit({
+          clientTxnId: "first",
+          recordId: "a",
+          order: 2,
+          fieldKey: "f.one",
+        }),
+      ),
+    );
+    const merged = queue.admit(
+      patchUnit({
+        clientTxnId: "merged",
+        recordId: "a",
+        order: 3,
+        fieldKey: "f.two",
+      }),
+    );
+    expect(merged.status).toBe("coalesced");
+    expect(states()).toEqual({ "a/f.one": "pending", "a/f.two": "pending" });
+    expect(queue.cellWriteFacts().get(key("a", "f.one"))).toEqual({
+      viewSchemaId,
+      recordId: "a",
+      fieldKey: "f.one",
+      unitId: first.id,
+      state: "pending",
+      message: null,
+      submitted: { value: "first" },
+    });
+
+    // Dispatch changes no fact, so observers keep the same projection.
+    const waiting = queue.cellWriteFacts();
+    expect(queue.dispatchNext()?.unit.clientTxnId).toBe("create");
+    queue.settleDispatched({
+      ok: true,
+      row: { record_id: "created", row_version: 1 },
+    });
+    expect(queue.dispatchNext()?.unit.id).toBe(first.id);
+    expect(queue.cellWriteFacts()).toBe(waiting);
+
+    // Newer work behind the dispatched unit, one change on the same cell.
+    expectAccepted(
+      queue.admit(
+        patchUnit({
+          clientTxnId: "newer",
+          recordId: "a",
+          order: 4,
+          fieldKey: "f.two",
+        }),
+      ),
+    );
+    expectAccepted(
+      queue.admit(
+        patchUnit({
+          clientTxnId: "other",
+          recordId: "b",
+          order: 5,
+          fieldKey: "f.one",
+        }),
+      ),
+    );
+
+    // A rejection that names a field marks that field; it stays marked over
+    // the newer queued value, and the unit's other field keeps waiting.
+    const named = queue.settleDispatched({
+      ok: false,
+      status: 400,
+      error: {
+        code: "validation",
+        publicCode: "invalid_mutation_payload",
+        message: "Enter a shorter value.",
+        details: { record_id: "a", field_key: "f.two" },
+      },
+    });
+    if (named.outcome !== "halted") throw new Error("expected a halt");
+    expect(states()).toEqual({
+      "a/f.one": "pending",
+      "a/f.two": "rejected",
+      "b/f.one": "pending",
+    });
+    // The cell gives the validation's own reason, not the Recovery step.
+    expect(queue.cellWriteFacts().get(key("a", "f.two"))).toMatchObject({
+      unitId: first.id,
+      message: "Enter a shorter value.",
+    });
+    expect(named.halt.message).not.toBe("Enter a shorter value.");
+
+    // Discarding the rejected unit leaves the newer value waiting.
+    queue.discardHaltedUnit(first.id);
+    expect(states()).toEqual({ "a/f.two": "pending", "b/f.one": "pending" });
+
+    // A rejection that names no field marks every field of its unit. Only a
+    // validation states a reason: other server text never reaches the cell.
+    queue.dispatchNext();
+    queue.settleDispatched({
+      ok: false,
+      status: 422,
+      error: { code: "terminal", message: "trace at /srv/private.go:42" },
+    });
+    expect(states()).toEqual({ "a/f.two": "rejected", "b/f.one": "pending" });
+    expect(queue.cellWriteFacts().get(key("a", "f.two"))?.message).toBeNull();
+    expect(JSON.stringify(queue.snapshot())).not.toContain("/srv/private.go");
+    queue.discardHaltedUnit("unit-newer");
+
+    // An uncertain transaction is not a rejection of the value.
+    queue.dispatchNext();
+    queue.settleDispatched({
+      ok: false,
+      status: 409,
+      error: { code: "client_txn_conflict", message: "duplicate request" },
+    });
+    expect(queue.snapshot().halted?.error_code).toBe("client_txn_conflict");
+    expect(states()).toEqual({ "b/f.one": "pending" });
+
+    // Acceptance clears the cell.
+    queue.retryHaltedWithNewClientTxnId("unit-other", "other-rekeyed");
+    queue.dispatchNext();
+    queue.settleDispatched({
+      ok: true,
+      row: { record_id: "b", row_version: 2 },
+    });
+    expect(queue.cellWriteFacts().size).toBe(0);
+  });
+
+  it("withdraws one rejected cell change from the halted unit and never resends it", () => {
+    const queue = createQueue();
+    const cell = (recordId: string, fieldKey: string) => ({
+      viewSchemaId,
+      recordId,
+      fieldKey,
+    });
+    const admitPair = (clientTxnId: string, order: number) => {
+      const first = expectAccepted(
+        queue.admit(
+          patchUnit({
+            clientTxnId,
+            recordId: "a",
+            order,
+            fieldKey: "f.one",
+          }),
+        ),
+      );
+      expect(
+        queue.admit(
+          patchUnit({
+            clientTxnId: `${clientTxnId}-two`,
+            recordId: "a",
+            order: order + 1,
+            fieldKey: "f.two",
+            value: "too long",
+          }),
+        ).status,
+      ).toBe("coalesced");
+      return first;
+    };
+    const reject = (details: { record_id: string; field_key: string } | null) =>
+      queue.settleDispatched({
+        ok: false,
+        status: 400,
+        error: {
+          code: "validation",
+          publicCode: "invalid_mutation_payload",
+          message: "Enter a shorter value.",
+          ...(details === null ? {} : { details }),
+        },
+      });
+
+    // Nothing is rejected yet.
+    const pair = admitPair("pair", 1);
+    expect(queue.withdrawRejectedChange(cell("a", "f.two"), "next")).toEqual({
+      withdrawn: false,
+      reason: "not_rejected",
+    });
+    expectAccepted(
+      queue.admit(
+        patchUnit({
+          clientTxnId: "later",
+          recordId: "b",
+          order: 3,
+          fieldKey: "f.one",
+        }),
+      ),
+    );
+
+    // The rejection names one field of a two-field unit.
+    queue.dispatchNext();
+    reject({ record_id: "a", field_key: "f.two" });
+    const rejected = rejectedCellWrite(
+      queue.cellWriteFacts(),
+      cell("a", "f.two"),
+    );
+    if (rejected === null) throw new Error("expected a rejected cell");
+    expect(rejectedCellWrite(queue.cellWriteFacts(), cell("a", "f.one"))).toBe(
+      null,
+    );
+    expect(
+      resubmitsRejectedValue(rejected, {
+        field_key: "f.two",
+        value: "too long",
+      }),
+    ).toBe(true);
+    expect(
+      resubmitsRejectedValue(rejected, { field_key: "f.two", value: "short" }),
+    ).toBe(false);
+    expect(
+      resubmitsRejectedValue(rejected, {
+        field_key: "f.two",
+        action_payload: { kind: "collection_actions_v1", actions: [] },
+      }),
+    ).toBe(false);
+
+    // Only the rejected cell can be withdrawn, and only under a new identity.
+    for (const other of [cell("a", "f.one"), cell("b", "f.one")])
+      expect(queue.withdrawRejectedChange(other, "next")).toEqual({
+        withdrawn: false,
+        reason: "not_rejected",
+      });
+    for (const id of [" ", "pair"])
+      expect(queue.withdrawRejectedChange(cell("a", "f.two"), id)).toEqual({
+        withdrawn: false,
+        reason: "invalid_client_txn_id",
+      });
+    expect(queue.snapshot().halted?.unit_id).toBe(pair.id);
+
+    // The unit's other change goes on under a new transaction identity: the
+    // server saw the old one with a different body.
+    const withdrawal = queue.withdrawRejectedChange(
+      cell("a", "f.two"),
+      "pair-rekeyed",
+    );
+    if (!withdrawal.withdrawn) throw new Error("expected a withdrawal");
+    expect(withdrawal.halted).toBe(false);
+    expect(withdrawal.unit.clientTxnId).toBe("pair");
+    expect(withdrawal.remaining?.clientTxnId).toBe("pair-rekeyed");
+    expect(queue.snapshot().halted).toBeNull();
+    expect(
+      queue
+        .cellWriteFacts()
+        .has(pendingCellWriteKey(viewSchemaId, "a", "f.two")),
+    ).toBe(false);
+    const resumed = queue.dispatchNext();
+    expect(resumed?.unit.id).toBe(pair.id);
+    expect(resumed?.identity).toMatchObject({
+      client_txn_id: "pair-rekeyed",
+      changes: [{ field_key: "f.one", value: "pair" }],
+    });
+    expect(JSON.stringify(resumed)).not.toContain("too long");
+    queue.settleDispatched({
+      ok: true,
+      row: { record_id: "a", row_version: 2 },
+    });
+
+    // A unit whose only change is withdrawn leaves the queue, and later work
+    // resumes in its original order.
+    queue.dispatchNext();
+    reject({ record_id: "b", field_key: "f.one" });
+    expectAccepted(
+      queue.admit(
+        patchUnit({
+          clientTxnId: "tail",
+          recordId: "c",
+          order: 4,
+          fieldKey: "f.one",
+        }),
+      ),
+    );
+    expect(
+      queue.withdrawRejectedChange(cell("b", "f.one"), "unused"),
+    ).toMatchObject({ withdrawn: true, remaining: null, halted: false });
+    expect(queue.snapshot().units.map((unit) => unit.id)).toEqual([
+      "unit-tail",
+    ]);
+    expect(queue.dispatchNext()?.unit.id).toBe("unit-tail");
+    queue.settleDispatched({
+      ok: true,
+      row: { record_id: "c", row_version: 2 },
+    });
+
+    // A rejection that names no field rejects every change of its unit: the
+    // unit stays halted, unsent, until each one is corrected or discarded.
+    const whole = admitPair("whole", 5);
+    queue.dispatchNext();
+    reject(null);
+    const partial = queue.withdrawRejectedChange(cell("a", "f.one"), "whole-2");
+    expect(partial).toMatchObject({ withdrawn: true, halted: true });
+    if (!partial.withdrawn) throw new Error("expected a withdrawal");
+    expect(partial.remaining?.clientTxnId).toBe("whole");
+    expect(queue.snapshot().halted?.unit_id).toBe(whole.id);
+    expect(queue.dispatchNext()).toBeNull();
+    expect(
+      rejectedCellWrite(queue.cellWriteFacts(), cell("a", "f.two")),
+    ).not.toBeNull();
+    expect(
+      queue.withdrawRejectedChange(cell("a", "f.two"), "whole-3"),
+    ).toMatchObject({ withdrawn: true, remaining: null });
+    expect(queue.snapshot().units).toEqual([]);
+
+    // An uncertain transaction rejected no value, so no cell can withdraw it.
+    expectAccepted(
+      queue.admit(
+        patchUnit({
+          clientTxnId: "uncertain",
+          recordId: "a",
+          order: 7,
+          fieldKey: "f.one",
+        }),
+      ),
+    );
+    queue.dispatchNext();
+    queue.settleDispatched({
+      ok: false,
+      status: 409,
+      error: { code: "client_txn_conflict", message: "duplicate request" },
+    });
+    expect(queue.withdrawRejectedChange(cell("a", "f.one"), "next")).toEqual({
+      withdrawn: false,
+      reason: "not_rejected",
+    });
+  });
+
   it("applies successful replay without retargeting by visible row order or labels", () => {
     const queue = createQueue();
     expectAccepted(
@@ -1843,6 +2183,7 @@ describe("save-state unit model", () => {
     const halted = {
       unit_id: "unit-halted",
       error_code: "validation",
+      rejection: null,
       message: "Summary is required",
       anchor: {
         kind: "cell",
@@ -1966,6 +2307,7 @@ describe("save-state unit model", () => {
       halted: {
         unit_id: "unit-validation",
         error_code: "validation",
+        rejection: null,
         message: "Summary is required",
         anchor: {
           kind: "cell",
@@ -1984,6 +2326,7 @@ describe("save-state unit model", () => {
       halted: {
         unit_id: "unit-failure",
         error_code: "terminal",
+        rejection: null,
         message: "Future terminal public error",
         anchor: {
           kind: "mutation",

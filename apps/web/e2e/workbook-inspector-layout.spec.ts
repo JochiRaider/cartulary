@@ -301,7 +301,9 @@ async function expectInspectorResizeGeometry(page: Page) {
     await page.setViewportSize({ width, height: 640 });
     await expect(grid).toHaveAttribute("inert", "");
     await expect(separator).toHaveCount(0);
-    await expect(slot).toHaveCSS("width", `${slotWidth}px`);
+    await expect
+      .poll(async () => (await slot.boundingBox())?.width ?? 0)
+      .toBeCloseTo(slotWidth, 0);
     await expect(close).toBeVisible();
   };
   const storageUnchanged = await page.evaluateHandle(() => {
@@ -334,7 +336,9 @@ async function expectInspectorResizeGeometry(page: Page) {
     expect(await closeTop()).toBe(top);
     await expectWorkbookInspectorWorkAreaGeometry(page, timelineViewSchemaId);
   }
-  await expectOverlay(1024, 560);
+  // The narrow band's dock is `min(560px, 45vw)` wide, as in every band
+  // (Design §7.4): 45% of 1024.
+  await expectOverlay(1024, 460.8);
   await page.setViewportSize({ width: 1280, height: 720 });
   await expectAdjacentWidth(560);
 

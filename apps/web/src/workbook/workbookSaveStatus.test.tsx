@@ -156,6 +156,7 @@ describe("Workbook save status", () => {
           halted: {
             unit_id: "blocked-unit",
             error_code: "client_txn_conflict",
+            rejection: null,
             message: "unsafe /api/v1/raw-token",
             anchor: { kind: "surface" },
           },
@@ -470,6 +471,7 @@ describe("Workbook save status", () => {
         halted: {
           unit_id: "blocked-unit",
           error_code: "client_txn_conflict",
+          rejection: null,
           message: "unsafe /api/v1/raw-token",
           anchor: { kind: "surface" },
         },
@@ -614,7 +616,7 @@ describe("Workbook save status", () => {
       runtime.registerConflict({
         conflict: {
           record_id: "record-a",
-          field_key: "field-a",
+          field_key: "timeline.activity_synopsis_text",
           base_row_version: 1,
           current_row_version: 2,
           client_value: "local",
@@ -622,17 +624,20 @@ describe("Workbook save status", () => {
           conflict_token: "token-a",
           conflict_resolution_class: "text_compare_merge",
         },
-        viewSchemaId: "schema-a",
+        viewSchemaId: "cartulary.view.timeline.v2",
         sheetRef: { kind: "saved_view", id: "view-a" },
         rowLabel: "A",
-        surfaceLabel: "Notes",
+        surfaceLabel: "Timeline",
       }),
     );
-    expect(assertive()).toBe("Conflict. 1 unresolved");
+    // A write that did not save is announced by its field and row, in place
+    // of the save-state change it causes, and without an identifier.
+    const notSaved = "Activity Synopsis, Timeline row: edit not saved.";
+    expect(assertive()).toBe(notSaved);
     expect(polite()).toBe("");
     act(() => runtime.notifyPendingChanged());
     host.rerender(<WorkbookSaveAnnouncements runtime={runtime} />);
-    expect(assertive()).toBe("Conflict. 1 unresolved");
+    expect(assertive()).toBe(notSaved);
     host.unmount();
     const remount = render(<WorkbookSaveAnnouncements runtime={runtime} />);
     expect(

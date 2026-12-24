@@ -46,6 +46,7 @@ resource acceptance remain live. Deliberate browser selection uses the required
 | File | Responsibility |
 | --- | --- |
 | [useIncidentControlsDrawer.ts](useIncidentControlsDrawer.ts) | Incident controls drawer state, selection, and focus restoration. |
+| [useWorkbookCellWriteState.ts](useWorkbookCellWriteState.ts) | Subscribes one surface to the runtime's cell-write projection and maps each state to the grid adapter's `pending`, `invalid` or `conflicted` cell state. |
 | [useWorkbookAuthorizationState.ts](useWorkbookAuthorizationState.ts) | Presents the retained runtime's incident authorization observation and forwards its loss events to the application. |
 | [useWorkbookCollaborationLifecycle.ts](useWorkbookCollaborationLifecycle.ts) | Collaboration invalidation, session projection, and exact active-surface registration. |
 | [useWorkbookExtensionAvailability.test.tsx](useWorkbookExtensionAvailability.test.tsx) | Effect-owned discovery and controller subject-lifetime tests. |

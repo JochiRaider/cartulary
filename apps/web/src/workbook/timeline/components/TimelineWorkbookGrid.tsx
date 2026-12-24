@@ -14,7 +14,6 @@ import {
   type GridHandle,
   type GridInteractionMode,
   type GridRowGutter,
-  type GridRowStateInput,
   GridViewport,
   SemanticDataGrid,
 } from "@cartulary/grid-adapter";
@@ -86,7 +85,6 @@ export const TimelineWorkbookGrid = forwardRef<
     }) => GridCellStateInput;
     readonly getGroupLabel: (row: WorkbookRow, fieldKey: string) => string;
     readonly getGroupRowTestId: (fieldKey: string, value: string) => string;
-    readonly getRowState: (row: GridDataRow<WorkbookRow>) => GridRowStateInput;
     readonly groupBy: WorkbookQueryState["groupBy"];
     readonly interactionMode: GridInteractionMode;
     readonly onActiveCellChange: (anchor: GridCellAnchor | null) => void;
@@ -128,7 +126,6 @@ export const TimelineWorkbookGrid = forwardRef<
     density,
     getCellState,
     getGroupRowTestId,
-    getRowState,
     groupBy,
     interactionMode,
     onActiveCellChange,
@@ -329,7 +326,6 @@ export const TimelineWorkbookGrid = forwardRef<
           density={density}
           draftRow={timelineDraftRow}
           getCellState={semanticCellState}
-          getRowState={getRowState}
           grouping={grouping}
           interactionMode={interactionMode}
           onActiveCellChange={(anchor) => {

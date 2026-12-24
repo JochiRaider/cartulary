@@ -7,10 +7,10 @@ import {
   mentionRestoreUnresolvedButtonTestId,
 } from "@cartulary/ui-contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import { WorkbookSearchableCandidateChooser } from "../../components/WorkbookSearchableCandidateChooser";
 import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   type MentionCreationOperation,
   mentionCreateRequest,
@@ -245,7 +245,7 @@ export function TimelineMentionActionControls({
                     : ""}
                 </p>
                 <div style={actionsStyle}>
-                  <WorkbookInspectorActionButton
+                  <Button
                     tone="quiet"
                     disabled={
                       candidates.previous.length === 0 ||
@@ -254,9 +254,9 @@ export function TimelineMentionActionControls({
                     onClick={() => void candidates.previousPage()}
                   >
                     Previous targets
-                  </WorkbookInspectorActionButton>
+                  </Button>
                   {retryVisible ? (
-                    <WorkbookInspectorActionButton
+                    <Button
                       tone="quiet"
                       aria-busy={candidates.pendingAction === "retry"}
                       aria-disabled={
@@ -271,10 +271,10 @@ export function TimelineMentionActionControls({
                       }
                     >
                       Retry target read
-                    </WorkbookInspectorActionButton>
+                    </Button>
                   ) : null}
                   {loadMoreVisible ? (
-                    <WorkbookInspectorActionButton
+                    <Button
                       tone="quiet"
                       aria-busy={candidates.pendingAction === "next"}
                       aria-disabled={
@@ -287,9 +287,9 @@ export function TimelineMentionActionControls({
                       }
                     >
                       Next targets
-                    </WorkbookInspectorActionButton>
+                    </Button>
                   ) : null}
-                  <WorkbookInspectorActionButton
+                  <Button
                     ref={restartButton}
                     tone="quiet"
                     aria-busy={candidates.pendingAction === "restart"}
@@ -307,11 +307,11 @@ export function TimelineMentionActionControls({
                     }
                   >
                     Restart target discovery
-                  </WorkbookInspectorActionButton>
+                  </Button>
                 </div>
               </fieldset>
               <div style={actionsStyle}>
-                <WorkbookInspectorActionButton
+                <Button
                   tone="primary"
                   data-testid={mentionResolveExistingButtonTestId()}
                   disabled={!allowed("resolve_item") || !selected}
@@ -323,15 +323,15 @@ export function TimelineMentionActionControls({
                   }
                 >
                   {subject.state === "resolved" ? "Correct target" : "Resolve"}
-                </WorkbookInspectorActionButton>
-                <WorkbookInspectorActionButton
+                </Button>
+                <Button
                   tone="quiet"
                   data-testid={mentionDismissButtonTestId()}
                   disabled={!allowed("dismiss_item")}
                   onClick={() => actions.act({ action: "dismiss_item" })}
                 >
                   Dismiss
-                </WorkbookInspectorActionButton>
+                </Button>
               </div>
             </>
           ) : (
@@ -341,7 +341,7 @@ export function TimelineMentionActionControls({
             </p>
           )}
           {mentionTransitionAllowed(subject.state, "revert_to_unresolved") ? (
-            <WorkbookInspectorActionButton
+            <Button
               tone="quiet"
               data-testid={mentionRestoreUnresolvedButtonTestId()}
               disabled={!allowed("revert_to_unresolved")}
@@ -350,19 +350,19 @@ export function TimelineMentionActionControls({
               {subject.state === "dismissed"
                 ? "Restore to unresolved"
                 : "Revert to unresolved"}
-            </WorkbookInspectorActionButton>
+            </Button>
           ) : null}
           {subject.state === "unresolved" &&
           !creation?.receipt &&
           !createReview ? (
-            <WorkbookInspectorActionButton
+            <Button
               tone="quiet"
               data-testid={mentionCreateEntityButtonTestId(subject.entityType)}
               disabled={!owner.canCreate(subject.entityType) || blocked}
               onClick={actions.startCreate}
             >
               Create {subject.entityType}
-            </WorkbookInspectorActionButton>
+            </Button>
           ) : null}
           {createReview && !creation?.receipt ? (
             <MentionCreateEditor
@@ -403,7 +403,7 @@ export function TimelineMentionActionControls({
               <p>
                 The entity is saved. Review this mention to finish resolving it.
               </p>
-              <WorkbookInspectorActionButton
+              <Button
                 tone="primary"
                 disabled={
                   !owner.canSubmit("resolve_item") ||
@@ -412,7 +412,7 @@ export function TimelineMentionActionControls({
                 onClick={() => actions.linkCreated(creation.key)}
               >
                 Resolve to created {subject.entityType}
-              </WorkbookInspectorActionButton>
+              </Button>
             </>
           ) : null}
         </section>
@@ -516,21 +516,17 @@ function MentionCreateEditor({
             {additional.map(renderField)}
           </details>
         ) : null}
-        <WorkbookInspectorActionButton
+        <Button
           tone="primary"
           type="submit"
           disabled={!mentionCreateRequest(review, "review-validation")}
         >
           Create {review.subject.entityType} and resolve
-        </WorkbookInspectorActionButton>
+        </Button>
       </fieldset>
-      <WorkbookInspectorActionButton
-        tone="quiet"
-        disabled={disabled}
-        onClick={actions.cancelCreate}
-      >
+      <Button tone="quiet" disabled={disabled} onClick={actions.cancelCreate}>
         Cancel creation
-      </WorkbookInspectorActionButton>
+      </Button>
     </form>
   );
 }
@@ -545,13 +541,13 @@ export function MentionCreationRefreshFeedback({
   return (
     <section aria-label="Created entity refresh">
       <p role="status">Entity saved; its sheet still needs refreshing.</p>
-      <WorkbookInspectorActionButton
+      <Button
         tone="quiet"
         disabled={creation.refresh === "refreshing"}
         onClick={refresh}
       >
         Refresh created entity
-      </WorkbookInspectorActionButton>
+      </Button>
     </section>
   );
 }
@@ -588,22 +584,18 @@ export function MentionOperationFeedback({
         <p>{operation.failure.message}</p>
       ) : null}
       {operation.phase === "uncertain" ? (
-        <WorkbookInspectorActionButton
-          tone="quiet"
-          disabled={!canReplay}
-          onClick={replay}
-        >
+        <Button tone="quiet" disabled={!canReplay} onClick={replay}>
           Replay mention action
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
       {operation.receipt && operation.refresh !== "complete" ? (
-        <WorkbookInspectorActionButton
+        <Button
           tone="quiet"
           disabled={operation.refresh === "refreshing"}
           onClick={refresh}
         >
           Refresh mention result
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </section>
   );

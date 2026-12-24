@@ -83,7 +83,7 @@ export type NetworkAnalysisSelector =
   | "seeded-results"
   | "seeded-scope"
   | "stale-state"
-  | "status-strip"
+  | "status"
   | "table-panel"
   | "tab"
   | "workspace"

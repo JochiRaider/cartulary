@@ -28,9 +28,9 @@ export function TimelineWorkbookView({
       workAreaFeedback={
         <div style={workbookSurfaceFeedbackStyle}>
           <TimelineBulkTagControl binding={model.bulkTag} />
-          <TimelineWorkbookNotices {...model.notices} />
         </div>
       }
+      workAreaNotices={<TimelineWorkbookNotices {...model.notices} />}
       workAreaOverlays={
         <TimelineWorkbookOverlayRegion model={model.overlays} />
       }

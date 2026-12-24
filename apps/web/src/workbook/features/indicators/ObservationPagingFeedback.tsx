@@ -1,4 +1,4 @@
-import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
+import { Button } from "../../../shared/controls/controls";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { workbookInspectorErrorPresentation } from "../../inspector/workbookInspectorErrorModel";
 import type { ObservationCollection } from "./ObservationCollection";
@@ -45,15 +45,15 @@ export function ObservationPagingFeedback<T>({
               stale.
             </p>
           ) : null}
-          <WorkbookInspectorActionButton onClick={() => void pages.retry()}>
+          <Button tone="secondary" onClick={() => void pages.retry()}>
             {state.restartRequired ? "Restart" : "Retry"} {label}
-          </WorkbookInspectorActionButton>
+          </Button>
         </div>
       ) : null}
       {state.hasMore && state.phase === "ready" ? (
-        <WorkbookInspectorActionButton onClick={() => void pages.more()}>
+        <Button tone="secondary" onClick={() => void pages.more()}>
           Load more {label}
-        </WorkbookInspectorActionButton>
+        </Button>
       ) : null}
     </>
   );

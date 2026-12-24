@@ -10,6 +10,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { Button } from "../../shared/controls/controls";
 import type { SheetRef } from "../../shared/sheetRef";
 import type { WorkbookDensityMode } from "../../shared/workbookShellContracts";
 import { visuallyHiddenStyle } from "../utils/workbookStyles";
@@ -211,9 +212,8 @@ function PreferenceRow({
         {readText}
       </p>
       <div style={actions}>
-        <button
-          type="button"
-          style={button}
+        <Button
+          tone="secondary"
           aria-label={`Set current surface as ${kind === "home" ? "my home" : "incident default"}`}
           aria-disabled={!controller.canSetCurrent(kind)}
           aria-describedby={`${prefix}-help`}
@@ -221,21 +221,19 @@ function PreferenceRow({
           onClick={() => controller.setCurrent(kind)}
         >
           Set current surface
-        </button>
-        <button
-          type="button"
-          style={button}
+        </Button>
+        <Button
+          tone="secondary"
           aria-disabled={!controller.canWrite(kind)}
           aria-describedby={`${prefix}-help`}
           data-testid={workbookPreferenceTestId(kind, "clear")}
           onClick={() => controller.clear(kind)}
         >
           {kind === "home" ? "Clear my home" : "Clear incident default"}
-        </button>
-        <button
+        </Button>
+        <Button
+          tone="secondary"
           ref={refreshButton}
-          type="button"
-          style={button}
           aria-disabled={
             slot.read === "loading" ||
             slot.read === "refreshing" ||
@@ -252,7 +250,7 @@ function PreferenceRow({
           }}
         >
           Refresh {kind === "home" ? "my home" : "incident default"}
-        </button>
+        </Button>
       </div>
       <p id={`${prefix}-help`} style={muted}>
         {blocked ||
@@ -305,9 +303,8 @@ function PreferenceRow({
             request.
           </p>
           <div style={actions}>
-            <button
-              type="button"
-              style={button}
+            <Button
+              tone="secondary"
               aria-disabled={
                 !canResolve ||
                 (kind === "default" && state.authority?.role !== "admin")
@@ -329,10 +326,9 @@ function PreferenceRow({
               }}
             >
               Write captured target again
-            </button>
-            <button
-              type="button"
-              style={button}
+            </Button>
+            <Button
+              tone="secondary"
               aria-disabled={!canResolve}
               data-testid={workbookPreferenceTestId(kind, "keep-observed")}
               onClick={() => {
@@ -348,7 +344,7 @@ function PreferenceRow({
               }}
             >
               Keep observed value
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -379,15 +375,4 @@ const card: CSSProperties = {
   background: "var(--ct-colors-surface-1)",
   border: "var(--ct-border-hairline)",
   borderRadius: "var(--ct-rounded-sm)",
-};
-const button: CSSProperties = {
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-xs)",
-  color: "var(--ct-colors-ink)",
-  background: "var(--ct-colors-surface-2)",
-  padding: "var(--ct-component-button-secondary-padding)",
-  font: "inherit",
-  maxInlineSize: "100%",
-  overflowWrap: "anywhere",
-  cursor: "pointer",
 };

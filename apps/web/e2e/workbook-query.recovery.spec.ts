@@ -36,8 +36,8 @@ import {
   awaitResponseBarrier,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
+import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import { createViewRow, patchRecord } from "./support/workbook/query";
-
 import { seed } from "./support/workbook/queryBrowsing";
 
 async function reachButtonByTab(page: Page, button: Locator) {
@@ -129,7 +129,7 @@ test("Workbook real-route recovery preserves accepted labels and reconciles live
   await sockets.waitForAcceptedSocket();
   const controls = page.getByRole("group", { name: "Workbook browsing" });
   const more = controls.getByRole("button", { name: "Load more", exact: true });
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   await expect(more).toBeEnabled();
   await expect.poll(() => reads.some((read) => read.delivered)).toBe(true);
   const first = reads.filter((read) => read.delivered).at(-1)?.response;
@@ -147,15 +147,15 @@ test("Workbook real-route recovery preserves accepted labels and reconciles live
   expect(reads.at(-1)?.request.cursor_token).toBe(
     first.meta.paging.next_cursor,
   );
-  await expect(controls).toContainText("100 records loaded");
+  await expectBrowsingStatus(controls, { rows: 100 });
   const failed = reads.at(-1)?.request;
   await controls.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(controls).toContainText("200 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 200, continuation: "more" });
   expect(reads.at(-1)?.request).toEqual(failed);
   mode = "invalid_cursor";
   const invalidIndex = reads.length;
   await more.click();
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   expect(reads.slice(invalidIndex).map((read) => read.status)).toEqual([
     400, 200,
   ]);
@@ -165,19 +165,19 @@ test("Workbook real-route recovery preserves accepted labels and reconciles live
   await expect(
     controls.getByRole("button", { name: "Retry", exact: true }),
   ).toBeVisible();
-  await expect(controls).toContainText("100 records loaded");
+  await expectBrowsingStatus(controls, { rows: 100 });
   await controls.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(controls).toContainText("200 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 200, continuation: "more" });
   mode = "abort";
   await sortByHeader(page, view, "note.title");
   await expect(controls).toContainText("Query changes are unapplied.");
   await expect(
     page.getByTestId(workbookSortMenuTriggerTestId(view)),
   ).toHaveAttribute("aria-label", "Sort, no user sorts");
-  await expect(controls).toContainText("200 records loaded");
+  await expectBrowsingStatus(controls, { rows: 200 });
   await controls.getByRole("button", { name: "Revert", exact: true }).click();
   await expect(controls).not.toContainText("Query changes are unapplied.");
-  await expect(controls).toContainText("200 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 200, continuation: "more" });
   const liveStart = reads.length;
   const inserted = await createViewRow(page, incident, view, {
     client_txn_id: uniqueTxn("wqc-live-insert"),
@@ -187,7 +187,7 @@ test("Workbook real-route recovery preserves accepted labels and reconciles live
   await expect(
     page.getByTestId(rowCellTestId(inserted.record_id, "note.title")),
   ).toHaveText("Live inserted");
-  await expect(controls).toContainText("200 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 200, continuation: "more" });
   expect(reads.length - liveStart).toBeLessThanOrEqual(4);
   const mutate = async (
     operationID: "deleteRecord" | "restoreRecord",
@@ -230,7 +230,7 @@ test("Workbook real-route recovery preserves accepted labels and reconciles live
   await expect(
     page.getByTestId(gridRowTestId(view, inserted.record_id)),
   ).toHaveAttribute("data-grid-row-version", "4");
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
 });
 
 test("Workbook query recovery retains keyboard focus through Timeline replacement and continuation", async ({
@@ -307,7 +307,7 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     exact: true,
   });
   const more = controls.getByRole("button", { name: "Load more", exact: true });
-  await expect(controls).toContainText("100 records loaded; more available.");
+  await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   try {
     next = "fail";
     await sortByHeader(
@@ -323,7 +323,7 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     expect(failedReplacement?.sort?.[0]?.field_key).toBe(
       "timeline.activity_synopsis_text",
     );
-    await expect(controls).toContainText("100 records loaded");
+    await expectBrowsingStatus(controls, { rows: 100 });
     await reachButtonByTab(page, retry);
     hold("hold_failure");
     const firstRetry = reads.length;
@@ -333,7 +333,7 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     await expectVisibleKeyboardFocus(retry);
     await expect(retry).toHaveAttribute("aria-busy", "true");
     await expect(retry).toHaveAttribute("aria-disabled", "true");
-    await expect(controls).toContainText("Retrying records…");
+    await expectBrowsingStatus(controls, { pending: "retry" });
     await expect(controls).not.toContainText("Query changes are unapplied.");
     await page.keyboard.press("Enter");
     expect(reads.length).toBe(firstRetry + 1);
@@ -349,7 +349,7 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     expect(reads.at(-1)).toEqual(failedReplacement);
     await expect(retry).toBeFocused();
     release();
-    await expect(controls).toContainText("100 records loaded; more available.");
+    await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
     await expectVisibleKeyboardFocus(retry);
     await expect(retry).toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Tab");
@@ -363,7 +363,7 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     expect(failedContinuation?.cursor_token).toBeTruthy();
     expect(failedContinuation?.limit).toBe(100);
     expect(failedContinuation?.sort).toEqual(failedReplacement?.sort);
-    await expect(controls).toContainText("100 records loaded");
+    await expectBrowsingStatus(controls, { rows: 100 });
     await reachButtonByTab(page, retry);
     hold("hold_success");
     const continuationRetry = reads.length;
@@ -371,13 +371,11 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     await expect.poll(() => reads.length).toBe(continuationRetry + 1);
     expect(reads.at(-1)).toEqual(failedContinuation);
     await expectVisibleKeyboardFocus(retry);
-    await expect(controls).toContainText("Retrying records…");
+    await expectBrowsingStatus(controls, { pending: "retry" });
     await page.keyboard.press("Shift+Tab");
     await expect(refresh).toBeFocused();
     release();
-    await expect(controls).toContainText(
-      "105 records loaded; end of current results.",
-    );
+    await expectBrowsingStatus(controls, { rows: 105, continuation: "end" });
     await expect(refresh).toBeFocused();
     await expect(retry).toHaveCount(0);
 
@@ -396,9 +394,7 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     await expectVisibleKeyboardFocus(revert);
     await expect(revert).toHaveAttribute("aria-disabled", "true");
     release();
-    await expect(controls).toContainText(
-      "105 records loaded; end of current results.",
-    );
+    await expectBrowsingStatus(controls, { rows: 105, continuation: "end" });
     await expectVisibleKeyboardFocus(revert);
     await page.keyboard.press("Tab");
     await expect(revert).toHaveCount(0);
@@ -420,9 +416,7 @@ test("Workbook query recovery keeps keyboard focus with accepted-empty Notes", a
     `/?incident_id=${incident}&view_schema_id=${encodeURIComponent(notesViewSchemaId)}`,
   );
   const controls = page.getByRole("group", { name: "Workbook browsing" });
-  await expect(controls).toContainText(
-    "0 records loaded; end of current results.",
-  );
+  await expectBrowsingStatus(controls, { rows: 0, continuation: "end" });
   let next: "ordinary" | "fail" | "hold" = "ordinary";
   let release = () => {};
   let cancel = () => {};
@@ -460,7 +454,7 @@ test("Workbook query recovery keeps keyboard focus with accepted-empty Notes", a
     await expect(retry).toBeVisible();
     const failed = reads.at(-1);
     expect(failed?.cursor_token).toBeUndefined();
-    await expect(controls).toContainText("0 records loaded");
+    await expectBrowsingStatus(controls, { rows: 0 });
     await reachButtonByTab(page, retry);
     ({
       promise: gate,
@@ -474,11 +468,9 @@ test("Workbook query recovery keeps keyboard focus with accepted-empty Notes", a
     expect(reads.at(-1)).toEqual(failed);
     await expectVisibleKeyboardFocus(retry);
     await expect(retry).toHaveAttribute("aria-busy", "true");
-    await expect(controls).toContainText("0 records loaded. Retrying records…");
+    await expectBrowsingStatus(controls, { rows: 0, pending: "retry" });
     release();
-    await expect(controls).toContainText(
-      "0 records loaded; end of current results.",
-    );
+    await expectBrowsingStatus(controls, { rows: 0, continuation: "end" });
     await expectVisibleKeyboardFocus(retry);
     await expect(retry).toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Tab");

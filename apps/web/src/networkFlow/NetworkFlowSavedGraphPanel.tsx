@@ -6,9 +6,9 @@ import {
 } from "@cartulary/ui-contracts";
 import { useEffect, useMemo, useRef } from "react";
 import { normalizeSavedGraphDisplayName } from "../services/networkFlowContractAdapter";
+import { Button, MenuItem } from "../shared/controls/controls";
 import {
   NetworkFlowActionGroup,
-  NetworkFlowButton,
   NetworkFlowField,
   NetworkFlowTextInput,
 } from "./NetworkFlowControls";
@@ -169,11 +169,11 @@ export function NetworkFlowSavedGraphPanel({
           </p>
         </div>
         {canCreate ? (
-          <NetworkFlowButton
+          <Button
+            tone="primary"
             data-testid={networkAnalysisTestId("saved-graph-create")}
-            disabled={currentGraph === null}
-            pending={controller.mutationPending}
-            variant="primary"
+            disabled={currentGraph === null || controller.mutationPending}
+            aria-busy={controller.mutationPending || undefined}
             onClick={() =>
               controller.openAction(
                 "create",
@@ -182,7 +182,7 @@ export function NetworkFlowSavedGraphPanel({
             }
           >
             Save current graph
-          </NetworkFlowButton>
+          </Button>
         ) : null}
       </header>
 
@@ -190,18 +190,18 @@ export function NetworkFlowSavedGraphPanel({
         <nav aria-label="Saved graphs" className="network-flow-saved-list">
           <div style={listHeaderStyle}>
             <strong>{controller.graphs.length} saved</strong>
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               data-testid={networkAnalysisTestId("saved-graph-reload")}
               aria-disabled={controller.listState === "loading"}
               aria-busy={controller.listState === "loading" || undefined}
-              variant="secondary"
               onClick={() => {
                 if (controller.listState !== "loading")
                   void controller.loadGraphs();
               }}
             >
               Reload
-            </NetworkFlowButton>
+            </Button>
           </div>
           {controller.listState === "loading" ? (
             <p role="status">Loading saved graphs…</p>
@@ -217,7 +217,7 @@ export function NetworkFlowSavedGraphPanel({
             <ul style={plainListStyle}>
               {controller.graphs.map((graph) => (
                 <li key={graph.graph_view_id}>
-                  <NetworkFlowButton
+                  <MenuItem
                     aria-current={
                       controller.selectedGraphViewId === graph.graph_view_id
                         ? "true"
@@ -227,7 +227,6 @@ export function NetworkFlowSavedGraphPanel({
                     data-testid={networkAnalysisSavedGraphTestId(
                       graph.graph_view_id,
                     )}
-                    variant="ghost"
                     onClick={() =>
                       controller.selectGraphView(graph.graph_view_id)
                     }
@@ -247,7 +246,7 @@ export function NetworkFlowSavedGraphPanel({
                             ? "Source unavailable"
                             : "No result"}
                     </small>
-                  </NetworkFlowButton>
+                  </MenuItem>
                 </li>
               ))}
             </ul>
@@ -290,30 +289,30 @@ export function NetworkFlowSavedGraphPanel({
                 <NetworkFlowActionGroup>
                   {canCreate ? (
                     <>
-                      <NetworkFlowButton
+                      <Button
+                        tone="secondary"
                         disabled={controller.mutationPending}
-                        variant="secondary"
                         onClick={() => controller.openAction("rename")}
                       >
                         Rename
-                      </NetworkFlowButton>
-                      <NetworkFlowButton
+                      </Button>
+                      <Button
+                        tone="secondary"
                         disabled={controller.mutationPending}
-                        variant="secondary"
                         onClick={() => controller.openAction("refresh")}
                       >
                         Refresh
-                      </NetworkFlowButton>
+                      </Button>
                     </>
                   ) : null}
                   {canRetire ? (
-                    <NetworkFlowButton
+                    <Button
+                      tone="danger"
                       disabled={controller.mutationPending}
-                      variant="danger"
                       onClick={() => controller.openAction("retire")}
                     >
                       Retire
-                    </NetworkFlowButton>
+                    </Button>
                   ) : null}
                 </NetworkFlowActionGroup>
               </header>
@@ -343,11 +342,12 @@ export function NetworkFlowSavedGraphPanel({
               {selectedObservation?.state === "paused" ? (
                 <div role="status" style={noticeStyle}>
                   <p>{selectedObservation.message}</p>
-                  <NetworkFlowButton
+                  <Button
+                    tone="secondary"
                     onClick={() => controller.resumeObservation()}
                   >
                     Resume observation
-                  </NetworkFlowButton>
+                  </Button>
                 </div>
               ) : null}
               {controller.resultError || bindingWithdrawn ? (
@@ -357,13 +357,14 @@ export function NetworkFlowSavedGraphPanel({
                       controller.contributorError?.message ??
                       "Result access was withdrawn. Reload the declaration to review its current binding."}
                   </p>
-                  <NetworkFlowButton
+                  <Button
+                    tone="secondary"
                     onClick={() => void controller.loadResult()}
                   >
                     {controller.identity === null
                       ? "Reload saved graph"
                       : "Retry result"}
-                  </NetworkFlowButton>
+                  </Button>
                 </div>
               ) : null}
               {result === null && controller.resultState === "loading" ? (
@@ -413,15 +414,15 @@ export function NetworkFlowSavedGraphPanel({
                       aria-label="Saved graph time bucket navigation"
                       style={pagerStyle}
                     >
-                      <NetworkFlowButton
+                      <Button
+                        tone="secondary"
                         disabled={bucketIndex === 0}
-                        variant="secondary"
                         onClick={() =>
                           controller.setPage("bucketIndex", bucketIndex - 1)
                         }
                       >
                         Previous bucket
-                      </NetworkFlowButton>
+                      </Button>
                       <strong>
                         Bucket {bucketIndex + 1} of {timeBuckets.length}
                       </strong>
@@ -431,15 +432,15 @@ export function NetworkFlowSavedGraphPanel({
                         {selectedBucket.edge_count} edges ·{" "}
                         {selectedBucket.contributing_row_count} rows
                       </span>
-                      <NetworkFlowButton
+                      <Button
+                        tone="secondary"
                         disabled={bucketIndex + 1 >= timeBuckets.length}
-                        variant="secondary"
                         onClick={() =>
                           controller.setPage("bucketIndex", bucketIndex + 1)
                         }
                       >
                         Next bucket
-                      </NetworkFlowButton>
+                      </Button>
                     </nav>
                   )}
                   <BoundedPager
@@ -463,9 +464,9 @@ export function NetworkFlowSavedGraphPanel({
                           )}
                           key={vertex.vertex_id}
                         >
-                          <NetworkFlowButton
+                          <Button
+                            tone="secondary"
                             disabled={selector === null}
-                            variant="secondary"
                             onClick={(event) => {
                               selectedObjectButtonRef.current =
                                 event.currentTarget;
@@ -473,7 +474,7 @@ export function NetworkFlowSavedGraphPanel({
                             }}
                           >
                             {savedVertexLabel(vertex)}
-                          </NetworkFlowButton>
+                          </Button>
                         </li>
                       );
                     })}
@@ -499,9 +500,9 @@ export function NetworkFlowSavedGraphPanel({
                           )}
                           key={edge.edge_id}
                         >
-                          <NetworkFlowButton
+                          <Button
+                            tone="secondary"
                             disabled={selector === null}
-                            variant="secondary"
                             onClick={(event) => {
                               selectedObjectButtonRef.current =
                                 event.currentTarget;
@@ -509,7 +510,7 @@ export function NetworkFlowSavedGraphPanel({
                             }}
                           >
                             {savedEdgeLabel(graphResult, edge)}
-                          </NetworkFlowButton>
+                          </Button>
                         </li>
                       );
                     })}
@@ -538,12 +539,12 @@ export function NetworkFlowSavedGraphPanel({
             <strong>
               Contributors · {controller.selectedGraph?.display_name}
             </strong>
-            <NetworkFlowButton
-              variant="secondary"
+            <Button
+              tone="secondary"
               onClick={() => void controller.selectObject(null)}
             >
               Close
-            </NetworkFlowButton>
+            </Button>
           </header>
           {controller.contributorState === "loading" ? (
             <p role="status">Loading contributors…</p>
@@ -580,7 +581,8 @@ export function NetworkFlowSavedGraphPanel({
             <span>
               Page {controller.contributorPage + 1} · up to 100 contributors
             </span>
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               disabled={
                 controller.contributorState === "loading" ||
                 controller.contributorState === "refreshing"
@@ -588,8 +590,9 @@ export function NetworkFlowSavedGraphPanel({
               onClick={() => void controller.loadContributors()}
             >
               Restart contributors
-            </NetworkFlowButton>
-            <NetworkFlowButton
+            </Button>
+            <Button
+              tone="secondary"
               disabled={
                 controller.nextContributorCursor === null ||
                 controller.contributorState === "loading" ||
@@ -598,7 +601,7 @@ export function NetworkFlowSavedGraphPanel({
               onClick={() => void controller.loadContributors(true)}
             >
               Next contributors
-            </NetworkFlowButton>
+            </Button>
           </nav>
         </aside>
       ) : null}
@@ -628,9 +631,9 @@ export function NetworkFlowSavedGraphPanel({
             : {controller.operation.phase.replaceAll("_", " ")}. Closing a
             dialog does not cancel server work.
           </p>
-          <NetworkFlowButton onClick={controller.reopenOperation}>
+          <Button tone="secondary" onClick={controller.reopenOperation}>
             Review saved graph operation
-          </NetworkFlowButton>
+          </Button>
         </div>
       ) : null}
       {controller.dialogOpen && controller.operation !== null ? (
@@ -674,19 +677,21 @@ function SavedGraphOtherJobs({
               </p>
             ) : null}
             <NetworkFlowActionGroup>
-              <NetworkFlowButton
+              <Button
+                tone="secondary"
                 disabled={observation.state !== "paused"}
                 onClick={() =>
                   controller.resumeObservation(observation.target.jobId)
                 }
               >
                 Resume observation for {name}
-              </NetworkFlowButton>
-              <NetworkFlowButton
+              </Button>
+              <Button
+                tone="secondary"
                 onClick={() => void controller.reloadGraph(graphId)}
               >
                 Reload graph {name}
-              </NetworkFlowButton>
+              </Button>
             </NetworkFlowActionGroup>
           </div>
         );
@@ -737,18 +742,20 @@ function SavedGraphAcknowledgement({
         <p role="status">{observation.message}</p>
       ) : null}
       <NetworkFlowActionGroup>
-        <NetworkFlowButton
+        <Button
+          tone="secondary"
           onClick={() => void controller.reloadOperationGraph()}
         >
           Reload operation graph
-        </NetworkFlowButton>
+        </Button>
         {job !== null && observation?.state !== "terminal" ? (
-          <NetworkFlowButton
+          <Button
+            tone="secondary"
             disabled={observation?.state === "observing"}
             onClick={controller.resumeOperationObservation}
           >
             Resume operation observation
-          </NetworkFlowButton>
+          </Button>
         ) : null}
       </NetworkFlowActionGroup>
     </section>
@@ -775,20 +782,20 @@ function BoundedPager({
       <span>
         Page {page + 1} of {pageCount}
       </span>
-      <NetworkFlowButton
+      <Button
+        tone="secondary"
         disabled={page === 0}
-        variant="secondary"
         onClick={() => onPageChange(page - 1)}
       >
         Previous
-      </NetworkFlowButton>
-      <NetworkFlowButton
+      </Button>
+      <Button
+        tone="secondary"
         disabled={page + 1 >= pageCount}
-        variant="secondary"
         onClick={() => onPageChange(page + 1)}
       >
         Next
-      </NetworkFlowButton>
+      </Button>
     </nav>
   );
 }
@@ -945,13 +952,14 @@ function SavedGraphDialog({
             </NetworkFlowField>
           ) : null}
           {kind === "create" && currentGraph !== null && !locked ? (
-            <NetworkFlowButton
+            <Button
+              tone="secondary"
               onClick={() =>
                 controller.prepareCurrentQuery(currentGraph.semantic_query)
               }
             >
               Use current query
-            </NetworkFlowButton>
+            </Button>
           ) : null}
           {operation.failure ? (
             <div
@@ -981,28 +989,29 @@ function SavedGraphDialog({
             </p>
           ) : null}
           <NetworkFlowActionGroup>
-            <NetworkFlowButton onClick={controller.closeDialog}>
+            <Button tone="secondary" onClick={controller.closeDialog}>
               Close
-            </NetworkFlowButton>
+            </Button>
             {operation.phase === "uncertain" ? (
-              <NetworkFlowButton onClick={() => void controller.replay()}>
+              <Button tone="secondary" onClick={() => void controller.replay()}>
                 Replay exact attempt
-              </NetworkFlowButton>
+              </Button>
             ) : operation.phase === "awaiting_review" ? (
-              <NetworkFlowButton
+              <Button
+                tone="secondary"
                 onClick={() => void controller.reviewCurrent()}
               >
                 Review current graph
-              </NetworkFlowButton>
+              </Button>
             ) : (
-              <NetworkFlowButton
+              <Button
+                tone={kind === "retire" ? "danger" : "primary"}
                 type="submit"
                 disabled={locked || (named && !name.ok)}
-                pending={operation.phase === "submitting"}
-                variant={kind === "retire" ? "danger" : "primary"}
+                aria-busy={operation.phase === "submitting" || undefined}
               >
                 {action}
-              </NetworkFlowButton>
+              </Button>
             )}
           </NetworkFlowActionGroup>
         </form>

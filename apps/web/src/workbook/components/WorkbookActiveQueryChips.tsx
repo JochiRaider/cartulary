@@ -7,13 +7,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { Chip } from "../../shared/controls/controls";
 import type {
   WorkbookGridQueryCommand,
   WorkbookGridQueryControlProjection,
   WorkbookQueryChip,
 } from "../models/workbookGridQueryControls";
 import { visuallyHiddenStyle } from "../utils/workbookStyles";
-import { controlButtonStyle } from "./workbookGridControlStyles";
 
 export function WorkbookActiveQueryChips({
   activeKey,
@@ -130,7 +130,7 @@ export function WorkbookActiveQueryChips({
         const tooltipId = `${testId}-description`;
         return (
           <span key={chip.key} style={chipFrameStyle}>
-            <button
+            <Chip
               ref={(element) => {
                 if (element === null) entryRefs.current.delete(chip.key);
                 else entryRefs.current.set(chip.key, element);
@@ -141,7 +141,6 @@ export function WorkbookActiveQueryChips({
               data-testid={testId}
               style={chipButtonStyle}
               tabIndex={chip.key === resolvedActiveKey ? 0 : -1}
-              type="button"
               onBlur={() => {
                 focusedChip.current = null;
                 setDescribedKey(null);
@@ -162,7 +161,7 @@ export function WorkbookActiveQueryChips({
               <span aria-hidden="true" style={chipDetailStyle}>
                 {chip.detail}
               </span>
-            </button>
+            </Chip>
             <span
               id={tooltipId}
               role="tooltip"
@@ -209,14 +208,14 @@ const chipFrameStyle = {
   minInlineSize: "var(--ct-layout-viewBarQueryChipMinInlineSize)",
   maxInlineSize: "var(--ct-layout-querySummaryChipMaxInlineSize)",
 };
+// Layout only: the chip fills its frame and clips its detail.
 const chipButtonStyle = {
-  ...controlButtonStyle,
-  background: "var(--ct-colors-surface-2)",
   justifyContent: "flex-start",
   inlineSize: "100%",
   minInlineSize: 0,
-  maxInlineSize: "100%",
+  minBlockSize: "var(--ct-component-button-quiet-minBlockSize)",
   overflow: "hidden",
+  whiteSpace: "nowrap" as const,
 };
 const chipTokenStyle = {
   flex: "0 0 auto",

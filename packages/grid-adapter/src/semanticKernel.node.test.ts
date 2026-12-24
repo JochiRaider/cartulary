@@ -42,7 +42,7 @@ type Row = { readonly label: string; readonly state: string };
 const surface = { kind: "view_schema", viewSchemaId: "test.view" } as const;
 const editor = {
   clearDraftValue: "",
-  commit: async () => ({ kind: "accepted" as const }),
+  commit: () => ({ kind: "admitted" as const }),
   initialDraftValue: (row: Row) => row.label,
   renderEditor: () => null,
 };

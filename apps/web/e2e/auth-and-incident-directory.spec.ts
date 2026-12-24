@@ -12,6 +12,7 @@ import {
   incidentMembershipRowTestId,
   landingAdminMenuItemTestId,
   landingIncidentCardTestId,
+  landingIncidentOpenButtonTestId,
   publicErrorCodeTestId,
   workbookShellReadyTestId,
 } from "@cartulary/ui-contracts";
@@ -862,6 +863,46 @@ test("creates an incident from the landing screen, lists it, and opens the workb
   ).toContainText(secondIncidentTitle);
 
   await new IncidentDirectory(page).openIncident(incidentId);
+  await expect(page).toHaveURL(new RegExp(`incident_id=${incidentId}`));
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+
+  // The list states the update time to the second and keeps the complete
+  // value as its tooltip (Design §12.8).
+  await new IncidentDirectory(page).open();
+  const secondCard = page.getByTestId(
+    landingIncidentCardTestId(secondIncidentId),
+  );
+  const updated = secondCard.locator(
+    '[data-generated-metadata="directory-updated-at"]',
+  );
+  await expect(updated).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC$/);
+  await expect(updated).toHaveAttribute(
+    "title",
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/,
+  );
+  // Open and the title are both at least the minimum target (Design §8.3A),
+  // and the title opens its incident from the keyboard and the pointer.
+  const secondTitle = secondCard.getByRole("button", {
+    name: secondIncidentTitle,
+    exact: true,
+  });
+  for (const target of [
+    page.getByTestId(landingIncidentOpenButtonTestId(secondIncidentId)),
+    secondTitle,
+  ]) {
+    const box = await target.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+  }
+  await secondTitle.focus();
+  await secondTitle.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`incident_id=${secondIncidentId}`));
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+  await new IncidentDirectory(page).open();
+  await page
+    .getByTestId(landingIncidentCardTestId(incidentId))
+    .getByRole("button", { name: incidentTitle, exact: true })
+    .click();
   await expect(page).toHaveURL(new RegExp(`incident_id=${incidentId}`));
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
 });

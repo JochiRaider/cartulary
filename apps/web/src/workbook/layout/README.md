@@ -22,11 +22,11 @@ repeated viewport subtraction in surface components.
 | [workbookDensity.ts](workbookDensity.ts) | Account density preference resolution. |
 | [workbookResponsiveLayout.ts](workbookResponsiveLayout.ts) | Responsive layout classification and surface-band helpers. |
 | [workbookShellStyles.ts](workbookShellStyles.ts) | Shared shell chrome, work-area, viewport-overlay, and responsive style slots. |
-| [WorkbookAuxiliaryDock.tsx](WorkbookAuxiliaryDock.tsx) | One presentation attachment for Record, Work and Recovery, hosted by the shared frame. |
-| [WorkbookSurfaceLayout.tsx](WorkbookSurfaceLayout.tsx) | Shared work-area, bounded contextual feedback, independently scrolling grid/inspector slots, overlay geometry, resize behavior, and focus restoration. |
+| [WorkbookAuxiliaryDock.tsx](WorkbookAuxiliaryDock.tsx) | One presentation attachment for Record, Work and Recovery, hosted by the shared frame; the footer's navigation host; and the work-area host that places the shell's recovery notice above the footer. |
+| [WorkbookSurfaceLayout.tsx](WorkbookSurfaceLayout.tsx) | Shared work-area, bounded contextual feedback above the grid, a notice band at the block end for notices that arrive while the analyst works, independently scrolling grid/inspector slots, overlay geometry, resize behavior, and focus restoration. |
 | [workbookInspectorCapacity.ts](workbookInspectorCapacity.ts) | Decides from rendered boxes whether inspector section labels fit as direct buttons or fold into the Sections chooser; writes no scroll position. |
 | [workbookInspectorNavigation.ts](workbookInspectorNavigation.ts) | Inspector section navigation state: current and retained section, explicit navigation, the Sections chooser, passive selection and focus transfer between presentations; observes no geometry. |
-| [workbookInspectorReadingPosition.ts](workbookInspectorReadingPosition.ts) | Sole owner of an inspector body's scroll position: the body top, a placed or held target, the focused control, or the element a reader scrolled to, kept in place through later layout change and restored in the turn of a content change; it stands back while an attached field editor holds focus, and reveals other focused controls for their owners. |
+| [workbookInspectorReadingPosition.ts](workbookInspectorReadingPosition.ts) | Sole owner of an inspector body's scroll position: the body top, a placed or held target, the focused control, or the element a reader scrolled to, kept in place through later layout change and restored in the turn of a content change. While a press on an element in the body lasts, that element keeps its place first, so content that commits inside the press cannot move it from under the pointer. A held place is the one content gives the element, so a scroll inside a scrollport nested in the body is not restored against. It stands back while an attached field editor holds focus, and reveals other focused controls for their owners. |
 | [WorkbookQuerySummarySlot.tsx](WorkbookQuerySummarySlot.tsx) | Presentation destination for the conditional query strip. The existing query control retains its reducer and command ownership across responsive changes. |
 
 Optional work-area event callbacks retain surface-owned menu admission; the
@@ -75,6 +75,11 @@ Workbook surfaces to the required browsing provider. `WorkbookExtensionWorkArea`
 uses the reusable frame; Network Flow receives that frame explicitly from shell
 composition. Auxiliary destinations require the dock provider; a temporarily
 unmounted host is allowed while the frame commits the attachment.
+
+That frame has no status strip. An extension workspace receives its strip
+complete from shell composition (`WorkbookExtensionStatusStrip` in
+[components](../components/README.md)), in the container the layout uses for
+its own, and places it below the frame.
 
 User dismissal restores inspector focus through the layout's existing semantic
 restoration port. Surface compositions close the source inspector without a

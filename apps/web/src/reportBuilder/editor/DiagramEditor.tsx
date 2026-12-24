@@ -5,6 +5,7 @@ import {
 } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
+import { Button } from "../../shared/controls/controls";
 
 import { useBuilder } from "../builderContext";
 import type { DeckEdit } from "../model/DeckController";
@@ -179,14 +180,13 @@ export function DiagramEditor({
         >
           <p>{smallTextMessage}</p>
           {canSplit ? (
-            <button
-              className="rb-button"
+            <Button
+              tone="secondary"
               data-testid={reportBuilderTestId("diagram-split")}
               onClick={split}
-              type="button"
             >
               {splitLabel}
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}

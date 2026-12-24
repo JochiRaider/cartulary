@@ -163,6 +163,7 @@ describe("Timeline mutation driver plans", () => {
           halted: {
             anchor: { kind: "surface" },
             error_code: "terminal",
+            rejection: null,
             message: "Stopped",
             unit_id: unit.id,
           },
@@ -234,6 +235,7 @@ describe("Timeline mutation driver plans", () => {
       halt: {
         anchor: { kind: "surface" },
         error_code: "terminal",
+        rejection: null,
         message: "Safe public halt",
         unit_id: unit.id,
       },
