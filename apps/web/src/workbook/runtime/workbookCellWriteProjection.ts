@@ -27,7 +27,7 @@ export type WorkbookCellWriteState =
   | { readonly kind: "conflicted" };
 
 /** Reads the unsaved work on one committed cell of a surface. */
-export type WorkbookSurfaceCellWrites = (
+type WorkbookSurfaceCellWrites = (
   recordId: string,
   fieldKey: string,
 ) => WorkbookCellWriteState | null;

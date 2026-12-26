@@ -4,7 +4,8 @@ import {
 } from "@cartulary/ui-contracts";
 import { useId } from "react";
 import { Button, MenuItem } from "../shared/controls/controls";
-import { notAppliedText, stillUnconfirmedText } from "../shared/publicError";
+import { FileChooser, useFileSubmission } from "../shared/FileSubmission";
+import { notAppliedText, stillUnknownText } from "../shared/publicError";
 import {
   importedIncidentTarget,
   terminalImportJob,
@@ -18,9 +19,7 @@ import {
 import {
   errorTextStyle,
   formGridStyle,
-  inputStyle,
   jobPanelStyle,
-  labelBlockStyle,
   metadataTextStyle,
   sectionEyebrowStyle,
   sectionTitleStyle,
@@ -64,6 +63,7 @@ export function IncidentImportPanel({
     cancel,
   } = binding;
   const id = useId();
+  const submission = useFileSubmission(state.selectedFile, fileInputRef);
   const entry = state.selectedJobId
     ? state.jobs[state.selectedJobId]
     : undefined;
@@ -90,35 +90,23 @@ export function IncidentImportPanel({
         style={formGridStyle}
         onSubmit={(event) => {
           event.preventDefault();
-          controller.submit();
+          if (submission.take() !== null) controller.submit();
         }}
       >
-        <label htmlFor={`${id}-file`} style={labelBlockStyle}>
-          Incident bundle file
-        </label>
-        <input
-          id={`${id}-file`}
-          ref={fileInputRef}
-          data-testid={incidentImportTestId("file")}
-          type="file"
+        <FileChooser
+          submission={submission}
+          file={state.selectedFile}
+          label="Incident bundle file"
+          missingMessage="Select an incident bundle file."
           accept=".zip,.tar,.gz,.tgz,application/zip,application/x-tar,application/gzip,application/x-gzip,application/octet-stream"
-          style={inputStyle}
           disabled={uploadLocked}
-          aria-invalid={state.fieldError !== null}
-          aria-describedby={`${id}-file-help${state.fieldError ? ` ${id}-file-error` : ""}`}
-          onChange={(event) =>
-            controller.selectFile(event.currentTarget.files?.[0] ?? null)
-          }
+          describedBy={`${id}-file-help`}
+          testId={incidentImportTestId("file")}
+          onChoose={controller.selectFile}
         />
         <p id={`${id}-file-help`} style={metadataTextStyle}>
-          {state.selectedFile ? `Selected: ${state.selectedFile.name}. ` : ""}
           Upload a whole-incident bundle. The server validates its contents.
         </p>
-        {state.fieldError ? (
-          <p id={`${id}-file-error`} style={errorTextStyle}>
-            Select an incident bundle file.
-          </p>
-        ) : null}
         <div style={actionsStyle}>
           <Button
             tone="primary"
@@ -140,7 +128,7 @@ export function IncidentImportPanel({
       </form>
       {state.access === "unavailable" ? (
         <div style={formGridStyle}>
-          <p style={statusTextStyle}>Import access could not be confirmed.</p>
+          <p style={statusTextStyle}>Import access could not be checked.</p>
           <Button
             tone="secondary"
             ref={binding.retryAccessRef}
@@ -155,8 +143,7 @@ export function IncidentImportPanel({
       ) : null}
       {state.access === "checking" ? (
         <p style={statusTextStyle}>
-          Import access is being checked. Upload is unavailable until the
-          session is confirmed.
+          Checking import access. Upload is available when the check finishes.
         </p>
       ) : null}
       <div
@@ -165,22 +152,20 @@ export function IncidentImportPanel({
       >
         {admission.kind === "pending" ? (
           <>
-            <p style={statusTextStyle}>
-              Uploading bundle and awaiting admission…
-            </p>
-            <progress aria-label="Upload admission" style={{ width: "100%" }} />
+            <p style={statusTextStyle}>Uploading the bundle…</p>
+            <progress aria-label="Upload status" style={{ width: "100%" }} />
           </>
         ) : null}
         {admission.kind === "uncertain" ? (
           <>
             <p style={errorTextStyle}>
               {admission.problem === "temporarily_unavailable"
-                ? stillUnconfirmedText()
-                : "Admission is unconfirmed. The server may have accepted this import."}
+                ? stillUnknownText()
+                : "The outcome of the upload is unknown. The import may have started."}
             </p>
             <p style={metadataTextStyle}>
-              Retry sends the same file and request. Keep this tab open to
-              retain recovery.
+              Retry sends the same file again and cannot start a second import.
+              Recovery is lost if this tab closes.
             </p>
             <div style={actionsStyle}>
               <Button
@@ -188,7 +173,7 @@ export function IncidentImportPanel({
                 onClick={retryAdmission}
                 ref={retryAdmissionRef}
               >
-                Retry admission
+                Retry upload
               </Button>
             </div>
           </>
@@ -196,14 +181,14 @@ export function IncidentImportPanel({
         {admission.kind === "rejected" ? (
           <p style={errorTextStyle}>
             {admission.problem === "conflict"
-              ? "This request conflicts with a previous admission. No new import was confirmed."
+              ? "This upload conflicts with an earlier one. No new import was started."
               : admission.problem === "temporarily_unavailable"
                 ? notAppliedText()
-                : "Import admission was rejected. Review the selected bundle before submitting again."}
+                : "The import was rejected. Review the selected bundle before uploading again."}
           </p>
         ) : null}
         {admission.kind === "accepted" ? (
-          <p style={statusTextStyle}>Import accepted. Observe its job below.</p>
+          <p style={statusTextStyle}>Import started. Its progress is below.</p>
         ) : null}
       </div>
       <section aria-labelledby={`${id}-jobs`} style={formGridStyle}>
@@ -211,9 +196,8 @@ export function IncidentImportPanel({
           Imports in this session
         </h3>
         <p style={metadataTextStyle}>
-          Only imports started here are listed. This list and upload recovery
-          stay in this tab until reload, sign-out or access loss. Server jobs
-          may continue when you leave.
+          Only imports started in this tab are listed, until you reload or sign
+          out. An import keeps running if you leave.
         </p>
         {state.order.length === 0 ? (
           <p style={statusTextStyle}>No imports are known in this session.</p>
@@ -230,7 +214,6 @@ export function IncidentImportPanel({
             </div>
             <ul
               aria-label="Imports in this session"
-              data-testid={incidentImportTestId("jobs")}
               style={{
                 ...formGridStyle,
                 listStyle: "none",
@@ -255,7 +238,7 @@ export function IncidentImportPanel({
                         ? " (job unavailable)"
                         : item.observation.kind === "failed" ||
                             item.observation.kind === "stale"
-                          ? " (last observed)"
+                          ? " (last known)"
                           : ""}
                     </MenuItem>
                   </li>
@@ -306,7 +289,7 @@ export function IncidentImportPanel({
             </>
           ) : null}
           {entry.reading ? (
-            <p style={metadataTextStyle}>Refreshing job status…</p>
+            <p style={metadataTextStyle}>Checking status…</p>
           ) : null}
           {entry.observation.kind === "stale" ? (
             <p style={metadataTextStyle}>
@@ -316,13 +299,13 @@ export function IncidentImportPanel({
           ) : null}
           {entry.observation.kind === "failed" ? (
             <p style={errorTextStyle}>
-              Observation unavailable. The last validated status may be stale.
+              Progress could not be read. The status shown may be out of date.
             </p>
           ) : null}
           {entry.availability === "unavailable" ? (
             <p style={errorTextStyle}>
-              This job is no longer available. It may have expired or become
-              inaccessible. This does not undo a committed import.
+              This import's status is no longer available. A finished import is
+              not undone.
             </p>
           ) : null}
           {entry.cancellation.kind === "pending" ? (
@@ -331,8 +314,8 @@ export function IncidentImportPanel({
           {entry.cancellation.kind === "uncertain" ? (
             <p style={errorTextStyle}>
               {entry.cancellation.problem === "temporarily_unavailable"
-                ? stillUnconfirmedText()
-                : "Cancellation is unconfirmed. Check the job status; retry cancellation only if it remains available."}
+                ? stillUnknownText()
+                : "The outcome of the cancellation is unknown. Check the import's status; cancel again only if the command is still available."}
             </p>
           ) : null}
           {entry.cancellation.kind === "rejected" ? (
@@ -355,7 +338,7 @@ export function IncidentImportPanel({
             </p>
           ) : null}
           {job.status === "canceled" ? (
-            <p style={statusTextStyle}>The server confirmed cancellation.</p>
+            <p style={statusTextStyle}>The import was cancelled.</p>
           ) : null}
           {job.status === "succeeded" &&
           importedIncidentTarget(job) === null ? (
@@ -375,8 +358,8 @@ export function IncidentImportPanel({
           ) : null}
           {state.action.kind === "failed" ? (
             <p style={errorTextStyle}>
-              The action could not be confirmed. Review the current job status
-              and retry.
+              The outcome of the action is unknown. Check the import's status
+              and try again.
             </p>
           ) : null}
           {opening ? (
@@ -408,9 +391,7 @@ export function IncidentImportPanel({
               disabled={entry.reading || opening}
               onClick={() => controller.refresh()}
             >
-              {entry.observation.kind === "failed"
-                ? "Retry observation"
-                : "Refresh job status"}
+              Check status
             </Button>
             {(job.status === "queued" || job.status === "running") &&
             job.cancelable ? (
@@ -437,7 +418,6 @@ export function IncidentImportPanel({
         </section>
       ) : null}
       <div
-        data-testid={incidentImportTestId("feedback")}
         role={state.announcement.priority === "assertive" ? "alert" : "status"}
         aria-live={state.announcement.priority}
         aria-atomic="true"

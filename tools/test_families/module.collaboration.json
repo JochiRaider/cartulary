@@ -711,7 +711,6 @@
         "file": "apps/web/src/workbook/collaboration/workbookCollaborationMessages.node.test.ts",
         "titles": [
           "workbook collaboration presence messages builds default timeline presence payloads for WebSocket session establishment",
-          "workbook collaboration presence messages builds presence_update messages without changing event names",
           "workbook collaboration presence messages includes field_key only for editing presence payloads",
           "workbook collaboration presence messages transmits extension workspace presence without record or field anchors"
         ],

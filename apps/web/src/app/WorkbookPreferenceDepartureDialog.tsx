@@ -34,9 +34,9 @@ export function WorkbookPreferenceDepartureDialog({
             Leave workbook preference recovery?
           </h2>
           <p id="preference-departure-description">
-            Leaving forgets local pending or uncertain preference work for this
-            incident. It cannot cancel a server request or establish whether an
-            uncertain update succeeded.
+            Leaving discards this incident's preference changes that are still
+            running or whose outcome is unknown. It does not cancel them, and it
+            does not show whether they went through.
           </p>
           <Button tone="secondary" onClick={dismiss}>
             Stay

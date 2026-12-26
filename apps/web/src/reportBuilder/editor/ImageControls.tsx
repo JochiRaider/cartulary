@@ -6,7 +6,7 @@ import {
 } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import { useId, useState } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import type { DeckEdit } from "../model/DeckController";
 import {
@@ -220,7 +220,7 @@ function ImageAreas({ block, edit, notice }: ImageControlsProps) {
   const shownCrop = crop ?? (grid === null ? null : wholeImage(grid));
   return (
     <>
-      <fieldset className="rb-block-group">
+      <FieldGroup className="rb-block-group">
         <legend>Crop</legend>
         {retry ? (
           <Button tone="secondary" onClick={retry}>
@@ -252,15 +252,15 @@ function ImageAreas({ block, edit, notice }: ImageControlsProps) {
             Reset
           </Button>
         </div>
-      </fieldset>
-      <fieldset className="rb-block-group">
+      </FieldGroup>
+      <FieldGroup className="rb-block-group">
         <legend>Covers</legend>
         {covers.length > 0 ? (
           <ol className="rb-block-covers">
             {covers.map((cover, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: Covers have no identity of their own; a cover is its place in the list.
               <li key={index}>
-                <fieldset className="rb-block-group">
+                <FieldGroup className="rb-block-group">
                   <legend>Cover {index + 1}</legend>
                   <ImageAreaFields
                     area={cover}
@@ -277,7 +277,7 @@ function ImageAreas({ block, edit, notice }: ImageControlsProps) {
                       Remove
                     </Button>
                   </div>
-                </fieldset>
+                </FieldGroup>
               </li>
             ))}
           </ol>
@@ -292,7 +292,7 @@ function ImageAreas({ block, edit, notice }: ImageControlsProps) {
             Add cover
           </Button>
         </div>
-      </fieldset>
+      </FieldGroup>
     </>
   );
 }

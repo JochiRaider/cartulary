@@ -124,7 +124,8 @@ describe("Administrative audit browsing", () => {
     );
     render(<AuditHarness />);
     await screen.findByText("User created");
-    expect(screen.getByRole("button", { name: "Next page" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next" })).toBeTruthy();
+    expect(screen.getByText("Page 1")).toBeTruthy();
   });
 
   it("does not label an unresolved initial read as empty", async () => {

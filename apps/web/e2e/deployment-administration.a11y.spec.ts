@@ -14,6 +14,8 @@ import { createDeploymentUser } from "./support/auth/deploymentUsers";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { uniqueEmail } from "./support/runtime/fixtureIdentity";
 
+test.use({ runtimeErrors: "reject" });
+
 test("a11y.deployment-users guarded drafts and credential dialogs remain keyboard reachable", async ({
   testActorPage: page,
   testActorRequest,
@@ -140,7 +142,7 @@ test("a11y.administrative-audit exact filters paging inspection and recovery sta
   const fixture = await installAuditPresentation(page);
   fixture.setPage([auditBrowserEvent()], "next-page");
   const panel = await openAdministrativeAudit(page);
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   const readsBeforeTarget = fixture.requests.length;
   const target = panel.getByLabel("Target ID", { exact: true });
   await target.fill("exact-target");
@@ -194,7 +196,7 @@ test("a11y.administrative-audit exact filters paging inspection and recovery sta
     expect((await identityCell.boundingBox())?.width).toBeGreaterThan(75);
     await expectAuditControlReachable(
       page,
-      panel.getByRole("button", { name: "Next page", exact: true }),
+      panel.getByRole("button", { name: "Next", exact: true }),
     );
     await expectAuditControlReachable(
       page,

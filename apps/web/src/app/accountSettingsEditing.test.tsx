@@ -116,7 +116,7 @@ describe("account settings editing", () => {
     await openSettings();
     await screen.findByRole("button", { name: "Retry load" });
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Close" }),
+      screen.getByRole("button", { name: "Close account settings" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Retry load" }));
     await waitFor(() =>
@@ -200,7 +200,9 @@ describe("account settings editing", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
     fireEvent.click(screen.getByRole("tab", { name: "Profile" }));
     expect((nameInput() as HTMLInputElement).value).toBe("Retained edit");
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close account settings" }),
+    );
     fireEvent.click(
       screen.getByRole("button", {
         name: "Account and application navigation",

@@ -66,10 +66,7 @@ import {
   IncidentMetadataFeature,
 } from "./IncidentMetadataPanel";
 import type { IncidentCreationController } from "./incidentCreationModel";
-import {
-  type IncidentDirectoryController,
-  incidentDirectoryStatusText,
-} from "./incidentDirectoryModel";
+import type { IncidentDirectoryController } from "./incidentDirectoryModel";
 import type { IncidentImportController } from "./incidentImportModel";
 import { IncidentResourceController } from "./incidentResourceController";
 import {
@@ -578,15 +575,15 @@ export function App({
           },
     [session],
   );
-  const landingStatusText =
+  // Deployment administration's announced status. The incident directory
+  // states its own in the landing.
+  const deploymentAdministrationStatusText =
     landingNotice ??
-    (route.deploymentAdministration
-      ? sessionSnapshot.observing
-        ? "Checking current session."
-        : error !== null
-          ? "Current session could not be refreshed."
-          : "Deployment administration ready."
-      : incidentDirectoryStatusText(directory.state));
+    (sessionSnapshot.observing
+      ? "Checking current session."
+      : error !== null
+        ? "Current session could not be refreshed."
+        : "Deployment administration ready.");
   const availableDeploymentPanels = useMemo(() => {
     const panels: DeploymentPanelDescriptor[] = [];
     if (session?.is_deployment_admin) {
@@ -1122,12 +1119,7 @@ export function App({
         <section style={workbookFrameStyle}>
           <Suspense
             fallback={
-              <p
-                aria-live="polite"
-                data-testid={appRouteTestId("workbook-loading")}
-                role="status"
-                style={routeLoadingStyle}
-              >
+              <p aria-live="polite" role="status" style={routeLoadingStyle}>
                 Loading workbook…
               </p>
             }
@@ -1321,7 +1313,7 @@ export function App({
           availablePanels={availableDeploymentPanels}
           currentUserLabel={currentUserLabel}
           onActivePanelChange={changeDeploymentPanel}
-          statusText={landingStatusText}
+          statusText={deploymentAdministrationStatusText}
         >
           <section
             id={landingAdminPanelTestId("deployment-users")}
@@ -1383,7 +1375,6 @@ export function App({
           headingRef={navigationHeadingRef}
           accountMenu={renderAccountMenu("incidents")}
           currentUserLabel={currentUserLabel}
-          statusText={landingStatusText}
         >
           <section
             id={landingAdminPanelTestId("incidents")}

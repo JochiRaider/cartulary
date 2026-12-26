@@ -7,14 +7,12 @@ import {
   currentIncidentRoleTestId,
   deploymentAdminTestId,
   deploymentUserRowTestId,
-  extensionProfileRowTestId,
   incidentAdministrationTestId,
   incidentControlsActionMessageTestId,
   incidentControlsCloseButtonTestId,
   incidentControlsMenuItemTestId,
   incidentControlsMenuTestId,
   incidentControlsPanelTestId,
-  incidentControlsStatusTestId,
   incidentControlsSurfaceTestId,
   incidentControlsTriggerTestId,
   incidentImportJobTestId,
@@ -31,7 +29,6 @@ import {
   incidentMembershipRoleInputTestId,
   incidentMembershipRoleSelectTestId,
   incidentMembershipRowTestId,
-  incidentMembershipVersionTestId,
   landingAdminMenuItemTestId,
   landingAdminPanelTestId,
   landingAdminShellTestId,
@@ -39,7 +36,6 @@ import {
   landingIncidentOpenButtonTestId,
   publicErrorCodeTestId,
   publicErrorSummaryTestIds,
-  timelineInspectorMessageTestId,
   timelineInspectorSectionTestId,
   timelineInspectorTestId,
   timelineMutationSubstrateReadyTestId,
@@ -173,7 +169,6 @@ describe("@cartulary/ui-contracts application selectors", () => {
     );
     expect(incidentControlsPanelTestId()).toBe("incident-controls-panel");
     expect(incidentControlsSurfaceTestId()).toBe("incident-controls-surface");
-    expect(incidentControlsStatusTestId()).toBe("incident-admin-status");
     expect(incidentControlsActionMessageTestId()).toBe(
       "incident-admin-action-message",
     );
@@ -182,73 +177,49 @@ describe("@cartulary/ui-contracts application selectors", () => {
         [
           "admin-action-message",
           "admin-error-code",
-          "admin-status",
           "close-button",
           "lifecycle-reason",
-          "membership-audit-apply-filters",
           "membership-audit-status",
-          "membership-audit-empty",
           "membership-audit-list",
-          "membership-audit-load-more",
           "membership-audit-note",
 
           "patch-button",
-          "patch-current-phase",
-          "patch-description",
-          "patch-external-case",
           "patch-readonly-note",
-          "patch-severity",
-          "patch-tlp",
           "pref-default-sheet-ref",
           "pref-home-sheet-ref",
           "reopen-button",
-          "summary-closed-at",
+          "summary-card",
           "summary-current-phase",
-          "summary-description",
           "summary-key",
           "summary-primary-external-case-ref",
           "summary-role",
-          "summary-severity",
           "summary-status",
           "summary-title",
           "summary-tlp",
-          "summary-version",
         ] as const
       ).map((selector) => incidentAdministrationTestId(selector)),
     ).toEqual([
       "incident-admin-action-message",
       "incident-admin-error-code",
-      "incident-admin-status",
       "incident-close-button",
       "incident-lifecycle-reason",
-      "membership-audit-apply-filters",
       "membership-audit-status",
-      "membership-audit-empty",
       "membership-audit-list",
-      "membership-audit-load-more",
       "membership-audit-note",
 
       "incident-patch-button",
-      "incident-patch-current-phase",
-      "incident-patch-description",
-      "incident-patch-external-case",
       "incident-patch-readonly-note",
-      "incident-patch-severity",
-      "incident-patch-tlp",
       "incident-pref-default-sheet-ref",
       "incident-pref-home-sheet-ref",
       "incident-reopen-button",
-      "incident-summary-closed-at",
+      "incident-summary-card",
       "incident-summary-current-phase",
-      "incident-summary-description",
       "incident-summary-key",
       "incident-summary-primary-external-case-ref",
       "incident-summary-role",
-      "incident-summary-severity",
       "incident-summary-status",
       "incident-summary-title",
       "incident-summary-tlp",
-      "incident-summary-version",
     ]);
     expect(() =>
       incidentAdministrationTestId("delete-incident" as never),
@@ -277,7 +248,6 @@ describe("@cartulary/ui-contracts application selectors", () => {
     expect(timelineInspectorSectionTestId("history")).toBe(
       "timeline-inspector-section-history",
     );
-    expect(timelineInspectorMessageTestId()).toBe("timeline-inspector-message");
     expect(timelineInspectorTestId()).toBe("timeline-inspector");
     expect(() => timelineInspectorSectionTestId("summary" as never)).toThrow(
       "Invalid timeline inspector section token: summary",
@@ -305,12 +275,11 @@ describe("@cartulary/ui-contracts application selectors", () => {
     );
     expect(incidentMembershipListTestId()).toBe("incident-membership-list");
     expectSelectorCases<
-      "delete" | "patch" | "roleDisplay" | "roleInput" | "row" | "version"
+      "delete" | "patch" | "roleDisplay" | "roleInput" | "row"
     >(
       (control) => {
         const testIdFor = {
           row: incidentMembershipRowTestId,
-          version: incidentMembershipVersionTestId,
           roleInput: incidentMembershipRoleInputTestId,
           patch: incidentMembershipPatchButtonTestId,
           delete: incidentMembershipDeleteButtonTestId,
@@ -320,15 +289,11 @@ describe("@cartulary/ui-contracts application selectors", () => {
       },
       {
         row: "incident-membership-row-user-2",
-        version: "incident-membership-version-user-2",
         roleInput: "incident-membership-role-input-user-2",
         patch: "incident-membership-patch-user-2",
         delete: "incident-membership-delete-user-2",
         roleDisplay: "incident-membership-role-user-2",
       },
-    );
-    expect(extensionProfileRowTestId("profile:core")).toBe(
-      "extension-profile%3Acore",
     );
   });
 
@@ -346,17 +311,14 @@ describe("@cartulary/ui-contracts application selectors", () => {
       "bootstrap-complete-code": "auth-bootstrap-complete-code",
       "bootstrap-complete": "auth-bootstrap-complete",
       "enterprise-provider-button": "auth-enterprise-provider-button",
-      "enterprise-provider-list": "auth-enterprise-provider-list",
     });
 
     expectSelectorCases(incidentImportTestId, {
       form: "incident-import-form",
       file: "incident-import-file",
       admission: "incident-import-admission",
-      jobs: "incident-import-jobs",
       detail: "incident-import-detail",
       progress: "incident-import-progress",
-      feedback: "incident-import-feedback",
     });
     expect(incidentImportJobTestId("job/one")).toBe(
       "incident-import-job-job%2Fone",
@@ -369,7 +331,6 @@ describe("@cartulary/ui-contracts application selectors", () => {
       "incident-title": "landing-incident-title",
       "create-open-button": "landing-create-open-button",
       "create-submit-button": "landing-create-submit-button",
-      "create-form": "landing-create-form",
       "create-status": "landing-create-status",
       "incidents-count": "landing-incidents-count",
       loading: "landing-loading",
@@ -390,7 +351,6 @@ describe("@cartulary/ui-contracts application selectors", () => {
       heading: "landing-admin-heading",
       shell: "landing-admin-shell",
       menu: "landing-admin-menu",
-      "status-strip": "landing-admin-status-strip",
     });
     for (const panel of [
       "incidents",
@@ -416,28 +376,12 @@ describe("@cartulary/ui-contracts application selectors", () => {
     expectSelectorCases(appRouteTestId, {
       "app-shell": "app-shell",
       "workbook-current-user": "workbook-current-user",
-      "workbook-loading": "workbook-loading",
     });
 
     expectSelectorCases(accountTestId, {
       "application-menu": "account-application-menu-panel",
       "refresh-state": "account-refresh-state",
       logout: "account-logout",
-      "session-user-id": "account-session-user-id",
-      "session-provider-type": "account-session-provider-type",
-      "session-mfa-state": "account-session-mfa-state",
-      "session-is-deployment-admin": "account-session-is-deployment-admin",
-      "session-authenticated-at": "account-session-authenticated-at",
-      "session-idle-expires-at": "account-session-idle-expires-at",
-      "session-absolute-expires-at": "account-session-absolute-expires-at",
-      "session-session-expires-at": "account-session-session-expires-at",
-      "session-memberships": "account-session-memberships",
-      "credential-auth-kind": "account-credential-auth-kind",
-      "credential-recovery-model": "account-credential-recovery-model",
-      "credential-password-changed-at":
-        "account-credential-password-changed-at",
-      "credential-totp-state": "account-credential-totp-state",
-      "credential-pending-expires-at": "account-credential-pending-expires-at",
       "password-current": "account-password-current",
       "password-next": "account-password-next",
       "password-factor-code": "account-password-factor-code",
@@ -467,13 +411,8 @@ describe("@cartulary/ui-contracts application selectors", () => {
       "user-filter": "admin-user-filter",
       "user-list": "admin-user-list",
       "load-more-users": "admin-load-more-users",
-      "target-user-id-input": "admin-target-user-id-input",
-      "load-user": "admin-load-user",
       "target-user-id": "admin-target-user-id",
-      "target-user-version": "admin-target-user-version",
-      "target-is-active": "admin-target-is-active",
-      "target-is-deployment-admin": "admin-target-is-deployment-admin",
-      "patch-base-version": "admin-patch-base-version",
+      "target-user-detail": "admin-target-user-detail",
       "patch-display-name": "admin-patch-display-name",
       "patch-mfa-required": "admin-patch-mfa-required",
       "patch-is-active": "admin-patch-is-active",
@@ -514,21 +453,23 @@ describe("@cartulary/ui-contracts application selectors", () => {
 
   it("keeps authentication selector identity on semantic state and stable field identifiers", () => {
     const renamedSession = {
-      displayLabel: "Current operator",
-      field: "session-user-id" as const,
+      displayLabel: "Operator name",
+      field: "profile-display-name" as const,
     };
     const relabeledSession = {
-      displayLabel: "Signed-in user",
-      field: "session-user-id" as const,
+      displayLabel: "Display name",
+      field: "profile-display-name" as const,
     };
     const authControls = [
       { field: "login-password" as const, label: "Password" },
       { field: "login-username" as const, label: "Email address" },
     ];
 
-    expect(accountTestId(renamedSession.field)).toBe("account-session-user-id");
+    expect(accountTestId(renamedSession.field)).toBe(
+      "account-profile-display-name",
+    );
     expect(accountTestId(relabeledSession.field)).toBe(
-      "account-session-user-id",
+      "account-profile-display-name",
     );
     expect(
       authTestId(

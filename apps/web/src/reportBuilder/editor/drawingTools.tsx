@@ -20,7 +20,7 @@ import type {
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 
 import type { ReactNode } from "react";
-
+import { FieldGroup } from "../../shared/controls/controls";
 import { MenuButton, type MenuItem } from "../MenuButton";
 import type { DrawingAction } from "./drawingEdits";
 import type { DrawingPart } from "./drawingGeometry";
@@ -234,7 +234,7 @@ export function DrawingTools({
         ];
   return (
     <>
-      <fieldset aria-label="Drawing tools" className="rb-ribbon-group">
+      <FieldGroup aria-label="Drawing tools" className="rb-ribbon-group">
         <ToolButton
           label="Add box"
           onPress={() =>
@@ -302,9 +302,9 @@ export function DrawingTools({
           }}
           testId={reportBuilderTestId("drawing-delete")}
         />
-      </fieldset>
+      </FieldGroup>
       {children}
-      <fieldset aria-label="Drawing layout" className="rb-ribbon-group">
+      <FieldGroup aria-label="Drawing layout" className="rb-ribbon-group">
         <ToolButton
           enabled={placed}
           label="Arrange automatically"
@@ -316,7 +316,7 @@ export function DrawingTools({
           onPress={onDone}
           testId={reportBuilderTestId("drawing-done")}
         />
-      </fieldset>
+      </FieldGroup>
     </>
   );
 }

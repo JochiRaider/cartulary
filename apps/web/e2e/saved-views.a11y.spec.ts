@@ -249,7 +249,7 @@ test("a11y.saved query controls and startup actions preserve keyboard state", as
   await homeButton.press("Enter");
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "shortcut-outcome")),
-  ).toHaveText("Home update confirmed.");
+  ).toHaveText("Home updated.");
   await openSavedViewActionMenu(page, timelineViewSchemaId);
   const defaultButton = page.getByTestId(
     savedViewSetDefaultButtonTestId(timelineViewSchemaId),
@@ -258,7 +258,7 @@ test("a11y.saved query controls and startup actions preserve keyboard state", as
   await defaultButton.press("Enter");
   await expect(
     page.getByTestId(workbookPreferenceTestId("default", "shortcut-outcome")),
-  ).toHaveText("Incident default update confirmed.");
+  ).toHaveText("Incident default updated.");
   await expect(
     page.getByTestId(workbookPreferenceTestId("default", "shortcut-outcome")),
   ).toBeVisible();
@@ -267,7 +267,7 @@ test("a11y.saved query controls and startup actions preserve keyboard state", as
   await expect(defaultButton).toHaveCount(0);
   await expect(
     page.getByTestId(workbookPreferenceTestId("default", "shortcut-outcome")),
-  ).toHaveText("Incident default update confirmed.");
+  ).toHaveText("Incident default updated.");
   await page.keyboard.press("Escape");
   await expect(
     page.getByTestId(savedViewActionMenuTriggerTestId(timelineViewSchemaId)),
@@ -634,7 +634,7 @@ test("a11y.preferences independent clear and recovery controls preserve keyboard
   await page.keyboard.press("Enter");
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "outcome")),
-  ).toHaveText("Home clear confirmed.");
+  ).toHaveText("Home cleared.");
   await expect(home).toBeFocused();
   await installOwnedRoute(
     page,

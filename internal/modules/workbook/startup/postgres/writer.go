@@ -10,33 +10,39 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/workbook/startup/bootstrapport"
 )
 
-// Writer implements Workbook's insert-only incident bootstrap capability.
+// Writer implements Workbook's insert-only preference bootstrap capability.
 type Writer struct{}
 
 func NewWriter() *Writer {
 	return &Writer{}
 }
 
-func (*Writer) InsertInitialTx(
+func (*Writer) InsertIncidentDefaultTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	input bootstrapport.InitialPreferenceInput,
+	input bootstrapport.IncidentDefaultInput,
 ) error {
-	q := sqlc.New(tx)
-	timestamp := pgTimestamptz(input.CommitTimestamp)
-	if err := q.InsertIncidentWorkbookPreferencesBootstrap(ctx, sqlc.InsertIncidentWorkbookPreferencesBootstrapParams{
+	if err := sqlc.New(tx).InsertIncidentWorkbookPreferencesBootstrap(ctx, sqlc.InsertIncidentWorkbookPreferencesBootstrapParams{
 		IncidentID:      pgUUID(input.IncidentID),
-		CreatedAt:       timestamp,
-		UpdatedByUserID: pgUUID(input.UserID),
+		CreatedAt:       pgTimestamptz(input.CommitTimestamp),
+		UpdatedByUserID: pgUUID(input.UpdatedByUserID),
 	}); err != nil {
 		return fmt.Errorf("insert initial incident workbook preferences: %w", err)
 	}
-	if err := q.InsertUserWorkbookPreferencesBootstrap(ctx, sqlc.InsertUserWorkbookPreferencesBootstrapParams{
+	return nil
+}
+
+func (*Writer) EnsureMemberTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	input bootstrapport.MemberInput,
+) error {
+	if err := sqlc.New(tx).EnsureUserWorkbookPreferences(ctx, sqlc.EnsureUserWorkbookPreferencesParams{
 		IncidentID: pgUUID(input.IncidentID),
 		UserID:     pgUUID(input.UserID),
-		CreatedAt:  timestamp,
+		CreatedAt:  pgTimestamptz(input.CommitTimestamp),
 	}); err != nil {
-		return fmt.Errorf("insert initial user workbook preferences: %w", err)
+		return fmt.Errorf("ensure member workbook preferences: %w", err)
 	}
 	return nil
 }

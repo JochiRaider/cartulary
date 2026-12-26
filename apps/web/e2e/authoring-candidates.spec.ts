@@ -422,7 +422,7 @@ test("Boolean support filters stage typed queries and retain selected identities
   await expect(candidates.getByRole("checkbox")).toHaveCount(100);
   const first = await chooseFirst(candidates, true);
   expect(ids).toContain(first);
-  await button(support, "Next candidates").click();
+  await button(support, "Next").click();
   await expect(candidates.getByRole("checkbox")).toHaveCount(5);
   const second = await chooseFirst(candidates, true);
   expect(ids).toContain(second);
@@ -662,7 +662,7 @@ test("Assessment Timeline support enum filtering preserves staged selection", as
   await expect(candidates.getByRole("checkbox")).toHaveCount(100);
   const first = await chooseFirst(candidates, true);
   expect(ids).toContain(first);
-  await button(support, "Next candidates").click();
+  await button(support, "Next").click();
   await expect(candidates.getByRole("checkbox")).toHaveCount(5);
   const second = await chooseFirst(candidates, true);
   expect(second).not.toBe(first);
@@ -956,17 +956,17 @@ test("Timeline retained Requester Party updates accepted presentation through re
   const refresh = button(picker, "Refresh candidates");
   await refresh.focus();
   await refresh.press("Enter");
-  await expect(refresh).toHaveAttribute("aria-busy", "false");
+  await expect(refresh).not.toHaveAttribute("aria-busy", "true");
   await expect(refresh).toBeFocused();
   await expect(remove).toHaveAccessibleName(
     `Remove selected Requester Party ${renamed}`,
   );
-  await button(picker, "Next candidates").click();
+  await button(picker, "Next").click();
   await expect(select.locator(`input[value="${id}"]`)).toHaveCount(0);
   await expect(remove).toHaveAccessibleName(
     `Remove selected Requester Party ${renamed}`,
   );
-  await button(picker, "Previous candidates").click();
+  await button(picker, "Previous").click();
   await expect(select.locator(`input[value="${id}"]`)).toBeChecked();
   await button(picker, "Apply references").click();
   await expect(retained.getByRole("list")).toContainText(renamed);
@@ -1013,7 +1013,7 @@ test("Authoring Party pages retain ordinary contextual and related Evidence sele
   await expect(select.getByRole("radio")).toHaveCount(100);
   const selected = await chooseFirst(select);
   expect(parties).toContain(selected);
-  await button(picker, "Next candidates").click();
+  await button(picker, "Next").click();
   await expect(picker.getByRole("alert")).toContainText(
     "accepted page remains available",
   );
@@ -1083,7 +1083,7 @@ test("Authoring Party pages retain ordinary contextual and related Evidence sele
   });
   await expect(records.getByRole("checkbox")).toHaveCount(100);
   await chooseFirst(records, true);
-  await button(references, "Next candidates").click();
+  await button(references, "Next").click();
   await expect(records.getByRole("checkbox")).toHaveCount(6);
   await chooseFirst(records, true);
   await expect(
@@ -1134,7 +1134,7 @@ test("Authoring Party pages retain ordinary contextual and related Evidence sele
   await expect(raw).toHaveValue(selected);
   await trigger.click();
   await expect(ordinaryCandidates.getByRole("radio")).toHaveCount(100);
-  await button(ordinary, "Next candidates").click();
+  await button(ordinary, "Next").click();
   await expect(ordinaryCandidates.getByRole("radio")).toHaveCount(6);
   await button(ordinary, "Apply references").click();
   await expect(raw).toHaveValue(selected);
@@ -1212,6 +1212,7 @@ test("Timeline contextual Party candidate reads keep keyboard focus through pend
     queued = { wait, requested, fail, release };
     return { entered, release };
   }
+  const pages = picker.getByRole("navigation", { name: "Candidate pages" });
   async function admit(name: string, fail = false) {
     const gate = hold(fail);
     const control = button(picker, name);
@@ -1244,15 +1245,13 @@ test("Timeline contextual Party candidate reads keep keyboard focus through pend
     await read.control.focus();
     await expect(read.control).toBeFocused();
     read.release();
-    await expect(
-      picker.getByRole("status").filter({ hasText: /Page|Loading candidates/ }),
-    ).toContainText("Page 1");
+    await expect(pages).toContainText("Page 1");
     await expect(read.control).toBeFocused();
-    await expect(read.control).toHaveAttribute("aria-busy", "false");
+    await expect(read.control).not.toHaveAttribute("aria-busy", "true");
   }
 
   const selected = await chooseFirst(candidates);
-  const next = await admit("Next candidates", true);
+  const next = await admit("Next", true);
   next.release();
   await expect(picker.getByRole("alert")).toContainText(
     "accepted page remains available",
@@ -1270,33 +1269,36 @@ test("Timeline contextual Party candidate reads keep keyboard focus through pend
   const successfulRetry = await admit("Retry candidates");
   successfulRetry.release();
   await expect(candidates.getByRole("radio")).toHaveCount(6);
-  await expect(successfulRetry.control).toBeFocused();
-  await expect(successfulRetry.control).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
-  await page.keyboard.press("Tab");
-  await expect(button(picker, "Apply references")).toBeFocused();
-  await expect(button(picker, "Retry candidates")).toBeDisabled();
-  await expect(button(picker, "Next candidates")).toBeDisabled();
+  // Retry leaves once its read succeeds, and the candidates take its focus.
+  await expect(successfulRetry.control).toHaveCount(0);
+  await expect(candidates.getByRole("radio").first()).toBeFocused();
+  await expect(pages).toContainText("Page 2");
+  // On the last page Next stays in place and unavailable.
+  await expect(button(picker, "Next")).toBeVisible();
+  await expect(button(picker, "Next")).toHaveAttribute("aria-disabled", "true");
+  await expect(button(picker, "Next")).not.toHaveAttribute("disabled");
   await expect(
     picker.getByRole("button", { name: /^Remove selected Requester Party / }),
   ).toHaveCount(1);
 
-  const previous = await admit("Previous candidates");
+  const previous = await admit("Previous");
   previous.release();
   await expect(candidates.getByRole("radio")).toHaveCount(100);
   await expect(previous.control).toBeFocused();
   await expect(previous.control).toHaveAttribute("aria-disabled", "true");
-  await page.keyboard.press("Tab");
-  await expect(previous.control).toBeDisabled();
+  await expect(previous.control).not.toHaveAttribute("disabled");
 
+  // The first page offers no First. Beyond it First stays through its read,
+  // then leaves with the page it left, and the candidates take its focus.
+  await expect(button(picker, "First candidates")).toHaveCount(0);
+  await button(picker, "Next").click();
+  await expect(candidates.getByRole("radio")).toHaveCount(6);
   const first = await admit("First candidates");
   first.release();
-  await expect(
-    picker.getByRole("status").filter({ hasText: /Page|Loading candidates/ }),
-  ).toContainText("Page 1");
-  await expect(first.control).toBeFocused();
+  await expect(candidates.getByRole("radio")).toHaveCount(100);
+  await expect(pages).toContainText("Page 1");
+  await expect(first.control).toHaveCount(0);
+  await expect(candidates.getByRole("radio").first()).toBeFocused();
   await expect(title).toHaveValue("Keyboard retained task draft");
   await button(picker, "Cancel references").click();
   await expect(title).toHaveValue("Keyboard retained task draft");
@@ -1366,7 +1368,7 @@ test("Timeline contextual reference removal keeps keyboard focus in the referenc
     name: /^Remove selected Linked Records /,
   });
   await expect(remove).toHaveCount(3);
-  await button(picker, "Next candidates").click();
+  await button(picker, "Next").click();
   await expect(select.getByRole("checkbox")).toHaveCount(6);
   await expect(remove).toHaveCount(3);
   const lastId = await select
@@ -1514,7 +1516,7 @@ test("Note source browsing preserves reviewed identity and text across delayed r
     exact: true,
   });
   await expect(select.getByRole("radio")).toHaveCount(100);
-  const heldNext = button(picker, "Next candidates");
+  const heldNext = button(picker, "Next");
   await heldNext.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => pending).toBe(true);
@@ -1640,7 +1642,7 @@ test("Assessment subjects and Timeline support retain deliberate identities thro
     assessmentCreateControlTestId("rationale"),
   );
   await rationale.fill("Retained assessment rationale");
-  await button(page, "Next candidates").click();
+  await button(page, "Next").click();
   await expect(subject.getByRole("radio")).toHaveCount(5);
   await expect(selectedHost(subjectId)).toBeVisible();
   await expect(removeSubject).toHaveCount(1);
@@ -1727,13 +1729,13 @@ test("Assessment subjects and Timeline support retain deliberate identities thro
   await expect(supportRefresh).toHaveAttribute("aria-disabled", "true");
   releaseSupport();
   await expect(supportRefresh).toBeFocused();
-  await expect(supportRefresh).toHaveAttribute("aria-busy", "false");
+  await expect(supportRefresh).not.toHaveAttribute("aria-busy", "true");
   await removeOwnedRoute(
     page,
     `**/incidents/${incident}/views/${timelineViewSchemaId}/query`,
   );
   const first = await chooseFirst(candidates, true);
-  await button(support, "Next candidates").click();
+  await button(support, "Next").click();
   await expect(candidates.getByRole("checkbox")).toHaveCount(5);
   const second = await chooseFirst(candidates, true);
   expect(second).not.toBe(first);

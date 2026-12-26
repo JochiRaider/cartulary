@@ -9,6 +9,7 @@ import {
   reportBuilderRecordTestId,
   reportBuilderSlideTestId,
   reportBuilderTestId,
+  saveStateTestId,
   workbookShellReadyTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -86,6 +87,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { expectConsoleErrors } from "./support/runtime/runtimeErrors";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
@@ -93,6 +95,8 @@ import {
   installOwnedRoute,
 } from "./support/transport/requestInterception";
 import { createViewRow, patchRecord } from "./support/workbook/query";
+
+test.use({ runtimeErrors: "reject" });
 
 // An export is a Job the installed renderer runs; it outlives the default
 // settlement window.
@@ -352,6 +356,14 @@ test("an edit made while the connection is down shows Syncing, survives a reload
   await expectSaveState(page, "syncing");
   await expect.poll(() => refusedSaves, { timeout: 15_000 }).toBeGreaterThan(0);
   await expect(saveState(page)).toHaveText("Syncing");
+  // The header names its label as the deck's. The status strip speaks for the
+  // workbook, which has nothing unsaved.
+  await expect(
+    page
+      .getByTestId(reportBuilderTestId("header"))
+      .getByText("Deck Syncing", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
   expect(
     blockText(await readDeck(page, incidentId, deckId), "summary_text"),
   ).toBe("Initial summary");
@@ -733,6 +745,30 @@ test("an analyst draws a flowchart without typing Mermaid: renames boxes in plac
     { record_id: event.record_id, target: "e3" },
   ]);
 
+  // The ribbon's Label command opens the selected box's words, as Enter does.
+  await box("B").click();
+  await byBuilderId("drawing-label").click();
+  await expect(label).toBeFocused();
+  await expect(label).toHaveValue("Workstation");
+  await label.press("Enter");
+  // Add group puts the selected box in a new group and opens its name.
+  await box("B").focus();
+  await byBuilderId("drawing-add-group").click();
+  await expect(byBuilderId("live-region")).toHaveText("Group added");
+  await expect(label).toBeFocused();
+  await label.fill("Staging");
+  await label.press("Enter");
+  await expectSaveState(page, "saved", 30_000);
+  const grouped = (await diagramOf()).diagram.mermaid;
+  expect(grouped).toMatch(/subgraph \S+\["Staging"\]\n\s+B\n\s+end/);
+  // The new group is a part of the overlay, chosen like a box.
+  const groupId = /subgraph (\S+)\["Staging"\]/.exec(grouped)?.[1] ?? "";
+  const group = page.getByTestId(
+    reportBuilderDrawingPartTestId(blockId, "group", groupId),
+  );
+  await group.click();
+  await expect(group).toHaveAttribute("aria-pressed", "true");
+
   await byBuilderId("drawing-done").click();
   await expect(byBuilderId("drawing")).toHaveCount(0);
 });
@@ -822,7 +858,9 @@ test("the diagram frame makes no network request, and a frame that reloads is di
   const frame = await theDiagramFrame(page);
 
   // An image and a fetch from inside the frame reach no network. A route on
-  // the probe host would answer either, with CORS, if one got that far.
+  // the probe host would answer either, with CORS, if one got that far. The
+  // frame's policy refuses each, and the browser must say so.
+  expectConsoleErrors(page, "content_policy_refusal");
   const probeHost = "report-builder-probe.invalid";
   let probeRequestsRouted = 0;
   const probeRoute = await installOwnedRoute(

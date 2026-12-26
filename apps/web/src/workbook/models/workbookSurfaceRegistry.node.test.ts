@@ -1,4 +1,8 @@
-import { requireViewContract } from "@cartulary/view-contracts";
+import {
+  optionalStandardizedWorkbookSurfaceIds,
+  requiredSystemWorkbookSurfaceIds,
+  requireViewContract,
+} from "@cartulary/view-contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,21 +15,19 @@ import {
   indicatorsViewSchemaId,
   investigativeQueriesViewSchemaId,
   lessonViewSchemaId,
-  listBuiltInWorkbookSurfaceRegistryEntries,
   listSystemWorkbookSurfaceGroups,
-  listSystemWorkbookSurfaceRegistryEntries,
   listWorkbookSurfaceRegistryEntries,
-  optionalStandardizedWorkbookSurfaceIds,
   partiesViewSchemaId,
   requiredBuiltInWorkbookSurfaceIds,
-  requiredSystemWorkbookSurfaceIds,
   statusReviewViewSchemaId,
   taskRequestsViewSchemaId,
 } from "./workbookSurfaceRegistry";
 
 describe("workbook surface registry", () => {
   it("registers built-in and system workbook surfaces by stable IDs", () => {
-    const builtIns = listBuiltInWorkbookSurfaceRegistryEntries();
+    const builtIns = listWorkbookSurfaceRegistryEntries().filter(
+      (entry) => entry.surfaceStatus === "required_built_in_sheet",
+    );
     expect(builtIns.map((entry) => entry.viewSchemaId)).toEqual([
       ...requiredBuiltInWorkbookSurfaceIds,
     ]);
@@ -33,7 +35,7 @@ describe("workbook surface registry", () => {
       requiredBuiltInWorkbookSurfaceIds.map(() => "built_in_sheet"),
     );
 
-    const systemEntries = listSystemWorkbookSurfaceRegistryEntries().filter(
+    const systemEntries = listWorkbookSurfaceRegistryEntries().filter(
       (entry) => entry.surfaceStatus === "required_system_view",
     );
     expect(systemEntries.map((entry) => entry.viewSchemaId)).toEqual([
@@ -396,7 +398,7 @@ describe("workbook surface registry", () => {
     ] as const;
 
     const entriesById = new Map(
-      listSystemWorkbookSurfaceRegistryEntries().map((entry) => [
+      listWorkbookSurfaceRegistryEntries().map((entry) => [
         entry.viewSchemaId,
         entry,
       ]),

@@ -199,3 +199,81 @@ export async function expectStatusStripIntact(page: Page) {
     strip.getByTestId(systemViewSwitcherTriggerTestId()),
   ).toBeVisible();
 }
+
+/**
+ * An open menu takes the room there is. It lies inside its room, the block
+ * span of the viewport that the caller gives in CSS pixels. It is as tall as
+ * its content when the content fits the room, and otherwise as tall as the
+ * room. A menu that scrolls marks each edge where content is cut, and End
+ * brings the entry it goes to into view without the menu moving. That entry
+ * ends the menu unless the caller says content follows it.
+ */
+export async function expectMenuTakesItsRoom(
+  page: Page,
+  menu: Locator,
+  room: { readonly top: number; readonly bottom: number },
+  { contentAfterLastEntry = false } = {},
+) {
+  const measure = () =>
+    menu.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const active = document.activeElement;
+      const focus =
+        active instanceof HTMLElement && element.contains(active)
+          ? active.getBoundingClientRect()
+          : null;
+      return {
+        top: Math.round(box.top),
+        bottom: Math.round(box.bottom),
+        content: element.scrollHeight,
+        shown: element.clientHeight,
+        cutStart: element.hasAttribute("data-cut-start"),
+        cutEnd: element.hasAttribute("data-cut-end"),
+        focusInside:
+          focus !== null &&
+          focus.top >= box.top - 1 &&
+          focus.bottom <= box.bottom + 1,
+      };
+    });
+  // The gap a menu keeps from each edge of its room, at most.
+  const gap = 16;
+  const first = await measure();
+  const scrolls = first.content > first.shown + 1;
+  const roomFor = room.bottom - room.top;
+  expect(
+    {
+      aboveRoom: Math.max(0, Math.round(room.top) - first.top),
+      belowRoom: Math.max(0, first.bottom - Math.round(room.bottom)),
+      roomLeftWhileScrolling: scrolls
+        ? Math.max(0, roomFor - (first.bottom - first.top) - 2 * gap)
+        : 0,
+      cutStart: first.cutStart,
+      cutEnd: first.cutEnd,
+    },
+    `menu ${JSON.stringify(first)} in room ${JSON.stringify(room)}`,
+  ).toEqual({
+    aboveRoom: 0,
+    belowRoom: 0,
+    roomLeftWhileScrolling: 0,
+    cutStart: false,
+    cutEnd: scrolls,
+  });
+  if (!scrolls) return;
+  await page.keyboard.press("End");
+  await expect
+    .poll(async () => {
+      const last = await measure();
+      return {
+        moved: last.top !== first.top || last.bottom !== first.bottom,
+        focusInside: last.focusInside,
+        cutStart: last.cutStart,
+        cutEnd: last.cutEnd,
+      };
+    }, "the menu after End")
+    .toEqual({
+      moved: false,
+      focusInside: true,
+      cutStart: true,
+      cutEnd: contentAfterLastEntry,
+    });
+}

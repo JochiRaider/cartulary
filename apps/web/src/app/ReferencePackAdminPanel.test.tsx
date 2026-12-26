@@ -7,6 +7,7 @@ import {
   referencePackJobStatusTestId,
   referencePackListStatusTestId,
   referencePackRefreshAllButtonTestId,
+  referencePackReloadButtonTestId,
   referencePackRowTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -155,7 +156,7 @@ describe("ReferencePackAdminPanel", () => {
     expect(screen.getByText("Health: Failed")).toBeTruthy();
     expect(
       screen.getByText(
-        "Retained by a snapshot, report, or imported incident. Removal is unavailable.",
+        "In use by a snapshot, report or imported incident. Removal is unavailable.",
       ),
     ).toBeTruthy();
     for (const label of ["Activate", "Disable", "Reverify"]) {
@@ -165,7 +166,9 @@ describe("ReferencePackAdminPanel", () => {
       ).toBe(true);
     }
     expect(
-      screen.getByText(/Snapshots and reports retain the provenance captured/),
+      screen.getByText(
+        /A snapshot or report keeps the details of the pack set/,
+      ),
     ).toBeTruthy();
     expect(screen.queryByText("Remove version")).toBeNull();
   });
@@ -268,16 +271,37 @@ describe("ReferencePackAdminPanel", () => {
         ),
       ).toBe(true),
     );
+
+    // Reload catalog reads the list again.
+    const reads = fetchMock.mock.calls.length;
+    fireEvent.click(screen.getByTestId(referencePackReloadButtonTestId()));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(reads),
+    );
   });
 
   it("retains a selected upload across panel remount without native validation blocking import", async () => {
     fetchMock.mockResolvedValue(jsonResponse(packListEnvelope([])));
     const currentSession = session(true);
     const view = render(<ReferencePackAdminPanel session={currentSession} />);
+    // With no file the command is available: pressing it sends nothing and
+    // answers at the chooser.
+    const chooser = screen.getByLabelText("Reference pack bundle");
+    await waitFor(() =>
+      expect((chooser as HTMLInputElement).disabled).toBe(false),
+    );
+    const requests = fetchMock.mock.calls.length;
+    const start = screen.getByTestId(referencePackImportButtonTestId());
+    expect(start.getAttribute("aria-disabled")).toBe("false");
+    fireEvent.click(start);
+    expect(document.activeElement).toBe(chooser);
+    expect(chooser.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Select a reference pack bundle.")).toBeTruthy();
+    expect(fetchMock.mock.calls.length).toBe(requests);
     const file = new File(["retained bytes"], "Retained.tar");
-    fireEvent.change(screen.getByLabelText("Reference pack bundle"), {
-      target: { files: [file] },
-    });
+    fireEvent.change(chooser, { target: { files: [file] } });
+    expect(chooser.hasAttribute("aria-invalid")).toBe(false);
+    expect(screen.queryByText("Select a reference pack bundle.")).toBeNull();
     view.rerender(
       <ReferencePackAdminPanel
         session={currentSession}
@@ -291,7 +315,7 @@ describe("ReferencePackAdminPanel", () => {
     ) as HTMLInputElement;
     await waitFor(() => expect(input.disabled).toBe(false));
     expect(input.files?.length).toBe(0);
-    expect(screen.getByText("Selected file: Retained.tar")).toBeTruthy();
+    expect(screen.getByText("Retained.tar")).toBeTruthy();
     expect(input.checkValidity()).toBe(true);
     // The server validates the bundle. A refused import shows the issues its
     // response carries, with no diagnostic read.
@@ -388,7 +412,7 @@ describe("ReferencePackAdminPanel", () => {
     );
     fireEvent.click(screen.getByTestId(referencePackRefreshAllButtonTestId()));
     expect(
-      await screen.findByRole("button", { name: "Retry observation" }),
+      await screen.findByRole("button", { name: "Check status" }),
     ).toBeTruthy();
   });
 
@@ -456,7 +480,7 @@ describe("ReferencePackAdminPanel", () => {
     );
     fireEvent.click(screen.getByTestId(referencePackRefreshAllButtonTestId()));
     const retry = await screen.findByRole("button", {
-      name: "Retry exact request",
+      name: "Send again",
     });
     fireEvent.click(retry);
     await waitFor(() =>

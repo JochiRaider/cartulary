@@ -1,6 +1,5 @@
 import {
   incidentAdministrationTestId,
-  incidentControlsStatusTestId,
   incidentControlsSurfaceTestId,
 } from "@cartulary/ui-contracts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -8,6 +7,7 @@ import {
   type IncidentResource,
   validIncidentResource,
 } from "../shared/incidentResource";
+import { ListTimestamp } from "../shared/listTimestamp";
 import { observeAccountOperation } from "./accountOperation";
 import { readIncidentSummary } from "./api/incidentResourceClient";
 import type {
@@ -87,7 +87,7 @@ export function IncidentAdminPanel({
       observedRef.current?.(result.resource);
       setObservedIncident(result.resource);
       setSurfaceLoadState("synced");
-      setSurfaceStatusText("Incident controls synced.");
+      setSurfaceStatusText("");
     });
     void observation.result.then((outcome) => {
       if (!current() || outcome.kind === "completed") return;
@@ -114,17 +114,12 @@ export function IncidentAdminPanel({
     >
       <div style={headerStyle}>
         <div>
-          <p style={eyebrowStyle}>Incident shell</p>
           <h2 style={titleStyle}>{activeSectionMeta.title}</h2>
           <p style={bodyStyle}>{activeSectionMeta.description}</p>
         </div>
-        <div style={statusCardStyle}>
-          <span style={labelStyle}>Status</span>
-          <strong
-            aria-live="polite"
-            data-testid={incidentControlsStatusTestId()}
-            role="status"
-          >
+        <div style={surfaceStatusText ? statusCardStyle : undefined}>
+          {surfaceStatusText ? <span style={labelStyle}>Status</span> : null}
+          <strong aria-live="polite" role="status">
             {surfaceStatusText}
           </strong>
         </div>
@@ -169,7 +164,8 @@ const incidentControlsSectionMeta = {
   },
   "committed-sources": {
     title: "Original import sources",
-    description: "Inspect retained source files and original mappings.",
+    description:
+      "Inspect the source files kept from imports and their original mappings.",
   },
   "import-assistant": {
     title: "Import workbook",
@@ -212,19 +208,12 @@ function renderIncidentSummary({
 }) {
   return (
     <>
-      <section style={cardStyle}>
-        <div style={cardHeaderStyle}>
-          <div>
-            <p style={cardEyebrowStyle}>Direct retrieval</p>
-            <h3 style={cardTitleStyle}>Incident summary</h3>
-          </div>
-          <span
-            data-testid={incidentAdministrationTestId("summary-version")}
-            style={versionBadgeStyle}
-          >
-            Version {incident?.incident_version ?? "?"}
-          </span>
-        </div>
+      <section
+        data-incident-version={incident?.incident_version}
+        data-testid={incidentAdministrationTestId("summary-card")}
+        style={cardStyle}
+      >
+        <h3 style={cardTitleStyle}>Incident summary</h3>
 
         <dl style={definitionGridStyle}>
           <div>
@@ -252,39 +241,32 @@ function renderIncidentSummary({
               data-testid={incidentAdministrationTestId("summary-status")}
               style={valueStyle}
             >
-              {incident?.status === "closed"
-                ? "Closed, read-only"
-                : (incident?.status ?? "Loading…")}
+              {incident
+                ? incident.status === "closed"
+                  ? "Closed, read-only"
+                  : "Active"
+                : "Loading…"}
             </dd>
           </div>
           <div>
             <dt style={labelStyle}>Description</dt>
-            <dd
-              data-testid={incidentAdministrationTestId("summary-description")}
-              style={valueStyle}
-            >
-              {displayValue(incident?.description)}
-            </dd>
+            <dd style={valueStyle}>{displayValue(incident?.description)}</dd>
           </div>
           <div>
             <dt style={labelStyle}>Severity</dt>
-            <dd
-              data-testid={incidentAdministrationTestId("summary-severity")}
-              style={valueStyle}
-            >
-              {displayValue(incident?.severity)}
-            </dd>
+            <dd style={valueStyle}>{displayValue(incident?.severity)}</dd>
           </div>
           <div>
             <dt style={labelStyle}>Closed at</dt>
-            <dd
-              data-generated-metadata={
-                incident?.closed_at ? "incident-closed-at" : undefined
-              }
-              data-testid={incidentAdministrationTestId("summary-closed-at")}
-              style={valueStyle}
-            >
-              {incident?.closed_at ?? "Unset"}
+            <dd style={valueStyle}>
+              {incident?.closed_at ? (
+                <ListTimestamp
+                  data-generated-metadata="incident-closed-at"
+                  value={incident.closed_at}
+                />
+              ) : (
+                "Unset"
+              )}
             </dd>
           </div>
           <div>
@@ -351,16 +333,8 @@ const headerStyle = {
   flexWrap: "wrap" as const,
 };
 
-const eyebrowStyle = {
-  margin: 0,
-  fontSize: "0.76rem",
-  letterSpacing: "0.18em",
-  textTransform: "uppercase" as const,
-  color: "var(--ct-colors-accent)",
-};
-
 const titleStyle = {
-  margin: "0.35rem 0 0.4rem",
+  margin: "0 0 0.4rem",
   fontSize: "1.5rem",
   lineHeight: 1.15,
 };
@@ -409,33 +383,9 @@ const cardStyle = {
   gap: "0.85rem",
 };
 
-const cardHeaderStyle = {
-  display: "flex",
-  justifyContent: "space-between",
-  gap: "0.75rem",
-  alignItems: "start",
-};
-
-const cardEyebrowStyle = {
-  margin: 0,
-  fontSize: "0.74rem",
-  letterSpacing: "0.16em",
-  textTransform: "uppercase" as const,
-  color: "var(--ct-colors-ink-subtle)",
-};
-
 const cardTitleStyle = {
-  margin: "0.3rem 0 0",
+  margin: 0,
   fontSize: "1.05rem",
-};
-
-const versionBadgeStyle = {
-  alignSelf: "start",
-  borderRadius: "var(--ct-rounded-pill)",
-  padding: "0.35rem 0.7rem",
-  background: "var(--ct-colors-surface-3)",
-  color: "var(--ct-colors-ink-muted)",
-  fontWeight: 600,
 };
 
 const definitionGridStyle = {

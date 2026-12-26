@@ -140,7 +140,7 @@ export class IncidentLifecycleController {
         notice:
           authority.role === "admin"
             ? "Administrator access changed. Refresh and review before acting."
-            : "Only current incident admins can close, reopen or replay. Your local reason and recovery are retained.",
+            : "Only current incident admins can close, reopen or send an action again. Your reason and the recovery record are kept.",
       });
       if (!observed && this.state.active && !this.write) this.refresh();
     }
@@ -337,7 +337,7 @@ export class IncidentLifecycleController {
     this.publish({
       review: null,
       draft: { ...this.state.draft, action: null },
-      notice: "Review cancelled. Your reason is retained.",
+      notice: "Review cancelled. Your reason is kept.",
     });
   };
   canConfirm = () => {
@@ -471,7 +471,7 @@ export class IncidentLifecycleController {
         this.publish({
           operation: { kind: "idle" },
           notice:
-            "The action was not sent. Refresh and review your retained reason before acting.",
+            "The action was not sent. Refresh, and review your reason before acting.",
         });
       if (!sent && outcome.kind !== "completed")
         this.publish({ access: "unavailable", read: "failed" });
@@ -551,7 +551,7 @@ export class IncidentLifecycleController {
       review: null,
       fieldError: null,
       notice: this.unresolved()
-        ? "Local reason discarded. The captured server action and its recovery remain unresolved."
+        ? "Reason discarded. The action already sent, and its recovery record, are still unresolved."
         : "Local reason discarded.",
     });
   };

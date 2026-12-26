@@ -9,7 +9,7 @@ import {
   type NetworkFlowRow,
 } from "../services/networkFlowContractAdapter";
 import { readyExtensionAvailability } from "../testing/extensionAvailabilityTestSupport";
-import { explorationFixture } from "./explorationTestFixtures";
+import { explorationFixture } from "./explorationTestSupport";
 import { NetworkFlowTableController } from "./NetworkFlowTableController";
 import * as client from "./networkFlowClient";
 import { NetworkFlowRequestError } from "./networkFlowErrors";
@@ -22,12 +22,12 @@ import {
   deferredSavedGraph,
   savedGraphResultFixture,
   savedGraphSelectorFixture,
-} from "./savedGraphTestFixtures";
+} from "./savedGraphTestSupport";
 import {
   tableAuthority,
   tableFixture,
   tableIncidentId,
-} from "./tableLifecycleTestFixtures";
+} from "./tableLifecycleTestSupport";
 import { useNetworkFlowGraphController } from "./useNetworkFlowGraphController";
 import { useNetworkFlowRejectedRowsController } from "./useNetworkFlowRejectedRowsController";
 import { useNetworkFlowRowsController } from "./useNetworkFlowRowsController";

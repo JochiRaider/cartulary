@@ -14,6 +14,7 @@ import type {
   ReferencePackValidationSummary,
   ReferencePackVersion,
 } from "../services/referencePacks";
+import { countNoun } from "../shared/countNoun";
 import {
   isTemporaryUnavailability,
   temporaryUnavailabilityText,
@@ -206,7 +207,7 @@ export function referencePackListStatus(state: ReferencePackAdminState) {
   if (catalog.problem)
     return catalog.acceptedQuery === null
       ? "Reference packs unavailable"
-      : "Previously loaded reference packs may be stale";
+      : "The reference packs shown may be out of date";
   if (catalog.acceptedQuery === null) return "Reference packs not loaded";
   if (!catalog.rows.length)
     return sameReferencePackQuery(
@@ -215,9 +216,15 @@ export function referencePackListStatus(state: ReferencePackAdminState) {
     )
       ? "No reference packs imported"
       : "No reference packs match these filters";
-  return catalog.dirty
-    ? "Reference pack catalog needs reloading"
-    : "Reference packs loaded";
+  return catalog.dirty ? "Reference pack catalog needs reloading" : "";
+}
+/** The catalog read's state, for the list's status element. */
+export function referencePackCatalogState(state: ReferencePackAdminState) {
+  const catalog = state.catalog;
+  if (catalog.pending) return "loading";
+  if (catalog.problem) return "unavailable";
+  if (catalog.acceptedQuery === null) return "unloaded";
+  return catalog.dirty ? "stale" : "ready";
 }
 export function referencePackCommandLabel(command: ReferencePackCommand) {
   switch (command.kind) {
@@ -226,7 +233,7 @@ export function referencePackCommandLabel(command: ReferencePackCommand) {
     case "refresh_all":
       return "Refresh all reference packs";
     case "refresh_selected":
-      return `Refresh ${command.packKeys.length} selected pack ${command.packKeys.length === 1 ? "key" : "keys"}`;
+      return `Refresh ${countNoun(command.packKeys.length, "selected pack key", "selected pack keys")}`;
     default:
       return `${{ activate: "Activate", disable: "Disable", reverify: "Reverify", remove: "Remove" }[command.kind]} ${command.target.pack_key}@${command.target.pack_version}`;
   }
@@ -246,7 +253,7 @@ const dependencyCycle =
 const packConflict =
   "This version conflicts with another pack in the resulting pack set. Disable the conflicting pack or choose another version.";
 const typeRegistryIncompatible =
-  "The replacement registry is incompatible with retained records or required Base entries.";
+  "The replacement registry is incompatible with kept records or required Base entries.";
 
 /**
  * One text for every reason the error registry declares for an operation
@@ -265,7 +272,7 @@ const operationRejectedText: Readonly<
   clock_untrusted:
     "The deployment has not asserted a trusted clock. Ask the deployment operator to configure it before verification or activation.",
   pinned:
-    "Historical artifacts retain this version. It cannot be removed while those references exist.",
+    "A snapshot, report or imported incident still uses this version. It cannot be removed while one does.",
   active:
     "This version is active. Disable it or activate a replacement before removal.",
   packaged_builtin:
@@ -368,13 +375,13 @@ export function referencePackProblemText(problem: ReferencePackProblem) {
         ? verificationFailedText[problem.reason]
         : verificationFailed;
     case "transaction_conflict":
-      return "The transaction identifier conflicts with an existing request. Review current state; this request cannot be replayed with different content.";
+      return "This request conflicts with an earlier one. Review the current state; a request cannot be sent again with different content.";
     case "contract":
       return "The server response could not be validated.";
     case "transport":
       return "The server response was not received.";
     case "unavailable":
-      return "The operation is currently unavailable. Its last observed state does not establish its current outcome.";
+      return "This operation's status is unavailable. Its last known state may not be its current one.";
     default:
       return problem.code === "invalid_list_query"
         ? "The search or filters were rejected. Update the query and try again."

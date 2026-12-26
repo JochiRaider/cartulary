@@ -203,37 +203,6 @@ WHERE m.incident_id = sqlc.arg(incident_id)
 ORDER BY m.joined_at ASC, m.user_id ASC
 LIMIT sqlc.arg(page_limit);
 
--- name: CreateBootstrapIncidentMembership :one
-WITH issued AS (
-    INSERT INTO incident_membership_versions (incident_id, user_id, last_version)
-    VALUES ($1, $2, 1)
-    ON CONFLICT (incident_id, user_id) DO UPDATE
-    SET last_version = incident_membership_versions.last_version + 1
-    WHERE incident_membership_versions.last_version < 9007199254740991
-    RETURNING last_version
-)
-INSERT INTO incident_memberships (
-    incident_id,
-    user_id,
-    role,
-    joined_at,
-    added_by_user_id,
-    updated_at,
-    updated_by_user_id,
-    membership_version
-)
-SELECT $1, $2, $4, $3, $2, $3, $2, last_version FROM issued
-RETURNING
-    incident_id,
-    user_id,
-    $5::text AS display_name,
-    role,
-    joined_at,
-    added_by_user_id,
-    updated_at,
-    updated_by_user_id,
-    membership_version;
-
 -- name: CreateIncidentMembership :one
 WITH issued AS (
     INSERT INTO incident_membership_versions (incident_id, user_id, last_version)

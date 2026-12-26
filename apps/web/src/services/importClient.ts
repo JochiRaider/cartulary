@@ -13,7 +13,7 @@ import {
   isTemporaryUnavailability,
   isUnappliedRefusal,
   notAppliedText,
-  stillUnconfirmedText,
+  stillUnknownText,
   temporaryUnavailabilityText,
 } from "../shared/publicError";
 import {
@@ -132,7 +132,7 @@ export function importFailureMessage(
     return outcome === "rejected"
       ? notAppliedText()
       : outcome === "uncertain"
-        ? stillUnconfirmedText()
+        ? stillUnknownText()
         : temporaryUnavailabilityText();
   if (failure.status === 401)
     return "Your session needs to be confirmed. Sign in again if requested.";

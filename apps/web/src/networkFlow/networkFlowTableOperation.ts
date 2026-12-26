@@ -143,7 +143,7 @@ export function tableWriteFailure(error: unknown): TableWriteError {
   if (error instanceof TableWriteError) return error;
   return new TableWriteError(
     "uncertain",
-    "The acknowledgement was not received. The request may have committed. Replay the exact request to recover its receipt.",
+    "No answer came back. The change may have been saved. Choose Send again to get its result.",
   );
 }
 export function validateTableReceipt(
@@ -187,7 +187,7 @@ export function validateTableReceipt(
   )
     throw new TableWriteError(
       "uncertain",
-      "The acknowledgement does not match this request. Replay the exact request to recover its receipt.",
+      "The server's answer does not match this request. Choose Send again to get its result.",
     );
   return Object.freeze({ ...table });
 }

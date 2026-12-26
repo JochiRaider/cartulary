@@ -16,6 +16,7 @@ import {
 } from "react";
 import { Button, MenuItem, Tab } from "../../shared/controls/controls";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
+import { workbookFocusLandmarkId } from "../../shared/workbookFocusLandmarks";
 import type { WorkbookCollaborationSnapshot } from "../collaboration/WorkbookCollaborationCoordinator";
 import type { WorkbookLayoutSnapshot } from "../layout/useWorkbookLayoutFacade";
 import { WorkbookFooterNavigation } from "../layout/WorkbookAuxiliaryDock";
@@ -186,6 +187,7 @@ export function WorkbookShellTopBar({
         }
       >
         <div
+          id={workbookFocusLandmarkId("incidentIdentity")}
           data-testid={workbookIncidentIdentityTestId()}
           style={
             layout.chromeMode === "below_supported_minimum"
@@ -364,6 +366,7 @@ export function WorkbookShellTopBar({
                     : "Incident access is being checked."
                 }
                 aria-haspopup="menu"
+                id={workbookFocusLandmarkId("surfacesMenu")}
                 data-testid={workbookSurfacesMenuTriggerTestId()}
                 ref={surfacesMenuTriggerRef}
                 style={surfaceMenuTriggerLayoutStyle}

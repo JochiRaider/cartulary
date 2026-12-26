@@ -27,6 +27,8 @@ import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 
+test.use({ runtimeErrors: "reject" });
+
 test("a11y.membership-audit exact filters inspection paging recovery and drawer focus remain reachable", async ({
   testActorPage: page,
 }, testInfo) => {
@@ -34,7 +36,7 @@ test("a11y.membership-audit exact filters inspection paging recovery and drawer 
   const fixture = await installMembershipAuditPresentation(page);
   fixture.setPage([membershipBrowserEvent(fixture.incidentId)], "next-page");
   const panel = await openMembershipAudit(page);
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   const readsBeforeTarget = fixture.requests.length;
   await panel.getByLabel("Target ID", { exact: true }).fill("exact-target");
   await panel.getByLabel("Target ID", { exact: true }).press("Enter");
@@ -80,7 +82,7 @@ test("a11y.membership-audit exact filters inspection paging recovery and drawer 
     await page.setViewportSize(viewport);
     for (const control of [
       hide,
-      panel.getByRole("button", { name: "Next page", exact: true }),
+      panel.getByRole("button", { name: "Next", exact: true }),
       panel.getByRole("button", { name: "Apply filters", exact: true }),
       panel.getByRole("button", { name: "Refresh", exact: true }),
       page.getByRole("button", {
@@ -405,7 +407,9 @@ test("a11y.lifecycle multiline reason inline review exact recovery and departure
   );
   await confirm.focus();
   await page.keyboard.press("Enter");
-  await expect(panel.getByText(/Close result is uncertain/u)).toBeVisible();
+  await expect(
+    panel.getByText(/Close incident: outcome unknown/u),
+  ).toBeVisible();
   const refresh = panel.getByRole("button", {
     name: "Refresh current incident",
     exact: true,
@@ -413,14 +417,14 @@ test("a11y.lifecycle multiline reason inline review exact recovery and departure
   await expect(refresh).toBeFocused();
   await expectVisibleFocus(refresh);
   const replay = panel.getByRole("button", {
-    name: "Replay original action",
+    name: "Send again",
     exact: true,
   });
   await expectLifecycleControlReachable(page, replay);
   await expectVisibleFocus(replay);
   await page.keyboard.press("Enter");
   await expect(
-    panel.getByText("Close confirmed.", { exact: true }),
+    panel.getByText("Close incident: done.", { exact: true }),
   ).toBeVisible();
   await expect(refresh).toBeFocused();
   expect(requests).toBe(2);
@@ -436,6 +440,6 @@ test("a11y.lifecycle multiline reason inline review exact recovery and departure
   ).toBeFocused();
   await openLifecycle(page);
   await expect(
-    panel.getByText("Close confirmed.", { exact: true }),
+    panel.getByText("Close incident: done.", { exact: true }),
   ).toBeVisible();
 });

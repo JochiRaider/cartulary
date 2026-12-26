@@ -1,4 +1,7 @@
-import { incidentAdministrationTestId } from "@cartulary/ui-contracts";
+import {
+  incidentAdministrationTestId,
+  incidentControlsSurfaceTestId,
+} from "@cartulary/ui-contracts";
 import {
   cleanup,
   fireEvent,
@@ -78,7 +81,13 @@ describe("IncidentAdminPanel", () => {
       />,
     );
 
-    await screen.findByText("Incident controls synced.");
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId(incidentControlsSurfaceTestId())
+          .getAttribute("data-incident-controls-load-state"),
+      ).toBe("synced"),
+    );
     expect(
       screen.getByTestId(incidentAdministrationTestId("pref-default-sheet-ref"))
         .textContent,
@@ -86,7 +95,7 @@ describe("IncidentAdminPanel", () => {
     expect(
       screen.getByTestId(incidentAdministrationTestId("pref-home-sheet-ref"))
         .textContent,
-    ).toBe("View schema: Timeline (cartulary.view.timeline.v2)");
+    ).toBe("View: Timeline");
   });
 
   it("renders saved-view workbook preference sheet refs and marks malformed refs unavailable", async () => {
@@ -144,7 +153,13 @@ describe("IncidentAdminPanel", () => {
       />,
     );
 
-    await screen.findByText("Incident controls synced.");
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId(incidentControlsSurfaceTestId())
+          .getAttribute("data-incident-controls-load-state"),
+      ).toBe("synced"),
+    );
     expect(
       screen.getByTestId(incidentAdministrationTestId("summary-key"))
         .textContent,
@@ -249,7 +264,13 @@ describe("IncidentAdminPanel", () => {
       />,
     );
 
-    await screen.findByText("Incident controls synced.");
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId(incidentControlsSurfaceTestId())
+          .getAttribute("data-incident-controls-load-state"),
+      ).toBe("synced"),
+    );
     fireEvent.change(
       screen.getByTestId(incidentAdministrationTestId("lifecycle-reason")),
       {
@@ -270,7 +291,7 @@ describe("IncidentAdminPanel", () => {
     fireEvent.click(
       screen.getByTestId(incidentAdministrationTestId("lifecycle-confirm")),
     );
-    await screen.findByText("Close confirmed.");
+    await screen.findByText("Close incident: done.");
     expect(
       screen.getByTestId(incidentAdministrationTestId("summary-status"))
         .textContent,
@@ -300,7 +321,7 @@ describe("IncidentAdminPanel", () => {
     fireEvent.click(
       screen.getByTestId(incidentAdministrationTestId("lifecycle-confirm")),
     );
-    await screen.findByText(/incident version changed.*review/i);
+    await screen.findByText(/incident changed since you reviewed it/i);
     expect(lifecycleRequests[1]).toMatchObject({
       base_incident_version: 2,
       reason: "new evidence",
@@ -312,9 +333,10 @@ describe("IncidentAdminPanel", () => {
       ),
     ).toHaveLength(2);
     expect(
-      screen.getByTestId(incidentAdministrationTestId("summary-version"))
-        .textContent,
-    ).toContain("3");
+      screen
+        .getByTestId(incidentAdministrationTestId("summary-card"))
+        .getAttribute("data-incident-version"),
+    ).toBe("3");
     expect(
       screen
         .getByTestId(incidentAdministrationTestId("reopen-button"))
@@ -361,7 +383,13 @@ describe("IncidentAdminPanel", () => {
       />,
     );
 
-    await screen.findByText("Incident controls synced.");
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId(incidentControlsSurfaceTestId())
+          .getAttribute("data-incident-controls-load-state"),
+      ).toBe("synced"),
+    );
     expect(
       screen.getByTestId(incidentAdministrationTestId("summary-title"))
         .textContent,

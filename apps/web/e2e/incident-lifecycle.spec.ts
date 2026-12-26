@@ -42,6 +42,8 @@ import { openRecoveryItem } from "./support/workbook/recovery";
 import { ensureTimelineGridTargetVisible } from "./support/workbook/rowMutations";
 import { createSavedView } from "./support/workbook/savedViews";
 
+test.use({ runtimeErrors: "reject" });
+
 test("lifecycle recovers a committed lost Close after another actor reopens without publishing its historical receipt", async ({
   testActorPage: page,
   browserScope,
@@ -86,7 +88,9 @@ test("lifecycle recovers a committed lost Close after another actor reopens with
       },
     );
     await confirmLifecycle(page, "Close", "  e\u0301\nOriginal close reason  ");
-    await expect(panel.getByText(/Close result is uncertain/u)).toBeVisible();
+    await expect(
+      panel.getByText(/Close incident: outcome unknown/u),
+    ).toBeVisible();
     expect((await currentLifecycle(page, incidentId)).status).toBe("closed");
     expect(
       (
@@ -100,29 +104,31 @@ test("lifecycle recovers a committed lost Close after another actor reopens with
     await panel
       .getByRole("button", { name: "Refresh current incident", exact: true })
       .click();
-    await expect(
-      panel.getByText(/Current accepted state: Active · Version 3/u),
-    ).toBeVisible();
+    await expect(panel.getByText(/Current state: Active/u)).toHaveAttribute(
+      "data-incident-version",
+      "3",
+    );
     await panel
       .getByRole("textbox", { name: "Reason", exact: true })
       .fill("Newer reason must remain local");
     await panel
-      .getByRole("button", { name: "Replay original action", exact: true })
+      .getByRole("button", { name: "Send again", exact: true })
       .click();
     await expect(
-      panel.getByText("Close confirmed.", { exact: true }),
+      panel.getByText("Close incident: done.", { exact: true }),
     ).toBeVisible();
     expect(requests).toHaveLength(2);
     expect(requests[1]).toEqual(requests[0]);
     expect(responses[1]).toMatchObject({
       data: { status: "closed", incident_version: 2 },
     });
-    await expect(
-      panel.getByText(/Current accepted state: Active · Version 3/u),
-    ).toBeVisible();
+    await expect(panel.getByText(/Current state: Active/u)).toHaveAttribute(
+      "data-incident-version",
+      "3",
+    );
     await expect(
       page.getByTestId(incidentAdministrationTestId("summary-status")),
-    ).toHaveText("active");
+    ).toHaveText("Active");
     await expect(
       panel.getByRole("textbox", { name: "Reason", exact: true }),
     ).toHaveValue("Newer reason must remain local");
@@ -220,39 +226,40 @@ test("lifecycle confirms a real action independently of failed reads and preserv
   gate.release();
   await expect(
     panel.getByText(
-      /The action is confirmed, but current state could not be refreshed/u,
+      /The action is done, but the incident's current state could not be refreshed/u,
     ),
   ).toBeVisible();
   await expect(
     panel.getByRole("textbox", { name: "Reason", exact: true }),
   ).toHaveValue("  Newer\nlocal work  ");
   await expect(
-    panel.getByRole("button", { name: "Replay original action", exact: true }),
+    panel.getByRole("button", { name: "Send again", exact: true }),
   ).toHaveCount(0);
   failRead = false;
   await panel
     .getByRole("button", { name: "Refresh current incident", exact: true })
     .click();
   await expect(
-    panel.getByText(/Current accepted state: Closed, read-only · Version 2/u),
-  ).toBeVisible();
+    panel.getByText(/Current state: Closed, read-only/u),
+  ).toHaveAttribute("data-incident-version", "2");
   expect(writes).toBe(1);
   await confirmLifecycle(page, "Reopen", "Fresh explicit reopen");
   await expect(
-    panel.getByText("Reopen confirmed.", { exact: true }),
+    panel.getByText("Reopen incident: done.", { exact: true }),
   ).toBeVisible();
   await expect(
     panel.getByText(
-      /The action is confirmed, but current state could not be refreshed/u,
+      /The action is done, but the incident's current state could not be refreshed/u,
     ),
   ).toBeVisible();
   failAuthorization = false;
   await panel
     .getByRole("button", { name: "Refresh current incident", exact: true })
     .click();
-  await expect(
-    panel.getByText(/Current accepted state: Active · Version 3/u),
-  ).toBeVisible();
+  await expect(panel.getByText(/Current state: Active/u)).toHaveAttribute(
+    "data-incident-version",
+    "3",
+  );
 });
 
 test("lifecycle validates normalized reason boundaries and requires fresh review after a real version conflict", async ({
@@ -286,16 +293,24 @@ test("lifecycle validates normalized reason boundaries and requires fresh review
   await panel
     .getByRole("button", { name: "Confirm Close incident", exact: true })
     .click();
-  await expect(panel.getByText(/The incident version changed/u)).toBeVisible();
+  await expect(
+    panel.getByText(/The incident changed since you reviewed it/u),
+  ).toBeVisible();
   await panel
     .getByRole("button", { name: "Review current incident", exact: true })
     .click();
-  await expect(panel.getByText(/Reviewed active, version 2/u)).toBeVisible();
+  await expect(panel.getByText(/Reviewed while Active/u)).toHaveAttribute(
+    "data-incident-version",
+    "2",
+  );
+  await expect(
+    panel.getByRole("region", { name: "Lifecycle action review" }),
+  ).toHaveAttribute("data-incident-id", incidentId);
   await panel
     .getByRole("button", { name: "Confirm Close incident", exact: true })
     .click();
   await expect(
-    panel.getByText("Close confirmed.", { exact: true }),
+    panel.getByText("Close incident: done.", { exact: true }),
   ).toBeVisible();
   const illegal = await lifecycleAction(page, incidentId, "closeIncident", {
     base_incident_version: 3,
@@ -314,7 +329,7 @@ test("lifecycle validates normalized reason boundaries and requires fresh review
   });
   await confirmLifecycle(page, "Reopen", "😀".repeat(4096));
   await expect(
-    panel.getByText("Reopen confirmed.", { exact: true }),
+    panel.getByText("Reopen incident: done.", { exact: true }),
   ).toBeVisible();
 });
 
@@ -471,7 +486,7 @@ test("lifecycle closure retains rejected workbook work and allowed configuration
     .click();
   const panel = await openLifecycle(page);
   await expect(
-    panel.getByText(/Current accepted state: Closed, read-only/u),
+    panel.getByText(/Current state: Closed, read-only/u),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Close incident controls", exact: true })
@@ -534,12 +549,12 @@ test("lifecycle closure retains rejected workbook work and allowed configuration
     metadata.getByText("Retained investigation severity", { exact: true }),
   ).toBeVisible();
   await expect(
-    metadata.getByText(/Your local changes are retained/u),
+    metadata.getByText(/Your unsaved changes are kept/u),
   ).toBeVisible();
   await openLifecycle(page);
   await confirmLifecycle(page, "Reopen", "Fresh user-authorized reopening");
   await expect(
-    panel.getByText("Reopen confirmed.", { exact: true }),
+    panel.getByText("Reopen incident: done.", { exact: true }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Close incident controls", exact: true })

@@ -13,7 +13,6 @@ import {
   conflictMarkerTestId,
   coordinationWorkflowTestId,
   draftCellTestId,
-  draftRelationshipItemsTestId,
   draftRowCreateButtonTestId,
   draftTimelineCollectionInputTestId,
   entityInspectButtonTestId,
@@ -32,11 +31,8 @@ import {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
   genericEditActionSelectTestId,
-  genericEditFieldSelectTestId,
-  genericEditRecordSelectTestId,
   genericEditSubmitTestId,
   genericEditValueTestId,
-  genericWorkbookTestId,
   gridRowTestId,
   incidentMembershipAuditDetailTestId,
   mentionCreateEntityButtonTestId,
@@ -54,7 +50,6 @@ import {
   referencePackJobStatusTestId,
   referencePackListStatusTestId,
   referencePackRefreshAllButtonTestId,
-  referencePackRefreshSelectedButtonTestId,
   referencePackReloadButtonTestId,
   referencePackRowTestId,
   relationshipChipTestId,
@@ -70,8 +65,6 @@ import {
   rowHistoryLoadingTestId,
   rowHistoryMessageTestId,
   rowHistoryOpenButtonTestId,
-  rowHistoryOpenInspectorButtonTestId,
-  rowHistoryOpenSelectedButtonTestId,
   rowHistoryPanelTestId,
   rowHistoryRestoreButtonTestId,
   rowHistoryRollbackCancelButtonTestId,
@@ -100,11 +93,9 @@ import {
   timelineCollectionInputTestId,
   timelineDraftEvidenceAttachSectionTestId,
   timelineDraftEvidenceFileInputTestId,
-  timelineEvidenceAttachSectionTestId,
   timelineEvidenceFileInputTestId,
   timelinePreviewRowTestId,
   timelineRowMarkReviewedButtonTestId,
-  timelineRowReplacementInputTestId,
   timelineRowSupersedeButtonTestId,
   workbookActiveSurfaceFocusTargetTestId,
   workbookConflictControlTestId,
@@ -194,9 +185,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
       restorePreviewId,
     );
     expect(rowHistoryPanelTestId()).toBe("row-history-panel");
-    expect(rowHistoryOpenSelectedButtonTestId()).toBe(
-      "row-history-open-selected",
-    );
     expect(rowHistoryLoadingTestId()).toBe("row-history-loading");
     expect(rowHistoryMessageTestId()).toBe("row-history-message");
     expect(rowHistoryDeleteButtonTestId()).toBe("row-history-delete");
@@ -253,7 +241,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
       (
         [
           "activate-origin",
-          "apply-collection",
           "close",
           "keep-saved",
           "merged-value",
@@ -268,7 +255,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
       ).map((control) => workbookConflictControlTestId(control)),
     ).toEqual([
       "conflict-activate-origin",
-      "conflict-apply-collection",
       "conflict-close",
       "conflict-keep-saved",
       "conflict-merged-value",
@@ -308,9 +294,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
     expect(referencePackCancelButtonTestId()).toBe("reference-pack-cancel");
     expect(referencePackRefreshAllButtonTestId()).toBe(
       "reference-pack-refresh-all",
-    );
-    expect(referencePackRefreshSelectedButtonTestId()).toBe(
-      "reference-pack-refresh-selected",
     );
     expect(referencePackErrorTestId()).toBe("reference-pack-error");
     expect(administrativeAuditEventTestId("event/id")).toBe(
@@ -402,9 +385,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
     expect(timelineRowMarkReviewedButtonTestId("record-1")).toBe(
       "row-record-1-mark-reviewed",
     );
-    expect(timelineRowReplacementInputTestId("record-1")).toBe(
-      "row-record-1-replacement-id",
-    );
     expect(timelineRowSupersedeButtonTestId("record-1")).toBe(
       "row-record-1-supersede",
     );
@@ -413,9 +393,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
     );
     expect(timelineDraftEvidenceFileInputTestId()).toBe(
       "timeline-evidence-file-draft",
-    );
-    expect(timelineEvidenceAttachSectionTestId("record-1")).toBe(
-      "timeline-evidence-attach-record-1",
     );
     expect(timelineDraftEvidenceAttachSectionTestId()).toBe(
       "timeline-evidence-attach-draft",
@@ -429,9 +406,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
     expect(
       relationshipOverflowButtonTestId("record-1", "timeline.host_refs"),
     ).toBe("row-record-1-timeline.host_refs-overflow");
-    expect(draftRelationshipItemsTestId("timeline.host_refs")).toBe(
-      "draft-row-timeline.host_refs-items",
-    );
     expect(
       timelineCollectionInputTestId("record-1", "timeline.host_refs"),
     ).toBe("row-record-1-timeline.host_refs-input");
@@ -564,12 +538,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
     expect(genericCreateSubmitTestId("cartulary.view.notes.v1")).toBe(
       "generic-create-submit-cartulary.view.notes.v1",
     );
-    expect(genericEditRecordSelectTestId("cartulary.view.notes.v1")).toBe(
-      "generic-edit-record-cartulary.view.notes.v1",
-    );
-    expect(genericEditFieldSelectTestId("cartulary.view.notes.v1")).toBe(
-      "generic-edit-field-cartulary.view.notes.v1",
-    );
     expect(genericEditActionSelectTestId("cartulary.view.notes.v1")).toBe(
       "generic-edit-action-cartulary.view.notes.v1",
     );
@@ -582,26 +550,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
     expect(
       (
         [
-          "mutation-error",
-          "note-source-record",
-          "reference-load-error",
-        ] as const
-      ).map((selector) => genericWorkbookTestId(selector)),
-    ).toEqual([
-      "generic-mutation-error",
-      "generic-create-note-source-record",
-      "generic-reference-load-error",
-    ]);
-    expect(() => genericWorkbookTestId("delete-error" as never)).toThrow(
-      "Invalid generic workbook selector token: delete-error",
-    );
-    expect(
-      (
-        [
-          "decision-reason",
-          "decision-replacement",
-          "decision-submit",
-          "decision-target",
           "party-clear-both",
           "party-clear-both-cancel",
           "party-clear-both-confirm",
@@ -611,17 +559,11 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
           "party-existing",
           "party-link-existing",
           "party-pair",
-          "party-partial-completion",
-          "party-retry-created-link",
           "task-blocked-reason",
           "task-status",
         ] as const
       ).map((selector) => coordinationWorkflowTestId(selector)),
     ).toEqual([
-      "decision-supersede-reason",
-      "decision-supersede-replacement",
-      "decision-supersede-submit",
-      "decision-supersede-target",
       "party-link-clear-both",
       "party-link-clear-both-cancel",
       "party-link-clear-both-confirm",
@@ -631,8 +573,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
       "party-link-existing-party",
       "party-link-link-existing",
       "party-link-pair",
-      "party-link-partial-completion",
-      "party-link-retry-created",
       "task-lifecycle-blocked-reason",
       "task-lifecycle-status",
     ]);
@@ -674,9 +614,6 @@ describe("@cartulary/ui-contracts workbook interaction selectors", () => {
   it("builds exact history-open selectors from stable record identity", () => {
     expect(rowHistoryOpenButtonTestId("record/1")).toBe(
       "row-history-open-record%2F1",
-    );
-    expect(rowHistoryOpenInspectorButtonTestId("record/1")).toBe(
-      "row-history-open-record%2F1-inspector",
     );
     expect(() => rowHistoryOpenButtonTestId("")).toThrow(
       /^Invalid record_id selector token: $/,

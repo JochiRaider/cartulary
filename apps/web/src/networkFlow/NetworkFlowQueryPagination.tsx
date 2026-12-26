@@ -1,6 +1,7 @@
 import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
 import { Button } from "../shared/controls/controls";
+import { ListPaging } from "../shared/ListPaging";
 import type { NetworkFlowPageNavigation } from "./useNetworkFlowPagedQuery";
 
 export type NetworkFlowPageFeedback = {
@@ -40,16 +41,21 @@ export function pageFailureFeedback(
   };
 }
 
+/**
+ * The paging of a Network Flow result with the list's own commands. Refresh
+ * and the recovery command do not depend on paging; the status names a read
+ * in flight or what a restart did.
+ */
 export function NetworkFlowQueryPagination({
+  focusList,
   page,
   onRefreshResource,
 }: {
+  readonly focusList: () => void;
   readonly page: NetworkFlowPageNavigation;
   readonly onRefreshResource: () => void;
 }) {
   const pending = page.pending;
-  const displayed =
-    page.pageNumber === null ? "No page displayed" : `Page ${page.pageNumber}`;
   const progress =
     pending?.command === "restart"
       ? (page.notice ?? "Restarting at page one.")
@@ -84,35 +90,26 @@ export function NetworkFlowQueryPagination({
     (pending !== null &&
       (recovery.invoke !== page.restart || pending.command === "restart"));
   return (
-    <nav
-      aria-label="Network Flow result pages"
+    <ListPaging
       className="network-flow-pagination"
+      focusList={focusList}
+      label="Network Flow result pages"
+      next={{ available: page.canNext && pending === null, go: page.nextPage }}
+      paged={page.paged}
+      position={`Page ${page.pageNumber}`}
+      previous={{
+        available: page.canPrevious && pending === null,
+        go: page.previousPage,
+      }}
       style={paginationStyle}
     >
-      <Button
-        tone="secondary"
-        data-testid={networkAnalysisTestId("page-previous")}
-        aria-disabled={!page.canPrevious || pending !== null}
-        onClick={page.previousPage}
-      >
-        Previous
-      </Button>
       <span
         aria-live="polite"
         aria-atomic="true"
         data-testid={networkAnalysisTestId("page-status")}
       >
-        {displayed}
-        {progress ? ` · ${progress}` : ""}
+        {progress}
       </span>
-      <Button
-        tone="secondary"
-        data-testid={networkAnalysisTestId("page-next")}
-        aria-disabled={!page.canNext || pending !== null}
-        onClick={page.nextPage}
-      >
-        Next
-      </Button>
       <Button
         tone="secondary"
         aria-disabled={!page.canRefresh || pending !== null}
@@ -129,7 +126,7 @@ export function NetworkFlowQueryPagination({
       >
         {recovery.label}
       </Button>
-    </nav>
+    </ListPaging>
   );
 }
 

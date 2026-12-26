@@ -12,6 +12,7 @@ import {
   MenuItem,
 } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
+import { ListTimestamp } from "../shared/listTimestamp";
 import { DeploymentUserActionDialog } from "./DeploymentUserActionDialog";
 import { DeploymentUserLeaveDialog } from "./DeploymentUserLeaveDialog";
 import type { DeploymentUsersController } from "./deploymentUsersModel";
@@ -106,7 +107,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
           </div>
         </div>
         <p data-testid={deploymentAdminTestId("access-note")} style={bodyStyle}>
-          Deployment admin access is required for user creation, patching, and
+          Deployment admin access is required to create users, edit them and run
           credential actions. Incident-admin membership alone does not unlock
           these controls.
         </p>
@@ -160,7 +161,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
           <div style={compactPanelHeaderStyle}>
             <div>
               <p style={sectionEyebrowStyle}>Directory</p>
-              <h3 style={subsectionTitleStyle}>Loaded users</h3>
+              <h3 style={subsectionTitleStyle}>Users</h3>
             </div>
             <Button
               tone="secondary"
@@ -262,6 +263,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   key={user.user_id}
                   aria-pressed={isSelected}
                   data-testid={deploymentUserRowTestId(user.user_id)}
+                  data-user-version={user.user_version}
                   style={userRowLayoutStyle}
                   onClick={() => {
                     void commands.select(user.user_id);
@@ -270,17 +272,16 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   <span style={userRowPrimaryStyle}>{user.display_name}</span>
                   <span style={userRowSecondaryStyle}>{user.email}</span>
                   <span style={userRowMetaStyle}>
-                    v{user.user_version} ·{" "}
-                    {user.is_active ? "active" : "disabled"} ·{" "}
+                    {user.is_active ? "Active" : "Inactive"} ·{" "}
                     {user.is_deployment_admin
-                      ? "deployment admin"
-                      : "standard user"}
+                      ? "Deployment administrator"
+                      : "Standard user"}
                   </span>
                 </MenuItem>
               );
             })}
             {users.length === 0 ? (
-              <p style={bodyStyle}>No deployment users loaded.</p>
+              <p style={bodyStyle}>No users to show.</p>
             ) : null}
           </div>
           <Button
@@ -330,9 +331,13 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     Clear
                   </Button>
                 </div>
-                <div style={detailGridStyle}>
+                <div
+                  data-testid={deploymentAdminTestId("target-user-detail")}
+                  data-user-version={selected.user_version}
+                  style={detailGridStyle}
+                >
                   <div>
-                    <span style={labelStyle}>Loaded user id</span>
+                    <span style={labelStyle}>User ID</span>
                     <div
                       data-testid={deploymentAdminTestId("target-user-id")}
                       style={monoTextStyle}
@@ -341,41 +346,18 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     </div>
                   </div>
                   <div>
-                    <span style={labelStyle}>User version</span>
-                    <div
-                      data-testid={deploymentAdminTestId("target-user-version")}
-                    >
-                      {selected.user_version}
-                    </div>
+                    <span style={labelStyle}>Status</span>
+                    <div>{selected.is_active ? "Active" : "Inactive"}</div>
                   </div>
                   <div>
-                    <span style={labelStyle}>Is active</span>
-                    <div
-                      data-testid={deploymentAdminTestId("target-is-active")}
-                    >
-                      {String(selected.is_active)}
-                    </div>
-                  </div>
-                  <div>
-                    <span style={labelStyle}>Deployment admin</span>
-                    <div
-                      data-testid={deploymentAdminTestId(
-                        "target-is-deployment-admin",
-                      )}
-                    >
-                      {String(selected.is_deployment_admin)}
-                    </div>
-                  </div>
-                  <div>
-                    <span style={labelStyle}>Base user version</span>
-                    <div
-                      data-testid={deploymentAdminTestId("patch-base-version")}
-                    >
-                      {draft?.baseVersion}
-                    </div>
+                    <span style={labelStyle}>Deployment administrator</span>
+                    <div>{selected.is_deployment_admin ? "Yes" : "No"}</div>
                   </div>
                 </div>
-                <div style={formGridStyle}>
+                <div
+                  data-base-user-version={draft?.baseVersion}
+                  style={formGridStyle}
+                >
                   <div>
                     <label htmlFor="admin-patch-email" style={labelBlockStyle}>
                       Email
@@ -581,7 +563,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                       <span style={labelStyle}>Local identity</span>
                       <div style={monoTextStyle}>
                         {selectedLocalBindings.length === 0
-                          ? "No local binding loaded"
+                          ? "No local identity."
                           : selectedLocalBindings
                               .map((binding) =>
                                 binding.provider_type === "local"
@@ -640,8 +622,13 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                           Subject: {binding.provider_subject}
                         </span>
                         <span style={userRowMetaStyle}>
-                          Created {binding.created_at}; last authenticated{" "}
-                          {binding.last_auth_at ?? "not recorded"}
+                          Created <ListTimestamp value={binding.created_at} />
+                          {"; last authenticated "}
+                          {binding.last_auth_at ? (
+                            <ListTimestamp value={binding.last_auth_at} />
+                          ) : (
+                            "not recorded"
+                          )}
                         </span>
                       </label>
                     ))}
@@ -796,16 +783,14 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
       ) : null}
       {operation.kind !== "idle" ? (
         <p>
+          {operation.intent.label}:{" "}
           {operation.kind === "confirmed"
-            ? "Confirmed. "
+            ? "done."
             : operation.kind === "uncertain"
-              ? "Outcome uncertain. "
+              ? "outcome unknown."
               : operation.kind === "rejected"
-                ? "Action rejected. "
-                : "Action pending. "}
-          {operation.intent.target
-            ? `Action target: ${operation.intent.label} (${operation.intent.target}).`
-            : `Create action: ${operation.intent.label}.`}
+                ? "rejected."
+                : "in progress…"}
         </p>
       ) : null}
       {operation.kind === "uncertain" ? (
@@ -816,7 +801,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
               disabled={transportPending}
               onClick={controller.replay}
             >
-              Replay exact action
+              Send again
             </Button>
           ) : (
             <>

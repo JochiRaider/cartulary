@@ -19,15 +19,33 @@ import { NetworkFlowRequestError } from "./networkFlowErrors";
 describe("NetworkFlowSemanticGrid accessibility", () => {
   afterEach(cleanup);
 
-  it("preserves the visible Source row header and accessible name for populated and empty results", () => {
-    const { rerender } = renderGrid([flowRow("nfr_1", 1)]);
+  it("names the Row gutter header Source row and describes read-only rows without a state over them", () => {
+    const { container, rerender } = renderGrid([flowRow("nfr_1", 1)]);
+    // The gutter is too narrow for its name: it shows Row and keeps the name.
     expect(
       screen.getByRole("columnheader", { name: "Source row" }).textContent,
-    ).toBe("Source row");
+    ).toBe("Row");
+    // These rows never edit, so nothing is drawn over them to say so: the
+    // grid's description does (Design §12.8).
+    const rows = screen.getByRole("grid", {
+      name: "Accepted Network Flow rows",
+    });
+    expect(rows.getAttribute("aria-description")).toContain(
+      "Network Flow rows are read-only. Range selection and copy are available.",
+    );
+    expect(
+      container.querySelector(".cartulary-grid-operational-state-plane"),
+    ).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
     rerender(grid([]));
     expect(
       screen.getByRole("columnheader", { name: "Source row" }).textContent,
-    ).toBe("Source row");
+    ).toBe("Row");
+    // An empty result is a data state, and that is still drawn.
+    expect(
+      container.querySelector(".cartulary-grid-operational-state-plane")
+        ?.textContent,
+    ).toBe("No accepted Network Flow rows.");
   });
 
   it("clears a vanished page selection without moving focus from pagination", async () => {
@@ -118,6 +136,28 @@ describe("NetworkFlowSemanticGrid accessibility", () => {
     );
     expect(
       screen.getByText("Endpoint A IP column moved earlier."),
+    ).toBeTruthy();
+
+    // Moving it later puts it back, and its checkbox hides and shows it.
+    await user.click(
+      screen.getByTestId(
+        networkAnalysisColumnActionTestId(
+          "network_flow.endpoint_a_ip",
+          "move-later",
+        ),
+      ),
+    );
+    expect(screen.getByText("Endpoint A IP column moved later.")).toBeTruthy();
+    const shown = screen.getByTestId(
+      networkAnalysisColumnActionTestId("network_flow.endpoint_a_ip", "toggle"),
+    );
+    await user.click(shown);
+    expect(
+      screen.queryByRole("columnheader", { name: /Endpoint A IP/ }),
+    ).toBeNull();
+    await user.click(shown);
+    expect(
+      screen.getByRole("columnheader", { name: /Endpoint A IP/ }),
     ).toBeTruthy();
     await user.click(screen.getByTestId(networkAnalysisTestId("layout-reset")));
   });

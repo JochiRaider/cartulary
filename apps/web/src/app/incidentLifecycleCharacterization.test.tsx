@@ -82,7 +82,9 @@ function setup() {
 }
 async function reason(value = "Initial reason") {
   await waitFor(() =>
-    expect(id("summary-version").textContent).not.toContain("?"),
+    expect(
+      id("summary-card").getAttribute("data-incident-version"),
+    ).not.toBeNull(),
   );
   await waitFor(() =>
     expect(id("lifecycle-reason").hasAttribute("readonly")).toBe(false),
@@ -116,6 +118,12 @@ describe("Incident lifecycle characterization", () => {
     const { writes } = setup();
     await reason();
     fireEvent.click(id("close-button"));
+    // The review names the incident by key and title; its identifier is data.
+    const review = screen.getByRole("region", {
+      name: "Lifecycle action review",
+    });
+    expect(review.getAttribute("data-incident-id")).toBe(incidentId);
+    expect(review.textContent).not.toContain(incidentId);
     act(() => {
       fireEvent.click(id("lifecycle-confirm"));
       fireEvent.click(id("lifecycle-confirm"));
@@ -254,7 +262,7 @@ describe("Incident lifecycle characterization", () => {
     await reason();
     close();
     await settle(writes, json(envelope(closed())));
-    expect(screen.queryByText(/Close confirmed/i)).not.toBeNull();
+    expect(screen.queryByText(/Close incident: done/i)).not.toBeNull();
   });
   it("does not replace a newer accepted incident with an old action receipt", async () => {
     const { writes, view, surface } = setup();
@@ -265,8 +273,8 @@ describe("Incident lifecycle characterization", () => {
     view.rerender(surface("summary", incidentId, newer));
     await act(async () => {});
     await settle(writes, json(envelope(closed())));
-    expect(id("summary-version").textContent).toContain("3");
-    expect(id("summary-status").textContent).toBe("active");
+    expect(id("summary-card").getAttribute("data-incident-version")).toBe("3");
+    expect(id("summary-status").textContent).toBe("Active");
   });
   it("retains raw reason across ordinary drawer closure", async () => {
     const { view, surface } = setup();
@@ -291,6 +299,8 @@ describe("Incident lifecycle characterization", () => {
 });
 async function reasonReadiness() {
   await waitFor(() =>
-    expect(id("summary-version").textContent).not.toContain("?"),
+    expect(
+      id("summary-card").getAttribute("data-incident-version"),
+    ).not.toBeNull(),
   );
 }

@@ -179,13 +179,9 @@ ${root} .rb-deck-dialog__field {
 ${root} .rb-deck-dialog__choices {
   display: grid;
   gap: ${cssToken("--ct-spacing-xxs")};
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
 ${root} .rb-deck-dialog__choices legend {
-  padding: 0;
   margin-block-end: ${cssToken("--ct-spacing-xxs")};
 }
 

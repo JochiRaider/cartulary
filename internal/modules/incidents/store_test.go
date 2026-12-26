@@ -281,48 +281,166 @@ SELECT COUNT(*)
 
 func TestStoreCreateIncidentPreferenceBootstrapFailureRollsBack(t *testing.T) {
 	harness := storetest.StartStore(t, "incident_membership-support-bootstrap-port-rollback")
-	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "incident_membership-support-bootstrap-port@example.test", DisplayName: "Incident administration Bootstrap Port"})
 	bootstrapErr := errors.New("bootstrap port failed")
+	for _, failure := range []struct {
+		name      string
+		bootstrap failingPreferenceBootstrap
+	}{
+		{"member", failingPreferenceBootstrap{member: bootstrapErr}},
+		{"incident-default", failingPreferenceBootstrap{incidentDefault: bootstrapErr}},
+	} {
+		t.Run(failure.name, func(t *testing.T) {
+			actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{
+				Email:       "incident_membership-support-bootstrap-port-" + failure.name + "@example.test",
+				DisplayName: "Incident administration Bootstrap Port",
+			})
+			store, err := incidents.NewApplication(incidents.ApplicationDependencies{
+				Postgres:            harness.DB,
+				PreferenceBootstrap: failure.bootstrap,
+				Now:                 time.Now,
+			})
+			if err != nil {
+				t.Fatalf("construct Incidents application: %v", err)
+			}
+			input := admissiontest.IncidentCreateInput{
+				ClientTxnID: "txn-incident_membership-support-bootstrap-port-rollback-" + failure.name,
+				IncidentKey: "IR-SUPPORT-BOOTSTRAP-PORT-ROLLBACK-" + strings.ToUpper(failure.name),
+				Title:       "Incident administration support bootstrap port rollback",
+			}
+			request := admissiontest.IncidentCreate(t, input)
+			_, err = store.CreateIncident(
+				context.Background(),
+				actor,
+				request,
+				"req-"+input.ClientTxnID,
+			)
+			if !errors.Is(err, bootstrapErr) {
+				t.Fatalf("expected bootstrap port failure, got %T %[1]v", err)
+			}
+			if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM incidents WHERE incident_key_canonical = $1`, input.IncidentKey); got != 0 {
+				t.Fatalf("bootstrap failure must leave no incident row, got %d", got)
+			}
+			if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM incident_memberships WHERE user_id = $1`, actor.ID); got != 0 {
+				t.Fatalf("bootstrap failure must leave no membership row, got %d", got)
+			}
+			if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM incident_workbook_preferences`); got != 0 {
+				t.Fatalf("bootstrap failure must leave no incident workbook preferences, got %d", got)
+			}
+			if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM user_workbook_preferences WHERE user_id = $1`, actor.ID); got != 0 {
+				t.Fatalf("bootstrap failure must leave no user workbook preferences, got %d", got)
+			}
+			if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM route_idempotency WHERE route_key = 'incidents.create' AND actor_user_id = $1`, actor.ID); got != 0 {
+				t.Fatalf("bootstrap failure must leave no idempotency commit, got %d", got)
+			}
+			if got := mutationtest.CountMutationArtifacts(t, mutationtest.PostgresDatabase(harness.DB), mutationtest.MutationSelector{ClientTxnID: input.ClientTxnID}); got != 0 {
+				t.Fatalf("bootstrap failure must leave no mutation artifacts, got %d", got)
+			}
+		})
+	}
+}
+
+func TestStoreCreateMembershipGivesTheMemberAPreferenceObject(t *testing.T) {
+	harness := storetest.StartStore(t, "incident_membership-member-preference-object")
+	ctx := context.Background()
+	admin := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "incident_membership-member-preference-admin@example.test", DisplayName: "Member preference admin"})
+	member := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "incident_membership-member-preference-member@example.test", DisplayName: "Member preference member"})
+	incident := storetest.CreateIncidentInStore(
+		t, harness.Incidents, admin,
+		"txn-member-preference-create", "IR-MEMBER-PREFERENCE", "Member preference object",
+	).Incident
+
+	type preferenceObject struct {
+		homeSheetRef *string
+		createdAt    time.Time
+		updatedAt    time.Time
+	}
+	read := func() preferenceObject {
+		t.Helper()
+		var object preferenceObject
+		if err := harness.DB.QueryRow(ctx, `
+SELECT home_sheet_ref::text, created_at, updated_at
+  FROM user_workbook_preferences
+ WHERE incident_id = $1 AND user_id = $2
+`, incident.ID, member.ID).Scan(&object.homeSheetRef, &object.createdAt, &object.updatedAt); err != nil {
+			t.Fatalf("read the member's workbook preference object: %v", err)
+		}
+		return object
+	}
+
+	added := storesupport.CreateMembershipInStore(t, harness.DB, admin, incident.ID, member, "txn-member-preference-add", "viewer").Membership
+	created := read()
+	if created.homeSheetRef != nil || !created.createdAt.Equal(added.JoinedAt) || !created.updatedAt.Equal(added.JoinedAt) {
+		t.Fatalf("a new member's preference object = %#v, want no home surface and both timestamps at %s", created, added.JoinedAt)
+	}
+
+	if _, err := workbookstartuppostgres.NewRepository(harness.DB).PutUserPreferences(
+		ctx, incident.ID, member.ID,
+		[]byte(`{"kind":"view_schema","id":"cartulary.view.timeline.v2"}`),
+		added.JoinedAt.Add(time.Minute),
+	); err != nil {
+		t.Fatalf("set the member's home surface: %v", err)
+	}
+	chosen := read()
+	if chosen.homeSheetRef == nil {
+		t.Fatalf("the member's home surface was not stored: %#v", chosen)
+	}
+
+	if _, err := harness.Incidents.DeleteMembership(
+		ctx, admin, incident.ID, member.ID,
+		admissiontest.MembershipDelete(t, added.MembershipVersion),
+		"req-member-preference-remove",
+	); err != nil {
+		t.Fatalf("remove the member: %v", err)
+	}
+	storesupport.CreateMembershipInStore(t, harness.DB, admin, incident.ID, member, "txn-member-preference-readd", "editor")
+	kept := read()
+	if kept.homeSheetRef == nil || *kept.homeSheetRef != *chosen.homeSheetRef ||
+		!kept.createdAt.Equal(chosen.createdAt) || !kept.updatedAt.Equal(chosen.updatedAt) {
+		t.Fatalf("adding the member again changed the object of the earlier membership: %#v, want %#v", kept, chosen)
+	}
+}
+
+func TestStoreCreateMembershipPreferenceObjectFailureRollsBack(t *testing.T) {
+	harness := storetest.StartStore(t, "incident_membership-member-preference-rollback")
+	admin := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "incident_membership-member-preference-rollback-admin@example.test", DisplayName: "Member preference rollback admin"})
+	member := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "incident_membership-member-preference-rollback-member@example.test", DisplayName: "Member preference rollback member"})
+	incident := storetest.CreateIncidentInStore(
+		t, harness.Incidents, admin,
+		"txn-member-preference-rollback-create", "IR-MEMBER-PREFERENCE-ROLLBACK", "Member preference object rollback",
+	).Incident
+
+	objectErr := errors.New("member preference object failed")
 	store, err := incidents.NewApplication(incidents.ApplicationDependencies{
 		Postgres:            harness.DB,
-		PreferenceBootstrap: failingPreferenceBootstrap{err: bootstrapErr},
+		PreferenceBootstrap: failingPreferenceBootstrap{member: objectErr},
 		Now:                 time.Now,
 	})
 	if err != nil {
 		t.Fatalf("construct Incidents application: %v", err)
 	}
-	input := admissiontest.IncidentCreateInput{
-		ClientTxnID: "txn-incident_membership-support-bootstrap-port-rollback",
-		IncidentKey: "IR-SUPPORT-BOOTSTRAP-PORT-ROLLBACK",
-		Title:       "Incident administration support bootstrap port rollback",
-	}
-	request := admissiontest.IncidentCreate(t, input)
-	_, err = store.CreateIncident(
+	const clientTxnID = "txn-member-preference-rollback-add"
+	_, err = store.CreateMembership(
 		context.Background(),
-		actor,
-		request,
-		"req-"+input.ClientTxnID,
+		admin,
+		incident.ID,
+		admissiontest.MembershipCreate(t, admissiontest.MembershipCreateInput{
+			ClientTxnID: clientTxnID,
+			UserID:      &member.ID,
+			Role:        "viewer",
+		}),
+		"req-"+clientTxnID,
 	)
-	if !errors.Is(err, bootstrapErr) {
-		t.Fatalf("expected bootstrap port failure, got %T %[1]v", err)
+	if !errors.Is(err, objectErr) {
+		t.Fatalf("expected the preference object failure, got %T %[1]v", err)
 	}
-	if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM incidents WHERE incident_key_canonical = $1`, input.IncidentKey); got != 0 {
-		t.Fatalf("bootstrap failure must leave no incident row, got %d", got)
+	if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM incident_memberships WHERE incident_id = $1 AND user_id = $2`, incident.ID, member.ID); got != 0 {
+		t.Fatalf("a failed preference object must leave no membership row, got %d", got)
 	}
-	if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM incident_memberships WHERE user_id = $1`, actor.ID); got != 0 {
-		t.Fatalf("bootstrap failure must leave no membership row, got %d", got)
+	if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM incident_membership_versions WHERE incident_id = $1 AND user_id = $2`, incident.ID, member.ID); got != 0 {
+		t.Fatalf("a failed preference object must leave no membership version, got %d", got)
 	}
-	if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM incident_workbook_preferences`); got != 0 {
-		t.Fatalf("bootstrap failure must leave no incident workbook preferences, got %d", got)
-	}
-	if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM user_workbook_preferences WHERE user_id = $1`, actor.ID); got != 0 {
-		t.Fatalf("bootstrap failure must leave no user workbook preferences, got %d", got)
-	}
-	if got := storetest.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM route_idempotency WHERE route_key = 'incidents.create' AND actor_user_id = $1`, actor.ID); got != 0 {
-		t.Fatalf("bootstrap failure must leave no idempotency commit, got %d", got)
-	}
-	if got := mutationtest.CountMutationArtifacts(t, mutationtest.PostgresDatabase(harness.DB), mutationtest.MutationSelector{ClientTxnID: input.ClientTxnID}); got != 0 {
-		t.Fatalf("bootstrap failure must leave no mutation artifacts, got %d", got)
+	if got := mutationtest.CountMutationArtifacts(t, mutationtest.PostgresDatabase(harness.DB), mutationtest.MutationSelector{ClientTxnID: clientTxnID}); got != 0 {
+		t.Fatalf("a failed preference object must leave no mutation artifacts, got %d", got)
 	}
 }
 
@@ -568,12 +686,25 @@ func TestIncidentBundleImportFinalizerRejectsInvalidDependenciesAndParamsBeforeD
 	}
 }
 
+// failingPreferenceBootstrap fails the named Workbook preference write and
+// passes the other one to the production writer.
 type failingPreferenceBootstrap struct {
-	err error
+	incidentDefault error
+	member          error
 }
 
-func (p failingPreferenceBootstrap) InsertInitialTx(context.Context, pgx.Tx, bootstrapport.InitialPreferenceInput) error {
-	return p.err
+func (p failingPreferenceBootstrap) InsertIncidentDefaultTx(ctx context.Context, tx pgx.Tx, input bootstrapport.IncidentDefaultInput) error {
+	if p.incidentDefault != nil {
+		return p.incidentDefault
+	}
+	return workbookstartuppostgres.NewWriter().InsertIncidentDefaultTx(ctx, tx, input)
+}
+
+func (p failingPreferenceBootstrap) EnsureMemberTx(ctx context.Context, tx pgx.Tx, input bootstrapport.MemberInput) error {
+	if p.member != nil {
+		return p.member
+	}
+	return workbookstartuppostgres.NewWriter().EnsureMemberTx(ctx, tx, input)
 }
 
 func insertImportedIncidentTx(t testing.TB, tx pgx.Tx, incidentID uuid.UUID, actorID uuid.UUID, incidentKey string) {

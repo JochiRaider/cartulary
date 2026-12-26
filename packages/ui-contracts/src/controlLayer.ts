@@ -65,7 +65,96 @@ export function cartularyInformationChipAttributes(
   return { "data-ct-chip": tone };
 }
 
+/**
+ * A field group is a `fieldset` on the layer. It is read, not pressed, so it
+ * is not a control: it names its frame in this attribute and takes its box,
+ * its boundary and its legend's type from the layer, and no state. `plain`
+ * groups fields under a name; `bounded` also draws the boundary.
+ */
+export const cartularyFieldGroupAttribute = "data-ct-field-group";
+export const cartularyFieldGroupFrames = ["plain", "bounded"] as const;
+export type CartularyFieldGroupFrame =
+  (typeof cartularyFieldGroupFrames)[number];
+
+export function cartularyFieldGroupAttributes(
+  frame: CartularyFieldGroupFrame,
+): {
+  readonly "data-ct-field-group": CartularyFieldGroupFrame;
+} {
+  return { "data-ct-field-group": frame };
+}
+
+/**
+ * The text that names a field. `field` is the label of a field in a form,
+ * which a group's legend shares; `command` is the label of a field that sits
+ * in a row of commands, where it takes the commands' type.
+ */
+export const cartularyFieldLabelAttribute = "data-ct-field-label";
+export const cartularyFieldLabelRows = ["field", "command"] as const;
+export type CartularyFieldLabelRow = (typeof cartularyFieldLabelRows)[number];
+
+export function cartularyFieldLabelAttributes(row: CartularyFieldLabelRow): {
+  readonly "data-ct-field-label": CartularyFieldLabelRow;
+} {
+  return { "data-ct-field-label": row };
+}
+
+/**
+ * A file chooser is the native file input, which draws its own button and
+ * the chosen file's name. It names itself in this attribute, and the layer
+ * paints that button as a secondary button at rest and in every state.
+ */
+export const cartularyFileChooserAttribute = "data-ct-file-chooser";
+
 /** What a state changes: the three properties the layer owns. */
+/**
+ * A picture part is a native button that is a part of a picture and not a
+ * command: a slide's thumbnail, a mark over the slide, a region of the slide
+ * on its canvas. The surface that draws the picture lays the part out and
+ * shows which one is chosen or focused. The layer paints it at rest and under
+ * the pointer, so pointer states are declared once for every button of the
+ * client (Design §12.2) and the check of those states walks each kind.
+ *
+ * A `fill` kind changes its background under the pointer and under a press.
+ * An `outline` kind shows an outline under the pointer; a press on it begins
+ * an edit, a selection or a drag, which its surface draws.
+ */
+export const cartularyPicturePartAttribute = "data-ct-picture-part";
+export const cartularyPicturePartKinds = {
+  thumbnail: {
+    cue: "fill",
+    reason:
+      "A picture of a slide that selects it. The picture marks the current one, which no tab or menu item can hold.",
+  },
+  marker: {
+    cue: "fill",
+    reason:
+      "A mark over the slide in the colour of its meaning, which no tone carries.",
+  },
+  region: {
+    cue: "outline",
+    reason:
+      "A region of the slide on its canvas: it has the slide's own look and no paint of its own.",
+  },
+  image_part: {
+    cue: "outline",
+    reason:
+      "A mark or a cover over an image on the canvas: it has no paint of its own.",
+  },
+} as const satisfies Record<
+  string,
+  { readonly cue: "fill" | "outline"; readonly reason: string }
+>;
+export type CartularyPicturePartKind = keyof typeof cartularyPicturePartKinds;
+
+export function cartularyPicturePartAttributes(
+  kind: CartularyPicturePartKind,
+): {
+  readonly [cartularyPicturePartAttribute]: CartularyPicturePartKind;
+} {
+  return { [cartularyPicturePartAttribute]: kind };
+}
+
 type Paint = {
   readonly background?: string;
   readonly color?: string;
@@ -344,6 +433,65 @@ const controlPaints = [
   }),
 ] as const;
 
+type PicturePartPaint<Cue extends "fill" | "outline"> = {
+  readonly rest: Paint;
+} & (Cue extends "fill"
+  ? { readonly hover: Paint; readonly pressed: Paint }
+  : {
+      /** The outline a part shows under the pointer. */ readonly hover: string;
+    });
+
+// A kind's paint has the form its cue names, so a kind cannot be listed
+// without its pointer states.
+const picturePartPaints: {
+  readonly [Kind in CartularyPicturePartKind]: PicturePartPaint<
+    (typeof cartularyPicturePartKinds)[Kind]["cue"]
+  >;
+} = {
+  // An entry of the slide list takes the pointer states of a list's item.
+  thumbnail: {
+    rest: { background: "transparent" },
+    hover: {
+      background: token("--ct-component-menu-item-hoverBackgroundColor"),
+    },
+    pressed: {
+      background: token("--ct-component-menu-item-pressedBackgroundColor"),
+    },
+  },
+  // A marker sits on the slide, so it is opaque. Its ink and its ring are
+  // the caution colour in every state.
+  marker: {
+    rest: {
+      background: token("--ct-colors-surface-1"),
+      color: token("--ct-colors-semantic-caution"),
+      border: `2px solid ${token("--ct-colors-semantic-caution")}`,
+    },
+    hover: {
+      background: token("--ct-component-button-secondary-hoverBackgroundColor"),
+    },
+    pressed: {
+      background: token(
+        "--ct-component-button-secondary-pressedBackgroundColor",
+      ),
+    },
+  },
+  // Drawn over the slide's light ground.
+  region: {
+    rest: { background: "transparent" },
+    hover: `1px dashed ${token("--ct-colors-canvas")}`,
+  },
+  // Drawn over a picture of any colour.
+  image_part: {
+    rest: { background: "transparent" },
+    hover: `1px dashed ${token("--ct-colors-accent")}`,
+  },
+};
+const picturePartKinds = Object.keys(
+  picturePartPaints,
+) as CartularyPicturePartKind[];
+const picturePart = (kind: CartularyPicturePartKind, state = "") =>
+  `[${cartularyPicturePartAttribute}="${kind}"]${state}`;
+
 const disabled = ':is(:disabled, [aria-disabled="true"])';
 const loading = '[aria-busy="true"]';
 // Hover and pressed belong to an enabled control that is not loading.
@@ -368,6 +516,32 @@ function selector(
   return `[data-ct-control="${family}"]${tone}${state}`;
 }
 
+// A part's surface shows the chosen and the focused part by rules of its
+// own. Those name the part's class as well, and the guard here weighs
+// nothing, so they outweigh a pointer state wherever the sheets are mounted.
+function picturePartPointer(
+  kind: CartularyPicturePartKind,
+  state: "hover" | "pressed",
+) {
+  const declared = picturePartPaints[kind];
+  const target = picturePart(
+    kind,
+    `${state === "hover" ? ":hover" : ":active"}:where(${responsive})`,
+  );
+  if (typeof declared.hover === "string")
+    return state === "hover"
+      ? [`${target} {\n  outline: ${declared.hover};\n}`]
+      : [];
+  return [
+    rule(
+      target,
+      state === "hover"
+        ? declared.hover
+        : (declared as PicturePartPaint<"fill">).pressed,
+    ),
+  ];
+}
+
 function rule(target: string, declared: Paint) {
   const lines = [
     declared.background === undefined
@@ -389,6 +563,8 @@ const selectedFill = {
 const selectedPointer = {
   background: token("--ct-colors-surface-4"),
 } satisfies Paint;
+// A toggle button that is on is `button.selected`, whatever its tone.
+const selectedButton = `${selector("button", cartularyControlTones.button)}[aria-pressed="true"]`;
 const selectedIconButton = `${selector("icon_button", ["default"])}${chosen}`;
 const selectedMenuItem = `${selector("menu_item", ["default"])}${chosen}`;
 const selectedChip = `${selector("chip", cartularyControlTones.chip)}${chosen}`;
@@ -484,14 +660,83 @@ ${padded("danger")}
   padding: ${token("--ct-spacing-sm")};
   border-radius: ${token("--ct-rounded-xs")};
   text-align: start;
+}
+/* A picture part has none of the browser's button: its surface gives it its
+   box and its text. */
+:where([${cartularyPicturePartAttribute}]) {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+/* A field group replaces the browser's frame: no margin, no inset and no
+   boundary, unless its frame is bounded. */
+:where(fieldset[${cartularyFieldGroupAttribute}]) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+:where(fieldset[${cartularyFieldGroupAttribute}="bounded"]) {
+  border: ${hairline};
+  padding: ${token("--ct-spacing-sm")};
+}
+:where(fieldset[${cartularyFieldGroupAttribute}] > legend) {
+  padding: 0;
+}
+:where(fieldset[${cartularyFieldGroupAttribute}="bounded"] > legend) {
+  padding-inline: ${token("--ct-spacing-xs")};
+}
+:where(fieldset[${cartularyFieldGroupAttribute}] > legend, [${cartularyFieldLabelAttribute}="field"]) {
+  color: ${token("--ct-colors-ink-muted")};
+  font-size: ${token("--ct-typography-compact-metadata-fontSize")};
+  font-weight: ${token("--ct-typography-compact-metadata-fontWeight")};
+  line-height: ${token("--ct-typography-compact-metadata-lineHeight")};
+}
+:where([${cartularyFieldLabelAttribute}="command"]) {
+${typography("button")}
+}
+/* A file chooser is as large as its button. The part that holds it shows the
+   chosen file's name from the form's own state, so the input's text, which
+   can differ from that state, is not drawn. */
+:where([${cartularyFileChooserAttribute}]) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  font-size: 0;
+  border-radius: ${token("--ct-component-button-secondary-rounded")};
+}
+:where([${cartularyFileChooserAttribute}])::file-selector-button {
+${typography("button")}
+${padded("secondary")}
+  margin: 0;
+  cursor: pointer;
 }`;
 
+// The file chooser's button takes the secondary button's paint in each state.
+const secondaryButton = controlPaints.find(
+  (row) =>
+    row.family === "button" &&
+    (row.tones as readonly string[]).includes("secondary"),
+);
+if (secondaryButton === undefined)
+  throw new Error("The control layer has no secondary button.");
+const fileChooser = `[${cartularyFileChooserAttribute}]`;
+const fileChooserButton = (state = "", pointer = "") =>
+  `${fileChooser}${state}::file-selector-button${pointer}`;
+
 const stateRules = [
-  `[data-ct-control] {
+  `[data-ct-control], [${cartularyPicturePartAttribute}] {
   transition-property: background-color, border-color, color;
   transition-duration: ${token("--ct-motion-duration-fast")};
   transition-timing-function: ${token("--ct-motion-easing-standard")};
 }`,
+  `${fileChooserButton()} {
+  transition-property: background-color, border-color, color;
+  transition-duration: ${token("--ct-motion-duration-fast")};
+  transition-timing-function: ${token("--ct-motion-easing-standard")};
+}`,
+  rule(fileChooserButton(), secondaryButton.rest),
   ...controlPaints.map((row) =>
     rule(selector(row.family, row.tones), row.rest),
   ),
@@ -508,6 +753,9 @@ const stateRules = [
         ]
       : [],
   ),
+  ...picturePartKinds.map((kind) =>
+    rule(picturePart(kind), picturePartPaints[kind].rest),
+  ),
   // The selected indicator takes the tab's lower edge in every state, so
   // selecting a tab does not move its label.
   `${selector("tab", ["default"])} {
@@ -518,6 +766,7 @@ const stateRules = [
   color: ${token("--ct-component-tab-selectedTextColor")};
   border-block-end: ${token("--ct-component-tab-selectedIndicator")};
 }`,
+  rule(selectedButton, selectedFill),
   rule(selectedIconButton, selectedFill),
   rule(selectedMenuItem, selectedFill),
   // Weight is the selected item's cue that does not depend on colour.
@@ -537,18 +786,24 @@ const stateRules = [
     ...controlPaints.map((row) =>
       rule(selector(row.family, row.tones, `:hover${responsive}`), row.hover),
     ),
+    rule(`${selectedButton}:hover${responsive}`, selectedPointer),
     rule(`${selectedIconButton}:hover${responsive}`, selectedPointer),
     rule(`${selectedMenuItem}:hover${responsive}`, selectedPointer),
     rule(`${selectedChip}:hover${responsive}`, selectedPointer),
+    rule(fileChooserButton(responsive, ":hover"), secondaryButton.hover),
+    ...picturePartKinds.flatMap((kind) => picturePartPointer(kind, "hover")),
   ].join("\n")}\n}`,
   // Pressed follows hover, so a pressed control under the pointer shows
   // pressed.
   ...controlPaints.map((row) =>
     rule(selector(row.family, row.tones, `:active${responsive}`), row.pressed),
   ),
+  rule(`${selectedButton}:active${responsive}`, selectedPointer),
   rule(`${selectedIconButton}:active${responsive}`, selectedPointer),
   rule(`${selectedMenuItem}:active${responsive}`, selectedPointer),
   rule(`${selectedChip}:active${responsive}`, selectedPointer),
+  rule(fileChooserButton(responsive, ":active"), secondaryButton.pressed),
+  ...picturePartKinds.flatMap((kind) => picturePartPointer(kind, "pressed")),
   ...controlPaints.flatMap((row) =>
     row.loading === undefined
       ? []
@@ -578,14 +833,18 @@ const stateRules = [
   `[data-ct-control]${disabled} {
   cursor: not-allowed;
 }`,
+  rule(fileChooserButton(disabled), secondaryButton.disabled),
+  `${fileChooserButton(disabled)} {
+  cursor: not-allowed;
+}`,
   // The focus indicator is not among the transitioned properties, so it
   // appears at once.
-  `[data-ct-control]:focus-visible {
+  `[data-ct-control]:focus-visible, ${fileChooser}:focus-visible {
   outline: ${token("--ct-component-focus-ring-border")};
   outline-offset: ${token("--ct-component-focus-ring-offset")};
 }`,
   `@media (prefers-reduced-motion: reduce) {
-  [data-ct-control] {
+  [data-ct-control], [${cartularyPicturePartAttribute}], ${fileChooserButton()} {
     transition-duration: min(${token("--ct-motion-duration-fast")}, ${token("--ct-motion-duration-reduced-max")});
   }
 }`,

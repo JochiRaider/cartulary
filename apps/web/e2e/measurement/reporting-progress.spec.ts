@@ -27,6 +27,8 @@ import {
   type ReportingProgressPurpose,
 } from "./reportingProgressTimingSupport";
 
+test.use({ runtimeErrors: "reject" });
+
 test.use({ jobSettlementTimeout: 120_000 });
 
 test.use({

@@ -13,6 +13,7 @@ import {
   findingsViewSchemaId,
   hostsViewSchemaId,
   notesViewSchemaId,
+  requireViewContract,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
 import type { Page } from "@playwright/test";
@@ -160,23 +161,32 @@ test("a11y.grid cell text is centred and keeps its position through edit in ever
       read: "timeline.device_object_text",
       // Every Timeline text field edits in the control that holds line breaks.
       editors: { textarea: "timeline.device_object_text" },
+      rowName: "Hxgy synopsis",
     },
     {
       view: hostsViewSchemaId,
       read: "host.display_name",
       editors: { input: "host.display_name" },
+      rowName: "Hxgy host",
     },
     {
       view: notesViewSchemaId,
       read: "note.title",
       editors: { textarea: "note.body" },
+      rowName: "Hxgy note",
     },
     {
       view: findingsViewSchemaId,
       read: "finding.statement",
       editors: { select: "finding.kind" },
+      rowName: "Hxgy finding",
     },
   ];
+  const fieldLabel = (view: string, field: string) => {
+    const label = requireViewContract(view).fieldMap[field]?.label;
+    if (label === undefined) throw new Error(`Missing field ${field}`);
+    return label;
+  };
   const original = (await readPreferences(page)).density_mode;
   const measurements: Record<string, unknown>[] = [];
   try {
@@ -226,6 +236,14 @@ test("a11y.grid cell text is centred and keeps its position through edit in ever
           await display.click();
           const editor = editorOf(page, surface.view, record, field);
           await expect(editor).toBeFocused();
+          // On every surface the editor is named by its field and its row's
+          // own text, never by an identifier.
+          await softly(
+            editor,
+            `${where} ${kind}: editor name`,
+          ).toHaveAccessibleName(
+            `${fieldLabel(surface.view, field)}, ${surface.rowName}`,
+          );
           expect(
             await editor.evaluate((element) => element.tagName.toLowerCase()),
           ).toBe(kind);
@@ -623,6 +641,14 @@ test("a11y.grid new row follows the last row and is identified without the caret
               `${view} ${state}, column ${cell.column}: field label colour`,
             )
             .toBe(colours["ink-subtle"]);
+          // The control is named by its field and by the row it starts, so
+          // it never shares a saved row's editor name.
+          expect
+            .soft(
+              cell.name,
+              `${view} ${state}, column ${cell.column}: the control's name`,
+            )
+            .toBe(`${cell.label}, new row`);
         }
         const insets = labelled.map((cell) => cell.prompt?.inset ?? Number.NaN);
         expect

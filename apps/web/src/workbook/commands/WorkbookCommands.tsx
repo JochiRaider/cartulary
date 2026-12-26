@@ -11,6 +11,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "../../shared/controls/controls";
+import { countNoun } from "../../shared/countNoun";
+import { indexPaging, ListPaging } from "../../shared/ListPaging";
 import { workbookFormInputStyle } from "../components/workbookFormStyles";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import {
@@ -105,6 +107,7 @@ export function WorkbookCommandsControl() {
   const panel = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const origin = useRef<HTMLElement | null>(null);
   useWorkbookMenuPlacement(open, panel, trigger);
   const captured = useRef<{
@@ -314,7 +317,11 @@ export function WorkbookCommandsControl() {
                 ? "Target: selected committed cell"
                 : "Target: current workbook surface"}
           </p>
-          <ul style={{ padding: 0, listStyle: "none" }}>
+          <ul
+            ref={list}
+            style={{ padding: 0, listStyle: "none" }}
+            tabIndex={-1}
+          >
             {commands
               .slice(currentPage * size, (currentPage + 1) * size)
               .map((command) => (
@@ -350,29 +357,19 @@ export function WorkbookCommandsControl() {
           <p role="status">
             {message ??
               (commands.length
-                ? `${commands.length === 1 ? "1 command" : `${commands.length} commands`}.${pages > 1 ? ` Page ${currentPage + 1} of ${pages}.` : ""}`
+                ? `${countNoun(commands.length, "command", "commands")}.`
                 : "No matching commands.")}
           </p>
-          {/* Paging and its position show only when results exceed one page
-              (Design §8.3A). */}
-          {pages > 1 ? (
-            <>
-              <Button
-                tone="quiet"
-                disabled={currentPage === 0}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                Previous commands
-              </Button>
-              <Button
-                tone="quiet"
-                disabled={currentPage + 1 >= pages}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                Next commands
-              </Button>
-            </>
-          ) : null}
+          <ListPaging
+            {...indexPaging({
+              go: setPage,
+              page: currentPage,
+              pageCount: pages,
+            })}
+            focusList={() => list.current?.focus()}
+            label="Command pages"
+            tone="quiet"
+          />
           <Button tone="quiet" onClick={cancel}>
             Cancel
           </Button>

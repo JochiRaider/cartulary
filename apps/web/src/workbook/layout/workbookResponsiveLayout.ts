@@ -45,11 +45,3 @@ export function selectWorkbookBlockMode(
   }
   return "short_height";
 }
-
-export function workbookQueryChipCapacity(
-  chromeMode: WorkbookChromeMode,
-): number {
-  if (chromeMode === "base") return 3;
-  if (chromeMode === "narrow_desktop") return 2;
-  return 0;
-}

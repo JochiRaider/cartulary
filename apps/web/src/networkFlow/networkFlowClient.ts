@@ -184,7 +184,7 @@ export async function submitNetworkFlowTableMutation(options: {
     if (!validNetworkFlowErrorEnvelope(result.status, result.payload))
       throw new TableWriteError(
         "uncertain",
-        "The server response did not establish whether the request committed. Replay the exact request.",
+        "The server's answer did not show whether the change was saved. Choose Send again.",
       );
     const error = networkFlowRequestError(result.status, result.payload);
     throw new TableWriteError(
@@ -205,7 +205,7 @@ export async function submitNetworkFlowTableMutation(options: {
     if (error instanceof TableWriteError) throw error;
     throw new TableWriteError(
       "uncertain",
-      "The acknowledgement could not be verified. Replay the exact request to recover.",
+      "The server's answer could not be verified. Choose Send again to recover.",
     );
   }
 }
@@ -503,7 +503,7 @@ export async function submitNetworkFlowSavedGraphMutation(options: {
       throw new SavedGraphWriteError(
         "invalid_response",
         "uncertain",
-        "The rejection envelope is invalid. The original write may have committed; replay this exact attempt to recover.",
+        "The server's refusal could not be read. The change may have been saved; choose Send again to recover.",
       );
     throw savedGraphWriteFailure(
       networkFlowRequestError(result.status, result.payload),
@@ -566,7 +566,7 @@ export async function submitNetworkFlowSavedGraphMutation(options: {
     throw new SavedGraphWriteError(
       "invalid_response",
       "uncertain",
-      "The server returned an invalid acknowledgement. The request may have committed. Replay the exact attempt to recover.",
+      "The server's answer could not be read. The change may have been saved. Choose Send again to recover.",
     );
   }
 }
@@ -754,7 +754,7 @@ export async function linkNetworkFlowIndicator(options: {
         ? "The selected indicator is unavailable or incompatible. Choose a currently visible atomic IP indicator with the same canonical value."
         : rejected
           ? error.message
-          : "The server response did not establish whether linking committed. Recover this exact request before starting another link.",
+          : "The server's answer did not show whether the link was made. Recover this request before starting another link.",
     });
   }
   try {
@@ -770,7 +770,7 @@ export async function linkNetworkFlowIndicator(options: {
       kind: "read_failed",
       field: null,
       message:
-        "The link response could not be verified. The binding may exist. Recover this exact request before starting another link.",
+        "The server's answer could not be verified. The link may have been made. Recover this request before starting another link.",
     });
   }
 }

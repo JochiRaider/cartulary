@@ -25,6 +25,7 @@ import type {
   WorkbookGridDraftIdentity,
   WorkbookGridDraftStore,
 } from "../models/WorkbookGridDraftStore";
+import { workbookCellEditorName } from "../models/workbookGridState";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { GenericMutationControl } from "./GenericMutationControl";
 import {
@@ -42,6 +43,7 @@ export function workbookGridEditorAdapter<Row>({
   drafts,
   readRow,
   readCurrentRow,
+  rowName,
   viewSchemaId,
 }: {
   readonly commit: (
@@ -57,6 +59,8 @@ export function workbookGridEditorAdapter<Row>({
   readonly drafts: WorkbookGridDraftStore;
   readonly readRow: (row: Row) => WorkbookQueryRow;
   readonly readCurrentRow?: (row: Row) => WorkbookQueryRow;
+  /** The saved row's own text, which names its editors with their fields. */
+  readonly rowName: (row: WorkbookQueryRow) => string;
   readonly viewSchemaId: string;
 }): GridEditorAdapter<Row> {
   const identity = (row: Row) => ({
@@ -103,6 +107,10 @@ export function workbookGridEditorAdapter<Row>({
     renderEditor: (context) => {
       const reference = getReferenceFieldContract(viewSchemaId, field.fieldKey);
       const draftValue = String(context.draftValue ?? "");
+      const editorName = workbookCellEditorName(
+        field.label,
+        rowName(readRow(context.row)),
+      );
       const commitOnEnter = (event: KeyboardEvent<HTMLFieldSetElement>) => {
         if (event.defaultPrevented || event.nativeEvent.isComposing) return;
         if (event.target instanceof HTMLSelectElement && event.key === "Enter")
@@ -130,6 +138,7 @@ export function workbookGridEditorAdapter<Row>({
             <WorkbookReferenceControl
               field={reference}
               label={field.label}
+              inputLabel={editorName}
               value={draftValue}
               sourceRecordId={readRow(context.row).record_id}
               compact
@@ -150,6 +159,7 @@ export function workbookGridEditorAdapter<Row>({
             />
           ) : (
             <GenericMutationControl
+              ariaLabel={editorName}
               invalid={context.outcome?.kind === "validation_error"}
               collectionMode="add"
               field={field}

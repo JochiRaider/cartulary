@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readyExtensionAvailability } from "../testing/extensionAvailabilityTestSupport";
-import { explorationFixture } from "./explorationTestFixtures";
+import { explorationFixture } from "./explorationTestSupport";
 import { NetworkFlowTableController } from "./NetworkFlowTableController";
 import * as client from "./networkFlowClient";
 import { defaultGraphQuerySettings } from "./networkFlowQueryModel";
@@ -9,7 +9,7 @@ import {
   tableAuthority,
   tableFixture,
   tableIncidentId,
-} from "./tableLifecycleTestFixtures";
+} from "./tableLifecycleTestSupport";
 import { useNetworkFlowGraphController } from "./useNetworkFlowGraphController";
 
 afterEach(() => {

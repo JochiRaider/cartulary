@@ -428,7 +428,7 @@ export function AuthGateway(props: AuthGatewayProps) {
               <p className="cartulary-auth-enterprise-label">
                 Enterprise sign-in
               </p>
-              <div data-testid={authTestId("enterprise-provider-list")}>
+              <div>
                 {state.enterpriseProviders.map((provider) => (
                   <Button
                     tone="secondary"

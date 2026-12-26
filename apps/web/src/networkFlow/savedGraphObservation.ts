@@ -130,19 +130,19 @@ export async function observeSavedGraphJob(options: {
       state: "paused",
       job,
       message:
-        "Observation stopped. Server work may continue. Resume observation or reload the declaration.",
+        "Updates stopped. The build may still be running. Choose Resume updates or reload the saved graph.",
     };
   } catch (caught) {
     return {
       failure: savedGraphReadFailure(
         caught,
-        "Job status could not be observed. Server work may continue.",
+        "The build's status could not be read. It may still be running.",
       ),
       target: options.target,
       state: "paused",
       job,
       message:
-        "Job status could not be observed. This does not prove failure or cancellation. Resume observation or reload the declaration.",
+        "The build's status could not be read. This does not show that it failed or was canceled. Choose Resume updates or reload the saved graph.",
     };
   }
 }

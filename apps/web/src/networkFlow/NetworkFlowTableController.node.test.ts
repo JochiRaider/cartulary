@@ -13,7 +13,7 @@ import {
   validateTableReceipt,
 } from "./networkFlowTableOperation";
 import { networkFlowTableRecoveryItems } from "./networkFlowTableRecoveryItems";
-import { tableAuthority, tableFixture } from "./tableLifecycleTestFixtures";
+import { tableAuthority, tableFixture } from "./tableLifecycleTestSupport";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -131,7 +131,7 @@ describe("Table lifecycle operations", () => {
     expect(dispatch).toBeTypeOf("function");
     s.setAuthority({ role: "viewer" });
     expect(() => dispatch()).toThrow(
-      "Table mutation authority changed before dispatch.",
+      "Your access to change tables changed before sending.",
     );
     await request;
     expect(s.controller.getSnapshot().operation?.status).toBe("rejected");

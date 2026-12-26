@@ -1,7 +1,4 @@
-import {
-  timelineInspectorMessageTestId,
-  timelineInspectorTestId,
-} from "@cartulary/ui-contracts";
+import { timelineInspectorTestId } from "@cartulary/ui-contracts";
 import type {
   InspectorConfig,
   InspectorDisabledCondition,
@@ -199,7 +196,6 @@ export function TimelineWorkbookInspector({
       <WorkbookInspectorFeedbackView
         feedback={visibleFeedback}
         neutralStyle={bodyStyle}
-        testId={timelineInspectorMessageTestId()}
       />
     ) : null;
   const withSupplement = (
@@ -419,7 +415,6 @@ export function TimelineWorkbookInspector({
                         : visibleFeedback
                     }
                     neutralStyle={bodyStyle}
-                    testId={timelineInspectorMessageTestId()}
                   />
                 ),
               }

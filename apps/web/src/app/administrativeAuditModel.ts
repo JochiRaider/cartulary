@@ -5,6 +5,7 @@ import {
   auditFilterFields,
   normalizeAuditFilters,
 } from "../shared/auditReadValues";
+import { countNoun } from "../shared/countNoun";
 
 export {
   type AuditField,
@@ -185,6 +186,7 @@ export function initialAuditState(): AuditState {
     announcementSequence: 0,
   };
 }
+/** What a page holds. Its position and its paging are the pager's to show. */
 export function auditPageSummary(page: AuditPage) {
-  return `Page ${page.descriptor.number}: ${page.rows.length} event${page.rows.length === 1 ? "" : "s"}. ${page.paging.has_more ? "More events available." : "No further events on this continuation."}`;
+  return `${countNoun(page.rows.length, "event", "events")}.`;
 }

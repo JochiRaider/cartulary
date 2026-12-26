@@ -33,7 +33,7 @@ import {
   defaultFilterDraft,
   emptyWorkbookQueryState,
   filterDraftMembers,
-  toggleSortField,
+  replaceWorkbookSort,
   updateGroupBy,
   workbookLayoutStateFromSavedViewLayoutJson,
   workbookQueryStateFromSavedViewQueryJson,
@@ -143,32 +143,18 @@ describe("workbook query controls", () => {
   it("emits stable schema keys for sort, filter, and group query controls", () => {
     const contract = requireViewContract(timelineViewSchemaId);
 
-    const sortedByHeader = toggleSortField(
+    const sortedByHeader = replaceWorkbookSort(
       contract,
       emptyWorkbookQueryState(),
-      "timeline.activity_utc_text",
+      [{ direction: "asc", fieldKey: "timeline.activity_sort_ts" }],
     );
     expect(buildQueryRequest(contract, sortedByHeader)).toEqual({
       sort: [{ direction: "asc", field_key: "timeline.activity_sort_ts" }],
     });
 
-    const nonSortableCollectionOnly = toggleSortField(
-      contract,
-      emptyWorkbookQueryState(),
-      "timeline.tags",
-    );
-    expect(buildQueryRequest(contract, nonSortableCollectionOnly)).toEqual({});
-
-    const nonSortableCollectionHeader = toggleSortField(
-      contract,
-      sortedByHeader,
-      "timeline.tags",
-    );
-    expect(nonSortableCollectionHeader).toBe(sortedByHeader);
-
     const grouped = updateGroupBy(
       contract,
-      nonSortableCollectionHeader,
+      sortedByHeader,
       "timeline.capture_state",
     );
     const filtered = applyFilterDraft(contract, grouped, {
@@ -208,18 +194,11 @@ describe("workbook query controls", () => {
   it("compiles query requests with schema field keys and capability metadata", () => {
     const contract = requireViewContract(timelineViewSchemaId);
 
-    const sortedByHeader = toggleSortField(
+    const sortedByHeader = replaceWorkbookSort(
       contract,
       emptyWorkbookQueryState(),
-      "timeline.activity_utc_text",
+      [{ direction: "asc", fieldKey: "timeline.activity_sort_ts" }],
     );
-    const ignoredLabelSort = toggleSortField(
-      contract,
-      sortedByHeader,
-      "Occurred",
-    );
-    expect(ignoredLabelSort).toBe(sortedByHeader);
-
     const grouped = updateGroupBy(
       contract,
       sortedByHeader,
@@ -308,11 +287,9 @@ describe("workbook query controls", () => {
       ),
     ).toBe(false);
 
-    const withSort = toggleSortField(
-      contract,
-      emptyWorkbookQueryState(),
-      "timeline.activity_utc_text",
-    );
+    const withSort = replaceWorkbookSort(contract, emptyWorkbookQueryState(), [
+      { direction: "asc", fieldKey: "timeline.activity_sort_ts" },
+    ]);
     const withGroup = updateGroupBy(
       contract,
       withSort,

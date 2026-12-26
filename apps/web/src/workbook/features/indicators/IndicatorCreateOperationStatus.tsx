@@ -1,4 +1,3 @@
-import { indicatorCreateTestId } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef } from "react";
 import { Button } from "../../../shared/controls/controls";
 import {
@@ -29,11 +28,7 @@ export function IndicatorCreateOperationStatus({
     entry.phase === "preparing" ||
     entry.phase === "submitting";
   return (
-    <div
-      ref={container}
-      style={observationStack}
-      data-testid={indicatorCreateTestId("result")}
-    >
+    <div ref={container} style={observationStack}>
       <p ref={status} role="status" tabIndex={-1} style={observationText}>
         {entry.receipt
           ? `Indicator available: ${String(entry.receipt.row.cells["indicator.display_value"]?.value ?? "")}`

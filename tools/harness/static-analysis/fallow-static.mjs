@@ -24,6 +24,7 @@ import {
 } from "../output/index.mjs";
 import {
   buildBlockingPackageSurfaceConfig,
+  buildProductionWebSurfaceConfig,
   buildResolvedFallowConfig,
   defaultFallowReachabilityOwnerPath,
 } from "./fallow-reachability.mjs";
@@ -35,6 +36,10 @@ import { assertSchema } from "../contract/schema-validation.mjs";
 
 const target = "frontend-fallow-static";
 const fallowSummarySchemaID = validateFallowStaticSummary.schemaID;
+// The bounded reports rerun dead-code under a narrower configuration. Their
+// findings fail the target through their own policy and stay out of the
+// report totals, which would otherwise count the same code twice.
+const boundedReports = new Set(["package-surface-dead-code", "production-web-dead-code"]);
 function nowUTC() {
   return new Date().toISOString();
 }
@@ -235,6 +240,22 @@ export async function runFallowStatic({
       )}\n`,
     );
     const packageSurfaceConfigRel = repoRel(root, packageSurfaceConfig);
+    const productionWebConfig = path.join(
+      reportRoot,
+      "production-web-fallowrc.json",
+    );
+    secureWriteFile(
+      productionWebConfig,
+      `${JSON.stringify(
+        buildProductionWebSurfaceConfig({
+          config: reachability.config,
+          owner: reachability.owner,
+        }),
+        null,
+        2,
+      )}\n`,
+    );
+    const productionWebConfigRel = repoRel(root, productionWebConfig);
 
     const deadCodeJSON = path.join(reportRoot, "dead-code.json");
     const deadCodeSARIF = path.join(reportRoot, "dead-code.sarif");
@@ -244,6 +265,10 @@ export async function runFallowStatic({
     const packageSurfaceJSON = path.join(
       reportRoot,
       "package-surface-dead-code.json",
+    );
+    const productionWebJSON = path.join(
+      reportRoot,
+      "production-web-dead-code.json",
     );
 
     const artifactFiles = [
@@ -255,6 +280,8 @@ export async function runFallowStatic({
       ["health_json", healthJSON, "json"],
       ["package_surface_config", packageSurfaceConfig, "json"],
       ["package_surface_dead_code", packageSurfaceJSON, "json"],
+      ["production_web_config", productionWebConfig, "json"],
+      ["production_web_dead_code", productionWebJSON, "json"],
     ];
     runs.push(...await runFallowBatch([
       {
@@ -323,6 +350,22 @@ export async function runFallowStatic({
         ],
         outputFile: packageSurfaceJSON,
       },
+      {
+        reportRoot,
+        name: "production-web-dead-code",
+        args: [
+          "dead-code",
+          "--config",
+          productionWebConfigRel,
+          "--format",
+          "json",
+          "--quiet",
+          "--no-cache",
+          "--output-file",
+          productionWebJSON,
+        ],
+        outputFile: productionWebJSON,
+      },
     ], execute));
 
     for (const run of runs) {
@@ -339,6 +382,7 @@ export async function runFallowStatic({
     }
     const reports = [];
     let packageSurfaceFindings = [];
+    let productionWebFindings = [];
     let webSurfaceFindings = [];
     let deadCodeReport;
     let completeReports = 0;
@@ -355,7 +399,7 @@ export async function runFallowStatic({
       }
       try {
         const data = readJSON(run.outputFile);
-        validateFallowReport(data, run.name === "package-surface-dead-code" ? "dead-code" : run.name);
+        validateFallowReport(data, boundedReports.has(run.name) ? "dead-code" : run.name);
         if (run.name === "dead-code") {
           deadCodeReport = data;
           webSurfaceFindings = collectBlockingWebSurfaceFindings(data, reachability.owner.blocking_web_surface);
@@ -366,8 +410,13 @@ export async function runFallowStatic({
           packageSurfaceFindings = collectBlockingPackageSurfaceFindings(data, reachability.owner.blocking_package_surfaces, bindings);
           failures.push(...packageSurfaceFindings.map((finding) => record("harness", "tool_diagnostic_failure",
             `unused manual package export ${finding.symbol}`, run.outputFile, `${finding.package_name}:${finding.symbol}`)));
+        } else if (run.name === "production-web-dead-code") {
+          productionWebFindings = collectBlockingWebSurfaceFindings(data, reachability.owner.production_web_surface);
+          failures.push(...productionWebFindings.map((finding) => record("harness", "tool_diagnostic_failure",
+            `${finding.rule} outside tests: ${finding.path}${finding.symbol ? ` (${finding.symbol})` : ""}`,
+            run.outputFile, `production:${finding.path}:${finding.symbol ?? finding.rule}`)));
         }
-        if (run.name !== "package-surface-dead-code") reports.push(reportFromRun(root, run, data));
+        if (!boundedReports.has(run.name)) reports.push(reportFromRun(root, run, data));
         completeReports += 1;
         if (run.exitCode === 1) warnings.push({
           kind: "fallow_nonblocking_exit",
@@ -399,7 +448,7 @@ export async function runFallowStatic({
     // resolved configurations. Raw reports and the rendered Markdown stay only
     // for a failure or a raw diagnostics request (TH-HARNESS-REQ-873).
     const rawRetained = failures.length > 0 || rawOutputRequested(env);
-    const rawFiles = new Set([deadCodeJSON, deadCodeSARIF, deadCodeMarkdown, dupesJSON, healthJSON, packageSurfaceJSON]);
+    const rawFiles = new Set([deadCodeJSON, deadCodeSARIF, deadCodeMarkdown, dupesJSON, healthJSON, packageSurfaceJSON, productionWebJSON]);
     const retainedArtifact = (file) => rawRetained || !rawFiles.has(file);
     if (!rawRetained) {
       for (const file of rawFiles) removePrivateFile(file);
@@ -423,7 +472,7 @@ export async function runFallowStatic({
       warnings.push({
         kind: "fallow_findings",
         issue_count: totals.issue_count,
-        message: "Findings outside the bounded web and package policies remain advisory static-analysis evidence.",
+        message: "Findings outside the bounded web, package and production-web policies remain advisory static-analysis evidence.",
       });
     }
 
@@ -477,6 +526,12 @@ export async function runFallowStatic({
               }),
             ),
             report_path: rawRetained ? repoRel(root, packageSurfaceJSON) : null,
+          },
+          production_web_surface: {
+            ...reachability.owner.production_web_surface,
+            finding_count: productionWebFindings.length,
+            findings: productionWebFindings,
+            report_path: rawRetained ? repoRel(root, productionWebJSON) : null,
           },
         },
       },

@@ -17,6 +17,8 @@ import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import { createRichTimelineIncident } from "./support/visual/timelineVisualFixture";
 
+test.use({ runtimeErrors: "reject" });
+
 test.describe("Account navigation presentation", () => {
   // This email is visible fixture data in the search field and user row.
   // It must remain independent of source paths, titles and execution ordering.
@@ -116,7 +118,7 @@ test.describe("Account navigation presentation", () => {
     await expect(trigger).toHaveAttribute("title", label);
     await page
       .getByRole("dialog", { name: "Account settings" })
-      .getByRole("button", { name: "Close", exact: true })
+      .getByRole("button", { name: "Close account settings", exact: true })
       .click();
     await withPresentation(page, { zoom: "200%" }, async () => {
       await trigger.click();

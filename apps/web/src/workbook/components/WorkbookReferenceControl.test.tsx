@@ -232,10 +232,12 @@ it("stages corrected date ranges enum values and exact literal sets until apply 
       groupBy: null,
     },
   });
-  expect(screen.getByRole("button", { name: "Previous" })).toHaveProperty(
-    "disabled",
-    true,
-  );
+  // The cursor is reset: the first page has no page before it.
+  expect(
+    screen
+      .getByRole("button", { name: "Previous" })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
   expect(
     screen.getByRole("button", { name: "Remove selected Candidate 101" }),
   ).toBeTruthy();
@@ -660,8 +662,12 @@ it("keeps a keyboard-activated Next focusable through pending and exhausted read
   expect(document.activeElement).toBe(next);
   expect(next).toHaveProperty("disabled", false);
   expect(next.getAttribute("aria-disabled")).toBe("true");
+  // An exhausted command stays in place and unavailable, and is never
+  // disabled natively, whether or not it holds focus.
   screen.getByRole("button", { name: "Elsewhere" }).focus();
-  await waitFor(() => expect(next).toHaveProperty("disabled", true));
+  expect(next.isConnected).toBe(true);
+  expect(next).toHaveProperty("disabled", false);
+  expect(next.getAttribute("aria-disabled")).toBe("true");
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -715,16 +721,22 @@ it("keeps First and Previous as focus anchors during held reads", async () => {
   expect(page).toHaveBeenCalledTimes(3);
   expect(first).toHaveProperty("disabled", false);
   expect(first.getAttribute("aria-disabled")).toBe("true");
+  expect(first.getAttribute("aria-busy")).toBe("true");
+  expect(document.activeElement).toBe(first);
   fireEvent.click(first);
   expect(page).toHaveBeenCalledTimes(3);
   const firstRequest = page.mock.calls[2]?.[0];
   if (!firstRequest) throw new Error("Missing First request");
   await act(async () => settleFirst?.(accepted(firstRequest, 0)));
-  expect(document.activeElement).toBe(first);
-  expect(first).toHaveProperty("disabled", false);
-  expect(first.getAttribute("aria-disabled")).toBe("true");
-  screen.getByRole("button", { name: "Elsewhere" }).focus();
-  await waitFor(() => expect(first).toHaveProperty("disabled", true));
+  // On page one First is no longer drawn, and the candidates take its focus.
+  expect(first.isConnected).toBe(false);
+  expect(document.activeElement).not.toBe(document.body);
+  expect(
+    screen
+      .getByRole("checkbox", { name: `Candidate 1 (${id(1)})` })
+      .closest("fieldset, [role='group']")
+      ?.contains(document.activeElement),
+  ).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   await screen.findByRole("checkbox", { name: `Candidate 101 (${id(101)})` });
   const previous = screen.getByRole("button", { name: "Previous" });
@@ -771,8 +783,8 @@ it("does not reclaim focus when a pending reference read completes after departu
   fireEvent.click(
     screen.getByRole("button", { name: "Choose linked records" }),
   );
-  const next = screen.getByRole("button", { name: "Next" });
-  await waitFor(() => expect(next).toHaveProperty("disabled", false));
+  const next = await screen.findByRole("button", { name: "Next" });
+  expect(next.getAttribute("aria-disabled")).toBe("false");
   next.focus();
   fireEvent.click(next);
   const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
@@ -781,7 +793,7 @@ it("does not reclaim focus when a pending reference read completes after departu
   if (!nextRequest) throw new Error("Missing Next request");
   await act(async () => settle?.(accepted(nextRequest, 100)));
   expect(document.activeElement).toBe(elsewhere);
-  expect(next).toHaveProperty("disabled", true);
+  expect(next.getAttribute("aria-disabled")).toBe("true");
   expect(page).toHaveBeenCalledTimes(2);
   expect(write).not.toHaveBeenCalled();
 });
@@ -817,8 +829,8 @@ it("retires pending read focus on source replacement and popup closure", async (
   fireEvent.click(
     screen.getByRole("button", { name: "Choose linked records" }),
   );
-  const next = screen.getByRole("button", { name: "Next" });
-  await waitFor(() => expect(next).toHaveProperty("disabled", false));
+  const next = await screen.findByRole("button", { name: "Next" });
+  expect(next.getAttribute("aria-disabled")).toBe("false");
   next.focus();
   fireEvent.click(next);
   const surface = screen.getByLabelText("Reference surface");
@@ -877,8 +889,8 @@ it("retires a pending read when the ordinary filter is applied", async () => {
   fireEvent.change(surface, {
     target: { value: "cartulary.view.timeline.v2" },
   });
-  const next = screen.getByRole("button", { name: "Next" });
-  await waitFor(() => expect(next).toHaveProperty("disabled", false));
+  const next = await screen.findByRole("button", { name: "Next" });
+  expect(next.getAttribute("aria-disabled")).toBe("false");
   next.focus();
   fireEvent.click(next);
   fireEvent.click(screen.getByText("Linked Records ordering and filters"));
@@ -935,8 +947,8 @@ it("retires a pending read when the parent record is replaced", async () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Choose linked records" }),
   );
-  const next = screen.getByRole("button", { name: "Next" });
-  await waitFor(() => expect(next).toHaveProperty("disabled", false));
+  const next = await screen.findByRole("button", { name: "Next" });
+  expect(next.getAttribute("aria-disabled")).toBe("false");
   next.focus();
   fireEvent.click(next);
   const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
@@ -979,8 +991,8 @@ it("conceals a pending picker without restoring obsolete focus on authority loss
   fireEvent.click(
     screen.getByRole("button", { name: "Choose linked records" }),
   );
-  const next = screen.getByRole("button", { name: "Next" });
-  await waitFor(() => expect(next).toHaveProperty("disabled", false));
+  const next = await screen.findByRole("button", { name: "Next" });
+  expect(next.getAttribute("aria-disabled")).toBe("false");
   next.focus();
   fireEvent.click(next);
   const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
@@ -1052,9 +1064,9 @@ it("keeps keyboard Retry present during a held read and permits repeated failure
   fireEvent.click(retry);
   await screen.findByRole("option", { name: `Candidate 1 (${id(1)})` });
   expect(page).toHaveBeenCalledTimes(3);
-  expect(document.activeElement).toBe(retry);
-  act(() => screen.getByRole("button", { name: "Cancel references" }).focus());
+  // Retry leaves once its read succeeds, and the candidates take its focus.
   expect(screen.queryByRole("button", { name: "Retry references" })).toBeNull();
+  expect(document.activeElement?.tagName).toBe("SELECT");
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -1190,6 +1202,11 @@ it("uses a labelled local fallback when a sole selected item has no candidate", 
     name: "Decision candidates",
   });
   expect(candidate).toHaveProperty("disabled", true);
+  // A result that fits one page draws no paging at all.
+  expect(screen.queryByRole("navigation")).toBeNull();
+  for (const name of ["First", "Previous", "Next"])
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  expect(screen.getByText("No candidates match this query.")).toBeTruthy();
   const remove = screen.getByRole("button", {
     name: `Remove selected ${id(800)}`,
   });
@@ -1340,7 +1357,7 @@ it("uses committed target presentation without retargeting staged identity or ed
   expect(write).not.toHaveBeenCalled();
 });
 
-it("keeps settled collection Retry geometry while plain activations retain every staged identity", async () => {
+it("removes collection Retry once its read succeeds while plain activations retain every staged identity", async () => {
   const user = userEvent.setup();
   const store = new WorkbookInspectorDraftStore();
   store.setAuthority(taskAuthority);
@@ -1376,8 +1393,7 @@ it("keeps settled collection Retry geometry while plain activations retain every
     screen.getByRole("checkbox", { name: `Candidate 2 (${id(2)})` }),
   );
   expect(first).toHaveProperty("checked", true);
-  expect(retry.isConnected).toBe(true);
-  expect(retry).toHaveProperty("disabled", true);
+  expect(retry.isConnected).toBe(false);
   expect(screen.getByText(/Selected for this edit: 2/)).toBeTruthy();
   expect(page).toHaveBeenCalledTimes(2);
   expect(write).not.toHaveBeenCalled();

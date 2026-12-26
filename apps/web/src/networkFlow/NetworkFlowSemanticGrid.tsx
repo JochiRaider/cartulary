@@ -1,9 +1,13 @@
 import {
   type GridCellAnchor,
   type GridCellRange,
+  type GridColumn,
   type GridDataRow,
   type GridDataState,
+  type GridGroupingDescriptor,
   type GridHandle,
+  type GridRowGutter,
+  type GridRowIdentity,
   type GridSortEntry,
   GridViewport,
   SemanticDataGrid,
@@ -14,9 +18,11 @@ import {
 } from "@cartulary/ui-contracts";
 import {
   type CSSProperties,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -55,6 +61,7 @@ export function NetworkFlowAcceptedGrid({
   counterSemantics,
   error,
   filtered,
+  focusPort,
   loadGenerationKey = 0,
   loadState,
   onResetQuery,
@@ -65,11 +72,13 @@ export function NetworkFlowAcceptedGrid({
   semanticPageSelection = false,
   rows,
   sort,
+  toolbarActions,
   onSelectionChange,
 }: {
   readonly counterSemantics?: NetworkFlowTable["counter_semantics"] | undefined;
   readonly error: NetworkFlowRequestError | null;
   readonly filtered: boolean;
+  readonly focusPort?: NetworkFlowGridFocusPort | undefined;
   readonly loadGenerationKey?: string | number | undefined;
   readonly loadState: NetworkFlowQueryLoadState;
   readonly onResetQuery: () => void;
@@ -80,6 +89,8 @@ export function NetworkFlowAcceptedGrid({
   readonly semanticPageSelection?: boolean;
   readonly rows: readonly NetworkFlowRow[];
   readonly sort: readonly NetworkFlowSort[];
+  /** The owner's commands on the rows, shown at the start of the toolbar. */
+  readonly toolbarActions?: ReactNode;
   readonly onSelectionChange: (
     activeAnchor: GridCellAnchor | null,
     cellRange: GridCellRange | null,
@@ -118,67 +129,39 @@ export function NetworkFlowAcceptedGrid({
     surfaceLabel: "accepted Network Flow rows",
   });
   return (
-    <NetworkFlowGridFrame
-      columnsControl={layout}
+    <NetworkFlowInspectedGrid
+      columns={columns}
+      dataRows={dataRows}
+      dataState={dataState}
+      focusPort={focusPort}
       gridSchemaId="network_flow.accepted_rows.v1"
+      layout={layout}
       onSelectionChange={onSelectionChange}
+      onSortChange={(nextSort) =>
+        onSortChange(
+          nextSort.flatMap((entry) =>
+            sortableFieldKeys.has(entry.fieldKey)
+              ? [
+                  {
+                    field_key: entry.fieldKey as NetworkFlowSort["field_key"],
+                    direction: entry.direction,
+                  },
+                ]
+              : [],
+          ),
+        )
+      }
       resetKey={resetKey}
-      semanticPageSelection={semanticPageSelection}
       rows={rows}
-    >
-      {({
-        activeAnchor,
-        cellRange,
-        gridRef,
-        onActiveAnchorChange,
-        onCellRangeChange,
-      }) => (
-        <SemanticDataGrid
-          ref={gridRef}
-          accessibleLabel="Accepted Network Flow rows"
-          activeRowIdentity={activeAnchor?.rowIdentity ?? null}
-          cellRange={cellRange}
-          columns={columns}
-          dataRows={dataRows}
-          dataState={dataState}
-          density="default"
-          interactionMode={{
-            kind: "read_only",
-            label:
-              "Network Flow rows are read-only. Range selection and copy are available.",
-          }}
-          onActiveCellChange={onActiveAnchorChange}
-          onCellRangeChange={onCellRangeChange}
-          onColumnReorder={layout.onColumnReorder}
-          onColumnSizingIntent={(intent) =>
-            layout.onColumnSizingIntent(intent, gridRef.current?.columnSizing)
-          }
-          onSortChange={(nextSort) =>
-            onSortChange(
-              nextSort.flatMap((entry) =>
-                sortableFieldKeys.has(entry.fieldKey)
-                  ? [
-                      {
-                        field_key:
-                          entry.fieldKey as NetworkFlowSort["field_key"],
-                        direction: entry.direction,
-                      },
-                    ]
-                  : [],
-              ),
-            )
-          }
-          rowGutter={{ label: "Source row", minWidth: 56, width: 64 }}
-          sort={sort.map(
-            (entry): GridSortEntry => ({
-              fieldKey: entry.field_key,
-              direction: entry.direction,
-            }),
-          )}
-          surface={networkFlowGridSurface("network_flow.accepted_rows.v1")}
-        />
+      semanticPageSelection={semanticPageSelection}
+      sort={sort.map(
+        (entry): GridSortEntry => ({
+          fieldKey: entry.field_key,
+          direction: entry.direction,
+        }),
       )}
-    </NetworkFlowGridFrame>
+      toolbarActions={toolbarActions}
+    />
   );
 }
 
@@ -186,6 +169,7 @@ export function NetworkFlowRejectedGrid({
   diagnostics,
   error,
   filtered,
+  focusPort,
   loadGenerationKey = 0,
   loadState,
   onResetQuery,
@@ -197,6 +181,7 @@ export function NetworkFlowRejectedGrid({
   readonly diagnostics: readonly NetworkFlowDiagnostic[];
   readonly error: NetworkFlowRequestError | null;
   readonly filtered: boolean;
+  readonly focusPort?: NetworkFlowGridFocusPort | undefined;
   readonly loadGenerationKey?: string | number | undefined;
   readonly loadState: NetworkFlowQueryLoadState;
   readonly onResetQuery: () => void;
@@ -231,50 +216,24 @@ export function NetworkFlowRejectedGrid({
     surfaceLabel: "rejected-row diagnostics",
   });
   return (
-    <NetworkFlowGridFrame
-      columnsControl={layout}
+    <NetworkFlowInspectedGrid
+      columns={columns}
+      dataRows={dataRows}
+      dataState={dataState}
+      focusPort={focusPort}
       gridSchemaId="network_flow.rejected_rows.v1"
+      layout={layout}
       resetKey={resetKey}
-      semanticPageSelection={semanticPageSelection}
       rows={diagnostics}
-    >
-      {({
-        activeAnchor,
-        cellRange,
-        gridRef,
-        onActiveAnchorChange,
-        onCellRangeChange,
-      }) => (
-        <SemanticDataGrid
-          ref={gridRef}
-          accessibleLabel="Rejected Network Flow diagnostics"
-          activeRowIdentity={activeAnchor?.rowIdentity ?? null}
-          cellRange={cellRange}
-          columns={columns}
-          dataRows={dataRows}
-          dataState={dataState}
-          density="default"
-          interactionMode={{
-            kind: "read_only",
-            label:
-              "Rejected-row diagnostics are read-only. Range selection and copy are available.",
-          }}
-          onActiveCellChange={onActiveAnchorChange}
-          onCellRangeChange={onCellRangeChange}
-          onColumnReorder={layout.onColumnReorder}
-          onColumnSizingIntent={(intent) =>
-            layout.onColumnSizingIntent(intent, gridRef.current?.columnSizing)
-          }
-          surface={networkFlowGridSurface("network_flow.rejected_rows.v1")}
-        />
-      )}
-    </NetworkFlowGridFrame>
+      semanticPageSelection={semanticPageSelection}
+    />
   );
 }
 
 export function NetworkFlowContributorGrid({
   contributors,
   error,
+  focusPort,
   loadGenerationKey = 0,
   loadState,
   onRetry,
@@ -284,6 +243,7 @@ export function NetworkFlowContributorGrid({
 }: {
   readonly contributors: readonly NetworkFlowContributor[];
   readonly error: NetworkFlowRequestError | null;
+  readonly focusPort?: NetworkFlowGridFocusPort | undefined;
   readonly loadGenerationKey?: string | number | undefined;
   readonly loadState: NetworkFlowQueryLoadState;
   readonly onRetry: () => void;
@@ -329,6 +289,7 @@ export function NetworkFlowContributorGrid({
     networkFlowContributorsForGrid,
   );
   const gridRef = useRef<GridHandle | null>(null);
+  useGridFocusPort(focusPort, gridRef);
   const [anchor, setAnchor] = useState<GridCellAnchor | null>(null);
   const [range, setRange] = useState<GridCellRange | null>(null);
   const resourceIds = contributors.map(
@@ -383,38 +344,18 @@ export function NetworkFlowContributorGrid({
     surfaceLabel: "graph contributors",
   });
   return (
-    <div style={gridFrameStyle}>
-      <ColumnLayoutControls control={layout} />
-      <GridViewport
-        blockSizing="fill"
-        style={gridViewportStyle}
-        testId={networkAnalysisTestId("contributor-grid")}
-      >
-        <SemanticDataGrid
-          ref={gridRef}
-          accessibleLabel="Network Flow graph contributors"
-          cellRange={semanticPageSelection ? range : undefined}
-          onActiveCellChange={semanticPageSelection ? setAnchor : undefined}
-          onCellRangeChange={semanticPageSelection ? setRange : undefined}
-          columns={columns}
-          dataRows={dataRows}
-          dataState={dataState}
-          density="default"
-          grouping={grouping}
-          interactionMode={{
-            kind: "read_only",
-            label:
-              "Network Flow contributors are read-only and preserve server order within workspace table groups.",
-          }}
-          onColumnReorder={layout.onColumnReorder}
-          onColumnSizingIntent={(intent) =>
-            layout.onColumnSizingIntent(intent, gridRef.current?.columnSizing)
-          }
-          rowGutter={{ label: "Source row", minWidth: 56, width: 64 }}
-          surface={networkFlowGridSurface("network_flow.graph_contributors.v1")}
-        />
-      </GridViewport>
-    </div>
+    <NetworkFlowGridFrame
+      cellRange={semanticPageSelection ? range : undefined}
+      columns={columns}
+      dataRows={dataRows}
+      dataState={dataState}
+      gridRef={gridRef}
+      gridSchemaId="network_flow.graph_contributors.v1"
+      grouping={grouping}
+      layout={layout}
+      onActiveCellChange={semanticPageSelection ? setAnchor : undefined}
+      onCellRangeChange={semanticPageSelection ? setRange : undefined}
+    />
   );
 }
 
@@ -425,6 +366,7 @@ export function NetworkFlowContributorGrid({
 export function NetworkFlowSeededGrid({
   emptyMessage,
   error,
+  focusPort,
   loadGenerationKey = 0,
   loadState,
   onRetry,
@@ -435,6 +377,7 @@ export function NetworkFlowSeededGrid({
   /** States the searched scope; an empty scope is not absence of flows. */
   readonly emptyMessage: string;
   readonly error: NetworkFlowRequestError | null;
+  readonly focusPort?: NetworkFlowGridFocusPort | undefined;
   readonly loadGenerationKey?: string | number | undefined;
   readonly loadState: NetworkFlowQueryLoadState;
   readonly onRetry: () => void;
@@ -481,6 +424,7 @@ export function NetworkFlowSeededGrid({
   );
   const dataRows = useStableGridProjection(rows, networkFlowRowsForGrid);
   const gridRef = useRef<GridHandle | null>(null);
+  useGridFocusPort(focusPort, gridRef);
   const loaded = networkFlowGridDataState({
     error,
     filtered: false,
@@ -495,35 +439,15 @@ export function NetworkFlowSeededGrid({
   const dataState: GridDataState =
     loaded.kind === "empty" ? { kind: "empty", message: emptyMessage } : loaded;
   return (
-    <div style={gridFrameStyle}>
-      <ColumnLayoutControls control={layout} />
-      <GridViewport
-        blockSizing="fill"
-        style={gridViewportStyle}
-        testId={networkAnalysisTestId("seeded-grid")}
-      >
-        <SemanticDataGrid
-          ref={gridRef}
-          accessibleLabel="Seeded flow results"
-          columns={columns}
-          dataRows={dataRows}
-          dataState={dataState}
-          density="default"
-          grouping={grouping}
-          interactionMode={{
-            kind: "read_only",
-            label:
-              "Seeded flow results are read-only and preserve server order within workspace table groups.",
-          }}
-          onColumnReorder={layout.onColumnReorder}
-          onColumnSizingIntent={(intent) =>
-            layout.onColumnSizingIntent(intent, gridRef.current?.columnSizing)
-          }
-          rowGutter={{ label: "Source row", minWidth: 56, width: 64 }}
-          surface={networkFlowGridSurface(gridSchemaId)}
-        />
-      </GridViewport>
-    </div>
+    <NetworkFlowGridFrame
+      columns={columns}
+      dataRows={dataRows}
+      dataState={dataState}
+      gridRef={gridRef}
+      gridSchemaId={gridSchemaId}
+      grouping={grouping}
+      layout={layout}
+    />
   );
 }
 
@@ -540,27 +464,159 @@ function networkFlowTableGrouping(tableNames: ReadonlyMap<string, string>) {
   };
 }
 
-function NetworkFlowGridFrame<Row extends object>({
-  children,
-  columnsControl,
+/** What the grid itself takes from each of the four grids. */
+type NetworkFlowGridContent<GridRow> = {
+  readonly activeRowIdentity?: GridRowIdentity | null | undefined;
+  readonly cellRange?: GridCellRange | null | undefined;
+  readonly columns: readonly GridColumn<GridRow>[];
+  readonly dataRows: readonly GridDataRow<GridRow>[];
+  readonly dataState: GridDataState;
+  readonly grouping?: GridGroupingDescriptor<GridRow> | undefined;
+  readonly onActiveCellChange?:
+    | ((anchor: GridCellAnchor | null) => void)
+    | undefined;
+  readonly onCellRangeChange?:
+    | ((range: GridCellRange | null) => void)
+    | undefined;
+  readonly onSortChange?:
+    | ((sort: readonly GridSortEntry[]) => void)
+    | undefined;
+  readonly sort?: readonly GridSortEntry[] | undefined;
+};
+
+/**
+ * What a Network Analysis grid declares by its schema. None of them edits
+ * (NF-REQ-054d), so each has a description and no interaction mode: nothing
+ * is drawn over the rows to say they are read-only (Design §12.8).
+ */
+const networkFlowGridDeclarations: Readonly<
+  Record<
+    NetworkFlowGridSchemaId,
+    {
+      readonly accessibleLabel: string;
+      readonly readOnlyDescription: string;
+      /** The rows carry their source row number in the gutter. */
+      readonly sourceRowGutter: boolean;
+      readonly viewportTestId: string | undefined;
+    }
+  >
+> = {
+  "network_flow.accepted_rows.v1": {
+    accessibleLabel: "Accepted Network Flow rows",
+    readOnlyDescription:
+      "Network Flow rows are read-only. Range selection and copy are available.",
+    sourceRowGutter: true,
+    viewportTestId: networkAnalysisTestId("accepted-grid"),
+  },
+  "network_flow.rejected_rows.v1": {
+    accessibleLabel: "Rejected Network Flow diagnostics",
+    readOnlyDescription:
+      "Rejected-row diagnostics are read-only. Range selection and copy are available.",
+    sourceRowGutter: false,
+    viewportTestId: networkAnalysisTestId("rejected-grid"),
+  },
+  "network_flow.graph_contributors.v1": {
+    accessibleLabel: "Network Flow graph contributors",
+    readOnlyDescription:
+      "Network Flow contributors are read-only and preserve server order within workspace table groups.",
+    sourceRowGutter: true,
+    viewportTestId: networkAnalysisTestId("contributor-grid"),
+  },
+  "network_flow.seeded_rows.v1": {
+    accessibleLabel: "Seeded flow results",
+    readOnlyDescription:
+      "Seeded flow results are read-only and preserve server order within workspace table groups.",
+    sourceRowGutter: true,
+    viewportTestId: undefined,
+  },
+};
+
+// The gutter is too narrow for its name, so its header shows the adapter's
+// `Row` and keeps the name for assistive technology.
+const sourceRowGutter = {
+  accessibleLabel: "Source row",
+  minWidth: 56,
+  width: 64,
+} satisfies GridRowGutter;
+
+/**
+ * The frame of every Network Analysis grid: the column commands over the
+ * grid, an optional panel beside it, and what the grids declare alike.
+ */
+function NetworkFlowGridFrame<GridRow>({
+  aside,
+  gridRef,
   gridSchemaId,
+  layout,
+  toolbarActions,
+  ...content
+}: NetworkFlowGridContent<GridRow> & {
+  readonly aside?: ReactNode;
+  readonly gridRef: RefObject<GridHandle | null>;
+  readonly gridSchemaId: NetworkFlowGridSchemaId;
+  readonly layout: ReturnType<typeof useNetworkFlowGridLayout>;
+  readonly toolbarActions?: ReactNode;
+}) {
+  const declaration = networkFlowGridDeclarations[gridSchemaId];
+  return (
+    <div style={gridFrameStyle}>
+      <GridToolbar actions={toolbarActions} control={layout} />
+      <div style={gridAndAsideStyle}>
+        <GridViewport
+          blockSizing="fill"
+          style={gridViewportStyle}
+          testId={declaration.viewportTestId}
+        >
+          <SemanticDataGrid
+            {...content}
+            ref={gridRef}
+            accessibleLabel={declaration.accessibleLabel}
+            density="default"
+            onColumnReorder={layout.onColumnReorder}
+            onColumnSizingIntent={(intent) =>
+              layout.onColumnSizingIntent(intent, gridRef.current?.columnSizing)
+            }
+            readOnlyDescription={declaration.readOnlyDescription}
+            rowGutter={
+              declaration.sourceRowGutter ? sourceRowGutter : undefined
+            }
+            surface={networkFlowGridSurface(gridSchemaId)}
+          />
+        </GridViewport>
+        {aside}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * An accepted-row or rejected-row grid: the frame, with the selection the
+ * workspace reads and the inspector of the active cell.
+ */
+function NetworkFlowInspectedGrid<Row extends object, GridRow>({
+  columns,
+  dataRows,
+  dataState,
+  focusPort,
+  gridSchemaId,
+  layout,
   onSelectionChange,
+  onSortChange,
   resetKey,
   semanticPageSelection = false,
   rows,
-}: {
-  readonly children: (state: {
-    readonly activeAnchor: GridCellAnchor | null;
-    readonly cellRange: GridCellRange | null;
-    readonly gridRef: RefObject<GridHandle | null>;
-    readonly onActiveAnchorChange: (anchor: GridCellAnchor | null) => void;
-    readonly onCellRangeChange: (range: GridCellRange | null) => void;
-  }) => React.ReactNode;
-  readonly columnsControl: ReturnType<typeof useNetworkFlowGridLayout>;
+  sort,
+  toolbarActions,
+}: Pick<
+  NetworkFlowGridContent<GridRow>,
+  "columns" | "dataRows" | "dataState" | "onSortChange" | "sort"
+> & {
+  readonly focusPort?: NetworkFlowGridFocusPort | undefined;
   readonly gridSchemaId: Extract<
     NetworkFlowGridSchemaId,
     "network_flow.accepted_rows.v1" | "network_flow.rejected_rows.v1"
   >;
+  readonly layout: ReturnType<typeof useNetworkFlowGridLayout>;
   readonly onSelectionChange?:
     | ((
         activeAnchor: GridCellAnchor | null,
@@ -570,12 +626,14 @@ function NetworkFlowGridFrame<Row extends object>({
   readonly resetKey: string;
   readonly semanticPageSelection?: boolean;
   readonly rows: readonly Row[];
+  readonly toolbarActions?: ReactNode;
 }) {
   const [activeAnchor, setActiveAnchor] = useState<GridCellAnchor | null>(null);
   const [cellRange, setCellRange] = useState<GridCellRange | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   useWorkbookSecondaryPanel(inspectorOpen, () => setInspectorOpen(false));
   const gridRef = useRef<GridHandle | null>(null);
+  useGridFocusPort(focusPort, gridRef);
   const focusRestorationRef = useRef(false);
   const lastRowIndexRef = useRef(0);
   const restoreGridAnchor = useCallback((anchor: GridCellAnchor) => {
@@ -655,7 +713,7 @@ function NetworkFlowGridFrame<Row extends object>({
       const anchorVisible = (anchor: GridCellAnchor) =>
         anchor.rowIdentity.kind === "extension_resource" &&
         rowResourceIds.includes(anchor.rowIdentity.resourceId) &&
-        columnsControl.orderedVisibleFieldKeys.includes(anchor.fieldKey);
+        layout.orderedVisibleFieldKeys.includes(anchor.fieldKey);
       const rangeVisible =
         cellRange === null ||
         (anchorVisible(cellRange.start) &&
@@ -709,17 +767,17 @@ function NetworkFlowGridFrame<Row extends object>({
     inspectorOpen,
     resetKey,
     semanticPageSelection,
-    columnsControl.orderedVisibleFieldKeys,
+    layout.orderedVisibleFieldKeys,
     restoreGridAnchor,
     rowResourceIds,
     rowResourceKey,
   ]);
-  const visibleFieldKey = columnsControl.orderedVisibleFieldKeys.join("\u0000");
+  const visibleFieldKey = layout.orderedVisibleFieldKeys.join("\u0000");
   useEffect(() => {
     void visibleFieldKey;
     if (
       activeAnchor === null ||
-      columnsControl.orderedVisibleFieldKeys.includes(activeAnchor.fieldKey)
+      layout.orderedVisibleFieldKeys.includes(activeAnchor.fieldKey)
     ) {
       return;
     }
@@ -729,7 +787,7 @@ function NetworkFlowGridFrame<Row extends object>({
     if (!semanticPageSelection || gridHadFocus.current) focusGridRoot(gridRef);
   }, [
     activeAnchor,
-    columnsControl.orderedVisibleFieldKeys,
+    layout.orderedVisibleFieldKeys,
     visibleFieldKey,
     semanticPageSelection,
   ]);
@@ -747,29 +805,10 @@ function NetworkFlowGridFrame<Row extends object>({
     : null;
 
   return (
-    <div style={gridFrameStyle}>
-      <ColumnLayoutControls control={columnsControl} />
-      <div style={gridAndInspectorStyle}>
-        <GridViewport
-          blockSizing="fill"
-          style={gridViewportStyle}
-          testId={networkAnalysisTestId(
-            gridSchemaId === "network_flow.accepted_rows.v1"
-              ? "accepted-grid"
-              : "rejected-grid",
-          )}
-        >
-          {children({
-            activeAnchor,
-            cellRange,
-            gridRef,
-            onActiveAnchorChange: handleActiveAnchorChange,
-            onCellRangeChange: setCellRange,
-          })}
-        </GridViewport>
-        {activeRow === null ||
-        activeAnchor === null ||
-        !inspectorOpen ? null : (
+    <NetworkFlowGridFrame
+      activeRowIdentity={activeAnchor?.rowIdentity ?? null}
+      aside={
+        activeRow === null || activeAnchor === null || !inspectorOpen ? null : (
           <NetworkFlowInspector
             anchor={activeAnchor}
             gridSchemaId={gridSchemaId}
@@ -779,23 +818,43 @@ function NetworkFlowGridFrame<Row extends object>({
               restoreGridAnchor(activeAnchor);
             }}
           />
-        )}
-      </div>
-    </div>
+        )
+      }
+      cellRange={cellRange}
+      columns={columns}
+      dataRows={dataRows}
+      dataState={dataState}
+      gridRef={gridRef}
+      gridSchemaId={gridSchemaId}
+      layout={layout}
+      onActiveCellChange={handleActiveAnchorChange}
+      onCellRangeChange={setCellRange}
+      onSortChange={onSortChange}
+      sort={sort}
+      toolbarActions={toolbarActions}
+    />
   );
 }
 
-function ColumnLayoutControls({
+/**
+ * The one row of commands over a grid: the owner's commands on its rows at
+ * the start, the column layout commands at the end.
+ */
+function GridToolbar({
+  actions,
   control,
 }: {
+  readonly actions?: ReactNode;
   readonly control: ReturnType<typeof useNetworkFlowGridLayout>;
 }) {
   const [announcement, setAnnouncement] = useState("");
   return (
     <div style={layoutToolbarStyle}>
+      <div style={toolbarActionsStyle}>{actions}</div>
       <details
         className="network-flow-advanced"
         data-testid={networkAnalysisTestId("column-menu")}
+        style={columnMenuAnchorStyle}
       >
         <summary>Columns</summary>
         <div className="network-flow-popover" style={columnMenuStyle}>
@@ -968,6 +1027,20 @@ function NetworkFlowInspector<Row extends object>({
   );
 }
 
+/**
+ * How a grid's surroundings move focus to it: the grid fills the port with a
+ * function that focuses its root. The paging of a result uses it when its
+ * focused command is no longer drawn (Design §12.8).
+ */
+export type NetworkFlowGridFocusPort = RefObject<(() => void) | null>;
+
+function useGridFocusPort(
+  port: NetworkFlowGridFocusPort | undefined,
+  gridRef: RefObject<GridHandle | null>,
+) {
+  useImperativeHandle(port, () => () => focusGridRoot(gridRef), [gridRef]);
+}
+
 function focusGridRoot(gridRef: RefObject<GridHandle | null>) {
   queueMicrotask(() => gridRef.current?.requestFocus({ kind: "root" }));
 }
@@ -1074,7 +1147,7 @@ const gridFrameStyle = {
   minWidth: 0,
 } satisfies CSSProperties;
 
-const gridAndInspectorStyle = {
+const gridAndAsideStyle = {
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr) auto",
   minBlockSize: 0,
@@ -1092,8 +1165,21 @@ const layoutToolbarStyle = {
   borderBlockEnd: "var(--ct-border-hairline)",
   display: "flex",
   gap: "var(--ct-spacing-sm)",
-  justifyContent: "flex-end",
   padding: "var(--ct-spacing-xs) var(--ct-spacing-md)",
+} satisfies CSSProperties;
+
+// Takes the row's free room, which keeps the layout commands at its end.
+const toolbarActionsStyle = {
+  alignItems: "center",
+  display: "flex",
+  flex: "1 1 0",
+  gap: "var(--ct-spacing-sm)",
+  minInlineSize: 0,
+} satisfies CSSProperties;
+
+// The menu is placed from its own disclosure.
+const columnMenuAnchorStyle = {
+  position: "relative",
 } satisfies CSSProperties;
 
 const columnMenuStyle = {

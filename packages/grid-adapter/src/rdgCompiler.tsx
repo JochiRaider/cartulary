@@ -40,8 +40,8 @@ import { bindGridEditorReveal } from "./editorReveal";
 import {
   type GridResolvedSemanticState,
   type GridSemanticMarker,
-  gridRowGutterMarkers,
-  gridSemanticStateClassNames,
+  gridCellStateClassNames,
+  gridPendingRowMarkers,
   mergeGridSemanticState,
   resolveGridSemanticState,
 } from "./semanticState";
@@ -80,10 +80,6 @@ type CompileGridColumnsInput<Row> = {
     row: GridDataRow<Row>,
     column: GridColumn<Row>,
   ) => GridSemanticStateInput;
-  /** The row state its owner reports, shown as markers in the gutter. */
-  readonly rowOwnerStateFor: (
-    row: GridDataRow<Row>,
-  ) => GridSemanticStateInput | undefined;
   readonly editable: boolean;
   readonly isCellRangeSelected: (
     row: GridDataRow<Row>,
@@ -179,7 +175,6 @@ export function compileGridColumns<Row>({
   registerEditorSession,
   registerSemanticCell,
   rowGutter,
-  rowOwnerStateFor,
   surface,
 }: CompileGridColumnsInput<Row>): readonly Column<
   GridDataRow<Row>,
@@ -279,7 +274,7 @@ export function compileGridColumns<Row>({
           data-grid-field-key={gridRowGutterColumnKey}
           ref={(node) =>
             markSemanticHeaderCell(node, {
-              accessibleLabel: undefined,
+              accessibleLabel: rowGutter.accessibleLabel,
               fieldKey: gridRowGutterColumnKey,
               testId: rowGutter.headerTestId,
             })
@@ -294,9 +289,6 @@ export function compileGridColumns<Row>({
           data-grid-field-key={gridRowGutterColumnKey}
           ref={(node) => markSemanticGutterCell(node, row.gutterTestId)}
         >
-          <GridStateMarkers
-            markers={gridRowGutterMarkers(rowOwnerStateFor(row), "data row")}
-          />
           {row.gutterContent ?? row.gutterLabel ?? ""}
         </span>
       ),
@@ -307,8 +299,8 @@ export function compileGridColumns<Row>({
           data-grid-field-key={gridRowGutterColumnKey}
         >
           <GridStateMarkers
-            markers={gridRowGutterMarkers(
-              { pending: row.pending },
+            markers={gridPendingRowMarkers(
+              row.pending,
               gridNewRowGutterName.toLowerCase(),
             )}
           />
@@ -1104,7 +1096,7 @@ function markSemanticDataCell(
   const cell = node?.closest<HTMLElement>('[role="gridcell"]');
   if (cell === undefined || cell === null) return null;
   const requiredClasses = new Set(
-    gridSemanticStateClassNames("cell", state)
+    gridCellStateClassNames(state)
       .split(" ")
       .filter((className) => className !== "cartulary-grid-cell"),
   );
@@ -1232,7 +1224,7 @@ function dataCellClass(
   return [
     "cartulary-grid-data-cell",
     alignmentClass(align),
-    gridSemanticStateClassNames("cell", state),
+    gridCellStateClassNames(state),
   ]
     .filter((value) => value !== undefined)
     .join(" ");

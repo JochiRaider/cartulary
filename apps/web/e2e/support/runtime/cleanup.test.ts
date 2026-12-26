@@ -21,6 +21,7 @@ import {
   observePageRequests,
   rejectUnexpectedPageErrors,
 } from "./observations";
+import { expectConsoleErrors, RuntimeErrorGate } from "./runtimeErrors";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -833,4 +834,104 @@ describe("owned page observations", () => {
       expect(resource.close).toHaveBeenCalledOnce();
     },
   );
+});
+
+describe("owned runtime errors", () => {
+  function observed() {
+    const { scope, context, resource } = fixture();
+    const events = new EventEmitter();
+    Object.assign(resource, {
+      on: events.on.bind(events),
+      off: events.off.bind(events),
+    });
+    const page = { context: () => context } as unknown as Page;
+    const consoleMessage = (type: string, text: string) =>
+      events.emit("console", { type: () => type, text: () => text });
+    const pageError = (message: string) =>
+      events.emit("weberror", { error: () => new Error(message) });
+    return { scope, context, events, page, consoleMessage, pageError };
+  }
+
+  it("records page errors and unexpected console errors until settlement", async () => {
+    const { scope, context, events, consoleMessage, pageError } = observed();
+    const gate = new RuntimeErrorGate();
+    await scope.newContext();
+    gate.observe(context, scope);
+    expect(gate.findings()).toEqual([]);
+
+    consoleMessage("warning", "only a warning");
+    consoleMessage(
+      "error",
+      "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    );
+    consoleMessage(
+      "error",
+      "WebSocket connection to 'wss://host/ws/v1/incidents/1' failed: Error during WebSocket handshake: Unexpected response code: 404",
+    );
+    expect(gate.findings()).toEqual([]);
+
+    consoleMessage("error", "written by a script");
+    consoleMessage("error", "It Failed to load resource: by its own account");
+    pageError("thrown by a script");
+    const found = [
+      "console error: written by a script",
+      "console error: It Failed to load resource: by its own account",
+      "page error: thrown by a script",
+    ];
+    expect(gate.findings()).toEqual(found);
+
+    await scope.closeContext(context);
+    expect(events.listenerCount("console")).toBe(0);
+    expect(events.listenerCount("weberror")).toBe(0);
+    consoleMessage("error", "after settlement");
+    pageError("after settlement");
+    expect(gate.findings()).toEqual(found);
+    await scope.dispose();
+  });
+
+  it("expects a declared entry only after its declaration and requires it to appear", async () => {
+    const { scope, context, page, consoleMessage } = observed();
+    const refusal =
+      "Loading the image 'https://probe.invalid/probe.png' violates the following Content Security Policy directive: \"default-src 'none'\".";
+    expect(() => expectConsoleErrors(page, "content_policy_refusal")).toThrow(
+      "Only a row that rejects runtime errors declares one",
+    );
+    const gate = new RuntimeErrorGate();
+    await scope.newContext();
+    gate.observe(context, scope);
+
+    consoleMessage("error", refusal);
+    expect(gate.findings()).toEqual([`console error: ${refusal}`]);
+
+    expectConsoleErrors(page, "content_policy_refusal");
+    expect(gate.findings()).toEqual([
+      `console error: ${refusal}`,
+      "declared console error never appeared: content_policy_refusal",
+    ]);
+
+    consoleMessage("error", refusal);
+    consoleMessage(
+      "error",
+      "Fetch API cannot load https://probe.invalid/probe.json. Refused to connect because it violates the document's Content Security Policy.",
+    );
+    expectConsoleErrors(page, "content_policy_refusal");
+    expect(gate.findings()).toEqual([`console error: ${refusal}`]);
+    await scope.dispose();
+  });
+
+  it("bounds what a row reports", async () => {
+    const { scope, context, consoleMessage, pageError } = observed();
+    const gate = new RuntimeErrorGate();
+    await scope.newContext();
+    gate.observe(context, scope);
+
+    consoleMessage("error", "x".repeat(400));
+    for (let index = 0; index < 9; index++) pageError(`thrown ${index}`);
+    const findings = gate.findings();
+    expect(findings).toHaveLength(9);
+    expect(findings[0]).toBe(`console error: ${"x".repeat(285)}`);
+    expect(findings[7]).toBe("page error: thrown 6");
+    expect(findings[8]).toBe("and 2 more");
+    await scope.dispose();
+  });
 });

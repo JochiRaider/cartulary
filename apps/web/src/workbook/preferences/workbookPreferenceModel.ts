@@ -166,9 +166,9 @@ export function preferenceProblemText(problem: PreferenceProblem): string {
     case "incident_not_found":
       return "Current incident access must be checked.";
     case "timeout":
-      return "The observation deadline expired. This does not establish server cancellation.";
+      return "The request took too long. This does not show that the server stopped it.";
     case "access_unavailable":
-      return "Current access could not be checked. Local recovery is retained.";
+      return "Current access could not be checked. The recovery record is kept.";
     case "invalid_public_contract_response":
       return "The server response could not be validated.";
     case "service_unavailable":

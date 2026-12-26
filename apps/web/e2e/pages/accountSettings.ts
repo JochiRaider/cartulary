@@ -58,7 +58,9 @@ export class AccountSettings {
     } catch {
       // The modal can still be opening after the preceding auth transition.
     }
-    const closeButton = this.page.getByRole("button", { name: "Close" });
+    const closeButton = this.page.getByRole("button", {
+      name: "Close account settings",
+    });
     let dialogIsOpen = false;
     try {
       await expect(closeButton).toBeVisible({ timeout: 500 });

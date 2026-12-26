@@ -13,6 +13,12 @@ import {
 } from "react";
 import { Button, IconButton, MenuItem } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
+import { countNoun } from "../shared/countNoun";
+import {
+  dataTableClassName,
+  dataTableTechnicalCellClassName,
+} from "../shared/dataTable";
+import { indexPaging, ListPaging } from "../shared/ListPaging";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
 import {
   NetworkFlowQueryPagination,
@@ -139,6 +145,9 @@ export function NetworkFlowExplorationPanel({
     [tables],
   );
   const root = useRef<HTMLElement | null>(null);
+  const focusContributors = useRef<(() => void) | null>(null);
+  const vertexTable = useRef<HTMLTableElement | null>(null);
+  const edgeTable = useRef<HTMLTableElement | null>(null);
   const ownsFocus = useRef(false);
   const coordinated = useWorkbookSecondaryPanel(drawerOpen, () =>
     setDrawerAttached(false),
@@ -229,9 +238,13 @@ export function NetworkFlowExplorationPanel({
             </strong>
             <span>
               [{selectedBucket.start_utc}, {selectedBucket.end_utc}) ·{" "}
-              {selectedBucket.unique_vertex_count} vertices ·{" "}
-              {selectedBucket.edge_count} edges ·{" "}
-              {selectedBucket.contributing_row_count} rows
+              {countNoun(
+                selectedBucket.unique_vertex_count,
+                "vertex",
+                "vertices",
+              )}{" "}
+              · {countNoun(selectedBucket.edge_count, "edge", "edges")} ·{" "}
+              {countNoun(selectedBucket.contributing_row_count, "row", "rows")}
             </span>
             <Button
               tone="secondary"
@@ -258,9 +271,20 @@ export function NetworkFlowExplorationPanel({
                     : "No graph"}
           </span>
           <span style={mutedTextStyle}>
-            Query totals: {graph?.source_table_refs.length ?? 0} tables ·{" "}
-            {graph?.graph_projection_result.vertices.length ?? 0} vertices ·{" "}
-            {graph?.graph_projection_result.edges.length ?? 0} edges
+            Query totals:{" "}
+            {countNoun(graph?.source_table_refs.length ?? 0, "table", "tables")}{" "}
+            ·{" "}
+            {countNoun(
+              graph?.graph_projection_result.vertices.length ?? 0,
+              "vertex",
+              "vertices",
+            )}{" "}
+            ·{" "}
+            {countNoun(
+              graph?.graph_projection_result.edges.length ?? 0,
+              "edge",
+              "edges",
+            )}
           </span>
           {graphAllVertices.length > graphVertexRenderLimit ||
           graphAllEdges.length > graphEdgeRenderLimit ? (
@@ -269,28 +293,31 @@ export function NetworkFlowExplorationPanel({
               and {graphEdgeRenderLimit} edges are mounted at once.
             </span>
           ) : null}
-          {graphAllVertices.length > graphVertexRenderLimit ? (
-            <BoundedGraphNavigation
-              itemLabel="vertices"
-              page={vertexPage}
-              pageSize={graphVertexRenderLimit}
-              total={graphAllVertices.length}
-              onPageChange={(page) =>
-                onNavigate({ type: "page", kind: "vertices", page })
-              }
-            />
-          ) : null}
-          {graphAllEdges.length > graphEdgeRenderLimit ? (
-            <BoundedGraphNavigation
-              itemLabel="edges"
-              page={edgePage}
-              pageSize={graphEdgeRenderLimit}
-              total={graphAllEdges.length}
-              onPageChange={(page) =>
-                onNavigate({ type: "page", kind: "edges", page })
-              }
-            />
-          ) : null}
+          <ListPaging
+            {...indexPaging({
+              go: (page) =>
+                onNavigate({ type: "page", kind: "vertices", page }),
+              name: "Vertices",
+              page: vertexPage,
+              pageCount: Math.ceil(
+                graphAllVertices.length / graphVertexRenderLimit,
+              ),
+            })}
+            focusList={() => vertexTable.current?.focus()}
+            label="vertices navigation"
+            style={boundedNavigationStyle}
+          />
+          <ListPaging
+            {...indexPaging({
+              go: (page) => onNavigate({ type: "page", kind: "edges", page }),
+              name: "Edges",
+              page: edgePage,
+              pageCount: Math.ceil(graphAllEdges.length / graphEdgeRenderLimit),
+            })}
+            focusList={() => edgeTable.current?.focus()}
+            label="edges navigation"
+            style={boundedNavigationStyle}
+          />
           {graphStale || graphLoadState === "error" ? (
             <Button tone="secondary" onClick={onRefreshGraph}>
               <Icon id="refresh" size={14} />{" "}
@@ -315,13 +342,18 @@ export function NetworkFlowExplorationPanel({
             </p>
           ) : null}
           <h3 style={graphSectionTitleStyle}>Vertices</h3>
-          <table style={dataTableStyle}>
+          <table
+            ref={vertexTable}
+            className={graphTableClassName}
+            style={graphTableLayoutStyle}
+            tabIndex={-1}
+          >
             <thead>
               <tr>
-                <th style={thStyle}>Endpoint</th>
-                <th style={thStyle}>Query-wide flows</th>
-                <th style={thStyle}>Tables</th>
-                <th style={thStyle}>Select</th>
+                <th>Endpoint</th>
+                <th>Query-wide flows</th>
+                <th>Tables</th>
+                <th>Select</th>
               </tr>
             </thead>
             <tbody>
@@ -335,19 +367,19 @@ export function NetworkFlowExplorationPanel({
                       selector.source_vertex_id,
                     )}
                   >
-                    <td style={tdMonoStyle}>
+                    <td className={dataTableTechnicalCellClassName}>
                       {graphScalar(vertex.properties.endpoint_value)}
                     </td>
-                    <td style={tdMonoStyle}>
+                    <td className={dataTableTechnicalCellClassName}>
                       {graphScalar(vertex.properties.flow_row_count)}
                     </td>
-                    <td style={tdMonoStyle}>
+                    <td className={dataTableTechnicalCellClassName}>
                       {graphTableList(
                         vertex.properties.contributing_table_ids,
                         graphTableLabels,
                       )}
                     </td>
-                    <td style={tdStyle}>
+                    <td>
                       <MenuItem
                         data-graph-selector-id={selector.source_vertex_id}
                         aria-label={`Select vertex ${entry.label}`}
@@ -363,17 +395,22 @@ export function NetworkFlowExplorationPanel({
             </tbody>
           </table>
           <h3 style={graphSectionTitleStyle}>Edges</h3>
-          <table style={dataTableStyle}>
+          <table
+            ref={edgeTable}
+            className={graphTableClassName}
+            style={graphTableLayoutStyle}
+            tabIndex={-1}
+          >
             <thead>
               <tr>
-                <th style={thStyle}>First endpoint</th>
-                <th style={thStyle}>Second endpoint</th>
-                <th style={thStyle}>Direction</th>
-                <th style={thStyle}>Protocol</th>
-                <th style={thStyle}>
+                <th>First endpoint</th>
+                <th>Second endpoint</th>
+                <th>Direction</th>
+                <th>Protocol</th>
+                <th>
                   {presentation.temporal ? "Bucket rows" : "Query-wide rows"}
                 </th>
-                <th style={thStyle}>Select</th>
+                <th>Select</th>
               </tr>
             </thead>
             <tbody>
@@ -385,19 +422,19 @@ export function NetworkFlowExplorationPanel({
                     key={edge.edge_id}
                     data-testid={networkAnalysisEdgeTestId(edgeId)}
                   >
-                    <td style={tdMonoStyle}>
+                    <td className={dataTableTechnicalCellClassName}>
                       {graphEndpointLabel(
                         edge.properties.src_endpoint_id,
                         graphEndpointLabels,
                       )}
                     </td>
-                    <td style={tdMonoStyle}>
+                    <td className={dataTableTechnicalCellClassName}>
                       {graphEndpointLabel(
                         edge.properties.dst_endpoint_id,
                         graphEndpointLabels,
                       )}
                     </td>
-                    <td style={tdMonoStyle}>
+                    <td className={dataTableTechnicalCellClassName}>
                       {graphScalar(edge.properties.direction_kind) === "unknown"
                         ? "Unknown"
                         : graphScalar(edge.properties.direction_kind) ===
@@ -405,13 +442,13 @@ export function NetworkFlowExplorationPanel({
                           ? "Client → server"
                           : "Source → destination"}
                     </td>
-                    <td style={tdMonoStyle}>
+                    <td className={dataTableTechnicalCellClassName}>
                       {graphScalar(edge.properties.ip_protocol)}
                     </td>
-                    <td style={tdMonoStyle}>
+                    <td className={dataTableTechnicalCellClassName}>
                       {graphScalar(edge.properties.flow_row_count)}
                     </td>
-                    <td style={tdStyle}>
+                    <td>
                       <MenuItem
                         data-graph-selector-id={entry.selector.source_edge_id}
                         aria-label={`Select edge ${entry.label}`}
@@ -513,6 +550,7 @@ export function NetworkFlowExplorationPanel({
           <NetworkFlowContributorGrid
             contributors={contributors}
             error={contributorError}
+            focusPort={focusContributors}
             loadGenerationKey={contributorLoadGenerationKey}
             loadState={contributorLoadState}
             tables={tables}
@@ -521,6 +559,7 @@ export function NetworkFlowExplorationPanel({
             semanticPageSelection
           />
           <NetworkFlowQueryPagination
+            focusList={() => focusContributors.current?.()}
             page={contributorPage}
             onRefreshResource={onRefreshGraph}
           />
@@ -543,43 +582,6 @@ export function NetworkFlowExplorationPanel({
                   : "Network Flow graph unavailable.")}
       </span>
     </section>
-  );
-}
-
-function BoundedGraphNavigation({
-  itemLabel,
-  onPageChange,
-  page,
-  pageSize,
-  total,
-}: {
-  readonly itemLabel: string;
-  readonly onPageChange: (page: number) => void;
-  readonly page: number;
-  readonly pageSize: number;
-  readonly total: number;
-}) {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  return (
-    <nav aria-label={`${itemLabel} navigation`} style={boundedNavigationStyle}>
-      <span>
-        {itemLabel} {page + 1}/{pageCount}
-      </span>
-      <Button
-        tone="secondary"
-        aria-disabled={page === 0}
-        onClick={() => onPageChange(page - 1)}
-      >
-        Previous
-      </Button>
-      <Button
-        tone="secondary"
-        aria-disabled={page + 1 >= pageCount}
-        onClick={() => onPageChange(page + 1)}
-      >
-        Next
-      </Button>
-    </nav>
   );
 }
 
@@ -622,35 +624,11 @@ const tableScrollStyle = {
   background: "var(--ct-colors-surface-1)",
 } satisfies CSSProperties;
 
-const dataTableStyle = {
-  borderCollapse: "collapse",
-  inlineSize: "100%",
+/** The shared table, with this panel's header that stays in view. */
+const graphTableClassName = `${dataTableClassName} network-flow-graph-table`;
+/** The vertex and edge tables keep their columns readable, and scroll. */
+const graphTableLayoutStyle = {
   minInlineSize: "48rem",
-  fontSize: "0.8125rem",
-} satisfies CSSProperties;
-
-const thStyle = {
-  position: "sticky",
-  top: 0,
-  zIndex: 1,
-  textAlign: "start",
-  padding: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
-  borderBlockEnd: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-2)",
-  color: "var(--ct-colors-ink-muted)",
-  fontWeight: 600,
-} satisfies CSSProperties;
-
-const tdStyle = {
-  padding: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
-  borderBlockEnd: "var(--ct-border-hairline)",
-  verticalAlign: "top",
-} satisfies CSSProperties;
-
-const tdMonoStyle = {
-  ...tdStyle,
-  fontFamily: "var(--ct-typography-mono-fontFamily)",
-  fontVariantNumeric: "tabular-nums",
 } satisfies CSSProperties;
 
 const graphLayoutStyle = {

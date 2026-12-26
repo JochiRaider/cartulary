@@ -71,6 +71,7 @@ import {
   workbookViewBarQueryControlsTestId,
 } from "@cartulary/ui-contracts";
 import {
+  optionalStandardizedWorkbookSurfaceIds,
   requireViewContract,
   type ViewContract,
   type ViewFieldContract,
@@ -91,7 +92,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkbookImportController } from "../imports/WorkbookImportController";
 import type { WorkbookImportSurfaceBinding } from "../imports/workbookImportBinding";
 import type { CommonJobResource } from "../services/commonJobContract";
-import type { WorkbookIncidentRole } from "../shared/workbookShellContracts";
+import type {
+  WorkbookAccountApplicationMenuProps,
+  WorkbookIncidentControlsRendererProps,
+  WorkbookIncidentRole,
+} from "../shared/workbookShellContracts";
 import { createWorkflowAttachment } from "../shared/workflowAttachment";
 import { sessionResource } from "../testing/appShellTestSupport";
 import { deferred } from "../testing/fetchMockTestSupport";
@@ -135,7 +140,6 @@ import {
   identitiesViewSchemaId,
   indicatorsViewSchemaId,
   notesViewSchemaId,
-  optionalStandardizedWorkbookSurfaceIds,
   partiesViewSchemaId,
   requiredBuiltInWorkbookSurfaceIds,
   statusReviewViewSchemaId,
@@ -146,11 +150,7 @@ import type { PreferenceWorkbookBinding } from "./preferences/workbookPreference
 import type { WorkbookMutationRuntime } from "./runtime/WorkbookMutationRuntime";
 import { WorkbookMutationRuntimeRegistry } from "./runtime/WorkbookMutationRuntimeRegistry";
 import type { WorkbookBatchTransport } from "./runtime/workbookBatchOperation";
-import {
-  type WorkbookAccountApplicationMenuProps,
-  type WorkbookIncidentControlsRendererProps,
-  WorkbookShell as WorkbookShellImpl,
-} from "./WorkbookShell";
+import { WorkbookShell as WorkbookShellImpl } from "./WorkbookShell";
 
 vi.mock(
   "@cartulary/grid-adapter",
@@ -366,7 +366,7 @@ function TestIncidentControls({
         <div
           data-testid={incidentAdministrationTestId("pref-default-sheet-ref")}
         >
-          View schema: Timeline (cartulary.view.timeline.v2)
+          View: Timeline
         </div>
         <div data-testid={incidentAdministrationTestId("pref-home-sheet-ref")}>
           Saved view: {savedViewId}
@@ -2194,7 +2194,7 @@ describe("WorkbookShell surface selection", () => {
     expect(
       screen.getByTestId(incidentAdministrationTestId("pref-default-sheet-ref"))
         .textContent,
-    ).toBe("View schema: Timeline (cartulary.view.timeline.v2)");
+    ).toBe("View: Timeline");
     expect(
       screen.getByTestId(incidentAdministrationTestId("pref-home-sheet-ref"))
         .textContent,

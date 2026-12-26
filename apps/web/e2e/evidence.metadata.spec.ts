@@ -132,7 +132,9 @@ test("pages real linked Evidence metadata without issuing access handles", async
       list.locator('[data-evidence-metadata-state="ready"]'),
     ).toHaveCount(5);
     expect(metadataRequests).toBe(1);
-    const next = panel.getByRole("button", { name: "Next evidence" });
+    const next = panel
+      .getByRole("navigation", { name: "Linked Evidence pages" })
+      .getByRole("button", { name: "Next", exact: true });
     await next.focus();
     await expect(next).toBeFocused();
     const nextResponse = page.waitForResponse((response) =>
@@ -151,9 +153,10 @@ test("pages real linked Evidence metadata without issuing access handles", async
       list.locator('[data-evidence-metadata-state="ready"]'),
     ).toHaveCount(2);
     expect(metadataRequests).toBe(2);
-    await expect(
-      panel.getByRole("button", { name: "Next evidence" }),
-    ).toBeDisabled();
+    // On the last page Next stays in place, unavailable and focused.
+    await expect(next).toHaveAttribute("aria-disabled", "true");
+    await expect(next).not.toHaveAttribute("disabled");
+    await expect(next).toBeFocused();
     await expect(
       page.getByTestId(gridShellTestId(timelineViewSchemaId)),
     ).toBeVisible();

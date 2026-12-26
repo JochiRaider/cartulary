@@ -55,7 +55,6 @@ export const timelineInspectorSections = [
 
 export type WorkbookConflictControl =
   | "activate-origin"
-  | "apply-collection"
   | "close"
   | "keep-saved"
   | "merged-value"
@@ -81,7 +80,6 @@ export type RowHistoryDestructiveAnchor = {
 
 const workbookConflictControlTestIds = Object.freeze({
   "activate-origin": "conflict-activate-origin",
-  "apply-collection": "conflict-apply-collection",
   close: "conflict-close",
   "keep-saved": "conflict-keep-saved",
   "merged-value": "conflict-merged-value",
@@ -114,10 +112,6 @@ export function timelineInspectorSectionTestId(
   return stableTestId(
     `timeline-inspector-section-${requireTimelineInspectorSection(section)}`,
   );
-}
-
-export function timelineInspectorMessageTestId(): StableTestId {
-  return stableTestId("timeline-inspector-message");
 }
 
 export function timelineInspectorTestId(): StableTestId {
@@ -207,29 +201,14 @@ export function rowHistoryOpenButtonTestId(recordId: string): string {
   return recordTestId("row-history-open", recordId);
 }
 
-export function rowHistoryOpenInspectorButtonTestId(recordId: string): string {
-  return `${rowHistoryOpenButtonTestId(recordId)}-inspector`;
-}
-
 export function rowHistoryPanelTestId(): string {
   return "row-history-panel";
 }
 
 export function rowHistoryReadControlTestId(
-  action:
-    | "refresh"
-    | "load-older"
-    | "retry"
-    | "start-fresh"
-    | "continue-checking"
-    | "restart-checking"
-    | "cancel-checking",
+  action: "load-older" | "retry" | "start-fresh",
 ): string {
   return `row-history-read-${action}`;
-}
-
-export function rowHistoryOpenSelectedButtonTestId(): string {
-  return "row-history-open-selected";
 }
 
 export function rowHistoryLoadingTestId(): string {
@@ -331,10 +310,6 @@ export function relationshipOverflowButtonTestId(
   return timelineCollectionFieldControlTestId(recordId, fieldKey, "overflow");
 }
 
-export function draftRelationshipItemsTestId(fieldKey: string): string {
-  return timelineCollectionFieldControlTestId(null, fieldKey, "items");
-}
-
 export function timelineCollectionInputTestId(
   recordId: string,
   fieldKey: string,
@@ -356,10 +331,6 @@ export function timelineRowMarkReviewedButtonTestId(recordId: string): string {
   return recordTestId("row", recordId, "mark-reviewed");
 }
 
-export function timelineRowReplacementInputTestId(recordId: string): string {
-  return recordTestId("row", recordId, "replacement-id");
-}
-
 export function timelineRowSupersedeButtonTestId(recordId: string): string {
   return recordTestId("row", recordId, "supersede");
 }
@@ -370,10 +341,6 @@ export function timelineEvidenceFileInputTestId(recordId: string): string {
 
 export function timelineDraftEvidenceFileInputTestId(): string {
   return "timeline-evidence-file-draft";
-}
-
-export function timelineEvidenceAttachSectionTestId(recordId: string): string {
-  return recordTestId("timeline-evidence-attach", recordId);
 }
 
 export function timelineDraftEvidenceAttachSectionTestId(): string {
@@ -479,7 +446,6 @@ export function timelineCaptureActionTestId(
     | "replacement"
     | "review"
     | "confirm"
-    | "recovery"
     | "retry"
     | "refresh"
     | "result",

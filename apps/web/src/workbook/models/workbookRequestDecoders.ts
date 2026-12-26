@@ -4,7 +4,6 @@ import type {
 } from "@cartulary/view-contracts";
 import type {
   WorkbookProtocolCollectionActions,
-  WorkbookProtocolCreateLinkedNoteRequest,
   WorkbookProtocolCreateViewRowRequest,
   WorkbookProtocolPatchRecordRequest,
 } from "../adapters/workbookProtocolTypes";
@@ -203,36 +202,6 @@ export function decodeCreateViewRowRequest(
   value: unknown,
 ): WorkbookProtocolCreateViewRowRequest | null {
   return isCreateViewRowRequest(contract, value) ? value : null;
-}
-
-export function decodeCreateRecordLinkedNoteRequest(
-  value: unknown,
-): WorkbookProtocolCreateLinkedNoteRequest | null {
-  if (
-    !isRecord(value) ||
-    !hasOnlyKeys(
-      value,
-      new Set(["client_txn_id", "note.body", "note.tags", "note.title"]),
-    ) ||
-    !isNonEmptyString(value.client_txn_id) ||
-    ("note.body" in value && typeof value["note.body"] !== "string") ||
-    ("note.title" in value && typeof value["note.title"] !== "string")
-  ) {
-    return null;
-  }
-  const tags =
-    "note.tags" in value ? decodeCollectionActions(value["note.tags"]) : null;
-  if ("note.tags" in value && tags === null) return null;
-  return {
-    ...(typeof value["note.body"] === "string"
-      ? { "note.body": value["note.body"] }
-      : {}),
-    ...(tags === null ? {} : { "note.tags": tags }),
-    ...(typeof value["note.title"] === "string"
-      ? { "note.title": value["note.title"] }
-      : {}),
-    client_txn_id: value.client_txn_id,
-  };
 }
 
 function decodeRecordPatchChange(value: unknown): RecordPatchChange | null {

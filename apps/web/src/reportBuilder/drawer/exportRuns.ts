@@ -29,7 +29,7 @@ import { exportResourcePath } from "../../services/reportCompositionClient";
 import {
   isTemporaryUnavailability,
   isUnappliedRefusal,
-  stillUnconfirmedText,
+  stillUnknownText,
   temporaryUnavailabilityText,
 } from "../../shared/publicError";
 import { withheldImageMessages } from "../view/slideViewController";
@@ -291,7 +291,7 @@ export class ExportRuns {
 
   private park(
     entry: Entry,
-    message = "Export admission is unconfirmed. Recover the original request before starting another export.",
+    message = "The outcome of starting the export is unknown. Recover it before starting another export.",
   ) {
     entry.uncertain = true;
     entry.run = { phase: "uncertain", pages: entry.pages, message };
@@ -402,9 +402,9 @@ export class ExportRuns {
         delete entry.cancellation;
       entry.cancelProblem = temporary
         ? replay
-          ? stillUnconfirmedText()
+          ? stillUnknownText()
           : temporaryUnavailabilityText("Cancel")
-        : "Cancellation could not be confirmed. Check progress and try again.";
+        : "The outcome of the cancellation is unknown. Check progress and try again.";
       entry.run = {
         ...entry.run,
         cancelable: !answer?.ok && entry.run.cancelable,
@@ -462,10 +462,7 @@ export class ExportRuns {
         if (!temporary) entry.uncertain = true;
         if (++entry.attempt >= startAttempts) {
           if (entry.uncertain)
-            return this.park(
-              entry,
-              temporary ? stillUnconfirmedText() : undefined,
-            );
+            return this.park(entry, temporary ? stillUnknownText() : undefined);
           return this.fail(
             compositionId,
             entry,

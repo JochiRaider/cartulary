@@ -174,11 +174,11 @@ export function membershipProblemText(problem: MembershipProblem): string {
     case "membership_exists_use_patch":
       return "This account already belongs to the incident with a different role. Find the member and explicitly change their role.";
     case "last_incident_admin":
-      return "The incident must retain an administrator. Another current administrator is required before this change.";
+      return "The incident must keep an administrator. Another current administrator is needed before this change.";
     case "membership_not_found":
       return "This membership no longer exists. No membership was changed by this request.";
     case "membership_version_conflict":
-      return "The membership changed after it was reviewed. Observe current membership and review a new action.";
+      return "The membership changed after you reviewed it. Choose Check current membership and review a new change.";
     case "client_txn_conflict":
       return "The request identity was rejected. Review the original action before starting a new request.";
     case "authorization_denied":
@@ -203,7 +203,7 @@ export function membershipConfirmedText(
   if (operation.attempt.input.kind === "add")
     return operation.status === 201
       ? "Membership added."
-      : "Membership confirmed: existing membership or exact request replay.";
+      : "This person is already a member, or this change was already saved.";
   return operation.receipt?.membership_version ===
     operation.attempt.base?.membership_version
     ? "Membership role already matched; no change was needed."

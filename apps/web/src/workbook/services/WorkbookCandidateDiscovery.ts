@@ -31,6 +31,8 @@ export type WorkbookCandidateDiscoverySnapshot<T extends WorkbookCandidate> =
     unavailable: boolean;
     failure: WorkbookOperationFailure | null;
     failedRead: Destination["direction"] | null;
+    /** The command whose read is in flight, so its control can say so. */
+    pendingRead: Destination["direction"] | "retry" | null;
   }>;
 
 /** One accepted observation; navigation never owns selection, authoring or writes. */
@@ -62,6 +64,7 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
       unavailable: false,
       failure: null,
       failedRead: null,
+      pendingRead: null,
     };
   }
   getSnapshot = () => this.state;
@@ -110,8 +113,11 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
       ? this.load({ checkpoint: this.accepted, direction: "refresh" })
       : this.first();
   retry = () =>
-    this.destination ? this.load(this.destination) : Promise.resolve();
-  private async load(destination: Destination): Promise<void> {
+    this.destination ? this.load(this.destination, "retry") : Promise.resolve();
+  private async load(
+    destination: Destination,
+    command: Destination["direction"] | "retry" = destination.direction,
+  ): Promise<void> {
     if (
       this.disposed ||
       this.state.pending ||
@@ -123,7 +129,12 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
     const generation = ++this.generation;
     this.controller = controller;
     this.destination = destination;
-    this.publish({ pending: true, failure: null, failedRead: null });
+    this.publish({
+      pending: true,
+      pendingRead: command,
+      failure: null,
+      failedRead: null,
+    });
     let settled = false;
     const current = () =>
       !settled &&
@@ -155,7 +166,7 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
       );
       if (!current()) return;
       if (result.kind === "aborted") {
-        this.publish({ pending: false });
+        this.publish({ pending: false, pendingRead: null });
         return;
       }
       if (result.kind === "rejected") {
@@ -204,6 +215,7 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
         pageNumber: this.accepted.pageNumber,
         previousCount: this.history.length,
         pending: false,
+        pendingRead: null,
         failure: null,
         failedRead: null,
         unavailable: false,
@@ -241,6 +253,7 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
       failure,
       failedRead: destination.direction,
       pending: false,
+      pendingRead: null,
       concealed,
       unavailable,
       ...(concealed || unavailable
@@ -262,6 +275,7 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
       ...this.state,
       page: null,
       pending: false,
+      pendingRead: null,
       previousCount: 0,
     };
     this.listeners.clear();

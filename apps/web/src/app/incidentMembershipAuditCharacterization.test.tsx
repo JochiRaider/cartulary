@@ -83,7 +83,7 @@ async function resolve(
 const apply = () =>
   fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
 const next = () =>
-  fireEvent.click(screen.getByRole("button", { name: /Load more|Next page/u }));
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

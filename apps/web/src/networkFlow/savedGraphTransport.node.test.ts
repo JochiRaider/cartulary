@@ -22,7 +22,7 @@ import {
   savedGraphFixture,
   savedGraphResultFixture,
   savedGraphTestAuthority,
-} from "./savedGraphTestFixtures";
+} from "./savedGraphTestSupport";
 
 afterEach(() => {
   vi.unstubAllGlobals();

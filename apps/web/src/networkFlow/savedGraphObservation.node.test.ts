@@ -8,7 +8,7 @@ import {
   deferredSavedGraph,
   savedGraphFixture,
   savedGraphJobFixture,
-} from "./savedGraphTestFixtures";
+} from "./savedGraphTestSupport";
 
 const graph = savedGraphFixture();
 const target: SavedGraphJobTarget = {

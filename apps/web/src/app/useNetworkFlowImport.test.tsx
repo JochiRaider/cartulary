@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ImportWriteResult } from "../services/importClient";
+import type { ImportClient, ImportWriteResult } from "../services/importClient";
 import { sessionResource } from "../testing/appShellTestSupport";
 import { useAppWorkflowsForTest } from "../testing/appWorkflowsTestSupport";
 import { operationRejection } from "../testing/fetchMockTestSupport";
@@ -8,7 +8,6 @@ import {
   importTestIds as ids,
   importTestJob,
 } from "../testing/workbookImportTestSupport";
-import type { NetworkFlowImportPort } from "../workbook/features/NetworkFlowOperations";
 import { AppSessionController } from "./appSessionController";
 
 const useNetworkFlowImport = (
@@ -76,9 +75,7 @@ function setup() {
       currentIncidentId: () => incidentId,
     }),
   );
-  const send = vi.fn<NetworkFlowImportPort["send"]>(
-    () => new Promise(() => {}),
-  );
+  const send = vi.fn<ImportClient["send"]>(() => new Promise(() => {}));
   const unavailable = async () => ({
     kind: "failed" as const,
     failure: {
@@ -97,7 +94,7 @@ function setup() {
     listUnits: unavailable,
     inspectSource: unavailable,
     previewMapping: unavailable,
-  } satisfies NetworkFlowImportPort;
+  } satisfies Partial<ImportClient>;
   let attachment: ReturnType<
     ReturnType<typeof useNetworkFlowImport>["attachWorkbook"]
   > | null = null;

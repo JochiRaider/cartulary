@@ -10,7 +10,7 @@ import validateFallowStaticSummary from "../../contract/generated/schema-validat
 import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
 
-const names = ["dead-code", "dupes", "health", "package-surface-dead-code"];
+const names = ["dead-code", "dupes", "health", "package-surface-dead-code", "production-web-dead-code"];
 function report(name) {
   if (name === "dupes") return { kind: name, clone_groups: [], clone_families: [], stats: {} };
   if (name === "health") return { kind: name, findings: [], summary: {} };
@@ -63,6 +63,7 @@ function expectFailure(result, failureClass, reason, code) {
 for (const [name, data] of [
   ["dead-code", { ...report("dead-code"), unused_files: [{ path: "apps/web/src/dead.ts" }] }],
   ["package-surface-dead-code", { ...report("dead-code"), unused_exports: [{ path: "packages/example/src/index.ts", export_name: "dead" }] }],
+  ["production-web-dead-code", { ...report("dead-code"), unused_exports: [{ path: "apps/web/src/surface.ts", export_name: "seamValue" }, { path: "apps/web/e2e/support/client.ts", export_name: "outsideRoot" }] }],
 ]) {
   test(`Fallow publication classifies blocking ${name} as a tool diagnostic`, async (t) => {
     const { run, fixture, targetRoot } = setup(t);
@@ -83,13 +84,35 @@ for (const [name, extraEnv, retained] of [["discards", {}, false], ["keeps on a 
     assertSchema(validateFallowStaticSummary, summary);
     assert.equal(summary.raw_reports, retained ? "retained" : "discarded");
     assert.equal(summary.reports.every((report) => (report.artifact === null) === !retained), true);
-    for (const file of ["dead-code.json", "dead-code.sarif", "dead-code.md", "dupes.json", "health.json", "package-surface-dead-code.json"]) {
+    for (const file of ["dead-code.json", "dead-code.sarif", "dead-code.md", "dupes.json", "health.json", "package-surface-dead-code.json", "production-web-dead-code.json"]) {
       assert.equal(existsSync(path.join(fixture.root, targetRoot, "fallow", file)), retained, file);
     }
-    for (const role of ["resolved_fallow_config", "package_surface_config"]) assert.ok(summary.artifacts.some((entry) => entry.role === role), role);
+    for (const role of ["resolved_fallow_config", "package_surface_config", "production_web_config"]) assert.ok(summary.artifacts.some((entry) => entry.role === role), role);
+    assert.deepEqual(summary.reports.map((report) => report.name), ["dead-code", "dupes", "health"]);
     assert.equal(result.summary.summary_artifacts.some((entry) => entry.role === "dupes_json"), retained);
   });
 }
+
+test("Fallow publication reports the production-web policy and its findings in the summary", async (t) => {
+  const { run, fixture, targetRoot } = setup(t);
+  const result = await run({ "production-web-dead-code": { data: {
+    ...report("dead-code"),
+    unused_files: [{ path: "apps/web/src/fixtureSupport.ts" }],
+    unused_types: [{ path: "apps/web/src/surface.ts", export_name: "SeamType" }],
+  }, exitCode: 0 } });
+  expectFailure(result, "harness", "tool_diagnostic_failure", 1);
+  assert.equal(result.summary.failures.length, 2);
+  const policy = fixture.readJSON(`${targetRoot}/fallow-static-summary.json`).extensions["cartulary.fallow_reachability"].production_web_surface;
+  assert.equal(policy.root, "apps/web/src");
+  assert.equal(policy.finding_count, 2);
+  assert.deepEqual(policy.findings.map((finding) => finding.path), ["apps/web/src/fixtureSupport.ts", "apps/web/src/surface.ts"]);
+  assert.ok(existsSync(path.join(fixture.root, targetRoot, "fallow/production-web-dead-code.json")), "a failing run keeps the raw report");
+});
+
+test("Fallow publication rejects a malformed production-web report as an artifact failure", async (t) => {
+  const { run } = setup(t);
+  expectFailure(await run({ "production-web-dead-code": { data: report("health") } }), "artifact", "artifact_error", 11);
+});
 
 test("Fallow publication retains advisory reports without failing", async (t) => {
   const { run } = setup(t);

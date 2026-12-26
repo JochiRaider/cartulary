@@ -49,6 +49,9 @@ export async function openCanonicalProposal(
     .selectOption("domain_name");
   await form.getByLabel("Value kind", { exact: true }).selectOption("atomic");
   await form.getByLabel("Canonical value", { exact: true }).fill(value);
+  await expect(
+    form.getByTestId(indicatorCreateTestId("field", "indicator.display_value")),
+  ).toHaveValue(value);
   await expect(form.getByText("Original observed text:")).toContainText(
     "alpha.example",
   );

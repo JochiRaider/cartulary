@@ -31,7 +31,6 @@ import {
   type NetworkFlowRow,
   type NetworkFlowRowRef,
   type NetworkFlowTable,
-  networkFlowContractDescriptor,
   networkFlowDecoders,
   networkFlowErrorRegistry,
   networkFlowMappingRegistry,
@@ -99,8 +98,6 @@ export type NetworkFlowSort = Sort;
 export type NetworkFlowTableScope = TableScope;
 export type NetworkFlowTableQueryContinuation = TableQueryContinuation;
 export type NetworkFlowTableQueryRequest = TableQueryRequest;
-
-export { networkFlowContractDescriptor };
 export const networkFlowMappingMetadata = networkFlowMappingRegistry;
 export { networkFlowTimestampMetadata };
 export const networkFlowMappingCandidateSchemaId =
@@ -118,34 +115,6 @@ export function networkFlowRouteError(code: string, status: number) {
 export const networkFlowPresentationMetadata = networkFlowPresentationRegistry;
 export { networkFlowQueryMetadata, networkFlowWorkspaceEntryTargets };
 export const decodeNetworkFlowFilter = networkFlowDecoders.filter.decode;
-
-const supportedNetworkFlowContractMajors = new Set<number>([
-  networkFlowContractDescriptor.contract_major,
-]);
-
-export function isSupportedNetworkFlowContract(
-  descriptor: {
-    readonly contract_major: number;
-  } = networkFlowContractDescriptor,
-): boolean {
-  return supportedNetworkFlowContractMajors.has(descriptor.contract_major);
-}
-
-export function isNetworkFlowClaimed(
-  profiles: readonly {
-    readonly claimed: boolean;
-    readonly profile_id: string;
-  }[],
-): boolean {
-  return (
-    isSupportedNetworkFlowContract() &&
-    profiles.some(
-      (profile) =>
-        profile.profile_id === networkFlowContractDescriptor.profile_id &&
-        profile.claimed,
-    )
-  );
-}
 
 /** Saved-route error certainty requires a complete envelope matching the HTTP status. */
 export function validNetworkFlowErrorEnvelope(

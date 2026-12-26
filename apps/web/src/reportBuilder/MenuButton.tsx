@@ -21,6 +21,7 @@ import {
 import {
   Button,
   MenuItem as MenuItemControl,
+  PicturePart,
 } from "../shared/controls/controls";
 import {
   type RegisteredOverlayNavigation,
@@ -242,10 +243,9 @@ export function MenuButton({
           {label}
         </Button>
       ) : (
-        // biome-ignore lint/correctness/noRestrictedElements: a marker on the slide is a part of the slide's picture, painted by the slide's stylesheet
-        <button className={markerClassName} type="button" {...trigger}>
+        <PicturePart className={markerClassName} kind="marker" {...trigger}>
           {label}
-        </button>
+        </PicturePart>
       )}
       {shown ? (
         <MenuList

@@ -75,7 +75,7 @@ test("Ordinary closure preserves copyable next authoring and requires explicit e
   const panel = await openLifecycle(page);
   await confirmLifecycle(page, "Reopen", "Explicit ordinary authoring resumes");
   await expect(
-    panel.getByText("Reopen confirmed.", { exact: true }),
+    panel.getByText("Reopen incident: done.", { exact: true }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Close incident controls", exact: true })

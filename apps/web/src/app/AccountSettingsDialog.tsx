@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode, RefObject } from "react";
-import { Button, Tab } from "../shared/controls/controls";
+import { Tab } from "../shared/controls/controls";
+import { PanelHeader } from "../shared/PanelHeader";
 import { AccountDialog } from "./AccountDialog";
 import type { AccountSettingsPanelToken } from "./landingAdminTypes";
 
@@ -33,17 +34,12 @@ export function AccountSettingsDialog({
     >
       {(dismiss) => (
         <>
-          <header style={accountSettingsHeaderStyle}>
-            <div>
-              <p style={accountSettingsEyebrowStyle}>Account settings</p>
-              <h2 style={accountSettingsTitleStyle}>
-                {tabs.find((tab) => tab.token === panel)?.label}
-              </h2>
-            </div>
-            <Button tone="secondary" onClick={dismiss}>
-              Close
-            </Button>
-          </header>
+          <PanelHeader
+            context="Account settings"
+            title={tabs.find((tab) => tab.token === panel)?.label}
+            closeLabel="Close account settings"
+            onClose={dismiss}
+          />
           <div style={accountSettingsTabsStyle} role="tablist">
             {tabs.map((tab) => (
               <Tab
@@ -113,28 +109,6 @@ const accountSettingsDialogStyle: CSSProperties = {
   borderRadius: "var(--ct-rounded-sm)",
   background: "var(--ct-colors-surface-1)",
   boxShadow: "var(--ct-elevation-panel)",
-};
-
-const accountSettingsHeaderStyle: CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: "var(--ct-spacing-md)",
-  padding: "var(--ct-spacing-md)",
-  borderBottom: "var(--ct-border-hairline)",
-};
-
-const accountSettingsEyebrowStyle: CSSProperties = {
-  margin: 0,
-  fontSize: "0.72rem",
-  letterSpacing: "0.14em",
-  textTransform: "uppercase",
-  color: "var(--ct-colors-accent)",
-};
-
-const accountSettingsTitleStyle: CSSProperties = {
-  margin: "0.2rem 0 0",
-  fontSize: "1.15rem",
 };
 
 const accountSettingsTabsStyle: CSSProperties = {

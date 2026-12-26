@@ -1,5 +1,4 @@
 import {
-  networkFlowContractDescriptor,
   networkFlowDecoders,
   networkFlowErrorRegistry,
   networkFlowMappingRegistry,
@@ -11,7 +10,6 @@ declare const tableList: TableList;
 
 export const networkFlowCompileSurface = {
   decoded: networkFlowDecoders.tableList.decode(tableList),
-  descriptor: networkFlowContractDescriptor,
   errors: networkFlowErrorRegistry,
   mapping: networkFlowMappingRegistry,
   presentation: networkFlowPresentationRegistry,

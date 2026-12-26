@@ -2,8 +2,14 @@ import {
   type CartularyControlFamily,
   type CartularyControlSize,
   type CartularyControlTone,
+  type CartularyFieldGroupFrame,
+  type CartularyFieldLabelRow,
+  type CartularyPicturePartKind,
   cartularyControlAttributes,
+  cartularyFieldGroupAttributes,
+  cartularyFieldLabelAttributes,
   cartularyInformationChipAttributes,
+  cartularyPicturePartAttributes,
 } from "@cartulary/ui-contracts";
 import type { ComponentProps, CSSProperties } from "react";
 
@@ -41,10 +47,9 @@ export type ControlLayoutStyle = CSSProperties & {
   readonly [Property in ControlPaintProperty]?: never;
 };
 
-type LayerProps<Element extends "a" | "button" | "span" | "summary"> = Omit<
-  ComponentProps<Element>,
-  "style"
-> & {
+type LayerProps<
+  Element extends "a" | "button" | "fieldset" | "label" | "span" | "summary",
+> = Omit<ComponentProps<Element>, "style"> & {
   readonly style?: ControlLayoutStyle | undefined;
 };
 
@@ -99,6 +104,22 @@ export function IconButton({
     "aria-label": label,
     title: label,
   });
+}
+
+/**
+ * A part of a picture: a native button that is not a command, such as a
+ * slide's thumbnail or a region of the slide on its canvas. The layer paints
+ * it at rest and under the pointer by its kind. Its surface lays it out and
+ * shows which part is chosen or focused.
+ */
+export function PicturePart({
+  kind,
+  type = "button",
+  ...props
+}: NativeButtonProps & { readonly kind: CartularyPicturePartKind }) {
+  return (
+    <button {...props} {...cartularyPicturePartAttributes(kind)} type={type} />
+  );
 }
 
 /** A tab in a tablist, or a location button that names the current place. */
@@ -160,4 +181,32 @@ export function DisclosureSummary({
   readonly tone?: CartularyControlTone<"button"> | undefined;
 }) {
   return <summary {...props} {...cartularyControlAttributes("button", tone)} />;
+}
+
+/**
+ * A group of fields under one name: a `fieldset` whose box, boundary and
+ * legend type come from the layer. Name it with a `legend` child or an
+ * `aria-label`. `bounded` draws the group's boundary.
+ */
+export function FieldGroup({
+  frame = "plain",
+  ...props
+}: LayerProps<"fieldset"> & {
+  readonly frame?: CartularyFieldGroupFrame | undefined;
+}) {
+  return <fieldset {...props} {...cartularyFieldGroupAttributes(frame)} />;
+}
+
+/**
+ * The label of a field. `row="command"` is for a field that sits in a row of
+ * commands: its label takes the commands' type, so the row reads as one line.
+ */
+export function FieldLabel({
+  row = "field",
+  ...props
+}: LayerProps<"label"> & {
+  readonly row?: CartularyFieldLabelRow | undefined;
+}) {
+  // biome-ignore lint/a11y/noLabelWithoutControl: the caller passes htmlFor or wraps the control.
+  return <label {...props} {...cartularyFieldLabelAttributes(row)} />;
 }

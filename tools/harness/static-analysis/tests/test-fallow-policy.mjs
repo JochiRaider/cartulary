@@ -7,7 +7,7 @@ import {
   runFallowBatch, readPackageSurfaceBindings, collectBlockingPackageSurfaceFindings,
   collectBlockingWebSurfaceFindings, validateFallowReport,
 } from "../fallow-policy.mjs";
-import { buildResolvedFallowConfig } from "../fallow-reachability.mjs";
+import { buildProductionWebSurfaceConfig, buildResolvedFallowConfig } from "../fallow-reachability.mjs";
 import { createFixture } from "./fixtures.mjs";
 import { createReachabilityFixture } from "./fallow-fixtures.mjs";
 
@@ -72,6 +72,24 @@ test("Fallow reachability resolves declared roots without hiding peers", (t) => 
   assert.equal(result.stats.harness_dynamic_exports, 1);
   for (const file of ["apps/web/src/measurement/main.ts", "packages/example/src/contract.compile.ts", "tools/harness/static-analysis/shell-child.mjs"]) assert.ok(result.config.entry.includes(file), file);
   assert.equal(result.config.entry.includes("packages/example/src/orphan.ts"), false);
+});
+
+test("Fallow production configuration drops tests and takes only durable support patterns", (t) => {
+  const fixture = createReachabilityFixture(t);
+  const resolved = buildResolvedFallowConfig({ root: fixture.root });
+  const production = buildProductionWebSurfaceConfig({ config: resolved.config, owner: resolved.owner });
+  assert.equal(production.production, true);
+  assert.equal(production.ignoreExportsUsedInFile, true);
+  assert.deepEqual(production.entry, resolved.config.entry);
+  for (const glob of resolved.owner.production_web_surface.test_support_globs) assert.ok(production.ignorePatterns.includes(glob), glob);
+  for (const pattern of resolved.config.ignorePatterns ?? []) assert.ok(production.ignorePatterns.includes(pattern), pattern);
+  assert.equal(Object.hasOwn(resolved.config, "production"), false, "the effective configuration stays the ordinary one");
+  const owner = fixture.readJSON("tools/fallow/reachability_owner.json");
+  // One file, the whole root, every source file and a path outside the root are not support patterns.
+  for (const glob of ["apps/web/src/shared/onlyTestsUseThis.ts", "apps/web/src/**", "apps/web/src/**/*.ts", "apps/web/e2e/**"]) {
+    fixture.write("tools/fallow/reachability_owner.json", { ...owner, production_web_surface: { ...owner.production_web_surface, test_support_globs: [glob] } });
+    assert.throws(() => buildResolvedFallowConfig({ root: fixture.root }), /test_support_globs/, glob);
+  }
 });
 
 test("Fallow web findings validate bounded policy reports", () => {

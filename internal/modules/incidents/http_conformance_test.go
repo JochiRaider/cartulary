@@ -85,6 +85,14 @@ func TestIncidentCreationBootstrapsCreatorAndWorkbookPreferencesHTTPConformance(
 		"role":          "reviewer",
 	})
 
+	// A member who was added, and has set no home surface, reads their own
+	// preference object holding none (REQ-01-150).
+	addedMemberPrefsResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/workbook-preferences/me", nil, httptestx.WithCookies(viewerLogin.Session))
+	addedMemberPrefs := httptestx.RequireSuccessEnvelope(t, addedMemberPrefsResp, http.StatusOK)["data"].(map[string]any)
+	if addedMemberPrefs["incident_id"] != incidentID || addedMemberPrefs["user_id"] != viewerID || addedMemberPrefs["home_sheet_ref"] != nil {
+		t.Fatalf("unexpected added member workbook preferences payload: %#v", addedMemberPrefs)
+	}
+
 	t.Run("registered mutation failure precedence", func(t *testing.T) {
 		beforeReceipts := dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM route_idempotency`)
 		beforeMemberships := dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM incident_memberships`)

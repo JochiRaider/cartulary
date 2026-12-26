@@ -199,7 +199,7 @@ describe("Workbook import typed transport", () => {
         "Cartulary is temporarily unavailable. This action was not applied; try again shortly.",
       );
       expect(importFailureMessage(refusedReplay.failure, "uncertain")).toBe(
-        "Cartulary is temporarily unavailable. The earlier outcome is still unconfirmed; try recovery again shortly.",
+        "Cartulary is temporarily unavailable. The earlier outcome is still unknown; try recovery again shortly.",
       );
       expect(importFailureMessage(refused.failure)).toBe(
         "Cartulary is temporarily unavailable. Try again shortly.",

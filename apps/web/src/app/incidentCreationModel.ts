@@ -8,7 +8,7 @@ import {
   isFailureCode,
   isUnappliedRefusal,
   notAppliedText,
-  stillUnconfirmedText,
+  stillUnknownText,
 } from "../shared/publicError";
 import type {
   CreateIncidentRequest,
@@ -299,7 +299,7 @@ export class IncidentCreationController {
     const canAccept = () =>
       this.current(epoch) && this.observation === observation;
     const uncertain = (
-      message = "Creation could not be confirmed. Retry the same request to check its outcome.",
+      message = "The outcome of creating the incident is unknown. Retry sends the same request and checks it.",
     ) => {
       this.publish({
         ...this.state,
@@ -352,7 +352,7 @@ export class IncidentCreationController {
       // only that the replay was not applied (Core 03 REQ-03-086a).
       if (isUnappliedRefusal(result.status, error)) {
         if (replay) {
-          uncertain(stillUnconfirmedText());
+          uncertain(stillUnknownText());
           return;
         }
         this.publish({

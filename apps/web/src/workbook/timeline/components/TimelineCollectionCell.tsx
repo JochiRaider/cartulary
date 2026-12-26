@@ -1,6 +1,5 @@
 import { bindGridEditorControlReveal } from "@cartulary/grid-adapter";
 import {
-  draftRelationshipItemsTestId,
   draftTimelineCollectionInputTestId,
   gridCellEditorControlClassName,
   relationshipItemsTestId,
@@ -459,7 +458,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
         <div
           data-testid={
             row.recordId === null
-              ? draftRelationshipItemsTestId(binding.fieldKey)
+              ? undefined
               : relationshipItemsTestId(row.recordId, binding.fieldKey, surface)
           }
           style={

@@ -14,8 +14,8 @@ export function networkFlowTableRecoveryItems(
       label: draft.action === "rename" ? "Rename table" : "Delete table",
       summary:
         draft.reviewRequired || draft.error
-          ? "Review retained table change"
-          : "Table draft retained",
+          ? "Review table change"
+          : "Table draft kept",
       origin: draft.target.display_name,
       sheetRef: networkAnalysisSheetRef(),
       attention: draft.reviewRequired || draft.error ? "attention" : "draft",
@@ -34,7 +34,7 @@ export function networkFlowTableRecoveryItems(
         : operation.status === "acknowledged"
           ? "Saved; refresh required"
           : operation.status === "uncertain"
-            ? "Outcome unconfirmed"
+            ? "Outcome unknown"
             : operation.status === "rejected"
               ? "Review rejected change"
               : "Saving table change",

@@ -12,11 +12,6 @@ export type AppRouteLocation = {
 
 type BrowserHistoryWriter = Pick<History, "pushState" | "replaceState">;
 
-export const emptyAppRouteState: AppRouteState = {
-  incidentId: "",
-  deploymentAdministration: false,
-};
-
 export function parseAppRouteState(options: {
   pathname: string;
   search: string;

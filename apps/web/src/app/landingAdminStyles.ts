@@ -2,16 +2,30 @@ import { workbookLayoutMetrics } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
 import type { ControlLayoutStyle } from "../shared/controls/controls";
 
-// Reuse the validated design-owned compact bound for this audit layout only.
+// Reuse the validated design-owned compact bound for the audit layout only.
+const auditCompactBound = `${workbookLayoutMetrics(0).compactMinWidthCssPx}px`;
+
+/**
+ * The administration workspace's columns and the menu's boundary. Both change
+ * with the band while the audit panel is shown, so they are rules and the
+ * elements carry no inline copy.
+ */
+export const landingAdminLayoutCss = `
+.aa-workspace { grid-template-columns: 16rem minmax(0, 1fr); }
+.aa-workspace > nav { border-inline-end: var(--ct-border-hairline); }
+@container (max-width: ${auditCompactBound}) {
+  [data-active-audit] > .aa-workspace { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  [data-active-audit] > .aa-workspace > nav { border-inline-end: 0; border-block-end: var(--ct-border-hairline); }
+}
+`;
+
 export const auditResponsiveCss = `
 [data-audit-browser] .aa-cell-label { display: none; }
-@container (max-width: ${workbookLayoutMetrics(0).compactMinWidthCssPx}px) {
-  [data-active-audit] > .aa-workspace { grid-template-columns: minmax(0, 1fr) !important; align-content: start; }
-  [data-active-audit] > .aa-workspace > nav { border-inline-end: 0 !important; border-block-end: var(--ct-border-hairline); }
+@container (max-width: ${auditCompactBound}) {
   [data-audit-browser] .aa-events, [data-audit-browser] .aa-changes,
   [data-audit-browser] tbody { display: block; }
   [data-audit-browser] thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  [data-audit-browser] tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block-end: var(--ct-border-hairline); }
+  [data-audit-browser] tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [data-audit-browser] tbody > tr > :is(td,th) { display: block; min-inline-size: 0; }
   [data-audit-browser] .aa-events > tbody > tr > td:first-child,
   [data-audit-browser] .aa-events > tbody > tr > td:last-child,
@@ -117,14 +131,10 @@ export const landingAccountNavStyle: CSSProperties = {
   gap: "var(--ct-spacing-xs)",
 };
 
-export const accountMenuAnchorStyle: CSSProperties = {
+export const accountMenuAnchorStyle: ControlLayoutStyle = {
   position: "relative",
   display: "inline-flex",
   justifyContent: "flex-end",
-  minInlineSize: 0,
-  margin: 0,
-  padding: 0,
-  border: 0,
 };
 
 export const accountMenuTriggerTextStyle: CSSProperties = {
@@ -148,9 +158,9 @@ export const accountMenuStyle: CSSProperties = {
   padding: "var(--ct-spacing-sm)",
   border: "var(--ct-border-hairline)",
   borderRadius: "var(--ct-rounded-sm)",
-  // A menu's surface (Design §12.2); its items draw none of their own.
+  // A menu's surface (Design §12.2); its items draw none of their own. Its
+  // shadow comes from menuSurface, which adds the cue of a cut edge.
   background: "var(--ct-colors-surface-1)",
-  boxShadow: "var(--ct-elevation-panel)",
 };
 
 // Layout only: the control layer paints the account menu's controls.
@@ -219,14 +229,12 @@ export const accountMenuSeparatorStyle: CSSProperties = {
 export const landingAdminWorkspaceStyle: CSSProperties = {
   minHeight: 0,
   display: "grid",
-  gridTemplateColumns: "16rem minmax(0, 1fr)",
   background: "var(--ct-colors-canvas)",
 };
 
 export const landingAdminMenuStyle: CSSProperties = {
   minHeight: 0,
   padding: "var(--ct-spacing-md)",
-  borderRight: "var(--ct-border-hairline)",
   background: "var(--ct-colors-surface-1)",
   overflow: "auto",
 };
@@ -433,44 +441,18 @@ export const tableShellStyle: CSSProperties = {
   background: "var(--ct-colors-surface-1)",
 };
 
-export const dataTableStyle: CSSProperties = {
-  width: "100%",
-  borderCollapse: "collapse",
-  minWidth: "62rem",
+/** The incident directory's table is at least this wide, and scrolls. */
+export const directoryTableLayoutStyle: CSSProperties = {
+  minInlineSize: "62rem",
 };
 
-export const tableHeaderCellStyle: CSSProperties = {
-  padding: "0.7rem 0.85rem",
-  borderBottom: "var(--ct-border-hairline)",
-  color: "var(--ct-colors-ink-subtle)",
-  fontSize: "0.68rem",
-  letterSpacing: "0.12em",
-  textTransform: "uppercase",
-  textAlign: "left",
-  whiteSpace: "nowrap",
+/** The incident's own cell keeps room for a title. */
+export const directoryPrimaryCellLayoutStyle: CSSProperties = {
+  minInlineSize: "14rem",
 };
 
-export const tableHeaderActionCellStyle: CSSProperties = {
-  ...tableHeaderCellStyle,
-  textAlign: "right",
-};
-
-export const tableRowStyle: CSSProperties = {
-  borderBottom: "var(--ct-border-hairline)",
-};
-
-export const tableCellStyle: CSSProperties = {
-  padding: "0.75rem 0.85rem",
-  color: "var(--ct-colors-ink-muted)",
-  verticalAlign: "top",
-  fontSize: "0.84rem",
-};
-
-export const primaryCellStyle: CSSProperties = {
-  ...tableCellStyle,
-  color: "var(--ct-colors-ink)",
-  minWidth: "14rem",
-};
+/** The command column sits at the row's end. */
+export const tableEndCellLayoutStyle: CSSProperties = { textAlign: "end" };
 
 /**
  * Layout of the directory title as the control that opens its incident: the
@@ -488,11 +470,6 @@ export const titleOpenLayoutStyle = {
   // back the control's padding and its one-pixel border.
   marginInlineStart: "calc(-1px - var(--ct-spacing-xs))",
 } satisfies CSSProperties;
-
-export const tableActionCellStyle: CSSProperties = {
-  ...tableCellStyle,
-  textAlign: "right",
-};
 
 export const strongTextStyle: CSSProperties = {
   margin: 0,
@@ -624,25 +601,8 @@ export const auditInputStyle: CSSProperties = {
   minInlineSize: 0,
   maxInlineSize: "100%",
 };
-export const auditTableStyle: CSSProperties = {
-  width: "100%",
-  tableLayout: "fixed",
-  borderCollapse: "collapse",
-};
-export const auditHeaderCellStyle: CSSProperties = {
-  ...tableHeaderCellStyle,
-  whiteSpace: "normal",
-  overflowWrap: "anywhere",
-};
-export const auditCellStyle: CSSProperties = {
-  padding: "var(--ct-spacing-sm)",
-  verticalAlign: "top",
-  textAlign: "left",
-  overflowWrap: "anywhere",
-  color: "var(--ct-colors-ink-muted)",
-  fontSize: "var(--ct-typography-ui-fontSize)",
-  fontWeight: "normal",
-};
+/** The audit tables share their width among their columns. */
+export const auditTableLayoutStyle: CSSProperties = { tableLayout: "fixed" };
 export const auditValueStyle: CSSProperties = {
   margin: 0,
   whiteSpace: "pre-wrap",

@@ -71,6 +71,29 @@ func (q *Queries) ClearUserWorkbookPreferenceRef(ctx context.Context, arg ClearU
 	return result.RowsAffected(), nil
 }
 
+const ensureUserWorkbookPreferences = `-- name: EnsureUserWorkbookPreferences :exec
+INSERT INTO user_workbook_preferences (
+    incident_id,
+    user_id,
+    home_sheet_ref,
+    created_at,
+    updated_at
+)
+VALUES ($1, $2, NULL, $3, $3)
+ON CONFLICT (incident_id, user_id) DO NOTHING
+`
+
+type EnsureUserWorkbookPreferencesParams struct {
+	IncidentID pgtype.UUID        `json:"incident_id"`
+	UserID     pgtype.UUID        `json:"user_id"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) EnsureUserWorkbookPreferences(ctx context.Context, arg EnsureUserWorkbookPreferencesParams) error {
+	_, err := q.db.Exec(ctx, ensureUserWorkbookPreferences, arg.IncidentID, arg.UserID, arg.CreatedAt)
+	return err
+}
+
 const getDefaultWorkbookPreferenceRefForUpdate = `-- name: GetDefaultWorkbookPreferenceRefForUpdate :one
 SELECT default_sheet_ref
 FROM incident_workbook_preferences
@@ -178,28 +201,6 @@ type InsertIncidentWorkbookPreferencesBootstrapParams struct {
 
 func (q *Queries) InsertIncidentWorkbookPreferencesBootstrap(ctx context.Context, arg InsertIncidentWorkbookPreferencesBootstrapParams) error {
 	_, err := q.db.Exec(ctx, insertIncidentWorkbookPreferencesBootstrap, arg.IncidentID, arg.CreatedAt, arg.UpdatedByUserID)
-	return err
-}
-
-const insertUserWorkbookPreferencesBootstrap = `-- name: InsertUserWorkbookPreferencesBootstrap :exec
-INSERT INTO user_workbook_preferences (
-    incident_id,
-    user_id,
-    home_sheet_ref,
-    created_at,
-    updated_at
-)
-VALUES ($1, $2, NULL, $3, $3)
-`
-
-type InsertUserWorkbookPreferencesBootstrapParams struct {
-	IncidentID pgtype.UUID        `json:"incident_id"`
-	UserID     pgtype.UUID        `json:"user_id"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
-}
-
-func (q *Queries) InsertUserWorkbookPreferencesBootstrap(ctx context.Context, arg InsertUserWorkbookPreferencesBootstrapParams) error {
-	_, err := q.db.Exec(ctx, insertUserWorkbookPreferencesBootstrap, arg.IncidentID, arg.UserID, arg.CreatedAt)
 	return err
 }
 

@@ -67,12 +67,12 @@ App workflow state remains in [app](../../app/README.md), operation lifetime in
 | File | Responsibility |
 | --- | --- |
 | [workbookGridEntryFocus.ts](workbookGridEntryFocus.ts) | Generation-keyed grid-entry focus request and exact-acknowledgement model. |
-| [workbookGridState.ts](workbookGridState.ts) | Contract-grid load-state presentation and incident-role interaction-mode helpers. |
+| [workbookGridState.ts](workbookGridState.ts) | Contract-grid load-state presentation, incident-role interaction-mode helpers, and the one accessible name of a cell's value control (`workbookCellEditorName`: field, then saved row text or `new row`). |
 | [workbookInspectorModel.node.test.ts](workbookInspectorModel.node.test.ts) | Tests immutable inspector configuration, default-closed state, subjects, and declared no-row behavior. |
 | [workbookInspectorModel.ts](workbookInspectorModel.ts) | Pure inspector state machine for default-closed state, semantic subjects, active panels, no-row state, and invalidation generations. |
 | [workbookRelationshipChip.ts](workbookRelationshipChip.ts) | Cross-surface relationship-chip presentation contract with no Timeline interpretation. |
 | [workbookShellPresentation.ts](workbookShellPresentation.ts) | Pure account, active-system-surface, and Network Analysis presentation decisions. |
-| [workbookViewBarWorkingSet.ts](workbookViewBarWorkingSet.ts) | View-bar control ordering, query-entry identities, panel state, and available action models. |
+| [workbookViewBarWorkingSet.ts](workbookViewBarWorkingSet.ts) | Query-entry identities and descriptors for the view bar, the pivot-arrival description, and the query-entry capacity of each chrome mode. |
 
 ## Saved views and startup
 
@@ -86,8 +86,8 @@ App workflow state remains in [app](../../app/README.md), operation lifetime in
 | [workbookSavedViewRuntime.ts](workbookSavedViewRuntime.ts) | Saved-view runtime selection, dirty-state, and command helpers. |
 | [workbookSavedViews.node.test.ts](workbookSavedViews.node.test.ts) | Tests saved-view normalization and persistence preserve saved-view and view-schema identities. |
 | [workbookSavedViews.ts](workbookSavedViews.ts) | Saved-view resource normalization and payload helpers. |
-| [workbookStartup.node.test.ts](workbookStartup.node.test.ts) | Tests startup preference/fallback ordering by stable sheet reference. |
-| [workbookStartup.ts](workbookStartup.ts) | Workbook startup candidate, selected sheet reference, and fallback resolution helpers. |
+| [workbookStartup.node.test.ts](workbookStartup.node.test.ts) | Tests the startup query read from a URL and the normalization of the server's startup selection. |
+| [workbookStartup.ts](workbookStartup.ts) | The startup query read from a URL and the normalization of the server's startup selection. The server resolves the fallback order. |
 
 ## Ordinary creation seam
 

@@ -10,6 +10,8 @@ import {
 } from "./support/referencePacks";
 import { responseBarrier } from "./support/runtime/cleanup";
 
+test.use({ runtimeErrors: "reject" });
+
 test("a11y.reference-packs keyboard selection upload observation and cancellation recovery remain reachable", async ({
   testActorPage: page,
   testActor,
@@ -21,6 +23,18 @@ test("a11y.reference-packs keyboard selection upload observation and cancellatio
   );
   const panel = await openReferencePacks(page);
   const file = panel.getByLabel("Reference pack bundle");
+  // With no file chosen the command stays available: pressing it sends
+  // nothing, marks the chooser, describes it and moves focus to it.
+  const empty = panel.getByRole("button", { name: "Import", exact: true });
+  await expect(empty).toBeEnabled();
+  await expect(empty).not.toHaveAttribute("aria-disabled", "true");
+  await empty.focus();
+  await page.keyboard.press("Enter");
+  await expect(file).toBeFocused();
+  await expect(file).toHaveAttribute("aria-invalid", "true");
+  await expect(file).toHaveAccessibleDescription(
+    /Select a reference pack bundle/,
+  );
   await expectReferencePackControlReachable(page, file);
   await expectVisibleFocus(file);
   const chooser = page.waitForEvent("filechooser");
@@ -30,6 +44,7 @@ test("a11y.reference-packs keyboard selection upload observation and cancellatio
     mimeType: "application/x-tar",
     buffer: Buffer.from("presentation bytes"),
   });
+  await expect(file).not.toHaveAttribute("aria-invalid", "true");
   await page.keyboard.press("Tab");
   const start = panel.getByRole("button", { name: "Import", exact: true });
   await expect(start).toBeFocused();
@@ -39,7 +54,7 @@ test("a11y.reference-packs keyboard selection upload observation and cancellatio
   await page.keyboard.press("Enter");
   await expect(file).toBeDisabled();
   pending.release();
-  const retry = panel.getByRole("button", { name: "Retry exact request" });
+  const retry = panel.getByRole("button", { name: "Send again" });
   await expect(retry).toBeVisible();
   for (const viewport of [
     { width: 1280, height: 720 },
@@ -82,7 +97,7 @@ test("a11y.reference-packs keyboard selection upload observation and cancellatio
       fixture.failReads(true);
       await page.keyboard.press("Enter");
       const observation = panel.getByRole("button", {
-        name: "Retry observation",
+        name: "Check status",
       });
       await expect(observation).toBeVisible();
       await expectReferencePackControlReachable(page, observation);

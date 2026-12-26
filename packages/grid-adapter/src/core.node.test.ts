@@ -25,7 +25,7 @@ import {
   semanticAnchor,
 } from "./semanticPresentation";
 import {
-  gridSemanticStateClassNames,
+  gridCellStateClassNames,
   mergeGridSemanticState,
   resolveGridSemanticState,
 } from "./semanticState";
@@ -562,10 +562,10 @@ describe("semantic grid state precedence", () => {
         kind: "stale",
       },
     ]);
-    expect(gridSemanticStateClassNames("cell", resolved)).toContain(
+    expect(gridCellStateClassNames(resolved)).toContain(
       "cartulary-grid-cell-state-conflicted",
     );
-    expect(gridSemanticStateClassNames("cell", resolved)).not.toContain("rdg-");
+    expect(gridCellStateClassNames(resolved)).not.toContain("rdg-");
   });
 
   it("orders invalid, pending, active, selected, read-only, and saved states", () => {

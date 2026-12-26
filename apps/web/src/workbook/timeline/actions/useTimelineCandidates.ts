@@ -27,6 +27,7 @@ export function useTimelineCandidates(
   const [page, setPage] = useState<Page>(empty);
   const request = useRef<AbortController | null>(null);
   const previous = useRef<(string | null)[]>([]);
+  const paged = useRef(false);
   const latestScope = useRef(scopeKey);
   latestScope.current = scopeKey;
   const load = useCallback(
@@ -60,6 +61,7 @@ export function useTimelineCandidates(
           previous.current.includes(result.value.nextCursor)
         )
           throw new Error("Repeated candidate cursor");
+        if (result.value.nextCursor !== null) paged.current = true;
         setPage({
           rows: result.value.rows,
           cursor,
@@ -83,6 +85,7 @@ export function useTimelineCandidates(
   );
   useEffect(() => {
     previous.current = [];
+    paged.current = false;
     setPage(empty);
     void load(null);
     return () => request.current?.abort();
@@ -90,6 +93,13 @@ export function useTimelineCandidates(
   return {
     ...page,
     canPrevious: previous.current.length > 0,
+    /** The shown page, counted from 1. */
+    pageNumber: previous.current.length + 1,
+    /**
+     * Whether the result is known to have more than one page. It is a fact
+     * about the result, so it holds while another page is read.
+     */
+    paged: paged.current,
     retry: () => void load(page.cursor),
     next: () => {
       if (page.state === "ready" && page.nextCursor) {

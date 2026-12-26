@@ -70,9 +70,9 @@ export function useReferencePackAdminPresentation(
   const fileInputRef = useRef<HTMLInputElement>(null);
   const feedbackRef = useRef<HTMLElement>(null);
   const originRef = useRef<HTMLElement | null>(null);
+  // After every commit: this reads where focus is in the document, which any
+  // change of state can redraw.
   useLayoutEffect(() => {
-    if (state.file === null && fileInputRef.current)
-      fileInputRef.current.value = "";
     if (!active || document.visibilityState === "hidden") {
       originRef.current = null;
       return;
@@ -91,7 +91,7 @@ export function useReferencePackAdminPresentation(
       (recovery ?? feedbackRef.current)?.focus({ preventScroll: true });
       originRef.current = null;
     }
-  }, [active, state]);
+  });
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!active || !root) return;

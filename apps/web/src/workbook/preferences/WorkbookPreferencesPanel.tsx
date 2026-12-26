@@ -50,7 +50,7 @@ export function formatPreferencePointer(
         ? surface.label
         : null;
   if (pointer.kind === "view_schema")
-    return `View schema: ${getViewContract(pointer.id)?.title ?? known ?? pointer.id} (${pointer.id})`;
+    return `View: ${getViewContract(pointer.id)?.title ?? known ?? pointer.id}`;
   if (pointer.kind === "saved_view")
     return `Saved view: ${known ? `${known} (` : ""}${pointer.id}${known ? ")" : ""}`;
   return `Extension workspace: ${known ? `${known} (` : ""}${pointer.extension_profile_id}/${pointer.workspace_key}${known ? ")" : ""}`;
@@ -65,15 +65,15 @@ export function preferenceOutcome(
     case "idle":
       return "";
     case "reviewed":
-      return "Keeping the observed value. No new write was sent. The earlier result remains unknown.";
+      return "Keeping the current value. Nothing new was sent. The outcome of the earlier update is still unknown.";
     case "pending":
       return op.stage === "authorization"
         ? `Checking current access for ${name.toLowerCase()}…`
-        : `${name} request sent. Waiting for acknowledgement…`;
+        : `${name} update sent. Waiting for the server…`;
     case "confirmed":
-      return `${name} ${op.attempt.target === null ? "clear" : "update"} confirmed.`;
+      return `${name} ${op.attempt.target === null ? "cleared" : "updated"}.`;
     case "uncertain":
-      return `${name} update is uncertain. A current value cannot establish whether this attempt succeeded.`;
+      return `${name} update: outcome unknown. The current value does not show whether it went through.`;
     case "rejected":
       return preferenceProblemText(op.problem);
   }
@@ -119,7 +119,6 @@ export function WorkbookPreferencesPanel({
       data-density={density}
       style={{
         ...card,
-        padding: `var(--ct-density-${density}-cellPadding)`,
         fontSize: `var(--ct-density-${density}-fontSize)`,
       }}
     >
@@ -128,8 +127,8 @@ export function WorkbookPreferencesPanel({
         Workbook startup preferences
       </h3>
       <p style={muted}>
-        These are stored pointers for a future workbook open. They need not
-        match the active surface or the effective next startup selection.
+        These set where the workbook opens next time. They may differ from the
+        surface that is open now.
       </p>
       <p style={muted}>
         Startup order: explicit launch → valid personal home → valid incident
@@ -170,7 +169,7 @@ function PreferenceRow({
       ? "Refreshing stored value…"
       : slot.read === "failed"
         ? slot.resource
-          ? "Displayed stored value is retained and may be stale. Refresh this resource."
+          ? "The value shown may be out of date. Refresh to read it again."
           : "The stored value is unavailable. Refresh this resource."
         : slot.read === "loading" || slot.read === "idle"
           ? "Loading stored value…"
@@ -180,9 +179,9 @@ function PreferenceRow({
     : kind === "default" && state.authority.role !== "admin"
       ? "Only current incident admins can set or clear the incident default."
       : slot.transportPending
-        ? "The earlier transport has not settled. Timeout or abort does not establish server cancellation."
+        ? "The earlier request has not finished. A timeout does not show that the server stopped it."
         : op.kind === "uncertain"
-          ? "Observe the current value and explicitly resolve this uncertainty before another write."
+          ? "Check the current value and resolve the earlier update before changing it again."
           : op.kind === "pending"
             ? "An operation for this preference is already pending."
             : !state.surface?.available
@@ -263,8 +262,8 @@ function PreferenceRow({
       </p>
       {op.kind === "confirmed" && slot.read === "failed" ? (
         <p style={text}>
-          The update is confirmed, but its current value could not be refreshed.
-          Retry the read; do not resubmit the acknowledged write.
+          Updated, but the current value could not be refreshed. Retry the read;
+          do not make the change again.
         </p>
       ) : null}
       {op.kind === "confirmed" &&
@@ -274,8 +273,8 @@ function PreferenceRow({
         op.attempt.target,
       ) ? (
         <p style={muted}>
-          The current stored value differs from the acknowledged update. Another
-          change may have occurred.
+          The current value differs from your update. Someone may have changed
+          it since.
         </p>
       ) : null}
       {op.kind === "uncertain" ? (
@@ -284,23 +283,23 @@ function PreferenceRow({
           data-testid={workbookPreferenceTestId(kind, "recovery")}
         >
           <p style={text}>
-            Captured target: {formatPreferencePointer(op.attempt.target)}
+            Value you sent: {formatPreferencePointer(op.attempt.target)}
           </p>
           <p style={text}>
-            Current observation:{" "}
+            Current value:{" "}
             {slot.read === "ready" && slot.observation !== null && slot.resource
               ? formatPreferencePointer(
                   preferencePointer(slot.resource),
                   state.surface,
                 )
-              : "Refresh after the earlier transport settles."}
+              : "Refresh once the earlier request has finished."}
           </p>
           <p style={muted}>
-            {preferenceProblemText(op.problem)} A matching GET is not a receipt
-            for this attempt. Writing again sends a new request and may
-            overwrite an intervening preference change. Keeping the observed
-            value ends only local recovery; it cannot cancel or undo the earlier
-            request.
+            {preferenceProblemText(op.problem)} A matching current value does
+            not show that this update went through. Setting the value again
+            sends a new request and may overwrite a change made since. Keeping
+            the current value only ends recovery here; it does not cancel or
+            undo the earlier request.
           </p>
           <div style={actions}>
             <Button
@@ -325,7 +324,7 @@ function PreferenceRow({
                 }
               }}
             >
-              Write captured target again
+              Set this value again
             </Button>
             <Button
               tone="secondary"
@@ -343,7 +342,7 @@ function PreferenceRow({
                 }
               }}
             >
-              Keep observed value
+              Keep current value
             </Button>
           </div>
         </div>
@@ -372,6 +371,7 @@ const card: CSSProperties = {
   display: "grid",
   gap: "var(--ct-spacing-md)",
   minWidth: 0,
+  padding: "var(--ct-spacing-md)",
   background: "var(--ct-colors-surface-1)",
   border: "var(--ct-border-hairline)",
   borderRadius: "var(--ct-rounded-sm)",

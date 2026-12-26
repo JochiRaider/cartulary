@@ -15,7 +15,10 @@ import { expect, test } from "./fixtures";
 import { AccountSettings } from "./pages/accountSettings";
 import { AuthGateway } from "./pages/authGateway";
 import { openIncidentControls } from "./pages/deploymentAdministration";
-import { IncidentDirectory } from "./pages/incidentDirectory";
+import {
+  IncidentDirectory,
+  promotedIncidentFields,
+} from "./pages/incidentDirectory";
 import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
 import {
   expectInitialTabRoundTrip,
@@ -49,6 +52,8 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+
+test.use({ runtimeErrors: "reject" });
 
 type IncidentMembershipRecord = {
   membership_version: number;
@@ -302,6 +307,23 @@ test("a11y.incident-selection.row-01 anonymous login after initial session_requi
   await expect(page.getByTestId(incidentLandingTestId("shell"))).toBeVisible();
   await expectVisibleFocus(page.getByTestId(incidentLandingTestId("refresh")));
   await expectStatusRole(page.getByTestId(incidentLandingTestId("status")));
+  // The directory states its result in one live region, so it is announced
+  // once.
+  const directoryResult = page.getByTestId(incidentLandingTestId("status"));
+  await expect(directoryResult).toHaveText(
+    /^(Loaded \d+ incidents?(; more available)?|No visible incidents yet)\.$/u,
+  );
+  expect(
+    await directoryResult.evaluate(
+      (status) =>
+        Array.from(
+          document.querySelectorAll('[role="status"], [aria-live]'),
+        ).filter(
+          (region) => region.textContent?.trim() === status.textContent?.trim(),
+        ).length,
+    ),
+    "live regions that state the directory result",
+  ).toBe(1);
   await expectIncidentSelectionSurfaceA11y(page, {
     focusTestId: incidentLandingTestId("refresh"),
     tabStops: [
@@ -517,7 +539,17 @@ test("a11y.incident-selection.row-01 incident empty, list, selected, stale-selec
     name: "Promoted incident fields",
     exact: true,
   });
-  await expectStatusRole(metadataPanel.getByRole("status"));
+  // A finished load has no status text: the panel states it as data and
+  // keeps one polite status region for the states that have text.
+  await expect(metadataPanel).toHaveAttribute(
+    "data-incident-controls-load-state",
+    "synced",
+  );
+  await expect(metadataPanel.getByRole("status")).toHaveCount(1);
+  await expect(metadataPanel.getByRole("status")).toHaveAttribute(
+    "aria-live",
+    "polite",
+  );
   await expectVisibleFocus(
     page.getByTestId(incidentAdministrationTestId("patch-button")),
   );
@@ -559,7 +591,7 @@ test("a11y.incident-selection.row-01 incident empty, list, selected, stale-selec
   await expectCurrentIncidentRole(page, "admin");
   await openIncidentControls(page, "incident-fields");
   await expect(
-    page.getByTestId(incidentAdministrationTestId("patch-tlp")),
+    promotedIncidentFields(page).getByLabel("TLP", { exact: true }),
   ).toBeVisible();
   const alternateMembership = await loadIncidentMembership(
     testActorRequest,
@@ -581,7 +613,7 @@ test("a11y.incident-selection.row-01 incident empty, list, selected, stale-selec
   ).toBeVisible();
   await expectStatusRole(metadataPanel.getByRole("status"));
   await expect(metadataPanel.getByRole("status")).toContainText(
-    "Save was not sent.",
+    "The save was not sent.",
   );
   await expectNoPrivateDiagnostics(metadataPanel);
   await expect(
@@ -741,6 +773,13 @@ test("a11y.incident-selection.row-01 generic public error envelope renders safe 
   await installOwnedRoute(page, routePattern, routeHandler);
   await page.goto("/");
   await new AccountSettings(page).openSecurity();
+  // The credential forms follow the account's authenticator state, so with
+  // that state unreadable the tab offers none.
+  const security = page.getByRole("dialog", { name: "Account settings" });
+  await expect(page.getByTestId(publicErrorCodeTestId("account"))).toHaveText(
+    "internal_error",
+  );
+  await expect(security.locator("form")).toHaveCount(0);
   await page.getByTestId(accountTestId("refresh-state")).focus();
   await expectVisibleFocus(page.getByTestId(accountTestId("refresh-state")));
   await expect(page.getByTestId(publicErrorCodeTestId("account"))).toHaveText(
@@ -780,4 +819,18 @@ test("a11y.incident-selection.row-01 generic public error envelope renders safe 
   await expect(page.getByTestId(accountTestId("status"))).toHaveText(
     "Refreshed account security.",
   );
+  // Once the state is read, each form is a named group, so a field whose label
+  // repeats on the tab is the only one of that name in its form.
+  await expect(
+    security
+      .getByRole("form", { name: "Password change", exact: true })
+      .getByLabel("Current password", { exact: true }),
+  ).toHaveCount(1);
+  const forms = await security.locator("form").count();
+  expect(forms).toBeGreaterThan(1);
+  await expect(security.getByRole("form")).toHaveCount(forms);
+  for (const form of await security.getByRole("form").all())
+    expect(
+      await form.getByLabel("Current password", { exact: true }).count(),
+    ).toBeLessThanOrEqual(1);
 });

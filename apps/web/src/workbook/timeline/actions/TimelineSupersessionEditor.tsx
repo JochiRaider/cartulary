@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Button } from "../../../shared/controls/controls";
+import { ListPaging } from "../../../shared/ListPaging";
 import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
 import { WorkbookInspectorFeatureCommandFocus } from "../../inspector/presentation/WorkbookInspectorCommandSubject";
 import type { TimelineCandidatePort } from "./TimelineCandidatePort";
@@ -76,6 +77,7 @@ export function TimelineSupersessionEditor({
   const reasonInput = useRef<HTMLTextAreaElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
+  const replacementSelect = useRef<HTMLSelectElement>(null);
   const focusConfirm = useRef<PreparationIntent | null>(null);
   const focusBack = useRef(false);
   useEffect(() => {
@@ -366,6 +368,7 @@ export function TimelineSupersessionEditor({
           <label>
             Replacement Timeline row (optional)
             <select
+              ref={replacementSelect}
               value={selected?.recordId ?? ""}
               data-testid={timelineCaptureActionTestId(
                 "replacement",
@@ -422,29 +425,28 @@ export function TimelineSupersessionEditor({
                   ? "Choose a replacement or leave No replacement selected."
                   : "No eligible replacements on this page."}
           </p>
-          {candidates.state === "failed" ? (
-            <Button tone="secondary" onClick={candidates.retry}>
-              Retry replacements
-            </Button>
-          ) : null}
-          <div>
-            <Button
-              tone="secondary"
-              disabled={
-                candidates.state === "loading" || !candidates.canPrevious
-              }
-              onClick={candidates.previous}
-            >
-              Previous replacements
-            </Button>
-            <Button
-              tone="secondary"
-              disabled={candidates.state !== "ready" || !candidates.nextCursor}
-              onClick={candidates.next}
-            >
-              Next replacements
-            </Button>
-          </div>
+          <ListPaging
+            focusList={() => replacementSelect.current?.focus()}
+            label="Replacement pages"
+            next={{
+              available:
+                candidates.state === "ready" && !!candidates.nextCursor,
+              go: candidates.next,
+            }}
+            paged={candidates.paged}
+            position={`Page ${candidates.pageNumber}`}
+            previous={{
+              available:
+                candidates.state !== "loading" && candidates.canPrevious,
+              go: candidates.previous,
+            }}
+          >
+            {candidates.state === "failed" ? (
+              <Button tone="secondary" onClick={candidates.retry}>
+                Retry replacements
+              </Button>
+            ) : null}
+          </ListPaging>
           <Button
             tone="secondary"
             ref={reviewButton}

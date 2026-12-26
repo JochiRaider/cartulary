@@ -353,7 +353,7 @@ export function resubmitsRejectedValue(
   );
 }
 
-export type PendingRejectedChangeWithdrawal =
+type PendingRejectedChangeWithdrawal =
   | {
       withdrawn: false;
       reason: "invalid_client_txn_id" | "not_rejected";

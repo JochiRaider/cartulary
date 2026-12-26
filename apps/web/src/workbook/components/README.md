@@ -46,8 +46,8 @@ lifetime and placement.
 | [AssessmentWorkbookSurface.tsx](AssessmentWorkbookSurface.tsx) | Assessment presentation facade for rows, support selection, and semantic assessment commands. |
 | [EntityWorkbookSurface.tsx](EntityWorkbookSurface.tsx) | Hosts and Identities presentation over entity query/edit/merge/continuity owners and borrowed retained ordinary creation. |
 | [GenericWorkbookSurface.tsx](GenericWorkbookSurface.tsx) | Contract-backed grid presentation borrowing retained ordinary drafts, local recovery and source command ports. |
-| [IncidentControlsDrawer.tsx](IncidentControlsDrawer.tsx) | Shell-level incident controls drawer presentation and focus boundary. |
-| [SystemViewSwitcher.tsx](SystemViewSwitcher.tsx) | System-view switcher UI and grouped surface navigation. |
+| [IncidentControlsDrawer.tsx](IncidentControlsDrawer.tsx) | Shell-level incident controls drawer presentation and focus boundary. Its header is the shared [PanelHeader](../../shared/PanelHeader.tsx). |
+| [SystemViewSwitcher.tsx](SystemViewSwitcher.tsx) | System-view switcher UI and grouped surface navigation. The menu takes the room above its trigger and marks an edge that cuts its content. |
 | [WorkbookActiveSurfaceFrame.tsx](WorkbookActiveSurfaceFrame.tsx) | Active-surface recovery boundary and desktop built-in tab panels, keeping the surface operable beside an open recovery detail and the single active surface mount. |
 | [WorkbookActiveSurfaceFrame.test.tsx](WorkbookActiveSurfaceFrame.test.tsx) | Keeps the original editor accessible and checks grouped conflict selection, drafts, feedback and focus through delayed resolution and projection refresh. |
 | [WorkbookActiveSurfacePresentation.tsx](WorkbookActiveSurfacePresentation.tsx) | Exact built-in or extension renderer selection with lazy extension lifecycle binding. |
@@ -92,7 +92,7 @@ confirmation remain in their existing controllers.
 | [WorkbookQueueOverflowNotice.tsx](WorkbookQueueOverflowNotice.tsx) | Pending mutation queue overflow feedback and recovery affordances. |
 | [WorkbookSameFieldConflictResolver.tsx](WorkbookSameFieldConflictResolver.tsx) | Same-field comparison, grouped navigation and explicit resolution controls with conflict-specific pending/feedback and revocable focus intent. |
 | [WorkbookSaveAnnouncements.tsx](WorkbookSaveAnnouncements.tsx) | Accessible announcements derived from workbook save and recovery state. |
-| [WorkbookStatusStrip.tsx](WorkbookStatusStrip.tsx) | Status strip presentation for save/load/selection state; `WorkbookExtensionStatusStrip`, the complete strip an extension workspace receives. |
+| [WorkbookStatusStrip.tsx](WorkbookStatusStrip.tsx) | Status strip presentation for save/load/selection state; `WorkbookExtensionStatusStrip`, the complete strip an extension workspace receives, which shows the workspace's typed status through the shared status line. |
 
 ## Batch recovery
 
@@ -152,14 +152,16 @@ not delete a receipt. Inspector and workspace dialog activation detach recovery.
 
 ## Authoring discovery
 
-WorkbookCandidateBrowsing presents bounded page navigation and typed read recovery;
-it owns no selection or mutation. An initiating read control keeps its name and
-keyboard position while the read is pending. Retry and exhausted page controls
-remain focusable and unavailable while focused, then become natively disabled
-when focus departs. A settled Retry stays mounted so pointer activation of the
-next control keeps stable geometry. Local focus intent retires on newer input or discovery
-scope changes; candidate admission and stale-response handling stay with the
-discovery owner.
+WorkbookCandidateBrowsing presents the candidates' paging through the shared
+`ListPaging` part, with First, Refresh and Retry as the list's own commands; it
+owns no selection or mutation. First is drawn beyond the first page and where
+a read must restart from it. A command whose read is in flight keeps its name
+and place and is marked busy. A paging command with no page in its direction
+stays in place and unavailable, and none is disabled natively. Retry is drawn
+while its read has failed or is in flight; when it leaves, the part moves its
+focus to the candidates. The component keeps no focus state of its own;
+candidate admission and stale-response handling stay with the discovery owner.
+WorkbookReferenceControl pages its candidates the same way.
 
 Authoring record pickers use WorkbookAuthoringReferencePicker for attachment-local
 staging, WorkbookCandidateSelection for explicit identity toggles and selected-item
@@ -192,7 +194,8 @@ interface is retired; WorkbookReferenceControl’s independent ordinary single-s
 branch remains owned separately.
 
 `WorkbookBatchRecordChoices.tsx` presents up to twenty returned Timeline records
-with local search and explicit review activation. Its test verifies bounded
+a page, through the shared paging part, with local search and explicit review
+activation. Its test verifies bounded
 choices and absence of implicit activation. Receipt lifetime remains with the
 batch owner; this presentation retains no independent inventory.
 

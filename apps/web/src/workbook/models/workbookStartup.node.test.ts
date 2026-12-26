@@ -2,15 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { SheetRef } from "../../shared/sheetRef";
 import {
   normalizeWorkbookStartupSelection,
-  resolveWorkbookStartupFallback,
   workbookStartupQueryFromURLParams,
 } from "./workbookStartup";
 import {
   evidenceViewSchemaId,
-  findingsViewSchemaId,
   hostsViewSchemaId,
-  identitiesViewSchemaId,
-  taskRequestsViewSchemaId,
   timelineViewSchemaId,
 } from "./workbookSurfaceRegistry";
 
@@ -33,126 +29,7 @@ function extensionWorkspaceRef(): SheetRef {
 }
 
 describe("workbook startup model", () => {
-  it("resolves workbook startup fallback order by stable sheet_ref identity", () => {
-    const explicit = resolveWorkbookStartupFallback({
-      default: {
-        sheetRef: viewSchemaRef(evidenceViewSchemaId),
-        valid: true,
-      },
-      explicit: {
-        sheetRef: viewSchemaRef(hostsViewSchemaId),
-        valid: true,
-      },
-      home: {
-        selectedViewSchemaId: identitiesViewSchemaId,
-        sheetRef: savedViewRef(savedViewId),
-        valid: true,
-      },
-    });
-    expect(explicit).toMatchObject({
-      selectedSheetRef: viewSchemaRef(hostsViewSchemaId),
-      selectedViewSchemaId: hostsViewSchemaId,
-      source: "explicit",
-    });
-    expect(explicit.clearedPointers).toEqual([]);
-
-    const home = resolveWorkbookStartupFallback({
-      default: {
-        sheetRef: viewSchemaRef(evidenceViewSchemaId),
-        valid: true,
-      },
-      home: {
-        selectedViewSchemaId: identitiesViewSchemaId,
-        sheetRef: savedViewRef(savedViewId),
-        valid: true,
-      },
-    });
-    expect(home).toMatchObject({
-      selectedSheetRef: savedViewRef(savedViewId),
-      selectedViewSchemaId: identitiesViewSchemaId,
-      source: "home",
-    });
-
-    const defaultSelection = resolveWorkbookStartupFallback({
-      default: {
-        sheetRef: viewSchemaRef(evidenceViewSchemaId),
-        valid: true,
-      },
-      home: null,
-    });
-    expect(defaultSelection).toMatchObject({
-      selectedSheetRef: viewSchemaRef(evidenceViewSchemaId),
-      selectedViewSchemaId: evidenceViewSchemaId,
-      source: "default",
-    });
-
-    const timeline = resolveWorkbookStartupFallback({});
-    expect(timeline).toMatchObject({
-      selectedSheetRef: viewSchemaRef(timelineViewSchemaId),
-      selectedViewSchemaId: timelineViewSchemaId,
-      source: "timeline",
-    });
-  });
-
-  it("skips or clears invalid startup pointers without failing workbook open", () => {
-    const defaultAfterInvalid = resolveWorkbookStartupFallback({
-      default: {
-        sheetRef: viewSchemaRef(taskRequestsViewSchemaId),
-        valid: true,
-      },
-      explicit: {
-        invalidReasonCode: "unknown_view_schema",
-        sheetRef: viewSchemaRef("cartulary.view.unknown.v1"),
-        valid: false,
-      },
-      home: {
-        invalidReasonCode: "saved_view_not_visible",
-        selectedViewSchemaId: hostsViewSchemaId,
-        sheetRef: savedViewRef("22222222-2222-4222-8222-222222222222"),
-        valid: false,
-      },
-    });
-    expect(defaultAfterInvalid).toMatchObject({
-      homeSheetRef: null,
-      selectedSheetRef: viewSchemaRef(taskRequestsViewSchemaId),
-      selectedViewSchemaId: taskRequestsViewSchemaId,
-      source: "default",
-    });
-    expect(defaultAfterInvalid.clearedPointers).toEqual([
-      {
-        reasonCode: "saved_view_not_visible",
-        sheetRef: savedViewRef("22222222-2222-4222-8222-222222222222"),
-        source: "home",
-      },
-    ]);
-
-    const timelineAfterInvalid = resolveWorkbookStartupFallback({
-      default: {
-        invalidReasonCode: "saved_view_not_found",
-        selectedViewSchemaId: evidenceViewSchemaId,
-        sheetRef: savedViewRef("33333333-3333-4333-8333-333333333333"),
-        valid: false,
-      },
-      home: {
-        invalidReasonCode: "invalid_saved_view_id",
-        sheetRef: savedViewRef("not-a-uuid"),
-        valid: false,
-      },
-    });
-    expect(timelineAfterInvalid).toMatchObject({
-      defaultSheetRef: null,
-      homeSheetRef: null,
-      selectedSheetRef: viewSchemaRef(timelineViewSchemaId),
-      selectedViewSchemaId: timelineViewSchemaId,
-      source: "timeline",
-    });
-    expect(
-      timelineAfterInvalid.clearedPointers.map((entry) => entry.source),
-    ).toEqual(["home", "default"]);
-    expect(
-      timelineAfterInvalid.clearedPointers.map((entry) => entry.reasonCode),
-    ).toEqual(["invalid_saved_view_id", "saved_view_not_found"]);
-
+  it("forwards only the sheet_ref members of a startup URL", () => {
     expect(
       workbookStartupQueryFromURLParams(
         new URLSearchParams({ view_schema_id: hostsViewSchemaId }),
@@ -237,55 +114,6 @@ describe("workbook startup model", () => {
       {
         reasonCode: "unsupported_sheet_ref_kind",
         sheetRef: { kind: "legacy_workspace", id: "legacy-surface" },
-        source: "home",
-      },
-    ]);
-  });
-
-  it("treats deleted saved-view pointers as unavailable saved views", () => {
-    const deletedSavedView = resolveWorkbookStartupFallback({
-      default: {
-        invalidReasonCode: "saved_view_not_found",
-        selectedViewSchemaId: evidenceViewSchemaId,
-        sheetRef: savedViewRef("44444444-4444-4444-8444-444444444444"),
-        valid: false,
-      },
-    });
-
-    expect(deletedSavedView).toMatchObject({
-      defaultSheetRef: null,
-      selectedSheetRef: viewSchemaRef(timelineViewSchemaId),
-      selectedViewSchemaId: timelineViewSchemaId,
-      source: "timeline",
-    });
-    expect(deletedSavedView.clearedPointers).toEqual([
-      {
-        reasonCode: "saved_view_not_found",
-        sheetRef: savedViewRef("44444444-4444-4444-8444-444444444444"),
-        source: "default",
-      },
-    ]);
-  });
-
-  it("preserves required-reference-pack unavailable startup reasons", () => {
-    const packUnavailable = resolveWorkbookStartupFallback({
-      home: {
-        invalidReasonCode: "required_reference_pack_unavailable",
-        sheetRef: viewSchemaRef(findingsViewSchemaId),
-        valid: false,
-      },
-    });
-
-    expect(packUnavailable).toMatchObject({
-      homeSheetRef: null,
-      selectedSheetRef: viewSchemaRef(timelineViewSchemaId),
-      selectedViewSchemaId: timelineViewSchemaId,
-      source: "timeline",
-    });
-    expect(packUnavailable.clearedPointers).toEqual([
-      {
-        reasonCode: "required_reference_pack_unavailable",
-        sheetRef: viewSchemaRef(findingsViewSchemaId),
         source: "home",
       },
     ]);

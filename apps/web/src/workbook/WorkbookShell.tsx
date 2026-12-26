@@ -168,11 +168,6 @@ import type { WorkbookSurfacesFacadeProps } from "./surfaces/WorkbookSurfacesFac
 import { TimelineCaptureRecovery } from "./timeline/actions/TimelineCaptureRecovery";
 import { TimelineMentionRecovery } from "./timeline/actions/TimelineMentionRecovery";
 
-export type {
-  WorkbookAccountApplicationMenuProps,
-  WorkbookIncidentControlsRendererProps,
-};
-
 type WorkbookShellProps = {
   sessionIdentity: string | null;
   networkFlowImportController: NetworkFlowImportController;
@@ -806,9 +801,8 @@ function WorkbookShellContent({
               sheetRef={snapshot.startupSheetRef}
               chromeMode={workbookLayout.shell.chromeMode}
               onActivateConflict={recoveryFocus.activate}
-            >
-              {workspaceStatus}
-            </WorkbookExtensionStatusStrip>
+              workspaceStatus={workspaceStatus}
+            />
           ),
           apiBase,
           currentIncidentRole: authorization.currentIncidentRole,

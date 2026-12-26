@@ -212,11 +212,11 @@ test("Capture saved-view selector, active chips, grouped result, group row, defa
   await setCurrentSavedViewAsHome(page, timelineViewSchemaId);
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "shortcut-outcome")),
-  ).toHaveText("Home update confirmed.");
+  ).toHaveText("Home updated.");
   await setCurrentSavedViewAsDefault(page, timelineViewSchemaId);
   await expect(
     page.getByTestId(workbookPreferenceTestId("default", "shortcut-outcome")),
-  ).toHaveText("Incident default update confirmed.");
+  ).toHaveText("Incident default updated.");
   await page.keyboard.press("Escape");
 
   await normalizeWorkbookGridVisualState(page, timelineViewSchemaId, {
@@ -660,7 +660,7 @@ test("Capture workbook preferences inspection uncertainty confirmation responsiv
   await page.getByTestId(workbookPreferenceTestId("home", "clear")).click();
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "read")),
-  ).toContainText("may be stale");
+  ).toContainText("may be out of date");
   await page
     .getByTestId(workbookPreferenceTestId("home", "outcome"))
     .scrollIntoViewIfNeeded();
@@ -679,9 +679,11 @@ test("Capture workbook preferences inspection uncertainty confirmation responsiv
       "font-size",
       cartularyDesignTokenVars[`--ct-density-${density}-fontSize`],
     );
+    // The card keeps the card's padding in every density; only its type
+    // follows the density.
     await expect(panel).toHaveCSS(
       "padding",
-      cartularyDesignTokenVars[`--ct-density-${density}-cellPadding`],
+      cartularyDesignTokenVars["--ct-spacing-md"],
     );
     await expect(
       page.getByTestId(workbookPreferenceTestId("home", "read")),

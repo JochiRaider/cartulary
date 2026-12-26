@@ -2,8 +2,8 @@ import type {
   NetworkFlowGraphResult,
   NetworkFlowGraphSelector,
 } from "./networkFlowClient";
-import { savedGraphResultFixture } from "./savedGraphTestFixtures";
-import { tableFixture } from "./tableLifecycleTestFixtures";
+import { savedGraphResultFixture } from "./savedGraphTestSupport";
+import { tableFixture } from "./tableLifecycleTestSupport";
 
 export function explorationFixture(
   vertexCount = 501,

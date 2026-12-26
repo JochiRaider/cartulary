@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   buildAppRouteLocation,
-  emptyAppRouteState,
   parseAppRouteState,
   readAppRouteState,
   writeAppRouteState,
 } from "./routeState";
+
+const emptyAppRouteState = { incidentId: "", deploymentAdministration: false };
 
 describe("app route state", () => {
   it("parses the root route without accidental debug state", () => {

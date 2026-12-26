@@ -29,7 +29,7 @@ import { TabFileURLs } from "../services/storedFileContent";
 import {
   isUnappliedRefusal,
   notAppliedText,
-  stillUnconfirmedText,
+  stillUnknownText,
   temporaryUnavailabilityText,
 } from "../shared/publicError";
 
@@ -607,11 +607,11 @@ export class ReportingController {
       paused: true,
       problem: temporary
         ? replay
-          ? stillUnconfirmedText()
+          ? stillUnknownText()
           : notAppliedText()
         : rejected
           ? "The request was rejected. Review your access and request before trying again."
-          : "The request outcome is uncertain. Recover this exact request before starting another.",
+          : "The outcome of the request is unknown. Recover it before starting another.",
     });
   }
   refresh = async () => {
@@ -644,7 +644,7 @@ export class ReportingController {
         !result.value.ok &&
         isUnappliedRefusal(result.value.status, result.value.payload.error)
           ? temporaryUnavailabilityText()
-          : "Job status is unavailable. Refresh to resume observation.",
+          : "The job's status is unavailable. Refresh to resume updates.",
     });
   };
   cancel = async () => {
@@ -692,11 +692,11 @@ export class ReportingController {
       paused: true,
       problem: temporary
         ? replay
-          ? stillUnconfirmedText()
+          ? stillUnknownText()
           : notAppliedText()
         : rejected
           ? "Cancellation was rejected. Refresh the current job status."
-          : "Cancellation is uncertain. Recover the same cancellation request.",
+          : "The outcome of the cancellation is unknown. Recover it to check.",
     });
   };
   private async observe<T>(

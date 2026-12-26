@@ -1,9 +1,6 @@
 import type { SheetRef } from "../../shared/sheetRef";
 import { isSheetRef } from "../../shared/sheetRef";
-import {
-  isStandardizedWorkbookViewSchemaId,
-  timelineViewSchemaId,
-} from "./workbookSurfaceRegistry";
+import { isStandardizedWorkbookViewSchemaId } from "./workbookSurfaceRegistry";
 
 export type WorkbookStartupQuery = {
   readonly extensionProfileId?: string;
@@ -42,14 +39,6 @@ export type WorkbookStartupSelection = {
   readonly selectedSheetRef: SheetRef;
   readonly selectedViewSchemaId: string | null;
   readonly source: WorkbookStartupSource;
-};
-
-export type WorkbookStartupCandidate = {
-  readonly invalidReasonCode?: string;
-  readonly selectedSavedView?: WorkbookStartupSavedViewResource | null;
-  readonly selectedViewSchemaId?: string | null;
-  readonly sheetRef?: SheetRef | null;
-  readonly valid: boolean;
 };
 
 const startupSources = new Set<string>([
@@ -132,95 +121,6 @@ function nullableStartupSavedView(
     return undefined;
   }
   return { ...value };
-}
-
-function selectedViewSchemaIdFor(
-  source: WorkbookStartupSource,
-  candidate: WorkbookStartupCandidate,
-): string | null {
-  const sheetRef = candidate.sheetRef ?? null;
-  if (sheetRef?.kind === "extension_workspace") {
-    if (
-      candidate.selectedViewSchemaId !== null &&
-      candidate.selectedViewSchemaId !== undefined
-    ) {
-      throw new Error(
-        `Startup candidate ${source} assigned a view schema to an extension workspace`,
-      );
-    }
-    return null;
-  }
-  const viewSchemaId =
-    candidate.selectedViewSchemaId ??
-    (sheetRef?.kind === "view_schema" ? sheetRef.id : "");
-  if (!isStandardizedWorkbookViewSchemaId(viewSchemaId)) {
-    throw new Error(
-      `Startup candidate ${source} selected unsupported view_schema_id ${viewSchemaId}`,
-    );
-  }
-  return viewSchemaId;
-}
-
-function fallbackSelection(
-  clearedPointers: readonly WorkbookStartupClearedPointer[],
-  homeSheetRef: SheetRef | null,
-  defaultSheetRef: SheetRef | null,
-): WorkbookStartupSelection {
-  return {
-    clearedPointers,
-    defaultSheetRef,
-    homeSheetRef,
-    selectedSavedView: null,
-    selectedSheetRef: { kind: "view_schema", id: timelineViewSchemaId },
-    selectedViewSchemaId: timelineViewSchemaId,
-    source: "timeline",
-  };
-}
-
-export function resolveWorkbookStartupFallback(input: {
-  readonly default?: WorkbookStartupCandidate | null;
-  readonly explicit?: WorkbookStartupCandidate | null;
-  readonly home?: WorkbookStartupCandidate | null;
-}): WorkbookStartupSelection {
-  let homeSheetRef = input.home?.sheetRef ?? null;
-  let defaultSheetRef = input.default?.sheetRef ?? null;
-  const clearedPointers: WorkbookStartupClearedPointer[] = [];
-
-  for (const [source, candidate] of [
-    ["explicit", input.explicit],
-    ["home", input.home],
-    ["default", input.default],
-  ] as const) {
-    if (!candidate?.sheetRef) {
-      continue;
-    }
-    const sheetRef = candidate.sheetRef;
-    if (candidate.valid) {
-      return {
-        clearedPointers,
-        defaultSheetRef,
-        homeSheetRef,
-        selectedSavedView: candidate.selectedSavedView ?? null,
-        selectedSheetRef: { ...sheetRef },
-        selectedViewSchemaId: selectedViewSchemaIdFor(source, candidate),
-        source,
-      };
-    }
-    if (source === "home" || source === "default") {
-      clearedPointers.push({
-        reasonCode: candidate.invalidReasonCode ?? "invalid_sheet_ref",
-        sheetRef: { ...sheetRef },
-        source,
-      });
-      if (source === "home") {
-        homeSheetRef = null;
-      } else {
-        defaultSheetRef = null;
-      }
-    }
-  }
-
-  return fallbackSelection(clearedPointers, homeSheetRef, defaultSheetRef);
 }
 
 export function normalizeWorkbookStartupSelection(

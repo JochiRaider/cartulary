@@ -453,7 +453,7 @@ describe("Anchored Evidence authoring", () => {
         name: "Remove selected Collector Party Earlier selection",
       }),
     ).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Next candidates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     const secondPage = await screen.findByRole("radio", {
       name: `Second page (${sourceId})`,
     });

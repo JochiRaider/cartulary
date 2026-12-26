@@ -18,7 +18,6 @@ import {
   gridGroupRowTestId,
   gridShellTestId,
   workbookInlineDraftRowTestId,
-  workbookRowActionMenuButtonTestId,
 } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import {
@@ -96,6 +95,7 @@ import {
   genericCellLabel,
   genericRowLabel,
   workbookCreationAvailable,
+  workbookRowName,
 } from "../models/genericWorkbookModel";
 import {
   workbookContractColumns,
@@ -105,6 +105,7 @@ import { workbookGridEditChange } from "../models/workbookGridEditValue";
 import type { WorkbookGridEntryFocusOwner } from "../models/workbookGridEntryFocus";
 import {
   type WorkbookQueryLoadState,
+  workbookCellEditorName,
   workbookGridDataState,
 } from "../models/workbookGridState";
 import type { WorkbookQueryState } from "../models/workbookQuery";
@@ -693,6 +694,7 @@ export function EntityWorkbookSurface({
                 drafts: mutationRuntime.gridDrafts,
                 viewSchemaId: contract.viewSchemaId,
                 readRow: (row: EntityRow) => row.rawRow,
+                rowName: (row) => workbookRowName(contract, row),
                 readCurrentRow: (row: EntityRow) =>
                   mutationRuntime.explicitPatches.latestRow(row.recordId) ??
                   row.rawRow,
@@ -721,6 +723,7 @@ export function EntityWorkbookSurface({
             <OrdinaryCreateControl
               owner={mutationRuntime.ordinaryCreate}
               contract={contract}
+              ariaLabel={workbookCellEditorName(writableField.label, null)}
               collectionMode="add"
               field={writableField}
               focusTargetRef={focusTargetRef}
@@ -817,9 +820,7 @@ export function EntityWorkbookSurface({
       </Button>
     ),
     renderCell: ({ data: row }) => (
-      <span
-        data-testid={workbookRowActionMenuButtonTestId(surface, row.recordId)}
-      >
+      <span>
         <IconButton
           data-testid={entityInspectButtonTestId(entityType, row.recordId)}
           label={`Inspect ${row.label}`}

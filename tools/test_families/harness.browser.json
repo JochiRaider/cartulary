@@ -376,7 +376,10 @@
           "owned request interception holds explicitly matched variable segments without matching adjacent routes or queries",
           "owned request interception limits public errors to the exact method and path without consuming other requests",
           "owned request interception matches the exact path and query, releases once, and falls through for other methods",
-          "owned request interception retains fulfillment and removal failure without retaining private errors"
+          "owned request interception retains fulfillment and removal failure without retaining private errors",
+          "owned runtime errors bounds what a row reports",
+          "owned runtime errors expects a declared entry only after its declaration and requires it to appear",
+          "owned runtime errors records page errors and unexpected console errors until settlement"
         ],
         "project_id": "harness-node"
       },

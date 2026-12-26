@@ -29,6 +29,8 @@ import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test as base } from "./support/visual/fixtures";
 
 const test = base.extend<Record<never, never>, CorpusWorker>(corpusFixture);
+
+test.use({ runtimeErrors: "reject" });
 test.use({ viewport: { width: 1440, height: 900 } });
 
 async function enterBuilder(page: Page, incidentId: string, deck: string) {

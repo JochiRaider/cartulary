@@ -544,7 +544,9 @@
           "account frontend boundaries dismisses an account action dialog exactly once for explicit Close",
           "account frontend boundaries excludes Security completion after its form retires",
           "account frontend boundaries keeps dialog dismissal and focus stable through lifecycle replay and changing controls",
+          "account frontend boundaries rereads the authenticator state after its own enrollment and keeps focus in its section",
           "account frontend boundaries restores dialog focus to the connected fallback when its trigger is removed",
+          "account frontend boundaries shows only the credential fields each authenticator state uses",
           "account frontend boundaries suppresses duplicate login with ordinary email"
         ],
         "project_id": "browser-unit"
@@ -1588,6 +1590,7 @@
         "file": "apps/web/src/shared/controls/controls.test.tsx",
         "titles": [
           "control layer components do not let a caller's attributes replace the family or tone",
+          "control layer components draw a field group as a named fieldset with its frame and a label with its row's type",
           "control layer components name their family and tone, default to a plain button and keep the caller's layout"
         ],
         "project_id": "browser-unit"
@@ -1599,6 +1602,32 @@
       "status": "active",
       "fixture_capability": "none",
       "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.application.regression.count_noun_number_and_noun",
+      "owner_id": "web.application",
+      "family_id": "web.application.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/shared/countNoun.node.test.ts",
+        "titles": [
+          "countNoun gives zero, one and two their noun in the right number"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "static",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
       "service_dependencies": [],
       "postgres_isolation": "none"
     },
@@ -1659,6 +1688,34 @@
           "evidenceAccessPresentation names the lifecycle edit that corrects an inconsistent row and no repair command"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.application.regression.file_submission_answers_an_empty_submission_at_its_chooser",
+      "owner_id": "web.application",
+      "family_id": "web.application.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/shared/FileSubmission.test.tsx",
+        "titles": [
+          "file submission answers a submission with no file at the chooser, sends nothing, and clears the answer on a choice",
+          "file submission is the layer's file chooser and takes the form's own reason for being unavailable",
+          "file submission shows the owner's file beside the chooser and does not repeat an old answer when the owner drops the file"
+        ],
+        "project_id": "browser-unit"
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -2386,6 +2443,36 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.application.regression.list_paging_draws_holds_and_returns_focus",
+      "owner_id": "web.application",
+      "family_id": "web.application.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/shared/ListPaging.test.tsx",
+        "titles": [
+          "ListPaging draws Previous, the position and Next only while the result has another page and keeps the list's own commands",
+          "ListPaging keeps a command with no page in its direction in place, unavailable and inert, and omits Previous for a list that only reads forward",
+          "ListPaging marks a command whose read is in flight busy and inert",
+          "ListPaging moves focus to the list when one of the list's own commands leaves while it holds focus",
+          "ListPaging moves focus to the list when the focused paging command is no longer drawn and leaves focus elsewhere alone"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.application.regression.membership_management_ownership",
       "owner_id": "web.application",
       "family_id": "web.application.regression",
@@ -2662,6 +2749,32 @@
         "file": "apps/web/src/app/App.landing.test.tsx",
         "titles": [
           "Incident landing handles obsolete debug parameters through ordinary shell bootstrap"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.application.regression.panel_header_titles_and_closes_a_panel",
+      "owner_id": "web.application",
+      "family_id": "web.application.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/shared/PanelHeader.test.tsx",
+        "titles": [
+          "panel header titles a panel and closes it by one icon button named for the panel"
         ],
         "project_id": "browser-unit"
       },
@@ -2968,6 +3081,34 @@
           "evidenceAccessPresentation ignores arbitrary public prose and unknown reasons"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.application.regression.workspace_status_line_joins_announces_and_times",
+      "owner_id": "web.application",
+      "family_id": "web.application.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/shared/WorkspaceStatusLine.test.tsx",
+        "titles": [
+          "WorkspaceStatusLine ends a confirmation after its visible unpaused time, holds it under the pointer and never ends a state or an error",
+          "WorkspaceStatusLine joins states and confirmations in one polite line and sets an error apart as an alert",
+          "WorkspaceStatusLine shows an error alone without a separator and keeps the polite line present"
+        ],
+        "project_id": "browser-unit"
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",

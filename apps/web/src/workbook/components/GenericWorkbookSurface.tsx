@@ -77,6 +77,7 @@ import {
   genericContractColumnWidth,
   genericRowLabel,
   workbookCreationAvailable,
+  workbookRowName,
 } from "../models/genericWorkbookModel";
 import {
   workbookContractColumns,
@@ -86,6 +87,7 @@ import { workbookGridEditChange } from "../models/workbookGridEditValue";
 import type { WorkbookGridEntryFocusOwner } from "../models/workbookGridEntryFocus";
 import {
   type WorkbookQueryLoadState,
+  workbookCellEditorName,
   workbookGridDataState,
 } from "../models/workbookGridState";
 import type { WorkbookQueryState } from "../models/workbookQuery";
@@ -528,6 +530,7 @@ export function ContractWorkbookSurface({
                 drafts: mutationRuntime.gridDrafts,
                 viewSchemaId: contract.viewSchemaId,
                 readRow: (row: WorkbookQueryRow) => row,
+                rowName: (row) => workbookRowName(contract, row),
                 readCurrentRow: (row: WorkbookQueryRow) =>
                   mutationRuntime.explicitPatches.latestRow(row.record_id) ??
                   row,
@@ -557,6 +560,7 @@ export function ContractWorkbookSurface({
               owner={mutationRuntime.ordinaryCreate}
               contract={contract}
               disabled={draftDisabled}
+              ariaLabel={workbookCellEditorName(writableField.label, null)}
               collectionMode="add"
               field={writableField}
               focusTargetRef={focusTargetRef}

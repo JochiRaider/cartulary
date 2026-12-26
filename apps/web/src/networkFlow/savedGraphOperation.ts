@@ -91,7 +91,7 @@ export function savedGraphWriteFailure(caught: unknown): SavedGraphWriteError {
       ? "invalid_response"
       : "transport",
     "uncertain",
-    "The acknowledgement was not received. The request may have committed. Replay this exact attempt to recover its receipt.",
+    "No answer came back. The change may have been saved. Choose Send again to get its result.",
   );
 }
 /** Exact public codes keep invalid limits distinct from exhausted quotas. */
@@ -228,7 +228,7 @@ export function prepareSavedGraphAttempt(
     throw new SavedGraphWriteError(
       "validation",
       "rejected",
-      "Capture a current graph before submitting.",
+      "Select a current graph before submitting.",
     );
   const transactionId = identify(`nf-graph-view-${intent.kind}`);
   const schemas = {

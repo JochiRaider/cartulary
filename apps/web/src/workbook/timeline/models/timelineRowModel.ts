@@ -3,6 +3,7 @@ import {
   normalizeViewRowV1,
   requireViewContract,
 } from "@cartulary/view-contracts";
+import { workbookCellEditorName } from "../../models/workbookGridState";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { preserveWorkbookRowObservation } from "../../query/workbookRowObservation";
@@ -48,24 +49,26 @@ export type WorkbookRow = WorkbookVersionedRecord & {
 };
 
 /**
- * The accessible name of a grid cell's editor: the field, then the row by its
- * saved synopsis. A record identifier never names a control (Design §6.2),
- * and the saved text keeps the name still while the analyst types.
+ * The accessible name of a Timeline cell's editor: the workbook's cell editor
+ * name, with the row named by its saved synopsis. The saved text keeps the
+ * name still while the analyst types.
  */
 export function timelineCellEditorName(
   fieldLabel: string,
   row: WorkbookRow,
 ): string {
-  if (row.recordId === null) return `${fieldLabel}, new row`;
+  if (row.recordId === null) return workbookCellEditorName(fieldLabel, null);
   const synopsis = Array.from(
     row.committedValues.activitySynopsisText.trim().replace(/\s+/gu, " "),
   );
-  if (synopsis.length === 0) return `${fieldLabel}, Timeline row`;
-  return `${fieldLabel}, ${
+  if (synopsis.length === 0)
+    return workbookCellEditorName(fieldLabel, "Timeline row");
+  return workbookCellEditorName(
+    fieldLabel,
     synopsis.length <= 80
       ? synopsis.join("")
-      : `${synopsis.slice(0, 79).join("")}…`
-  }`;
+      : `${synopsis.slice(0, 79).join("")}…`,
+  );
 }
 
 export type TimelinePatchCells = {

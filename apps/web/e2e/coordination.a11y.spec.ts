@@ -632,8 +632,7 @@ test("a11y.contextual-create target fields reference cancellation and retained r
     const expectAcceptedSelection = async (ids: readonly string[]) => {
       await expect(
         picker.getByRole("status").filter({
-          hasText:
-            /^Page \d+: \d+ candidates; (more available|end of this query)\.$/,
+          hasText: /^\d+ candidates?( on this page)?\.$/,
         }),
       ).toBeVisible();
       await expect(

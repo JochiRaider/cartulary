@@ -231,9 +231,7 @@ describe("Incident metadata ownership", () => {
     controller.save();
     expect(patch).toHaveBeenCalledTimes(1);
     controller.review();
-    expect(controller.getSnapshot().reviewNotice).toContain(
-      "remains unconfirmed",
-    );
+    expect(controller.getSnapshot().reviewNotice).toContain("is still unknown");
     expect(controller.canSave()).toBe(false);
   });
   it("bounds observation while retaining the transport lock and accepts a late acknowledgement", async () => {

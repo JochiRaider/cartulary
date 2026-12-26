@@ -85,18 +85,49 @@ export function resolveGridSemanticState(
 }
 
 /**
- * The markers a row shows in its gutter. A row carries no pattern: a pending
- * or stale row is told apart by these and by its accessible description.
+ * The marker a new row shows in its gutter while its creation is in flight.
+ * It is the only state a gutter marks: a saved row's states belong to its
+ * cells, and a stale block is told by the grid's body state.
  */
-export function gridRowGutterMarkers(
-  input: Pick<GridSemanticStateInput, "pending" | "stale"> | undefined,
+export function gridPendingRowMarkers(
+  pending: boolean | undefined,
   label: string,
 ): readonly GridSemanticMarker[] {
-  const markers: GridSemanticMarker[] = [];
-  if (input?.pending) markers.push(marker(`Pending ${label}`, "…", "pending"));
-  if (input?.stale)
-    markers.push(marker(`Stale ${label}; refresh required`, "↻", "stale"));
-  return markers;
+  return pending ? [marker(`Pending ${label}`, "…", "pending")] : [];
+}
+
+/**
+ * What a data row shows of itself: the selection the adapter owns. Write,
+ * validity, read-only and stale state belong to a cell or to the grid, so a
+ * row carries none of them.
+ */
+export type GridRowSelectionState = {
+  readonly bulkSelected: boolean;
+  readonly inspectorActive: boolean;
+};
+
+export function gridRowSelectionClassNames(
+  state: GridRowSelectionState,
+): string {
+  const names = ["cartulary-grid-row"];
+  if (state.bulkSelected) names.push("cartulary-grid-row-is-bulk-selected");
+  if (state.inspectorActive)
+    names.push("cartulary-grid-row-is-inspector-active");
+  return names.join(" ");
+}
+
+export function gridRowSelectionAttributes(state: GridRowSelectionState) {
+  const descriptions: string[] = [];
+  if (state.inspectorActive)
+    descriptions.push("data row is open in the inspector");
+  if (state.bulkSelected)
+    descriptions.push("data row is selected for bulk actions");
+  return {
+    "aria-current": state.inspectorActive || undefined,
+    "aria-description":
+      descriptions.length === 0 ? undefined : descriptions.join(". "),
+    "aria-selected": state.bulkSelected || undefined,
+  } as const;
 }
 
 function resolvePrimaryState(
@@ -160,13 +191,12 @@ function resolveStateIds(
   return stateIds;
 }
 
-export function gridSemanticStateClassNames(
-  scope: "cell" | "row",
+export function gridCellStateClassNames(
   state: GridResolvedSemanticState,
 ): string {
   return [
-    `cartulary-grid-${scope}`,
-    `cartulary-grid-${scope}-state-${state.primary}`,
-    ...state.stateIds.map((stateId) => `cartulary-grid-${scope}-is-${stateId}`),
+    "cartulary-grid-cell",
+    `cartulary-grid-cell-state-${state.primary}`,
+    ...state.stateIds.map((stateId) => `cartulary-grid-cell-is-${stateId}`),
   ].join(" ");
 }

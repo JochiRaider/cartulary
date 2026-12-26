@@ -92,7 +92,7 @@ const initial = (): IndicatorLinkSnapshot => ({
   status: null,
 });
 const recoveryMessage =
-  "The link may have committed. Replay this exact request to recover its receipt; a new transaction ID would be a different request.";
+  "The link may have been made. Choose Send again to get its result; starting over would make a second request.";
 
 /** One workbook-lifetime owner. Presentation never owns a dispatched write. */
 export class NetworkFlowIndicatorLinkController {
@@ -424,7 +424,7 @@ export class NetworkFlowIndicatorLinkController {
       );
     if (!draft.applicable || this.sourcesRemoved(draft.candidate))
       return this.rejectDraft(
-        "The captured source is stale. Select the endpoint again.",
+        "The endpoint has changed since you selected it. Select it again.",
         null,
         "stale",
       );
@@ -558,7 +558,7 @@ export class NetworkFlowIndicatorLinkController {
             message:
               run.dispatched || wasUncertain
                 ? recoveryMessage
-                : "The request was not dispatched before the observation window ended. Review access and retry this captured request.",
+                : "The request was not sent in time. Review your access and try this request again.",
           },
         },
         status: null,
@@ -584,7 +584,7 @@ export class NetworkFlowIndicatorLinkController {
           kind: "stale",
           field: null,
           message:
-            "The source, confirmation or authority changed before dispatch. Nothing was sent by this invocation.",
+            "The source, your confirmation or your access changed before sending. Nothing was sent.",
         });
       run.dispatched = true;
       this.update({
@@ -637,7 +637,7 @@ export class NetworkFlowIndicatorLinkController {
                   field: null,
                   message: run.dispatched
                     ? recoveryMessage
-                    : "The request was not dispatched. Review current access before retrying.",
+                    : "The request was not sent. Review your access before trying again.",
                 },
               );
         const uncertain = wasUncertain || error.certainty === "uncertain";
@@ -649,7 +649,7 @@ export class NetworkFlowIndicatorLinkController {
               uncertain && error.certainty !== "uncertain"
                 ? {
                     ...error.feedback,
-                    message: `${error.feedback.message} The original request remains uncertain. ${recoveryMessage}`,
+                    message: `${error.feedback.message} The outcome of the original request is still unknown. ${recoveryMessage}`,
                   }
                 : error.feedback,
           },
@@ -741,7 +741,7 @@ export class NetworkFlowIndicatorLinkController {
             message:
               run.dispatched || run.wasUncertain
                 ? `${message} ${recoveryMessage}`
-                : `${message} This invocation was not dispatched.`,
+                : `${message} Nothing was sent this time.`,
           },
         },
         status: null,

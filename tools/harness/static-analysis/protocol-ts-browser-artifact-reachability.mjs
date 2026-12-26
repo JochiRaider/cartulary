@@ -21,6 +21,7 @@ const removedGeneratedModules = [
   "packages/protocol-ts/src/generated/extensions-artifacts.ts",
   "packages/protocol-ts/src/generated/index.ts",
   "packages/protocol-ts/src/generated/network-flow-artifacts.ts",
+  "packages/protocol-ts/src/generated/network-flow-descriptor.ts",
   "packages/protocol-ts/src/generated/protocol-validators.ts",
   "packages/protocol-ts/src/generated/revisions-artifacts.ts",
   "packages/protocol-ts/src/generated/artifact.ts",
@@ -31,7 +32,6 @@ const removedGeneratedModules = [
 ];
 const networkFlowRuntimeModules = [
   "packages/protocol-ts/src/entrypoints/network-flow.ts",
-  "packages/protocol-ts/src/generated/network-flow-descriptor.ts",
   "packages/protocol-ts/src/generated/network-flow-error-registry.ts",
   "packages/protocol-ts/src/generated/network-flow-mapping-registry.ts",
   "packages/protocol-ts/src/generated/network-flow-presentation.ts",

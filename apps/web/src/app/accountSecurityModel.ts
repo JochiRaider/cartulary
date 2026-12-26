@@ -39,6 +39,38 @@ type SecurityEffects = {
   ) => Promise<void> | void;
 };
 
+/**
+ * What the credential forms ask for in one authenticator state. The auth owner
+ * reads proofs of the active factor only when one exists (Core 01 REQ-01-524
+ * and REQ-01-525), so no form asks for a proof the server would not read.
+ */
+type CredentialForms = {
+  /** Password change and enrollment begin carry the active factor's proofs. */
+  readonly provesActiveFactor: boolean;
+  readonly authenticatorTitle: string;
+  readonly completeCodeLabel: string;
+};
+const setupForms: CredentialForms = {
+  provesActiveFactor: false,
+  authenticatorTitle: "TOTP setup",
+  completeCodeLabel: "TOTP code",
+};
+const credentialFormsByState: Record<
+  CredentialState["totp"]["state"],
+  CredentialForms
+> = {
+  not_enrolled: setupForms,
+  pending: setupForms,
+  active: {
+    provesActiveFactor: true,
+    authenticatorTitle: "TOTP replacement",
+    completeCodeLabel: "Replacement TOTP code",
+  },
+};
+/** The forms follow the state, so there is none until it has been read. */
+export const credentialFormsFor = (state: CredentialState | null) =>
+  state === null ? null : credentialFormsByState[state.totp.state];
+
 type Action = "password" | "begin" | "complete" | "logout";
 type Operation =
   | { kind: "idle" }
@@ -269,13 +301,13 @@ export class AccountSecurityController {
           propagation: propagated ? "ready" : "failed",
         },
         statusText: propagated
-          ? "Credential action confirmed. Refreshed account security."
-          : "Credential action confirmed. Account refresh failed. Retry refresh.",
+          ? "Done. Account security is up to date."
+          : "Done, but account security could not be refreshed. Choose Retry refresh.",
       });
     else if (operation.kind === "uncertain")
       this.publish({
         statusText:
-          "Credential action remains uncertain. Current state is an observation, not confirmation of that request. Review a new action or sign in again.",
+          "The outcome of the credential change is still unknown. The state shown does not tell whether it went through. Start a new change or sign in again.",
       });
     else
       this.publish({
@@ -326,7 +358,7 @@ export class AccountSecurityController {
       this.publish({
         ...emptySecrets,
         statusText:
-          "An earlier authentication request is still settling. Reload if it does not finish.",
+          "An earlier authentication request has not finished. Reload if it does not.",
       });
       return;
     }
@@ -398,7 +430,7 @@ export class AccountSecurityController {
           enrollment: null,
           operation: { kind: "uncertain", action },
           statusText:
-            "Credential action outcome is uncertain. Refresh current security state, then review a new action or sign in again. No request will be repeated automatically.",
+            "The outcome of the credential change is unknown. Refresh account security, then start a new change or sign in again. Nothing is sent again automatically.",
         });
         if (formCurrent()) void this.refreshCredentialState();
         return;
@@ -451,7 +483,7 @@ export class AccountSecurityController {
           action === "begin"
             ? this.enrollmentId
               ? "Began TOTP enrollment"
-              : "Enrollment request confirmed; setup is unavailable or expired. Review a new enrollment."
+              : "Setup was started, but its code is unavailable or has expired. Begin setup again."
             : action === "complete"
               ? "TOTP enrollment completed."
               : action === "password"
@@ -471,10 +503,17 @@ export class AccountSecurityController {
             ? {}
             : {
                 statusText:
-                  "Credential action confirmed. Account refresh failed. Retry refresh.",
+                  "Done, but account security could not be refreshed. Choose Retry refresh.",
               }),
         });
       }
+      // An enrollment that leaves the session open has changed the
+      // authenticator state the forms follow, so that state is read again.
+      if (
+        (event === null || event.kind === "resource_refresh") &&
+        formCurrent()
+      )
+        void this.refreshCredentialState();
     } finally {
       this.observations.delete(observation.cancel);
       if (this.operation === identity) this.operation = null;
@@ -495,21 +534,20 @@ export class AccountSecurityController {
   };
   password = () => {
     const s = this.state;
+    const forms = credentialFormsFor(s.credentialState);
+    if (forms === null) return;
     const errors: Partial<Record<SecretField, string>> = {};
     if (!s.passwordCurrent)
       errors.passwordCurrent = "Enter your current password.";
     const nextError = validateProvisioningPassword(s.passwordNext);
     if (nextError) errors.passwordNext = nextError;
-    if (
-      (s.passwordFactorCode || s.credentialState?.totp.state === "active") &&
-      !/^\d{6}$/.test(s.passwordFactorCode)
-    )
+    if (forms.provesActiveFactor && !/^\d{6}$/.test(s.passwordFactorCode))
       errors.passwordFactorCode = "Enter a six-digit authenticator code.";
     if (!this.validFields(errors)) return;
     const input = {
       currentPassword: s.passwordCurrent,
       newPassword: s.passwordNext,
-      secondFactorCode: s.passwordFactorCode,
+      secondFactorCode: forms.provesActiveFactor ? s.passwordFactorCode : "",
       clientTxnId: clientTxnID("security-password"),
     };
     void this.execute(
@@ -524,19 +562,26 @@ export class AccountSecurityController {
   };
   begin = () => {
     const s = this.state;
+    const forms = credentialFormsFor(s.credentialState);
+    if (forms === null) return;
     const errors: Partial<Record<SecretField, string>> = {};
-    if (!s.totpCurrentPassword)
-      errors.totpCurrentPassword = "Enter your current password.";
-    if (
-      (s.totpCurrentFactorCode || s.credentialState?.totp.state === "active") &&
-      !/^\d{6}$/.test(s.totpCurrentFactorCode)
-    )
-      errors.totpCurrentFactorCode = "Enter a six-digit authenticator code.";
+    if (forms.provesActiveFactor) {
+      if (!s.totpCurrentPassword)
+        errors.totpCurrentPassword = "Enter your current password.";
+      if (!/^\d{6}$/.test(s.totpCurrentFactorCode))
+        errors.totpCurrentFactorCode = "Enter a six-digit authenticator code.";
+    }
     if (!this.validFields(errors)) return;
     const input = {
       authMode: "session" as const,
-      currentPassword: s.totpCurrentPassword,
-      currentFactorCode: s.totpCurrentFactorCode,
+      ...(forms.provesActiveFactor
+        ? {
+            activeFactorProof: {
+              currentPassword: s.totpCurrentPassword,
+              factorCode: s.totpCurrentFactorCode,
+            },
+          }
+        : {}),
       clientTxnId: clientTxnID("security-totp-begin"),
     };
     void this.execute(

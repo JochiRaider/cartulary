@@ -16,6 +16,8 @@ import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import { attachFontManifestDigest } from "./support/visual/fonts";
 
+test.use({ runtimeErrors: "reject" });
+
 async function fillAuthVisualCredentials(page: Page) {
   await page
     .getByTestId(authTestId("login-username"))

@@ -1,18 +1,45 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  Icon,
-  iconIds,
-  registeredIconContexts,
-  registeredIconGlyphs,
-} from "./icons";
+import { Icon, type IconId, registeredIconGlyphs } from "./icons";
 
 afterEach(cleanup);
 
+type RegisteredIconId = keyof typeof registeredIconGlyphs;
+
+/**
+ * The design registry's required context of each registered meaning the
+ * client draws. A meaning added to the glyph map without a row here fails to
+ * compile.
+ */
+const registeredIconContexts: Record<RegisteredIconId, readonly string[]> = {
+  add_row: ["view_bar", "draft_row_gutter"],
+  clear_contents: ["view_bar"],
+  close_editor: ["inspector_field_editor"],
+  columns: ["view_bar"],
+  copy_value: ["inspector_field", "value_reader"],
+  delete: ["row_action", "inspector"],
+  edit_field: ["inspector_field"],
+  evidence_attach: ["row", "inspector"],
+  filter: ["view_bar"],
+  find: ["view_bar"],
+  group: ["view_bar"],
+  inspect_value: ["view_bar"],
+  inspector_close: ["inspector"],
+  inspector_open: ["view_bar", "row_action"],
+  return: ["view_bar"],
+  saved_view: ["view_bar"],
+  sort: ["view_bar"],
+};
+
 describe("semantic icon map", () => {
   it("draws every meaning as hidden decoration that names its meaning", () => {
-    expect(iconIds.length).toBeGreaterThan(20);
-    for (const id of iconIds) {
+    // Every registered meaning, and one the registry does not name: both
+    // kinds are drawn by the one component.
+    const ids: readonly IconId[] = [
+      ...(Object.keys(registeredIconGlyphs) as RegisteredIconId[]),
+      "refresh",
+    ];
+    for (const id of ids) {
       const { container } = render(<Icon id={id} size={14} />);
       const drawn = container.querySelector("svg");
       expect(drawn, id).not.toBeNull();
@@ -27,10 +54,7 @@ describe("semantic icon map", () => {
   });
 
   it("gives two registered meanings of one context different glyphs", () => {
-    const ids = Object.keys(
-      registeredIconGlyphs,
-    ) as readonly (keyof typeof registeredIconGlyphs)[];
-    expect(Object.keys(registeredIconContexts).sort()).toEqual([...ids].sort());
+    const ids = Object.keys(registeredIconGlyphs) as RegisteredIconId[];
     const contexts = new Set(ids.flatMap((id) => registeredIconContexts[id]));
     for (const context of contexts) {
       const drawnHere = ids.filter((id) =>

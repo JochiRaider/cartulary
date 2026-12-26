@@ -24,7 +24,6 @@ import {
 import {
   describeWorkbookPivotArrival,
   projectWorkbookQueryEntries,
-  projectWorkbookViewBarWorkingSet,
 } from "./workbookViewBarWorkingSet";
 
 const surface = "cartulary.view.timeline.v2";
@@ -376,118 +375,6 @@ describe("workbookGridQueryControls", () => {
       expect(projection.hiddenChips, chromeMode).toHaveLength(25 - capacity);
       expect(projection.hiddenChips[0]?.token, chromeMode).toBe(firstHidden);
     }
-  });
-
-  it("projects one closure-free working set across saved-view, query, layout, and focus state", () => {
-    const contract = requireViewContract(surface);
-    const layoutState = defaultWorkbookLayoutState(contract);
-    const groupField = contract.groupingFields[0];
-    const sortField = contract.sortFields[0];
-    const filterField = contract.filterFields[0];
-    expect(groupField).toBeDefined();
-    expect(sortField).toBeDefined();
-    expect(filterField).toBeDefined();
-    if (
-      groupField === undefined ||
-      sortField === undefined ||
-      filterField === undefined
-    ) {
-      return;
-    }
-    const selectedSavedView = {
-      display_name: "Priority investigations",
-      layout_json: {},
-      owner_user_id: "user-1",
-      query_json: {},
-      saved_view_id: "saved-1",
-      incident_id: "incident-1",
-      created_at: "2026-07-31T20:00:00Z",
-      updated_at: "2026-07-31T20:00:00Z",
-      saved_view_version: 4,
-      scope: "private" as const,
-      view_schema_id: surface,
-    };
-    const workingSet = projectWorkbookViewBarWorkingSet({
-      availableActions: {
-        createSavedView: true,
-        deleteSavedView: true,
-        duplicateSavedView: true,
-        resetSavedView: true,
-        setDefault: false,
-        setHome: true,
-        updateSavedView: true,
-      },
-      chromeMode: "base",
-      contract,
-      createAvailable: true,
-      incidentId: "incident-1",
-      inspectorAvailable: true,
-      isSavedViewDirty: true,
-      layoutState,
-      queryState: {
-        filters: [
-          {
-            arg: { value: "open" },
-            fieldKey: filterField,
-            op: "eq",
-          },
-        ],
-        groupBy: groupField,
-        sort: [{ direction: "desc", fieldKey: sortField }],
-      },
-      savedViewResourceKind: "ready",
-      selectedSavedView,
-      transient: {
-        activeEntryKey: `filter:${filterField}`,
-        openPanel: "filters",
-        subjectKey: `incident-1:${surface}:saved_view:saved-1:4`,
-      },
-      viewSchemaId: surface,
-    });
-
-    expect(workingSet.controlOrder).toEqual([
-      "saved_view",
-      "sort",
-      "group",
-      "filters",
-      "columns",
-      "inspector",
-      "create",
-      "applied_query",
-    ]);
-    expect(workingSet.savedView).toMatchObject({
-      accessibleName: "Priority investigations, Modified",
-      displayName: "Priority investigations",
-      mutable: true,
-      primaryAction: "update",
-      savedViewId: "saved-1",
-      version: 4,
-    });
-    expect(workingSet.savedView.actionGroups).toEqual([
-      { actions: ["create"], id: "create" },
-      { actions: ["update", "reset"], id: "selected" },
-      { actions: ["duplicate"], id: "duplicate" },
-      { actions: ["set_home"], id: "startup" },
-      { actions: ["delete"], id: "delete" },
-    ]);
-    expect(workingSet.filterEditor).toEqual({
-      fieldKey: filterField,
-      mode: "edit",
-    });
-    expect(workingSet.focusTargets).toMatchObject({
-      invokingEntryKey: `filter:${filterField}`,
-      ownerControlByKind: {
-        filter: "filters",
-        group: "group",
-        sort: "sort",
-      },
-    });
-    expect(workingSet.visibleQueryEntries.map((entry) => entry.token)).toEqual([
-      "G",
-      "S1",
-      "F1",
-    ]);
-    expect(JSON.stringify(workingSet)).not.toContain("function");
   });
 
   it("resets the pure presentation seam when its semantic subject changes", () => {

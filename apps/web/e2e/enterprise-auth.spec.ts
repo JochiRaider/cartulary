@@ -22,6 +22,8 @@ import {
   installOwnedRoute,
 } from "./support/transport/requestInterception";
 
+test.use({ runtimeErrors: "reject" });
+
 test("shows enterprise providers and begins provider sign-in from the anonymous shell", async ({
   browserScope,
 }) => {

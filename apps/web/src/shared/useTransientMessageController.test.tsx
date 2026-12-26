@@ -9,13 +9,22 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useTransientMessageController } from "./useTransientMessageController";
 
-function Harness({ actionAvailable = false }: { actionAvailable?: boolean }) {
+function Harness({
+  actionAvailable = false,
+  onDismissed,
+}: {
+  actionAvailable?: boolean;
+  onDismissed?: () => void;
+}) {
   const [visible, setVisible] = useState(true);
   const controller = useTransientMessageController({
     actionAvailable,
     enabled: visible,
     messageKey: "confirmation-1",
-    onDismiss: () => setVisible(false),
+    onDismiss: () => {
+      onDismissed?.();
+      setVisible(false);
+    },
   });
   return visible ? (
     <div role="status" tabIndex={-1} {...controller}>
@@ -42,14 +51,21 @@ describe("useTransientMessageController", () => {
 
   it("pauses for pointer hover and keyboard focus and resumes the remainder", () => {
     vi.useFakeTimers();
-    render(<Harness />);
+    const dismissed = vi.fn();
+    render(<Harness onDismissed={dismissed} />);
     const message = screen.getByRole("status");
     act(() => vi.advanceTimersByTime(2000));
-    fireEvent.mouseEnter(message);
+    // A hold starts at the event itself, not at React's next render: time
+    // that runs out in the same task leaves the message in place.
+    message.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    vi.advanceTimersByTime(5000);
+    expect(dismissed).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(5000));
     expect(screen.queryByRole("status")).not.toBeNull();
-    fireEvent.mouseLeave(message);
-    act(() => vi.advanceTimersByTime(1000));
+    // A release resumes at the event too: the next second is counted whole.
+    message.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    vi.advanceTimersByTime(1000);
+    act(() => vi.advanceTimersByTime(0));
     fireEvent.focus(screen.getByRole("button"));
     act(() => vi.advanceTimersByTime(5000));
     expect(screen.queryByRole("status")).not.toBeNull();

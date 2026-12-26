@@ -350,7 +350,7 @@ export class AdministrativeAuditController {
             read.intent.kind === "page"
               ? "The requested audit page could not be loaded. Displayed events were kept. Try the page again."
               : this.state.page
-                ? "Audit refresh failed. Displayed events may be stale. Try the read again."
+                ? "Audit refresh failed. The events shown may be out of date. Try the read again."
                 : "Administrative audit is unavailable. Try the read again.",
         });
     });

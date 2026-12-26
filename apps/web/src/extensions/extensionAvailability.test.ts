@@ -4,7 +4,6 @@ import {
   decodeExtensionWorkspaceAvailability,
   ExtensionAvailabilityController,
   ExtensionAvailabilityUnavailableError,
-  extensionCapabilityActivationFailure,
   packagedClientExtensionSupportRegistry,
 } from "./extensionAvailability";
 
@@ -165,9 +164,6 @@ describe("extension availability lifecycle", () => {
         profiles: [{ ...support?.profiles[0], capability_ids: ["execute"] }],
       }),
     ).toBeNull();
-    expect(extensionCapabilityActivationFailure()).toEqual({
-      code: "extension_capability_not_supported",
-    });
   });
 
   it("reserves no generation for an eligibility check and exactly one for the destination's first request", async () => {

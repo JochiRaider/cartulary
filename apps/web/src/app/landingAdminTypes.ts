@@ -55,7 +55,6 @@ export type IncidentDirectoryShellProps = {
   accountMenu: ReactNode;
   children: ReactNode;
   currentUserLabel: string;
-  statusText: string;
 };
 
 export type AccountApplicationMenuProps = {

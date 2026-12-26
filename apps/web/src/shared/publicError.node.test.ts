@@ -7,7 +7,7 @@ import {
   isUnappliedRefusal,
   notAppliedText,
   publicErrorView,
-  stillUnconfirmedText,
+  stillUnknownText,
 } from "./publicError";
 
 describe("publicError normalization", () => {
@@ -116,8 +116,8 @@ describe("unapplied refusal", () => {
     expect(notAppliedText("Retry")).toBe(
       "Cartulary is temporarily unavailable. This action was not applied; choose Retry to try again.",
     );
-    expect(stillUnconfirmedText()).toBe(
-      "Cartulary is temporarily unavailable. The earlier outcome is still unconfirmed; try recovery again shortly.",
+    expect(stillUnknownText()).toBe(
+      "Cartulary is temporarily unavailable. The earlier outcome is still unknown; try recovery again shortly.",
     );
   });
 });

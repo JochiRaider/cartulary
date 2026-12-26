@@ -14,10 +14,8 @@ import {
   lessonViewSchemaId,
   listWorkbookSurfaceContracts,
   notesViewSchemaId,
-  optionalStandardizedWorkbookSurfaceIds,
   partiesViewSchemaId,
   requiredBuiltInWorkbookSurfaceIds,
-  requiredSystemWorkbookSurfaceIds,
   statusReviewViewSchemaId,
   taskRequestsViewSchemaId,
   timelineViewSchemaId,
@@ -38,10 +36,8 @@ export {
   investigativeQueriesViewSchemaId,
   lessonViewSchemaId,
   notesViewSchemaId,
-  optionalStandardizedWorkbookSurfaceIds,
   partiesViewSchemaId,
   requiredBuiltInWorkbookSurfaceIds,
-  requiredSystemWorkbookSurfaceIds,
   statusReviewViewSchemaId,
   taskRequestsViewSchemaId,
   timelineViewSchemaId,
@@ -101,18 +97,6 @@ const workbookSurfaceRegistryIndex = new Map(
 
 export function listWorkbookSurfaceRegistryEntries(): readonly WorkbookSurfaceRegistryEntry[] {
   return workbookSurfaceRegistry;
-}
-
-export function listBuiltInWorkbookSurfaceRegistryEntries(): readonly WorkbookSurfaceRegistryEntry[] {
-  return workbookSurfaceRegistry.filter(
-    (entry) => entry.surfaceStatus === "required_built_in_sheet",
-  );
-}
-
-export function listSystemWorkbookSurfaceRegistryEntries(): readonly WorkbookSurfaceRegistryEntry[] {
-  return workbookSurfaceRegistry.filter(
-    (entry) => entry.surfaceStatus !== "required_built_in_sheet",
-  );
 }
 
 export function listSystemWorkbookSurfaceGroups(): readonly SystemWorkbookSurfaceGroup[] {

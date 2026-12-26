@@ -28,7 +28,7 @@ import {
   requiredBuiltInWorkbookSurfaceIds,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
 import { expectVisibleSemanticGridCellFocus } from "./support/accessibility/grid";
@@ -52,6 +52,7 @@ import {
 import { createViewRow } from "./support/workbook/query";
 import { observeQuery, seed } from "./support/workbook/queryBrowsing";
 import { openFilterPopover } from "./support/workbook/queryControls";
+import { expectMenuTakesItsRoom } from "./support/workbook/responsiveControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 import { observeSaveEvents, saveEvents } from "./support/workbook/saveStatus";
 import { expectIncidentHeadingAndHeaders } from "./support/workbook/shellAccessibility";
@@ -456,6 +457,8 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
   await expect(indicatorOption).toBeFocused();
   await expect(indicatorOption).toHaveAttribute("role", "menuitemradio");
   await expect(indicatorOption).toHaveAttribute("aria-checked", "false");
+  // At this size More views shows every entry without scrolling.
+  await expectMenuTakesItsRoom(page, menu, await moreViewsRoom(page));
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -536,6 +539,23 @@ test("a11y.workbook query controls preserve keyboard refresh at narrow width and
   await page.goto(`/?incident_id=${incident}&view_schema_id=${view}`);
   const controls = page.getByRole("group", { name: "Workbook browsing" });
   await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
+  // In a short window More views takes the room above the status strip,
+  // marks the edge that cuts its entries and reaches the last one by keyboard.
+  await withPresentation(
+    page,
+    { viewport: { width: 1024, height: 640 } },
+    async () => {
+      const moreViews = page.getByTestId(systemViewSwitcherTriggerTestId());
+      await moreViews.focus();
+      await page.keyboard.press("Enter");
+      const menu = page.getByTestId(systemViewSwitcherMenuTestId());
+      await expect(menu).toBeVisible();
+      await expectMenuTakesItsRoom(page, menu, await moreViewsRoom(page));
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(moreViews).toBeFocused();
+    },
+  );
   for (const profile of [
     { viewport: { width: 360, height: 720 } },
     { viewport: { width: 720, height: 1280 }, zoom: "200%" },
@@ -558,6 +578,18 @@ test("a11y.workbook query controls preserve keyboard refresh at narrow width and
     });
   }
 });
+
+/** The room of More views: from the top bar down to the menu's trigger. */
+async function moreViewsRoom(page: Page) {
+  return {
+    top: await page
+      .getByTestId(workbookShellSlotTestId("top-bar"))
+      .evaluate((bar) => bar.getBoundingClientRect().bottom),
+    bottom: await page
+      .getByTestId(systemViewSwitcherTriggerTestId())
+      .evaluate((control) => control.getBoundingClientRect().top),
+  };
+}
 
 async function requiredBox(locator: Locator, label: string) {
   const box = await locator.boundingBox();

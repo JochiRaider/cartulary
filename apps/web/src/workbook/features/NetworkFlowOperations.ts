@@ -1,10 +1,7 @@
 /** Persistent workbook operations, independent of the lazy analysis presentation. */
 
 export { NetworkFlowIndicatorLinkSurface } from "../../networkFlow/IndicatorLinkDialog";
-export {
-  NetworkFlowImportController,
-  type NetworkFlowImportPort,
-} from "../../networkFlow/NetworkFlowImportController";
+export { NetworkFlowImportController } from "../../networkFlow/NetworkFlowImportController";
 export { NetworkFlowImportSurface } from "../../networkFlow/NetworkFlowImportSurface";
 export { NetworkFlowIndicatorLinkController } from "../../networkFlow/NetworkFlowIndicatorLinkController";
 export { NetworkFlowTableController } from "../../networkFlow/NetworkFlowTableController";

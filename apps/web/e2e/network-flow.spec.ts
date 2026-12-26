@@ -1,8 +1,12 @@
 import { Buffer } from "node:buffer";
 import { networkFlowDecoders } from "@cartulary/protocol-ts/network-flow";
 import {
+  networkAnalysisEdgeTestIdPattern,
+  networkAnalysisSavedGraphEdgeTestIdPattern,
   networkAnalysisSavedGraphTestId,
+  networkAnalysisSavedGraphVertexTestIdPattern,
   networkAnalysisTestId,
+  networkAnalysisVertexTestIdPattern,
   surfaceTabTestId,
   workbookPresenceSummaryTestId,
 } from "@cartulary/ui-contracts";
@@ -32,10 +36,17 @@ import {
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
 import { settledRequest } from "./support/transport/settledRequest";
+import {
+  expectNetworkAnalysisRowsFloor,
+  expectNetworkAnalysisSavedGraphsGeometry,
+  expectOneNetworkAnalysisPrimary,
+} from "./support/workbook/presentationGeometry";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
 import { expectStatusStripIntact } from "./support/workbook/responsiveControls";
 
 const test = base.extend<NetworkFlowFixtureFields>(networkFlowFixtureSetup);
+
+test.use({ runtimeErrors: "reject" });
 
 function nextSavedGraphResult(page: Page) {
   return page
@@ -324,7 +335,9 @@ test("Network Analysis authors lossless typed queries and applies exact row and 
     file: networkFlowMinimalCSV,
   });
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
-  await expect(page.getByTestId(/^network-flow-vertex-/).first()).toBeVisible();
+  await expect(
+    page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
+  ).toBeVisible();
   const scope = page.getByTestId(networkAnalysisTestId("graph-scope"));
   await scope.getByLabel("Selected tables", { exact: true }).check();
   await scope.getByLabel("query-a", { exact: true }).check();
@@ -421,7 +434,7 @@ test("Network Analysis links compatible targets and recovers exact committed req
     },
   );
   await submit.press("Enter");
-  await expect(dialog.getByRole("alert")).toContainText("may have committed");
+  await expect(dialog.getByRole("alert")).toContainText("may have been made");
   await page.keyboard.press("Escape");
   await page
     .getByTestId(surfaceTabTestId("cartulary.view.timeline.v2"))
@@ -432,14 +445,16 @@ test("Network Analysis links compatible targets and recovers exact committed req
   await openRecoveryItem(page, /^Indicator link ·/);
   await expect(dialog).toBeVisible();
   await dialog
-    .getByRole("button", { name: "Replay exact request", exact: true })
+    .getByRole("button", { name: "Send again", exact: true })
     .press("Enter");
   await expect(dialog.getByRole("status")).toHaveText(
-    "Indicator binding created.",
+    "Indicator link created.",
   );
-  await expect(dialog).toContainText(committedBinding);
+  await expect(
+    dialog.getByRole("region", { name: "Indicator link result" }),
+  ).toHaveAttribute("data-indicator-link-id", committedBinding);
   await expect(dialog).toContainText(
-    "Recovered by replaying the exact original request.",
+    "Recovered by sending the original request again.",
   );
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);
@@ -466,9 +481,11 @@ test("Network Analysis links compatible targets and recovers exact committed req
   await confirmation.fill("192.0.2.10");
   await confirmation.press("Enter");
   await expect(dialog.getByRole("status")).toHaveText(
-    "Existing indicator binding reused.",
+    "Existing indicator link reused.",
   );
-  await expect(dialog).toContainText(committedBinding);
+  await expect(
+    dialog.getByRole("region", { name: "Indicator link result" }),
+  ).toHaveAttribute("data-indicator-link-id", committedBinding);
   expect(requests).toHaveLength(3);
   expect(JSON.parse(requests[2] ?? "{}").client_txn_id).not.toBe(
     JSON.parse(requests[0] ?? "{}").client_txn_id,
@@ -482,7 +499,7 @@ test("Network Analysis links compatible targets and recovers exact committed req
     .press("Enter");
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
   await page
-    .getByTestId(/^network-flow-edge-/u)
+    .getByTestId(networkAnalysisEdgeTestIdPattern())
     .first()
     .getByRole("button", { name: /^Select edge/u })
     .click();
@@ -493,7 +510,7 @@ test("Network Analysis links compatible targets and recovers exact committed req
   await confirmation.fill(value);
   await confirmation.press("Enter");
   await expect(dialog.getByRole("status")).toHaveText(
-    "Indicator binding created.",
+    "Indicator link created.",
   );
   await dialog
     .getByRole("button", { name: "Done", exact: true })
@@ -524,9 +541,17 @@ test("Network Analysis claimed empty state exposes import entry", async ({
   await expect(
     page.getByLabel("Empty Network Analysis workspace"),
   ).toBeVisible();
+  // The empty state's own import entry is the view's one primary command
+  // (Design §13.1). The header's entry is secondary in every state.
+  await expectOneNetworkAnalysisPrimary(page, "Import NetFlow CSV");
+  await expect(
+    page
+      .getByLabel("Empty Network Analysis workspace")
+      .getByRole("button", { name: "Import NetFlow CSV", exact: true }),
+  ).toHaveAttribute("data-ct-tone", "primary");
   await expect(
     page.getByTestId(networkAnalysisTestId("import-trigger")),
-  ).toHaveAttribute("data-ct-tone", "primary");
+  ).toHaveAttribute("data-ct-tone", "secondary");
   const duplicate = await page.context().newPage();
   try {
     await duplicate.goto(`/?incident_id=${incidentId}`);
@@ -677,7 +702,7 @@ test("Network Analysis recovers discovery selection exact apply and published ta
   await dialog.getByTestId(networkAnalysisTestId("import-replay")).click();
   await expect(
     dialog.getByTestId(networkAnalysisTestId("import-replay")),
-  ).toHaveText("Retry exact request");
+  ).toHaveText("Send again");
   await expect(
     dialog.getByTestId(networkAnalysisTestId("mapping-preview")),
   ).toBeDisabled();
@@ -756,7 +781,7 @@ test("Network Analysis retains mapping review across workspace departure and inc
   await openRecoveryItem(page, /^Network Flow import ·/);
   await expect(dialog).toContainText("Closed, read-only");
   await expect(
-    dialog.getByLabel("Retained mapping draft (copy only)"),
+    dialog.getByLabel("Kept mapping draft (copy only)"),
   ).toContainText("copyable-retained-mapping");
   await expect(
     dialog.getByTestId(networkAnalysisTestId("mapping-preview")),
@@ -779,23 +804,34 @@ test("Network Analysis soft delete removes active table tab", async ({
     file: networkFlowMinimalCSV,
   });
 
+  // Virtual time lets the confirmation's clock be run out without waiting;
+  // time still flows between steps.
+  await page.clock.install();
   await page.getByTestId(networkAnalysisTestId("delete-trigger")).click();
   await page
     .getByTestId(networkAnalysisTestId("delete-confirmation"))
     .fill("delete-me");
   await page.getByTestId(networkAnalysisTestId("delete-confirm")).click();
 
+  // The status states its parts apart: the table count, then the notice.
+  const status = page.getByTestId(networkAnalysisTestId("status"));
+  await expect(status).toHaveText("0 active tables · delete-me was deleted.");
+  // The notice confirms a finished action, so it is timed: the pointer
+  // resting on it holds it, and it leaves once its visible time is up.
+  await status.getByText("delete-me was deleted.", { exact: true }).hover();
+  await page.clock.fastForward(6_000);
+  await expect(status).toHaveText("0 active tables · delete-me was deleted.");
+
   await expect(page.getByRole("tab", { name: /delete-me/ })).toHaveCount(0);
   await expect(
     page.getByTestId(networkAnalysisTestId("accepted-grid")),
   ).toHaveCount(0);
-  await expect(
-    page.getByLabel("Empty Network Analysis workspace"),
-  ).toBeVisible();
-  // The status states its parts apart: the table count, then the notice.
-  await expect(page.getByTestId(networkAnalysisTestId("status"))).toHaveText(
-    "0 active tables · delete-me was deleted.",
-  );
+  const empty = page.getByLabel("Empty Network Analysis workspace");
+  await expect(empty).toBeVisible();
+
+  await empty.hover();
+  await page.clock.fastForward(5_100);
+  await expect(status).toHaveText("0 active tables");
 });
 
 test("Network Analysis graph mode exposes table selection controls", async ({
@@ -864,10 +900,10 @@ test("Network Analysis vertex selection uses stable graph identity", async ({
   });
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
 
-  const vertex = page.getByTestId(/^network-flow-vertex-/).first();
+  const vertex = page.getByTestId(networkAnalysisVertexTestIdPattern()).first();
   await expect(vertex).toBeVisible();
   const semanticTestId = await settledAttribute(vertex, "data-testid");
-  expect(semanticTestId).toMatch(/^network-flow-vertex-/);
+  expect(semanticTestId).toMatch(networkAnalysisVertexTestIdPattern());
   await vertex.getByRole("button", { name: /^Select vertex/u }).click();
   await expect(
     page.getByTestId(networkAnalysisTestId("contributor-drawer")),
@@ -898,7 +934,7 @@ test("Network Analysis edge selection opens ordered contributor drawer", async (
     .check();
   await page.getByRole("button", { name: "Apply query", exact: true }).click();
 
-  const edge = page.getByTestId(/^network-flow-edge-/).first();
+  const edge = page.getByTestId(networkAnalysisEdgeTestIdPattern()).first();
   await expect(edge).toBeVisible();
   await edge.getByRole("button", { name: /^Select edge/u }).click();
   const drawer = page.getByTestId(networkAnalysisTestId("contributor-drawer"));
@@ -916,7 +952,9 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
     file: networkFlowMinimalCSV,
   });
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
-  await expect(page.getByTestId(/^network-flow-vertex-/).first()).toBeVisible();
+  await expect(
+    page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
+  ).toBeVisible();
   await page.getByLabel("Time buckets").check();
   await page.getByRole("button", { name: "Apply query", exact: true }).click();
   await expect(
@@ -941,16 +979,22 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
     name: "Time bucket navigation",
   });
   await expect(bucketNavigation).toContainText("Bucket 1 of 2");
-  await expect(page.getByTestId(/^network-flow-edge-/).first()).toBeVisible();
+  await expect(
+    page.getByTestId(networkAnalysisEdgeTestIdPattern()).first(),
+  ).toBeVisible();
   await bucketNavigation.getByRole("button", { name: "Next bucket" }).focus();
   await page.keyboard.press("Enter");
   await expect(bucketNavigation).toContainText("0 vertices · 0 edges · 0 rows");
-  await expect(page.getByTestId(/^network-flow-edge-/)).toHaveCount(0);
+  await expect(
+    page.getByTestId(networkAnalysisEdgeTestIdPattern()),
+  ).toHaveCount(0);
   await bucketNavigation
     .getByRole("button", { name: "Previous bucket" })
     .focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId(/^network-flow-edge-/).first()).toBeVisible();
+  await expect(
+    page.getByTestId(networkAnalysisEdgeTestIdPattern()).first(),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Saved graphs" }).click();
 
   const panel = page.getByRole("region", {
@@ -964,18 +1008,18 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
   await expect(
     panel.getByTestId(networkAnalysisTestId("saved-graph-heading")),
   ).toHaveText("Evidence graph");
+  await expect(panel.getByText("Graph built.", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(
-    panel.getByText("Materialization succeeded.", { exact: true }),
-  ).toBeVisible({ timeout: 15_000 });
-  await expect(
-    page.getByTestId(/^network-flow-saved-graph-vertex-/u).first(),
+    page.getByTestId(networkAnalysisSavedGraphVertexTestIdPattern()).first(),
   ).toBeVisible();
   await expect(
-    page.getByTestId(/^network-flow-saved-graph-edge-/u).first(),
+    page.getByTestId(networkAnalysisSavedGraphEdgeTestIdPattern()).first(),
   ).toBeVisible();
 
   await page
-    .getByTestId(/^network-flow-saved-graph-vertex-/u)
+    .getByTestId(networkAnalysisSavedGraphVertexTestIdPattern())
     .first()
     .getByRole("button")
     .click();
@@ -984,6 +1028,21 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
   });
   await expect(contributors).toBeVisible();
   await expect(contributors).toContainText("Row");
+  // One page of vertices, of edges and of contributors draws no paging.
+  await expect(
+    panel.getByRole("button", { name: "Previous", exact: true }),
+  ).toHaveCount(0);
+  await expect(panel.getByText(/Page \d+ of \d+/u)).toHaveCount(0);
+  // Each list keeps its name when its paging is not drawn.
+  await expect(panel.getByText("vertices", { exact: true })).toBeVisible();
+  await expect(panel.getByText("edges", { exact: true })).toBeVisible();
+  await expect(
+    contributors.getByRole("button", { name: "Restart contributors" }),
+  ).toBeVisible();
+  await expect(
+    contributors.getByRole("button", { name: "Next", exact: true }),
+  ).toHaveCount(0);
+  await expect(contributors.getByText(/^Page \d+/u)).toHaveCount(0);
   await contributors.getByRole("button", { name: "Close" }).click();
 
   await panel.getByRole("button", { name: "Rename" }).click();
@@ -1018,16 +1077,16 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
       ),
     ).toBeVisible();
     await expect(
-      page.getByTestId(/^network-flow-saved-graph-vertex-/u).first(),
+      page.getByTestId(networkAnalysisSavedGraphVertexTestIdPattern()).first(),
     ).toBeVisible();
 
     releaseRefreshObservation();
   } finally {
     refreshObservationBarrier.cancel();
   }
-  await expect(
-    panel.getByText("Materialization succeeded.", { exact: true }),
-  ).toBeVisible({ timeout: 15_000 });
+  await expect(panel.getByText("Graph built.", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 
   await panel.getByRole("button", { name: "Retire" }).click();
   await page.getByRole("button", { name: "Retire graph" }).click();
@@ -1047,7 +1106,9 @@ test("Network Analysis saved graphs recover denied replay and withdrawn read aut
     file: networkFlowMinimalCSV,
   });
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
-  await expect(page.getByTestId(/^network-flow-vertex-/).first()).toBeVisible();
+  await expect(
+    page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Saved graphs" }).click();
   const panel = page.getByRole("region", { name: "Saved Network Flow graphs" });
   const writes: string[] = [];
@@ -1121,28 +1182,26 @@ test("Network Analysis saved graphs recover denied replay and withdrawn read aut
     .getByRole("textbox", { name: "Display name" })
     .fill("Recovered evidence");
   await dialog.getByRole("button", { name: "Save graph", exact: true }).click();
-  await dialog.getByRole("button", { name: "Replay exact attempt" }).click();
+  await dialog.getByRole("button", { name: "Send again" }).click();
   await expect(dialog.getByRole("alert")).toContainText(
     "Replay recovery request denied",
   );
   await expect(
     dialog.getByRole("textbox", { name: "Display name" }),
   ).toBeDisabled();
-  await expect(dialog).toContainText("The outcome is uncertain");
-  await dialog.getByRole("button", { name: "Replay exact attempt" }).click();
+  await expect(dialog).toContainText("The outcome is unknown");
+  await dialog.getByRole("button", { name: "Send again" }).click();
   expect(writes).toHaveLength(3);
   expect(new Set(writes).size).toBe(1);
   const recovery = panel.getByRole("region", { name: "Saved graph operation" });
   await expect(recovery).toContainText("Recovered evidence");
   await expect(
-    recovery.getByRole("button", { name: "Resume operation observation" }),
+    recovery.getByRole("button", { name: "Resume updates" }),
   ).toBeEnabled();
   await expect(dialog).toHaveCount(0);
   failOperationReads = false;
   const recoveredResult = nextSavedGraphResult(page);
-  await recovery
-    .getByRole("button", { name: "Resume operation observation" })
-    .click();
+  await recovery.getByRole("button", { name: "Resume updates" }).click();
   await recovery
     .getByRole("button", { name: "Reload operation graph" })
     .click();
@@ -1153,7 +1212,7 @@ test("Network Analysis saved graphs recover denied replay and withdrawn read aut
   const result = panel.getByTestId(networkAnalysisTestId("saved-graph-result"));
   await expect(result).toBeVisible();
   const vertex = page
-    .getByTestId(/^network-flow-saved-graph-vertex-/u)
+    .getByTestId(networkAnalysisSavedGraphVertexTestIdPattern())
     .first()
     .getByRole("button");
   let staleContributors = true;
@@ -1230,7 +1289,9 @@ test("Network Analysis saved graphs fence deferred results and contributors acro
     file: networkFlowMinimalCSV,
   });
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
-  await expect(page.getByTestId(/^network-flow-vertex-/).first()).toBeVisible();
+  await expect(
+    page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Saved graphs" }).click();
   const panel = page.getByRole("region", { name: "Saved Network Flow graphs" });
   const ids: string[] = [];
@@ -1354,7 +1415,7 @@ test("Network Analysis saved graphs fence deferred results and contributors acro
     panel.getByTestId(networkAnalysisTestId("saved-graph-heading")),
   ).toHaveText("Duplicate graph");
   const vertex = page
-    .getByTestId(/^network-flow-saved-graph-vertex-/u)
+    .getByTestId(networkAnalysisSavedGraphVertexTestIdPattern())
     .first()
     .getByRole("button");
   await expect(vertex).toBeVisible();
@@ -1406,7 +1467,7 @@ test("Network Analysis saved graphs fence deferred results and contributors acro
     contributorGateBarrier.cancel();
   }
   await page
-    .getByTestId(/^network-flow-saved-graph-vertex-/u)
+    .getByTestId(networkAnalysisSavedGraphVertexTestIdPattern())
     .first()
     .getByRole("button")
     .click();
@@ -1424,7 +1485,7 @@ test("Network Analysis saved graphs fence deferred results and contributors acro
   ).toHaveCount(0);
   await expect(retainedContributors).toHaveCount(0);
   await expect(
-    panel.getByTestId(/^network-flow-saved-graph-vertex-/u),
+    panel.getByTestId(networkAnalysisSavedGraphVertexTestIdPattern()),
   ).toHaveCount(0);
 });
 
@@ -1601,7 +1662,7 @@ test("Verify Network Analysis clears protected grid, inspector, graph, contribut
     file: networkFlowMinimalCSV,
   });
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
-  const edge = page.getByTestId(/^network-flow-edge-/).first();
+  const edge = page.getByTestId(networkAnalysisEdgeTestIdPattern()).first();
   await expect(edge).toBeVisible();
   await edge.getByRole("button", { name: /^Select edge/u }).click();
   await expect(
@@ -1619,9 +1680,12 @@ test("Verify Network Analysis clears protected grid, inspector, graph, contribut
   await expect(
     page.getByTestId(networkAnalysisTestId("contributor-drawer")),
   ).toHaveCount(0);
-  await expect(page.getByTestId(/^network-flow-(?:edge|vertex)-/)).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByTestId(networkAnalysisEdgeTestIdPattern()),
+  ).toHaveCount(0);
+  await expect(
+    page.getByTestId(networkAnalysisVertexTestIdPattern()),
+  ).toHaveCount(0);
   await expect(
     page.getByLabel("Empty Network Analysis workspace"),
   ).toBeVisible();
@@ -1651,7 +1715,7 @@ test("Verify Network Analysis clears protected grid, inspector, graph, contribut
     .click();
   await expect(page.getByText("Graph ready", { exact: true })).toBeVisible();
   await page
-    .getByTestId(/^network-flow-vertex-/)
+    .getByTestId(networkAnalysisVertexTestIdPattern())
     .first()
     .getByRole("button", { name: /^Select vertex/u })
     .click();
@@ -1659,8 +1723,13 @@ test("Verify Network Analysis clears protected grid, inspector, graph, contribut
     page.getByTestId(networkAnalysisTestId("contributor-drawer")),
   ).toBeVisible();
   await expect(
+    page
+      .getByTestId(networkAnalysisTestId("contributor-drawer"))
+      .getByRole("button", { name: "Refresh page", exact: true }),
+  ).toBeEnabled();
+  await expect(
     page.getByTestId(networkAnalysisTestId("page-status")),
-  ).toHaveText("Page 1");
+  ).toHaveText("");
   await page.getByTestId(networkAnalysisTestId("mode-rows")).click();
   await expect(
     page.getByTestId(networkAnalysisTestId("accepted-grid")),
@@ -1685,17 +1754,52 @@ test("Verify claimed Network Analysis discovery, import, mapping approval, seman
   await expect(
     page.getByTestId(networkAnalysisTestId("accepted-grid")),
   ).toBeVisible();
+  // A result that fits one page draws no paging and keeps the list's own
+  // commands (Design §12.8): rows, the empty Rejected view, contributors.
+  const pages = page.getByRole("navigation", {
+    name: "Network Flow result pages",
+  });
+  await expect(
+    pages.getByRole("button", { name: "Refresh page", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    pages.getByRole("button", { name: "Previous", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    pages.getByRole("button", { name: "Next", exact: true }),
+  ).toHaveCount(0);
+  await expect(pages.getByText(/^Page \d+$/u)).toHaveCount(0);
   await page.getByTestId(networkAnalysisTestId("mode-rejected")).click();
   await expect(
     page.getByTestId(networkAnalysisTestId("rejected-grid")),
   ).toBeVisible();
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
-  const edge = page.getByTestId(/^network-flow-edge-/).first();
-  await expect(edge).toBeVisible();
-  await edge.getByRole("button", { name: /^Select edge/u }).click();
   await expect(
-    page.getByTestId(networkAnalysisTestId("contributor-drawer")),
-  ).toBeVisible();
+    pages.getByRole("button", { name: "Refresh page", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    pages.getByRole("button", { name: "Previous", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    pages.getByRole("button", { name: "Next", exact: true }),
+  ).toHaveCount(0);
+  await expect(pages.getByText(/^Page \d+$/u)).toHaveCount(0);
+  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  const edge = page.getByTestId(networkAnalysisEdgeTestIdPattern()).first();
+  await expect(edge).toBeVisible();
+  await expect(page.getByText(/Query totals: 1 table · /u)).toBeVisible();
+  await edge.getByRole("button", { name: /^Select edge/u }).click();
+  const drawer = page.getByTestId(networkAnalysisTestId("contributor-drawer"));
+  await expect(drawer).toBeVisible();
+  await expect(
+    drawer.getByRole("button", { name: "Refresh page", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    drawer.getByRole("button", { name: "Previous", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    drawer.getByRole("button", { name: "Next", exact: true }),
+  ).toHaveCount(0);
+  await expect(drawer.getByText(/^Page \d+$/u)).toHaveCount(0);
   await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
   await expect(
     page.getByTestId(networkAnalysisTestId("rename-trigger")),
@@ -1771,7 +1875,7 @@ test("Network Analysis table dialogs review peer changes preserve graph context 
   });
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
   const edge = page
-    .getByTestId(/^network-flow-edge-/u)
+    .getByTestId(networkAnalysisEdgeTestIdPattern())
     .first()
     .getByRole("button", { name: /^Select edge/u });
   await edge.click();
@@ -1864,7 +1968,7 @@ test("Network Analysis table dialogs review peer changes preserve graph context 
   await trigger.click();
   await input.fill("Recovered table");
   await input.press("Enter");
-  await expect(dialog.getByRole("alert")).toContainText("may have committed");
+  await expect(dialog.getByRole("alert")).toContainText("may have been saved");
   await page.keyboard.press("Escape");
   await page
     .getByTestId(surfaceTabTestId("cartulary.view.timeline.v2"))
@@ -1880,7 +1984,7 @@ test("Network Analysis table dialogs review peer changes preserve graph context 
   });
   expect(latest.status()).toBe(200);
   await openRecoveryItem(page, /^Rename table ·/);
-  await dialog.getByRole("button", { name: "Replay exact request" }).click();
+  await dialog.getByRole("button", { name: "Send again" }).click();
   await expect(dialog).toHaveCount(0);
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);
@@ -1897,6 +2001,8 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
   networkFlowCiscoSearchCSV,
 }) => {
   const incidentId = await openClaimedNetworkAnalysis(page, "NFCISCOSEARCH");
+  // The empty state's primary action is the import entry (Design §13.1).
+  await expectOneNetworkAnalysisPrimary(page, "Import NetFlow CSV");
   const previewResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith("/mapping-preview") && response.status() === 200,
@@ -1914,6 +2020,60 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
     preview_rejected_count: 0,
     diagnostics: [],
   });
+  // With 1,200 rows the rows view keeps its header and three rows in view at
+  // each corner of the supported sizes, with nothing drawn over them.
+  const ordinarySize = page.viewportSize() ?? { width: 1280, height: 720 };
+  const acceptedRows = page.getByRole("grid", {
+    name: "Accepted Network Flow rows",
+  });
+  await expect(
+    acceptedRows.getByRole("columnheader", { name: "Source row", exact: true }),
+  ).toBeVisible();
+  await expect(acceptedRows).toHaveAccessibleDescription(
+    /Network Flow rows are read-only\. Range selection and copy are available\./u,
+  );
+  await expectOneNetworkAnalysisPrimary(page, "Apply query");
+  const queryCommand = page.getByRole("button", {
+    name: "Query controls",
+    exact: true,
+  });
+  const applyQuery = page.getByTestId(
+    networkAnalysisTestId("accepted-query-apply"),
+  );
+  for (const [width, height, collapsed] of [
+    [1440, 900, false],
+    [1280, 720, false],
+    [1024, 720, false],
+    [1024, 640, true],
+    [768, 720, true],
+    [768, 640, true],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expectNetworkAnalysisRowsFloor(page);
+    await expect(queryCommand).toBeVisible({ visible: collapsed });
+    await expect(applyQuery).toBeVisible({ visible: !collapsed });
+  }
+  // Collapsed, the controls open over the rows, taking none of their block
+  // size, and applying or closing them returns focus to their command.
+  const rowsArea = page.getByTestId(networkAnalysisTestId("accepted-grid"));
+  const rowsAreaBox = await rowsArea.boundingBox();
+  await queryCommand.focus();
+  await queryCommand.press("Enter");
+  await expect(queryCommand).toHaveAttribute("aria-expanded", "true");
+  await expect(applyQuery).toBeVisible();
+  expect(await rowsArea.boundingBox()).toEqual(rowsAreaBox);
+  await applyQuery.focus();
+  await applyQuery.press("Enter");
+  await expect(queryCommand).toBeFocused();
+  await expect(queryCommand).toHaveAttribute("aria-expanded", "false");
+  await expect(applyQuery).toBeHidden();
+  await queryCommand.press("Enter");
+  await expect(applyQuery).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(queryCommand).toBeFocused();
+  await expect(applyQuery).toBeHidden();
+  await expectNetworkAnalysisRowsFloor(page);
+  await page.setViewportSize(ordinarySize);
   const queryResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith("/network-flow/graphs/query") &&
@@ -1921,6 +2081,7 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
   );
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
   const graph = (await (await queryResponse).json()).data;
+  await expectOneNetworkAnalysisPrimary(page, "Apply query");
   expect(graph.source_table_refs).toHaveLength(1);
   expect(graph.source_table_refs[0]).toMatchObject({
     row_count_accepted: 1200,
@@ -1954,7 +2115,7 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
     30,
   ]);
   await expect(
-    page.getByTestId(/^network-flow-vertex-/u).first(),
+    page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
   ).toBeVisible();
   const unknownEdge = page.getByRole("button", {
     name: /^Select edge Endpoint A .*unknown direction/u,
@@ -1993,6 +2154,16 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
   await page.getByRole("button", { name: "Save graph" }).click();
   const savedIdentity = await saved;
   await expectSavedGraphResult(panel, savedIdentity);
+  await expectOneNetworkAnalysisPrimary(page, "Save current graph");
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 720 },
+    { width: 768, height: 640 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expectNetworkAnalysisSavedGraphsGeometry(page);
+  }
+  await page.setViewportSize(ordinarySize);
   const propertiesByKey = (
     items: readonly { properties: Record<string, unknown> }[],
     key: string,
@@ -2006,9 +2177,7 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
   expect(propertiesByKey(savedIdentity.projection.edges, "edge_id")).toEqual(
     propertiesByKey(projection.edges, "edge_id"),
   );
-  await expect(
-    panel.getByText("Materialization succeeded.", { exact: true }),
-  ).toBeVisible();
+  await expect(panel.getByText("Graph built.", { exact: true })).toBeVisible();
   const fresh = await page.context().newPage();
   const reopenMutations: string[] = [];
   const observeReopen = (request: Request) => {

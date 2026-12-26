@@ -85,6 +85,19 @@ export function workbookGridDataState({
   }
 }
 
+/**
+ * The accessible name of a grid cell's value control on every workbook
+ * surface: the field, then the row by its own saved text, or `new row` for
+ * the row that creates one. A record identifier never names a control
+ * (Design §6.2), and a saved row's editor never shares the new row's name.
+ */
+export function workbookCellEditorName(
+  fieldLabel: string,
+  savedRowName: string | null,
+): string {
+  return `${fieldLabel}, ${savedRowName ?? "new row"}`;
+}
+
 export function workbookGridInteractionMode(
   incidentStatus: "active" | "closed" | undefined,
   role: WorkbookIncidentRole | null,

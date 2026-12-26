@@ -15,6 +15,8 @@ import {
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 
+test.use({ runtimeErrors: "reject" });
+
 test("Capture Reference Pack catalog selection admission recovery and all job states.", async ({
   testActorPage: page,
   testActor,
@@ -42,7 +44,7 @@ test("Capture Reference Pack catalog selection admission recovery and all job st
   await panel.getByRole("checkbox").first().check();
   await panel.getByLabel("Search reference packs").fill("process");
   await expect(
-    panel.getByText("1 selected keys are outside the loaded rows:", {
+    panel.getByText("1 selected keys are not in the rows shown:", {
       exact: true,
     }),
   ).toBeVisible();
@@ -57,13 +59,13 @@ test("Capture Reference Pack catalog selection admission recovery and all job st
   fixture.failAdmission(true);
   await panel.getByRole("button", { name: "Import", exact: true }).click();
   await expect(
-    panel.getByText("Submitted; awaiting server acknowledgment.", {
+    panel.getByText("Sent. Waiting for the server…", {
       exact: true,
     }),
   ).toBeVisible();
   await assertViewportVisualRegression(page, "reference-pack-submitted");
   pending.release();
-  const replay = panel.getByRole("button", { name: "Retry exact request" });
+  const replay = panel.getByRole("button", { name: "Send again" });
   await expect(replay).toBeVisible();
   await page.setViewportSize({ width: 640, height: 480 });
   await expectReferencePackControlReachable(page, replay);
@@ -102,21 +104,21 @@ test("Capture Reference Pack catalog selection admission recovery and all job st
   await captureJobState("reference-pack-running");
   fixture.failReads(true);
   await expect(
-    panel.getByRole("button", { name: "Retry observation" }),
+    panel.getByRole("button", { name: "Check status" }),
   ).toBeVisible();
   await captureJobState("reference-pack-observation-recovery");
   fixture.failReads(false);
-  await panel.getByRole("button", { name: "Retry observation" }).click();
-  await expect(
-    panel.getByRole("button", { name: "Retry observation" }),
-  ).toHaveCount(0);
+  await panel.getByRole("button", { name: "Check status" }).click();
+  await expect(panel.getByRole("button", { name: "Check status" })).toHaveCount(
+    0,
+  );
   await panel.getByRole("button", { name: "Cancel operation" }).click();
   await expect(
     operations.getByText("Cancellation requested", { exact: true }),
   ).toBeVisible();
   await expect(
     operations.getByText(
-      "Cancellation acknowledged. This does not establish cancellation or rollback.",
+      "Cancellation requested. The operation may still finish, and nothing is undone yet.",
       { exact: true },
     ),
   ).toBeVisible();

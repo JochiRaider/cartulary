@@ -11,6 +11,8 @@ import {
   openCreationPresentation,
 } from "./support/incidents/creation";
 
+test.use({ runtimeErrors: "reject" });
+
 test("a11y.incident-creation keyboard feedback and constrained recovery remain reachable", async ({
   testActorPage: page,
 }, testInfo) => {

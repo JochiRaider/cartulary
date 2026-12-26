@@ -31,14 +31,6 @@ type createIncidentPersistenceParams struct {
 	CreatedAt              time.Time
 }
 
-type createBootstrapMembershipPersistenceParams struct {
-	IncidentID  uuid.UUID
-	UserID      uuid.UUID
-	JoinedAt    time.Time
-	Role        string
-	DisplayName string
-}
-
 type createMembershipPersistenceParams struct {
 	IncidentID    uuid.UUID
 	UserID        uuid.UUID
@@ -189,23 +181,6 @@ func (r *repository) createIncident(
 		return IncidentRecord{}, fmt.Errorf("insert incident: %w", err)
 	}
 	return incidentRecordFromSQL(row)
-}
-
-func (r *repository) createBootstrapMembership(
-	ctx context.Context,
-	params createBootstrapMembershipPersistenceParams,
-) (MembershipRecord, error) {
-	row, err := r.queries.CreateBootstrapIncidentMembership(ctx, sqlc.CreateBootstrapIncidentMembershipParams{
-		IncidentID: pgUUID(params.IncidentID),
-		UserID:     pgUUID(params.UserID),
-		JoinedAt:   pgTimestamptz(params.JoinedAt),
-		Role:       params.Role,
-		Column5:    params.DisplayName,
-	})
-	if err != nil {
-		return MembershipRecord{}, fmt.Errorf("insert bootstrap membership: %w", err)
-	}
-	return membershipRecordFromSQLFields(row.IncidentID, row.UserID, row.DisplayName, row.Role, row.JoinedAt, row.AddedByUserID, row.UpdatedAt, row.UpdatedByUserID, row.MembershipVersion)
 }
 
 func (r *repository) getIncidentForUpdate(

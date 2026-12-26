@@ -147,7 +147,7 @@ export class IncidentMembershipManagementController {
                 kind: "retired",
                 message:
                   operation.kind === "uncertain"
-                    ? "The previous action remains unconfirmed. Administrator access was lost; replay is unavailable."
+                    ? "The outcome of the earlier action is still unknown. You are no longer an administrator, so it cannot be sent again."
                     : "Administrator access was lost. The previous request was rejected.",
               }
             : operation,
@@ -716,7 +716,7 @@ export class IncidentMembershipManagementController {
           kind: "retired",
           message:
             operation.kind === "uncertain"
-              ? "The previous action remains unconfirmed. Administrator access is unavailable."
+              ? "The outcome of the earlier action is still unknown. Administrator access is unavailable."
               : "The previous request was rejected. Administrator access is unavailable.",
         },
       });
@@ -754,7 +754,7 @@ export class IncidentMembershipManagementController {
           kind: "retired",
           message:
             op.kind === "uncertain"
-              ? "The previous attempt remains unconfirmed. Review this new action and save explicitly."
+              ? "The outcome of the earlier change is still unknown. Review this new change and save it yourself."
               : "The previous request was rejected. Review this new action and save explicitly.",
         },
         fieldError: null,
@@ -785,7 +785,7 @@ export class IncidentMembershipManagementController {
           kind: "retired",
           message:
             op.kind === "uncertain"
-              ? "Local recovery was dismissed. The previous attempt remains unconfirmed."
+              ? "Recovery record dismissed. The outcome of the earlier change is still unknown."
               : "The rejected action was dismissed.",
         },
         editor: null,

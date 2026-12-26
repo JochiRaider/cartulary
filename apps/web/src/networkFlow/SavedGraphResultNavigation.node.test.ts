@@ -14,7 +14,7 @@ import {
   savedGraphFixture,
   savedGraphResultFixture,
   savedGraphSelectorFixture,
-} from "./savedGraphTestFixtures";
+} from "./savedGraphTestSupport";
 
 const selected = () =>
   savedGraphFixture({ selected_result_binding: savedGraphBindingFixture });

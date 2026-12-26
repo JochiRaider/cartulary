@@ -6,6 +6,8 @@ import {
   cartularyControlTones,
   cartularyDesignTokenVars,
   cartularyInformationChipAttributes,
+  cartularyPicturePartAttributes,
+  cartularyPicturePartKinds,
 } from ".";
 
 const css = cartularyControlLayerCssText;
@@ -238,6 +240,35 @@ describe("Cartulary control layer", () => {
     const hovers = [...css.matchAll(/:hover/gu)].map((match) => match.index);
     expect(hovers.every((at) => at > block && at < blockEnd)).toBe(true);
     expect(css.indexOf(":active")).toBeGreaterThan(blockEnd);
+    // A toggle button that is on takes the selected fill in every tone, and
+    // the next fill under the pointer and under a press.
+    const toggle = `[data-ct-control="button"]:is(${cartularyControlTones.button
+      .map((tone) => `[data-ct-tone="${tone}"]`)
+      .join(", ")})[aria-pressed="true"]`;
+    expect(css).toContain(
+      `${toggle} {\n  background-color: var(--ct-colors-surface-3);\n  color: var(--ct-colors-ink);\n  border: var(--ct-border-hairline);\n}`,
+    );
+    for (const state of [":hover", ":active"])
+      expect(css).toContain(
+        `${toggle}${state}${guard} {\n  background-color: var(--ct-colors-surface-4);\n}`,
+      );
+    // Every kind of picture part has a rest rule and a hover rule, and a
+    // kind that fills has a pressed rule. Their guard weighs nothing, so the
+    // rules by which a surface shows the chosen part outweigh them.
+    for (const [kind, { cue }] of Object.entries(cartularyPicturePartKinds)) {
+      const part = `[data-ct-picture-part="${kind}"]`;
+      expect(css, kind).toContain(`\n${part} {\n`);
+      expect(css, `${kind} hover`).toContain(
+        `${part}:hover:where(${guard}) {\n  ${cue === "fill" ? "background-color" : "outline"}: `,
+      );
+      expect(
+        css.includes(`${part}:active:where(${guard}) {\n  background-color: `),
+        `${kind} pressed`,
+      ).toBe(cue === "fill");
+    }
+    expect(cartularyPicturePartAttributes("thumbnail")).toEqual({
+      "data-ct-picture-part": "thumbnail",
+    });
   });
 
   it("transitions only paint, caps it under reduced motion and names no colour of its own", () => {
@@ -254,5 +285,64 @@ describe("Cartulary control layer", () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/iu);
     for (const match of css.matchAll(/var\((--ct-[A-Za-z0-9-]+)\)/gu))
       expect(cartularyDesignTokenVars).toHaveProperty([match[1] ?? ""]);
+  });
+
+  it("frames a field group from the tokens, types its legend and labels, and paints the file chooser's button as a secondary button", () => {
+    const rulesOf = [
+      ...css
+        .replace(/\/\*[\s\S]*?\*\//gu, "")
+        .matchAll(/^ *([^\n{}]+) \{\n([^}]*)\}/gmu),
+    ].map(([, selector = "", body = ""]) => ({
+      selector: selector.trim(),
+      body: body
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line !== ""),
+    }));
+    /** The declarations of every rule with exactly this selector. */
+    const declared = (selector: string) => {
+      const found = rulesOf.filter((rule) => rule.selector === selector);
+      expect(found.length, selector).toBeGreaterThan(0);
+      return found.flatMap((rule) => rule.body);
+    };
+    // A field group has no frame of the browser's, at no specificity.
+    const group = declared(":where(fieldset[data-ct-field-group])");
+    expect(group).toContain("border: 0;");
+    expect(group).toContain("min-inline-size: 0;");
+    expect(
+      declared(':where(fieldset[data-ct-field-group="bounded"])'),
+    ).toContain("border: var(--ct-border-hairline);");
+    expect(
+      declared(
+        ':where(fieldset[data-ct-field-group] > legend, [data-ct-field-label="field"])',
+      ),
+    ).toContain("font-size: var(--ct-typography-compact-metadata-fontSize);");
+    expect(declared(':where([data-ct-field-label="command"])')).toContain(
+      "font-size: var(--ct-typography-button-fontSize);",
+    );
+
+    // The chooser's button takes the secondary button's paint in each state,
+    // under the guard every control's pointer states have.
+    const guard = ':not(:disabled, [aria-disabled="true"], [aria-busy="true"])';
+    const off = ':is(:disabled, [aria-disabled="true"])';
+    const button = '[data-ct-control="button"][data-ct-tone="secondary"]';
+    const chooser = (state = "", pointer = "") =>
+      `[data-ct-file-chooser]${state}::file-selector-button${pointer}`;
+    const painted = (selector: string) =>
+      declared(selector).filter((line) =>
+        /^(?:background-color|color|border):/u.test(line),
+      );
+    expect(painted(button).length).toBeGreaterThan(1);
+    expect(painted(chooser())).toEqual(painted(button));
+    expect(painted(chooser(guard, ":hover"))).toEqual(
+      painted(`${button}:hover${guard}`),
+    );
+    expect(painted(chooser(guard, ":active"))).toEqual(
+      painted(`${button}:active${guard}`),
+    );
+    expect(painted(chooser(off))).toEqual(painted(`${button}${off}`));
+    expect(css).toContain(
+      "[data-ct-control]:focus-visible, [data-ct-file-chooser]:focus-visible {",
+    );
   });
 });

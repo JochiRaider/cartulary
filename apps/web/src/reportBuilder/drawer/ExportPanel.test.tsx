@@ -188,16 +188,19 @@ describe("Report builder export panel", () => {
   it("starts an export of the saved deck with the chosen pages, shows slides drawn with Cancel and ends with Open and Download", async () => {
     const client = fakeClient({
       listExports: vi.fn(async () => page([pastExport(3)])),
-      startExport: vi.fn(async () => ok(job("queued"), 202)),
+      // A deck of one slide: the progress names its noun in the singular.
+      startExport: vi.fn(async () =>
+        ok(job("queued", { progress: { completed: 0, total: 1 } }), 202),
+      ),
       readExportJob: vi
         .fn()
         .mockResolvedValueOnce(
-          ok(job("running", { progress: { completed: 1, total: 2 } })),
+          ok(job("running", { progress: { completed: 0, total: 1 } })),
         )
         .mockResolvedValueOnce(
           ok(
             job("succeeded", {
-              progress: { completed: 2, total: 2 },
+              progress: { completed: 1, total: 1 },
               result_summary: {
                 code: "composition_exported",
                 message: "Exported",
@@ -238,7 +241,7 @@ describe("Report builder export panel", () => {
     await act(async () => vi.advanceTimersByTimeAsync(exportPollInterval));
     expect(
       screen.getByTestId(reportBuilderTestId("export-progress")).textContent,
-    ).toContain("1 of 2 slides drawn");
+    ).toContain("0 of 1 slide drawn");
     expect(
       screen.getByRole("progressbar", { name: "Slides drawn" }),
     ).toBeTruthy();
@@ -274,6 +277,9 @@ describe("Report builder export panel", () => {
     await flush();
     fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
     await flush();
+    expect(
+      screen.getByTestId(reportBuilderTestId("export-progress")).textContent,
+    ).toContain("0 of 2 slides drawn");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(
       screen

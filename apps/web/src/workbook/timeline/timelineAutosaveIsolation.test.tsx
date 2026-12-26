@@ -374,7 +374,8 @@ it("Timeline inspector isolates unrelated drafts and observes selected retained 
     await vi.advanceTimersByTimeAsync(0);
   });
   const before = cellCommits();
-  const update = (id: string) =>
+  // A draft whose editor has detached: the retained work attention lists.
+  const update = (id: string) => {
     runtime.inspectorDrafts.update(
       {
         viewSchemaId: timelineViewSchemaId,
@@ -393,6 +394,8 @@ it("Timeline inspector isolates unrelated drafts and observes selected retained 
       "retained draft",
       "detached-inspector",
     );
+    runtime.inspectorDrafts.detach("detached-inspector");
+  };
   await act(async () => update("unrelated-record"));
   expect(observed.cells).toEqual(before);
   await act(async () => update(recordId));

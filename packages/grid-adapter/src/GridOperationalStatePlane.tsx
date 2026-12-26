@@ -25,7 +25,8 @@ export type GridOperationalStatePlaneProps = {
   readonly accessibleLabel?: string | undefined;
   readonly dataState: GridDataState;
   readonly requestFocus: GridHandle["requestFocus"];
-  readonly interactionMode: GridInteractionMode;
+  /** Null for a grid that never edits: it draws no interaction state. */
+  readonly interactionMode: GridInteractionMode | null;
   readonly surface: GridSurfaceIdentity;
 };
 
@@ -42,13 +43,15 @@ export function GridOperationalStatePlane({
     loadingPhase,
   );
   const interactionPresentation =
-    resolveGridInteractionModePresentation(interactionMode);
+    interactionMode === null
+      ? null
+      : resolveGridInteractionModePresentation(interactionMode);
   const suppressInteraction =
     cartularyDesignPresentation.gridStateComposition.suppressInteractionForDataStates.some(
       (state) => state === dataState.kind,
     );
   const interactionMessage =
-    interactionPresentation.visible && !suppressInteraction
+    interactionPresentation?.visible === true && !suppressInteraction
       ? interactionPresentation.message
       : null;
   const visible =
@@ -56,11 +59,11 @@ export function GridOperationalStatePlane({
   const live =
     dataPresentation.live !== "none"
       ? dataPresentation.live
-      : interactionPresentation.live;
+      : (interactionPresentation?.live ?? "none");
   const role =
     dataPresentation.role !== "none"
       ? dataPresentation.role
-      : interactionPresentation.role;
+      : (interactionPresentation?.role ?? "none");
   const [actionPending, setActionPending] = useState(false);
   const actionOrigin = useRef<HTMLButtonElement | null>(null);
   const activatedAction = useRef<GridDataStateAction | null>(null);

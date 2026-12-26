@@ -76,7 +76,13 @@ describe("Incident membership management presentation", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Save role" }));
     await screen.findByText("Membership role saved.");
-    await screen.findByText("Version 2");
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("article", { name: "Member Analyst" })
+          .getAttribute("data-membership-version"),
+      ).toBe("2"),
+    );
     fireEvent.click(
       screen.getByRole("button", {
         name: /Remove incident access for Analyst/u,

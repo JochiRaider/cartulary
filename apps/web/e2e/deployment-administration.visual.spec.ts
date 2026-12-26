@@ -9,6 +9,8 @@ import { responseBarrier } from "./support/runtime/cleanup";
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 
+test.use({ runtimeErrors: "reject" });
+
 test("Capture Administrative audit loading empty unavailable paging and inspected values.", async ({
   testActorPage: page,
 }) => {
@@ -20,7 +22,7 @@ test("Capture Administrative audit loading empty unavailable paging and inspecte
   await expect(panel.getByRole("status")).toContainText("Loading");
   await assertViewportVisualRegression(page, "administrative-audit-loading");
   loading.release();
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   await panel.getByRole("button", { name: /^Inspect / }).click();
   await panel
     .getByRole("region", { name: /^Details for / })
@@ -55,7 +57,7 @@ test("Capture Administrative audit loading empty unavailable paging and inspecte
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
   await expect(
-    panel.getByRole("button", { name: "Next page", exact: true }),
+    panel.getByRole("button", { name: "Next", exact: true }),
   ).toBeEnabled();
   fixture.setPage([
     auditBrowserEvent({
@@ -63,8 +65,8 @@ test("Capture Administrative audit loading empty unavailable paging and inspecte
       audit_event_id: "00000000-0000-4000-8000-000000002000",
     }),
   ]);
-  await panel.getByRole("button", { name: "Next page", exact: true }).click();
-  await expect(panel.getByRole("status")).toContainText("Page 2:");
+  await panel.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(panel.getByText("Page 2", { exact: true })).toBeVisible();
   await assertViewportVisualRegression(page, "administrative-audit-page-two");
   await panel.getByRole("button", { name: /^Inspect / }).click();
   await page.setViewportSize({ width: 390, height: 480 });

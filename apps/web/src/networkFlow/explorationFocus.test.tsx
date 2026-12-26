@@ -8,7 +8,7 @@ import {
 import { useState } from "react";
 import { afterEach, expect, it } from "vitest";
 import { WorkbookRecoveryFixture } from "../testing/WorkbookRecoveryFixture";
-import { explorationFixture } from "./explorationTestFixtures";
+import { explorationFixture } from "./explorationTestSupport";
 import {
   type ExplorationContributorPage,
   NetworkFlowExplorationPanel,
@@ -26,6 +26,7 @@ const page: ExplorationContributorPage = {
   loadGenerationKey: 0,
   error: null,
   pageNumber: 1,
+  paged: false,
   canNext: false,
   canPrevious: false,
   pending: null,

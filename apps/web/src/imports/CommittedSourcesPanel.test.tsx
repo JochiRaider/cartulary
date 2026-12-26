@@ -109,6 +109,105 @@ it("inspects distinct application identities and renders source text inertly wit
   expect(screen.getByText(ids.actor)).toBeTruthy();
 });
 
+it("appends later pages, keeps the list while a source is open and keeps loaded rows when a later page fails", async () => {
+  const named = (id: string, name: string) => ({
+    committed_source_id: id,
+    content_sha256: source.content_sha256,
+    original_filename: name,
+    target_kind: source.target_kind,
+    target_view_schema_id: source.target_view_schema_id,
+    extension_profile_id: source.extension_profile_id,
+    committed_at: source.committed_at,
+  });
+  const page = (
+    sources: readonly ReturnType<typeof named>[],
+    next: string | null,
+  ) =>
+    jsonResponse({
+      data: { committed_sources: sources },
+      meta: {
+        request_id: "sources",
+        paging: { limit: 50, has_more: next !== null, next_cursor: next },
+      },
+    });
+  let settleSecond!: (value: Response) => void;
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(page([named(ids.unit, "first.csv")], "cursor-2"))
+    .mockResolvedValueOnce(
+      jsonResponse(
+        {
+          error: { code: "internal_error", details: {}, retryable: true },
+          meta: { request_id: "failed" },
+        },
+        500,
+      ),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          settleSecond = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(
+      jsonResponse(
+        importTestEnvelope({ ...source, committed_source_id: ids.secondUnit }),
+      ),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<CommittedSourcesPanel client={client()} initialSourceId={null} />);
+  const more = await screen.findByRole("button", {
+    name: "Load more sources",
+  });
+  expect(screen.queryByRole("button", { name: "Next sources" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Back to sources" })).toBeNull();
+
+  // A later page that fails keeps the rows already loaded and its command.
+  more.focus();
+  fireEvent.click(more);
+  await screen.findByRole("alert");
+  expect(screen.getByRole("button", { name: "first.csv" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Load more sources" })).toBe(more);
+  expect(document.activeElement).toBe(more);
+
+  // While the page is read the command stays in place and holds focus.
+  fireEvent.click(more);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  expect(String(fetch.mock.calls[2]?.[0])).toContain("cursor_token=cursor-2");
+  expect(more.isConnected).toBe(true);
+  expect(more.getAttribute("aria-disabled")).toBe("true");
+  expect(more.hasAttribute("disabled")).toBe(false);
+  fireEvent.click(more);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  settleSecond(page([named(ids.secondUnit, "second.csv")], null));
+
+  // The last page goes under the first; the command leaves and focus goes to
+  // the first row it added.
+  const second = await screen.findByRole("button", { name: "second.csv" });
+  expect(
+    screen
+      .getAllByRole("listitem")
+      .map((item) => item.querySelector("button")?.textContent),
+  ).toEqual(["first.csv", "second.csv"]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Load more sources" }),
+  ).toBeNull();
+  expect(document.activeElement).toBe(second);
+
+  // Opening a source keeps the list: Back to sources reads nothing again and
+  // returns to the row that was opened.
+  fireEvent.click(second);
+  await screen.findByRole("link", { name: "Download original source" });
+  expect(screen.queryByRole("button", { name: "first.csv" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Back to sources" }));
+  expect(screen.getByRole("button", { name: "first.csv" })).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "second.csv" }),
+  );
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
 it("withdraws source details on rejected reads and ignores a detached observation", async () => {
   let settle!: (value: Response) => void;
   const fetch = vi

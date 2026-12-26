@@ -36,10 +36,15 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  PicturePart,
+} from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import type { RecordChange } from "../deck/recordChecks";
 import { recordDragType } from "../drawer/recordInsertion";
+import { focusKey, focusTarget } from "../focusTargets";
 import type { DeckEdit } from "../model/DeckController";
 import {
   addBlock,
@@ -632,7 +637,7 @@ export function SlideEditor({
     onRecordChoice &&
     ribbonBlock !== null &&
     ribbonChanges !== undefined ? (
-      <fieldset aria-label={changedName} className="rb-ribbon-group">
+      <FieldGroup aria-label={changedName} className="rb-ribbon-group">
         <ChangedMenu
           changes={ribbonChanges}
           onChoose={(recordId, choice) =>
@@ -640,7 +645,7 @@ export function SlideEditor({
           }
           testId={reportBuilderTestId("changed-menu")}
         />
-      </fieldset>
+      </FieldGroup>
     ) : null;
   const adopt = useImageAdoption(run);
   const takeNewFile = async (id: string) => {
@@ -1159,8 +1164,8 @@ export function SlideEditor({
           />
           {overlay !== null && title !== null ? (
             <div className="rb-canvas-overlay">
-              {/* biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command */}
-              <button
+              <PicturePart
+                kind="region"
                 aria-label={
                   slide.title === ""
                     ? "Slide title"
@@ -1170,7 +1175,6 @@ export function SlideEditor({
                 onClick={() => setEditing({ slideId, kind: "title" })}
                 ref={titleButtonRef}
                 style={box(title)}
-                type="button"
               >
                 {slide.title === "" ? (
                   <span
@@ -1180,7 +1184,7 @@ export function SlideEditor({
                     Slide title
                   </span>
                 ) : null}
-              </button>
+              </PicturePart>
               {editingNow?.kind === "title" ? (
                 <input
                   aria-label="Slide title"
@@ -1200,8 +1204,8 @@ export function SlideEditor({
                 />
               ) : null}
               {overlay.columns.map((item) => (
-                // biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command
-                <button
+                <PicturePart
+                  kind="region"
                   aria-label={`Column ${item.column + 1} of row ${item.row + 1}`}
                   aria-pressed={
                     selected === null &&
@@ -1224,7 +1228,6 @@ export function SlideEditor({
                     else columnButtons.current.delete(item.key);
                   }}
                   style={box(item.rect)}
-                  type="button"
                 />
               ))}
               {overlay.blocks.map(({ block, rect, place }) => {
@@ -1240,8 +1243,8 @@ export function SlideEditor({
                     key={id}
                     style={box(rect)}
                   >
-                    {/* biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command */}
-                    <button
+                    <PicturePart
+                      kind="region"
                       aria-describedby={
                         faultOf(id) === undefined
                           ? undefined
@@ -1253,6 +1256,7 @@ export function SlideEditor({
                       aria-pressed={isSelected}
                       className="rb-canvas-block-select"
                       data-testid={reportBuilderBlockTestId(id, "select")}
+                      {...focusTarget(focusKey.block(id))}
                       onClick={(event) => {
                         if (drag.clicks(event)) activateBlock(block, place);
                       }}
@@ -1264,7 +1268,6 @@ export function SlideEditor({
                         if (element) blockButtons.current.set(id, element);
                         else blockButtons.current.delete(id);
                       }}
-                      type="button"
                     />
                     {onRecordChoice && changes.has(id) ? (
                       <span className="rb-changed-corner">
@@ -1526,7 +1529,7 @@ export function SlideEditor({
                   onDone={leaveDrawing}
                   placed={drawingNow.diagram.positions.length > 0}
                 >
-                  <fieldset
+                  <FieldGroup
                     aria-label="Steps and dimming"
                     className="rb-ribbon-group"
                   >
@@ -1544,7 +1547,7 @@ export function SlideEditor({
                       pressed={targetsDimmed}
                       testId={reportBuilderTestId("drawing-dim")}
                     />
-                  </fieldset>
+                  </FieldGroup>
                   {changedTools}
                   <StepNavigation
                     onStep={onStep}

@@ -148,6 +148,7 @@
         "file": "packages/ui-contracts/src/control-layer.node.test.ts",
         "titles": [
           "Cartulary control layer declares rest, hover, pressed and disabled paint for every family and tone",
+          "Cartulary control layer frames a field group from the tokens, types its legend and labels, and paints the file chooser's button as a secondary button",
           "Cartulary control layer keeps pointer states off disabled and loading controls and hover off inputs that cannot hover",
           "Cartulary control layer transitions only paint, caps it under reduced motion and names no colour of its own"
         ],

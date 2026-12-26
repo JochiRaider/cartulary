@@ -1,4 +1,7 @@
-import { incidentAdministrationTestId } from "@cartulary/ui-contracts";
+import {
+  incidentAdministrationTestId,
+  incidentControlsSurfaceTestId,
+} from "@cartulary/ui-contracts";
 import {
   act,
   cleanup,
@@ -166,7 +169,13 @@ describe("Workbook preference characterization", () => {
 
   it("provides explicit clear actions for both inspected resources", async () => {
     render(<Surface />);
-    await screen.findByText("Incident controls synced.");
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId(incidentControlsSurfaceTestId())
+          .getAttribute("data-incident-controls-load-state"),
+      ).toBe("synced"),
+    );
     expect
       .soft(screen.queryByRole("button", { name: "Clear my home" }))
       .not.toBeNull();
@@ -280,7 +289,7 @@ describe("Workbook preference characterization", () => {
     const view = render(<Surface />);
     open();
     setHome();
-    await screen.findAllByText("Home update confirmed.");
+    await screen.findAllByText("Home updated.");
     const original = fetchMock.getMockImplementation();
     if (!original) throw new Error("Missing preference fetch fixture");
     fetchMock.mockImplementation((url, init) =>
@@ -292,21 +301,27 @@ describe("Workbook preference characterization", () => {
     );
     view.rerender(<Surface refresh={1} />);
     await screen.findAllByText(
-      "Displayed stored value is retained and may be stale. Refresh this resource.",
+      "The value shown may be out of date. Refresh to read it again.",
     );
-    expect(screen.queryAllByText("Home update confirmed.")[0]).not.toBeNull();
+    expect(screen.queryAllByText("Home updated.")[0]).not.toBeNull();
     expect(writes()).toHaveLength(1);
   });
   it("updates the inspected value after the existing Set shortcut", async () => {
     render(<Surface />);
-    await screen.findByText("Incident controls synced.");
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId(incidentControlsSurfaceTestId())
+          .getAttribute("data-incident-controls-load-state"),
+      ).toBe("synced"),
+    );
     open();
     setHome();
-    await screen.findAllByText("Home update confirmed.");
+    await screen.findAllByText("Home updated.");
     expect(
       screen.getByTestId(incidentAdministrationTestId("pref-home-sheet-ref"))
         .textContent,
-    ).toContain("cartulary.view.timeline.v2");
+    ).toBe("View: Timeline");
   });
   it("does not display loading or missing preference data as Unset", async () => {
     const delayed = metadataDeferred<Response>();

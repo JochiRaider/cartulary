@@ -368,7 +368,7 @@ describe("Note authoring", () => {
         name: "Remove selected Note source Original source",
       }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Next candidates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await screen.findByRole("radio", { name: "Second (second)" });
     fireEvent.click(screen.getByRole("radio", { name: /\(second\)$/ }));
     fireEvent.change(screen.getByLabelText("Source sheet"), {

@@ -3439,7 +3439,7 @@ run executed.
 Verified by: TH-HARNESS-AC-000, TH-HARNESS-AC-006, TH-HARNESS-AC-018, TH-HARNESS-AC-019, TH-HARNESS-AC-024, TH-HARNESS-AC-028, TH-HARNESS-AC-174, TH-HARNESS-AC-213
 
 **TH-HARNESS-REQ-070**
-The current `frontend-fallow-static` profile MUST build an effective Fallow configuration from `.fallowrc.json` plus the schema-validated owner input `tools/fallow/reachability_owner.json` using schema ID `cartulary.fallow_reachability_owner.v1`. The effective configuration MUST be retained under the target's run root as `frontend-fallow-static/fallow/resolved-fallowrc.json`, and every Fallow child invocation in the target MUST use that retained configuration. The four authored read-only report invocations (global `dead-code` JSON/SARIF, `dupes`, `health`, and bounded package-surface `dead-code` JSON) MUST start as independent concurrent children after the effective configuration is retained. The parent MUST drain every child before normalization, retain every successfully produced artifact when siblings fail, and normalize reports, logs, warnings, and failures in that authored order so concurrent completion order cannot change output identity or primary-failure selection.
+The current `frontend-fallow-static` profile MUST build an effective Fallow configuration from `.fallowrc.json` plus the schema-validated owner input `tools/fallow/reachability_owner.json` using schema ID `cartulary.fallow_reachability_owner.v1`. The effective configuration MUST be retained under the target's run root as `frontend-fallow-static/fallow/resolved-fallowrc.json`, and every Fallow child invocation in the target MUST use that retained configuration. The five authored read-only report invocations (global `dead-code` JSON/SARIF, `dupes`, `health`, bounded package-surface `dead-code` JSON, and bounded production-web `dead-code` JSON) MUST start as independent concurrent children after the effective configuration is retained. The parent MUST drain every child before normalization, retain every successfully produced artifact when siblings fail, and normalize reports, logs, warnings, and failures in that authored order so concurrent completion order cannot change output identity or primary-failure selection.
 
 A human Markdown summary MUST be rendered from the existing global dead-code result without another scan or any Markdown input.
 
@@ -3451,9 +3451,17 @@ and `unused_types` findings under `apps/web`, including E2E support, as
 The bounded package policy MUST reject unused manually authored facade exports
 and types of `@cartulary/grid-adapter` and `@cartulary/ui-contracts`, evaluated
 without treating those facades or their own tests as unconditional consumers;
-generated declarations are excluded from that package policy. These policies
-are projected by `blocking_web_surface` and `blocking_package_surfaces` in the
-existing reachability owner. Findings outside those bounded policies remain
+generated declarations are excluded from that package policy. The bounded
+production-web policy MUST reject normalized `unused_files`,
+`unused_exports`, and `unused_types` findings under `apps/web/src` in a
+report that the analyzer produces in its production mode from the effective
+configuration, with a use inside the declaring file counted as a use and
+with the owner's test-support path patterns excluded from analysis. A file
+or declaration that only tests or test support reach is therefore a
+finding. Test support is named by durable path patterns; this policy has
+no per-file or per-declaration exception. These policies are projected by
+`blocking_web_surface`, `blocking_package_surfaces`, and
+`production_web_surface` in the existing reachability owner. Findings outside those bounded policies remain
 advisory and MUST be retained without failing an otherwise valid invocation.
 Malformed consumed reports MUST fail as `artifact_error`. These report policies
 MUST NOT add broad analyzer execution to local `check`.
@@ -8841,9 +8849,10 @@ owner of each raw output applies the rule after its own last reader:
   then records `artifacts.playwright_report` as `null`. A failed cohort keeps
   everything.
 - **Fallow.** A passing `frontend-fallow-static` keeps
-  `fallow-static-summary.json`, its report entries, counts and warnings, and both
+  `fallow-static-summary.json`, its report entries, counts and warnings, and its
   resolved configurations. It removes the raw dead-code JSON, SARIF and
-  Markdown, `dupes.json`, `health.json` and the package-surface report.
+  Markdown, `dupes.json`, `health.json`, the package-surface report and the
+  production-web report.
   `cartulary.fallow_static_summary.v3` records `raw_reports` as `retained` or
   `discarded`; a discarded report's `artifact` is `null` and its artifact
   lists name only retained files.

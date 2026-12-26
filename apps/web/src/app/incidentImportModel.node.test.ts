@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { notAppliedText, stillUnconfirmedText } from "../shared/publicError";
+import { notAppliedText, stillUnknownText } from "../shared/publicError";
 import { deferred } from "../testing/fetchMockTestSupport";
 import {
   importActorID,
@@ -287,9 +287,7 @@ describe("incident import lifecycle", () => {
       kind: "uncertain",
       problem: "temporarily_unavailable",
     });
-    expect(controller.getSnapshot().announcement.text).toBe(
-      stillUnconfirmedText(),
-    );
+    expect(controller.getSnapshot().announcement.text).toBe(stillUnknownText());
     for (const [outcome, text] of [
       [
         { kind: "rejected", problem: "temporarily_unavailable" },
@@ -297,7 +295,7 @@ describe("incident import lifecycle", () => {
       ],
       [
         { kind: "uncertain", problem: "temporarily_unavailable" },
-        stillUnconfirmedText(),
+        stillUnknownText(),
       ],
     ] as const) {
       const accepted = setup({

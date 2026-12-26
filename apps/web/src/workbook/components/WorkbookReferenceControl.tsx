@@ -15,6 +15,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "../../shared/controls/controls";
+import { countNoun } from "../../shared/countNoun";
+import { ListPaging } from "../../shared/ListPaging";
 import { DecisionSupersessionContext } from "../features/coordination/DecisionSupersessionContext";
 import { NoteCreateContext } from "../features/notes/NoteCreateContext";
 import { genericInspectorRowLabel } from "../models/genericWorkbookModel";
@@ -30,7 +32,6 @@ import { useSelectedReferenceRemovalFocus } from "./useSelectedReferenceRemovalF
 import { WorkbookCandidateQueryControl } from "./WorkbookCandidateQueryControl";
 import { WorkbookMultiCandidatePicker } from "./WorkbookMultiCandidatePicker";
 import { menuStyle } from "./workbookGridControlStyles";
-import { listenForWorkbookUserIntent } from "./workbookUserIntent";
 
 export const WorkbookReferenceContext = createContext<{
   readonly reader: WorkbookReferenceReadPort;
@@ -48,6 +49,8 @@ const noSnapshot = () => null;
 type Props = Readonly<{
   field: ReferenceFieldContract;
   label: string;
+  /** The value input's accessible name, where the field label alone is not one. */
+  inputLabel?: string | undefined;
   value: string;
   sourceRecordId?: string | undefined;
   retained?:
@@ -208,7 +211,7 @@ export function WorkbookReferenceControl(props: Props) {
   }, [open, props.disabled]);
   const inputProps = {
     id: props.id,
-    "aria-label": `${props.label} value`,
+    "aria-label": props.inputLabel ?? `${props.label} value`,
     "aria-describedby": props.describedBy,
     "aria-invalid": props.invalid,
     "data-testid": props.testId,
@@ -358,159 +361,6 @@ function pickerFocusControls(popup: HTMLElement) {
   });
 }
 
-type ReadAction = "first" | "previous" | "next" | "retry";
-type ReadIntent = {
-  readonly action: ReadAction;
-  readonly controller: WorkbookReferenceSelection;
-  readonly scopeKey: string;
-  readonly trigger: HTMLButtonElement;
-  owned: boolean;
-};
-
-/** Only the focused initiating control is retained; reads stay with the controller. */
-function useReferenceReadControls(
-  controller: WorkbookReferenceSelection,
-  snapshot: ReturnType<WorkbookReferenceSelection["getSnapshot"]>,
-  scopeKey: string,
-) {
-  const intentRef = useRef<ReadIntent | null>(null);
-  const admissionRef = useRef<WorkbookReferenceSelection | null>(null);
-  const [shownIntent, setShownIntent] = useState<ReadIntent | null>(null);
-  const retryPresentation = useRef<{
-    controller: WorkbookReferenceSelection;
-    scopeKey: string;
-  } | null>(null);
-  const intent =
-    shownIntent === intentRef.current &&
-    shownIntent?.controller === controller &&
-    shownIntent.scopeKey === scopeKey &&
-    !snapshot.concealed
-      ? shownIntent
-      : null;
-  const focusedIntent =
-    intent?.owned &&
-    intent.trigger.isConnected &&
-    document.activeElement === intent.trigger;
-  const retire = () => {
-    intentRef.current = null;
-    admissionRef.current = null;
-    setShownIntent(null);
-  };
-  const capable = (action: ReadAction) =>
-    action === "first"
-      ? snapshot.pageNumber > 1
-      : action === "previous"
-        ? snapshot.previousCount > 0
-        : action === "next"
-          ? Boolean(snapshot.page?.paging.hasMore)
-          : Boolean(snapshot.failure);
-
-  useEffect(() => {
-    if (!shownIntent) return;
-    const leave = (event: Event) => {
-      const current = intentRef.current;
-      if (!current) return;
-      if (
-        document.activeElement === current.trigger &&
-        (event.target === current.trigger || event.type === "wheel")
-      )
-        return;
-      current.owned = false;
-    };
-    return listenForWorkbookUserIntent(leave);
-  }, [shownIntent]);
-  useEffect(
-    () => () => {
-      intentRef.current = null;
-      admissionRef.current = null;
-    },
-    [],
-  );
-  useLayoutEffect(() => {
-    const current = intentRef.current;
-    if (!current) return;
-    const sameScope =
-      current.controller === controller &&
-      current.scopeKey === scopeKey &&
-      !snapshot.concealed;
-    const available = capable(current.action);
-    if (
-      !sameScope ||
-      (!snapshot.loading &&
-        (available ||
-          !current.owned ||
-          !current.trigger.isConnected ||
-          document.activeElement !== current.trigger))
-    ) {
-      intentRef.current = null;
-      setShownIntent(null);
-    }
-  });
-
-  const control = (action: ReadAction) => {
-    const available = capable(action);
-    const initiating = intent?.action === action;
-    return {
-      disabled:
-        !available && !(initiating && (snapshot.loading || focusedIntent)),
-      "aria-disabled": snapshot.loading || !available,
-      "aria-busy": snapshot.loading && initiating,
-      onBlur: (event: React.FocusEvent<HTMLButtonElement>) => {
-        const current = intentRef.current;
-        if (current?.trigger !== event.currentTarget) return;
-        current.owned = false;
-        if (!snapshot.loading) {
-          intentRef.current = null;
-          setShownIntent(null);
-        }
-      },
-    };
-  };
-  const invoke = (action: ReadAction, trigger: HTMLButtonElement) => {
-    if (
-      !capable(action) ||
-      snapshot.loading ||
-      snapshot.concealed ||
-      controller.getSnapshot().loading ||
-      controller.getSnapshot().concealed ||
-      admissionRef.current === controller
-    )
-      return;
-    admissionRef.current = controller;
-    if (action === "retry")
-      retryPresentation.current = { controller, scopeKey };
-    const read = controller[action]();
-    if (controller.getSnapshot().loading) {
-      const next = {
-        action,
-        controller,
-        scopeKey,
-        trigger,
-        owned: document.activeElement === trigger,
-      } satisfies ReadIntent;
-      intentRef.current = next;
-      setShownIntent(next);
-    }
-    void read.then(
-      () => {
-        if (admissionRef.current === controller) admissionRef.current = null;
-      },
-      () => {
-        if (admissionRef.current === controller) admissionRef.current = null;
-      },
-    );
-  };
-  return {
-    control,
-    invoke,
-    intent,
-    retire,
-    retryShown:
-      retryPresentation.current?.controller === controller &&
-      retryPresentation.current.scopeKey === scopeKey,
-  };
-}
-
 function ReferencePicker(
   props: Props & {
     boundary: NonNullable<React.ContextType<typeof WorkbookReferenceContext>>;
@@ -574,7 +424,16 @@ function ReferencePicker(
     fallback: () => selector.current,
     groupRef: selectionGroup,
   });
-  const reads = useReferenceReadControls(controller, snapshot, scopeKey);
+  const hasPrevious = snapshot.previousCount > 0;
+  const hasNext = Boolean(snapshot.page?.paging.hasMore);
+  const paged = hasPrevious || hasNext;
+  // The candidates take focus when a paging command or Retry is no longer
+  // drawn; the selected references do when no candidate can.
+  const focusCandidates = () => {
+    const candidates = selector.current;
+    if (candidates && !candidates.matches(":disabled")) candidates.focus();
+    else selectionGroup.current?.focus();
+  };
   if (snapshot.concealed)
     return (
       <div role="status">
@@ -594,10 +453,9 @@ function ReferencePicker(
             aria-label="Reference surface"
             style={fieldStyle}
             value={snapshot.surface ?? ""}
-            onChange={(event) => {
-              reads.retire();
-              void controller.replace(event.currentTarget.value);
-            }}
+            onChange={(event) =>
+              void controller.replace(event.currentTarget.value)
+            }
           >
             {controller.surfaces().map((view) => (
               <option key={view} value={view}>
@@ -613,10 +471,9 @@ function ReferencePicker(
           view={surface.viewSchemaId}
           label={props.label}
           query={snapshot.queryState}
-          onApply={(query) => {
-            reads.retire();
-            void controller.replace(surface.viewSchemaId, query);
-          }}
+          onApply={(query) =>
+            void controller.replace(surface.viewSchemaId, query)
+          }
         />
       ) : null}
       {snapshot.loading ? <p role="status">Loading references…</p> : null}
@@ -627,18 +484,6 @@ function ReferencePicker(
             : "This source could not be loaded. "}
           {snapshot.failure.detail.message}
         </p>
-      ) : null}
-      {snapshot.failure ||
-      reads.intent?.action === "retry" ||
-      (props.field.kind === "collection" && reads.retryShown) ? (
-        <Button
-          type="button"
-          tone="secondary"
-          {...reads.control("retry")}
-          onClick={(event) => reads.invoke("retry", event.currentTarget)}
-        >
-          Retry references
-        </Button>
       ) : null}
       {snapshot.page ? (
         <>
@@ -698,41 +543,56 @@ function ReferencePicker(
             </label>
           )}
           <p role="status">
-            Page {snapshot.pageNumber}: {snapshot.page.candidates.length}{" "}
-            candidates
-            {snapshot.page.paging.hasMore
-              ? "; more available"
-              : "; end of this source"}
-            .
+            {snapshot.page.candidates.length === 0 && !paged
+              ? "No candidates match this query."
+              : `${countNoun(snapshot.page.candidates.length, "candidate", "candidates")}${paged ? " on this page" : ""}.`}
           </p>
         </>
       ) : null}
-      <div>
-        <Button
-          type="button"
-          tone="secondary"
-          {...reads.control("first")}
-          onClick={(event) => reads.invoke("first", event.currentTarget)}
-        >
-          First
-        </Button>
-        <Button
-          type="button"
-          tone="secondary"
-          {...reads.control("previous")}
-          onClick={(event) => reads.invoke("previous", event.currentTarget)}
-        >
-          Previous
-        </Button>
-        <Button
-          type="button"
-          tone="secondary"
-          {...reads.control("next")}
-          onClick={(event) => reads.invoke("next", event.currentTarget)}
-        >
-          Next
-        </Button>
-      </div>
+      <ListPaging
+        focusList={focusCandidates}
+        label={`${props.label} candidate pages`}
+        next={{
+          available: !snapshot.loading && hasNext,
+          busy: snapshot.pendingRead === "next",
+          go: () => void controller.next(),
+        }}
+        paged={paged}
+        position={`Page ${snapshot.pageNumber}`}
+        previous={{
+          available: !snapshot.loading && hasPrevious,
+          busy: snapshot.pendingRead === "previous",
+          go: () => void controller.previous(),
+        }}
+      >
+        {/* First and Retry stay drawn while their own read is in flight. */}
+        {snapshot.pageNumber > 1 || snapshot.pendingRead === "first" ? (
+          <Button
+            type="button"
+            tone="secondary"
+            aria-busy={snapshot.pendingRead === "first" || undefined}
+            aria-disabled={snapshot.loading}
+            onClick={() => {
+              if (!snapshot.loading) void controller.first();
+            }}
+          >
+            First
+          </Button>
+        ) : null}
+        {snapshot.failure || snapshot.pendingRead === "retry" ? (
+          <Button
+            type="button"
+            tone="secondary"
+            aria-busy={snapshot.pendingRead === "retry" || undefined}
+            aria-disabled={snapshot.loading}
+            onClick={() => {
+              if (!snapshot.loading) void controller.retry();
+            }}
+          >
+            Retry references
+          </Button>
+        ) : null}
+      </ListPaging>
       <fieldset
         ref={selectionGroup}
         aria-label={`${props.label} selected references`}

@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
+import { useMenuFocusInView } from "../shared/menuRoom";
 
 type MenuBounds = Pick<
   CSSProperties,
@@ -105,28 +106,6 @@ export function useAccountMenuLayout(
     };
   }, [open, panelRef, triggerRef]);
 
-  useLayoutEffect(() => {
-    const panel = panelRef.current;
-    const active = document.activeElement;
-    if (
-      !open ||
-      !panel ||
-      !(active instanceof HTMLElement) ||
-      !panel.contains(active)
-    )
-      return;
-    const viewport = panel.getBoundingClientRect();
-    const item = active.getBoundingClientRect();
-    const scale =
-      panel.offsetWidth > 0 && viewport.width > 0
-        ? viewport.width / panel.offsetWidth
-        : 1;
-    const padding =
-      (Number.parseFloat(getComputedStyle(panel).paddingTop) || 0) * scale;
-    if (item.top < viewport.top + padding)
-      panel.scrollTop -= (viewport.top + padding - item.top) / scale;
-    else if (item.bottom > viewport.bottom - padding)
-      panel.scrollTop += (item.bottom - viewport.bottom + padding) / scale;
-  });
+  useMenuFocusInView(panelRef, open);
   return bounds;
 }

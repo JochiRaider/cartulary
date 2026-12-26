@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer";
 import {
   gridShellTestId,
+  networkAnalysisEdgeTestIdPattern,
+  networkAnalysisSavedGraphEdgeTestIdPattern,
   networkAnalysisTestId,
 } from "@cartulary/ui-contracts";
 import { indicatorsViewSchemaId } from "@cartulary/view-contracts";
@@ -22,6 +24,8 @@ import { createViewRow } from "./support/workbook/query";
 import { openGenericInspectorForRecord } from "./support/workbook/rowMutations";
 
 const test = base.extend<NetworkFlowFixtureFields>(networkFlowFixtureSetup);
+
+test.use({ runtimeErrors: "reject" });
 
 test("Capture claimed Network Analysis accepted inspector, rejected diagnostics, and graph contributor drawer at the deterministic desktop viewport.", async ({
   page,
@@ -89,7 +93,7 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
     "network-flow-analysis-rejected-diagnostics",
   );
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
-  const edge = page.getByTestId(/^network-flow-edge-/).first();
+  const edge = page.getByTestId(networkAnalysisEdgeTestIdPattern()).first();
   await expect(edge).toBeVisible();
   await edge.getByRole("button", { name: /^Select edge/u }).click();
   const contributorDrawer = page.getByTestId(
@@ -110,10 +114,10 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
   await page.getByRole("button", { name: "Save graph" }).click();
   const savedGraphs = page.getByTestId(networkAnalysisTestId("saved-graphs"));
   await expect(
-    savedGraphs.getByText("Materialization succeeded.", { exact: true }),
+    savedGraphs.getByText("Graph built.", { exact: true }),
   ).toBeVisible({ timeout: 15_000 });
   await expect(
-    page.getByTestId(/^network-flow-saved-graph-edge-/u).first(),
+    page.getByTestId(networkAnalysisSavedGraphEdgeTestIdPattern()).first(),
   ).toBeVisible();
   await assertViewportVisualRegression(
     page,
@@ -142,7 +146,9 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
   // Returning from Rows starts a fresh exploration read. Let it finish before
   // detaching exploration so Save current graph has a deterministic source.
-  await expect(page.getByTestId(/^network-flow-edge-/).first()).toBeVisible();
+  await expect(
+    page.getByTestId(networkAnalysisEdgeTestIdPattern()).first(),
+  ).toBeVisible();
   await page.getByTestId(networkAnalysisTestId("graph-surface-saved")).click();
   await page.setViewportSize({ width: 768, height: 640 });
   await assertViewportVisualRegression(

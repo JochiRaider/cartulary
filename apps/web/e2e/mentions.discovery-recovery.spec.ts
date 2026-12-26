@@ -121,7 +121,10 @@ test("Timeline invalid continuation restarts without a cursor and keeps stale se
     .getByRole("option", { name: "Restart target host", exact: true })
     .click();
   const beforeContinuation = cursors.length;
-  await page.getByRole("button", { name: "Next targets" }).click();
+  await page
+    .getByRole("navigation", { name: "Target pages" })
+    .getByRole("button", { name: "Next", exact: true })
+    .click();
   await expect(
     page.getByText(/This continuation is unavailable/u),
   ).toBeVisible();
@@ -281,7 +284,9 @@ async function runRetryFocus(page: Page, entityType: "host" | "identity") {
       exact: true,
     })
     .click();
-  const loadMore = page.getByRole("button", { name: "Next targets" });
+  const loadMore = page
+    .getByRole("navigation", { name: "Target pages" })
+    .getByRole("button", { name: "Next", exact: true });
   try {
     await loadMore.click();
     await expect
@@ -318,9 +323,12 @@ async function runRetryFocus(page: Page, entityType: "host" | "identity") {
   await expect(
     page.getByText(`Selected: Discovery target ${entityType}`, { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Next targets" })).toHaveCount(
-    0,
-  );
+  // On the last page Next stays in place and unavailable.
+  await expect(
+    page
+      .getByRole("navigation", { name: "Target pages" })
+      .getByRole("button", { name: "Next", exact: true }),
+  ).toHaveAttribute("aria-disabled", "true");
   expect(mentionMutations).toEqual([]);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const inspector = page.getByTestId(timelineInspectorTestId());

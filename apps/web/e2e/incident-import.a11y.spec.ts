@@ -13,6 +13,8 @@ import {
 } from "./support/incidents/import";
 import { responseBarrier } from "./support/runtime/cleanup";
 
+test.use({ runtimeErrors: "reject" });
+
 test("a11y.incident-import upload recovery progress and cancellation remain keyboard reachable", async ({
   testActorPage: page,
   testActor,
@@ -31,7 +33,12 @@ test("a11y.incident-import upload recovery progress and cancellation remain keyb
   await expect(file).toHaveAccessibleDescription(
     /Select an incident bundle file/,
   );
-  await file.focus();
+  // The message is the chooser's description and focus moves to the chooser,
+  // so the move presents it: no live region repeats it (Design §12.5).
+  await expect(file).toBeFocused();
+  await expect(
+    form.getByText("Select an incident bundle file.", { exact: true }),
+  ).not.toHaveAttribute("role");
   await expectVisibleFocus(file);
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Space");
@@ -40,6 +47,11 @@ test("a11y.incident-import upload recovery progress and cancellation remain keyb
     mimeType: "application/x-tar",
     buffer: Buffer.from("presentation fixture"),
   });
+  // Choosing a file clears the message.
+  await expect(file).not.toHaveAttribute("aria-invalid", "true");
+  await expect(
+    form.getByText("Select an incident bundle file.", { exact: true }),
+  ).toHaveCount(0);
   fixture.failAdmission(true);
   const pending = responseBarrier(page);
   fixture.gateAdmission(pending.promise);
@@ -47,10 +59,10 @@ test("a11y.incident-import upload recovery progress and cancellation remain keyb
   await page.keyboard.press("Enter");
   await expect(start).toBeDisabled();
   await expect(
-    page.getByRole("progressbar", { name: "Upload admission" }),
+    page.getByRole("progressbar", { name: "Upload status" }),
   ).not.toHaveAttribute("value");
   pending.release();
-  const retry = page.getByRole("button", { name: "Retry admission" });
+  const retry = page.getByRole("button", { name: "Retry upload" });
   await expect(retry).toBeVisible();
   for (const [width, height] of [
     [1280, 720],
@@ -94,9 +106,9 @@ test("a11y.incident-import upload recovery progress and cancellation remain keyb
       await expectImportControlReachable(page, pause);
       await page.keyboard.press("Enter");
       fixture.failReads(true);
-      await page.getByRole("button", { name: "Refresh job status" }).focus();
+      await page.getByRole("button", { name: "Check status" }).focus();
       await page.keyboard.press("Enter");
-      const retryRead = page.getByRole("button", { name: "Retry observation" });
+      const retryRead = page.getByRole("button", { name: "Check status" });
       await expect(retryRead).toBeVisible();
       await expectImportControlReachable(page, retryRead);
       fixture.failReads(false);
@@ -119,7 +131,7 @@ test("a11y.incident-import upload recovery progress and cancellation remain keyb
       await expect(
         page
           .getByText(
-            "The action could not be confirmed. Review the current job status and retry.",
+            "The outcome of the action is unknown. Check the import's status and try again.",
             { exact: true },
           )
           .first(),

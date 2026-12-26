@@ -8,6 +8,8 @@ import { createFixture, repository } from "./fixtures.mjs";
 import validateProtocolTsFrontendEntrypoints from "../../contract/generated/schema-validators/validateCartularyProtocolTsFrontendEntrypoints.cjs";
 
 const owner = JSON.parse(readFileSync(path.join(repository, "tools/frontend_import_boundaries.json"), "utf8"));
+// These fixtures hold no selector contract; that pass has its own tests.
+delete owner.selector_contract;
 
 // Exact error-level diagnostics: count, rule and file. An expected entry
 // without a file pins the rule alone.
@@ -685,4 +687,115 @@ test("frontend resolution: package aliases retain vendor restrictions",(t)=>{
   fixture.write("apps/web/src/leak.ts",'import { Grid } from "@vendor";');
   const result=checkFrontendImportBoundaries({root:fixture.root,config:{...owner,scan_roots:["apps/web","packages"]}});
   assert.ok(result.diagnostics.some(entry=>entry.ruleID==="frontend-grid-vendor-boundary"),JSON.stringify(result.diagnostics));
+});
+
+// A stored timestamp reaches text only through the shared timestamp parts.
+// Each seeded form is one way a `_at` field becomes a text child.
+test("frontend policy: stored timestamp rendered as text", (t) => {
+  const fixture = frontendFixture(t);
+  fixture.write("apps/web/src/app/StoredTimestamps.tsx", [
+    "export function StoredTimestamps({ pack, binding }) {",
+    "  return (",
+    "    <p>",
+    "      {pack.last_verified_at}",
+    '      {binding.last_auth_at ?? "not recorded"}',
+    '      {pack.ready ? `Verified ${pack.verified_at}` : "Never"}',
+    '      {pack.ready && pack["closed_at"]}',
+    "    </p>",
+    "  );",
+    "}",
+    "",
+  ].join("\n"));
+  const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+  const file = "apps/web/src/app/StoredTimestamps.tsx";
+  assertErrorDiagnostics(result, [4, 5, 6, 7].map(() => ({ ruleID: "frontend-runtime-stored-timestamp-text", file })));
+  assert.deepEqual(result.diagnostics.map((entry) => [entry.line, entry.specifier]), [
+    [4, "pack.last_verified_at"],
+    [5, "binding.last_auth_at"],
+    [6, "pack.verified_at"],
+    [7, 'pack["closed_at"]'],
+  ]);
+});
+
+// Interface text describes the analyst's task. Each seeded form is one way a
+// storage, transport or lifecycle term reaches the page.
+test("frontend policy: interface text holding a system term", (t) => {
+  const fixture = frontendFixture(t);
+  fixture.write("apps/web/src/app/SystemTerms.tsx", [
+    "export function SystemTerms({ name, done }) {",
+    "  return (",
+    '    <section aria-label="Durable results">',
+    "      <p>The update is confirmed.</p>",
+    "      <p>{done ? `${name} materialized. Read it again.` : \"Unconfirmed\"}</p>",
+    "      <p>",
+    "        One queue",
+    "        unit is left.",
+    "      </p>",
+    '      <p>{done ? "confirmed." : "saved"}</p>',
+    "    </section>",
+    "  );",
+    "}",
+    "",
+  ].join("\n"));
+  fixture.write("apps/web/src/networkFlow/systemTermsModel.ts", [
+    "export function status(kind: string) {",
+    '  return kind === "confirmed" ? "Close confirmed." : "";',
+    "}",
+    "",
+  ].join("\n"));
+  const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+  const ruleID = "frontend-runtime-interface-system-terms";
+  const panel = "apps/web/src/app/SystemTerms.tsx";
+  const model = "apps/web/src/networkFlow/systemTermsModel.ts";
+  assertErrorDiagnostics(result, [...[3, 4, 5, 5, 7, 10].map(() => ({ ruleID, file: panel })), { ruleID, file: model }]);
+  assert.deepEqual(result.diagnostics.map((entry) => [entry.file, entry.line, entry.specifier]), [
+    [panel, 3, "durable"],
+    [panel, 4, "confirmed"],
+    [panel, 5, "materialized"],
+    [panel, 5, "confirmed"],
+    [panel, 7, "queue unit"],
+    [panel, 10, "confirmed"],
+    [model, 2, "confirmed"],
+  ]);
+});
+
+test("frontend policy: a system term as a code's own word, outside the rule's areas or in a test", (t) => {
+  const fixture = frontendFixture(t);
+  fixture.write("apps/web/src/app/systemTermTokens.ts", [
+    'import { phase } from "./confirmed";',
+    'export type Phase = "confirmed" | "durable";',
+    "export function next(kind: Phase, table: Record<string, number>) {",
+    '  if (kind === "confirmed") return { kind: "confirmed", code: "logout_confirmed" };',
+    "  switch (kind) {",
+    '    case "durable":',
+    '      return { materialized: table["queue_unit"], phase };',
+    "  }",
+    "}",
+    "",
+  ].join("\n"));
+  fixture.write("apps/web/src/app/confirmed.ts", "export const phase = 1;\n");
+  fixture.write("apps/web/src/workbook/WorkbookTerms.tsx", "export const view = <p>Save confirmed.</p>;\n");
+  fixture.write("apps/web/src/app/SystemTerms.test.tsx", "export const view = <p>Save confirmed.</p>;\n");
+  const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+  assert.equal(result.errorCount, 0, JSON.stringify(result.diagnostics));
+});
+
+test("frontend policy: stored timestamp through a part, an attribute, a condition or a test", (t) => {
+  const fixture = frontendFixture(t);
+  fixture.write("apps/web/src/app/ShownTimestamps.tsx", [
+    "export function ShownTimestamps({ pack, format }) {",
+    "  return (",
+    "    <p title={pack.created_at}>",
+    "      <ListTimestamp value={pack.created_at} />",
+    "      {format(pack.updated_at)}",
+    '      {pack.closed_at ? "Closed" : "Open"}',
+    "      {pack.created_by}",
+    "    </p>",
+    "  );",
+    "}",
+    "",
+  ].join("\n"));
+  fixture.write("apps/web/src/app/ShownTimestamps.test.tsx", "export const view = (pack) => <p>{pack.created_at}</p>;\n");
+  const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+  assert.equal(result.errorCount, 0, JSON.stringify(result.diagnostics));
 });

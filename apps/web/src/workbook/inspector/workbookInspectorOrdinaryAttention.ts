@@ -53,15 +53,19 @@ function ordinaryAttentionScope(
   row: WorkbookQueryRow | null,
 ) {
   const snapshot = patches.getSnapshot();
+  const operations = snapshot.entries.filter(
+    (entry) =>
+      entry.intent.viewSchemaId === viewSchemaId &&
+      entry.intent.baseline.record_id === row?.record_id,
+  );
   return {
     authority: snapshot.authority,
     draftAuthority: drafts.getAuthorityGeneration(),
     drafts: row ? drafts.readRecord(viewSchemaId, row.record_id) : [],
-    operations: snapshot.entries.filter(
-      (entry) =>
-        entry.intent.viewSchemaId === viewSchemaId &&
-        entry.intent.baseline.record_id === row?.record_id,
-    ),
+    operations,
+    // Whether an attached editor presents each operation. An editor attaches
+    // and detaches without changing the operation itself.
+    presented: operations.map((entry) => patches.resultIsAttached(entry)),
   };
 }
 function sameAttentionScope(
@@ -74,11 +78,23 @@ function sameAttentionScope(
     left.drafts.length === right.drafts.length &&
     left.drafts.every((draft, index) => draft === right.drafts[index]) &&
     left.operations.length === right.operations.length &&
-    left.operations.every((entry, index) => entry === right.operations[index])
+    left.operations.every(
+      (entry, index) =>
+        entry === right.operations[index] &&
+        left.presented[index] === right.presented[index],
+    )
   );
 }
 
-/** Immutable projection of existing owners; this adapter holds no work or requests. */
+/**
+ * Immutable projection of existing owners; this adapter holds no work or
+ * requests.
+ *
+ * While a field's editor is attached, that editor presents the field's draft,
+ * its write in flight and the write's outcome, so none of them is listed
+ * here (Design §12.7). Each is listed once its editor detaches with the work
+ * unfinished.
+ */
 export function workbookInspectorOrdinaryAttention(
   drafts: WorkbookInspectorDraftStore,
   patches: WorkbookExplicitPatchOwner,
@@ -103,13 +119,16 @@ export function workbookInspectorOrdinaryAttention(
         ),
       ].find((element) => element.dataset.inspectorSavedField === fieldKey) ??
       null;
-  const operations = patchSnapshot.entries.filter(
+  const unfinished = patchSnapshot.entries.filter(
     (entry) =>
       entry.intent.viewSchemaId === viewSchemaId &&
       entry.intent.baseline.record_id === row.record_id &&
       !(entry.receipt && entry.reconciliation === "complete") &&
       entry.intent.owner !== "party_link" &&
       entry.intent.purpose !== "task-lifecycle",
+  );
+  const operations = unfinished.filter(
+    (entry) => !patches.resultIsAttached(entry),
   );
   const operationEntries: WorkbookInspectorAttention[] = operations.map(
     (entry, order) => {
@@ -166,7 +185,8 @@ export function workbookInspectorOrdinaryAttention(
     // authoring has another owner-issued revision even when its text is equal.
     .filter(
       (draft) =>
-        !operations.some(
+        draft.attachment === null &&
+        !unfinished.some(
           (operation) => operation.intent.authoringRevision === draft.revision,
         ),
     )

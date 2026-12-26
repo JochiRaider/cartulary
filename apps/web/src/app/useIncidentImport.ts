@@ -92,8 +92,6 @@ export function useIncidentImportPresentation(
   const accessOrigin = useRef<Element | null>(null);
   const cancellationOrigin = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    if (state.selectedFile === null && fileInputRef.current)
-      fileInputRef.current.value = "";
     if (!active || document.visibilityState === "hidden") {
       accessOrigin.current = null;
       recoveryOrigin.current = null;
@@ -140,7 +138,6 @@ export function useIncidentImportPresentation(
     state.access,
     state.action.kind,
     state.admission.kind,
-    state.selectedFile,
     state.jobs,
     state.selectedJobId,
   ]);

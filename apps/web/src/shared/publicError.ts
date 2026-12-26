@@ -101,8 +101,8 @@ export function notAppliedText(retryLabel?: string): string {
 }
 
 /** Copy for a recovery replay refused before it was applied. */
-export function stillUnconfirmedText(): string {
-  return "Cartulary is temporarily unavailable. The earlier outcome is still unconfirmed; try recovery again shortly.";
+export function stillUnknownText(): string {
+  return "Cartulary is temporarily unavailable. The earlier outcome is still unknown; try recovery again shortly.";
 }
 
 export type PublicErrorDetail = {

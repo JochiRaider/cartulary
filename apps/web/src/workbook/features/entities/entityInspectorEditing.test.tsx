@@ -1,6 +1,5 @@
 import {
   assessmentCreateControlTestId,
-  genericEditRecordSelectTestId,
   genericEditSubmitTestId,
   genericEditValueTestId,
 } from "@cartulary/ui-contracts";
@@ -226,16 +225,12 @@ it("opens with saved values and submits only explicitly while Escape retains unf
 });
 function chooseField() {
   fireEvent.click(screen.getByRole("button", { name: "Inspect selected" }));
-  const legacy = screen.queryByTestId(genericEditRecordSelectTestId(schema));
-  if (legacy) fireEvent.change(legacy, { target: { value: firstId } });
   attachField("host.location");
 }
 it("binds ordinary Entity editing exclusively to the inspected record", async () => {
   const f = fixture();
   render(<f.Surface />);
   chooseField();
-  const legacy = screen.queryByTestId(genericEditRecordSelectTestId(schema));
-  if (legacy) fireEvent.change(legacy, { target: { value: secondId } });
   fireEvent.change(screen.getByTestId(genericEditValueTestId(schema)), {
     target: { value: "Authored" },
   });

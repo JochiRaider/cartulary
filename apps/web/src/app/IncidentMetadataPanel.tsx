@@ -1,7 +1,6 @@
 import {
   incidentAdministrationTestId,
   incidentControlsActionMessageTestId,
-  incidentControlsStatusTestId,
   incidentControlsSurfaceTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -25,7 +24,6 @@ import { AccountDialog } from "./AccountDialog";
 import type { IncidentMetadataController } from "./incidentMetadataController";
 import {
   changedMetadataFields,
-  type IncidentMetadataField,
   metadataDirty,
   metadataEditRole,
   metadataFields,
@@ -77,16 +75,6 @@ const input: CSSProperties = {
   borderRadius: "var(--ct-component-text-input-rounded)",
   background: "var(--ct-component-text-input-backgroundColor)",
   color: "var(--ct-component-text-input-textColor)",
-};
-const inputIDs: Record<
-  IncidentMetadataField,
-  Parameters<typeof incidentAdministrationTestId>[0]
-> = {
-  description: "patch-description",
-  severity: "patch-severity",
-  tlp: "patch-tlp",
-  current_phase: "patch-current-phase",
-  primary_external_case_ref: "patch-external-case",
 };
 const css = `
 [data-incident-metadata] :is(input,select,textarea,button):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); }
@@ -140,10 +128,10 @@ export function IncidentMetadataPanel({
     operation.kind === "uncertain";
   const status =
     state.access === "unavailable"
-      ? "Current incident access could not be checked. Your local work is retained."
+      ? "Current incident access could not be checked. Your unsaved work is kept."
       : state.read === "failed"
         ? resource && visible
-          ? "Metadata refresh failed. Displayed values may be stale."
+          ? "Metadata refresh failed. What is shown may be out of date."
           : "Incident metadata unavailable."
         : state.read === "loading"
           ? delayed
@@ -153,7 +141,7 @@ export function IncidentMetadataPanel({
             ? "Refreshing promoted fields…"
             : !visible
               ? "Checking current incident access…"
-              : "Incident controls synced.";
+              : "";
   const operationText =
     operation.kind === "pending"
       ? operation.stage === "authorization"
@@ -162,9 +150,9 @@ export function IncidentMetadataPanel({
       : operation.kind === "confirmed"
         ? "Saved promoted incident fields."
         : operation.kind === "conflicted"
-          ? "The incident changed. Your exact draft is retained; review current values before saving again."
+          ? "The incident changed. Your draft is kept as you left it; review the current values before saving again."
           : operation.kind === "uncertain"
-            ? "The save result is uncertain. Observing current values cannot establish whether this attempt succeeded."
+            ? "The outcome of the save is unknown. The incident's current values do not show whether it went through."
             : operation.kind === "rejected"
               ? operation.problem.code === "incident_closed"
                 ? "The save was rejected because the incident is closed."
@@ -228,9 +216,7 @@ export function IncidentMetadataPanel({
         aria-live={assertion ? "assertive" : "polite"}
         aria-atomic="true"
       >
-        <p data-testid={incidentControlsStatusTestId()} style={muted}>
-          {status}
-        </p>
+        {status ? <p style={muted}>{status}</p> : null}
         <p data-testid={incidentControlsActionMessageTestId()} style={text}>
           {operationText}
         </p>
@@ -247,15 +233,14 @@ export function IncidentMetadataPanel({
       operation.kind !== "pending" &&
       operation.kind !== "uncertain" ? (
         <p style={muted}>
-          A previous request is still settling. Saving becomes available when it
-          finishes.
+          An earlier request has not finished. Saving becomes available when it
+          does.
         </p>
       ) : null}
       {visible && resource && draft ? (
         <>
-          <p style={muted}>
-            Version {resource.incident_version}. Only changed promoted fields
-            are submitted.
+          <p data-incident-version={resource.incident_version} style={muted}>
+            Only the fields you change are saved.
           </p>
           {!editable ? (
             <p
@@ -279,7 +264,6 @@ export function IncidentMetadataPanel({
                 const hintId = `metadata-${field}-hint`;
                 const attributes = {
                   id: `metadata-${field}`,
-                  "data-testid": incidentAdministrationTestId(inputIDs[field]),
                   "aria-invalid": error ? true : undefined,
                   "aria-describedby": `${hintId}${error ? ` ${errorId}` : ""}`,
                   style: input,
@@ -379,8 +363,8 @@ export function IncidentMetadataPanel({
           {!editable && metadataDirty(draft) ? (
             <div style={stack}>
               <p style={muted}>
-                Your local changes are retained. Editing eligibility and current
-                values must be reviewed before saving.
+                Your unsaved changes are kept. Check that you can still edit,
+                and review the current values, before saving.
               </p>
               <Button tone="secondary" onClick={controller.discard}>
                 Discard changes
@@ -392,12 +376,12 @@ export function IncidentMetadataPanel({
               <h4 style={text}>Review current values and intended changes</h4>
               <p style={muted}>
                 {operation.kind === "uncertain"
-                  ? "This comparison is an observation, not a save receipt. A new attempt requires explicit review and a separate Save."
+                  ? "This compares your changes with the incident's current values. It does not show whether the earlier save went through. To save again, review the values and choose Save."
                   : "Use this version only after reviewing the current incident and your intended changes."}
               </p>
               {operation.kind === "uncertain" ? (
                 <details>
-                  <summary>Unconfirmed submitted attempt</summary>
+                  <summary>Save with unknown outcome</summary>
                   <dl style={stack}>
                     {operation.attempt.fields.map((field) => (
                       <div key={field}>
@@ -432,8 +416,8 @@ export function IncidentMetadataPanel({
               ))}
               {operation.kind === "uncertain" && !metadataDirty(draft) ? (
                 <p style={muted}>
-                  No local changes remain. The previous attempt is still
-                  unconfirmed.
+                  No unsaved changes remain. The outcome of the earlier save is
+                  still unknown.
                 </p>
               ) : null}
               <div style={actions}>
@@ -442,7 +426,7 @@ export function IncidentMetadataPanel({
                   onClick={controller.refresh}
                   aria-disabled={busy || operation.kind === "pending"}
                 >
-                  Observe current values
+                  Check current values
                 </Button>
                 <Button
                   tone="secondary"
@@ -461,8 +445,7 @@ export function IncidentMetadataPanel({
           ) : null}
           {operation.kind === "confirmed" && state.read === "failed" ? (
             <p style={muted}>
-              The save is confirmed. Retry only the follow-up read; the saved
-              request will not be resent.
+              Saved. Only the refresh failed; retrying it does not save again.
             </p>
           ) : null}
         </>
@@ -496,9 +479,9 @@ export function IncidentMetadataDepartureDialog({
             Leave metadata work?
           </h2>
           <p id="metadata-departure-description" style={text}>
-            Leaving discards local changes and forgets recovery for this
-            incident. It cannot cancel a pending server operation or establish
-            whether an uncertain save succeeded.
+            Leaving discards your changes and this incident's recovery record.
+            It does not cancel a save that is still running, and it does not
+            show whether a save with an unknown outcome went through.
           </p>
           <div style={actions}>
             <Button tone="secondary" onClick={dismiss}>

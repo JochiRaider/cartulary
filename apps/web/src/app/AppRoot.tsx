@@ -4,7 +4,7 @@ import {
   cartularyDesignThemeCssText,
 } from "@cartulary/ui-contracts";
 import { StrictMode } from "react";
-
+import { dataTableCssText } from "../shared/dataTable";
 import { App, type CartularyReadingProfile } from "./App";
 
 type AppRootProps = {
@@ -22,6 +22,7 @@ export function AppRoot({
     <StrictMode>
       <style>{cartularyDesignThemeCssText}</style>
       <style>{cartularyControlLayerCssText}</style>
+      <style>{dataTableCssText}</style>
       <style>
         {`
           :root {

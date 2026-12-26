@@ -132,7 +132,7 @@ export function lifecycleProblemMessage(problem: LifecycleProblem): string {
             : "The lifecycle request was rejected as invalid. Refresh and review before trying again.";
       }
     case "incident_version_conflict":
-      return "The incident version changed. Review current incident state before a new action.";
+      return "The incident changed since you reviewed it. Review its current state before a new action.";
     case "illegal_transition":
       return problem.reason === "incident_already_closed"
         ? "Close was rejected because the incident was already closed."
@@ -150,6 +150,6 @@ export function lifecycleProblemMessage(problem: LifecycleProblem): string {
     case "service_unavailable":
       return notAppliedText();
     default:
-      return "The action result could not be confirmed. Keep its recovery record and check current access.";
+      return "The outcome of the action is unknown. Keep its recovery record and check your current access.";
   }
 }

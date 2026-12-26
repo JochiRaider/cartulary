@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/controls/controls";
+import { RecordTimestamp } from "../../../shared/listTimestamp";
 import {
   workbookFormFieldsStyle as observationStack,
   workbookFormPreservedTextStyle as observationText,
@@ -87,11 +88,19 @@ export function ObservationDetails({
           <dt>Captured by</dt>
           <dd>{item.created_by_user_id}</dd>
           <dt>Captured at</dt>
-          <dd>{item.created_at}</dd>
+          <dd>
+            <RecordTimestamp value={item.created_at} />
+          </dd>
           <dt>Resolution actor</dt>
           <dd>{item.resolved_by_user_id ?? "None"}</dd>
           <dt>Resolution time</dt>
-          <dd>{item.resolved_at ?? "None"}</dd>
+          <dd>
+            {item.resolved_at ? (
+              <RecordTimestamp value={item.resolved_at} />
+            ) : (
+              "None"
+            )}
+          </dd>
           <dt>Resolution method</dt>
           <dd>{item.resolution_method ?? "None"}</dd>
           <dt>Resolved Indicator record</dt>

@@ -356,6 +356,12 @@
       "filename": "00059_links_runtime_delete_grants.sql",
       "sha256": "dea95066974225f0b6e1f7d7999453a7a85a93bae4ab33df3d58af21a03ee784",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 60,
+      "filename": "00060_workbook_member_preference_objects.sql",
+      "sha256": "d2bb640d7f3f5117bf26dcfa9f10f7485bdc546be4e5dad2ea6c458f573533fb",
+      "historical_phase_shaped": false
     }
   ]
 }

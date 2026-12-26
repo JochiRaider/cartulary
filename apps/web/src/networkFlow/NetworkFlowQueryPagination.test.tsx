@@ -12,9 +12,18 @@ describe("Network Flow page feedback", () => {
   it("names the committed page separately from pending destinations and successful recovery", () => {
     const page = navigation();
     const { rerender } = render(
-      <NetworkFlowQueryPagination page={page} onRefreshResource={vi.fn()} />,
+      <NetworkFlowQueryPagination
+        focusList={vi.fn()}
+        page={page}
+        onRefreshResource={vi.fn()}
+      />,
     );
-    expect(screen.getByText("No page displayed")).toBeTruthy();
+    // A result with no other page draws no paging command and no position;
+    // the list's own commands stay (Design §12.8).
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Previous" })).toBeNull();
+    expect(screen.queryByText(/^Page/u)).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh page" })).toBeTruthy();
     const pending = {
       command: "next" as const,
       destination: 3,
@@ -27,13 +36,15 @@ describe("Network Flow page feedback", () => {
     };
     rerender(
       <NetworkFlowQueryPagination
-        page={{ ...page, pageNumber: 2, pending }}
+        focusList={vi.fn()}
+        page={{ ...page, pageNumber: 2, paged: true, pending }}
         onRefreshResource={vi.fn()}
       />,
     );
-    expect(
-      screen.getByText("Page 2 · Loading page 3").getAttribute("aria-live"),
-    ).toBe("polite");
+    expect(screen.getByText("Page 2").getAttribute("aria-live")).toBe("polite");
+    expect(screen.getByText("Loading page 3").getAttribute("aria-live")).toBe(
+      "polite",
+    );
     expect(
       screen
         .getByRole("button", { name: "Next" })
@@ -41,33 +52,37 @@ describe("Network Flow page feedback", () => {
     ).toBe("true");
     rerender(
       <NetworkFlowQueryPagination
+        focusList={vi.fn()}
         page={{
           ...page,
           pageNumber: 2,
+          paged: true,
           pending: { ...pending, command: "restart", destination: 1 },
           notice: "The page cursor expired. Restarting at page one.",
         }}
         onRefreshResource={vi.fn()}
       />,
     );
+    expect(screen.getByText("Page 2")).toBeTruthy();
     expect(
-      screen.getByText(
-        "Page 2 · The page cursor expired. Restarting at page one.",
-      ),
+      screen.getByText("The page cursor expired. Restarting at page one."),
     ).toBeTruthy();
     rerender(
       <NetworkFlowQueryPagination
+        focusList={vi.fn()}
         page={{
           ...page,
           pageNumber: 1,
+          paged: true,
           notice: "The page cursor expired. Results restarted at page one.",
         }}
         onRefreshResource={vi.fn()}
       />,
     );
+    expect(screen.getByText("Page 1")).toBeTruthy();
     expect(
       screen.getByText(
-        "Page 1 · The page cursor expired. Results restarted at page one.",
+        "The page cursor expired. Results restarted at page one.",
       ),
     ).toBeTruthy();
   });
@@ -100,7 +115,11 @@ describe("Network Flow page feedback", () => {
     };
     const resource = vi.fn();
     const { rerender } = render(
-      <NetworkFlowQueryPagination page={page} onRefreshResource={resource} />,
+      <NetworkFlowQueryPagination
+        focusList={vi.fn()}
+        page={page}
+        onRefreshResource={resource}
+      />,
     );
     expect(pageFailureFeedback(page).message).toBe(
       "Could not load page 1. Showing page 2. Connection failed.",
@@ -117,6 +136,7 @@ describe("Network Flow page feedback", () => {
     ] as const) {
       rerender(
         <NetworkFlowQueryPagination
+          focusList={vi.fn()}
           page={{ ...page, canRefresh: false, canRestart: false, recovery }}
           onRefreshResource={resource}
         />,
@@ -130,6 +150,7 @@ describe("Network Flow page feedback", () => {
     }
     rerender(
       <NetworkFlowQueryPagination
+        focusList={vi.fn()}
         page={{ ...page, recovery: "refresh_resource" }}
         onRefreshResource={resource}
       />,
@@ -146,6 +167,7 @@ function navigation(): NetworkFlowPageNavigation {
     error: null,
     notice: null,
     pageNumber: null,
+    paged: false,
     recovery: "none",
     canNext: false,
     canPrevious: false,

@@ -7,7 +7,7 @@ import {
 import {
   isUnappliedRefusal,
   notAppliedText,
-  stillUnconfirmedText,
+  stillUnknownText,
 } from "../shared/publicError";
 import {
   validateAccountDisplayName,
@@ -269,11 +269,7 @@ const labels: Record<Action, [string, string, string]> = {
     "Created local user",
     "Create local user failed",
   ],
-  patch: [
-    "Patching local user",
-    "Patched local user",
-    "Patch local user failed",
-  ],
+  patch: ["Saving user", "User saved", "Save user failed"],
   password: [
     "Resetting user password",
     "Reset user password",
@@ -393,7 +389,7 @@ export class DeploymentUsersController {
       this.identity = identity;
       this.publish({
         authorized: true,
-        statusText: "Deployment user administration is ready.",
+        statusText: "",
       });
     }
   };
@@ -605,7 +601,7 @@ export class DeploymentUsersController {
         operation: { kind: "idle" },
         error: null,
         statusText:
-          "Current users reviewed. The earlier create remains unconfirmed; explicitly review any new create.",
+          "User list refreshed. The outcome of the earlier create is still unknown; check the list before creating the user again.",
       });
       return;
     }
@@ -801,9 +797,7 @@ export class DeploymentUsersController {
           invalid: false,
         },
         statusText:
-          this.state.operation.kind === "idle"
-            ? "Deployment users loaded"
-            : this.state.statusText,
+          this.state.operation.kind === "idle" ? "" : this.state.statusText,
       });
       return;
     }
@@ -894,9 +888,7 @@ export class DeploymentUsersController {
         },
         pagePending: false,
         statusText:
-          this.state.operation.kind === "idle"
-            ? "Loaded more deployment users"
-            : this.state.statusText,
+          this.state.operation.kind === "idle" ? "" : this.state.statusText,
       });
       return;
     }
@@ -970,7 +962,7 @@ export class DeploymentUsersController {
     this.publish({
       targetStatus: "loading",
       ...(this.state.operation.kind === "idle"
-        ? { error: null, statusText: "Loading target user" }
+        ? { error: null, statusText: "Loading user…" }
         : {}),
     });
     const outcome = await this.observe("target", (signal) =>
@@ -1001,9 +993,7 @@ export class DeploymentUsersController {
                 ?.auth_binding_id ?? "",
           },
           statusText:
-            this.state.operation.kind === "idle"
-              ? "Loaded target user"
-              : this.state.statusText,
+            this.state.operation.kind === "idle" ? "" : this.state.statusText,
         });
         return;
       }
@@ -1180,8 +1170,8 @@ export class DeploymentUsersController {
         this.publish({
           operation: { kind: "uncertain", intent, recovery },
           statusText: refused
-            ? stillUnconfirmedText()
-            : `${labels[intent.action][0]}: outcome uncertain for ${intent.target ?? intent.label}. ${recovery.kind === "exact_replay" ? "Replay the exact action to check the original request." : "Refresh current state and explicitly review a new action. Matching state is not a receipt."}`,
+            ? stillUnknownText()
+            : `${labels[intent.action][0]}: outcome unknown. ${recovery.kind === "exact_replay" ? "Choose Send again to check it." : "Refresh the user and review a new action. A matching state does not show that the earlier action went through."}`,
         });
         return false;
       }
@@ -1217,7 +1207,7 @@ export class DeploymentUsersController {
         this.publish({
           operation: { kind: "uncertain", intent, recovery },
           statusText:
-            "Administrator response did not match the captured action. Review current state.",
+            "The server's answer did not match the action you sent. Review the current state.",
         });
         return false;
       }

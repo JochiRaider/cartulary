@@ -1,5 +1,4 @@
 import {
-  timelineEvidenceAttachSectionTestId,
   timelineEvidenceFileInputTestId,
   timelineInspectorSectionTestId,
 } from "@cartulary/ui-contracts";
@@ -15,6 +14,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "../../../shared/controls/controls";
+import { ListPaging } from "../../../shared/ListPaging";
 import {
   buildEvidenceMetadataPresentation,
   evidenceOperationFeedback,
@@ -82,6 +82,7 @@ export function TimelineEvidencePanel({
 }: TimelineEvidencePanelProps) {
   const owner = useContext(TimelineFileContext);
   const panel = useRef<HTMLElement>(null);
+  const list = useRef<HTMLUListElement | null>(null);
   const files = useSyncExternalStore(
     owner?.subscribe ?? noFileSubscription,
     owner?.getSnapshot ?? noFiles,
@@ -148,7 +149,10 @@ export function TimelineEvidencePanel({
           <ul
             aria-label="Linked Evidence"
             tabIndex={-1}
-            ref={(element) => registerList?.(recordId, element)}
+            ref={(element) => {
+              list.current = element;
+              registerList?.(recordId, element);
+            }}
             style={{
               listStyle: "none",
               margin: 0,
@@ -227,34 +231,26 @@ export function TimelineEvidencePanel({
               );
             })}
           </ul>
-          {metadata && metadata.total > metadata.links.length ? (
-            <nav
-              aria-label="Linked Evidence pages"
+          {metadata ? (
+            <ListPaging
+              focusList={() => list.current?.focus()}
+              label="Linked Evidence pages"
+              next={{
+                available: !!metadata.next,
+                go: () => metadata.next?.(),
+              }}
+              paged={metadata.total > metadata.links.length}
+              position={`${metadata.start + 1}–${metadata.start + metadata.links.length} of ${metadata.total}`}
+              previous={{
+                available: !!metadata.previous,
+                go: () => metadata.previous?.(),
+              }}
               style={{
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--ct-spacing-sm)",
               }}
-            >
-              <Button
-                tone="secondary"
-                disabled={!metadata.previous}
-                onClick={() => metadata.previous?.()}
-              >
-                Previous evidence
-              </Button>
-              <span style={bodyStyle}>
-                {metadata.start + 1}–{metadata.start + metadata.links.length} of{" "}
-                {metadata.total}
-              </span>
-              <Button
-                tone="secondary"
-                disabled={!metadata.next}
-                onClick={() => metadata.next?.()}
-              >
-                Next evidence
-              </Button>
-            </nav>
+            />
           ) : null}
         </>
       ) : (
@@ -281,7 +277,6 @@ export function TimelineEvidencePanel({
       ) : null}
       <EvidenceAttachmentEntry
         title="this Timeline record"
-        regionTestId={timelineEvidenceAttachSectionTestId(recordId)}
         testId={timelineEvidenceFileInputTestId(recordId)}
         disabledReason={disabledReason}
         busy={false}

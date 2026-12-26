@@ -1155,10 +1155,6 @@
       "restricted_imports": [
         {
           "kind": "path_prefix",
-          "path": "packages/protocol-ts/src/generated/network-flow-descriptor"
-        },
-        {
-          "kind": "path_prefix",
           "path": "packages/protocol-ts/src/generated/network-flow-mapping-registry"
         },
         {
@@ -1858,5 +1854,85 @@
         ]
       }
     }
-  ]
+  ],
+  "stored_timestamp_text_checks": [
+    {
+      "id": "frontend-runtime-stored-timestamp-text",
+      "level": "error",
+      "message": "Runtime UI code must render a stored timestamp through the shared timestamp parts (ListTimestamp in a list, RecordTimestamp where the record is inspected) instead of as text.",
+      "field_suffix": "_at",
+      "applies_to": {
+        "include": [
+          "apps/web/src/**"
+        ],
+        "exclude": [
+          "apps/web/src/*.test.ts",
+          "apps/web/src/*.test.tsx",
+          "apps/web/src/**/*.test.ts",
+          "apps/web/src/**/*.test.tsx",
+          "apps/web/src/**/*TestSupport.ts",
+          "apps/web/src/**/*TestSupport.tsx",
+          "apps/web/src/testing/fetchMockTestSupport.ts",
+          "apps/web/src/testing/testSetup.ts",
+          "apps/web/src/testing/testSetup.dom.ts",
+          "apps/web/src/testing/timelineWorkbookTestSupport.ts"
+        ]
+      }
+    }
+  ],
+  "interface_text_term_checks": [
+    {
+      "id": "frontend-runtime-interface-system-terms",
+      "level": "error",
+      "message": "Interface text describes the analyst's task and must not hold a storage, transport or lifecycle term.",
+      "terms": [
+        "materialized",
+        "durable",
+        "confirmed",
+        "queue unit"
+      ],
+      "applies_to": {
+        "include": [
+          "apps/web/src/app/**",
+          "apps/web/src/networkFlow/**",
+          "apps/web/src/reportBuilder/**",
+          "apps/web/src/reporting/**",
+          "apps/web/src/shared/**"
+        ],
+        "exclude": [
+          "apps/web/src/**/*.test.ts",
+          "apps/web/src/**/*.test.tsx",
+          "apps/web/src/**/*TestSupport.ts",
+          "apps/web/src/**/*TestSupport.tsx"
+        ]
+      }
+    }
+  ],
+  "selector_contract": {
+    "compiler_options": "apps/web/tsconfig.json",
+    "contract_modules": [
+      "packages/ui-contracts/src/*Selectors.ts"
+    ],
+    "contract_sources": [
+      "packages/ui-contracts/src/**"
+    ],
+    "test_sources": [
+      "apps/web/e2e/**",
+      "apps/web/src/*.test.ts",
+      "apps/web/src/*.test.tsx",
+      "apps/web/src/**/*.test.ts",
+      "apps/web/src/**/*.test.tsx",
+      "apps/web/src/**/*TestSupport.ts",
+      "apps/web/src/**/*TestSupport.tsx",
+      "apps/web/src/testing/**",
+      "packages/test-utils/src/**",
+      "packages/*/src/*.test.ts",
+      "packages/*/src/*.test.tsx",
+      "packages/*/src/**/*.test.ts",
+      "packages/*/src/**/*.test.tsx",
+      "packages/grid-adapter/src/test-support.tsx"
+    ],
+    "test_id_function_suffix": "TestId",
+    "test_attribute": "data-testid"
+  }
 }

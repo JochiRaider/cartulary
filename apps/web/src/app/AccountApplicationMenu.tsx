@@ -7,8 +7,9 @@ import {
   incidentLandingTestId,
 } from "@cartulary/ui-contracts";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { Button, MenuItem } from "../shared/controls/controls";
+import { Button, FieldGroup, MenuItem } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
+import { menuSurface, useMenuScrollCut } from "../shared/menuRoom";
 import { useRegisteredOverlayNavigation } from "../shared/useRegisteredOverlayNavigation";
 import {
   accountMenuAnchorStyle,
@@ -84,6 +85,10 @@ export function AccountApplicationMenu({
   const selectedRoot = rootKeys.find((key) => key === currentContext) ?? null;
   const isOpen = state !== "closed";
   const panelBounds = useAccountMenuLayout(isOpen, triggerRef, panelRef);
+  const panelSurface = menuSurface(
+    useMenuScrollCut(panelRef, isOpen),
+    "var(--ct-elevation-panel)",
+  );
   const controlsOpen = state === "controls" && controlItems.length > 0;
   const navigationSubject = `${subjectKey}:${currentContext}`;
   const rootNavigation = useRegisteredOverlayNavigation<RootAction>({
@@ -180,7 +185,7 @@ export function AccountApplicationMenu({
   }
 
   return (
-    <fieldset
+    <FieldGroup
       ref={containerRef}
       aria-label="Account and application menu"
       style={accountMenuAnchorStyle}
@@ -238,7 +243,9 @@ export function AccountApplicationMenu({
         <div
           ref={panelRef}
           data-testid={accountTestId("application-menu")}
-          style={{ ...accountMenuStyle, ...panelBounds }}
+          data-cut-end={panelSurface["data-cut-end"]}
+          data-cut-start={panelSurface["data-cut-start"]}
+          style={{ ...accountMenuStyle, ...panelSurface.style, ...panelBounds }}
         >
           <div id={statusId} style={accountMenuStatusItemStyle}>
             <div data-generated-metadata="account-actor">
@@ -376,6 +383,6 @@ export function AccountApplicationMenu({
           </div>
         </div>
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }

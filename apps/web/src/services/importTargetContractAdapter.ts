@@ -27,9 +27,6 @@ export type ClaimGatedAnalyticalImportTarget = ImportTargetFrontendRow & {
   readonly public_projection_disposition: "extension_claim_gated";
 };
 
-export const importTargetRegistryDigest = importTargetRegistry.registry_sha256;
-export const importTargetSemantics = importTargetRegistry.targets;
-
 export const selectableViewImportTargets: readonly SelectableViewImportTarget[] =
   importTargetRegistry.targets.flatMap((row) => {
     if (row.public_projection_disposition !== "selectable") {

@@ -4448,13 +4448,16 @@
           "--test",
           "--test-concurrency=1",
           "tools/harness/static-analysis/tests/test-frontend-policy.mjs",
+          "tools/harness/static-analysis/tests/test-frontend-selector-contract.mjs",
           "tools/harness/static-analysis/tests/test-frontend-cli.mjs"
         ],
         "backing_scripts": [
           "tools/harness/static-analysis/tests/test-frontend-policy.mjs",
+          "tools/harness/static-analysis/tests/test-frontend-selector-contract.mjs",
           "tools/harness/static-analysis/tests/test-frontend-cli.mjs",
           "tools/harness/static-analysis/tests/fixtures.mjs",
-          "tools/harness/static-analysis/frontend-import-boundary-check.mjs"
+          "tools/harness/static-analysis/frontend-import-boundary-check.mjs",
+          "tools/harness/static-analysis/frontend-selector-contract.mjs"
         ]
       }
     },

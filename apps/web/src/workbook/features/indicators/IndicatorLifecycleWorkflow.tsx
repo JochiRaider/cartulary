@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "../../../shared/controls/controls";
+import { RecordTimestamp } from "../../../shared/listTimestamp";
 import {
   type IndicatorLifecycleInterval,
   indicatorLifecycleConstraints,
@@ -440,9 +441,13 @@ function LifecycleIntervalDetails({
         <dt>Recorded by (server)</dt>
         <dd>{interval.created_by_user_id}</dd>
         <dt>Assessed at (server, UTC)</dt>
-        <dd>{interval.assessed_at}</dd>
+        <dd>
+          <RecordTimestamp value={interval.assessed_at} />
+        </dd>
         <dt>Created at (server, UTC)</dt>
-        <dd>{interval.created_at}</dd>
+        <dd>
+          <RecordTimestamp value={interval.created_at} />
+        </dd>
       </dl>
     </article>
   );

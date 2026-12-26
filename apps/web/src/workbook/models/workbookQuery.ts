@@ -1,8 +1,7 @@
 import type { GridGroupingScalar } from "@cartulary/grid-adapter";
-import {
-  resolveHeaderSortFieldKey,
-  type ViewContract,
-  type ViewFieldContract,
+import type {
+  ViewContract,
+  ViewFieldContract,
 } from "@cartulary/view-contracts";
 import type { WorkbookProtocolQueryViewRequest } from "../adapters/workbookProtocolTypes";
 import {
@@ -637,59 +636,6 @@ export function isWorkbookFilterOperator(
   );
 }
 
-export function toggleSortField(
-  contract: ViewContract,
-  state: WorkbookQueryState,
-  fieldKey: string,
-): WorkbookQueryState {
-  return cycleWorkbookSortField(contract, state, fieldKey, false);
-}
-
-export function cycleWorkbookSortField(
-  contract: ViewContract,
-  state: WorkbookQueryState,
-  fieldKey: string,
-  additive: boolean,
-): WorkbookQueryState {
-  const sortableFieldKey = resolveHeaderSortFieldKey(contract, fieldKey);
-  if (!sortableFieldKey || !contract.sortableFieldMap[sortableFieldKey]) {
-    return state;
-  }
-
-  const existing = state.sort.find(
-    (entry) => entry.fieldKey === sortableFieldKey,
-  );
-  if (!existing) {
-    return {
-      ...state,
-      sort: additive
-        ? [
-            ...state.sort,
-            { fieldKey: sortableFieldKey, direction: "asc" as const },
-          ].slice(0, 8)
-        : [{ fieldKey: sortableFieldKey, direction: "asc" }],
-    };
-  }
-  if (existing.direction === "asc") {
-    return {
-      ...state,
-      sort: additive
-        ? state.sort.map((entry) =>
-            entry.fieldKey === sortableFieldKey
-              ? { ...entry, direction: "desc" as const }
-              : entry,
-          )
-        : [{ fieldKey: sortableFieldKey, direction: "desc" }],
-    };
-  }
-  return {
-    ...state,
-    sort: additive
-      ? state.sort.filter((entry) => entry.fieldKey !== sortableFieldKey)
-      : [],
-  };
-}
-
 export function replaceWorkbookSort(
   contract: ViewContract,
   state: WorkbookQueryState,
@@ -697,10 +643,7 @@ export function replaceWorkbookSort(
 ): WorkbookQueryState {
   return {
     ...state,
-    sort: normalizeUserSortForPersistence(contract, { ...state, sort }).slice(
-      0,
-      8,
-    ),
+    sort: normalizeUserSortForPersistence(contract, { ...state, sort }),
   };
 }
 
@@ -914,15 +857,6 @@ export function workbookLayoutStateFromSavedViewLayoutJson(
     hiddenFieldKeys: hidden,
     frozenThroughFieldKey: boundary,
   };
-}
-
-export function filterChipLabel(
-  contract: ViewContract,
-  filter: WorkbookFilter,
-): string {
-  const field = contract.fieldMap[filter.fieldKey];
-  const label = field?.label ?? filter.fieldKey;
-  return `${label}: ${stringifyFilterValue(filter)}`;
 }
 
 function savedViewSortFromQueryJson(
@@ -1248,24 +1182,4 @@ export function buildFilterFromDraft(
         : { arg: { query }, fieldKey: draft.fieldKey, op: "full_text" };
     }
   }
-}
-
-function stringifyFilterValue(filter: WorkbookFilter): string {
-  if (Array.isArray(filter.arg.values)) {
-    return formatFilterSetMembers(filter.arg.values);
-  }
-  if (typeof filter.arg.value === "boolean") {
-    return filter.arg.value ? "true" : "false";
-  }
-  if (typeof filter.arg.value === "string") {
-    return filter.arg.value;
-  }
-  const rangeValues = ["gte", "gt", "lte", "lt"]
-    .map((key) =>
-      typeof filter.arg[key] === "string"
-        ? `${key} ${String(filter.arg[key])}`
-        : null,
-    )
-    .filter((value): value is string => value !== null);
-  return rangeValues.join(" ");
 }

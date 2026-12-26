@@ -18,5 +18,6 @@ kit (`@cartulary/slide-kit`) owns the deck document rules and slide drawing.
 | [list/](list/README.md) | The paged deck list shows active decks first, then read-only retired decks. It handles creation, row actions, loading, empty results, unavailability and lost access. |
 | [model/](model/README.md) | Framework-free deck state: document edits, starters, undo and redo, the save scheduler and merge, tab recovery and announced changes. |
 | [exportRecovery.ts](exportRecovery.ts) | Tab memory for unresolved export starts, scoped to an account, incident and deck. A remount can recover the original request without retaining the old client or slide titles. |
+| [focusTargets.ts](focusTargets.ts) | Keys of the controls that take focus after a change, the attribute that carries a key, and the lookup that finds a target once it is rendered. |
 | [recoveryStorage.ts](recoveryStorage.ts) | Where unsaved deck work lives in the tab's `sessionStorage`, and its removal on sign-out or a change of account without loading the builder. |
 | [view/](view/README.md) | Live slide drawing in the browser: the slide view on the slide kit, the sandboxed diagram frame with deck SVG admission, and evidence images through Evidence's preview. |

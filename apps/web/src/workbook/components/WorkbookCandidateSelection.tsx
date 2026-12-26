@@ -1,4 +1,10 @@
-import { useContext, useRef, useState } from "react";
+import {
+  type Ref,
+  useContext,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "../../shared/controls/controls";
 import { WorkbookCandidateAuthorityContext } from "../hooks/useWorkbookCandidateDiscovery";
 import type { WorkbookCandidate } from "../ports/WorkbookCandidateReadPort";
@@ -6,6 +12,8 @@ import { useSelectedReferenceRemovalFocus } from "./useSelectedReferenceRemovalF
 import { WorkbookMultiCandidatePicker } from "./WorkbookMultiCandidatePicker";
 import { WorkbookRecordCandidatePicker } from "./WorkbookRecordCandidatePicker";
 import { workbookReferenceIdentityStyle } from "./workbookFormStyles";
+
+export type WorkbookCandidateListFocus = { readonly focus: () => void };
 
 /** Selection remains owner-controlled and independent of the accepted page. */
 export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
@@ -21,7 +29,14 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
   scopeKey = testId,
   onChange,
   removalFallback,
+  listRef,
 }: {
+  /** Receives the element that takes focus on behalf of the candidates. */
+  /**
+   * Receives the candidates' focus: the first candidate that can be chosen,
+   * or the selected references when no candidate can.
+   */
+  readonly listRef?: Ref<WorkbookCandidateListFocus> | undefined;
   readonly candidates: readonly T[];
   readonly selected: readonly T[];
   readonly label: string;
@@ -40,7 +55,7 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
   const authority = useContext(WorkbookCandidateAuthorityContext);
   const hidden = concealed || !authority.canRead;
   const selector = useRef<HTMLElement | null>(null);
-  const group = useRef<HTMLFieldSetElement>(null);
+  const group = useRef<HTMLFieldSetElement | null>(null);
   const removalFocus = useSelectedReferenceRemovalFocus({
     ids: selected.map((item) => item.recordId),
     scopeKey: `${scopeKey}:${authority.identity}`,
@@ -49,6 +64,11 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
       selector.current ?? (multiple ? null : removalFallback?.()) ?? null,
     groupRef: group,
   });
+  useImperativeHandle(
+    listRef,
+    () => ({ focus: () => (selector.current ?? group.current)?.focus() }),
+    [],
+  );
   return (
     <fieldset
       ref={group}

@@ -177,8 +177,8 @@ export class NetworkFlowImportController {
         ? {
             previewStale: true,
             message: binding.closed
-              ? "Closed, read-only. Your mapping draft is retained for copying."
-              : "Access changed. Review and preview the retained mapping before a fresh action.",
+              ? "Closed, read-only. Your mapping draft is kept for copying."
+              : "Access changed. Review and preview the kept mapping before acting again.",
           }
         : {}),
     });
@@ -493,7 +493,7 @@ export class NetworkFlowImportController {
       stage: "uploading",
       recoveryId: ++this.recoverySequence,
       sourceFailure: null,
-      message: "Uploading CSV; awaiting acknowledgement.",
+      message: "Uploading CSV. Waiting for the server…",
     });
     const request = captureWorkbookUpload(
       this.binding.scope,
@@ -626,8 +626,7 @@ export class NetworkFlowImportController {
         return false;
       }
       this.publish({
-        message:
-          "Mapping approval acknowledged. Selection has not yet been confirmed.",
+        message: "Mapping approved. Selection is not finished yet.",
       });
       return true;
     }
@@ -656,14 +655,14 @@ export class NetworkFlowImportController {
         stage: "mapping",
         previewStale: !matches,
         message: matches
-          ? "Selection acknowledged. Apply has not yet been submitted."
+          ? "Selection done. Apply has not been sent yet."
           : "Selected approval differs from the reviewed preview. Review and preview it again.",
       });
       return matches;
     }
     this.publish({
       sourceFailure: importContractFailure(),
-      message: "The import acknowledgement could not be correlated.",
+      message: "The server's answer could not be matched to this import.",
     });
     return false;
   }
@@ -724,7 +723,7 @@ export class NetworkFlowImportController {
     if (outcome.kind === "paused") {
       this.publish({
         message:
-          "Observation paused. Server work may continue; resume the known job.",
+          "Updates paused. The import may still be running; choose Resume updates.",
       });
       this.failure(outcome.failure, "job");
       return;
@@ -1124,7 +1123,7 @@ export class NetworkFlowImportController {
     if (prior.kind !== "upload" && !this.applicablePreview()) {
       this.publish({
         message:
-          "Preview the retained submitted mapping under current access before recovering this request.",
+          "Preview the mapping as sent, with your current access, before recovering this request.",
       });
       return;
     }
@@ -1136,7 +1135,7 @@ export class NetworkFlowImportController {
       this.publish({
         previewStale: true,
         message:
-          "The acknowledged approval differs from the current preview. Review the retained request; selection and apply remain blocked.",
+          "The approval the server has differs from the current preview. Review the request as sent; selection and apply stay blocked.",
       });
       return;
     }
@@ -1376,7 +1375,7 @@ export class NetworkFlowImportController {
           failure: null,
         },
         message:
-          "Cancellation acknowledged. This does not establish rollback or a terminal outcome.",
+          "Cancellation accepted. This does not show that the import has stopped or that anything was undone.",
       });
       return true;
     };

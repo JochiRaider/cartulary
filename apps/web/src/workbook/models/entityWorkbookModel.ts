@@ -1,6 +1,5 @@
 import type { ViewFieldContract } from "@cartulary/view-contracts";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
-import { stringifyGridValue } from "../utils/workbookValueFormat";
 import { entityMergeIdentifierFields as mergeIdentifierFields } from "./entityIdentifierClasses";
 
 export type EntityRow = {
@@ -88,17 +87,6 @@ function readEntityStringCell(row: WorkbookQueryRow, fieldKey: string): string {
 function readNumberCell(row: WorkbookQueryRow, fieldKey: string): number {
   const raw = row.cells[fieldKey]?.value;
   return typeof raw === "number" ? raw : 0;
-}
-
-function readEntityCellValue(row: WorkbookQueryRow | null, fieldKey: string) {
-  return row?.cells[fieldKey]?.value ?? null;
-}
-
-export function entityGroupLabel(row: EntityRow, fieldKey: string): string {
-  const value = stringifyGridValue(
-    readEntityCellValue(row.rawRow, fieldKey),
-  ).trim();
-  return value === "" ? "Unassigned" : value;
 }
 
 export function entityRowFromApi(

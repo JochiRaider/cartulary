@@ -25,13 +25,14 @@ import type {
   DeckExportPages,
 } from "../../services/reportCompositionClient";
 import { TabFileURLs } from "../../services/storedFileContent";
-import { Button, ButtonLink } from "../../shared/controls/controls";
+import { Button, ButtonLink, FieldGroup } from "../../shared/controls/controls";
+import { countNoun } from "../../shared/countNoun";
 import { ListTimestamp, listTimestamp } from "../../shared/listTimestamp";
 import {
   isTemporaryUnavailability,
   isUnappliedRefusal,
   notAppliedText,
-  stillUnconfirmedText,
+  stillUnknownText,
   temporaryUnavailabilityText,
 } from "../../shared/publicError";
 import { useBuilder } from "../builderContext";
@@ -424,9 +425,7 @@ export function ExportPanel({
       isUnappliedRefusal(answer.status, answer.payload.error)
     ) {
       if (!previous) lostDeletes.current.delete(exportId);
-      setOpenProblem(
-        previous ? stillUnconfirmedText() : notAppliedText("Delete"),
-      );
+      setOpenProblem(previous ? stillUnknownText() : notAppliedText("Delete"));
     } else if (
       answer &&
       !answer.ok &&
@@ -548,8 +547,8 @@ export function ExportPanel({
                   />
                   <span className="rb-muted">
                     {" "}
-                    · {pageLabels[item.pages]} · {item.page_count}{" "}
-                    {item.page_count === 1 ? "page" : "pages"}
+                    · {pageLabels[item.pages]} ·{" "}
+                    {countNoun(item.page_count, "page", "pages")}
                   </span>
                 </span>
                 {deleting === item.export_id ? (
@@ -608,7 +607,6 @@ export function ExportPanel({
             tone="secondary"
             disabled={history.more === "loading"}
             onClick={showMore}
-            data-testid={reportBuilderTestId("export-history-more")}
           >
             {history.more === "loading" ? "Loading…" : "Show more"}
           </Button>
@@ -651,7 +649,7 @@ function ExportControls({
   const busy = run?.phase === "starting" || run?.phase === "running";
   return (
     <>
-      <fieldset className="rb-export-choice" disabled={busy}>
+      <FieldGroup className="rb-export-choice" disabled={busy}>
         <legend>Pages</legend>
         {(["slides", "steps"] as const).map((choice) => (
           <label key={choice}>
@@ -669,7 +667,7 @@ function ExportControls({
             {pageLabels[choice]}
           </label>
         ))}
-      </fieldset>
+      </FieldGroup>
       {busy ? null : (
         <div className="rb-toolbar">
           <Button
@@ -712,13 +710,12 @@ function ExportControls({
           <span>
             {run.total === null
               ? "Waiting to start"
-              : `${run.completed} of ${run.total} slides drawn`}
+              : `${run.completed} of ${countNoun(run.total, "slide", "slides")} drawn`}
           </span>
           <Button
             tone="secondary"
             disabled={run.canceling || !run.cancelable}
             onClick={onCancel}
-            data-testid={reportBuilderTestId("export-cancel")}
           >
             {run.canceling ? "Canceling…" : "Cancel"}
           </Button>

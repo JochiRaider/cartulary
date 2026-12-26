@@ -14,6 +14,8 @@ import {
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 
+test.use({ runtimeErrors: "reject" });
+
 test("Capture incident creation form validation pending recovery and confirmed handoff states.", async ({
   testActorPage: page,
 }) => {

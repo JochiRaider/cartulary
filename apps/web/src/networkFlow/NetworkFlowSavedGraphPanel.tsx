@@ -4,9 +4,11 @@ import {
   networkAnalysisSavedGraphVertexTestId,
   networkAnalysisTestId,
 } from "@cartulary/ui-contracts";
-import { useEffect, useMemo, useRef } from "react";
+import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { normalizeSavedGraphDisplayName } from "../services/networkFlowContractAdapter";
 import { Button, MenuItem } from "../shared/controls/controls";
+import { countNoun } from "../shared/countNoun";
+import { indexPaging, ListPaging } from "../shared/ListPaging";
 import {
   NetworkFlowActionGroup,
   NetworkFlowField,
@@ -72,6 +74,13 @@ export function NetworkFlowSavedGraphPanel({
     return [...groups.entries()];
   }, [controller.contributors]);
   const selectedObjectButtonRef = useRef<HTMLButtonElement | null>(null);
+  const reloadRef = useRef<HTMLButtonElement | null>(null);
+  const vertexList = useRef<HTMLUListElement | null>(null);
+  const edgeList = useRef<HTMLUListElement | null>(null);
+  const contributorList = useRef<HTMLDivElement | null>(null);
+  const contributorsBusy =
+    controller.contributorState === "loading" ||
+    controller.contributorState === "refreshing";
   const graphResult = controller.result?.result ?? null;
   const result = graphResult?.graph_projection_result ?? null;
   const timeBuckets =
@@ -164,8 +173,8 @@ export function NetworkFlowSavedGraphPanel({
         <div>
           <h3 style={titleStyle}>Saved graphs</h3>
           <p style={mutedStyle}>
-            Immutable results remain stable while refresh jobs produce a newer
-            generation.
+            A result does not change. Refreshing a saved graph builds a new
+            result.
           </p>
         </div>
         {canCreate ? (
@@ -192,7 +201,7 @@ export function NetworkFlowSavedGraphPanel({
             <strong>{controller.graphs.length} saved</strong>
             <Button
               tone="secondary"
-              data-testid={networkAnalysisTestId("saved-graph-reload")}
+              ref={reloadRef}
               aria-disabled={controller.listState === "loading"}
               aria-busy={controller.listState === "loading" || undefined}
               onClick={() => {
@@ -239,7 +248,7 @@ export function NetworkFlowSavedGraphPanel({
                         ? (controller.observations[
                             graph.latest_job_id
                           ]?.job?.status.replaceAll("_", " ") ??
-                          "Status unobserved")
+                          "Status not read yet")
                         : graph.selected_result_binding !== null
                           ? "Selected result"
                           : graph.last_failure_code
@@ -259,7 +268,7 @@ export function NetworkFlowSavedGraphPanel({
               <strong>
                 {controller.listState === "loading" ||
                 controller.listState === "idle"
-                  ? "Loading saved graph declarations…"
+                  ? "Loading saved graphs…"
                   : controller.listError
                     ? "Saved graphs are unavailable. Reload to review current access."
                     : "Select or create a saved graph."}
@@ -346,7 +355,7 @@ export function NetworkFlowSavedGraphPanel({
                     tone="secondary"
                     onClick={() => controller.resumeObservation()}
                   >
-                    Resume observation
+                    Resume updates
                   </Button>
                 </div>
               ) : null}
@@ -355,7 +364,7 @@ export function NetworkFlowSavedGraphPanel({
                   <p>
                     {controller.resultError?.message ??
                       controller.contributorError?.message ??
-                      "Result access was withdrawn. Reload the declaration to review its current binding."}
+                      "Access to this result was withdrawn. Reload the saved graph to see its current result."}
                   </p>
                   <Button
                     tone="secondary"
@@ -368,25 +377,25 @@ export function NetworkFlowSavedGraphPanel({
                 </div>
               ) : null}
               {result === null && controller.resultState === "loading" ? (
-                <p role="status">Loading immutable graph result…</p>
+                <p role="status">Loading graph result…</p>
               ) : result === null ? (
                 <div style={emptyStyle}>
                   <strong>
                     {bindingWithdrawn
                       ? "Result access requires review."
                       : controller.resultError
-                        ? "The immutable result could not be loaded."
+                        ? "The result could not be loaded."
                         : controller.selectedGraph.last_failure_code !== null ||
                             selectedObservation?.job?.status === "failed"
-                          ? "Materialization failed; no successful result is available."
-                          : "No materialized result yet."}
+                          ? "The graph could not be built; it has no result."
+                          : "No result yet."}
                   </strong>
                   <span>
                     {bindingWithdrawn || controller.resultError
                       ? "Use the recovery action above to read the authorized result."
                       : controller.selectedGraph.last_failure_code !== null
                         ? `The last attempt failed${controller.selectedGraph.last_failure_code ? ` (${controller.selectedGraph.last_failure_code})` : ""}. Refresh to retry.`
-                        : "The result will appear after the materialization job succeeds."}
+                        : "The result appears when the graph has been built."}
                   </span>
                 </div>
               ) : (
@@ -396,11 +405,8 @@ export function NetworkFlowSavedGraphPanel({
                   data-projection-result-id={result.projection_result_id}
                 >
                   <p style={summaryStyle}>
-                    Result{" "}
-                    <span data-generated-metadata="graph-result-id">
-                      {shortIdentity(result.projection_result_id)}
-                    </span>{" "}
-                    · {vertices.length} vertices · {edges.length} edges
+                    Result · {countNoun(vertices.length, "vertex", "vertices")}{" "}
+                    · {countNoun(edges.length, "edge", "edges")}
                   </p>
                   {vertices.length > vertexPageSize ||
                   edges.length > edgePageSize ? (
@@ -428,9 +434,19 @@ export function NetworkFlowSavedGraphPanel({
                       </strong>
                       <span>
                         [{selectedBucket.start_utc}, {selectedBucket.end_utc}) ·{" "}
-                        {selectedBucket.unique_vertex_count} vertices ·{" "}
-                        {selectedBucket.edge_count} edges ·{" "}
-                        {selectedBucket.contributing_row_count} rows
+                        {countNoun(
+                          selectedBucket.unique_vertex_count,
+                          "vertex",
+                          "vertices",
+                        )}{" "}
+                        ·{" "}
+                        {countNoun(selectedBucket.edge_count, "edge", "edges")}{" "}
+                        ·{" "}
+                        {countNoun(
+                          selectedBucket.contributing_row_count,
+                          "row",
+                          "rows",
+                        )}
                       </span>
                       <Button
                         tone="secondary"
@@ -443,17 +459,27 @@ export function NetworkFlowSavedGraphPanel({
                       </Button>
                     </nav>
                   )}
-                  <BoundedPager
-                    itemLabel="vertices"
-                    page={vertexPage}
-                    pageSize={vertexPageSize}
-                    total={vertices.length}
-                    onPageChange={setVertexPage}
-                  />
+                  {/* The list's name stays; its paging is drawn beside it
+                      only while there is another page (Design §12.8). */}
+                  <div style={pagerStyle}>
+                    <strong>vertices</strong>
+                    <ListPaging
+                      {...indexPaging({
+                        go: setVertexPage,
+                        page: vertexPage,
+                        pageCount: Math.ceil(vertices.length / vertexPageSize),
+                      })}
+                      focusList={() => vertexList.current?.focus()}
+                      label="vertices navigation"
+                      style={pagingRowStyle}
+                    />
+                  </div>
                   <ul
+                    ref={vertexList}
                     aria-label="Saved graph vertices"
                     className="network-flow-object-list"
                     style={objectListStyle}
+                    tabIndex={-1}
                   >
                     {visibleVertices.map((vertex) => {
                       const selector = savedVertexSelector(graphResult, vertex);
@@ -464,32 +490,37 @@ export function NetworkFlowSavedGraphPanel({
                           )}
                           key={vertex.vertex_id}
                         >
-                          <Button
-                            tone="secondary"
+                          <SavedObjectEntry
                             disabled={selector === null}
-                            onClick={(event) => {
-                              selectedObjectButtonRef.current =
-                                event.currentTarget;
+                            label={savedVertexLabel(vertex)}
+                            onSelect={(entry) => {
+                              selectedObjectButtonRef.current = entry;
                               void controller.selectObject(selector);
                             }}
-                          >
-                            {savedVertexLabel(vertex)}
-                          </Button>
+                          />
                         </li>
                       );
                     })}
                   </ul>
-                  <BoundedPager
-                    itemLabel="edges"
-                    page={edgePage}
-                    pageSize={edgePageSize}
-                    total={edges.length}
-                    onPageChange={setEdgePage}
-                  />
+                  <div style={pagerStyle}>
+                    <strong>edges</strong>
+                    <ListPaging
+                      {...indexPaging({
+                        go: setEdgePage,
+                        page: edgePage,
+                        pageCount: Math.ceil(edges.length / edgePageSize),
+                      })}
+                      focusList={() => edgeList.current?.focus()}
+                      label="edges navigation"
+                      style={pagingRowStyle}
+                    />
+                  </div>
                   <ul
+                    ref={edgeList}
                     aria-label="Saved graph edges"
                     className="network-flow-object-list"
-                    style={objectListStyle}
+                    style={edgeListStyle}
+                    tabIndex={-1}
                   >
                     {visibleEdges.map((edge) => {
                       const selector = savedEdgeSelector(graphResult, edge);
@@ -500,17 +531,14 @@ export function NetworkFlowSavedGraphPanel({
                           )}
                           key={edge.edge_id}
                         >
-                          <Button
-                            tone="secondary"
+                          <SavedObjectEntry
                             disabled={selector === null}
-                            onClick={(event) => {
-                              selectedObjectButtonRef.current =
-                                event.currentTarget;
+                            label={savedEdgeLabel(graphResult, edge)}
+                            onSelect={(entry) => {
+                              selectedObjectButtonRef.current = entry;
                               void controller.selectObject(selector);
                             }}
-                          >
-                            {savedEdgeLabel(graphResult, edge)}
-                          </Button>
+                          />
                         </li>
                       );
                     })}
@@ -552,7 +580,7 @@ export function NetworkFlowSavedGraphPanel({
             controller.contributorState !== "error" ? (
             <p>No contributors were returned.</p>
           ) : (
-            <div>
+            <div ref={contributorList} tabIndex={-1}>
               {contributorGroups.map(([id, contributors]) => (
                 <section
                   key={id}
@@ -577,32 +605,29 @@ export function NetworkFlowSavedGraphPanel({
           {controller.contributorError ? (
             <p role="alert">{controller.contributorError.message}</p>
           ) : null}
-          <nav aria-label="Contributor pages" style={pagerStyle}>
-            <span>
-              Page {controller.contributorPage + 1} · up to 100 contributors
-            </span>
+          <ListPaging
+            focusList={() => contributorList.current?.focus()}
+            label="Contributor pages"
+            next={{
+              available:
+                controller.nextContributorCursor !== null && !contributorsBusy,
+              go: () => void controller.loadContributors(true),
+            }}
+            paged={
+              controller.contributorPage > 0 ||
+              controller.nextContributorCursor !== null
+            }
+            position={`Page ${controller.contributorPage + 1}`}
+            style={pagerStyle}
+          >
             <Button
               tone="secondary"
-              disabled={
-                controller.contributorState === "loading" ||
-                controller.contributorState === "refreshing"
-              }
+              disabled={contributorsBusy}
               onClick={() => void controller.loadContributors()}
             >
               Restart contributors
             </Button>
-            <Button
-              tone="secondary"
-              disabled={
-                controller.nextContributorCursor === null ||
-                controller.contributorState === "loading" ||
-                controller.contributorState === "refreshing"
-              }
-              onClick={() => void controller.loadContributors(true)}
-            >
-              Next contributors
-            </Button>
-          </nav>
+          </ListPaging>
         </aside>
       ) : null}
 
@@ -637,7 +662,11 @@ export function NetworkFlowSavedGraphPanel({
         </div>
       ) : null}
       {controller.dialogOpen && controller.operation !== null ? (
-        <SavedGraphDialog controller={controller} currentGraph={currentGraph} />
+        <SavedGraphDialog
+          controller={controller}
+          currentGraph={currentGraph}
+          fallbackFocusRef={reloadRef}
+        />
       ) : null}
     </section>
   );
@@ -684,7 +713,7 @@ function SavedGraphOtherJobs({
                   controller.resumeObservation(observation.target.jobId)
                 }
               >
-                Resume observation for {name}
+                Resume updates for {name}
               </Button>
               <Button
                 tone="secondary"
@@ -731,11 +760,11 @@ function SavedGraphAcknowledgement({
       <p role="status">
         {graph.display_name} ·{" "}
         {operation.intent.kind === "create"
-          ? "Creation acknowledged"
+          ? "Created"
           : operation.intent.kind === "refresh"
             ? "Refresh accepted"
-            : "Rename acknowledged"}
-        .{job ? " Materialization is separate from this acknowledgement." : ""}
+            : "Renamed"}
+        .{job ? " Its result is built separately." : ""}
       </p>
       {error ? <p role="alert">{error.message}</p> : null}
       {observation?.state === "paused" ? (
@@ -754,49 +783,11 @@ function SavedGraphAcknowledgement({
             disabled={observation?.state === "observing"}
             onClick={controller.resumeOperationObservation}
           >
-            Resume operation observation
+            Resume updates
           </Button>
         ) : null}
       </NetworkFlowActionGroup>
     </section>
-  );
-}
-
-function BoundedPager({
-  itemLabel,
-  onPageChange,
-  page,
-  pageSize,
-  total,
-}: {
-  readonly itemLabel: string;
-  readonly onPageChange: (page: number) => void;
-  readonly page: number;
-  readonly pageSize: number;
-  readonly total: number;
-}) {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  return (
-    <nav aria-label={`${itemLabel} navigation`} style={pagerStyle}>
-      <strong>{itemLabel}</strong>
-      <span>
-        Page {page + 1} of {pageCount}
-      </span>
-      <Button
-        tone="secondary"
-        disabled={page === 0}
-        onClick={() => onPageChange(page - 1)}
-      >
-        Previous
-      </Button>
-      <Button
-        tone="secondary"
-        disabled={page + 1 >= pageCount}
-        onClick={() => onPageChange(page + 1)}
-      >
-        Next
-      </Button>
-    </nav>
   );
 }
 
@@ -807,37 +798,40 @@ function savedGraphStatusMessage(
 ): string {
   if (graph === null) return "";
   if (bindingWithdrawn)
-    return "The selected result is unavailable until its declaration is revalidated.";
+    return "The selected result is unavailable until the saved graph is checked again.";
   const retained = graph.selected_result_binding !== null;
   if (observation?.job?.status === "failed" || graph.last_failure_code !== null)
     return retained
       ? "Refresh failed; the last successful result remains available."
-      : "Materialization failed; no successful result is available.";
+      : "The graph could not be built; it has no result.";
   if (observation?.job?.status === "cancel_requested")
     return retained
       ? "Refresh cancellation requested; server work may continue. The last successful result remains available."
-      : "Materialization cancellation requested; server work may continue.";
+      : "Cancellation requested; the build may still finish.";
   if (observation?.job?.status === "canceled")
     return retained
       ? "Refresh was canceled; the last successful result remains available."
-      : "Materialization was canceled.";
+      : "The build was canceled.";
   if (observation?.job?.status === "succeeded")
     return retained
-      ? "Materialization succeeded."
-      : "The job succeeded. Reload the declaration to observe its selected result.";
-  if (observation?.job?.status === "running") return "Materialization running.";
-  if (observation?.job?.status === "queued") return "Materialization queued.";
+      ? "Graph built."
+      : "The graph was built. Reload the saved graph to see its result.";
+  if (observation?.job?.status === "running") return "Building the graph…";
+  if (observation?.job?.status === "queued") return "Waiting to build.";
   return retained
-    ? "Showing the selected immutable result. Job status is separate."
-    : "No materialized result yet. An accepted request is not a completed result.";
+    ? "Showing the selected result. The build status is reported separately."
+    : "No result yet. The graph has been requested but not built.";
 }
 
 function SavedGraphDialog({
   controller,
   currentGraph,
+  fallbackFocusRef,
 }: {
   readonly controller: NetworkFlowSavedGraphPanelController;
   readonly currentGraph: NetworkFlowGraphResult | null;
+  /** Where focus goes on close when the control that opened the dialog is gone. */
+  readonly fallbackFocusRef: RefObject<HTMLElement | null>;
 }) {
   const operation = controller.operation;
   const kind = operation?.intent.kind ?? "create";
@@ -849,19 +843,19 @@ function SavedGraphDialog({
         : kind === "refresh"
           ? "Refresh saved graph"
           : "Retire saved graph";
+  const nameRef = useRef<HTMLInputElement | null>(null);
   const focus = useNetworkFlowModalFocus<HTMLDivElement>({
     onDismiss: controller.closeDialog,
-    initialFocusTestId:
-      kind === "create" || kind === "rename"
-        ? networkAnalysisTestId("saved-graph-name")
-        : undefined,
-    fallbackFocusTestId: networkAnalysisTestId("saved-graph-reload"),
+    initialFocusRef: nameRef,
+    fallbackFocusRef,
   });
   if (operation === null) return null;
   const named = kind === "create" || kind === "rename";
   const name = normalizeSavedGraphDisplayName(operation.draft);
   const nameRejected =
     operation.failure?.detail?.code === "network_flow_invalid_display_name";
+  // The name is judged once the analyst has typed in it or submitted it.
+  const nameFault = operation.nameEntered && !name.ok;
   const locked =
     operation.phase === "submitting" ||
     operation.phase === "uncertain" ||
@@ -886,35 +880,40 @@ function SavedGraphDialog({
         onKeyDown={focus.onKeyDown}
       >
         <form
+          // The form answers a wrong name at the field itself.
+          noValidate
           className="network-flow-dialog-form"
           onSubmit={(event) => {
             event.preventDefault();
+            if (named && !name.ok) nameRef.current?.focus();
             void controller.submit();
           }}
         >
           <h3>{label}</h3>
           {operation.intent.target ? (
-            <p>
+            <p
+              data-declaration-version={
+                operation.intent.target.graph_view_version
+              }
+            >
               Target: {operation.intent.target.display_name} ·{" "}
-              {shortIdentity(operation.intent.target.graph_view_id)} · version{" "}
-              {operation.intent.target.graph_view_version}
+              {shortIdentity(operation.intent.target.graph_view_id)}
             </p>
           ) : (
             <p>
-              The captured query includes{" "}
+              This request's query includes{" "}
               {operation.intent.query?.selected_table_ids.length ?? 0} source
               tables.
             </p>
           )}
           {kind === "retire" ? (
             <p>
-              The declaration leaves the active list. Leased immutable results
-              remain protected.
+              The saved graph leaves the list. Results in use stay available.
             </p>
           ) : kind === "refresh" ? (
             <p>
-              Materialization runs on the server. The selected result remains
-              available while a new result is produced.
+              The graph is built on the server. The selected result stays
+              available while a new one is built.
             </p>
           ) : null}
           {named ? (
@@ -923,12 +922,13 @@ function SavedGraphDialog({
               label="Display name"
             >
               <NetworkFlowTextInput
+                ref={nameRef}
                 data-testid={networkAnalysisTestId("saved-graph-name")}
                 id="network-flow-saved-graph-name"
                 required
                 value={operation.draft}
                 disabled={locked}
-                aria-invalid={!name.ok || nameRejected || undefined}
+                aria-invalid={nameFault || nameRejected || undefined}
                 aria-describedby={
                   nameRejected
                     ? "saved-graph-name-guidance saved-graph-operation-error"
@@ -939,15 +939,17 @@ function SavedGraphDialog({
                 }
               />
               <span id="saved-graph-name-guidance" aria-live="polite">
-                Up to 64 UTF-8 bytes after normalization. Duplicate names are
-                allowed.
+                Up to 64 characters; accented and non-Latin characters count as
+                more than one. Two saved graphs may have the same name.
                 {name.ok
                   ? ` ${new TextEncoder().encode(name.name).length} bytes.`
-                  : name.reason === "display_name_too_long"
-                    ? " This name exceeds 64 bytes."
-                    : name.reason === "forbidden_control"
-                      ? " Remove control characters."
-                      : " Enter a nonempty name."}
+                  : !nameFault
+                    ? ""
+                    : name.reason === "display_name_too_long"
+                      ? " This name exceeds 64 bytes."
+                      : name.reason === "forbidden_control"
+                        ? " Remove control characters."
+                        : " Enter a nonempty name."}
               </span>
             </NetworkFlowField>
           ) : null}
@@ -978,14 +980,12 @@ function SavedGraphDialog({
           ) : null}
           {operation.phase === "submitting" ? (
             <p role="status">
-              Submitting the captured request. Closing this dialog does not
-              cancel server work.
+              Sending the request. Closing this dialog does not cancel it.
             </p>
           ) : null}
           {operation.phase === "uncertain" ? (
             <p role="status">
-              The outcome is uncertain. Exact replay uses the original request
-              and transaction ID.
+              The outcome is unknown. Send again repeats the original request.
             </p>
           ) : null}
           <NetworkFlowActionGroup>
@@ -994,7 +994,7 @@ function SavedGraphDialog({
             </Button>
             {operation.phase === "uncertain" ? (
               <Button tone="secondary" onClick={() => void controller.replay()}>
-                Replay exact attempt
+                Send again
               </Button>
             ) : operation.phase === "awaiting_review" ? (
               <Button
@@ -1007,7 +1007,7 @@ function SavedGraphDialog({
               <Button
                 tone={kind === "retire" ? "danger" : "primary"}
                 type="submit"
-                disabled={locked || (named && !name.ok)}
+                disabled={locked}
                 aria-busy={operation.phase === "submitting" || undefined}
               >
                 {action}
@@ -1041,6 +1041,31 @@ function savedEdgeSelector(
   );
 }
 
+/**
+ * A vertex or an edge of a saved result. It is one line: a label longer than
+ * its column is cut short there and kept whole in the entry's name and title.
+ */
+function SavedObjectEntry({
+  disabled,
+  label,
+  onSelect,
+}: {
+  readonly disabled: boolean;
+  readonly label: string;
+  readonly onSelect: (entry: HTMLButtonElement) => void;
+}) {
+  return (
+    <Button
+      tone="secondary"
+      disabled={disabled}
+      title={label}
+      onClick={(event) => onSelect(event.currentTarget)}
+    >
+      <span className="network-flow-object-label">{label}</span>
+    </Button>
+  );
+}
+
 function savedVertexLabel(vertex: NetworkFlowGraphVertex): string {
   const value = vertex.properties.endpoint_value;
   return typeof value === "string" && value.length > 0
@@ -1064,11 +1089,13 @@ function shortIdentity(value: string): string {
     : `${value.slice(0, 10)}…${value.slice(-6)}`;
 }
 
+// The view pads itself by the workspace's inline margin, as each band does.
 const panelStyle = {
   display: "grid",
   gap: "var(--ct-spacing-md)",
   minHeight: 320,
   minWidth: 0,
+  padding: "var(--ct-spacing-md)",
 } as const;
 const headerStyle = {
   display: "flex",
@@ -1125,6 +1152,12 @@ const pagerStyle = {
   margin: "var(--ct-spacing-md) 0 var(--ct-spacing-sm)",
   flexWrap: "wrap",
 } as const;
+const pagingRowStyle = {
+  display: "flex",
+  alignItems: "center",
+  gap: "var(--ct-spacing-sm)",
+  flexWrap: "wrap",
+} as const;
 const objectListStyle = {
   display: "grid",
   gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))",
@@ -1134,6 +1167,12 @@ const objectListStyle = {
   padding: 0,
   maxHeight: 280,
   overflow: "auto",
+} as const;
+// An edge's label names both endpoints, their direction and their protocol,
+// so its column is wide enough for a whole IPv4 label.
+const edgeListStyle = {
+  ...objectListStyle,
+  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 40rem), 1fr))",
 } as const;
 const drawerStyle = {
   border: "var(--ct-border-hairline)",

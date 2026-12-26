@@ -125,9 +125,6 @@ ${root} .rb-export-choice {
   display: flex;
   flex-direction: column;
   gap: ${cssToken("--ct-spacing-xxs")};
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
 ${root} .rb-export-choice label {

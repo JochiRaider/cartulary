@@ -17,7 +17,7 @@ import {
   type savedGraphJobFixture,
   savedGraphResultFixture,
   savedGraphTestAuthority,
-} from "./savedGraphTestFixtures";
+} from "./savedGraphTestSupport";
 
 async function setup() {
   let authority: SavedGraphAuthority = {

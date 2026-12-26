@@ -1,8 +1,12 @@
 import { networkFlowDecoders } from "@cartulary/protocol-ts/network-flow";
 import {
   networkAnalysisEdgeTestId,
+  networkAnalysisEdgeTestIdPattern,
+  networkAnalysisSavedGraphEdgeTestIdPattern,
+  networkAnalysisSavedGraphVertexTestIdPattern,
   networkAnalysisTableTabTestId,
   networkAnalysisTestId,
+  networkAnalysisVertexTestIdPattern,
 } from "@cartulary/ui-contracts";
 import {
   act,
@@ -19,6 +23,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { IncidentCollaborationBoundary } from "../collaboration/IncidentCollaborationSession";
 import { ExtensionAvailabilityProvider } from "../extensions/ExtensionAvailabilityContext";
 import { ImportClient } from "../services/importClient";
+import { WorkspaceStatusLine } from "../shared/WorkspaceStatusLine";
 import { readyExtensionAvailability } from "../testing/extensionAvailabilityTestSupport";
 import { WorkbookRecoveryProvidersFixture } from "../testing/WorkbookRecoveryFixture";
 import { WorkbookExtensionWorkArea } from "../workbook/layout/WorkbookSurfaceLayout";
@@ -28,7 +33,7 @@ import { NetworkFlowImportController } from "./NetworkFlowImportController";
 import { NetworkFlowImportSurface } from "./NetworkFlowImportSurface";
 import { NetworkFlowTableSurface } from "./NetworkFlowTableLifecycle";
 import { networkAnalysisSheetRef } from "./networkFlowClient";
-import { savedGraphJobFixture } from "./savedGraphTestFixtures";
+import { savedGraphJobFixture } from "./savedGraphTestSupport";
 import { useNetworkFlowIndicatorLinkOwner } from "./useNetworkFlowIndicatorLinkOwner";
 import { useNetworkFlowSavedGraphOwner } from "./useNetworkFlowSavedGraphOwner";
 import { useNetworkFlowTableOwner } from "./useNetworkFlowTableOwner";
@@ -146,7 +151,13 @@ function NetworkAnalysisWorkspaceOwner({
       <ExtensionAvailabilityProvider controller={availability}>
         <ProductionNetworkAnalysisWorkspace
           workAreaFrame={WorkbookExtensionWorkArea}
-          statusStrip={(workspaceStatus) => <footer>{workspaceStatus}</footer>}
+          statusStrip={(workspaceStatus) => (
+            <footer>
+              {workspaceStatus === undefined ? null : (
+                <WorkspaceStatusLine status={workspaceStatus} />
+              )}
+            </footer>
+          )}
           importController={controller}
           tableController={tableController}
           savedGraphController={savedGraphController}
@@ -239,7 +250,9 @@ describe("NetworkAnalysisWorkspace", () => {
       />,
     );
 
-    expect(await screen.findAllByText("flows.csv")).toHaveLength(3);
+    // The table's tab and the source line name it. The rows panel has no
+    // header row of its own.
+    expect(await screen.findAllByText("flows.csv")).toHaveLength(2);
     expect(await screen.findByText("192.0.2.10")).toBeTruthy();
     expect(
       screen.getByTestId(networkAnalysisTestId("workspace-header")),
@@ -453,15 +466,16 @@ describe("NetworkAnalysisWorkspace", () => {
       selector: graphDefaultEdgeSelectorResource(),
       limit: 500,
     });
-    const nextPage = screen.getByTestId(networkAnalysisTestId("page-next"));
-    expect(nextPage.getAttribute("aria-disabled")).toBe("true");
+    // Until a page is displayed the result has no other page, so no paging
+    // command is drawn (Design §12.8).
+    const pages = within(
+      screen.getByTestId(networkAnalysisTestId("contributor-drawer")),
+    );
+    expect(pages.queryByRole("button", { name: "Next" })).toBeNull();
     releaseContributors();
-    await waitFor(() => {
-      expect(
-        screen.getByTestId(networkAnalysisTestId("page-status")).textContent,
-      ).toBe("Page 1");
-      expect(nextPage.getAttribute("aria-disabled")).toBe("false");
-    });
+    const nextPage = await pages.findByRole("button", { name: "Next" });
+    expect(pages.getByText("Page 1")).toBeTruthy();
+    expect(nextPage.getAttribute("aria-disabled")).toBe("false");
     fireEvent.click(nextPage);
     await waitFor(() => {
       expect(contributorRequestBodies(fetchSpy).at(-1)).toEqual({
@@ -470,13 +484,9 @@ describe("NetworkAnalysisWorkspace", () => {
         cursor_token: "contributor-cursor-2",
       });
     });
-    const previousPage = screen.getByTestId(
-      networkAnalysisTestId("page-previous"),
-    );
+    const previousPage = pages.getByRole("button", { name: "Previous" });
     await waitFor(() => {
-      expect(
-        screen.getByTestId(networkAnalysisTestId("page-status")).textContent,
-      ).toBe("Page 2");
+      expect(pages.getByText("Page 2")).toBeTruthy();
       expect(previousPage.getAttribute("aria-disabled")).toBe("false");
     });
     fireEvent.click(previousPage);
@@ -491,9 +501,7 @@ describe("NetworkAnalysisWorkspace", () => {
     });
 
     await waitFor(() => {
-      expect(
-        screen.getByTestId(networkAnalysisTestId("page-status")).textContent,
-      ).toBe("Page 1");
+      expect(pages.getByText("Page 1")).toBeTruthy();
     });
     fireEvent.click(screen.getByRole("button", { name: /link endpoint A/i }));
     expect(
@@ -759,6 +767,17 @@ describe("NetworkAnalysisWorkspace", () => {
 
     expect(confirmation).toHaveProperty("readOnly", false);
     expect(screen.queryByText(/source selection or query changed/u)).toBeNull();
+
+    // Close sets the draft aside: the dialog leaves and Recovery still holds the draft.
+    fireEvent.click(
+      screen.getByTestId(networkAnalysisTestId("indicator-link-cancel")),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(networkAnalysisTestId("indicator-link-dialog")),
+      ).toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: "Recovery (1)" })).toBeTruthy();
   });
 
   it("conceals table commands during an access check and returns the draft for review when access is confirmed", async () => {
@@ -800,7 +819,7 @@ describe("NetworkAnalysisWorkspace", () => {
     const recovery = screen.getByRole("region", {
       name: "Recovery navigation",
     });
-    expect(recovery.textContent).toContain("Review retained table change");
+    expect(recovery.textContent).toContain("Review table change");
     fireEvent.click(
       within(recovery).getByRole("button", { name: /^Rename table · / }),
     );
@@ -813,6 +832,8 @@ describe("NetworkAnalysisWorkspace", () => {
       screen.getByTestId(networkAnalysisTestId("rename-submit")),
     ).toHaveProperty("disabled", true);
     screen.getByText(/Access changed\. Review the current table/);
+    // The notice is about the table, not the typed name: no mark on the field.
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
     expect(
       fetchSpy.mock.calls.some(
         ([input, init]) =>
@@ -831,6 +852,25 @@ describe("NetworkAnalysisWorkspace", () => {
       />,
     );
     await screen.findByTestId(networkAnalysisTestId("accepted-grid"));
+
+    // Cancel leaves either dialog with nothing written.
+    for (const [trigger, cancel, dialog] of [
+      ["rename-trigger", "rename-cancel", "rename-dialog"],
+      ["delete-trigger", "delete-cancel", "delete-dialog"],
+    ] as const) {
+      fireEvent.click(screen.getByTestId(networkAnalysisTestId(trigger)));
+      const button = screen.getByTestId(networkAnalysisTestId(cancel));
+      expect(button.textContent).toBe("Cancel");
+      fireEvent.click(button);
+      await waitFor(() =>
+        expect(screen.queryByTestId(networkAnalysisTestId(dialog))).toBeNull(),
+      );
+    }
+    expect(
+      fetchSpy.mock.calls.some(
+        ([, init]) => init?.method === "PATCH" || init?.method === "DELETE",
+      ),
+    ).toBe(false);
 
     fireEvent.click(
       screen.getByTestId(networkAnalysisTestId("rename-trigger")),
@@ -1018,6 +1058,21 @@ describe("NetworkAnalysisWorkspace", () => {
         error_codes: ["network_flow_invalid_ip"],
       });
     });
+
+    // Clear empties the form and reads the diagnostics again without a filter.
+    fireEvent.click(
+      screen.getByTestId(networkAnalysisTestId("rejected-query-clear")),
+    );
+    expect(screen.queryByLabelText("Error code 1")).toBeNull();
+    await waitFor(() => {
+      const matching = fetchSpy.mock.calls.filter(([input]) =>
+        requestURL(input).endsWith("/rejected-rows/query"),
+      );
+      expect(matching.length).toBeGreaterThanOrEqual(3);
+      expect(JSON.parse(String(matching.at(-1)?.[1]?.body))).toEqual({
+        schema_id: "cartulary.network_flow.rejected_rows_query_request.v2",
+      });
+    });
   });
 
   it("previews an ordinal-aware mapping and selects the returned table resource", async () => {
@@ -1055,6 +1110,22 @@ describe("NetworkAnalysisWorkspace", () => {
           .find((heading) => heading.tabIndex === -1),
       ),
     );
+    // The timezone belongs to RFC 3339 text alone, and both choices reach the preview.
+    const timestampMode = screen.getByTestId(
+      networkAnalysisTestId("mapping-timestamp-mode"),
+    );
+    fireEvent.change(
+      screen.getByTestId(networkAnalysisTestId("mapping-timezone")),
+      { target: { value: "Europe/Berlin" } },
+    );
+    fireEvent.change(timestampMode, { target: { value: "epoch_seconds" } });
+    expect(
+      screen.queryByTestId(networkAnalysisTestId("mapping-timezone")),
+    ).toBeNull();
+    fireEvent.change(timestampMode, { target: { value: "rfc3339" } });
+    expect(
+      screen.getByTestId(networkAnalysisTestId("mapping-timezone")),
+    ).toHaveProperty("value", "Europe/Berlin");
     fireEvent.click(
       screen.getByTestId(networkAnalysisTestId("mapping-preview")),
     );
@@ -1093,6 +1164,10 @@ describe("NetworkAnalysisWorkspace", () => {
       owner_mapping_schema_id: "cartulary.network_flow.mapping_candidate.v2",
       owner_mapping: expect.objectContaining({
         source_profile_id: "cisco_sna_netflow_csv_v2",
+        timestamp_profile: expect.objectContaining({
+          mode: "rfc3339",
+          timezone: "Europe/Berlin",
+        }),
       }),
     });
   });
@@ -1199,10 +1274,10 @@ describe("NetworkAnalysisWorkspace", () => {
       ).getAttribute("data-projection-result-id"),
     ).toBe(projectionResultId);
     expect(
-      screen.getAllByTestId(/^network-flow-saved-graph-vertex-/u),
+      screen.getAllByTestId(networkAnalysisSavedGraphVertexTestIdPattern()),
     ).toHaveLength(2);
     expect(
-      screen.getAllByTestId(/^network-flow-saved-graph-edge-/u),
+      screen.getAllByTestId(networkAnalysisSavedGraphEdgeTestIdPattern()),
     ).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: "192.0.2.10" }));
@@ -1280,7 +1355,7 @@ describe("NetworkAnalysisWorkspace", () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getAllByTestId(/^network-flow-saved-graph-vertex-/u),
+      screen.getAllByTestId(networkAnalysisSavedGraphVertexTestIdPattern()),
     ).toHaveLength(2);
 
     await user.click(
@@ -1298,7 +1373,7 @@ describe("NetworkAnalysisWorkspace", () => {
     );
     await user.click(screen.getByRole("button", { name: "Save graph" }));
     expect(await waitForSavedGraphTitle("New saved graph")).toBeTruthy();
-    expect(await screen.findByText("Materialization queued.")).toBeTruthy();
+    expect(await screen.findByText("Waiting to build.")).toBeTruthy();
 
     const savedGraphCalls = fetchSpy.mock.calls.filter(([input]) =>
       requestURL(input).includes("/network-flow/graph-views"),
@@ -1546,10 +1621,23 @@ describe("NetworkAnalysisWorkspace", () => {
       screen.getByRole("button", { name: "Save current graph" }),
     );
     const dialog = screen.getByRole("dialog", { name: "Save current graph" });
-    fireEvent.change(
-      within(dialog).getByRole("textbox", { name: "Display name" }),
-      { target: { value: "Accepted target" } },
+    // The name is judged once it was typed in or submitted, not at open.
+    const newName = within(dialog).getByRole("textbox", {
+      name: "Display name",
+    });
+    expect(newName.hasAttribute("aria-invalid")).toBe(false);
+    expect(dialog.textContent).not.toContain("Enter a nonempty name");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save graph" }),
     );
+    expect(newName.getAttribute("aria-invalid")).toBe("true");
+    expect(dialog.textContent).toContain("Enter a nonempty name");
+    expect(document.activeElement).toBe(newName);
+    expect(
+      screen.queryByRole("region", { name: "Saved graph operation" }),
+    ).toBeNull();
+    fireEvent.change(newName, { target: { value: "Accepted target" } });
+    expect(newName.hasAttribute("aria-invalid")).toBe(false);
     await user.click(
       within(dialog).getByRole("button", { name: "Save graph" }),
     );
@@ -1558,7 +1646,7 @@ describe("NetworkAnalysisWorkspace", () => {
     });
     expect(recovery.textContent).toContain("Accepted target");
     const resume = await within(recovery).findByRole("button", {
-      name: "Resume operation observation",
+      name: "Resume updates",
     });
     expect(resume).toBeTruthy();
     expect(
@@ -1578,7 +1666,7 @@ describe("NetworkAnalysisWorkspace", () => {
     });
     failReads = false;
     await user.click(
-      within(otherJob).getByRole("button", { name: /^Resume observation for/ }),
+      within(otherJob).getByRole("button", { name: /^Resume updates for/ }),
     );
     await user.click(
       within(otherJob).getByRole("button", { name: /^Reload graph/ }),
@@ -1621,13 +1709,17 @@ describe("NetworkAnalysisWorkspace", () => {
     let input = within(dialog).getByRole("textbox", { name: "Display name" });
     await waitFor(() => expect(document.activeElement).toBe(input));
     fireEvent.change(input, { target: { value: "é".repeat(33) } });
-    expect(
-      within(dialog)
-        .getByRole("button", { name: "Rename graph" })
-        .hasAttribute("disabled"),
-    ).toBe(true);
     expect(dialog.textContent).toContain("exceeds 64 bytes");
     expect(input.getAttribute("aria-invalid")).toBe("true");
+    // The command stays available for a name that cannot be saved. Pressing
+    // it sends nothing and returns to the field.
+    const renameGraph = within(dialog).getByRole("button", {
+      name: "Rename graph",
+    });
+    expect(renameGraph.hasAttribute("disabled")).toBe(false);
+    await user.click(renameGraph);
+    expect(document.activeElement).toBe(input);
+    expect(within(dialog).queryByRole("alert")).toBeNull();
     fireEvent.change(input, { target: { value: "é".repeat(32) } });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(document.activeElement).toBe(rename));
@@ -1649,7 +1741,11 @@ describe("NetworkAnalysisWorkspace", () => {
     await waitFor(() =>
       expect(dialog.textContent).toContain("Changed remotely"),
     );
-    expect(dialog.textContent).toContain("version 2");
+    expect(
+      dialog
+        .querySelector("[data-declaration-version]")
+        ?.getAttribute("data-declaration-version"),
+    ).toBe("2");
     await user.click(
       within(dialog).getByRole("button", { name: "Rename graph" }),
     );
@@ -1665,7 +1761,7 @@ describe("NetworkAnalysisWorkspace", () => {
     await user.click(
       within(dialog).getByRole("button", { name: "Save graph" }),
     );
-    await within(dialog).findByRole("button", { name: "Replay exact attempt" });
+    await within(dialog).findByRole("button", { name: "Send again" });
     expect(
       (
         within(dialog).getByRole("textbox", {
@@ -1681,7 +1777,7 @@ describe("NetworkAnalysisWorkspace", () => {
     );
     dialog = screen.getByRole("dialog", { name: "Save current graph" });
     await user.click(
-      within(dialog).getByRole("button", { name: "Replay exact attempt" }),
+      within(dialog).getByRole("button", { name: "Send again" }),
     );
     await waitForSavedGraphTitle("Recovered graph");
     const creates = fetchSpy.mock.calls.filter(
@@ -1718,8 +1814,8 @@ describe("NetworkAnalysisWorkspace", () => {
     );
     expect(within(panel).queryByText("No saved graphs yet.")).toBeNull();
     await user.click(within(panel).getByRole("button", { name: "Reload" }));
-    await within(panel).findByText("The immutable result could not be loaded.");
-    expect(within(panel).queryByText("No materialized result yet.")).toBeNull();
+    await within(panel).findByText("The result could not be loaded.");
+    expect(within(panel).queryByText("No result yet.")).toBeNull();
     await user.click(
       within(panel).getByRole("button", { name: "Retry result" }),
     );
@@ -1749,10 +1845,12 @@ describe("NetworkAnalysisWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "Saved graphs" }));
 
     expect(
-      await screen.findAllByTestId(/^network-flow-saved-graph-vertex-/u),
+      await screen.findAllByTestId(
+        networkAnalysisSavedGraphVertexTestIdPattern(),
+      ),
     ).toHaveLength(500);
     expect(
-      screen.getAllByTestId(/^network-flow-saved-graph-edge-/u),
+      screen.getAllByTestId(networkAnalysisSavedGraphEdgeTestIdPattern()),
     ).toHaveLength(1_000);
     expect(
       screen.getByText(
@@ -1765,7 +1863,7 @@ describe("NetworkAnalysisWorkspace", () => {
       ).getByRole("button", { name: "Next" }),
     );
     expect(
-      screen.getAllByTestId(/^network-flow-saved-graph-vertex-/u),
+      screen.getAllByTestId(networkAnalysisSavedGraphVertexTestIdPattern()),
     ).toHaveLength(1);
     await user.click(
       within(
@@ -1773,7 +1871,7 @@ describe("NetworkAnalysisWorkspace", () => {
       ).getByRole("button", { name: "Next" }),
     );
     expect(
-      screen.getAllByTestId(/^network-flow-saved-graph-edge-/u),
+      screen.getAllByTestId(networkAnalysisSavedGraphEdgeTestIdPattern()),
     ).toHaveLength(1);
   });
 
@@ -1793,9 +1891,13 @@ describe("NetworkAnalysisWorkspace", () => {
     const graph = within(
       await screen.findByRole("region", { name: "Network Flow graph" }),
     );
-    const vertices = await graph.findAllByTestId(/^network-flow-vertex-/u);
+    const vertices = await graph.findAllByTestId(
+      networkAnalysisVertexTestIdPattern(),
+    );
     expect(vertices).toHaveLength(500);
-    expect(graph.getAllByTestId(/^network-flow-edge-/u)).toHaveLength(1);
+    expect(
+      graph.getAllByTestId(networkAnalysisEdgeTestIdPattern()),
+    ).toHaveLength(1);
     const first = within(vertices[0] as HTMLElement).getByRole("button", {
       name: /^Select vertex/u,
     });
@@ -1807,7 +1909,9 @@ describe("NetworkAnalysisWorkspace", () => {
     const vertexNav = () =>
       graph.getByRole("navigation", { name: "vertices navigation" });
     await user.click(within(vertexNav()).getByRole("button", { name: "Next" }));
-    expect(graph.getAllByTestId(/^network-flow-vertex-/u)).toHaveLength(1);
+    expect(
+      graph.getAllByTestId(networkAnalysisVertexTestIdPattern()),
+    ).toHaveLength(1);
     expect(
       within(
         screen.getByTestId(networkAnalysisTestId("contributor-drawer")),
@@ -1858,7 +1962,9 @@ describe("NetworkAnalysisWorkspace", () => {
       within(screen.getByTestId(networkAnalysisTestId("contributor-drawer")));
     const reads = contributorRequestBodies(requests).length;
     const selectedControl = () =>
-      within(screen.getByTestId(/^network-flow-vertex-/u)).getByRole("button", {
+      within(
+        screen.getByTestId(networkAnalysisVertexTestIdPattern()),
+      ).getByRole("button", {
         name: /^Select vertex/u,
       });
     const last = selectedControl();
@@ -1875,7 +1981,9 @@ describe("NetworkAnalysisWorkspace", () => {
     await user.click(
       screen.getByTestId(networkAnalysisTestId("graph-surface-explore")),
     );
-    expect(screen.getAllByTestId(/^network-flow-vertex-/u)).toHaveLength(1);
+    expect(
+      screen.getAllByTestId(networkAnalysisVertexTestIdPattern()),
+    ).toHaveLength(1);
     expect(selectedControl().getAttribute("aria-pressed")).toBe("true");
     expect(graphRequestBodies(requests)).toHaveLength(graphReads);
     expect(contributorRequestBodies(requests)).toHaveLength(contributorReads);

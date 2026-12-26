@@ -6,6 +6,8 @@ import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { formatAuditJSON } from "../shared/auditReadValues";
 import { Button } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
+import { dataTableClassName } from "../shared/dataTable";
+import { ListPaging } from "../shared/ListPaging";
 import { ListTimestamp, listTimestamp } from "../shared/listTimestamp";
 import type { AdministrativeAuditController } from "./administrativeAuditController";
 import {
@@ -22,16 +24,14 @@ import {
 } from "./administrativeAuditModel";
 import {
   auditActionsStyle,
-  auditCellStyle,
   auditDetailsStyle,
   auditFieldErrorStyle,
   auditFormGridStyle,
-  auditHeaderCellStyle,
   auditInputStyle,
   auditMetadataGridStyle,
   auditPanelStyle,
   auditResponsiveCss,
-  auditTableStyle,
+  auditTableLayoutStyle,
   auditTextStyle,
   auditValueStyle,
   definitionLabelStyle,
@@ -43,7 +43,6 @@ import {
   sectionEyebrowStyle,
   sectionTitleStyle,
   statusTextStyle,
-  tableRowStyle,
   tableShellStyle,
 } from "./landingAdminStyles";
 
@@ -177,6 +176,9 @@ export function AdministrativeAuditPanel({
   const canNext =
     !busy && state.continuationValid && page?.paging.has_more === true;
   const showFirst = page !== null && page.descriptor.number > 1;
+  // Whether the result has a previous or a next page (Design §12.8).
+  const paged =
+    page !== null && (page.descriptor.number > 1 || page.paging.has_more);
 
   return (
     <section
@@ -283,7 +285,7 @@ export function AdministrativeAuditPanel({
               <div style={auditActionsStyle}>
                 {stale ? (
                   <span style={metadataTextStyle}>
-                    Displayed events may be stale; the latest read did not
+                    The events shown may be out of date; the latest read did not
                     replace them.
                   </span>
                 ) : null}
@@ -314,10 +316,12 @@ export function AdministrativeAuditPanel({
                 {state.announcement !== auditPageSummary(page) ? (
                   <p style={metadataTextStyle}>{auditPageSummary(page)}</p>
                 ) : null}
-                <span style={metadataTextStyle}>
-                  Pages reflect live authorized results. Refresh starts at the
-                  newest events.
-                </span>
+                {paged ? (
+                  <span style={metadataTextStyle}>
+                    Pages reflect live authorized results. Refresh starts at the
+                    newest events.
+                  </span>
+                ) : null}
               </div>
               {page.rows.length === 0 ? (
                 <p style={emptyStateStyle}>
@@ -338,10 +342,10 @@ export function AdministrativeAuditPanel({
                   style={tableShellStyle}
                 >
                   <table
-                    className="aa-events"
+                    className={`${dataTableClassName} aa-events`}
                     aria-label="Deployment audit events"
                     aria-busy={busy}
-                    style={auditTableStyle}
+                    style={auditTableLayoutStyle}
                   >
                     <thead>
                       <tr>
@@ -354,11 +358,7 @@ export function AdministrativeAuditPanel({
                           "Changes",
                           "Details",
                         ].map((label) => (
-                          <th
-                            scope="col"
-                            key={label}
-                            style={auditHeaderCellStyle}
-                          >
+                          <th scope="col" key={label}>
                             {label}
                           </th>
                         ))}
@@ -378,34 +378,33 @@ export function AdministrativeAuditPanel({
                               data-testid={administrativeAuditEventTestId(
                                 event.audit_event_id,
                               )}
-                              style={tableRowStyle}
                             >
-                              <td style={auditCellStyle}>
+                              <td>
                                 {auditCellLabel("Occurred (UTC)")}
                                 <ListTimestamp value={event.occurred_at} />
                                 <p style={metadataTextStyle}>{event.source}</p>
                               </td>
-                              <td style={auditCellStyle}>
+                              <td>
                                 {auditCellLabel("Action")}
                                 {label}
                               </td>
-                              <td style={auditCellStyle}>
+                              <td>
                                 {auditCellLabel("Actor")}
                                 {event.actor_user_id ?? event.actor_kind}
                               </td>
-                              <td style={auditCellStyle}>
+                              <td>
                                 {auditCellLabel("Target")}
                                 {auditTarget(event)}
                               </td>
-                              <td style={auditCellStyle}>
+                              <td>
                                 {auditCellLabel("Reason")}
                                 {event.reason_code ?? "No reason"}
                               </td>
-                              <td style={auditCellStyle}>
+                              <td>
                                 {auditCellLabel("Changes")}
                                 {event.changes.length}
                               </td>
-                              <td style={auditCellStyle}>
+                              <td>
                                 {auditCellLabel("Details")}
                                 <Button
                                   tone="quiet"
@@ -425,7 +424,7 @@ export function AdministrativeAuditPanel({
                             </tr>
                             {expanded ? (
                               <tr className="aa-detail-row">
-                                <td colSpan={7} style={auditCellStyle}>
+                                <td colSpan={7}>
                                   <section
                                     id={detailsId}
                                     data-testid={detailsId}
@@ -457,19 +456,15 @@ export function AdministrativeAuditPanel({
                                       ))}
                                     </dl>
                                     <table
-                                      className="aa-changes"
+                                      className={`${dataTableClassName} aa-changes`}
                                       aria-label="Published field changes"
-                                      style={auditTableStyle}
+                                      style={auditTableLayoutStyle}
                                     >
                                       <thead>
                                         <tr>
                                           {["Field", "Before", "After"].map(
                                             (name) => (
-                                              <th
-                                                key={name}
-                                                scope="col"
-                                                style={auditHeaderCellStyle}
-                                              >
+                                              <th key={name} scope="col">
                                                 {name}
                                               </th>
                                             ),
@@ -479,23 +474,20 @@ export function AdministrativeAuditPanel({
                                       <tbody>
                                         {event.changes.map((change) => (
                                           <tr key={change.field_path}>
-                                            <th
-                                              scope="row"
-                                              style={auditCellStyle}
-                                            >
+                                            <th scope="row">
                                               {auditCellLabel("Field")}
                                               <span style={auditValueStyle}>
                                                 {change.field_path}
                                               </span>
                                             </th>
-                                            <td style={auditCellStyle}>
+                                            <td>
                                               {auditCellLabel("Before")}
                                               {renderAuditValue(
                                                 change.value_state,
                                                 change.before,
                                               )}
                                             </td>
-                                            <td style={auditCellStyle}>
+                                            <td>
                                               {auditCellLabel("After")}
                                               {renderAuditValue(
                                                 change.value_state,
@@ -517,25 +509,17 @@ export function AdministrativeAuditPanel({
                   </table>
                 </section>
               )}
-              <nav aria-label="Audit pagination" style={auditActionsStyle}>
-                <Button
-                  tone="secondary"
-                  aria-disabled={!canPrevious}
-                  onClick={() => {
-                    if (canPrevious) controller.previous();
-                  }}
-                >
-                  Previous page
-                </Button>
-                <Button
-                  tone="secondary"
-                  aria-disabled={!canNext}
-                  onClick={() => {
-                    if (canNext) controller.next();
-                  }}
-                >
-                  Next page
-                </Button>
+              <ListPaging
+                focusList={() =>
+                  tablePort.current?.focus({ preventScroll: true })
+                }
+                label="Audit pagination"
+                next={{ available: canNext, go: controller.next }}
+                paged={paged}
+                position={`Page ${page.descriptor.number}`}
+                previous={{ available: canPrevious, go: controller.previous }}
+                style={auditActionsStyle}
+              >
                 {showFirst ? (
                   <Button tone="secondary" onClick={controller.refresh}>
                     First page
@@ -545,11 +529,11 @@ export function AdministrativeAuditPanel({
                 state.history.length === 0 &&
                 state.continuationValid ? (
                   <span style={metadataTextStyle}>
-                    Previous navigation retains at most {auditHistoryLimit}{" "}
-                    pages. Use First page to restart.
+                    Previous goes back at most {auditHistoryLimit} pages. Use
+                    First page to start over.
                   </span>
                 ) : null}
-              </nav>
+              </ListPaging>
             </>
           ) : null}
         </>

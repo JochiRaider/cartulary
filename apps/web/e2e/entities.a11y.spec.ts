@@ -629,9 +629,7 @@ test("a11y.entity-linking mention arrows reveal Inspector focus without activati
   await first.click();
   const details = inspector.getByText("Mention details", { exact: true });
   await details.click();
-  await expect(
-    inspector.getByText("1 target on this page.", { exact: true }),
-  ).toBeVisible();
+  await expect(inspector.getByText("1 target.", { exact: true })).toBeVisible();
   await inspector.getByRole("combobox").click();
   await inspector
     .getByRole("option", { name: "Focus candidate", exact: true })

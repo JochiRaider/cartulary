@@ -5,6 +5,7 @@ import {
 } from "@cartulary/view-contracts";
 import { describe, expect, it } from "vitest";
 import { buildGenericCreateRequest } from "../features/generic/genericCreateRequestBuilder";
+import { supportedPartyPairs } from "../features/parties/partyLinkModel";
 import { prepareWorkbookInspectorChange } from "../inspector/prepareWorkbookInspectorChange";
 import {
   buildGenericPatchChange,
@@ -20,8 +21,6 @@ import {
   initialGenericCreateDraft,
   isMultilineGenericField,
   normalizeGenericTextValue,
-  parseMutationError,
-  partyLinkPairsForContract,
   workbookCreateMinimumSatisfied,
   workbookCreationAvailable,
 } from "./genericWorkbookModel";
@@ -473,13 +472,12 @@ describe("genericWorkbookModel", () => {
         viewSchemaId: evidenceViewSchemaId,
       },
     ]);
+    expect(supportedPartyPairs(evidence).map((pair) => pair.label)).toEqual([
+      "Collector",
+      "Source",
+    ]);
     expect(
-      partyLinkPairsForContract(evidence).map((pair) => pair.label),
-    ).toEqual(["Collector", "Source"]);
-    expect(
-      partyLinkPairsForContract(commLog).some(
-        (pair) => pair.label === "Requester",
-      ),
+      supportedPartyPairs(commLog).some((pair) => pair.label === "Requester"),
     ).toBe(false);
     expect(genericCollectionItems(row, "evidence.related_records")).toEqual([
       { itemRef: "record-ref-1", displayText: "Record one" },
@@ -487,7 +485,7 @@ describe("genericWorkbookModel", () => {
     ]);
   });
 
-  it("keeps multiline detection, party email extraction, and mutation error parsing stable", () => {
+  it("keeps multiline detection and party email extraction stable", () => {
     const notes = requireViewContract(notesViewSchemaId);
     expect(isMultilineGenericField(requireField(notes, "note.body"))).toBe(
       true,
@@ -496,21 +494,5 @@ describe("genericWorkbookModel", () => {
       "alice@example.test",
     );
     expect(extractEmailFromPartyText("No address")).toBeNull();
-    expect(
-      parseMutationError({
-        error: {
-          code: "row_version_conflict",
-          conflict: { field_key: "note.body" },
-        },
-      }),
-    ).toBe("row_version_conflict: note.body");
-    expect(
-      parseMutationError({
-        error: {
-          code: "validation_failed",
-          details: { reason_code: "missing_required_field" },
-        },
-      }),
-    ).toBe("validation_failed: missing_required_field");
   });
 });

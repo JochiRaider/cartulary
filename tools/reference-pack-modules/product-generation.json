@@ -65,7 +65,6 @@
     "packages/protocol-ts/src/generated/core-http-validators.ts",
     "packages/protocol-ts/src/generated/collaboration-validators.ts",
     "packages/protocol-ts/src/generated/http-operation-bindings.ts",
-    "packages/protocol-ts/src/generated/network-flow-descriptor.ts",
     "packages/protocol-ts/src/generated/network-flow-presentation.ts",
     "packages/protocol-ts/src/generated/network-flow-mapping-registry.ts"
   ]

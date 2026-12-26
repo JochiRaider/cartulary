@@ -94,7 +94,6 @@ export function WorkbookRecordHistoryPanel({
   canMutate,
   destructiveSubject = "this record",
   idleRecordId,
-  openTestId,
   refreshLabel = "Open history",
   refreshControl,
   browsingControls,
@@ -112,12 +111,10 @@ export function WorkbookRecordHistoryPanel({
   readonly canMutate: boolean;
   readonly destructiveSubject?: string;
   readonly idleRecordId?: string | undefined;
-  readonly openTestId?: string;
   readonly refreshLabel?: string;
   readonly refreshControl?:
     | {
         readonly label: string;
-        readonly testId: string;
         readonly onRefresh: () => void;
       }
     | undefined;
@@ -283,11 +280,7 @@ export function WorkbookRecordHistoryPanel({
           <>
             {refreshControl === undefined ||
             browsingControls !== undefined ? null : (
-              <Button
-                data-testid={refreshControl.testId}
-                tone="secondary"
-                onClick={refreshControl.onRefresh}
-              >
+              <Button tone="secondary" onClick={refreshControl.onRefresh}>
                 {refreshControl.label}
               </Button>
             )}
@@ -309,7 +302,6 @@ export function WorkbookRecordHistoryPanel({
               <Button
                 tone="secondary"
                 data-inspector-section-entry
-                data-testid={openTestId}
                 onClick={onOpenHistory}
               >
                 {refreshLabel}
@@ -327,12 +319,6 @@ export function WorkbookRecordHistoryPanel({
                 <Button
                   data-inspector-section-entry={
                     state.phase === "idle" ? true : undefined
-                  }
-                  data-testid={
-                    state.phase === "idle"
-                      ? openTestId
-                      : (refreshControl?.testId ??
-                        rowHistoryReadControlTestId("refresh"))
                   }
                   ref={refreshButton}
                   tone="secondary"

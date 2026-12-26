@@ -16,7 +16,7 @@ export function networkFlowIndicatorRecoveryItems(
       summary:
         draft.feedback || !draft.applicable
           ? "Review original source and target"
-          : "Draft retained",
+          : "Draft kept",
       attention: draft.feedback || !draft.applicable ? "attention" : "draft",
       order: draft.workId,
     });
@@ -38,7 +38,7 @@ export function networkFlowIndicatorRecoveryItems(
         ? "Link saved"
         : progress
           ? "Linking indicator"
-          : "Review captured link request",
+          : "Review link request",
       attention: complete ? "completed" : progress ? "progress" : "attention",
       order: attempt.workId,
     });

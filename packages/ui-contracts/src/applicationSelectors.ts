@@ -1,6 +1,5 @@
 import type { StableTestId } from "./selectorCore";
 import {
-  encodedTestId,
   encodeSelectorSegment,
   requireClosedToken,
   semanticSelectorTestId,
@@ -18,7 +17,6 @@ type AuthSelector =
   | "bootstrap-complete-code"
   | "bootstrap-setup-key"
   | "enterprise-provider-button"
-  | "enterprise-provider-list"
   | "login-password"
   | "login-submit"
   | "login-totp-code"
@@ -34,26 +32,12 @@ type AccountSelector =
   | "profile-display-name"
   | "profile-email"
   | "profile-save"
-  | "credential-auth-kind"
-  | "credential-password-changed-at"
-  | "credential-pending-expires-at"
-  | "credential-recovery-model"
-  | "credential-totp-state"
   | "logout"
   | "password-change"
   | "password-current"
   | "password-factor-code"
   | "password-next"
   | "refresh-state"
-  | "session-absolute-expires-at"
-  | "session-authenticated-at"
-  | "session-idle-expires-at"
-  | "session-is-deployment-admin"
-  | "session-memberships"
-  | "session-mfa-state"
-  | "session-provider-type"
-  | "session-session-expires-at"
-  | "session-user-id"
   | "status"
   | "totp-begin"
   | "totp-complete"
@@ -71,10 +55,8 @@ type DeploymentAdminSelector =
   | "create-password"
   | "create-user"
   | "load-more-users"
-  | "load-user"
   | "new-password"
   | "password-reset"
-  | "patch-base-version"
   | "patch-display-name"
   | "patch-email"
   | "patch-is-active"
@@ -84,11 +66,8 @@ type DeploymentAdminSelector =
   | "reason"
   | "revoke-all"
   | "status"
-  | "target-is-active"
-  | "target-is-deployment-admin"
+  | "target-user-detail"
   | "target-user-id"
-  | "target-user-id-input"
-  | "target-user-version"
   | "totp-reset"
   | "user-filter"
   | "user-is-active-filter"
@@ -97,7 +76,6 @@ type DeploymentAdminSelector =
 
 type IncidentLandingSelector =
   | "create-current-phase"
-  | "create-form"
   | "create-status"
   | "create-description"
   | "create-external-case"
@@ -140,7 +118,7 @@ const landingAdminPanelTokens = [
   "incident-import",
 ] as const satisfies readonly LandingAdminPanelSelectorToken[];
 
-type LandingAdminShellSelector = "heading" | "menu" | "shell" | "status-strip";
+type LandingAdminShellSelector = "heading" | "menu" | "shell";
 
 type IncidentControlsSectionSelectorToken =
   | "committed-sources"
@@ -152,46 +130,29 @@ type IncidentControlsSectionSelectorToken =
   | "summary";
 
 type IncidentAdministrationSelector =
-  | "membership-audit-apply-filters"
   | "membership-audit-status"
-  | "membership-audit-empty"
   | "membership-audit-list"
-  | "membership-audit-load-more"
   | "membership-audit-note"
   | "admin-action-message"
   | "admin-error-code"
-  | "admin-status"
   | "close-button"
   | "lifecycle-reason"
-  | "lifecycle-panel"
-  | "lifecycle-current"
-  | "lifecycle-review"
   | "lifecycle-confirm"
   | "lifecycle-outcome"
   | "lifecycle-replay"
-  | "lifecycle-notice"
-  | "lifecycle-refresh"
   | "patch-button"
-  | "patch-current-phase"
-  | "patch-description"
-  | "patch-external-case"
   | "patch-readonly-note"
-  | "patch-severity"
-  | "patch-tlp"
   | "pref-default-sheet-ref"
   | "pref-home-sheet-ref"
   | "reopen-button"
-  | "summary-closed-at"
+  | "summary-card"
   | "summary-current-phase"
-  | "summary-description"
   | "summary-key"
   | "summary-primary-external-case-ref"
   | "summary-role"
-  | "summary-severity"
   | "summary-status"
   | "summary-title"
-  | "summary-tlp"
-  | "summary-version";
+  | "summary-tlp";
 
 const incidentControlsSections = [
   "summary",
@@ -203,10 +164,7 @@ const incidentControlsSections = [
   "membership-audit",
 ] as const satisfies readonly IncidentControlsSectionSelectorToken[];
 
-type AppRouteSelector =
-  | "app-shell"
-  | "workbook-current-user"
-  | "workbook-loading";
+type AppRouteSelector = "app-shell" | "workbook-current-user";
 
 type PublicErrorSummaryTestIds = {
   readonly container: StableTestId;
@@ -220,7 +178,6 @@ const authTestIds = Object.freeze({
   "bootstrap-complete-code": "auth-bootstrap-complete-code",
   "bootstrap-setup-key": "auth-bootstrap-setup-key",
   "enterprise-provider-button": "auth-enterprise-provider-button",
-  "enterprise-provider-list": "auth-enterprise-provider-list",
   "login-password": "auth-login-password",
   "login-submit": "auth-login-submit",
   "login-totp-code": "auth-login-totp-code",
@@ -234,11 +191,6 @@ const accountTestIds = Object.freeze({
   "application-menu": "account-application-menu-panel",
   "appearance-density-mode": "account-appearance-density-mode",
   "appearance-save": "account-appearance-save",
-  "credential-auth-kind": "account-credential-auth-kind",
-  "credential-password-changed-at": "account-credential-password-changed-at",
-  "credential-pending-expires-at": "account-credential-pending-expires-at",
-  "credential-recovery-model": "account-credential-recovery-model",
-  "credential-totp-state": "account-credential-totp-state",
   logout: "account-logout",
   "password-change": "account-password-change",
   "password-current": "account-password-current",
@@ -248,15 +200,6 @@ const accountTestIds = Object.freeze({
   "profile-email": "account-profile-email",
   "profile-save": "account-profile-save",
   "refresh-state": "account-refresh-state",
-  "session-absolute-expires-at": "account-session-absolute-expires-at",
-  "session-authenticated-at": "account-session-authenticated-at",
-  "session-idle-expires-at": "account-session-idle-expires-at",
-  "session-is-deployment-admin": "account-session-is-deployment-admin",
-  "session-memberships": "account-session-memberships",
-  "session-mfa-state": "account-session-mfa-state",
-  "session-provider-type": "account-session-provider-type",
-  "session-session-expires-at": "account-session-session-expires-at",
-  "session-user-id": "account-session-user-id",
   status: "account-status",
   "totp-begin": "account-totp-begin",
   "totp-complete": "account-totp-complete",
@@ -275,10 +218,8 @@ const deploymentAdminTestIds = Object.freeze({
   "create-password": "admin-create-password",
   "create-user": "admin-create-user",
   "load-more-users": "admin-load-more-users",
-  "load-user": "admin-load-user",
   "new-password": "admin-new-password",
   "password-reset": "admin-password-reset",
-  "patch-base-version": "admin-patch-base-version",
   "patch-display-name": "admin-patch-display-name",
   "patch-email": "admin-patch-email",
   "patch-is-active": "admin-patch-is-active",
@@ -288,11 +229,8 @@ const deploymentAdminTestIds = Object.freeze({
   reason: "admin-reason",
   "revoke-all": "admin-revoke-all",
   status: "admin-status",
-  "target-is-active": "admin-target-is-active",
-  "target-is-deployment-admin": "admin-target-is-deployment-admin",
+  "target-user-detail": "admin-target-user-detail",
   "target-user-id": "admin-target-user-id",
-  "target-user-id-input": "admin-target-user-id-input",
-  "target-user-version": "admin-target-user-version",
   "totp-reset": "admin-totp-reset",
   "user-filter": "admin-user-filter",
   "user-is-active-filter": "admin-user-is-active-filter",
@@ -302,7 +240,6 @@ const deploymentAdminTestIds = Object.freeze({
 
 const incidentLandingTestIds = Object.freeze({
   "create-current-phase": "landing-create-current-phase",
-  "create-form": "landing-create-form",
   "create-status": "landing-create-status",
   "create-description": "landing-create-description",
   "create-external-case": "landing-create-external-case",
@@ -329,7 +266,6 @@ const landingAdminShellTestIds = Object.freeze({
   heading: "landing-admin-heading",
   menu: "landing-admin-menu",
   shell: "landing-admin-shell",
-  "status-strip": "landing-admin-status-strip",
 } satisfies Record<LandingAdminShellSelector, string>);
 
 const landingAdminPanelTokenSet = Object.freeze(
@@ -339,52 +275,34 @@ const landingAdminPanelTokenSet = Object.freeze(
 const appRouteTestIds = Object.freeze({
   "app-shell": "app-shell",
   "workbook-current-user": "workbook-current-user",
-  "workbook-loading": "workbook-loading",
 } satisfies Record<AppRouteSelector, string>);
 
 const incidentAdministrationTestIds = Object.freeze({
-  "membership-audit-apply-filters": "membership-audit-apply-filters",
   "membership-audit-status": "membership-audit-status",
-  "membership-audit-empty": "membership-audit-empty",
   "membership-audit-list": "membership-audit-list",
-  "membership-audit-load-more": "membership-audit-load-more",
   "membership-audit-note": "membership-audit-note",
 
   "admin-action-message": "incident-admin-action-message",
   "admin-error-code": "incident-admin-error-code",
-  "admin-status": "incident-admin-status",
   "close-button": "incident-close-button",
   "lifecycle-reason": "incident-lifecycle-reason",
-  "lifecycle-panel": "incident-lifecycle-panel",
-  "lifecycle-current": "incident-lifecycle-current",
-  "lifecycle-review": "incident-lifecycle-review",
   "lifecycle-confirm": "incident-lifecycle-confirm",
   "lifecycle-outcome": "incident-lifecycle-outcome",
   "lifecycle-replay": "incident-lifecycle-replay",
-  "lifecycle-notice": "incident-lifecycle-notice",
-  "lifecycle-refresh": "incident-lifecycle-refresh",
   "patch-button": "incident-patch-button",
-  "patch-current-phase": "incident-patch-current-phase",
-  "patch-description": "incident-patch-description",
-  "patch-external-case": "incident-patch-external-case",
   "patch-readonly-note": "incident-patch-readonly-note",
-  "patch-severity": "incident-patch-severity",
-  "patch-tlp": "incident-patch-tlp",
   "pref-default-sheet-ref": "incident-pref-default-sheet-ref",
   "pref-home-sheet-ref": "incident-pref-home-sheet-ref",
   "reopen-button": "incident-reopen-button",
-  "summary-closed-at": "incident-summary-closed-at",
+  "summary-card": "incident-summary-card",
   "summary-current-phase": "incident-summary-current-phase",
-  "summary-description": "incident-summary-description",
   "summary-key": "incident-summary-key",
   "summary-primary-external-case-ref":
     "incident-summary-primary-external-case-ref",
   "summary-role": "incident-summary-role",
-  "summary-severity": "incident-summary-severity",
   "summary-status": "incident-summary-status",
   "summary-title": "incident-summary-title",
   "summary-tlp": "incident-summary-tlp",
-  "summary-version": "incident-summary-version",
 } satisfies Record<IncidentAdministrationSelector, string>);
 
 const publicErrorSurfaces = Object.freeze(
@@ -423,10 +341,8 @@ const incidentImportTestIds = Object.freeze({
   form: "incident-import-form",
   file: "incident-import-file",
   admission: "incident-import-admission",
-  jobs: "incident-import-jobs",
   detail: "incident-import-detail",
   progress: "incident-import-progress",
-  feedback: "incident-import-feedback",
 });
 export function incidentImportTestId(
   selector: keyof typeof incidentImportTestIds,
@@ -530,10 +446,6 @@ export function incidentControlsSurfaceTestId(): StableTestId {
   return stableTestId("incident-controls-surface");
 }
 
-export function incidentControlsStatusTestId(): StableTestId {
-  return incidentAdministrationTestId("admin-status");
-}
-
 export function incidentControlsActionMessageTestId(): StableTestId {
   return incidentAdministrationTestId("admin-action-message");
 }
@@ -580,10 +492,6 @@ export function incidentMembershipRowTestId(userId: string): string {
   return incidentMembershipControlTestId("row", userId);
 }
 
-export function incidentMembershipVersionTestId(userId: string): string {
-  return incidentMembershipControlTestId("version", userId);
-}
-
 export function incidentMembershipRoleInputTestId(userId: string): string {
   return incidentMembershipControlTestId("roleInput", userId);
 }
@@ -620,10 +528,6 @@ export function incidentMembershipAuditRowTestId(
   );
 }
 
-export function extensionProfileRowTestId(profileId: string): string {
-  return encodedTestId("extension", profileId, "extension_profile_id");
-}
-
 export function referencePackAdminPanelTestId(): string {
   return "reference-pack-admin-panel";
 }
@@ -654,10 +558,6 @@ export function referencePackCancelButtonTestId(): string {
 
 export function referencePackRefreshAllButtonTestId(): string {
   return "reference-pack-refresh-all";
-}
-
-export function referencePackRefreshSelectedButtonTestId(): string {
-  return "reference-pack-refresh-selected";
 }
 
 export function referencePackRowTestId(
@@ -703,7 +603,6 @@ function requireIncidentControlsSection(
 
 const incidentMembershipControlPrefixes = {
   row: "incident-membership-row",
-  version: "incident-membership-version",
   roleInput: "incident-membership-role-input",
   patch: "incident-membership-patch",
   delete: "incident-membership-delete",

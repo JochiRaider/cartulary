@@ -2082,11 +2082,11 @@ test("Existing reference cell picker keeps keyboard browsing local and commits e
     name: "Choose source party",
     exact: true,
   });
-  await expect(popup).toContainText("Page 1: 100 candidates; more available");
+  await expect(popup).toContainText("100 candidates on this page.");
   const next = popup.getByRole("button", { name: "Next", exact: true });
   await next.focus();
   await next.press("Enter");
-  await expect(popup).toContainText("Page 2: 5 candidates; end of this source");
+  await expect(popup).toContainText("5 candidates on this page.");
   await expect(next).toBeFocused();
   await expect(next).toHaveAttribute("aria-disabled", "true");
   const list = popup.getByRole("listbox", { name: "Source Party candidates" });
@@ -2102,10 +2102,10 @@ test("Existing reference cell picker keeps keyboard browsing local and commits e
   await expect(input).toHaveValue("");
   await trigger.focus();
   await trigger.press("Enter");
-  await expect(popup).toContainText("Page 1: 100 candidates");
+  await expect(popup).toContainText("100 candidates on this page.");
   await next.focus();
   await next.press("Enter");
-  await expect(popup).toContainText("Page 2: 5 candidates");
+  await expect(popup).toContainText("5 candidates on this page.");
   await list.selectOption(chosen);
   const accept = popup.getByRole("button", {
     name: "Use selection",

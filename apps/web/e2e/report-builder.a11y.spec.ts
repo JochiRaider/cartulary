@@ -35,7 +35,10 @@ import {
   uploadScreenshot,
 } from "./support/reportBuilder/screenshots";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { expectFieldGroupBoundariesFromTokens } from "./support/workbook/presentationGeometry";
 import { expectStatusStripIntact } from "./support/workbook/responsiveControls";
+
+test.use({ runtimeErrors: "reject" });
 
 const id = reportBuilderTestId;
 
@@ -48,6 +51,42 @@ async function press(control: Locator, key = "Enter") {
   await control.focus();
   await expectVisibleFocus(control);
   await control.press(key);
+}
+
+/** An element's font size and weight, as computed. */
+const typeOf = (target: Locator) =>
+  target.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return `${style.fontSize} ${style.fontWeight}`;
+  });
+
+/**
+ * The ribbon's items are one family (Design §12.2): every control is a
+ * button with the commands' type, a toggle among them, and none is a tab.
+ */
+async function expectRibbonIsOneFamily(page: Page) {
+  const controls = await page
+    .getByTestId(id("ribbon"))
+    .locator("[data-ct-control]")
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const style = getComputedStyle(element);
+        return {
+          name: element.textContent?.trim() ?? "",
+          family: element.getAttribute("data-ct-control"),
+          type: `${style.fontSize} ${style.fontWeight}`,
+        };
+      }),
+    );
+  expect(controls.length).toBeGreaterThan(0);
+  const commandType = await typeOf(page.getByTestId(id("present")));
+  for (const control of controls)
+    expect.soft(control, control.name).toEqual({
+      name: control.name,
+      family: "button",
+      type: commandType,
+    });
+  return controls.map((control) => control.name);
 }
 
 const reflows = (page: Page) =>
@@ -157,6 +196,27 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
     id("slide-list"),
   ]);
 
+  // A slide's entry and a region of the canvas are picture parts: the
+  // control layer shows the pointer on the real ones, over the builder's own
+  // rules for them.
+  const entry = page.getByTestId(reportBuilderSlideTestId("third", "select"));
+  const fill = () =>
+    entry.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const entryRest = await fill();
+  await entry.hover();
+  await expect.poll(fill).not.toBe(entryRest);
+  const region = page.getByTestId(
+    reportBuilderBlockTestId("first_text", "select"),
+  );
+  const outline = () =>
+    region.evaluate((element) => getComputedStyle(element).outlineStyle);
+  expect(await outline()).toBe("none");
+  await region.hover();
+  await expect.poll(outline).toBe("dashed");
+  await page.mouse.move(0, 0);
+  await expect.poll(fill).toBe(entryRest);
+  await expect.poll(outline).toBe("none");
+
   // Slide order: the Slide menu opens on its first item; Move later
   // announces the place and the moved slide's thumbnail takes focus.
   await press(page.getByTestId(id("slide-menu")));
@@ -182,6 +242,18 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
   await press(
     page.getByTestId(reportBuilderBlockTestId("second_diagram", "select")),
   );
+  // The ribbon's labels have its commands' type, and no field group keeps
+  // the browser's frame.
+  const commandType = await typeOf(page.getByTestId(id("block-menu")));
+  const ribbonLabels = await page
+    .getByTestId(id("ribbon"))
+    .locator("label")
+    .all();
+  expect(ribbonLabels.length).toBeGreaterThan(0);
+  for (const label of ribbonLabels)
+    expect.soft(await typeOf(label), await label.innerText()).toBe(commandType);
+  expect(await expectRibbonIsOneFamily(page)).toContain("Dim");
+  await expectFieldGroupBoundariesFromTokens(page);
   await press(page.getByTestId(id("block-menu")));
   await press(
     page.getByTestId(
@@ -230,6 +302,37 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
   await press(
     page.getByTestId(reportBuilderBlockTestId("first_image", "select")),
   );
+  // The mark tools are toggles of the same family as the commands.
+  await expect(page.getByTestId(id("image-cover"))).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  expect(await expectRibbonIsOneFamily(page)).toEqual(
+    expect.arrayContaining(["Highlight", "Arrow", "Label", "Cover", "Dim"]),
+  );
+  // An armed tool shows the family's pressed paint and gives it up again.
+  // The paint is read once the fade out of the pointer state has ended.
+  const cover = page.getByTestId(id("image-cover"));
+  const coverPaint = () =>
+    cover.evaluate(async (element) => {
+      await new Promise(requestAnimationFrame);
+      await Promise.all(
+        element
+          .getAnimations()
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+      return getComputedStyle(element).backgroundColor;
+    });
+  await expect(cover).not.toHaveAttribute("aria-disabled", "true");
+  const unarmed = await coverPaint();
+  await cover.click();
+  await expect(cover).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(0, 0);
+  expect(await coverPaint()).not.toBe(unarmed);
+  await cover.click();
+  await expect(cover).toHaveAttribute("aria-pressed", "false");
+  await page.mouse.move(0, 0);
+  expect(await coverPaint()).toBe(unarmed);
   await press(controls);
   // The fields show the whole image once its size is read. The area stays on
   // the image: narrow it first, then move it.
@@ -264,8 +367,19 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
   await press(present);
   const presenting = page.getByTestId(id("presenting"));
   await expect(presenting).toBeFocused();
+  // Tab leaves focus on the slide, and the keys answer after it: a presenter
+  // cannot see which element has focus.
+  await page.keyboard.press("Tab");
+  await expect(presenting).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(presenting).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(live).toContainText("Slide 3 of 3");
+  // The keys answer when focus is off the slide too.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect(presenting).not.toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(live).toContainText("Slide 2 of 3");
   await page.keyboard.press("Escape");
   await expect(presenting).toHaveCount(0);
   await expect(present).toBeFocused();

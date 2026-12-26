@@ -63,11 +63,11 @@ taken.
 | [useImageParts.tsx](useImageParts.tsx) | The selected image's part, tool, focus and label editing, its edits through the deck with their announcements, the slide shown at a mark's step, and its tools listed as unavailable while it loads or is withheld. |
 | [stepTools.tsx](stepTools.tsx) | The step control that shows the slide at any step, named `Start` and then `Step 1 of 3` and so on, the Step menu (`Always shown`, or a step up to one past the slide's last, at most 20, the current one marked), and the Dim toggle. |
 | [stepBadges.ts](stepBadges.ts) | Where the canvas puts a step number beside each block, flowchart box and arrow that has a step; builder controls, never drawn into the slide. |
-| [ToolButton.tsx](ToolButton.tsx) | A ribbon button that stays focusable and is announced as unavailable when it cannot act. |
+| [ToolButton.tsx](ToolButton.tsx) | A ribbon button that stays focusable and is announced as unavailable when it cannot act, and the ribbon's toggle button: a button with a pressed state for a tool that is armed and for a property of the selection switched on and off. |
 | [canvasDrag.ts](canvasDrag.ts) | Pointer drags of column and row boundaries, blocks and crop handles: the change shown while dragging, applied on release, cancelled by Escape. |
 | [canvasGeometry.ts](canvasGeometry.ts) | Where the kit drew the title, rows, columns and blocks, the canvas controls over them, drop places, twelfths, row shares and crops for drags. |
 | [canvasPlaces.ts](canvasPlaces.ts) | The column the controls act on, where an added block goes, keyboard move targets, column resize steps and the move announcement. |
-| [canvasStyles.ts](canvasStyles.ts) | The canvas region's stylesheet, from design tokens. |
+| [canvasStyles.ts](canvasStyles.ts) | The canvas region's stylesheet, from design tokens. The title, columns, blocks, drawing parts, image parts and the changed-record mark are picture parts: the control layer paints them at rest and under the pointer, and this sheet keeps their layout, selected and focus rules. |
 | [canvasToolbar.tsx](canvasToolbar.tsx) | The canvas's ribbon tools: insert a block, the Block, Column and Row menus and height choice that are every drag's keyboard path, Edit block, Edit drawing, the selected block's Step and Dim, and the steps. |
 
 ## Tests

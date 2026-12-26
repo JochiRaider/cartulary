@@ -4,8 +4,7 @@ import {
   incidentControlsScrollportTestId,
 } from "@cartulary/ui-contracts";
 import type { ReactNode, RefObject } from "react";
-import { IconButton } from "../../shared/controls/controls";
-import { Icon } from "../../shared/controls/icons";
+import { PanelHeader } from "../../shared/PanelHeader";
 import type { WorkbookIncidentControlsMenuItem } from "../../shared/workbookShellContracts";
 
 type IncidentControlsDrawerProps = {
@@ -44,28 +43,17 @@ export function IncidentControlsDrawer({
         }
       }}
     >
-      <header style={supportRegionHeaderStyle}>
-        <div>
-          <p style={supportRegionEyebrowStyle}>Controls</p>
-          <h2
-            id="incident-controls-panel-title"
-            style={supportRegionTitleStyle}
-          >
-            {activeMenuItem.label}
-          </h2>
-        </div>
-        <IconButton
-          ref={closeButtonRef}
-          label="Close incident controls"
-          data-testid={incidentControlsCloseButtonTestId()}
-          style={{ flex: "0 0 auto" }}
-          onClick={() => {
-            onClose({ restoreTriggerFocus: true });
-          }}
-        >
-          <Icon id="close" />
-        </IconButton>
-      </header>
+      <PanelHeader
+        context="Controls"
+        title={activeMenuItem.label}
+        titleId="incident-controls-panel-title"
+        closeLabel="Close incident controls"
+        closeRef={closeButtonRef}
+        closeTestId={incidentControlsCloseButtonTestId()}
+        onClose={() => {
+          onClose({ restoreTriggerFocus: true });
+        }}
+      />
       <div
         data-testid={incidentControlsScrollportTestId()}
         style={supportRegionBodyStyle}
@@ -93,33 +81,6 @@ const supportRegionStyle = {
   borderRadius: "var(--ct-rounded-sm)",
   background: "var(--ct-colors-surface-1)",
   boxShadow: "var(--ct-elevation-drawer)",
-};
-
-const supportRegionHeaderStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: "var(--ct-spacing-md)",
-  minWidth: 0,
-  padding: "0.7rem 0.85rem",
-  borderBottom: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-2)",
-};
-
-const supportRegionEyebrowStyle = {
-  margin: 0,
-  fontSize: "0.69rem",
-  lineHeight: 1.2,
-  letterSpacing: 0,
-  textTransform: "uppercase" as const,
-  color: "var(--ct-colors-ink-subtle)",
-  fontWeight: 700,
-};
-
-const supportRegionTitleStyle = {
-  margin: "0.15rem 0 0",
-  fontSize: "1rem",
-  lineHeight: 1.2,
 };
 
 const supportRegionBodyStyle = {

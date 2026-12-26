@@ -23,12 +23,6 @@
         "expected_count": 1
       },
       {
-        "id": "graph-result-id",
-        "target": "[data-generated-metadata=\"graph-result-id\"]",
-        "replacement": "gpres_VISUAL\u2026RESULT",
-        "expected_count": 1
-      },
-      {
         "id": "incident-key",
         "target": "[data-generated-metadata=\"incident-key\"]",
         "replacement": "IR-VISUAL-FIXTURE",
@@ -68,12 +62,6 @@
         "target": "[data-generated-metadata=\"lifecycle-current-key\"]",
         "expected_count": 1,
         "replacement": "IR-VISUAL-FIXTURE"
-      },
-      {
-        "id": "lifecycle-incident-id",
-        "target": "[data-generated-metadata=\"lifecycle-incident-id\"]",
-        "expected_count": 1,
-        "replacement": "00000000-0000-0000-0000-000000000000"
       },
       {
         "id": "lifecycle-review-key",
@@ -1073,12 +1061,6 @@
         "id": "account-actor",
         "target": "[data-generated-metadata=\"account-actor\"]",
         "replacement": "Playwright Worker Admin",
-        "expected_count": 1
-      },
-      {
-        "id": "graph-result-id",
-        "target": "[data-generated-metadata=\"graph-result-id\"]",
-        "replacement": "gpres_VISUAL\u2026RESULT",
         "expected_count": 1
       },
       {
@@ -2259,12 +2241,6 @@
         "replacement": "IR-VISUAL-FIXTURE"
       },
       {
-        "id": "lifecycle-incident-id",
-        "target": "[data-generated-metadata=\"lifecycle-incident-id\"]",
-        "expected_count": 1,
-        "replacement": "00000000-0000-0000-0000-000000000000"
-      },
-      {
         "id": "lifecycle-review-key",
         "target": "[data-generated-metadata=\"lifecycle-review-key\"]",
         "expected_count": 1,
@@ -2352,12 +2328,6 @@
         "target": "[data-generated-metadata=\"lifecycle-current-key\"]",
         "expected_count": 1,
         "replacement": "IR-VISUAL-FIXTURE"
-      },
-      {
-        "id": "lifecycle-incident-id",
-        "target": "[data-generated-metadata=\"lifecycle-incident-id\"]",
-        "expected_count": 1,
-        "replacement": "00000000-0000-0000-0000-000000000000"
       },
       {
         "id": "lifecycle-review-key",
@@ -2933,12 +2903,6 @@
         "replacement": "IR-VISUAL-FIXTURE"
       },
       {
-        "id": "lifecycle-incident-id",
-        "target": "[data-generated-metadata=\"lifecycle-incident-id\"]",
-        "expected_count": 1,
-        "replacement": "00000000-0000-0000-0000-000000000000"
-      },
-      {
         "id": "lifecycle-review-key",
         "target": "[data-generated-metadata=\"lifecycle-review-key\"]",
         "expected_count": 1,
@@ -3451,12 +3415,6 @@
         "expected_count": 1
       },
       {
-        "id": "graph-result-id",
-        "target": "[data-generated-metadata=\"graph-result-id\"]",
-        "replacement": "gpres_VISUAL\u2026RESULT",
-        "expected_count": 1
-      },
-      {
         "id": "incident-key",
         "target": "[data-generated-metadata=\"incident-key\"]",
         "replacement": "IR-VISUAL-FIXTURE",
@@ -3593,12 +3551,6 @@
         "target": "[data-generated-metadata=\"lifecycle-current-key\"]",
         "expected_count": 1,
         "replacement": "IR-VISUAL-FIXTURE"
-      },
-      {
-        "id": "lifecycle-incident-id",
-        "target": "[data-generated-metadata=\"lifecycle-incident-id\"]",
-        "expected_count": 1,
-        "replacement": "00000000-0000-0000-0000-000000000000"
       },
       {
         "id": "lifecycle-review-key",
@@ -3739,12 +3691,6 @@
         "target": "[data-generated-metadata=\"lifecycle-current-key\"]",
         "expected_count": 1,
         "replacement": "IR-VISUAL-FIXTURE"
-      },
-      {
-        "id": "lifecycle-incident-id",
-        "target": "[data-generated-metadata=\"lifecycle-incident-id\"]",
-        "expected_count": 1,
-        "replacement": "00000000-0000-0000-0000-000000000000"
       },
       {
         "id": "lifecycle-review-key",
@@ -4030,12 +3976,6 @@
         "target": "[data-generated-metadata=\"lifecycle-current-key\"]",
         "expected_count": 1,
         "replacement": "IR-VISUAL-FIXTURE"
-      },
-      {
-        "id": "lifecycle-incident-id",
-        "target": "[data-generated-metadata=\"lifecycle-incident-id\"]",
-        "expected_count": 1,
-        "replacement": "00000000-0000-0000-0000-000000000000"
       },
       {
         "id": "lifecycle-review-key",

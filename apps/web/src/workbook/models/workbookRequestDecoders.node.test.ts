@@ -8,13 +8,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildPatchRecordRequest,
   decodeCollectionActions,
-  decodeCreateRecordLinkedNoteRequest,
   decodeCreateViewRowRequest,
   decodeRecordPatchChanges,
 } from "./workbookRequestDecoders";
 
 describe("Workbook request decoders", () => {
-  it("constructs exact create, linked-note, collection, and patch requests", () => {
+  it("constructs exact create, collection, and patch requests", () => {
     const timeline = requireViewContract(timelineViewSchemaId);
     const create = {
       client_txn_id: "txn-create",
@@ -36,7 +35,6 @@ describe("Workbook request decoders", () => {
         kind: "collection_actions_v1",
       },
     };
-    expect(decodeCreateRecordLinkedNoteRequest(linkedNote)).toEqual(linkedNote);
     expect(decodeCollectionActions(linkedNote["note.tags"])).toEqual(
       linkedNote["note.tags"],
     );
@@ -127,12 +125,6 @@ describe("Workbook request decoders", () => {
       decodeCollectionActions({
         actions: [{ op: "add_tag", tag_name: "" }],
         kind: "collection_actions_v1",
-      }),
-    ).toBeNull();
-    expect(
-      decodeCreateRecordLinkedNoteRequest({
-        client_txn_id: "txn-note",
-        "timeline.activity_synopsis_text": "wrong owner",
       }),
     ).toBeNull();
   });

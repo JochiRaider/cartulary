@@ -45,7 +45,6 @@ export function EvidenceAttachmentEntry({
   busy,
   onAttach,
   compact = false,
-  regionTestId,
 }: {
   readonly title: string;
   readonly testId: string;
@@ -53,7 +52,6 @@ export function EvidenceAttachmentEntry({
   readonly busy: boolean;
   readonly onAttach: (files: readonly File[]) => void;
   readonly compact?: boolean;
-  readonly regionTestId?: string | undefined;
 }) {
   const description = useId();
   const disabled = disabledReason !== null || busy;
@@ -98,7 +96,6 @@ export function EvidenceAttachmentEntry({
   if (compact) return controls;
   return (
     <section
-      data-testid={regionTestId}
       aria-label={`File attachment for ${title}`}
       tabIndex={-1}
       aria-describedby={description}

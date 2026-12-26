@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { queryEntryCapacity } from "../models/workbookViewBarWorkingSet";
 import {
   selectWorkbookBlockMode,
   selectWorkbookChromeMode,
-  workbookQueryChipCapacity,
 } from "./workbookResponsiveLayout";
 
 describe("workbook responsive layout model", () => {
@@ -53,7 +53,7 @@ describe("workbook responsive layout model", () => {
   ] as const)(
     "caps visible query chips in %s mode at %i",
     (chromeMode, expectedCapacity) => {
-      expect(workbookQueryChipCapacity(chromeMode)).toBe(expectedCapacity);
+      expect(queryEntryCapacity(chromeMode)).toBe(expectedCapacity);
     },
   );
 });

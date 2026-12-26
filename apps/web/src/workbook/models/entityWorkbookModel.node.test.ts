@@ -4,7 +4,6 @@ import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { buildMergePlan, mergeIdentifierOutcomeText } from "./entityMergePlan";
 import {
   entityContractColumnWidth,
-  entityGroupLabel,
   entityRowFromApi,
 } from "./entityWorkbookModel";
 import {
@@ -322,18 +321,9 @@ describe("entityWorkbookModel", () => {
     ]);
   });
 
-  it("keeps entity grouping and column widths contract-key based", () => {
+  it("keeps entity column widths contract-key based", () => {
     const hosts = requireViewContract(hostsViewSchemaId);
     const identities = requireViewContract(identitiesViewSchemaId);
-    const host = entityRowFromApi(
-      entityRow("host-1", {
-        "host.display_name": { value: "Endpoint" },
-        "host.host_state": { value: "" },
-      }),
-      "host",
-    );
-
-    expect(entityGroupLabel(host, "host.host_state")).toBe("Unassigned");
     const displayNameField = hosts.fieldMap["host.display_name"];
     const aliasesField = identities.fieldMap["identity.aliases"];
     expect(displayNameField).toBeDefined();

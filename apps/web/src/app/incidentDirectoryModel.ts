@@ -3,6 +3,7 @@ import type {
   HTTPOperationFailureCode,
   HTTPOperationResult,
 } from "../services/browserApi";
+import { countNoun } from "../shared/countNoun";
 import type {
   IncidentDirectoryPaging,
   IncidentDirectoryResource,
@@ -378,5 +379,5 @@ export function incidentDirectoryStatusText(
     return "Searching visible incidents…";
   if (state.phase !== "ready") return "Loading visible incidents…";
   if (state.incidents.length === 0) return "No visible incidents yet.";
-  return `Loaded ${state.incidents.length} incident${state.incidents.length === 1 ? "" : "s"}${state.paging?.has_more ? "; more available." : "."}`;
+  return `${countNoun(state.incidents.length, "incident", "incidents")}${state.paging?.has_more ? "; more available." : "."}`;
 }

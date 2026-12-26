@@ -201,8 +201,8 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
           </div>
           {state.paused && (
             <p>
-              Observation is paused. Refresh to check the job; server work may
-              continue.
+              Updates are paused. Refresh to check the job; it may still be
+              running.
             </p>
           )}
         </div>
@@ -333,9 +333,7 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
           {state.retainedBusy && <p role="status">Loading report files…</p>}
           {state.retainedProblem && <p role="alert">{state.retainedProblem}</p>}
           {state.retainedArtifacts?.length === 0 && (
-            <p role="status">
-              No transferred report files are retained for this incident.
-            </p>
+            <p role="status">This incident has no transferred report files.</p>
           )}
           {state.retainedArtifacts && state.retainedArtifacts.length > 0 && (
             <ul>

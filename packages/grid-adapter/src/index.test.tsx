@@ -90,6 +90,13 @@ function gridAnchor(recordId: string, fieldKey: string) {
   };
 }
 
+function ownRowClassNames(row: HTMLElement): readonly string[] {
+  return row.className
+    .split(" ")
+    .filter((name) => name.startsWith("cartulary-grid-row"))
+    .sort();
+}
+
 describe("grid-adapter", () => {
   it("keeps gutter header content and names aligned through empty explicit and grouped labels in both bindings", async () => {
     for (const { Grid } of semanticContractBindings) {
@@ -176,6 +183,27 @@ describe("grid-adapter", () => {
       }
       view.rerender(
         <Grid {...props} dataRows={[]} rowGutter={{ label: "" }} />,
+      );
+      expect(
+        screen.getByRole("columnheader", { name: "Row" }).textContent,
+      ).toBe("Row");
+      // A header whose visible label abbreviates its name keeps the name.
+      view.rerender(
+        <Grid
+          {...props}
+          rowGutter={{
+            accessibleLabel: "Source row",
+            headerTestId: "gutter-header",
+          }}
+        />,
+      );
+      const abbreviated = screen.getByRole("columnheader", {
+        name: "Source row",
+      });
+      expect(abbreviated.textContent).toBe("Row");
+      expect(screen.getByTestId("gutter-header")).toBe(abbreviated);
+      view.rerender(
+        <Grid {...props} rowGutter={{ headerTestId: "gutter-header" }} />,
       );
       expect(
         screen.getByRole("columnheader", { name: "Row" }).textContent,
@@ -810,6 +838,7 @@ describe("grid-adapter", () => {
             },
           },
         ],
+        readOnlyDescription: "Extension rows are read-only.",
         surface: {
           extensionProfileId: "network_flow_activity",
           gridSchemaId: "network_flow.accepted_rows.v1",
@@ -1365,16 +1394,29 @@ describe("grid-adapter", () => {
             testId: "extension-live-row",
           },
         ]}
-        interactionMode={{ kind: "read_only", label: "Analysis is read-only" }}
         onSelectRow={onSelectRow}
+        readOnlyDescription="Analysis rows are read-only. Selection and copy are available."
         surface={extensionSurface}
       />
     );
     const rendered = render(grid("Accepted Network Flow resources"));
 
+    // A grid that never edits declares no interaction mode: it draws no state
+    // over its rows, and its description says what it is (Design §12.8).
+    const liveGrid = screen.getByRole("grid", {
+      name: "Accepted Network Flow resources",
+    });
+    expect(liveGrid.getAttribute("aria-description")).toContain(
+      "Analysis rows are read-only. Selection and copy are available.",
+    );
+    await waitFor(() =>
+      expect(liveGrid.getAttribute("aria-readonly")).toBe("true"),
+    );
     expect(
-      screen.getByRole("grid", { name: "Accepted Network Flow resources" }),
-    ).toBeTruthy();
+      rendered.container.querySelector(
+        ".cartulary-grid-operational-state-plane",
+      ),
+    ).toBeNull();
     const row = await screen.findByTestId("extension-live-row");
     expect(row.getAttribute("data-grid-row-identity-kind")).toBe(
       "extension_resource",
@@ -1428,6 +1470,7 @@ describe("grid-adapter", () => {
           getTestId: () => "extension-group-row",
           getValue: (row) => row.state,
         }}
+        readOnlyDescription="Contributors are read-only."
         surface={{
           kind: "extension_grid",
           extensionProfileId: "network_flow_activity",
@@ -1871,7 +1914,6 @@ describe("grid-adapter", () => {
             ? { conflicted: true, findMatch: "current" }
             : { invalid: { message: "Choose an allowed state" } }
         }
-        getRowState={() => ({ pending: true })}
         dataRows={[statefulRow]}
         rowGutter={{ label: "Row", width: 48 }}
         surface={{ kind: "view_schema", viewSchemaId: "test.view" }}
@@ -1880,23 +1922,26 @@ describe("grid-adapter", () => {
 
     const row = await screen.findByTestId("stateful-row");
     await waitFor(() => {
-      expect(row.getAttribute("aria-busy")).toBe("true");
       expect(row.getAttribute("aria-current")).toBe("true");
       expect(row.getAttribute("aria-selected")).toBe("true");
-      expect(row.className).toContain("cartulary-grid-row-is-pending");
-      expect(row.className).toContain("cartulary-grid-row-is-stale");
     });
-    // What the owner reports for a row shows as one marker in its gutter. A
-    // stale block is told by the grid's body state, not on every row.
+    // A row shows only the selection the adapter owns. A stale block is told
+    // by the grid's body state and a write by its cell, so neither marks the
+    // row or its gutter.
+    expect(ownRowClassNames(row)).toEqual([
+      "cartulary-grid-row",
+      "cartulary-grid-row-is-bulk-selected",
+      "cartulary-grid-row-is-inspector-active",
+    ]);
+    expect(row.getAttribute("aria-busy")).toBeNull();
+    expect(row.getAttribute("aria-description")).toBe(
+      "data row is open in the inspector. data row is selected for bulk actions",
+    );
     const gutter = row.querySelector<HTMLElement>(
       '[data-grid-field-key="__cartulary_row_gutter__"]',
     );
-    expect(
-      gutter?.querySelector('[role="img"][aria-label="Pending data row"]'),
-    ).toBeTruthy();
-    expect(
-      gutter?.querySelector('[data-grid-state-marker="stale"]'),
-    ).toBeNull();
+    expect(gutter).toBeTruthy();
+    expect(gutter?.querySelector("[data-grid-state-marker]")).toBeNull();
 
     const labelContent = row.querySelector<HTMLElement>(
       '[data-grid-field-key="label"]',
@@ -1963,7 +2008,6 @@ describe("grid-adapter", () => {
             ? { conflicted: true }
             : { invalid: { message: "Choose an allowed state" } }
         }
-        getRowState={() => ({ pending: true })}
         onActiveCellChange={onSupportActiveCellChange}
         onSelectRow={onSupportSelectRow}
         dataRows={[{ ...statefulRow, testId: "stateful-row-test-support" }]}
@@ -1975,21 +2019,20 @@ describe("grid-adapter", () => {
     const supportGutter = supportRow.querySelector<HTMLElement>(
       '[data-grid-field-key="__cartulary_row_gutter__"]',
     );
-    expect(
-      supportGutter?.querySelector(
-        '[role="img"][aria-label="Pending data row"]',
-      ),
-    ).toBeTruthy();
-    expect(
-      supportGutter?.querySelector('[data-grid-state-marker="stale"]'),
-    ).toBeNull();
+    expect(supportGutter).toBeTruthy();
+    expect(supportGutter?.querySelector("[data-grid-state-marker]")).toBeNull();
     const supportLabelCell = supportRow.querySelector<HTMLElement>(
       '[role="gridcell"][data-grid-field-key="label"]',
     );
     const supportStateCell = supportRow.querySelector<HTMLElement>(
       '[role="gridcell"][data-grid-field-key="state"]',
     );
-    expect(supportRow.getAttribute("aria-busy")).toBe("true");
+    expect(ownRowClassNames(supportRow)).toEqual([
+      "cartulary-grid-row",
+      "cartulary-grid-row-is-bulk-selected",
+      "cartulary-grid-row-is-inspector-active",
+    ]);
+    expect(supportRow.getAttribute("aria-busy")).toBeNull();
     expect(supportRow.getAttribute("aria-current")).toBe("true");
     expect(supportRow.getAttribute("aria-selected")).toBe("true");
     expect(supportLabelCell?.dataset.gridPrimaryState).toBe("conflicted");
@@ -2201,6 +2244,7 @@ describe("grid-adapter", () => {
             testId: "extension-action-row",
           },
         ]}
+        readOnlyDescription="Extension rows are read-only."
         surface={{
           kind: "extension_grid",
           extensionProfileId: "test_extension",

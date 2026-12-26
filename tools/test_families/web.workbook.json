@@ -580,7 +580,7 @@
           "authoring candidate presentation clears labels on revision invalidation and recovers selected presentation from a new authorized page",
           "authoring candidate presentation conceals typed authorization failures and fences obsolete authority callbacks on target replacement",
           "authoring candidate presentation exposes full single-candidate identities with native keyboard selection and independent disabled groups",
-          "authoring candidate presentation keeps Retry connected through failure success and restart while blocking duplicate activation",
+          "authoring candidate presentation keeps Retry through its held read and a repeated failure, removes it on success and restart, and blocks duplicate activation",
           "authoring candidate presentation keeps equal-label single choice staged with exact retained metadata across pages and cancellation",
           "authoring candidate presentation keeps keyboard focus on held First Refresh Next and Previous reads and exhausted controls",
           "authoring candidate presentation keeps member and record label contexts separate for equal opaque IDs",
@@ -1858,7 +1858,7 @@
       "selector": {
         "file": "apps/web/src/workbook/models/entityWorkbookModel.node.test.ts",
         "titles": [
-          "entityWorkbookModel keeps entity grouping and column widths contract-key based"
+          "entityWorkbookModel keeps entity column widths contract-key based"
         ],
         "project_id": "node-unit"
       },
@@ -2452,7 +2452,7 @@
       "selector": {
         "file": "apps/web/src/workbook/models/genericWorkbookModel.node.test.ts",
         "titles": [
-          "genericWorkbookModel keeps multiline detection, party email extraction, and mutation error parsing stable"
+          "genericWorkbookModel keeps multiline detection and party email extraction stable"
         ],
         "project_id": "node-unit"
       },
@@ -2627,7 +2627,6 @@
           "workbookGridQueryControls parses controlled values exactly and rejects malformed filter drafts",
           "workbookGridQueryControls projects closure-free semantic chips in canonical responsive order",
           "workbookGridQueryControls projects deterministic semantic slots at maximum query pressure",
-          "workbookGridQueryControls projects one closure-free working set across saved-view, query, layout, and focus state",
           "workbookGridQueryControls projects requested additions, edits and removals against accepted filters",
           "workbookGridQueryControls rejects a ninth or duplicate sort and recovers admission after removal",
           "workbookGridQueryControls rejects impossible date equality and reversed date ranges",
@@ -5572,9 +5571,9 @@
           "keeps First and Previous as focus anchors during held reads",
           "keeps a keyboard-activated Next focusable through pending and exhausted reads",
           "keeps keyboard Retry present during a held read and permits repeated failure",
-          "keeps settled collection Retry geometry while plain activations retain every staged identity",
           "moves staged removal focus by stable identity and leaves the parent draft untouched",
           "navigates the query disclosure without submitting an enclosing form and keeps membership unfiltered",
+          "removes collection Retry once its read succeeds while plain activations retain every staged identity",
           "retires a pending read when the ordinary filter is applied",
           "retires a pending read when the parent record is replaced",
           "retires pending read focus on source replacement and popup closure",
@@ -6039,7 +6038,6 @@
           "support TimelineWorkbookRuntimeFixture reveals a clipped inspect action after an auto-resolution collection patch",
           "support TimelineWorkbookRuntimeFixture suppresses self-originated websocket invalidations and reloads for external ones",
           "support TimelineWorkbookRuntimeFixture treats Enter followed by blur as one hostRefs collection commit",
-          "support workbook helpers builds explicit mention route action payloads",
           "support workbook helpers builds inspector mentions and auto-resolution notices from row deltas",
           "support workbook helpers reads manual and auto-resolved collection items without dropping confidence nulls"
         ]
@@ -6989,7 +6987,7 @@
           "Mention obsolete authority failure cannot affect a replacement entity type",
           "Mention restart retains selected observation and search without admitting an unvalidated target",
           "Mention retry remains connected and focused while its response is held",
-          "Mention scope replacement retires pending read focus intent",
+          "Mention scope replacement hands a removed paging command's focus to the chooser once",
           "Mention search defers composition fences late results and bounds page checkpoints independently of selection",
           "Mention server-invalid continuation retains failed identity and requires Restart"
         ],
@@ -8688,7 +8686,7 @@
           "workbookQuery builds every declared filter operator without losing argument shape",
           "workbookQuery builds tag and boolean filters from the client-local draft state",
           "workbookQuery compares timestamp ranges as nanosecond instants with offset and inclusive equality semantics",
-          "workbookQuery describes filter chip labels from contract metadata",
+          "workbookQuery enforces the owner limit on a replaced sort",
           "workbookQuery initializes filter drafts from the declared contract operators",
           "workbookQuery keeps a full semantic layout permutation while compiling visible columns",
           "workbookQuery keeps grouping separate from authored sorting and cleared overrides",
@@ -8701,7 +8699,6 @@
           "workbookQuery rejects structural layout keys and out-of-range widths",
           "workbookQuery retains enum custom literals case variants and mixed equality shapes",
           "workbookQuery round trips declared boolean scalar set and null operands without changing JSON types",
-          "workbookQuery supports ordered additive sort cycles and enforces the owner limit",
           "workbookQuery validates calendar dates for every declared date filter",
           "workbookQuery validates one-sided date ranges and inclusive boundaries",
           "workbookQuery validates timestamp equality for every declared timestamp filter without losing raw input"

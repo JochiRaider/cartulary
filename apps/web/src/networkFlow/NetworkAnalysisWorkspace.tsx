@@ -3,11 +3,10 @@ import {
   networkAnalysisTableTabTestId,
   networkAnalysisTestId,
 } from "@cartulary/ui-contracts";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   type ComponentType,
   type CSSProperties,
-  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -17,12 +16,23 @@ import {
 } from "react";
 import { IncidentCollaborationBoundary } from "../collaboration/IncidentCollaborationSession";
 import { useExtensionAvailabilityController } from "../extensions/ExtensionAvailabilityContext";
-import { Button, IconButton, Tab } from "../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  IconButton,
+  Tab,
+} from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
+import { countNoun } from "../shared/countNoun";
+import type {
+  WorkspaceStatusItem,
+  WorkspaceStatusStrip,
+} from "../shared/WorkspaceStatusLine";
 import type { WorkbookIncidentRole } from "../shared/workbookShellContracts";
 import {
   NetworkFlowChromeStyles,
   networkFlowChromeRootClassName,
+  networkFlowWorkspaceRows,
 } from "./NetworkFlowControls";
 import { NetworkFlowExplorationPanel } from "./NetworkFlowExplorationPanel";
 import type { NetworkFlowImportController } from "./NetworkFlowImportController";
@@ -106,10 +116,11 @@ export type NetworkAnalysisWorkspaceProps = {
   readonly savedGraphController: SavedGraphController;
   readonly importController: NetworkFlowImportController;
   /**
-   * The workspace's status strip, complete, holding the status passed to it.
-   * Workbook composition supplies it; the workspace places it as its last row.
+   * The workspace's status strip, complete, holding the status reported to
+   * it. Workbook composition supplies it; the workspace places it as its last
+   * row.
    */
-  readonly statusStrip: (workspaceStatus?: ReactNode) => ReactNode;
+  readonly statusStrip: WorkspaceStatusStrip;
   readonly workAreaFrame: ComponentType<{ readonly children: ReactNode }>;
   readonly workbookNavigation?: ReactNode;
   readonly apiBase?: string | undefined;
@@ -150,6 +161,7 @@ function NetworkAnalysisWorkspaceContent({
   const [graphSurface, setGraphSurface] =
     useState<NetworkFlowGraphSurface>("explore");
   const [message, setMessage] = useState<string | null>(null);
+  const clearMessage = useCallback(() => setMessage(null), []);
   const [errorMessage, setErrorMessage] =
     useState<NetworkFlowWorkspaceError | null>(null);
   const [protectedStateError, setProtectedStateError] =
@@ -524,10 +536,64 @@ function NetworkAnalysisWorkspaceContent({
   const empty =
     tableController.loadState === "ready" &&
     tableController.tables.length === 0;
-  // A notice from the table operation, else the workspace's own message.
-  const statusNotice = tableController.notice || message || null;
   const visibleError =
     protectedStateError ?? errorMessage ?? tableController.error;
+  // What the workspace reports on the status strip, in reading order. The
+  // strip joins, announces and times the items.
+  const statusItems: WorkspaceStatusItem[] = [
+    {
+      kind: "state",
+      text:
+        tableController.loadState === "loading"
+          ? "Loading"
+          : tableController.loadState === "refreshing"
+            ? "Refreshing table metadata"
+            : countNoun(
+                tableController.tables.length,
+                "active table",
+                "active tables",
+              ),
+    },
+  ];
+  // A notice of a finished table operation, else the workspace's own message.
+  // Either is a confirmation, which its owner ends when the strip's clock
+  // runs out.
+  if (tableController.notice)
+    statusItems.push({
+      kind: "confirmation",
+      text: tableController.notice,
+      onDismiss: tableOperation.dismissNotice,
+    });
+  else if (message)
+    statusItems.push({
+      kind: "confirmation",
+      text: message,
+      onDismiss: clearMessage,
+    });
+  if (
+    tableController.operation?.status === "acknowledged" &&
+    tableController.loadState === "error"
+  )
+    statusItems.push({
+      kind: "state",
+      text: "Completed; current table metadata could not be refreshed.",
+    });
+  if (effectiveStatus !== null) {
+    statusItems.push({
+      kind: "state",
+      text: effectiveStatus.replaceAll("_", " "),
+    });
+    const importMessage = importController.hasWork
+      ? importController.state.message
+      : null;
+    if (
+      importMessage !== null &&
+      networkFlowImportStatus(importController.state) !== null
+    )
+      statusItems.push({ kind: "state", text: importMessage });
+  }
+  const errorText = networkFlowErrorMessage(visibleError);
+  if (errorText) statusItems.push({ kind: "error", text: errorText });
   const blockingState = networkFlowWorkspaceBlockingState({
     canRead,
     error: visibleError,
@@ -547,447 +613,395 @@ function NetworkAnalysisWorkspaceContent({
       tabIndex={-1}
     >
       <NetworkFlowChromeStyles />
-      <header
-        data-testid={networkAnalysisTestId("workspace-header")}
-        style={workspaceHeaderStyle}
-      >
-        <div>
-          <h2 style={workspaceTitleStyle}>Network Analysis</h2>
-          <span style={mutedTextStyle}>
-            {tableController.tables.length} active table
-            {tableController.tables.length === 1 ? "" : "s"}
-            {tableController.activeTable === null
-              ? ""
-              : ` · ${tableController.activeTable.display_name}`}
-          </span>
-        </div>
-        <div style={viewActionsStyle}>
-          <TableLifecycleControls controller={tableOperation} />
-          <IconButton
-            label="Refresh tables"
-            data-testid={networkAnalysisTestId("refresh")}
-            onClick={() => {
-              void tableController.loadTables();
-            }}
-          >
-            <Icon id="refresh" />
-          </IconButton>
-          <input
-            ref={fileInputRef}
-            accept=".csv,text/csv"
-            data-testid={networkAnalysisTestId("import-input")}
-            hidden
-            type="file"
-            onChange={importController.handleImportChange}
-          />
-          {canImport || importController.hasWork ? (
-            <Button
-              tone="primary"
-              data-testid={networkAnalysisTestId("import-trigger")}
-              disabled={
-                !importController.state.canWrite && !importController.hasWork
-              }
-              onClick={() =>
-                importController.hasWork
-                  ? importOperation.setPresented(true)
-                  : fileInputRef.current?.click()
-              }
-            >
-              <Icon id="import" />
-              {importController.hasWork
-                ? "Review current import"
-                : "Import NetFlow CSV"}
-            </Button>
-          ) : null}
-        </div>
-      </header>
-      <div style={viewBarStyle}>
-        <div aria-label="Network Flow tables" role="tablist" style={tabsStyle}>
-          {tableController.tables.map((table, index) => {
-            const selected =
-              table.network_flow_table_id === tableController.activeTableId;
-            return (
-              <Tab
-                key={table.network_flow_table_id}
-                aria-controls="network-flow-work-area"
-                data-network-flow-table-id={table.network_flow_table_id}
-                aria-selected={selected}
-                data-testid={networkAnalysisTableTabTestId(
-                  table.network_flow_table_id,
-                )}
-                role="tab"
-                tabIndex={selected ? 0 : -1}
-                onKeyDown={(event) => {
-                  if (
-                    event.key !== "ArrowLeft" &&
-                    event.key !== "ArrowRight" &&
-                    event.key !== "Home" &&
-                    event.key !== "End"
-                  ) {
-                    return;
-                  }
-                  event.preventDefault();
-                  const targetIndex =
-                    event.key === "Home"
-                      ? 0
-                      : event.key === "End"
-                        ? tableController.tables.length - 1
-                        : (index +
-                            (event.key === "ArrowLeft" ? -1 : 1) +
-                            tableController.tables.length) %
-                          tableController.tables.length;
-                  const targetTable = tableController.tables[targetIndex];
-                  if (targetTable === undefined) return;
-                  tableController.selectTable(
-                    targetTable.network_flow_table_id,
-                  );
-                  setSeed(null);
-                  setMode("rows");
-                  event.currentTarget.parentElement
-                    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                    [targetIndex]?.focus();
-                }}
-                onClick={() => {
-                  tableController.selectTable(table.network_flow_table_id);
-                  setSeed(null);
-                  setMode("rows");
-                }}
-              >
-                <span className="network-flow-truncate">
-                  {table.display_name}
-                </span>
-                <small style={tabCountStyle}>{index + 1}</small>
-              </Tab>
-            );
-          })}
-        </div>
-      </div>
-
-      <div style={modeBarStyle}>
-        {workbookNavigation}
-        <Tab
-          aria-pressed={mode === "rows"}
-          data-testid={networkAnalysisTestId("mode-rows")}
-          disabled={tableController.activeTable === null}
-          onClick={() => setMode("rows")}
+      <div style={workspaceBodyStyle}>
+        <header
+          data-testid={networkAnalysisTestId("workspace-header")}
+          style={workspaceHeaderStyle}
         >
-          <Icon id="rows" size={15} />
-          Rows
-        </Tab>
-        <Tab
-          aria-pressed={mode === "rejected"}
-          data-testid={networkAnalysisTestId("mode-rejected")}
-          disabled={tableController.activeTable === null}
-          onClick={() => setMode("rejected")}
-        >
-          Rejected
-        </Tab>
-        <Tab
-          aria-pressed={mode === "graph"}
-          data-testid={networkAnalysisTestId("mode-graph")}
-          disabled={tableController.tables.length === 0}
-          onClick={() => setMode("graph")}
-        >
-          <Icon id="graph" size={15} />
-          Graph
-        </Tab>
-      </div>
-
-      <div style={queryBandsStyle}>
-        {seedRejected ? (
-          <p
-            data-testid={networkAnalysisTestId("entry-seed-notice")}
-            role="status"
-            style={seedNoticeStyle}
-          >
-            <span>
-              The selected record could not be applied as a Network Flow filter,
-              so Network Analysis opened without one.
+          <div>
+            <h2 style={workspaceTitleStyle}>Network Analysis</h2>
+            <span style={mutedTextStyle}>
+              {countNoun(
+                tableController.tables.length,
+                "active table",
+                "active tables",
+              )}
+              {tableController.activeTable === null
+                ? ""
+                : ` · ${tableController.activeTable.display_name}`}
             </span>
-            <Button tone="secondary" onClick={() => setSeedRejected(false)}>
-              Dismiss
-            </Button>
-          </p>
-        ) : null}
-        {tableController.activeTable === null ? null : (
-          <>
-            <DiagnosticsSummary table={tableController.activeTable} />
-            {mode === "rejected" ? (
-              <NetworkFlowRejectedQueryControls
-                draft={queryAuthoring.rejectedDraft}
-                onDraftChange={queryAuthoring.setRejectedDraft}
-                onApply={queryAuthoring.applyRejected}
-                onClear={queryAuthoring.clearRejected}
-                appliedQuery={queryAuthoring.appliedRejected}
-                issues={queryAuthoring.rejectedIssues}
-                status={queryAuthoring.rejectedStatus}
-              />
-            ) : mode === "graph" && graphSurface === "saved" ? (
-              <span>
-                Saved graphs use their saved queries. The unsaved exploration
-                draft is retained.
-              </span>
-            ) : (
-              <NetworkFlowAcceptedQueryControls
-                graphMode={mode === "graph"}
-                graphDirty={queryAuthoring.graphDirty}
-                temporal={
-                  mode === "graph" &&
-                  queryAuthoring.graphDraft.aggregation.mode ===
-                    "time_bucket_v1"
-                }
-                tableLabel={
-                  seededActive && seededRowsController.scope !== null
-                    ? seededScopeLabel(
-                        seededRowsController.scope,
-                        tableController.tables.length,
-                      )
-                    : tableController.activeTable.display_name
-                }
-                draft={queryAuthoring.acceptedDraft}
-                onDraftChange={queryAuthoring.setAcceptedDraft}
-                onApply={queryAuthoring.applyAccepted}
-                onClear={queryAuthoring.clearAccepted}
-                appliedQuery={queryAuthoring.appliedAccepted}
-                issues={queryAuthoring.acceptedIssues}
-                status={queryAuthoring.acceptedStatus}
-                graphControls={
-                  <NetworkFlowGraphQueryControls
-                    draft={queryAuthoring.graphDraft}
-                    applied={queryAuthoring.appliedGraph}
-                    onChange={queryAuthoring.setGraphDraft}
-                    tables={tableController.tables}
-                    activeTableId={tableController.activeTableId}
-                    issues={queryAuthoring.acceptedIssues}
-                  />
-                }
-              />
-            )}
-          </>
-        )}
-      </div>
-
-      <div id="network-flow-work-area" style={workAreaStyle}>
-        <WorkAreaFrame>
-          {blockingState !== null ? (
-            <NetworkFlowBlockingState
-              state={blockingState}
-              onRetry={() => {
+          </div>
+          <div style={viewActionsStyle}>
+            <TableLifecycleControls controller={tableOperation} />
+            <IconButton
+              label="Refresh tables"
+              data-testid={networkAnalysisTestId("refresh")}
+              onClick={() => {
                 void tableController.loadTables();
               }}
-            />
-          ) : empty ? (
-            <EmptyNetworkAnalysisState
-              canImport={canImport}
-              importing={importController.importing}
-              onImport={() => fileInputRef.current?.click()}
-            />
-          ) : mode === "graph" ? (
-            <section
-              aria-label="Network Flow graph workspace"
-              style={graphWorkspaceStyle}
             >
-              <fieldset style={graphSurfaceFieldsetStyle}>
-                <legend style={visuallyHiddenStyle}>
-                  Graph workspace mode
-                </legend>
+              <Icon id="refresh" />
+            </IconButton>
+            <input
+              ref={fileInputRef}
+              accept=".csv,text/csv"
+              data-testid={networkAnalysisTestId("import-input")}
+              hidden
+              type="file"
+              onChange={importController.handleImportChange}
+            />
+            {/* The view's primary command is its next step: applying the
+                query, saving the graph, or the empty state's import. */}
+            {canImport || importController.hasWork ? (
+              <Button
+                tone="secondary"
+                data-testid={networkAnalysisTestId("import-trigger")}
+                disabled={
+                  !importController.state.canWrite && !importController.hasWork
+                }
+                onClick={() =>
+                  importController.hasWork
+                    ? importOperation.setPresented(true)
+                    : fileInputRef.current?.click()
+                }
+              >
+                <Icon id="import" />
+                {importController.hasWork
+                  ? "Review current import"
+                  : "Import NetFlow CSV"}
+              </Button>
+            ) : null}
+          </div>
+        </header>
+        <div style={viewBarStyle}>
+          <div
+            aria-label="Network Flow tables"
+            role="tablist"
+            style={tabsStyle}
+          >
+            {tableController.tables.map((table, index) => {
+              const selected =
+                table.network_flow_table_id === tableController.activeTableId;
+              return (
                 <Tab
-                  aria-pressed={graphSurface === "explore"}
-                  data-testid={networkAnalysisTestId("graph-surface-explore")}
-                  onClick={() => changeGraphSurface("explore")}
-                >
-                  Unsaved exploration
-                </Tab>
-                <Tab
-                  aria-pressed={graphSurface === "saved"}
-                  data-testid={networkAnalysisTestId("graph-surface-saved")}
-                  onClick={() => changeGraphSurface("saved")}
-                >
-                  Saved graphs
-                </Tab>
-              </fieldset>
-              {graphSurface === "saved" ? (
-                <NetworkFlowSavedGraphPanel
-                  canCreate={canManageSavedGraphs}
-                  canRetire={canDelete}
-                  controller={savedGraphController}
-                  tables={tableController.tables}
-                  currentGraph={
-                    queryAuthoring.acceptedStatus === "applied"
-                      ? graphController.graph
-                      : null
-                  }
-                />
-              ) : (
-                <NetworkFlowExplorationPanel
-                  canLink={
-                    canLink && queryAuthoring.acceptedStatus === "applied"
-                  }
-                  contributorPage={graphController.contributorPage}
-                  navigation={graphController.navigation}
-                  status={{
-                    loadState: graphController.graphLoadState,
-                    stale: graphController.graphStale,
-                    validationMessage: graphController.validationMessage,
-                  }}
-                  tables={tableController.tables}
-                  onNavigate={graphController.navigate}
-                  isFocusCurrent={graphController.isFocusCurrent}
-                  onLinkEdge={(fieldKey) => {
-                    const candidate = networkFlowEdgeLinkCandidate({
-                      edge: graphController.selectedEdge,
-                      fieldKey,
-                      graph: graphController.graph,
-                    });
-                    if (candidate !== null)
-                      indicatorLinkOperation.openDraft(candidate);
-                  }}
-                  onLinkVertex={() => {
-                    const candidate = networkFlowVertexLinkCandidate(
-                      graphController.graph,
-                      graphController.selectedVertex,
+                  key={table.network_flow_table_id}
+                  aria-controls="network-flow-work-area"
+                  data-network-flow-table-id={table.network_flow_table_id}
+                  aria-selected={selected}
+                  data-testid={networkAnalysisTableTabTestId(
+                    table.network_flow_table_id,
+                  )}
+                  role="tab"
+                  tabIndex={selected ? 0 : -1}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key !== "ArrowLeft" &&
+                      event.key !== "ArrowRight" &&
+                      event.key !== "Home" &&
+                      event.key !== "End"
+                    ) {
+                      return;
+                    }
+                    event.preventDefault();
+                    const targetIndex =
+                      event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? tableController.tables.length - 1
+                          : (index +
+                              (event.key === "ArrowLeft" ? -1 : 1) +
+                              tableController.tables.length) %
+                            tableController.tables.length;
+                    const targetTable = tableController.tables[targetIndex];
+                    if (targetTable === undefined) return;
+                    tableController.selectTable(
+                      targetTable.network_flow_table_id,
                     );
-                    if (candidate !== null)
-                      indicatorLinkOperation.openDraft(candidate);
+                    setSeed(null);
+                    setMode("rows");
+                    event.currentTarget.parentElement
+                      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                      [targetIndex]?.focus();
                   }}
-                  onRefreshGraph={graphController.refreshGraph}
-                />
-              )}
-            </section>
-          ) : mode === "rejected" ? (
-            <RejectedRowsPanel
-              activeTable={tableController.activeTable}
-              diagnostics={rejectedRowsController.diagnostics}
-              error={rejectedRowsController.error}
-              loadGenerationKey={rejectedRowsController.loadGenerationKey}
-              loadState={rejectedRowsController.loadState}
-              query={rejectedRowsController.query}
-              onResetQuery={queryAuthoring.clearRejected}
-              page={rejectedRowsController}
-              onRefreshResource={() => {
-                void tableController.loadTables().then((refreshed) => {
-                  if (refreshed && isCurrentRead())
-                    rejectedRowsController.restartAfterResourceRefresh();
-                });
-              }}
-            />
-          ) : seededActive ? (
-            <SeededResultsPanel
-              controller={seededRowsController}
-              tables={tableController.tables}
-              onRefreshResource={() => {
-                void tableController.loadTables().then((refreshed) => {
-                  if (refreshed && isCurrentRead())
-                    seededRowsController.restartAfterResourceRefresh();
-                });
-              }}
-            />
-          ) : (
-            <RowsPanel
-              linkLimitError={indicatorLinkController.limitError}
-              onRetryLinkLimit={indicatorLinkOperation.loadLimit}
-              activeTable={tableController.activeTable}
-              canLink={canLink && queryAuthoring.acceptedStatus === "applied"}
-              loadGenerationKey={rowsController.loadGenerationKey}
-              loadState={rowsController.loadState}
-              error={rowsController.error}
-              query={rowsController.query}
-              rows={rowsController.rows}
-              rowLinkSelection={rowLinkSelection}
-              onBeginLink={() => {
-                if (rowLinkSelection !== null)
-                  indicatorLinkOperation.openDraft(
-                    networkFlowRowLinkCandidate(rowLinkSelection),
-                  );
-              }}
-              onResetQuery={queryAuthoring.clearAccepted}
-              page={rowsController}
-              onRefreshResource={() => {
-                void tableController.loadTables().then((refreshed) => {
-                  if (refreshed && isCurrentRead())
-                    rowsController.restartAfterResourceRefresh();
-                });
-              }}
-              onSortChange={queryAuthoring.sortAccepted}
-              onSelectionChange={handleRowGridSelectionChange}
-            />
+                  onClick={() => {
+                    tableController.selectTable(table.network_flow_table_id);
+                    setSeed(null);
+                    setMode("rows");
+                  }}
+                >
+                  <span className="network-flow-truncate">
+                    {table.display_name}
+                  </span>
+                  <small style={tabCountStyle}>{index + 1}</small>
+                </Tab>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={modeBarStyle}>
+          {workbookNavigation}
+          <Tab
+            aria-pressed={mode === "rows"}
+            data-testid={networkAnalysisTestId("mode-rows")}
+            disabled={tableController.activeTable === null}
+            onClick={() => setMode("rows")}
+          >
+            <Icon id="rows" size={15} />
+            Rows
+          </Tab>
+          <Tab
+            aria-pressed={mode === "rejected"}
+            data-testid={networkAnalysisTestId("mode-rejected")}
+            disabled={tableController.activeTable === null}
+            onClick={() => setMode("rejected")}
+          >
+            Rejected
+          </Tab>
+          <Tab
+            aria-pressed={mode === "graph"}
+            data-testid={networkAnalysisTestId("mode-graph")}
+            disabled={tableController.tables.length === 0}
+            onClick={() => setMode("graph")}
+          >
+            <Icon id="graph" size={15} />
+            Graph
+          </Tab>
+        </div>
+
+        <div style={queryBandsStyle}>
+          {seedRejected ? (
+            <p
+              data-testid={networkAnalysisTestId("entry-seed-notice")}
+              role="status"
+              style={seedNoticeStyle}
+            >
+              <span>
+                The selected record could not be applied as a Network Flow
+                filter, so Network Analysis opened without one.
+              </span>
+              <Button tone="secondary" onClick={() => setSeedRejected(false)}>
+                Dismiss
+              </Button>
+            </p>
+          ) : null}
+          {tableController.activeTable === null ? null : (
+            <DiagnosticsSummary table={tableController.activeTable} />
           )}
-        </WorkAreaFrame>
+        </div>
+
+        {/* The view's query band: a child of the body's grid, so that its
+            opened controls can lie in the work area's row. */}
+        {tableController.activeTable === null ? null : mode === "rejected" ? (
+          <NetworkFlowRejectedQueryControls
+            draft={queryAuthoring.rejectedDraft}
+            onDraftChange={queryAuthoring.setRejectedDraft}
+            onApply={queryAuthoring.applyRejected}
+            onClear={queryAuthoring.clearRejected}
+            appliedQuery={queryAuthoring.appliedRejected}
+            issues={queryAuthoring.rejectedIssues}
+            status={queryAuthoring.rejectedStatus}
+          />
+        ) : mode === "graph" && graphSurface === "saved" ? (
+          <p className="network-flow-query-band network-flow-query-note">
+            Saved graphs use their saved queries. Your unsaved exploration draft
+            is kept.
+          </p>
+        ) : (
+          <NetworkFlowAcceptedQueryControls
+            graphMode={mode === "graph"}
+            graphDirty={queryAuthoring.graphDirty}
+            temporal={
+              mode === "graph" &&
+              queryAuthoring.graphDraft.aggregation.mode === "time_bucket_v1"
+            }
+            tableLabel={
+              seededActive && seededRowsController.scope !== null
+                ? seededScopeLabel(
+                    seededRowsController.scope,
+                    tableController.tables.length,
+                  )
+                : tableController.activeTable.display_name
+            }
+            draft={queryAuthoring.acceptedDraft}
+            onDraftChange={queryAuthoring.setAcceptedDraft}
+            onApply={queryAuthoring.applyAccepted}
+            onClear={queryAuthoring.clearAccepted}
+            appliedQuery={queryAuthoring.appliedAccepted}
+            issues={queryAuthoring.acceptedIssues}
+            status={queryAuthoring.acceptedStatus}
+            graphControls={
+              <NetworkFlowGraphQueryControls
+                draft={queryAuthoring.graphDraft}
+                applied={queryAuthoring.appliedGraph}
+                onChange={queryAuthoring.setGraphDraft}
+                tables={tableController.tables}
+                activeTableId={tableController.activeTableId}
+                issues={queryAuthoring.acceptedIssues}
+              />
+            }
+          />
+        )}
+
+        <div id="network-flow-work-area" style={workAreaStyle}>
+          <WorkAreaFrame>
+            {blockingState !== null ? (
+              <NetworkFlowBlockingState
+                state={blockingState}
+                onRetry={() => {
+                  void tableController.loadTables();
+                }}
+              />
+            ) : empty ? (
+              <EmptyNetworkAnalysisState
+                canImport={canImport}
+                importing={importController.importing}
+                onImport={() => fileInputRef.current?.click()}
+              />
+            ) : mode === "graph" ? (
+              <section
+                aria-label="Network Flow graph workspace"
+                style={graphWorkspaceStyle}
+              >
+                <div style={graphSurfaceBarStyle}>
+                  <FieldGroup style={graphSurfaceGroupStyle}>
+                    <legend style={visuallyHiddenStyle}>
+                      Graph workspace mode
+                    </legend>
+                    <Tab
+                      aria-pressed={graphSurface === "explore"}
+                      data-testid={networkAnalysisTestId(
+                        "graph-surface-explore",
+                      )}
+                      onClick={() => changeGraphSurface("explore")}
+                    >
+                      Unsaved exploration
+                    </Tab>
+                    <Tab
+                      aria-pressed={graphSurface === "saved"}
+                      data-testid={networkAnalysisTestId("graph-surface-saved")}
+                      onClick={() => changeGraphSurface("saved")}
+                    >
+                      Saved graphs
+                    </Tab>
+                  </FieldGroup>
+                </div>
+                {graphSurface === "saved" ? (
+                  <NetworkFlowSavedGraphPanel
+                    canCreate={canManageSavedGraphs}
+                    canRetire={canDelete}
+                    controller={savedGraphController}
+                    tables={tableController.tables}
+                    currentGraph={
+                      queryAuthoring.acceptedStatus === "applied"
+                        ? graphController.graph
+                        : null
+                    }
+                  />
+                ) : (
+                  <NetworkFlowExplorationPanel
+                    canLink={
+                      canLink && queryAuthoring.acceptedStatus === "applied"
+                    }
+                    contributorPage={graphController.contributorPage}
+                    navigation={graphController.navigation}
+                    status={{
+                      loadState: graphController.graphLoadState,
+                      stale: graphController.graphStale,
+                      validationMessage: graphController.validationMessage,
+                    }}
+                    tables={tableController.tables}
+                    onNavigate={graphController.navigate}
+                    isFocusCurrent={graphController.isFocusCurrent}
+                    onLinkEdge={(fieldKey) => {
+                      const candidate = networkFlowEdgeLinkCandidate({
+                        edge: graphController.selectedEdge,
+                        fieldKey,
+                        graph: graphController.graph,
+                      });
+                      if (candidate !== null)
+                        indicatorLinkOperation.openDraft(candidate);
+                    }}
+                    onLinkVertex={() => {
+                      const candidate = networkFlowVertexLinkCandidate(
+                        graphController.graph,
+                        graphController.selectedVertex,
+                      );
+                      if (candidate !== null)
+                        indicatorLinkOperation.openDraft(candidate);
+                    }}
+                    onRefreshGraph={graphController.refreshGraph}
+                  />
+                )}
+              </section>
+            ) : mode === "rejected" ? (
+              <RejectedRowsPanel
+                activeTable={tableController.activeTable}
+                diagnostics={rejectedRowsController.diagnostics}
+                error={rejectedRowsController.error}
+                loadGenerationKey={rejectedRowsController.loadGenerationKey}
+                loadState={rejectedRowsController.loadState}
+                query={rejectedRowsController.query}
+                onResetQuery={queryAuthoring.clearRejected}
+                page={rejectedRowsController}
+                onRefreshResource={() => {
+                  void tableController.loadTables().then((refreshed) => {
+                    if (refreshed && isCurrentRead())
+                      rejectedRowsController.restartAfterResourceRefresh();
+                  });
+                }}
+              />
+            ) : seededActive ? (
+              <SeededResultsPanel
+                controller={seededRowsController}
+                tables={tableController.tables}
+                onRefreshResource={() => {
+                  void tableController.loadTables().then((refreshed) => {
+                    if (refreshed && isCurrentRead())
+                      seededRowsController.restartAfterResourceRefresh();
+                  });
+                }}
+              />
+            ) : (
+              <RowsPanel
+                linkLimitError={indicatorLinkController.limitError}
+                onRetryLinkLimit={indicatorLinkOperation.loadLimit}
+                activeTable={tableController.activeTable}
+                canLink={canLink && queryAuthoring.acceptedStatus === "applied"}
+                loadGenerationKey={rowsController.loadGenerationKey}
+                loadState={rowsController.loadState}
+                error={rowsController.error}
+                query={rowsController.query}
+                rows={rowsController.rows}
+                rowLinkSelection={rowLinkSelection}
+                onBeginLink={() => {
+                  if (rowLinkSelection !== null)
+                    indicatorLinkOperation.openDraft(
+                      networkFlowRowLinkCandidate(rowLinkSelection),
+                    );
+                }}
+                onResetQuery={queryAuthoring.clearAccepted}
+                page={rowsController}
+                onRefreshResource={() => {
+                  void tableController.loadTables().then((refreshed) => {
+                    if (refreshed && isCurrentRead())
+                      rowsController.restartAfterResourceRefresh();
+                  });
+                }}
+                onSortChange={queryAuthoring.sortAccepted}
+                onSelectionChange={handleRowGridSelectionChange}
+              />
+            )}
+          </WorkAreaFrame>
+        </div>
       </div>
 
-      {statusStrip(
-        statusParts([
-          <span
-            key="status"
-            aria-atomic="true"
-            aria-live="polite"
-            data-testid={networkAnalysisTestId("status")}
-            role="status"
-          >
-            {statusParts([
-              <span key="tables">
-                {tableController.loadState === "loading"
-                  ? "Loading"
-                  : tableController.loadState === "refreshing"
-                    ? "Refreshing table metadata"
-                    : `${tableController.tables.length} active table${
-                        tableController.tables.length === 1 ? "" : "s"
-                      }`}
-              </span>,
-              statusNotice === null ? null : (
-                <span
-                  key="notice"
-                  data-testid={networkAnalysisTestId("stale-state")}
-                >
-                  {statusNotice}
-                  {tableController.operation?.status === "acknowledged" &&
-                  tableController.loadState === "error"
-                    ? " Completed; current table metadata could not be refreshed."
-                    : null}
-                </span>
-              ),
-              effectiveStatus === null ? null : (
-                <span key="state" data-network-flow-state={effectiveStatus}>
-                  {effectiveStatus.replaceAll("_", " ")}
-                </span>
-              ),
-              effectiveStatus !== null &&
-              importController.hasWork &&
-              networkFlowImportStatus(importController.state) !== null ? (
-                <span key="import">{importController.state.message}</span>
-              ) : null,
-            ])}
-          </span>,
-          visibleError ? (
-            <span
-              key="error"
-              aria-atomic="true"
-              role="alert"
-              style={errorTextStyle}
-            >
-              Error: {networkFlowErrorMessage(visibleError)}
-            </span>
-          ) : null,
-        ]),
-      )}
+      {statusStrip({
+        items: statusItems,
+        testId: networkAnalysisTestId("status"),
+      })}
     </section>
   );
-}
-
-/**
- * The parts of a status line that are present, each apart from the next by
- * one mark. No part carries a separator of its own, so any of them can be
- * absent.
- */
-function statusParts(parts: readonly (ReactElement | null)[]): ReactNode {
-  return parts
-    .filter((part) => part !== null)
-    .map((part, index) => (
-      <Fragment key={part.key}>
-        {index === 0 ? null : " · "}
-        {part}
-      </Fragment>
-    ));
 }
 
 export function NetworkAnalysisWorkspace(props: NetworkAnalysisWorkspaceProps) {
@@ -1150,55 +1164,44 @@ function RowsPanel({
   readonly rows: readonly NetworkFlowRow[];
   readonly rowLinkSelection: NetworkFlowRowLinkSelection | null;
 }) {
+  const focusRows = useRef<(() => void) | null>(null);
   return (
-    <section
-      aria-label="Network Flow table rows"
-      data-testid={networkAnalysisTestId("table-panel")}
-      style={canLink ? panelGridWithActionsStyle : panelGridStyle}
-    >
-      <div>
-        <PanelHeader table={activeTable} />
-        {activeTable === null ? null : (
-          <p
-            style={{
-              margin: 0,
-              padding: "var(--ct-spacing-xs) var(--ct-spacing-md)",
-              color: "var(--ct-colors-ink-muted)",
-            }}
-          >
-            {activeTable.counter_semantics === "conversation_total"
-              ? "Bytes and packets are conversation totals; the arrow shows exporter-reported client/server orientation."
-              : "Bytes and packets are source-reported flow totals; the arrow shows declared source/destination direction."}
-          </p>
-        )}
-      </div>
-      {canLink ? (
-        <div style={linkActionsStyle}>
-          {linkLimitError !== null ? (
-            <>
-              <span role="alert">{linkLimitError}</span>
-              <Button tone="secondary" onClick={onRetryLinkLimit}>
-                Retry link limits
-              </Button>
-            </>
-          ) : null}
-          <Button
-            tone="secondary"
-            disabled={rowLinkSelection === null}
-            onClick={onBeginLink}
-          >
-            <Icon id="link" size={15} />
-            {rowLinkSelection === null
-              ? "Select one IP cell or same-value IP range"
-              : `Link ${rowLinkSelection.rows.length} selected row${
-                  rowLinkSelection.rows.length === 1 ? "" : "s"
-                }`}
-          </Button>
-        </div>
-      ) : null}
+    <section aria-label="Network Flow table rows" style={ledPanelGridStyle}>
+      {/* The table's name and counts are in its tab and the diagnostics
+          line, so the panel starts with how to read its counters. */}
+      <p style={counterNoteStyle}>
+        {activeTable?.counter_semantics === "conversation_total"
+          ? "Bytes and packets are conversation totals; the arrow shows exporter-reported client/server orientation."
+          : "Bytes and packets are source-reported flow totals; the arrow shows declared source/destination direction."}
+      </p>
       <NetworkFlowAcceptedGrid
         counterSemantics={activeTable?.counter_semantics}
         error={error}
+        focusPort={focusRows}
+        toolbarActions={
+          canLink ? (
+            <>
+              <Button
+                tone="secondary"
+                disabled={rowLinkSelection === null}
+                onClick={onBeginLink}
+              >
+                <Icon id="link" size={15} />
+                {rowLinkSelection === null
+                  ? "Select one IP cell or same-value IP range"
+                  : `Link ${countNoun(rowLinkSelection.rows.length, "selected row", "selected rows")}`}
+              </Button>
+              {linkLimitError !== null ? (
+                <>
+                  <span role="alert">{linkLimitError}</span>
+                  <Button tone="secondary" onClick={onRetryLinkLimit}>
+                    Retry link limits
+                  </Button>
+                </>
+              ) : null}
+            </>
+          ) : undefined
+        }
         filtered={query.filters.length > 0 || query.timeWindow !== null}
         loadGenerationKey={loadGenerationKey}
         loadState={loadState}
@@ -1213,6 +1216,7 @@ function RowsPanel({
         onSortChange={onSortChange}
       />
       <NetworkFlowQueryPagination
+        focusList={() => focusRows.current?.()}
         page={page}
         onRefreshResource={onRefreshResource}
       />
@@ -1238,11 +1242,12 @@ function SeededResultsPanel({
   const scopeLabel =
     scope === null ? null : seededScopeLabel(scope, tables.length);
   const scopePending = scope === null;
+  const focusRows = useRef<(() => void) | null>(null);
   return (
     <section
       aria-label="Seeded flow results"
       data-testid={networkAnalysisTestId("seeded-results")}
-      style={panelGridStyle}
+      style={ledPanelGridStyle}
     >
       <div style={seededHeaderStyle}>
         <strong>Seeded flow results</strong>
@@ -1256,10 +1261,10 @@ function SeededResultsPanel({
               : "The table scope could not be determined."
             : scope?.tableScope.mode === "all_active_tables"
               ? `Flows with this address as either endpoint in ${scopeLabel}.`
-              : `Flows with this address as either endpoint in ${scopeLabel}. One query covers at most ${controller.limit} table${controller.limit === 1 ? "" : "s"}; the remaining tables are further scopes.`}
+              : `Flows with this address as either endpoint in ${scopeLabel}. One query covers at most ${countNoun(controller.limit ?? 0, "table", "tables")}; the remaining tables are further scopes.`}
         </span>
         {scopes.length > 1 ? (
-          <fieldset
+          <FieldGroup
             data-testid={networkAnalysisTestId("seeded-further-scopes")}
             style={seededScopesStyle}
           >
@@ -1275,10 +1280,11 @@ function SeededResultsPanel({
                 </Button>
               ),
             )}
-          </fieldset>
+          </FieldGroup>
         ) : null}
       </div>
       <NetworkFlowSeededGrid
+        focusPort={focusRows}
         emptyMessage={
           scopeLabel === null
             ? ""
@@ -1303,6 +1309,7 @@ function SeededResultsPanel({
         tables={tables}
       />
       <NetworkFlowQueryPagination
+        focusList={() => focusRows.current?.()}
         page={controller}
         onRefreshResource={onRefreshResource}
       />
@@ -1331,16 +1338,13 @@ function RejectedRowsPanel({
   readonly onResetQuery: () => void;
   readonly query: NetworkFlowRejectedQuery;
 }) {
+  const focusRows = useRef<(() => void) | null>(null);
   return (
-    <section
-      aria-label="Network Flow rejected rows"
-      data-testid={networkAnalysisTestId("table-panel")}
-      style={panelGridStyle}
-    >
-      <PanelHeader table={activeTable} />
+    <section aria-label="Network Flow rejected rows" style={panelGridStyle}>
       <NetworkFlowRejectedGrid
         diagnostics={diagnostics}
         error={error}
+        focusPort={focusRows}
         filtered={
           query.errorCodes.length > 0 ||
           query.fieldKeys.length > 0 ||
@@ -1355,6 +1359,7 @@ function RejectedRowsPanel({
         semanticPageSelection
       />
       <NetworkFlowQueryPagination
+        focusList={() => focusRows.current?.()}
         page={page}
         onRefreshResource={onRefreshResource}
       />
@@ -1391,29 +1396,29 @@ function DiagnosticsSummary({ table }: { readonly table: NetworkFlowTable }) {
   );
 }
 
-function PanelHeader({ table }: { readonly table: NetworkFlowTable | null }) {
-  return (
-    <div style={panelHeaderStyle}>
-      <strong>{table?.display_name ?? "No active table"}</strong>
-      {table ? (
-        <span style={mutedTextStyle}>
-          {table.row_count_accepted} accepted / {table.row_count_rejected}{" "}
-          rejected
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
+// The workspace's rows: the header, the table tabs, the view toggles, the
+// notices, the query band, the work area and, last, the status strip.
 const workspaceStyle = {
   display: "grid",
   gridTemplateRows:
-    "auto var(--ct-layout-viewBarHeight) auto auto minmax(0, 1fr) var(--ct-layout-statusStripHeight)",
+    "auto var(--ct-layout-viewBarHeight) auto auto auto minmax(0, 1fr) var(--ct-layout-statusStripHeight)",
   blockSize: "100%",
   minBlockSize: 0,
   minWidth: 0,
   background: "var(--ct-colors-canvas)",
   color: "var(--ct-colors-ink)",
+} satisfies CSSProperties;
+
+// Every row above the strip, sized by the workspace's own tracks. What floats
+// over the workspace, such as the filter editor, is placed in this box, so it
+// ends where the strip starts whatever the rows measure.
+const workspaceBodyStyle = {
+  display: "grid",
+  gridRow: `1 / span ${networkFlowWorkspaceRows.workArea}`,
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gridTemplateRows: "subgrid",
+  minWidth: 0,
+  position: "relative",
 } satisfies CSSProperties;
 
 const queryBandsStyle = {
@@ -1490,7 +1495,21 @@ const modeBarStyle = {
   background: "var(--ct-colors-surface-1)",
 } satisfies CSSProperties;
 
+/** The graph workspace's bar: the mode bar's surface, with no boundary. */
+const graphSurfaceBarStyle = {
+  padding: modeBarStyle.padding,
+  background: modeBarStyle.background,
+} satisfies CSSProperties;
+
+const graphSurfaceGroupStyle = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: modeBarStyle.gap,
+} satisfies CSSProperties;
+
 const workAreaStyle = {
+  gridArea: `${networkFlowWorkspaceRows.workArea} / 1`,
   position: "relative",
   minBlockSize: 0,
   minWidth: 0,
@@ -1506,12 +1525,6 @@ const graphWorkspaceStyle = {
   overflow: "auto",
 } satisfies CSSProperties;
 
-const graphSurfaceFieldsetStyle = {
-  ...modeBarStyle,
-  border: 0,
-  margin: 0,
-} satisfies CSSProperties;
-
 const emptyStateStyle = {
   display: "flex",
   alignItems: "center",
@@ -1523,35 +1536,26 @@ const emptyStateStyle = {
   borderBlockEnd: "var(--ct-border-hairline)",
 } satisfies CSSProperties;
 
+// A grid panel: its grid, which takes the room, over its paging.
 const panelGridStyle = {
   display: "grid",
-  gridTemplateRows: "auto minmax(0, 1fr) auto",
+  gridTemplateRows: "minmax(0, 1fr) auto",
   blockSize: "100%",
   minBlockSize: 0,
   minWidth: 0,
 } satisfies CSSProperties;
 
-const panelGridWithActionsStyle = {
+// A grid panel that starts with a line of its own: the rows panel's note on
+// how to read its counters, the seeded results' heading.
+const ledPanelGridStyle = {
   ...panelGridStyle,
-  gridTemplateRows: "auto auto minmax(0, 1fr) auto",
+  gridTemplateRows: "auto minmax(0, 1fr) auto",
 } satisfies CSSProperties;
 
-const panelHeaderStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: "var(--ct-spacing-md)",
-  padding: "var(--ct-spacing-sm) var(--ct-spacing-md)",
-  borderBlockEnd: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-1)",
-} satisfies CSSProperties;
-
-const linkActionsStyle = {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: "var(--ct-spacing-xs)",
-  padding: "var(--ct-spacing-sm)",
-  borderBlockEnd: "var(--ct-border-hairline)",
+const counterNoteStyle = {
+  margin: 0,
+  padding: "var(--ct-spacing-xs) var(--ct-spacing-md)",
+  color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;
 
 const mutedTextStyle = {
@@ -1581,14 +1585,6 @@ const seededScopesStyle = {
   display: "flex",
   flexWrap: "wrap",
   gap: "var(--ct-spacing-xs)",
-  border: 0,
-  margin: 0,
-  minWidth: 0,
-  padding: 0,
-} satisfies CSSProperties;
-
-const errorTextStyle = {
-  color: "var(--ct-colors-semantic-destructive)",
 } satisfies CSSProperties;
 
 const visuallyHiddenStyle = {

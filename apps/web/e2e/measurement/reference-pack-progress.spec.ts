@@ -35,6 +35,8 @@ import {
   type ReferencePackProgressPurpose,
 } from "./referencePackProgressTimingSupport";
 
+test.use({ runtimeErrors: "reject" });
+
 test.use({ jobSettlementTimeout: 120_000 });
 
 test.use({

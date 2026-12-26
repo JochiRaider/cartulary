@@ -59,6 +59,8 @@ import {
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
 
+test.use({ runtimeErrors: "reject" });
+
 async function expectCurrentIncidentRole(page: Page, roleText: string) {
   const accountMenuTrigger = page.getByRole("button", {
     name: "Account and application navigation",
@@ -177,6 +179,39 @@ test("signs in as a local user and inspects the ordinary session surface", async
     purpose: "manual observation after an unavailable initial read",
     userId: user.user_id,
   });
+
+  // An account with no authenticator is asked for no proof of one (Core 01
+  // REQ-01-524 and REQ-01-525): it sets one up from the Security tab with no
+  // password, and the tab then asks for that factor's proofs.
+  const security = page.getByRole("dialog", { name: "Account settings" });
+  const setup = security.getByRole("region", { name: "TOTP setup" });
+  await expect(setup).toBeVisible();
+  await expect(security.locator("input")).toHaveCount(2);
+  await page.getByTestId(accountTestId("totp-begin")).click();
+  const setupKey = await page
+    .getByTestId(accountTestId("totp-setup-key"))
+    .innerText();
+  await setup
+    .getByLabel("TOTP code", { exact: true })
+    .fill(generateTotpCode(setupKey));
+  await page.getByTestId(accountTestId("totp-complete")).click();
+  const replacement = security.getByRole("region", {
+    name: "TOTP replacement",
+  });
+  await expect(replacement).toBeVisible();
+  await expect(
+    replacement.getByText("TOTP replacement", { exact: true }),
+  ).toBeFocused();
+  await expect(page.getByTestId(accountTestId("totp-setup-key"))).toHaveCount(
+    0,
+  );
+  await expect(security.locator("input")).toHaveCount(5);
+  await expect(
+    page.getByTestId(accountTestId("password-factor-code")),
+  ).toBeVisible();
+  await expect(
+    page.getByTestId(accountTestId("totp-current-factor")),
+  ).toBeVisible();
 });
 
 test("requires MFA on the ordinary login surface, rejects wrong codes, and accepts a valid TOTP code", async ({
@@ -317,8 +352,8 @@ test("lets deployment admins create and patch users, rejects stale versions, and
     "Created local user",
   );
   await expect(
-    page.getByTestId(deploymentAdminTestId("target-user-version")),
-  ).toHaveText("1");
+    page.getByTestId(deploymentAdminTestId("target-user-detail")),
+  ).toHaveAttribute("data-user-version", "1");
   const createdUserID = await page
     .getByTestId(deploymentAdminTestId("target-user-id"))
     .textContent();
@@ -331,8 +366,8 @@ test("lets deployment admins create and patch users, rejects stale versions, and
     .fill("Authentication E105 Patched");
   await new DeploymentAdministration(page).patchTargetUser();
   await expect(
-    page.getByTestId(deploymentAdminTestId("target-user-version")),
-  ).toHaveText("2");
+    page.getByTestId(deploymentAdminTestId("target-user-detail")),
+  ).toHaveAttribute("data-user-version", "2");
 
   await patchUser(testActorRequest, createdUserID, {
     base_user_version: 2,
@@ -758,8 +793,8 @@ test("keeps deployment-user administration on deployment-admin sessions and hide
   await new AuthGateway(page).goto();
   await new DeploymentAdministration(page).loadTargetUser(targetUser.user_id);
   await expect(
-    page.getByTestId(deploymentAdminTestId("target-user-version")),
-  ).toHaveText(String(targetUserVersion));
+    page.getByTestId(deploymentAdminTestId("target-user-detail")),
+  ).toHaveAttribute("data-user-version", String(targetUserVersion));
   await page.getByTestId(deploymentAdminTestId("password-reset")).click();
   await page
     .getByTestId(deploymentAdminTestId("new-password"))
@@ -773,8 +808,8 @@ test("keeps deployment-user administration on deployment-admin sessions and hide
     "Reset user password",
   );
   await expect(
-    page.getByTestId(deploymentAdminTestId("target-user-version")),
-  ).toHaveText(String(targetUserVersion + 1));
+    page.getByTestId(deploymentAdminTestId("target-user-detail")),
+  ).toHaveAttribute("data-user-version", String(targetUserVersion + 1));
 
   await page.getByTestId(deploymentAdminTestId("totp-reset")).click();
   await page
@@ -785,8 +820,8 @@ test("keeps deployment-user administration on deployment-admin sessions and hide
     "Reset user TOTP",
   );
   await expect(
-    page.getByTestId(deploymentAdminTestId("target-user-version")),
-  ).toHaveText(String(targetUserVersion + 2));
+    page.getByTestId(deploymentAdminTestId("target-user-detail")),
+  ).toHaveAttribute("data-user-version", String(targetUserVersion + 2));
 
   await page.getByTestId(deploymentAdminTestId("revoke-all")).click();
   await page
@@ -797,8 +832,8 @@ test("keeps deployment-user administration on deployment-admin sessions and hide
     "Revoked every user session",
   );
   await expect(
-    page.getByTestId(deploymentAdminTestId("target-user-version")),
-  ).toHaveText(String(targetUserVersion + 2));
+    page.getByTestId(deploymentAdminTestId("target-user-detail")),
+  ).toHaveAttribute("data-user-version", String(targetUserVersion + 2));
 
   await clearBrowserSession(page);
   await new AuthGateway(page).goto();
@@ -1071,7 +1106,7 @@ test("replays a committed incident after transport loss without duplicate dispat
   await expect(trigger).toBeFocused();
   await expect(
     page.getByTestId(incidentLandingTestId("create-status")),
-  ).toContainText("could not be confirmed");
+  ).toContainText("The outcome of creating the incident is unknown");
   await page.keyboard.press("Enter");
   await expect(
     form.getByRole("button", { name: "Retry creation" }),
@@ -1308,9 +1343,7 @@ test("observes current-role authorization on a stale reviewer edit through the p
     page.getByTestId(incidentAdministrationTestId("patch-readonly-note")),
   ).toBeVisible();
   expect(writes).toHaveLength(0);
-  await expect(
-    page.getByText(/Your local changes are retained/u),
-  ).toBeVisible();
+  await expect(page.getByText(/Your unsaved changes are kept/u)).toBeVisible();
   const denied = await publicHttpOperation({
     request: atJsonOrigin(page.request, apiBase),
     headers: authHeadersForStorageState(await page.context().storageState()),

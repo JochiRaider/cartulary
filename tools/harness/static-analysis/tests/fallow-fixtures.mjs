@@ -109,9 +109,13 @@ export function createReachabilityFixture(t) {
   fixture.write("apps/web/src/measurement/unreachable.ts", "export const unusedMeasurement = true;\n");
   fixture.write("apps/web/public/assets/fonts/fonts.css", "@font-face {\n  font-family: Inter;\n  src: url(\"./inter/InterVariable.woff2\") format(\"woff2\");\n}\n");
   fixture.write("apps/web/src/main.tsx", "import { connect, usedValue, type Reader } from \"./surface\";\nconst reader: Reader = { read: () => usedValue };\nconnect(reader, (value) => console.log(value));\nexport const app = \"cartulary\";\n");
-  fixture.write("apps/web/src/surface.ts", "export interface Reader { read(): string }\nexport function connect(reader: Reader, callback: (value: string) => void) {\n  callback(reader.read());\n}\nexport const usedValue = \"used\";\nexport const unusedValue = \"dead\";\nexport type UnusedType = { dead: true };\n");
+  // seamValue and SeamType have only a test for a user. inFileSeam has its own
+  // module and a test. fixtureSupport.ts is test support by use and not by
+  // name; surfaceTestSupport.ts carries the name the owner declares.
+  fixture.write("apps/web/src/surface.ts", "export interface Reader { read(): string }\nexport function connect(reader: Reader, callback: (value: string) => void) {\n  callback(reader.read());\n}\nexport const inFileSeam = \"used\";\nexport const usedValue = inFileSeam;\nexport const unusedValue = \"dead\";\nexport type UnusedType = { dead: true };\nexport const seamValue = \"seam\";\nexport type SeamType = { seam: true };\n");
   fixture.write("apps/web/src/fixtureSupport.ts", "export const testOnly = \"test\";\n");
-  fixture.write("apps/web/src/surface.test.ts", "import { testOnly } from \"./fixtureSupport\";\nif (testOnly !== \"test\") throw new Error(\"fixture failed\");\n");
+  fixture.write("apps/web/src/surfaceTestSupport.ts", "export const supportValue = \"support\";\n");
+  fixture.write("apps/web/src/surface.test.ts", "import { testOnly } from \"./fixtureSupport\";\nimport { inFileSeam, seamValue, type SeamType } from \"./surface\";\nimport { supportValue } from \"./surfaceTestSupport\";\nconst seam: SeamType = { seam: true };\nif (testOnly !== \"test\" || !seam.seam) throw new Error(\"fixture failed\");\nconsole.log(inFileSeam, seamValue, supportValue);\n");
   fixture.write("apps/web/src/testing/testSetup.ts", "export const setup = \"vitest\";\n");
   fixture.write("apps/web/src/testing/testSetup.dom.ts", "export const setupDom = \"vitest-dom\";\n");
   fixture.write("tools/harness/static-analysis/example-cli.mjs", "export const exampleCli = true;\n");
@@ -183,6 +187,18 @@ export function createReachabilityFixture(t) {
       "rules": [
         "unused_exports",
         "unused_types"
+      ]
+    },
+    "production_web_surface": {
+      "root": "apps/web/src",
+      "rules": [
+        "unused_files",
+        "unused_exports",
+        "unused_types"
+      ],
+      "test_support_globs": [
+        "apps/web/src/**/*TestSupport.ts",
+        "apps/web/src/testing/**"
       ]
     },
     "task_surface": {

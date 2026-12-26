@@ -41,14 +41,9 @@ ${root} .rb-block-group {
   display: flex;
   flex-direction: column;
   gap: ${cssToken("--ct-spacing-xs")};
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
 }
 
 ${root} .rb-block-group > legend {
-  padding: 0;
   margin-block-end: ${cssToken("--ct-spacing-xxs")};
 }
 

@@ -724,7 +724,7 @@ it("distinguishes an outage while listing or recovering reporting commands", asy
   const cancellation = controller.getSnapshot().cancellation;
   await controller.cancel();
   expect(controller.getSnapshot().cancellation).toBe(cancellation);
-  expect(controller.getSnapshot().problem).toContain("still unconfirmed");
+  expect(controller.getSnapshot().problem).toContain("still unknown");
   await controller.cancel();
   expect(controller.getSnapshot().job?.status).toBe("cancel_requested");
 

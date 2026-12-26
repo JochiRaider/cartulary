@@ -1,5 +1,4 @@
 import type { GridHandle } from "@cartulary/grid-adapter";
-import { workbookIncidentIdentityTestId } from "@cartulary/ui-contracts";
 import {
   act,
   cleanup,
@@ -9,6 +8,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { workbookFocusLandmarkId } from "../../shared/workbookFocusLandmarks";
 import {
   type ParkedGridDraft,
   WorkbookParkedGridDrafts,
@@ -215,7 +215,7 @@ describe("WorkbookParkedGridDrafts focus continuity", () => {
     h.reconcile([firstEntry]);
     navigation.remove();
     const incident = document.createElement("div");
-    incident.dataset.testid = workbookIncidentIdentityTestId();
+    incident.id = workbookFocusLandmarkId("incidentIdentity");
     const identity = document.createElement("button");
     identity.getClientRects = () =>
       [new DOMRect(0, 0, 50, 25)] as unknown as DOMRectList;

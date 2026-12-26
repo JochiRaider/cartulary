@@ -18,29 +18,6 @@ export type WorkbookPresenceDraft = {
   readonly recordId: string | null;
 };
 
-export type WorkbookPresenceUpdateMessage = {
-  readonly type: "presence_update";
-  readonly payload: {
-    readonly presence: WorkbookPresenceInput;
-  };
-};
-
-type MentionActionMentionLike = {
-  mentionRowVersion: number | null;
-};
-
-export type MentionResolutionAction =
-  | "resolve_item"
-  | "dismiss_item"
-  | "revert_to_unresolved";
-
-type MentionActionPayload = {
-  action: MentionResolutionAction;
-  base_mention_row_version: number;
-  client_txn_id: string;
-  resolved_record_id?: string;
-};
-
 export function buildWorkbookPresenceInput(
   presence: WorkbookPresenceDraft,
   sheetRef: SheetRef,
@@ -66,36 +43,4 @@ export function buildWorkbookPresenceInput(
     input.field_key = presence.fieldKey;
   }
   return input;
-}
-
-export function buildWorkbookPresenceUpdateMessage(
-  presence: WorkbookPresenceDraft,
-  sheetRef: SheetRef,
-): WorkbookPresenceUpdateMessage {
-  return {
-    type: "presence_update",
-    payload: {
-      presence: buildWorkbookPresenceInput(presence, sheetRef),
-    },
-  };
-}
-
-export function buildMentionActionPayload(
-  mention: MentionActionMentionLike,
-  action: MentionResolutionAction,
-  clientTxnId: string,
-  resolvedRecordId?: string,
-): MentionActionPayload | null {
-  if (mention.mentionRowVersion === null) {
-    return null;
-  }
-  const body: MentionActionPayload = {
-    base_mention_row_version: mention.mentionRowVersion,
-    client_txn_id: clientTxnId,
-    action,
-  };
-  if (action === "resolve_item" && resolvedRecordId !== undefined) {
-    body.resolved_record_id = resolvedRecordId;
-  }
-  return body;
 }

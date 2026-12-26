@@ -1,7 +1,4 @@
-import {
-  networkAnalysisMappingColumnTestId,
-  networkAnalysisTestId,
-} from "@cartulary/ui-contracts";
+import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import { type CSSProperties, useEffect, useRef } from "react";
 import { terminalCommonJob } from "../services/commonJobContract";
 import { importFailureMessage } from "../services/importClient";
@@ -139,9 +136,9 @@ export function NetworkFlowMappingPanel({
           ) : null}
           {write?.disposition === "uncertain" ? (
             <p>
-              The {write.request.kind} request may have reached the server. Its
-              submitted intent is retained. Retry the exact request to determine
-              its disposition.
+              The {write.request.kind} request may have reached the server. It
+              is kept as sent. Choose Send again to find out what happened to
+              it.
             </p>
           ) : null}
           {job ? (
@@ -152,10 +149,10 @@ export function NetworkFlowMappingPanel({
               </span>
               : {humanize(job.resource.status)} ·{" "}
               {job.observing
-                ? "observing"
+                ? "updating"
                 : job.current
-                  ? "current observation"
-                  : "observation paused"}
+                  ? "up to date"
+                  : "updates paused"}
               . {job.resource.progress.completed} of{" "}
               {job.resource.progress.total ?? "unknown"} job units.
             </p>
@@ -168,8 +165,8 @@ export function NetworkFlowMappingPanel({
               Cancellation:{" "}
               {state.cancellation.disposition === "accepted"
                 ? job && terminalCommonJob(job.resource)
-                  ? "acknowledged; terminal job outcome shown above"
-                  : "acknowledged; awaiting terminal job outcome"
+                  ? "accepted; the import's final state is shown above"
+                  : "accepted; waiting for the import to end"
                 : state.cancellation.disposition}
               .
             </p>
@@ -179,13 +176,13 @@ export function NetworkFlowMappingPanel({
               {state.closed
                 ? "Closed, read-only."
                 : "Mapping is read-only under current access."}{" "}
-              The retained draft is available for copying.
+              The kept draft can be copied.
             </p>
           ) : null}
           {!state.workspaceActive ? (
             <p>
-              Return to Network Analysis to resume observation or recover table
-              handoff.
+              Return to Network Analysis to resume updates or to recover the
+              table.
             </p>
           ) : null}
         </section>
@@ -220,7 +217,7 @@ export function NetworkFlowMappingPanel({
               }}
             >
               {write.disposition === "uncertain"
-                ? "Retry exact request"
+                ? "Send again"
                 : `Retry ${write.request.kind} request`}
             </Button>
           ) : null}
@@ -235,7 +232,7 @@ export function NetworkFlowMappingPanel({
                 void controller.resumeObservation();
               }}
             >
-              Resume observation
+              Resume updates
             </Button>
           ) : null}
           {state.sourceFailure &&
@@ -296,7 +293,7 @@ export function NetworkFlowMappingPanel({
               tone="secondary"
               onClick={() => controller.pauseObservation()}
             >
-              Pause observation
+              Pause updates
             </Button>
           ) : null}
         </NetworkFlowActionGroup>
@@ -336,7 +333,7 @@ export function NetworkFlowMappingPanel({
             {!state.canWrite || frozen ? (
               <NetworkFlowField
                 htmlFor="network-flow-copy-draft"
-                label="Retained mapping draft (copy only)"
+                label="Kept mapping draft (copy only)"
               >
                 <textarea
                   id="network-flow-copy-draft"
@@ -621,7 +618,6 @@ function NetworkFlowMappingEditor({
                   : undefined
               }
               className="network-flow-mapping-row"
-              style={mappingRowStyle}
             >
               <div>
                 <strong style={{ whiteSpace: "pre-wrap" }}>
@@ -652,9 +648,6 @@ function NetworkFlowMappingEditor({
                       ? `network-flow-mapping-error-${column.source_column_ordinal}`
                       : undefined
                   }
-                  data-testid={networkAnalysisMappingColumnTestId(
-                    column.source_column_ordinal,
-                  )}
                   disabled={working}
                   id={`network-flow-mapping-target-${column.source_column_ordinal}`}
                   value={choice ?? unmappedColumnChoice}
@@ -922,14 +915,6 @@ const mappingListStyle: CSSProperties = {
   display: "grid",
   maxHeight: 330,
   overflow: "auto",
-};
-const mappingRowStyle: CSSProperties = {
-  alignItems: "center",
-  borderBottom: "var(--ct-border-hairline)",
-  display: "grid",
-  gap: "var(--ct-spacing-lg)",
-  gridTemplateColumns: "minmax(16rem, 1fr) minmax(15rem, 0.8fr)",
-  padding: "var(--ct-spacing-sm) var(--ct-spacing-md)",
 };
 const sampleStyle: CSSProperties = {
   color: "var(--ct-colors-ink-subtle)",

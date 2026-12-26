@@ -325,7 +325,16 @@ describe("Incident landing", () => {
             : [alpha, beta],
       });
       renderApp();
-      await screen.findByTestId(landingIncidentCardTestId(alpha.incident_id));
+      // A listed incident carries its version as data, not as text.
+      const alphaRow = await screen.findByTestId(
+        landingIncidentCardTestId(alpha.incident_id),
+      );
+      expect(alphaRow.getAttribute("data-incident-version")).toBe(
+        String(alpha.incident_version),
+      );
+      expect(
+        within(alphaRow).queryByText(`v${alpha.incident_version}`),
+      ).toBeNull();
       const before = [
         "/api/v1/auth/session",
         "/api/v1/auth/credential-state",
@@ -1486,14 +1495,14 @@ describe("Incident landing", () => {
       },
     });
     fireEvent.click(screen.getByRole("button", { name: "Start import" }));
-    await screen.findByRole("button", { name: "Retry admission" });
+    await screen.findByRole("button", { name: "Retry upload" });
     fireEvent.click(
       screen.getByTestId(landingAdminMenuItemTestId("deployment-users")),
     );
     fireEvent.click(
       screen.getByTestId(landingAdminMenuItemTestId("incident-import")),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Retry admission" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry upload" }));
     await waitFor(() =>
       expect(
         findFetchCallsByPath(fetchMock, `/api/v1/jobs/${importJobID}`, "GET"),
@@ -1910,7 +1919,7 @@ describe("Incident landing", () => {
       await screen.findByTestId(accountTestId("profile-email")),
     ).toBeTruthy();
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Close" }),
+      screen.getByRole("button", { name: "Close account settings" }),
     );
     await waitFor(() => {
       expect(
@@ -1918,7 +1927,7 @@ describe("Incident landing", () => {
       ).toBe("operator@example.test");
     });
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Close" }),
+      screen.getByRole("button", { name: "Close account settings" }),
     );
     expect(
       screen.getByTestId(accountTestId("profile-display-name")),
@@ -2373,6 +2382,15 @@ describe("Incident landing", () => {
     expect(
       screen.getByTestId(incidentLandingTestId("incidents-count")).textContent,
     ).toBe("100 loaded +");
+    // The directory states its result in one live region, so it is announced
+    // once.
+    const announcers = (text: string) =>
+      Array.from(document.querySelectorAll('[role="status"], [aria-live]'))
+        .filter((region) => region.textContent?.trim() === text)
+        .map((region) => region.getAttribute("data-testid"));
+    expect(announcers("100 incidents; more available.")).toEqual([
+      incidentLandingTestId("status"),
+    ]);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Load more incidents" }),
@@ -2386,6 +2404,9 @@ describe("Incident landing", () => {
     expect(
       screen.getByTestId(incidentLandingTestId("incidents-count")).textContent,
     ).toBe("101 loaded");
+    expect(announcers("101 incidents.")).toEqual([
+      incidentLandingTestId("status"),
+    ]);
   });
 
   it("disables continuation while replacing the accepted search and status scope", async () => {

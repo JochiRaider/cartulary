@@ -11,6 +11,8 @@ import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { holdBrowserRequest } from "./support/transport/requestInterception";
 
+test.use({ runtimeErrors: "reject" });
+
 // Rendering a report runs the installed renderer; its Job outlives the
 // default settlement window.
 test.use({ jobSettlementTimeout: 180_000 });

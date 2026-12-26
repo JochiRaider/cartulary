@@ -90,10 +90,11 @@ describe("Incident membership audit presentation", () => {
       screen.getByTestId(
         incidentAdministrationTestId("membership-audit-status"),
       ).textContent,
-    ).toContain("Page 1:");
+    ).toBe("1 event.");
+    expect(screen.getByText("Page 1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Inspect.*event/u }));
     expect(screen.getAllByText("Redacted")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(
       await screen.findByTestId(
         incidentMembershipAuditRowTestId(
@@ -226,7 +227,9 @@ describe("Incident membership audit presentation", () => {
     await screen.findByText(/Membership audit refresh failed/u);
     expect(screen.getByText("Membership created")).toBeTruthy();
     expect(
-      screen.getByText(/Previous results; displayed events may be stale/u),
+      screen.getByText(
+        /Previous results; the events shown may be out of date/u,
+      ),
     ).toBeTruthy();
   });
   it("preserves expanded identity and focused controls until replacement removes the event", async () => {

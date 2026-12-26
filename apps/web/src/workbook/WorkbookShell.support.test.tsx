@@ -44,7 +44,6 @@ import {
   timelineRow,
   timelineRowsEnvelope,
 } from "../testing/workbookFixtureData";
-import { buildMentionActionPayload } from "./collaboration/workbookCollaborationMessages";
 import { timelineViewSchemaId } from "./models/workbookSurfaceRegistry";
 import {
   buildAutoResolutionNotices,
@@ -140,51 +139,6 @@ describe("support workbook helpers", () => {
         viewSchemaId: null,
       },
     ]);
-  });
-
-  it("builds explicit mention route action payloads", () => {
-    expect(
-      buildMentionActionPayload(
-        { mentionRowVersion: 13 },
-        "resolve_item",
-        "timeline-client-8",
-        "20000000-0000-4000-8000-000000000602",
-      ),
-    ).toEqual({
-      base_mention_row_version: 13,
-      client_txn_id: "timeline-client-8",
-      action: "resolve_item",
-      resolved_record_id: "20000000-0000-4000-8000-000000000602",
-    });
-    expect(
-      buildMentionActionPayload(
-        { mentionRowVersion: 14 },
-        "dismiss_item",
-        "timeline-client-9",
-      ),
-    ).toEqual({
-      base_mention_row_version: 14,
-      client_txn_id: "timeline-client-9",
-      action: "dismiss_item",
-    });
-    expect(
-      buildMentionActionPayload(
-        { mentionRowVersion: 15 },
-        "revert_to_unresolved",
-        "timeline-client-10",
-      ),
-    ).toEqual({
-      base_mention_row_version: 15,
-      client_txn_id: "timeline-client-10",
-      action: "revert_to_unresolved",
-    });
-    expect(
-      buildMentionActionPayload(
-        { mentionRowVersion: null },
-        "revert_to_unresolved",
-        "timeline-client-11",
-      ),
-    ).toBeNull();
   });
 
   it("builds inspector mentions and auto-resolution notices from row deltas", () => {

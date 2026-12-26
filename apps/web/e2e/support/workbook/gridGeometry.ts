@@ -62,6 +62,8 @@ export type NewRowCell = {
   readonly focused: boolean;
   /** Visible label of the cell's column header. */
   readonly label: string;
+  /** The authored accessible name of the cell's value control, if it has one. */
+  readonly name: string | null;
   /**
    * What an empty text control or an unset single-value select shows in place
    * of a value, its colour, and how far from the cell's left edge its text
@@ -487,6 +489,7 @@ export function newRowCells(
               },
               focused: cell.contains(document.activeElement),
               label: header?.innerText.trim() ?? "",
+              name: control?.getAttribute("aria-label") ?? null,
               prompt: prompt(),
             };
           },

@@ -23,6 +23,8 @@ import {
   type TypingSample,
 } from "./reportBuilderTypingTimingSupport";
 
+test.use({ runtimeErrors: "reject" });
+
 test.use({ trace: "off", screenshot: "off", video: "off" });
 test.describe.configure({ mode: "serial", timeout: 5 * 60 * 1000 });
 test("measures typing acknowledgment in slide 30 of a 60-slide deck within AC-693", async ({

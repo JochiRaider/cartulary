@@ -9,7 +9,7 @@ import {
   submitNetworkFlowTableMutation,
 } from "./networkFlowClient";
 import { captureTableAttempt } from "./networkFlowTableOperation";
-import { tableAuthority } from "./tableLifecycleTestFixtures";
+import { tableAuthority } from "./tableLifecycleTestSupport";
 
 const incidentId = "11111111-1111-4111-8111-111111111111";
 const tableId = "nft_11111111111111111111111111111111";

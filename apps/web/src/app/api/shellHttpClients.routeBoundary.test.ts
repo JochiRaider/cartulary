@@ -390,12 +390,21 @@ describe("App-shell API route boundaries", () => {
     const mixedMode = {
       authMode: "session" as const,
       bootstrapToken: "token",
-      currentPassword: "password",
       clientTxnId: "owned",
     };
     expectTypeOf(mixedMode).not.toExtend<
       Parameters<typeof beginTotpEnrollment>[0]
     >();
+    // A first setup under a session sends no proof; a replacement sends both.
+    expectTypeOf({
+      authMode: "session" as const,
+      clientTxnId: "owned",
+    }).toExtend<Parameters<typeof beginTotpEnrollment>[0]>();
+    expectTypeOf({
+      authMode: "session" as const,
+      clientTxnId: "owned",
+      activeFactorProof: { currentPassword: "password" },
+    }).not.toExtend<Parameters<typeof beginTotpEnrollment>[0]>();
     expectTypeOf({
       authMode: "bootstrap" as const,
       bootstrapToken: "token",
@@ -425,8 +434,10 @@ describe("App-shell API route boundaries", () => {
         signal,
         authMode: "session",
         clientTxnId: "txn-session-begin",
-        currentFactorCode: "654321",
-        currentPassword: "CurrentPass1!",
+        activeFactorProof: {
+          currentPassword: "CurrentPass1!",
+          factorCode: "654321",
+        },
       }),
     );
     await expectOperation(() =>
@@ -450,6 +461,14 @@ describe("App-shell API route boundaries", () => {
       "POST /api/v1/auth/mfa/totp/complete",
     ]);
 
+    expect(JSON.parse(String(requests[0]?.init?.body))).toEqual({
+      client_txn_id: "txn-bootstrap-begin",
+    });
+    expect(JSON.parse(String(requests[2]?.init?.body))).toEqual({
+      client_txn_id: "txn-session-begin",
+      current_password: "CurrentPass1!",
+      second_factor: { kind: "totp", assertion: { code: "654321" } },
+    });
     expect(requests[0]?.init?.credentials).toBe("omit");
     expect(requests[1]?.init?.credentials).toBe("omit");
     expect(readHeader(requests[0]?.init, "Authorization")).toBe(

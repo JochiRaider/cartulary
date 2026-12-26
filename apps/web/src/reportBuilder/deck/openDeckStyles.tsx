@@ -35,11 +35,8 @@ ${root} .rb-ribbon {
   flex-wrap: wrap;
   align-items: center;
   gap: ${cssToken("--ct-spacing-xs")};
-  min-inline-size: 0;
-  margin: 0;
   padding: ${cssToken("--ct-spacing-xxs")} ${cssToken("--ct-spacing-sm")};
   background: ${cssToken("--ct-colors-surface-1")};
-  border: 0;
   border-block: 1px solid ${cssToken("--ct-colors-hairline")};
 }
 
@@ -52,18 +49,8 @@ ${root} .rb-ribbon-group {
   display: flex;
   align-items: center;
   gap: ${cssToken("--ct-spacing-xxs")};
-  min-inline-size: 0;
-  margin: 0;
-  border: 0;
   border-inline-end: 1px solid ${cssToken("--ct-colors-hairline")};
-  padding: 0 ${cssToken("--ct-spacing-xs")} 0 0;
-}
-
-/* Layout only: a ribbon's tab is as tall as its quiet buttons, so a row of
-   mark tools is no taller than a row of commands. */
-${root} .rb-ribbon-group [data-ct-control="tab"] {
-  min-block-size: ${cssToken("--ct-component-button-quiet-minBlockSize")};
-  padding-block: 0;
+  padding-inline-end: ${cssToken("--ct-spacing-xs")};
 }
 
 ${root} .rb-ribbon-steps {
@@ -223,7 +210,8 @@ ${root} .rb-slide-list > li {
 }
 
 /* A slide's entry is a picture of the slide, like the parts of the canvas:
-   it is not on the control layer, and the thumbnail shows which is current. */
+   the control layer paints it as a picture part, and the thumbnail shows
+   which is current. */
 ${root} .rb-slide-select {
   display: grid;
   grid-template-columns: 1.25rem minmax(0, 1fr);
@@ -231,11 +219,7 @@ ${root} .rb-slide-select {
   column-gap: ${cssToken("--ct-spacing-xxs")};
   inline-size: 100%;
   padding: 2px;
-  border: 0;
   border-radius: ${cssToken("--ct-component-button-quiet-rounded")};
-  background: transparent;
-  color: inherit;
-  font: inherit;
   text-align: start;
   cursor: pointer;
 }

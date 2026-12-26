@@ -1,15 +1,12 @@
 import {
-  networkAnalysisTestId,
-  systemViewSwitcherTriggerTestId,
-  workbookIncidentIdentityTestId,
-} from "@cartulary/ui-contracts";
-import {
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
   useCallback,
   useEffect,
   useRef,
 } from "react";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
+import { workbookFocusLandmark } from "../shared/workbookFocusLandmarks";
 
 const focusableSelector = [
   "a[href]",
@@ -21,23 +18,23 @@ const focusableSelector = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
+/**
+ * Focus for a modal dialog of the workspace. It opens on `initialFocusRef`
+ * when given, else on its first control. On close focus returns to the
+ * control that opened it; when that control is gone it goes to
+ * `fallbackFocusRef`, then to the shell's surface selector, then to the
+ * incident identity.
+ */
 export function useNetworkFlowModalFocus<Element extends HTMLElement>(options: {
-  readonly dismissDisabled?: boolean | undefined;
-  readonly initialFocusTestId?: string | undefined;
-  readonly fallbackFocusTestId?: string | undefined;
-  readonly restoreFallbackFocus?:
-    | (() => boolean | Promise<boolean>)
-    | undefined;
+  readonly initialFocusRef?: RefObject<HTMLElement | null> | undefined;
+  readonly fallbackFocusRef: RefObject<HTMLElement | null>;
   readonly onDismiss: () => void;
 }) {
   const coordinated = useWorkbookSecondaryPanel(true, options.onDismiss);
   const dialogRef = useRef<Element | null>(null);
-  const dismissDisabledRef = useRef(options.dismissDisabled ?? false);
   const onDismissRef = useRef(options.onDismiss);
-  const restoreFallbackRef = useRef(options.restoreFallbackFocus);
-  restoreFallbackRef.current = options.restoreFallbackFocus;
-  dismissDisabledRef.current = options.dismissDisabled ?? false;
   onDismissRef.current = options.onDismiss;
+  const { fallbackFocusRef, initialFocusRef } = options;
 
   useEffect(() => {
     const previouslyFocused =
@@ -49,15 +46,11 @@ export function useNetworkFlowModalFocus<Element extends HTMLElement>(options: {
     let mounted = true;
     queueMicrotask(() => {
       if (!mounted) return;
-      const preferred =
-        options.initialFocusTestId === undefined
-          ? null
-          : (Array.from(dialog.getElementsByTagName("*")).find(
-              (element): element is HTMLElement =>
-                element instanceof HTMLElement &&
-                element.dataset.testid === options.initialFocusTestId,
-            ) ?? null);
-      const target = preferred ?? modalFocusableElements(dialog)[0] ?? dialog;
+      const preferred = initialFocusRef?.current ?? null;
+      const target =
+        (preferred !== null && dialog.contains(preferred) ? preferred : null) ??
+        modalFocusableElements(dialog)[0] ??
+        dialog;
       if (!target.hasAttribute("tabindex") && target === dialog) {
         target.tabIndex = -1;
       }
@@ -65,23 +58,9 @@ export function useNetworkFlowModalFocus<Element extends HTMLElement>(options: {
     });
     return () => {
       mounted = false;
-      queueMicrotask(async () => {
+      queueMicrotask(() => {
         if (coordinated.current) return;
-        const focusBeforeRestore = document.activeElement;
         if (
-          document.querySelector(
-            '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
-          ) !== null
-        )
-          return;
-        if (
-          (previouslyFocused?.isConnected !== true ||
-            previouslyFocused.hasAttribute("disabled")) &&
-          (await restoreFallbackRef.current?.()) === true
-        )
-          return;
-        if (
-          document.activeElement !== focusBeforeRestore ||
           document.querySelector(
             '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
           ) !== null
@@ -92,31 +71,27 @@ export function useNetworkFlowModalFocus<Element extends HTMLElement>(options: {
           !previouslyFocused.hasAttribute("disabled")
             ? previouslyFocused
             : ([
-                options.fallbackFocusTestId ??
-                  networkAnalysisTestId("workspace"),
-                systemViewSwitcherTriggerTestId(),
-                workbookIncidentIdentityTestId(),
-              ].flatMap((testId) =>
-                Array.from(document.getElementsByTagName("*")).filter(
-                  (element): element is HTMLElement =>
-                    element instanceof HTMLElement &&
-                    element.dataset.testid === testId &&
-                    !element.hidden &&
-                    !element.hasAttribute("disabled"),
-                ),
-              )[0] ?? null);
+                fallbackFocusRef.current,
+                workbookFocusLandmark("moreViews"),
+                workbookFocusLandmark("incidentIdentity"),
+              ].find(
+                (element) =>
+                  element?.isConnected === true &&
+                  !element.hidden &&
+                  !element.hasAttribute("disabled"),
+              ) ?? null);
         if (target === null) return;
         if (!target.matches(focusableSelector)) target.tabIndex = -1;
         target.focus({ preventScroll: true });
       });
     };
-  }, [options.initialFocusTestId, options.fallbackFocusTestId, coordinated]);
+  }, [initialFocusRef, fallbackFocusRef, coordinated]);
 
   const onKeyDown = useCallback((event: ReactKeyboardEvent<Element>) => {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      if (!dismissDisabledRef.current) onDismissRef.current();
+      onDismissRef.current();
       return;
     }
     if (event.key !== "Tab") return;

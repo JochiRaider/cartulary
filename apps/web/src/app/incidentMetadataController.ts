@@ -374,7 +374,7 @@ export class IncidentMetadataController {
         this.publish({
           operation: { kind: "idle" },
           reviewNotice:
-            "Save was not sent. Check current access and review your retained changes before saving.",
+            "The save was not sent. Check your access and review your changes before saving.",
         });
         if (outcome.kind !== "completed")
           this.publish({ access: "unavailable", read: "failed" });
@@ -509,7 +509,7 @@ export class IncidentMetadataController {
       fieldErrors: {},
       reviewNotice:
         op.kind === "uncertain"
-          ? "The previous save remains unconfirmed. Current values were reviewed; save explicitly to make a new attempt."
+          ? "The outcome of the earlier save is still unknown. You have reviewed the current values; choose Save to save again."
           : "Current values were reviewed. Save explicitly to apply your changes.",
     });
   };
@@ -531,7 +531,7 @@ export class IncidentMetadataController {
       reviewNotice:
         this.state.operation.kind === "pending" ||
         this.state.operation.kind === "uncertain"
-          ? "Local edits were discarded. This cannot cancel the previous server operation; its result still needs observation."
+          ? "Your edits were discarded. This does not cancel the earlier save; its outcome still has to be checked."
           : "Local edits discarded.",
     });
   };

@@ -266,7 +266,7 @@ describe("authoring candidate presentation", () => {
     click("Choose parties");
     await screen.findAllByRole("radio", { name: candidateName(label) });
     fireEvent.click(screen.getByRole("radio", { name: `${label} (b)` }));
-    click("Next candidates");
+    click("Next");
     await waitFor(() =>
       expect(reader.page).toHaveBeenCalledWith(
         expect.objectContaining({ cursor: "next" }),
@@ -670,13 +670,13 @@ describe("authoring candidate presentation", () => {
       }),
     ).toBeTruthy();
     remove.focus();
-    click("Next candidates");
+    click("Next");
     await screen.findByRole("checkbox", { name: candidateName("Party 2-0") });
     expect(document.activeElement).toBe(remove);
     expect(
       screen.queryByRole("checkbox", { name: candidateName(longName.trim()) }),
     ).toBeNull();
-    click("Previous candidates");
+    click("Previous");
     await screen.findByRole("checkbox", {
       name: candidateName("Updated Party"),
     });
@@ -835,19 +835,23 @@ describe("authoring candidate presentation", () => {
     const empty = readGate();
     vi.mocked(reader.page)
       .mockResolvedValueOnce(page(1))
-      .mockImplementationOnce(() => first.promise)
       .mockImplementationOnce(() => refresh.promise)
       .mockImplementationOnce(() => next.promise)
       .mockImplementationOnce(() => previous.promise)
+      .mockResolvedValueOnce(page(2, null))
+      .mockImplementationOnce(() => first.promise)
       .mockImplementationOnce(() => empty.promise);
     render(<WorkbookAuthoringReferencePicker {...props} />);
     await screen.findByRole("checkbox", { name: candidateName("Party 1-0") });
+    // The first page offers no First: it would only read the page again.
+    expect(
+      screen.queryByRole("button", { name: "First candidates" }),
+    ).toBeNull();
 
     for (const [name, gate, result, count] of [
-      ["First candidates", first, page(1), 2],
-      ["Refresh candidates", refresh, page(1), 3],
-      ["Next candidates", next, page(2, null), 4],
-      ["Previous candidates", previous, page(1), 5],
+      ["Refresh candidates", refresh, page(1), 2],
+      ["Next", next, page(2, null), 3],
+      ["Previous", previous, page(1), 4],
     ] as const) {
       const button = screen.getByRole("button", { name });
       button.focus();
@@ -862,20 +866,42 @@ describe("authoring candidate presentation", () => {
       expect(reader.page).toHaveBeenCalledTimes(count);
       await act(async () => gate.resolve(result));
       expect(document.activeElement).toBe(button);
-      expect(button.getAttribute("aria-busy")).toBe("false");
-      if (name === "Next candidates" || name === "Previous candidates") {
+      expect(button.hasAttribute("aria-busy")).toBe(false);
+      if (name === "Next" || name === "Previous") {
+        // An exhausted paging command stays in place and unavailable, and is
+        // never disabled natively, whether or not it holds focus.
         expect(button.getAttribute("aria-disabled")).toBe("true");
         expect(button.hasAttribute("disabled")).toBe(false);
         await user.tab();
-        expect(button.hasAttribute("disabled")).toBe(true);
+        expect(button.isConnected).toBe(true);
+        expect(button.hasAttribute("disabled")).toBe(false);
       }
     }
+    // Beyond the first page First is drawn. It stays through its read, then
+    // leaves with the page it left, and the first candidate takes its focus.
+    click("Next");
+    await screen.findByRole("checkbox", { name: candidateName("Party 2-0") });
+    const toFirst = screen.getByRole("button", { name: "First candidates" });
+    toFirst.focus();
+    await user.keyboard("{Enter}");
+    expect(reader.page).toHaveBeenCalledTimes(6);
+    expect(document.activeElement).toBe(toFirst);
+    expect(toFirst.getAttribute("aria-busy")).toBe("true");
+    expect(toFirst.getAttribute("aria-disabled")).toBe("true");
+    expect(toFirst.hasAttribute("disabled")).toBe(false);
+    await user.keyboard("{Enter} ");
+    expect(reader.page).toHaveBeenCalledTimes(6);
+    await act(async () => first.resolve(page(1)));
+    expect(toFirst.isConnected).toBe(false);
+    expect(document.activeElement).toBe(
+      screen.getByRole("checkbox", { name: candidateName("Party 1-0") }),
+    );
     const emptyRefresh = screen.getByRole("button", {
       name: "Refresh candidates",
     });
     emptyRefresh.focus();
     await user.keyboard("{Enter}");
-    expect(reader.page).toHaveBeenCalledTimes(6);
+    expect(reader.page).toHaveBeenCalledTimes(7);
     await act(async () =>
       empty.resolve({
         kind: "accepted",
@@ -884,9 +910,15 @@ describe("authoring candidate presentation", () => {
     );
     expect(document.activeElement).toBe(emptyRefresh);
     expect(screen.getByText("No candidates match this query.")).toBeTruthy();
+    // A result that fits one page keeps the list's own commands and draws no
+    // paging command and no position.
+    const pages = screen.getByRole("navigation", { name: "Candidate pages" });
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Previous" })).toBeNull();
+    expect(pages.textContent).not.toMatch(/Page \d/u);
   });
 
-  it("keeps Retry connected through failure success and restart while blocking duplicate activation", async () => {
+  it("keeps Retry through its held read and a repeated failure, removes it on success and restart, and blocks duplicate activation", async () => {
     const { props, reader, onApply } = setup();
     const user = userEvent.setup();
     const repeatedFailure = readGate();
@@ -907,7 +939,7 @@ describe("authoring candidate presentation", () => {
     render(<WorkbookAuthoringReferencePicker {...props} />);
     await screen.findByRole("checkbox", { name: candidateName("Party 1-0") });
     select("1-0");
-    click("Next candidates");
+    click("Next");
     await screen.findByRole("alert");
     const retry = screen.getByRole("button", { name: "Retry candidates" });
     retry.focus();
@@ -926,22 +958,22 @@ describe("authoring candidate presentation", () => {
     await user.keyboard("{Enter}");
     expect(reader.page).toHaveBeenCalledTimes(4);
     await act(async () => success.resolve(page(2, null)));
-    expect(document.activeElement).toBe(retry);
-    expect(retry.getAttribute("aria-disabled")).toBe("true");
-    expect(retry.hasAttribute("disabled")).toBe(false);
+    // Retry leaves once its read succeeds, and the first candidate takes its
+    // focus.
+    expect(retry.isConnected).toBe(false);
+    expect(document.activeElement).toBe(
+      screen.getByRole("checkbox", { name: candidateName("Party 2-0") }),
+    );
     expect(onApply).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Apply references" }));
     expect(onApply).toHaveBeenCalledTimes(1);
-    expect(retry.hasAttribute("disabled")).toBe(true);
-    expect(
-      screen
-        .getByRole("button", { name: "Next candidates" })
-        .hasAttribute("disabled"),
-    ).toBe(true);
+    const exhausted = screen.getByRole("button", { name: "Next" });
+    expect(exhausted.getAttribute("aria-disabled")).toBe("true");
+    expect(exhausted.hasAttribute("disabled")).toBe(false);
 
     click("First candidates");
     await screen.findByRole("checkbox", { name: candidateName("Party 1-0") });
-    click("Next candidates");
+    click("Next");
     await screen.findByRole("alert");
     const retryAgain = screen.getByRole("button", {
       name: "Retry candidates",
@@ -957,8 +989,11 @@ describe("authoring candidate presentation", () => {
         },
       }),
     );
-    expect(document.activeElement).toBe(retryAgain);
-    expect(retryAgain.getAttribute("aria-disabled")).toBe("true");
+    // A read that must restart from First offers no Retry.
+    expect(retryAgain.isConnected).toBe(false);
+    expect(document.activeElement).toBe(
+      screen.getByRole("checkbox", { name: candidateName("Party 1-0") }),
+    );
     expect(
       screen.getByText("Restart this query with First candidates."),
     ).toBeTruthy();
@@ -1280,7 +1315,7 @@ describe("authoring candidate presentation", () => {
     await screen.findByRole("checkbox", { name: candidateName("Party 1-0") });
     select("1-0");
     for (let number = 2; number <= 13; number++) {
-      click("Next candidates");
+      click("Next");
       await screen.findByRole("checkbox", {
         name: candidateName(`Party ${number}-0`),
       });
@@ -1335,8 +1370,8 @@ describe("authoring candidate presentation", () => {
       .mockResolvedValueOnce(page(2));
     render(<WorkbookAuthoringReferencePicker {...props} />);
     await screen.findByRole("checkbox", { name: candidateName("Party 1-0") });
-    click("Next candidates");
-    click("Next candidates");
+    click("Next");
+    click("Next");
     select("1-0");
     click("Apply references");
     expect(onApply.mock.calls[0]?.[0][0].recordId).toBe("1-0");
@@ -1589,7 +1624,7 @@ describe("authoring candidate presentation", () => {
       signal = input.signal;
       return new Promise(() => {});
     });
-    click("Next candidates");
+    click("Next");
     const count = vi.mocked(reader.page).mock.calls.length;
     rendered.unmount();
     expect(signal.aborted).toBe(true);
@@ -1625,7 +1660,7 @@ describe("authoring candidate presentation", () => {
     });
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onApply).not.toHaveBeenCalled();
-    click("Next candidates");
+    click("Next");
     await screen.findByRole("radio", { name: "Party 2-0 (2-0)" });
     click("Apply references");
     expect(onApply.mock.calls[0]?.[0]).toEqual([

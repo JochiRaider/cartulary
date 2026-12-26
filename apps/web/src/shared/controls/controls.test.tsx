@@ -5,9 +5,12 @@ import {
   ButtonLink,
   Chip,
   DisclosureSummary,
+  FieldGroup,
+  FieldLabel,
   IconButton,
   InformationChip,
   MenuItem,
+  PicturePart,
   Tab,
 } from "./controls";
 
@@ -124,6 +127,27 @@ describe("control layer components", () => {
         .getByRole("button", { name: "Copy Analyst" })
         .getAttribute("title"),
     ).toBe("Copy Analyst");
+    // A picture part is a plain button of its kind and of no family, and
+    // keeps the caller's layout and class.
+    cleanup();
+    const stray = { "data-ct-picture-part": "marker" };
+    render(
+      <PicturePart
+        kind="thumbnail"
+        aria-label="Slide 1"
+        className="entry"
+        style={{ inlineSize: "4rem" }}
+        {...stray}
+      />,
+    );
+    const part = screen.getByRole("button", { name: "Slide 1" });
+    expect([
+      part.getAttribute("data-ct-picture-part"),
+      part.hasAttribute("data-ct-control"),
+      part.getAttribute("type"),
+      part.className,
+      part.style.inlineSize,
+    ]).toEqual(["thumbnail", false, "button", "entry", "4rem"]);
   });
 
   it("do not let a caller's attributes replace the family or tone", () => {
@@ -136,5 +160,41 @@ describe("control layer components", () => {
     const button = screen.getByRole("button", { name: "Columns" });
     expect(button.getAttribute("data-ct-control")).toBe("button");
     expect(button.getAttribute("data-ct-tone")).toBe("quiet");
+  });
+
+  it("draw a field group as a named fieldset with its frame and a label with its row's type", () => {
+    render(
+      <>
+        <FieldGroup style={{ display: "grid" }}>
+          <legend>Pages</legend>
+          <FieldLabel htmlFor="rows">Rows</FieldLabel>
+          <input id="rows" />
+        </FieldGroup>
+        <FieldGroup frame="bounded" data-ct-field-group="plain">
+          <legend>Graph scope</legend>
+          <FieldLabel htmlFor="height" row="command">
+            Row height
+          </FieldLabel>
+          <input id="height" />
+        </FieldGroup>
+      </>,
+    );
+    const plain = screen.getByRole("group", { name: "Pages" });
+    expect(plain.tagName).toBe("FIELDSET");
+    expect(plain.getAttribute("data-ct-field-group")).toBe("plain");
+    expect(plain.style.display).toBe("grid");
+    // A caller's attribute does not replace the frame.
+    expect(
+      screen
+        .getByRole("group", { name: "Graph scope" })
+        .getAttribute("data-ct-field-group"),
+    ).toBe("bounded");
+    const rows = screen.getByText("Rows");
+    expect(rows.tagName).toBe("LABEL");
+    expect(rows.getAttribute("data-ct-field-label")).toBe("field");
+    expect(screen.getByLabelText("Rows").id).toBe("rows");
+    expect(
+      screen.getByText("Row height").getAttribute("data-ct-field-label"),
+    ).toBe("command");
   });
 });

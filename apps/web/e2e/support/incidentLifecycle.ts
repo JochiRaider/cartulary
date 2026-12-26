@@ -12,7 +12,7 @@ export async function openLifecycle(page: Page) {
     name: "Incident lifecycle",
     exact: true,
   });
-  await expect(panel.getByText(/Current accepted state:/u)).toBeVisible();
+  await expect(panel.getByText(/Current state:/u)).toBeVisible();
   return panel;
 }
 export async function confirmLifecycle(

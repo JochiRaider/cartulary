@@ -24,12 +24,25 @@ it("Batch record choices page and search locally with at most twenty explicit re
   expect(
     screen.getAllByRole("button", { name: /Review this change:/ }),
   ).toHaveLength(20);
-  fireEvent.click(screen.getByRole("button", { name: "Next records" }));
+  // A press keeps focus on its command, forward and back.
+  const next = screen.getByRole("button", { name: "Next" });
+  const previous = screen.getByRole("button", { name: "Previous" });
+  expect(previous.getAttribute("aria-disabled")).toBe("true");
+  next.focus();
+  fireEvent.click(next);
+  expect(document.activeElement).toBe(next);
   expect(
     screen.getByRole("button", {
       name: "Review this change: Incident observation 20",
     }),
   ).not.toBeNull();
+  expect(screen.getByText("Page 2 of 6")).toBeTruthy();
+  previous.focus();
+  fireEvent.click(previous);
+  expect(document.activeElement).toBe(previous);
+  expect(previous.hasAttribute("disabled")).toBe(false);
+  expect(previous.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByText("Page 1 of 6")).toBeTruthy();
   fireEvent.change(
     screen.getByRole("textbox", { name: "Find a returned record" }),
     { target: { value: "observation 104" } },
@@ -37,6 +50,14 @@ it("Batch record choices page and search locally with at most twenty explicit re
   expect(
     screen.getAllByRole("button", { name: /Review this change:/ }),
   ).toHaveLength(1);
+  // One page draws no paging, and the list takes the focus Previous held.
+  expect(
+    screen.queryByRole("navigation", { name: "Returned record pages" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole("list", { name: "Returned records" }),
+  );
   expect(onReview).not.toHaveBeenCalled();
   fireEvent.click(
     screen.getByRole("button", {

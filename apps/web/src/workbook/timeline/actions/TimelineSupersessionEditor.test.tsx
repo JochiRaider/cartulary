@@ -112,6 +112,11 @@ it("Timeline supersession requires authored reason and frozen confirmation with 
   ).toBe(true);
   await screen.findByRole("option", { name: /host-b/ });
   expect(screen.queryByRole("option", { name: /host-a/ })).toBeNull();
+  // A result that fits one page draws no paging.
+  expect(
+    screen.queryByRole("navigation", { name: "Replacement pages" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
   fireEvent.change(screen.getByLabelText("Reason for supersession"), {
     target: { value: "  Duplicate source entry  " },
   });
@@ -460,16 +465,21 @@ it("Timeline replacement pagination finds duplicate labels beyond the current pa
     expect(
       (
         screen.getByRole("button", {
-          name: "Next replacements",
+          name: "Next",
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Next replacements" }));
+  const next = screen.getByRole("button", { name: "Next" });
+  next.focus();
+  fireEvent.click(next);
   expect(input.port.page).toHaveBeenLastCalledWith(
     "page-2",
     expect.any(AbortSignal),
   );
+  // The pressed command stays drawn and focused through its read.
+  expect(next.isConnected).toBe(true);
+  expect(document.activeElement).toBe(next);
   pageTwo.resolve({
     kind: "accepted",
     value: { rows: [replacement], hasMore: false, nextCursor: null },
@@ -481,6 +491,16 @@ it("Timeline replacement pagination finds duplicate labels beyond the current pa
       })) as HTMLOptionElement
     ).value,
   ).toBe("record-2");
+  // On the last page Next stays in place, unavailable and focused.
+  expect(document.activeElement).toBe(next);
+  expect(next.hasAttribute("disabled")).toBe(false);
+  expect(next.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByText("Page 2")).toBeTruthy();
+  expect(
+    screen
+      .getByRole("button", { name: "Previous" })
+      .getAttribute("aria-disabled"),
+  ).toBe("false");
   view.rerender(<TimelineSupersessionEditor {...input} generation={2} />);
   await waitFor(() =>
     expect(input.port.page).toHaveBeenLastCalledWith(

@@ -10,10 +10,10 @@ import {
   reportBuilderTestId,
   type StableTestId,
 } from "@cartulary/ui-contracts";
-import { Tab } from "../../shared/controls/controls";
+import { FieldGroup } from "../../shared/controls/controls";
 
 import { MenuButton, type MenuItem } from "../MenuButton";
-import { ToolButton } from "./ToolButton";
+import { ToolButton, ToolToggle } from "./ToolButton";
 
 /** The steps a choice can name: 1 to one past the slide's last, at most 20. */
 function stepChoices(slide: Slide): number {
@@ -57,7 +57,7 @@ export function StepNavigation({
 }) {
   if (steps <= 1) return null;
   return (
-    <fieldset aria-label="Steps" className="rb-ribbon-group rb-ribbon-steps">
+    <FieldGroup aria-label="Steps" className="rb-ribbon-group rb-ribbon-steps">
       <ToolButton
         enabled={shownStep > 1}
         label="Previous step"
@@ -73,7 +73,7 @@ export function StepNavigation({
         onPress={() => onStep(shownStep + 1)}
         testId={reportBuilderTestId("step-next")}
       />
-    </fieldset>
+    </FieldGroup>
   );
 }
 
@@ -127,13 +127,12 @@ export function DimToggle({
   readonly onToggle: () => void;
 }) {
   return (
-    <Tab
-      aria-disabled={enabled ? undefined : true}
-      aria-pressed={pressed}
-      data-testid={testId}
-      onClick={enabled ? onToggle : undefined}
-    >
-      Dim
-    </Tab>
+    <ToolToggle
+      enabled={enabled}
+      label="Dim"
+      pressed={pressed}
+      testId={testId}
+      onClick={onToggle}
+    />
   );
 }

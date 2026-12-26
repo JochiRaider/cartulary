@@ -1,6 +1,7 @@
 import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import {
   type ReactNode,
+  type RefObject,
   useId,
   useLayoutEffect,
   useRef,
@@ -8,7 +9,7 @@ import {
 } from "react";
 import type { NetworkFlowTable } from "../services/networkFlowContractAdapter";
 import { networkFlowQueryMetadata } from "../services/networkFlowContractAdapter";
-import { Button } from "../shared/controls/controls";
+import { Button, FieldGroup } from "../shared/controls/controls";
 import {
   NetworkFlowActionGroup,
   NetworkFlowChoice,
@@ -106,6 +107,7 @@ export function NetworkFlowAcceptedQueryControls({
   const nextID = useRef(0);
   const [editing, setEditing] = useState<string | null>(null);
   const root = useRef<HTMLElement | null>(null);
+  const disclosure = useQueryControlsDisclosure();
   const focusRequested = useRef(false);
   useLayoutEffect(() => {
     if (!focusRequested.current || issues.length === 0) return;
@@ -168,48 +170,28 @@ export function NetworkFlowAcceptedQueryControls({
     acceptedQueryIdentity(compiled.value) !==
       acceptedQueryIdentity(appliedQuery);
   return (
-    <section
-      ref={root}
-      aria-label="Network Flow filters"
-      className="network-flow-query-band"
-      data-testid={networkAnalysisTestId("filters")}
+    <NetworkFlowQueryBand
+      disclosure={disclosure}
+      label="Network Flow filters"
+      rootRef={root}
+      testId={networkAnalysisTestId("filters")}
+      summary={
+        <>
+          {!graphMode ? (
+            <span className="network-flow-query-scope">
+              Table scope: {tableLabel}. Column sorting applies immediately.
+            </span>
+          ) : null}
+          <DraftFeedback
+            issues={issues}
+            status={status}
+            dirty={dirty || (graphMode && graphDirty)}
+          />
+          <AppliedAcceptedQuery appliedQuery={appliedQuery} />
+        </>
+      }
     >
       {graphMode ? graphControls : null}
-      <div className="network-flow-query-meta">
-        {!graphMode ? (
-          <span>
-            Table scope: {tableLabel}. Column sorting applies immediately.
-          </span>
-        ) : null}
-        <DraftFeedback
-          issues={issues}
-          status={status}
-          dirty={dirty || (graphMode && graphDirty)}
-        />
-        <details className="network-flow-applied-query">
-          <summary>
-            Applied filters ({appliedQuery.filters.length})
-            {appliedQuery.timeWindow ? " · time window" : ""}
-          </summary>
-          {appliedQuery.filters.length === 0 ? (
-            <span>No field filters.</span>
-          ) : (
-            <ul>
-              {appliedQuery.filters.map((filter) => (
-                <li key={canonicalFilterKey(filter)}>
-                  {predicateSummary(filter)}
-                </li>
-              ))}
-            </ul>
-          )}
-          {appliedQuery.timeWindow ? (
-            <p>
-              Time window: {appliedQuery.timeWindow.startUTC ?? "unbounded"} to{" "}
-              {appliedQuery.timeWindow.endUTC ?? "unbounded"} (end exclusive).
-            </p>
-          ) : null}
-        </details>
-      </div>
       {(["startUTC", "endUTC"] as const).map((key) => (
         <QueryText
           key={key}
@@ -288,7 +270,7 @@ export function NetworkFlowAcceptedQueryControls({
         );
       })}
       <details
-        className="network-flow-advanced"
+        className="network-flow-advanced network-flow-advanced--filters"
         data-testid={networkAnalysisTestId("advanced-filters")}
       >
         <summary>
@@ -329,7 +311,7 @@ export function NetworkFlowAcceptedQueryControls({
                 v.path.startsWith(entry.id + "."),
               );
               return (
-                <fieldset key={entry.id} aria-label={"Filter: " + summary}>
+                <FieldGroup key={entry.id} aria-label={"Filter: " + summary}>
                   <span>{summary}</span>
                   <Button
                     tone="ghost"
@@ -364,7 +346,7 @@ export function NetworkFlowAcceptedQueryControls({
                       onChange={updateEntry}
                     />
                   ) : null}
-                </fieldset>
+                </FieldGroup>
               );
             })}
         </div>
@@ -375,7 +357,9 @@ export function NetworkFlowAcceptedQueryControls({
           data-testid={networkAnalysisTestId("accepted-query-apply")}
           onClick={() => {
             focusRequested.current = true;
-            if (onApply()) focusRequested.current = false;
+            if (!onApply()) return;
+            focusRequested.current = false;
+            disclosure.close();
           }}
         >
           Apply query
@@ -391,9 +375,118 @@ export function NetworkFlowAcceptedQueryControls({
           Clear query
         </Button>
       </NetworkFlowActionGroup>
+    </NetworkFlowQueryBand>
+  );
+}
+
+function AppliedAcceptedQuery({
+  appliedQuery,
+}: {
+  readonly appliedQuery: NetworkFlowAcceptedQuery;
+}) {
+  return (
+    <details className="network-flow-applied-query">
+      <summary>
+        Applied filters ({appliedQuery.filters.length})
+        {appliedQuery.timeWindow ? " · time window" : ""}
+      </summary>
+      {appliedQuery.filters.length === 0 ? (
+        <span>No field filters.</span>
+      ) : (
+        <ul>
+          {appliedQuery.filters.map((filter) => (
+            <li key={canonicalFilterKey(filter)}>{predicateSummary(filter)}</li>
+          ))}
+        </ul>
+      )}
+      {appliedQuery.timeWindow ? (
+        <p>
+          Time window: {appliedQuery.timeWindow.startUTC ?? "unbounded"} to{" "}
+          {appliedQuery.timeWindow.endUTC ?? "unbounded"} (end exclusive).
+        </p>
+      ) : null}
+    </details>
+  );
+}
+
+/**
+ * Whether a view's query controls are open where the chrome has closed them
+ * to one row. Closing returns focus to the command that opened them.
+ */
+function useQueryControlsDisclosure() {
+  const [open, setOpen] = useState(false);
+  const command = useRef<HTMLButtonElement | null>(null);
+  return {
+    close: () => {
+      if (!open) return;
+      setOpen(false);
+      command.current?.focus();
+    },
+    command,
+    open,
+    toggle: () => setOpen((current) => !current),
+  };
+}
+
+/**
+ * A view's query controls (Design §13.1): a first row that names the applied
+ * query, then the controls. Where the surface is short or compact, the
+ * chrome's style rules close the controls to that row and show its command,
+ * which opens them over the work area without taking any of its block size.
+ * Both forms have the same content, so nothing here knows which is shown.
+ */
+function NetworkFlowQueryBand({
+  children,
+  disclosure,
+  label,
+  rootRef,
+  summary,
+  testId,
+}: {
+  readonly children: ReactNode;
+  readonly disclosure: ReturnType<typeof useQueryControlsDisclosure>;
+  readonly label: string;
+  readonly rootRef: RefObject<HTMLElement | null>;
+  readonly summary: ReactNode;
+  readonly testId?: string | undefined;
+}) {
+  const fieldsId = useId();
+  return (
+    <section
+      ref={rootRef}
+      aria-label={label}
+      className="network-flow-query-band network-flow-query-band--controls"
+      data-testid={testId}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !disclosure.open) return;
+        event.stopPropagation();
+        disclosure.close();
+      }}
+    >
+      <div className="network-flow-query-meta">
+        <div className="network-flow-query-summary">{summary}</div>
+        <Button
+          ref={disclosure.command}
+          tone="secondary"
+          aria-controls={fieldsId}
+          aria-expanded={disclosure.open}
+          className="network-flow-query-command"
+          onClick={disclosure.toggle}
+        >
+          Query controls
+        </Button>
+      </div>
+      <div
+        className="network-flow-query-fields"
+        data-open={disclosure.open ? "" : undefined}
+        id={fieldsId}
+      >
+        {children}
+      </div>
     </section>
   );
 }
+
 function PredicateEditor({
   entry,
   issues,
@@ -588,7 +681,7 @@ function QueryList({
     memberIds.current.push(prefix + "-" + nextId.current++);
   memberIds.current.length = members.length;
   return (
-    <fieldset aria-label={label + " list"}>
+    <FieldGroup aria-label={label + " list"}>
       {members.map((member, index) => (
         <div
           key={memberIds.current[index]}
@@ -660,7 +753,7 @@ function QueryList({
       >
         Add {label.toLowerCase()}
       </Button>
-    </fieldset>
+    </FieldGroup>
   );
 }
 function DraftFeedback({
@@ -705,6 +798,7 @@ export function NetworkFlowRejectedQueryControls({
   readonly appliedQuery: NetworkFlowRejectedQuery;
 } & Feedback) {
   const root = useRef<HTMLElement | null>(null);
+  const disclosure = useQueryControlsDisclosure();
   const focusRequested = useRef(false);
   useLayoutEffect(() => {
     if (focusRequested.current && issues.length) {
@@ -716,23 +810,33 @@ export function NetworkFlowRejectedQueryControls({
   }, [issues]);
   const error = (path: string) => issues.find((i) => i.path === path)?.message;
   return (
-    <section
-      ref={root}
-      aria-label="Diagnostic filters"
-      className="network-flow-query-band"
+    <NetworkFlowQueryBand
+      disclosure={disclosure}
+      label="Diagnostic filters"
+      rootRef={root}
+      summary={
+        <>
+          <DraftFeedback
+            issues={issues}
+            status={status}
+            dirty={
+              draft.lower !== String(appliedQuery.sourceRowRange?.gte ?? "") ||
+              draft.upper !== String(appliedQuery.sourceRowRange?.lte ?? "") ||
+              JSON.stringify(draft.fieldKeys) !==
+                JSON.stringify(appliedQuery.fieldKeys) ||
+              JSON.stringify(draft.errorCodes) !==
+                JSON.stringify(appliedQuery.errorCodes)
+            }
+          />
+          <details className="network-flow-applied-query">
+            <summary>Applied diagnostic filters</summary>
+            <p>
+              {`Error codes: ${appliedQuery.errorCodes.join(", ") || "all"}; fields: ${appliedQuery.fieldKeys.join(", ") || "all"}; source rows: ${appliedQuery.sourceRowRange?.gte ?? "unbounded"} through ${appliedQuery.sourceRowRange?.lte ?? "unbounded"}.`}
+            </p>
+          </details>
+        </>
+      }
     >
-      <DraftFeedback
-        issues={issues}
-        status={status}
-        dirty={
-          draft.lower !== String(appliedQuery.sourceRowRange?.gte ?? "") ||
-          draft.upper !== String(appliedQuery.sourceRowRange?.lte ?? "") ||
-          JSON.stringify(draft.fieldKeys) !==
-            JSON.stringify(appliedQuery.fieldKeys) ||
-          JSON.stringify(draft.errorCodes) !==
-            JSON.stringify(appliedQuery.errorCodes)
-        }
-      />
       <QueryList
         id="network-flow-diagnostic-errors"
         label="Error code"
@@ -766,10 +870,11 @@ export function NetworkFlowRejectedQueryControls({
       <NetworkFlowActionGroup>
         <Button
           tone="primary"
-          data-testid={networkAnalysisTestId("rejected-query-apply")}
           onClick={() => {
             focusRequested.current = true;
-            if (onApply()) focusRequested.current = false;
+            if (!onApply()) return;
+            focusRequested.current = false;
+            disclosure.close();
           }}
         >
           Apply diagnostics query
@@ -782,16 +887,7 @@ export function NetworkFlowRejectedQueryControls({
           Clear diagnostics query
         </Button>
       </NetworkFlowActionGroup>
-      <details>
-        <summary>Applied diagnostic filters</summary>
-        <p>
-          Error codes: {appliedQuery.errorCodes.join(", ") || "all"}; fields:{" "}
-          {appliedQuery.fieldKeys.join(", ") || "all"}; source rows:{" "}
-          {appliedQuery.sourceRowRange?.gte ?? "unbounded"} through{" "}
-          {appliedQuery.sourceRowRange?.lte ?? "unbounded"}.
-        </p>
-      </details>
-    </section>
+    </NetworkFlowQueryBand>
   );
 }
 export function NetworkFlowGraphQueryControls({
@@ -821,7 +917,10 @@ export function NetworkFlowGraphQueryControls({
         : label(activeTableId ?? "");
   return (
     <div className="network-flow-graph-query-controls">
-      <fieldset data-testid={networkAnalysisTestId("graph-scope")}>
+      <FieldGroup
+        data-testid={networkAnalysisTestId("graph-scope")}
+        frame="bounded"
+      >
         <legend>Graph scope (Apply to query)</legend>
         {(
           ["active_table", "selected_tables", "all_active_tables"] as const
@@ -883,8 +982,8 @@ export function NetworkFlowGraphQueryControls({
         {scopeError ? (
           <span id="network-flow-scope-error">{scopeError}</span>
         ) : null}
-      </fieldset>
-      <fieldset>
+      </FieldGroup>
+      <FieldGroup frame="bounded">
         <legend>Aggregation (Apply to query)</legend>
         <label htmlFor="graph-aggregation-default">
           <NetworkFlowChoice
@@ -961,7 +1060,7 @@ export function NetworkFlowGraphQueryControls({
             </NetworkFlowSelect>
           </NetworkFlowField>
         ) : null}
-      </fieldset>
+      </FieldGroup>
       <span>
         Applied graph scope: {appliedScope}. Aggregation:{" "}
         {applied.aggregation.mode === "time_bucket_v1"

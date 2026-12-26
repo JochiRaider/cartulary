@@ -4,12 +4,8 @@ import type {
   GridFocusTarget,
   GridHandle,
 } from "@cartulary/grid-adapter";
-import {
-  dataTestIdSelector,
-  workbookIncidentIdentityTestId,
-  workbookSurfacesMenuTriggerTestId,
-} from "@cartulary/ui-contracts";
 import { useCallback, useLayoutEffect, useRef } from "react";
+import { workbookShellFocusCandidates } from "../../components/workbookFocusFallback";
 import {
   captureViewportAnchor,
   computeRestoredViewportScroll,
@@ -713,27 +709,8 @@ function isRestorationFocus(
 }
 
 function shellFocusCandidates() {
-  const candidates = [
-    document.querySelector<HTMLElement>(
-      '[role="tablist"][aria-label="Built-in workbook surfaces"] [role="tab"][aria-selected="true"]',
-    ),
-  ];
-  for (const id of [
-    workbookSurfacesMenuTriggerTestId(),
-    workbookIncidentIdentityTestId(),
-  ]) {
-    const container = document.querySelector<HTMLElement>(
-      dataTestIdSelector(id),
-    );
-    candidates.push(
-      container?.matches("button, [tabindex]")
-        ? container
-        : (container?.querySelector<HTMLElement>("button, [tabindex]") ?? null),
-    );
-  }
-  return candidates.filter(
-    (element): element is HTMLElement =>
-      !!element &&
+  return workbookShellFocusCandidates().filter(
+    (element) =>
       element.getClientRects().length > 0 &&
       !element.matches(":disabled, [aria-disabled='true']") &&
       !element.closest("[inert], [hidden], [aria-hidden='true']"),

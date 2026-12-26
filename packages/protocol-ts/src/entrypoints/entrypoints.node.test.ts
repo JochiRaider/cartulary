@@ -11,7 +11,6 @@ import {
 } from "./http.js";
 import { importTargetRegistry } from "./import-targets.js";
 import {
-  networkFlowContractDescriptor,
   networkFlowDecoders,
   networkFlowErrorRegistry,
   networkFlowMappingRegistry,
@@ -125,16 +124,12 @@ describe("Protocol-TS authored family entrypoints", () => {
   });
 
   it("keeps Network Flow projections and exact decoders in one family", () => {
-    expect(networkFlowContractDescriptor).toEqual({
-      profile_id: "network_flow_activity",
-      contract_major: 11,
-    });
     expect(networkFlowMappingRegistry).toMatchObject({
-      profile_id: networkFlowContractDescriptor.profile_id,
+      profile_id: "network_flow_activity",
       schema_id: "cartulary.network_flow.mapping_registry.v3",
     });
     expect(networkFlowPresentationRegistry).toMatchObject({
-      profile_id: networkFlowContractDescriptor.profile_id,
+      profile_id: "network_flow_activity",
       schema_id: "cartulary.network_flow.presentation.v3",
     });
 

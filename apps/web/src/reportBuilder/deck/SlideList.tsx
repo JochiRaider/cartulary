@@ -20,8 +20,10 @@ import {
   useState,
 } from "react";
 
+import { PicturePart } from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import { changedName } from "../editor/ChangedMenu";
+import { focusKey, focusTarget } from "../focusTargets";
 import { type MenuItem, useContextMenu } from "../MenuButton";
 import type { StarterName } from "../model/starters";
 import { SlideView } from "../view/SlideView";
@@ -218,14 +220,14 @@ const SlideThumbnail = memo(function SlideThumbnail({
       onDragStart={draggable ? onDragStart : undefined}
       onDrop={draggable ? onDrop : undefined}
     >
-      {/* biome-ignore lint/correctness/noRestrictedElements: a thumbnail entry is a picture of its slide, painted by the deck's stylesheet */}
-      <button
+      <PicturePart
+        kind="thumbnail"
         ref={buttonRef}
         aria-current={selected ? "true" : undefined}
         aria-haspopup={writable && index !== null ? "menu" : undefined}
         className="rb-slide-select"
         data-testid={reportBuilderSlideTestId(slideId, "select")}
-        type="button"
+        {...focusTarget(focusKey.slide(slideId))}
         onClick={() => actions.select(slideId)}
         onContextMenu={openMenu}
         onKeyDown={onKeyDown}
@@ -253,7 +255,7 @@ const SlideThumbnail = memo(function SlideThumbnail({
         </span>
         <span className="rb-visually-hidden">{title}</span>
         {conflicted ? <span className="rb-slide-state">Conflict</span> : null}
-      </button>
+      </PicturePart>
     </li>
   );
 });

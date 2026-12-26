@@ -34,6 +34,7 @@ import type {
   DrawingInsertion,
   DrawingState,
 } from "../editor/SlideEditor";
+import { focusKey, focusTarget } from "../focusTargets";
 import type { MenuItem, MenuOrigin } from "../MenuButton";
 import type { DeckEdit } from "../model/DeckController";
 import { deleteBlock, setSlideTitle } from "../model/deckEdits";
@@ -105,6 +106,7 @@ vi.mock("../editor/SlideEditor", () => ({
                     block.block_id,
                     "select",
                   )}
+                  {...focusTarget(focusKey.block(block.block_id))}
                   type="button"
                   onClick={() => props.onSelectBlock(block.block_id)}
                 >
@@ -669,7 +671,11 @@ describe("open deck header", () => {
     const context = setup();
     await act(() => vi.advanceTimersByTimeAsync(0));
     const label = () => screen.getByTestId(testId("save-state")).textContent;
+    // The header names what its label is about, in one phrase.
+    const phrase = () =>
+      screen.getByTestId(testId("save-state")).parentElement?.textContent;
     expect(label()).toBe("Saved");
+    expect(phrase()).toBe("Deck Saved");
     await setTitle("s_a", "Mine");
     // Syncing and Saved are announced in the save state's own polite region,
     // never in the region the builder's actions share.
@@ -2109,10 +2115,15 @@ describe("open deck presenting", () => {
       const view = presenting.querySelector("[data-view-slide]");
       return `${view?.getAttribute("data-view-slide")}@${view?.getAttribute("data-step")}`;
     };
-    const press = (key: string) => fireEvent.keyDown(presenting, { key });
+    const press = (key: string) =>
+      fireEvent.keyDown(document.activeElement ?? document.body, { key });
     expect(shown()).toBe("s_b@0");
     press("ArrowRight");
     expect(shown()).toBe("s_b@1");
+    // The keys answer wherever focus is: a presenter cannot see which
+    // element has it.
+    presenting.blur();
+    expect(document.activeElement).toBe(document.body);
     press(" ");
     expect(shown()).toBe("s_c@0");
     press("PageDown");
@@ -2142,7 +2153,19 @@ describe("open deck presenting", () => {
     fireEvent.keyDown(presenting, { key: "z", ctrlKey: true });
     expect(listedTitles()[0]).toBe("1Changed");
     expect(presenting.textContent).not.toContain("Changed");
-    fireEvent.keyDown(presenting, { key: "Escape" });
+    // Tab moves focus nowhere: it stays on the slide, or returns to it.
+    for (const shiftKey of [false, true]) {
+      expect(fireEvent.keyDown(presenting, { key: "Tab", shiftKey })).toBe(
+        false,
+      );
+      expect(document.activeElement).toBe(presenting);
+    }
+    present.focus();
+    expect(fireEvent.keyDown(present, { key: "Tab" })).toBe(false);
+    expect(document.activeElement).toBe(presenting);
+    // Escape leaves from wherever focus is.
+    present.focus();
+    fireEvent.keyDown(present, { key: "Escape" });
     expect(screen.queryByTestId(testId("presenting"))).toBeNull();
     expect(document.activeElement).toBe(present);
   });

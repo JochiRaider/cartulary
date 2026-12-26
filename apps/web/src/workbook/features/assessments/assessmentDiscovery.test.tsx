@@ -46,13 +46,21 @@ const page = (ids: string[], nextCursor: string | null = null) => ({
   },
 });
 
-function expectCandidatePageStatus(message: string) {
+function expectCandidatePageStatus(message: string | RegExp) {
   expect(
     screen
       .getAllByRole("status")
-      .filter((node) => node.textContent?.includes(message)),
+      .filter((node) =>
+        typeof message === "string"
+          ? node.textContent?.includes(message)
+          : message.test(node.textContent ?? ""),
+      ),
   ).toHaveLength(1);
 }
+// A result that fits one page states its count alone; a paged one says the
+// count is of this page.
+const onePage = /^\d+ candidates?\.$/u;
+const onePageOfMore = /^\d+ candidates? on this page\.$/u;
 
 describe("Assessment discovery", () => {
   it("updates only the exact equal-label subject draft and clears to query focus on an empty page", async () => {
@@ -103,7 +111,7 @@ describe("Assessment discovery", () => {
       }),
     );
     expect(subjects).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: "Next candidates" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     await screen.findByText("No candidates match this query.");
     expect(screen.getByText("b")).toBeTruthy();
     const remove = screen.getByRole("button", {
@@ -212,7 +220,7 @@ describe("Assessment discovery", () => {
       name: "Timeline support candidates",
     });
     await user.click(screen.getByRole("checkbox", { name: "Record a (a)" }));
-    await user.click(screen.getByRole("button", { name: "Next candidates" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     await screen.findByRole("checkbox", { name: "Record c (c)" });
     await user.click(screen.getByRole("checkbox", { name: "Record c (c)" }));
     await user.click(
@@ -475,7 +483,7 @@ describe("Assessment discovery", () => {
         update={update}
       />,
     );
-    await waitFor(() => expectCandidatePageStatus("end of this query"));
+    await waitFor(() => expectCandidatePageStatus(onePage));
     expect(screen.queryByRole("radio", { checked: true })).toBeNull();
     expect(
       screen.getByRole("button", {
@@ -512,8 +520,8 @@ describe("Assessment discovery", () => {
         update={update}
       />,
     );
-    await waitFor(() => expectCandidatePageStatus("more available"));
-    fireEvent.click(screen.getByRole("button", { name: "Next candidates" }));
+    await waitFor(() => expectCandidatePageStatus(onePageOfMore));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(subjects).toHaveBeenCalledTimes(2));
     expect(subjects.mock.calls[1]?.[1].cursor).toBe("next");
     fireEvent.change(screen.getByLabelText("Subject order"), {
@@ -589,7 +597,7 @@ describe("Assessment discovery", () => {
         .getByTestId(assessmentCreateControlTestId("support-refs"))
         .getAttribute("aria-busy"),
     ).toBe("true");
-    await waitFor(() => expectCandidatePageStatus("end of this query"));
+    await waitFor(() => expectCandidatePageStatus(onePage));
     const select = screen.getByTestId(
       assessmentCreateControlTestId("support-refs"),
     );
@@ -616,7 +624,7 @@ describe("Assessment discovery", () => {
     fireEvent.keyDown(trigger, { key: "Escape" });
     expect(draftKeyDown).toHaveBeenCalledTimes(1);
     fireEvent.click(trigger);
-    await waitFor(() => expectCandidatePageStatus("end of this query"));
+    await waitFor(() => expectCandidatePageStatus(onePage));
     fireEvent.click(
       screen.getByRole("button", { name: "Apply support selection" }),
     );

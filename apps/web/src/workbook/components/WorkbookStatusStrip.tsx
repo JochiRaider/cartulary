@@ -3,14 +3,13 @@ import {
   saveStateTestId,
   workbookPresenceSummaryTestId,
 } from "@cartulary/ui-contracts";
-import {
-  type ComponentProps,
-  type CSSProperties,
-  type ReactNode,
-  useId,
-} from "react";
+import { type ComponentProps, type CSSProperties, useId } from "react";
 import { Button } from "../../shared/controls/controls";
 import type { SheetRef } from "../../shared/sheetRef";
+import {
+  type WorkspaceStatus,
+  WorkspaceStatusLine,
+} from "../../shared/WorkspaceStatusLine";
 import {
   emptyPresenceScope,
   type PresenceScope,
@@ -63,14 +62,14 @@ export function WorkbookObservedStatusStrip({
  * as its last row, so it has no strip of its own to build.
  */
 export function WorkbookExtensionStatusStrip({
-  children,
+  workspaceStatus,
   ...status
 }: Omit<
   ComponentProps<typeof WorkbookObservedStatusStrip>,
   "presence" | "showPresence" | "workbookFocusAnchor"
 > & {
-  /** The workspace's own status. It shortens like the save detail does. */
-  readonly children?: ReactNode;
+  /** What the workspace reports. The strip joins, announces and times it. */
+  readonly workspaceStatus?: WorkspaceStatus | undefined;
 }) {
   return (
     <WorkbookStatusStripRegion viewSchemaId="extension">
@@ -79,8 +78,10 @@ export function WorkbookExtensionStatusStrip({
         showPresence={false}
         workbookFocusAnchor={null}
       />
-      {children === undefined || children === null ? null : (
-        <span style={statusStripSecondaryItemStyle}>{children}</span>
+      {workspaceStatus === undefined ? null : (
+        <span style={statusStripSecondaryItemStyle}>
+          <WorkspaceStatusLine status={workspaceStatus} />
+        </span>
       )}
     </WorkbookStatusStripRegion>
   );

@@ -147,20 +147,21 @@ func (a *Application) CreateIncident(
 		return CreateIncidentResult{}, err
 	}
 
-	membership, err := txRepository.createBootstrapMembership(ctx, createBootstrapMembershipPersistenceParams{
-		IncidentID:  incident.ID,
-		UserID:      actor.ID,
-		JoinedAt:    mutationTime,
-		Role:        "admin",
-		DisplayName: actor.DisplayName,
+	membership, err := createMemberTx(ctx, tx, a.preferenceBootstrap, createMembershipPersistenceParams{
+		IncidentID:    incident.ID,
+		UserID:        actor.ID,
+		Role:          "admin",
+		JoinedAt:      mutationTime,
+		AddedByUserID: actor.ID,
+		DisplayName:   actor.DisplayName,
 	})
 	if err != nil {
 		return CreateIncidentResult{}, err
 	}
 
-	if err := a.preferenceBootstrap.InsertInitialTx(ctx, tx, bootstrapport.InitialPreferenceInput{
+	if err := a.preferenceBootstrap.InsertIncidentDefaultTx(ctx, tx, bootstrapport.IncidentDefaultInput{
 		IncidentID:      incident.ID,
-		UserID:          actor.ID,
+		UpdatedByUserID: actor.ID,
 		CommitTimestamp: mutationTime,
 	}); err != nil {
 		return CreateIncidentResult{}, err

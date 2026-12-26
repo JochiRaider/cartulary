@@ -1,4 +1,3 @@
-import { networkFlowContractDescriptor } from "../generated/network-flow-descriptor.js";
 import { networkFlowErrorRegistry } from "../generated/network-flow-error-registry.js";
 import {
   networkFlowMappingRegistry,
@@ -63,7 +62,6 @@ export type {
   Decoder,
 } from "../internal/decoder.js";
 export {
-  networkFlowContractDescriptor,
   networkFlowErrorRegistry,
   networkFlowMappingRegistry,
   networkFlowPresentationRegistry,

@@ -7,6 +7,7 @@ import { type KeyboardEvent, useEffect, useId, useRef } from "react";
 import type { DeckListItem } from "../../services/reportCompositionClient";
 import { Button } from "../../shared/controls/controls";
 import { ListTimestamp } from "../../shared/listTimestamp";
+import { focusKey, focusTarget } from "../focusTargets";
 import { shownTitle } from "./deckListRequests";
 
 /** The title being typed in a row, and where its save stands. */
@@ -62,6 +63,7 @@ export function DeckRow(props: DeckRowProps) {
               tone="secondary"
               aria-label={`Open ${shown}`}
               data-testid={reportBuilderDeckTestId(id, "open")}
+              {...focusTarget(focusKey.deck(id, "open"))}
               onClick={props.onOpen}
             >
               Open
@@ -72,6 +74,7 @@ export function DeckRow(props: DeckRowProps) {
                   tone="quiet"
                   aria-label={`Rename ${shown}`}
                   data-testid={reportBuilderDeckTestId(id, "rename")}
+                  {...focusTarget(focusKey.deck(id, "rename"))}
                   onClick={props.onRename}
                 >
                   Rename
@@ -82,6 +85,7 @@ export function DeckRow(props: DeckRowProps) {
                   aria-disabled={props.copying || undefined}
                   aria-label={`Copy ${shown}`}
                   data-testid={reportBuilderDeckTestId(id, "copy")}
+                  {...focusTarget(focusKey.deck(id, "copy"))}
                   onClick={() => {
                     if (!props.copying) props.onCopy();
                   }}
@@ -92,6 +96,7 @@ export function DeckRow(props: DeckRowProps) {
                   tone="quiet"
                   aria-label={`Retire ${shown}`}
                   data-testid={reportBuilderDeckTestId(id, "retire")}
+                  {...focusTarget(focusKey.deck(id, "retire"))}
                   onClick={props.onRetire}
                 >
                   Retire

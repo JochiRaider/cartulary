@@ -16,10 +16,19 @@ has no local host fallback and does not construct a query-navigation runtime.
 Recovery uses the shell auxiliary dock and keeps operation state in its owner.
 
 The status strip also comes from Workbook composition, complete: the workspace
-calls `statusStrip` with its own status (table count, graph state, an error)
-and places the result as its last row. It builds no strip of its own, because
-the More views menu opens upward out of the strip and a container that scrolls
-or clips would hide it.
+calls `statusStrip` with its own status as typed items (the table count and
+graph state as states, a finished table operation as a confirmation, an error)
+and places the result as its last row. It passes no markup: the strip joins
+the items, announces them and ends a confirmation on its clock, and the
+workspace clears the notice when the strip says its time is up. It builds no
+strip of its own, because the More views menu opens upward out of the strip
+and a container that scrolls or clips would hide it.
+
+Everything above the strip is the workspace body, a subgrid over the
+workspace's own rows. What floats over the workspace is placed in the body, so
+it ends where the strip starts. The filter editor is placed from its summary
+there: under it when it fits, otherwise on the side with more room, scrolling
+inside.
 
 Extension availability comes from [extensions](../extensions/README.md);
 the shared [collaboration session](../collaboration/README.md) owns the socket.
@@ -31,7 +40,7 @@ Measurement fixtures live in [measurement](../measurement/README.md).
 | --- | --- |
 | [explorationContinuity.test.tsx](explorationContinuity.test.tsx) | Tests exploration selection retention, hidden-read pausing, and stale contributor rejection. |
 | [explorationFocus.test.tsx](explorationFocus.test.tsx) | Tests safe focus withdrawal on graph removal and superseded semantic focus intents. |
-| [explorationTestFixtures.ts](explorationTestFixtures.ts) | Deterministic graph exploration fixture for continuity and focus tests. |
+| [explorationTestSupport.ts](explorationTestSupport.ts) | Deterministic graph exploration fixture for continuity and focus tests. |
 | [networkFlowExplorationNavigation.node.test.ts](networkFlowExplorationNavigation.node.test.ts) | Tests bucket transitions, off-page selection, and semantic reveal/close focus planning. |
 | [networkFlowExplorationNavigation.ts](networkFlowExplorationNavigation.ts) | Pure graph exploration indexing, vertex/edge pagination, selection, and focus plans. |
 | [NetworkFlowExplorationPanel.tsx](NetworkFlowExplorationPanel.tsx) | Graph exploration presentation for vertices, edges, semantic selection, and contributor pages. |
@@ -67,8 +76,6 @@ Measurement fixtures live in [measurement](../measurement/README.md).
 | [networkFlowErrors.ts](networkFlowErrors.ts) | Feature-local authorization-loss classification shared by query controllers. |
 | [networkFlowWorkspaceStatus.ts](networkFlowWorkspaceStatus.ts) | Derives Network Analysis workspace status from operation and query state. |
 | [useNetworkFlowCollaborationController.ts](useNetworkFlowCollaborationController.ts) | Owner invalidation/removal effects over the shared collaboration session. |
-| [useNetworkFlowExtensionEvents.test.tsx](useNetworkFlowExtensionEvents.test.tsx) | Shared-session Network Flow reconnect and sequence-deduplication tests. |
-| [useNetworkFlowExtensionEvents.ts](useNetworkFlowExtensionEvents.ts) | Network Flow subscription adapter over the shared incident collaboration session. |
 
 ## Seeded entry
 
@@ -91,15 +98,15 @@ removable filter. Removing the filter returns the unseeded view.
 
 | File | Responsibility |
 | --- | --- |
-| [NetworkFlowControls.test.tsx](NetworkFlowControls.test.tsx) | Tests field, invalid and numeric input semantics and the scoped chrome rules. |
-| [NetworkFlowControls.tsx](NetworkFlowControls.tsx) | Shared Network Flow inputs and chrome presentation primitives. Buttons, tabs and list entries are the shared control layer's; this file holds only their layout inside the chrome. |
+| [NetworkFlowControls.test.tsx](NetworkFlowControls.test.tsx) | Tests field and invalid input semantics and the scoped chrome rules, including the rule that closes the query controls. |
+| [NetworkFlowControls.tsx](NetworkFlowControls.tsx) | Shared Network Flow inputs and chrome presentation primitives. Buttons, tabs and list entries are the shared control layer's; this file holds only their layout inside the chrome. It also names the workspace body's placed rows (`networkFlowWorkspaceRows`) and holds the one rule that closes the query controls to their first row below narrow width or base height (Design §13.1), where the opened fields take the work area's row and none of its block size. |
 | [networkFlowPresentation.node.test.ts](networkFlowPresentation.node.test.ts) | Tests for extension grid metadata, row identities, formatting, diagnostic localization, grouping, and projection reuse. |
 | [networkFlowPresentation.tsx](networkFlowPresentation.tsx) | Extension-owned grid metadata, semantic row projections, value formatting, diagnostic localization, and column compilation. |
-| [NetworkFlowSemanticGrid.test.tsx](NetworkFlowSemanticGrid.test.tsx) | Semantic-grid accessibility tests for focus recovery and keyboard column reordering announcements. |
-| [NetworkFlowSemanticGrid.tsx](NetworkFlowSemanticGrid.tsx) | Semantic accepted-row, rejected-row, and contributor grids with layout controls, selection, focus recovery, and inspector presentation. |
+| [NetworkFlowSemanticGrid.test.tsx](NetworkFlowSemanticGrid.test.tsx) | Semantic-grid accessibility tests for the `Row` gutter header named `Source row`, the read-only description with no state drawn over the rows, focus recovery and keyboard column reordering announcements. |
+| [NetworkFlowSemanticGrid.tsx](NetworkFlowSemanticGrid.tsx) | The accepted-row, rejected-row, contributor and seeded-result grids: one frame (`NetworkFlowGridFrame`: toolbar, viewport, grid) and one declaration per grid schema (name, read-only description, gutter, viewport ID). The accepted and rejected grids add selection, focus recovery and inspector presentation; the toolbar takes a view's own commands before the layout controls. |
 | [useNetworkFlowGridLayout.test.tsx](useNetworkFlowGridLayout.test.tsx) | Tests for Network Flow session layout mutation, reset, and remount persistence. |
 | [useNetworkFlowGridLayout.ts](useNetworkFlowGridLayout.ts) | Session-lifetime Network Flow column visibility, order, width, and reset state. |
-| [useNetworkFlowModalFocus.ts](useNetworkFlowModalFocus.ts) | Saved-graph modal focus, Escape and return, coordinated with shell recovery. |
+| [useNetworkFlowModalFocus.ts](useNetworkFlowModalFocus.ts) | Saved-graph modal focus, Escape and return, coordinated with shell recovery; targets are refs and the shell's focus landmarks. |
 
 ## Import and mapping
 
@@ -121,8 +128,8 @@ removable filter. Removing the filter returns the unseeded view.
 | --- | --- |
 | [networkFlowPageRecovery.test.tsx](networkFlowPageRecovery.test.tsx) | Tests contributor replacement fencing and consistent accepted/rejected-row page recovery. |
 | [networkFlowQueryAuthoring.node.test.ts](networkFlowQueryAuthoring.node.test.ts) | Tests exact query predicate round trips, unsigned integer bounds, and scalar validation. |
-| [NetworkFlowQueryControls.test.tsx](NetworkFlowQueryControls.test.tsx) | Tests unchanged Apply preserves protocol lists and complete counter predicates. |
-| [NetworkFlowQueryControls.tsx](NetworkFlowQueryControls.tsx) | Accepted-row and rejected-row filter, sort, time-window, and reset controls. |
+| [NetworkFlowQueryControls.test.tsx](NetworkFlowQueryControls.test.tsx) | Tests unchanged Apply preserves protocol lists and complete counter predicates, and that the `Query controls` command opens the fields and takes focus back on an accepted Apply and on Escape. |
+| [NetworkFlowQueryControls.tsx](NetworkFlowQueryControls.tsx) | Accepted-row and rejected-row filter, sort, time-window, and reset controls, each in one query band (`NetworkFlowQueryBand`): a first row that names the applied query, then the fields. Both forms of the band have the same content; the chrome's rules decide whether the fields are closed behind the row's `Query controls` command. |
 | [networkFlowQueryModel.node.test.ts](networkFlowQueryModel.node.test.ts) | Tests for exact initial and continuation queries plus owner-identity reconciliation. |
 | [networkFlowQueryModel.ts](networkFlowQueryModel.ts) | Accepted/rejected query request compilation, continuation construction, and owner-identity result reconciliation. |
 | [NetworkFlowQueryPagination.test.tsx](NetworkFlowQueryPagination.test.tsx) | Tests committed-page feedback and distinct destination, refresh, and recovery actions. |
@@ -150,7 +157,7 @@ removable filter. Removing the filter returns the unseeded view.
 | [SavedGraphRecovery.node.test.ts](SavedGraphRecovery.node.test.ts) | Tests saved graph retirement during reads and definite cancellation before write dispatch. |
 | [SavedGraphResultNavigation.node.test.ts](SavedGraphResultNavigation.node.test.ts) | Tests exact result continuity across rename, refresh, failed reads, and removed bindings. |
 | [SavedGraphResultNavigation.ts](SavedGraphResultNavigation.ts) | Retains saved graph results and contributor context across navigation and refresh. |
-| [savedGraphTestFixtures.ts](savedGraphTestFixtures.ts) | Saved graph authorities, resources, receipts, deferred reads, bindings, and result fixtures. |
+| [savedGraphTestSupport.ts](savedGraphTestSupport.ts) | Saved graph authorities, resources, receipts, deferred reads, bindings, and result fixtures. |
 | [savedGraphTransport.node.test.ts](savedGraphTransport.node.test.ts) | Tests exact saved graph replay, scoped job receipts, and malformed acknowledgement handling. |
 | [useNetworkFlowSavedGraphController.ts](useNetworkFlowSavedGraphController.ts) | Workspace binding for saved graph discovery, selection, actions, and results. |
 | [useNetworkFlowSavedGraphOwner.ts](useNetworkFlowSavedGraphOwner.ts) | React lifetime binding for persistent saved graph operation ownership. |
@@ -164,7 +171,7 @@ removable filter. Removing the filter returns the unseeded view.
 | [NetworkFlowTableLifecycle.tsx](NetworkFlowTableLifecycle.tsx) | Analytical table lifecycle controls, review surfaces, and operation recovery. |
 | [networkFlowTableOperation.ts](networkFlowTableOperation.ts) | Table action authority, display-name validation, captured requests, and operation outcomes. |
 | [tableConsumerContinuity.test.tsx](tableConsumerContinuity.test.tsx) | Tests graph continuity through table rename/removal and fresh source selection on recompute. |
-| [tableLifecycleTestFixtures.ts](tableLifecycleTestFixtures.ts) | Analytical table resources and actor/incident authority fixtures for lifecycle tests. |
+| [tableLifecycleTestSupport.ts](tableLifecycleTestSupport.ts) | Analytical table resources and actor/incident authority fixtures for lifecycle tests. |
 | [useNetworkFlowTableController.ts](useNetworkFlowTableController.ts) | Table discovery, active selection, load state, and access-loss controller. |
 | [useNetworkFlowTableOwner.ts](useNetworkFlowTableOwner.ts) | React lifetime binding for analytical table lifecycle operations. |
 

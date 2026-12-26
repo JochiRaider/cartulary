@@ -1,4 +1,5 @@
 import {
+  cartularyDesignTokenVars,
   dataTestIdSelector,
   gridGroupingSelectTestId,
   networkAnalysisTestId,
@@ -9,11 +10,12 @@ import {
   workbookConflictControlTestId,
   workbookFilterPopoverTriggerTestId,
   workbookInspectorToggleTestId,
+  workbookShellSlotTestId,
   workbookSortMenuTriggerTestId,
   workbookViewBarQueryControlsTestId,
 } from "@cartulary/ui-contracts";
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { expectQuerySummaryGeometry } from "./querySummary";
 
@@ -319,11 +321,15 @@ export async function expectNetworkAnalysisChromeGeometry(
 ) {
   await page.evaluate(() => window.scrollTo(0, 0));
   const geometry = await page.evaluate(
-    ({ advancedSelector, workspaceSelector }) => {
+    ({ advancedSelector, statusStripSelector, workspaceSelector }) => {
       const workspace = document.querySelector<HTMLElement>(workspaceSelector);
       if (workspace === null) {
         throw new Error("Expected Network Analysis workspace");
       }
+      const advanced =
+        workspace.querySelector<HTMLDetailsElement>(advancedSelector);
+      const summary = advanced?.querySelector("summary") ?? null;
+      const strip = document.querySelector<HTMLElement>(statusStripSelector);
       const controls = Array.from(
         workspace.querySelectorAll<HTMLElement>(
           ":is([data-network-flow-control], [data-ct-control]):not([hidden])",
@@ -332,6 +338,10 @@ export async function expectNetworkAnalysisChromeGeometry(
       const popover = workspace.querySelector<HTMLElement>(
         `${advancedSelector} .network-flow-popover`,
       );
+      // The open editor is placed in the page beside its summary. Where the
+      // page scrolls, it is measured once scrolling has brought it into view.
+      if (advanced?.open === true)
+        popover?.scrollIntoView({ block: "nearest", inline: "nearest" });
       const rect = (element: Element) => {
         const value = element.getBoundingClientRect();
         return {
@@ -378,6 +388,20 @@ export async function expectNetworkAnalysisChromeGeometry(
           scrollHeight: document.documentElement.scrollHeight,
           scrollWidth: document.documentElement.scrollWidth,
         },
+        // The open filter editor, against its summary and the status strip.
+        filterEditor:
+          advanced?.open !== true ||
+          popover === null ||
+          summary === null ||
+          strip === null
+            ? null
+            : {
+                contentHeight: popover.scrollHeight,
+                editor: rect(popover),
+                shownHeight: popover.clientHeight,
+                stripTop: strip.getBoundingClientRect().top,
+                summary: rect(summary),
+              },
         popover: popover === null ? null : rect(popover),
         workspace: rect(workspace),
         workspaceClientWidth: workspace.clientWidth,
@@ -387,6 +411,9 @@ export async function expectNetworkAnalysisChromeGeometry(
     {
       advancedSelector: dataTestIdSelector(
         networkAnalysisTestId("advanced-filters"),
+      ),
+      statusStripSelector: dataTestIdSelector(
+        workbookShellSlotTestId("status-strip"),
       ),
       workspaceSelector: dataTestIdSelector(networkAnalysisTestId("workspace")),
     },
@@ -419,6 +446,31 @@ export async function expectNetworkAnalysisChromeGeometry(
       );
     }
   }
+  if (geometry.filterEditor !== null) {
+    // The editor sits against its summary, under it or over it, within one
+    // spacing step, and ends above the status strip. It shows all of its
+    // content, or a usable part of it that scrolls.
+    const { contentHeight, editor, shownHeight, stripTop, summary } =
+      geometry.filterEditor;
+    const fromSummary =
+      editor.top >= summary.bottom
+        ? editor.top - summary.bottom
+        : summary.top - editor.bottom;
+    expect(
+      {
+        awayFromItsSummary: Math.round(
+          Math.max(0, fromSummary - 8, -fromSummary),
+        ),
+        contentCutBelowUse: shownHeight < Math.min(contentHeight, 96),
+        underTheStatusStrip: Math.round(Math.max(0, editor.bottom - stripTop)),
+      },
+      `open filter editor at ${geometry.document.clientWidth}x${geometry.document.clientHeight}, in px`,
+    ).toEqual({
+      awayFromItsSummary: 0,
+      contentCutBelowUse: false,
+      underTheStatusStrip: 0,
+    });
+  }
   if (geometry.popover !== null) {
     expect(geometry.popover.left).toBeGreaterThanOrEqual(0);
     expect(geometry.popover.right).toBeLessThanOrEqual(
@@ -429,6 +481,273 @@ export async function expectNetworkAnalysisChromeGeometry(
       geometry.document.clientHeight + 1,
     );
   }
+}
+
+/**
+ * The rows view at the page's size (Design §13.1): its header row and at
+ * least three data rows are shown whole above the status strip, nothing is
+ * drawn over them, the grid ends inside its area, and the gutter header shows
+ * its whole label.
+ */
+export async function expectNetworkAnalysisRowsFloor(page: Page) {
+  // The grid lays its rows out again a frame after its area changes size.
+  await expect(() => expectRowsFloorNow(page)).toPass({ timeout: 5_000 });
+}
+
+async function expectRowsFloorNow(page: Page) {
+  const measured = await page.evaluate(
+    ({ gridAreaSelector, statusStripSelector }) => {
+      const area = document.querySelector<HTMLElement>(gridAreaSelector);
+      const grid = area?.querySelector<HTMLElement>('[role="grid"]') ?? null;
+      const strip = document.querySelector<HTMLElement>(statusStripSelector);
+      if (area === null || grid === null || strip === null) {
+        throw new Error("Expected the accepted-rows grid and the status strip");
+      }
+      const gridRect = grid.getBoundingClientRect();
+      const areaBottom = area.getBoundingClientRect().bottom;
+      const stripTop = strip.getBoundingClientRect().top;
+      // Rows are shown down to the grid's horizontal scrollbar.
+      const shownBottom = Math.min(
+        gridRect.top + grid.clientTop + grid.clientHeight,
+        areaBottom,
+        stripTop,
+      );
+      const rows = Array.from(
+        grid.querySelectorAll<HTMLElement>('[role="row"]'),
+      );
+      // A row has no box of its own in the production grid: its first cell
+      // gives its block position.
+      const rowRect = (row: HTMLElement | null) =>
+        row
+          ?.querySelector<HTMLElement>(
+            '[role="columnheader"], [role="gridcell"]',
+          )
+          ?.getBoundingClientRect() ?? null;
+      const header =
+        rows.find((row) => row.getAttribute("aria-rowindex") === "1") ?? null;
+      const headerRect = rowRect(header);
+      const whole = rows
+        .filter((row) => row !== header)
+        .map((row) => rowRect(row))
+        .filter((rect) => rect !== null)
+        .filter(
+          (rect) =>
+            rect.height > 0 &&
+            rect.top >= (headerRect?.bottom ?? gridRect.top) - 1 &&
+            rect.bottom <= shownBottom + 1,
+        )
+        .sort((first, second) => first.top - second.top);
+      const middle =
+        gridRect.left +
+        Math.min(gridRect.width, document.documentElement.clientWidth) / 2;
+      const gutter =
+        header?.querySelector<HTMLElement>('[role="columnheader"]') ?? null;
+      return {
+        areaBottom,
+        covered: whole.slice(0, 3).filter((rect) => {
+          const hit = document.elementFromPoint(
+            middle,
+            rect.top + rect.height / 2,
+          );
+          return hit === null || !grid.contains(hit);
+        }).length,
+        gridBottom: gridRect.bottom,
+        gridTop: gridRect.top,
+        gutterClipped:
+          gutter === null ||
+          [gutter, ...Array.from(gutter.querySelectorAll<HTMLElement>("*"))]
+            .filter((element) => getComputedStyle(element).display !== "inline")
+            .some((element) => element.scrollWidth > element.clientWidth + 1),
+        gutterText: gutter?.textContent ?? null,
+        headerWhole:
+          headerRect !== null &&
+          headerRect.height > 0 &&
+          headerRect.bottom <= shownBottom + 1,
+        stripTop,
+        wholeRows: whole.length,
+      };
+    },
+    {
+      gridAreaSelector: dataTestIdSelector(
+        networkAnalysisTestId("accepted-grid"),
+      ),
+      statusStripSelector: dataTestIdSelector(
+        workbookShellSlotTestId("status-strip"),
+      ),
+    },
+  );
+  const size = page.viewportSize();
+  expect(
+    {
+      dataRowsShownWhole: Math.min(measured.wholeRows, 3),
+      gridPastItsArea: Math.round(
+        Math.max(0, measured.gridBottom - measured.areaBottom),
+      ),
+      gridUnderTheStatusStrip: Math.round(
+        Math.max(0, measured.gridBottom - measured.stripTop),
+      ),
+      gutterHeader: measured.gutterText,
+      gutterHeaderClipped: measured.gutterClipped,
+      headerRowShownWhole: measured.headerWhole,
+      rowsCovered: measured.covered,
+    },
+    `rows view at ${size?.width}x${size?.height}: ${measured.wholeRows} rows whole, grid ${Math.round(measured.gridTop)} to ${Math.round(measured.gridBottom)} px, strip at ${Math.round(measured.stripTop)} px`,
+  ).toEqual({
+    dataRowsShownWhole: 3,
+    gridPastItsArea: 0,
+    gridUnderTheStatusStrip: 0,
+    gutterHeader: "Row",
+    gutterHeaderClipped: false,
+    headerRowShownWhole: true,
+    rowsCovered: 0,
+  });
+}
+
+/** A Network Analysis view offers one primary command, the view's next step. */
+export async function expectOneNetworkAnalysisPrimary(
+  page: Page,
+  name: string,
+) {
+  const primaries = page
+    .getByTestId(networkAnalysisTestId("workspace"))
+    .locator('[data-ct-control="button"][data-ct-tone="primary"]:visible');
+  await expect(primaries).toHaveText([name]);
+}
+
+/**
+ * The Saved graphs view at the page's size: everything in it lies inside the
+ * workspace's inline margin, the focus ring of its primary command is drawn
+ * whole, and a result entry is one line that keeps its complete text.
+ */
+export async function expectNetworkAnalysisSavedGraphsGeometry(page: Page) {
+  await page.getByTestId(networkAnalysisTestId("saved-graph-create")).focus();
+  const measured = await page.evaluate(
+    ({ createSelector, panelSelector, workspaceSelector }) => {
+      const workspace = document.querySelector<HTMLElement>(workspaceSelector);
+      const panel = document.querySelector<HTMLElement>(panelSelector);
+      const create = document.querySelector<HTMLElement>(createSelector);
+      if (workspace === null || panel === null || create === null) {
+        throw new Error("Expected the Saved graphs view");
+      }
+      const margin = Number.parseFloat(
+        getComputedStyle(workspace).getPropertyValue("--ct-spacing-md"),
+      );
+      const frame = workspace.getBoundingClientRect();
+      // The view is its panel and the note that stands in for the query band.
+      const note = Array.from(
+        workspace.querySelectorAll<HTMLElement>("p"),
+      ).filter((element) =>
+        element.textContent?.startsWith("Saved graphs use their saved queries"),
+      );
+      const outside = [
+        ...Array.from(panel.querySelectorAll<HTMLElement>("*")).map((element) =>
+          element.getBoundingClientRect(),
+        ),
+        ...note.map((element) => {
+          const text = document.createRange();
+          text.selectNodeContents(element);
+          return text.getBoundingClientRect();
+        }),
+      ]
+        .filter((rect) => rect.width > 0 && rect.height > 0)
+        .filter(
+          (rect) =>
+            rect.left < frame.left + margin - 1 ||
+            rect.right > frame.right - margin + 1,
+        ).length;
+      const createStyle = getComputedStyle(create);
+      const ring =
+        Number.parseFloat(createStyle.outlineWidth) +
+        Math.max(0, Number.parseFloat(createStyle.outlineOffset));
+      const createRect = create.getBoundingClientRect();
+      let ringCut = 0;
+      for (
+        let ancestor = create.parentElement;
+        ancestor !== null;
+        ancestor = ancestor.parentElement
+      ) {
+        if (getComputedStyle(ancestor).overflowX === "visible") continue;
+        const box = ancestor.getBoundingClientRect();
+        ringCut = Math.max(
+          ringCut,
+          box.left - (createRect.left - ring),
+          createRect.right + ring - box.right,
+        );
+      }
+      const entries = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          '[aria-label="Saved graph edges"] [data-ct-control]',
+        ),
+      );
+      // Lines of text, not boxes: an element's own box and its text's line
+      // need not start at the same pixel.
+      const lines = (element: HTMLElement) => {
+        const tops = new Set<number>();
+        const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          for (const rect of range.getClientRects())
+            tops.add(Math.round(rect.top));
+        }
+        return tops.size;
+      };
+      // An entry is one line however little room its text has. The labels
+      // of a test's graph are short, so one entry is squeezed to a few
+      // characters for the measurement: it cuts its text and does not wrap.
+      const squeezed = entries[0];
+      let squeezedLines = 0;
+      if (squeezed !== undefined) {
+        const inlineSize = squeezed.style.inlineSize;
+        squeezed.style.inlineSize = "6rem";
+        squeezedLines = lines(squeezed);
+        squeezed.style.inlineSize = inlineSize;
+      }
+      return {
+        entries: entries.length,
+        entriesOnMoreThanOneLine: entries.filter((entry) => lines(entry) > 1)
+          .length,
+        squeezedLines,
+        entriesWithoutTheirText: entries.filter(
+          (entry) => entry.title === "" || entry.title !== entry.textContent,
+        ).length,
+        margin,
+        notes: note.length,
+        outside,
+        ringCut: Math.round(Math.max(0, ringCut)),
+        ringDrawn: ring > 0 && createStyle.outlineStyle !== "none",
+      };
+    },
+    {
+      createSelector: dataTestIdSelector(
+        networkAnalysisTestId("saved-graph-create"),
+      ),
+      panelSelector: dataTestIdSelector(networkAnalysisTestId("saved-graphs")),
+      workspaceSelector: dataTestIdSelector(networkAnalysisTestId("workspace")),
+    },
+  );
+  const size = page.viewportSize();
+  expect(measured.margin).toBeGreaterThan(0);
+  expect(measured.entries).toBeGreaterThan(0);
+  expect(measured.notes).toBe(1);
+  expect(
+    {
+      edgeEntriesOnMoreThanOneLine: measured.entriesOnMoreThanOneLine,
+      edgeEntriesWithoutTheirText: measured.entriesWithoutTheirText,
+      elementsOutsideTheMargin: measured.outside,
+      focusRingCut: measured.ringCut,
+      focusRingDrawn: measured.ringDrawn,
+      linesOfAnEdgeEntrySqueezedToSixRem: measured.squeezedLines,
+    },
+    `Saved graphs at ${size?.width}x${size?.height}, margin ${measured.margin} px`,
+  ).toEqual({
+    edgeEntriesOnMoreThanOneLine: 0,
+    edgeEntriesWithoutTheirText: 0,
+    elementsOutsideTheMargin: 0,
+    focusRingCut: 0,
+    focusRingDrawn: true,
+    linesOfAnEdgeEntrySqueezedToSixRem: 1,
+  });
 }
 
 export async function expectResolverSurfaceGeometry(
@@ -548,4 +867,94 @@ export async function expectResolverSurfaceGeometry(
   expect(actionGeometry.actionBottom).toBeLessThanOrEqual(
     actionGeometry.panelBottom + 1,
   );
+}
+
+/**
+ * In every body row of a plain table, the first text line of each cell
+ * shares one baseline, so a cell's text and a command beside it read as one
+ * line. A zero-size inline box put before a cell's first text sits on that
+ * line's baseline. The box and the text share a holder for the measurement,
+ * so the box stays inline where the text is a flex item, as in a button.
+ */
+export async function expectTableRowsShareBaseline(table: Locator) {
+  const rows = await table.evaluate((element) => {
+    const baseline = (cell: Element) => {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if ((node.textContent ?? "").trim() === "") continue;
+        const probe = document.createElement("span");
+        probe.style.cssText =
+          "display:inline-block;inline-size:0;block-size:0;vertical-align:baseline";
+        const holder = document.createElement("span");
+        node.parentNode?.insertBefore(holder, node);
+        holder.append(probe, node);
+        const bottom = probe.getBoundingClientRect().bottom;
+        holder.replaceWith(node);
+        return Math.round(bottom * 10) / 10;
+      }
+      return null;
+    };
+    return Array.from(element.querySelectorAll("tbody > tr")).map((row) => ({
+      baselines: Array.from(row.children)
+        .map(baseline)
+        .filter((value) => value !== null),
+      text: (row.textContent ?? "").trim().slice(0, 60),
+    }));
+  });
+  expect(rows.length, "the table has body rows").toBeGreaterThan(0);
+  expect(
+    rows.every((row) => row.baselines.length > 1),
+    "each row has text in more than one cell",
+  ).toBe(true);
+  expect
+    .soft(
+      rows.filter(
+        (row) => Math.max(...row.baselines) - Math.min(...row.baselines) > 0.5,
+      ),
+      "rows whose cells sit on different baselines",
+    )
+    .toEqual([]);
+}
+
+/**
+ * Every field group on the page draws its boundary from the tokens: a side
+ * of a `fieldset` either has no border or the hairline's colour.
+ */
+export async function expectFieldGroupBoundariesFromTokens(page: Page) {
+  const hex = /^#([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$/iu.exec(
+    cartularyDesignTokenVars["--ct-colors-hairline"],
+  );
+  if (!hex) throw new Error("The hairline token is not a colour.");
+  const hairline = `rgb(${hex
+    .slice(1)
+    .map((part) => Number.parseInt(part, 16))
+    .join(", ")})`;
+  const groups = await page.evaluate((allowed) => {
+    const fieldsets = Array.from(document.querySelectorAll("fieldset")).filter(
+      (fieldset) => fieldset.getClientRects().length > 0,
+    );
+    return {
+      count: fieldsets.length,
+      offenders: fieldsets.flatMap((fieldset) => {
+        const style = getComputedStyle(fieldset);
+        const name =
+          fieldset.getAttribute("aria-label") ??
+          fieldset.querySelector("legend")?.textContent ??
+          "(unnamed)";
+        return (["Top", "Right", "Bottom", "Left"] as const)
+          .filter(
+            (side) =>
+              Number.parseFloat(style[`border${side}Width`]) > 0 &&
+              style[`border${side}Style`] !== "none" &&
+              style[`border${side}Color`] !== allowed,
+          )
+          .map(
+            (side) =>
+              `${name.trim()}: ${side} ${style[`border${side}Width`]} ${style[`border${side}Style`]} ${style[`border${side}Color`]}`,
+          );
+      }),
+    };
+  }, hairline);
+  expect(groups.count, "the page shows a field group").toBeGreaterThan(0);
+  expect.soft(groups.offenders, "field group sides off the tokens").toEqual([]);
 }

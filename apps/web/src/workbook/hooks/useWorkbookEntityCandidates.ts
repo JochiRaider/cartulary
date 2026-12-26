@@ -14,6 +14,8 @@ type Read = WorkbookEntityCandidateRequest &
   Readonly<{
     kind: "initial" | "continuation" | "previous" | "restart";
     previous: readonly (string | null)[];
+    /** The page this read asks for, counted from 1. */
+    page: number;
   }>;
 type State = Readonly<{
   key: string;
@@ -24,6 +26,11 @@ type State = Readonly<{
   selectionStale: boolean;
   cursor: string | null;
   previous: readonly (string | null)[];
+  /**
+   * The shown page, counted from 1. It is exact when `previous` no longer
+   * holds every earlier cursor.
+   */
+  page: number;
   nextCursor: string | null;
   hasMore: boolean;
   error: string | null;
@@ -41,6 +48,7 @@ function empty(key: string): State {
     selectionStale: false,
     cursor: null,
     previous: [],
+    page: 1,
     nextCursor: null,
     hasMore: false,
     error: null,
@@ -123,6 +131,7 @@ export function useWorkbookEntityCandidates(
               candidates: [],
               selectionStale: true,
               previous: [],
+              page: 1,
               hasMore: false,
               nextCursor: null,
             }
@@ -217,6 +226,7 @@ export function useWorkbookEntityCandidates(
           selectionStale: !revalidated && stateRef.current.selectionStale,
           cursor: read.cursor,
           previous: read.previous,
+          page: read.page,
           hasMore: page.hasMore,
           nextCursor: page.nextCursor,
         });
@@ -241,6 +251,7 @@ export function useWorkbookEntityCandidates(
       search,
       cursor: null,
       previous: [],
+      page: 1,
       kind: "initial",
     };
     const timer = edited
@@ -278,6 +289,7 @@ export function useWorkbookEntityCandidates(
           previous: [...value.previous, value.cursor].slice(
             -port.policy.previousCursorLimit,
           ),
+          page: value.page + 1,
           kind: "continuation",
         },
         "next",
@@ -289,6 +301,7 @@ export function useWorkbookEntityCandidates(
           search,
           cursor: value.previous.at(-1) ?? null,
           previous: value.previous.slice(0, -1),
+          page: value.page - 1,
           kind: "previous",
         },
         "previous",
@@ -338,7 +351,14 @@ export function useWorkbookEntityCandidates(
     },
     restart: () =>
       load(
-        { entityType, search, cursor: null, previous: [], kind: "restart" },
+        {
+          entityType,
+          search,
+          cursor: null,
+          previous: [],
+          page: 1,
+          kind: "restart",
+        },
         "restart",
       ),
   };

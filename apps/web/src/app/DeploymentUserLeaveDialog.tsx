@@ -38,8 +38,9 @@ export function DeploymentUserLeaveDialog({
         <>
           <h2 id="deployment-user-leave-title">Unsaved user changes</h2>
           <p id="deployment-user-leave-description">
-            Save or discard the current user draft before leaving. Discard does
-            not cancel a pending or uncertain action.
+            Save or discard your changes to this user before leaving. Discarding
+            does not cancel an action that is still running or whose outcome is
+            unknown.
           </p>
           <div
             style={{
@@ -68,14 +69,14 @@ export function DeploymentUserLeaveDialog({
           </div>
           {state.operation.kind === "pending" ? (
             <p role="status">
-              Saving the captured changes. Newer edits will keep this dialog
-              open.
+              Saving the changes as they were when you chose Save. Newer edits
+              will keep this dialog open.
             </p>
           ) : null}
           {state.operation.kind === "rejected" ||
           state.operation.kind === "uncertain" ? (
             <p role="status">
-              The save is not confirmed. Stay to review and recover the action.
+              The outcome of the save is unknown. Stay to check it.
             </p>
           ) : null}
         </>

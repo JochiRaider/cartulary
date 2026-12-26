@@ -159,7 +159,7 @@ it("Timeline Details keeps a rejected recovery beside its field with one new ann
   fireEvent.change(input, { target: { value: "  Exact source text Ω\t\n  " } });
   fireEvent.keyDown(input, { key: "Enter", metaKey: true });
   const retry = await screen.findByRole("button", {
-    name: "Retry original change",
+    name: "Retry original change: RAW Activity",
   });
   fireEvent.click(retry);
   await waitFor(() => expect(f.send).toHaveBeenCalledTimes(2));
@@ -173,7 +173,7 @@ it("Timeline Details keeps a rejected recovery beside its field with one new ann
   expect(f.owner.patches.getSnapshot().entries[0]?.phase).toBe("uncertain");
   expect(
     screen
-      .getByRole("button", { name: "Retry original change" })
+      .getByRole("button", { name: "Retry original change: RAW Activity" })
       .closest("[data-inspector-editor-field]"),
   ).not.toBeNull();
 });

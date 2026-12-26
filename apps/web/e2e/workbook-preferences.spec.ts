@@ -67,7 +67,7 @@ async function actPreference(
   await expect(
     page.getByTestId(workbookPreferenceTestId(kind, "outcome")),
   ).toHaveText(
-    `${kind === "home" ? "Home" : "Incident default"} ${action === "clear" ? "clear" : "update"} confirmed.`,
+    `${kind === "home" ? "Home" : "Incident default"} ${action === "clear" ? "cleared" : "updated"}.`,
   );
   await expect(
     page.getByTestId(workbookPreferenceTestId(kind, "refresh")),
@@ -241,9 +241,7 @@ test("preferences retain uncertain committed writes until explicit observed-valu
   const recovery = page.getByTestId(
     workbookPreferenceTestId("home", "recovery"),
   );
-  await expect(recovery).toContainText(
-    "Captured target: View schema: Timeline",
-  );
+  await expect(recovery).toContainText("Value you sent: View: Timeline");
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "keep-observed")),
   ).toHaveAttribute("aria-disabled", "false");
@@ -268,9 +266,7 @@ test("preferences retain uncertain committed writes until explicit observed-valu
   );
   expect(intervening.status()).toBe(200);
   await page.getByTestId(workbookPreferenceTestId("home", "refresh")).click();
-  await expect(recovery).toContainText(
-    "Current observation: View schema: Hosts",
-  );
+  await expect(recovery).toContainText("Current value: View: Hosts");
   await page
     .getByTestId(workbookPreferenceTestId("home", "keep-observed"))
     .click();
@@ -286,10 +282,10 @@ test("preferences retain uncertain committed writes until explicit observed-valu
     .click();
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "outcome")),
-  ).toHaveText("Home update confirmed.");
+  ).toHaveText("Home updated.");
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "read")),
-  ).toContainText("may be stale");
+  ).toContainText("may be out of date");
   expect(writes).toBe(3);
   failRead = false;
   await page.getByTestId(workbookPreferenceTestId("home", "refresh")).click();
@@ -352,7 +348,7 @@ test("preferences independently publish delayed reads and guard shortcut admissi
   await openSavedViewActionMenu(page, hostsViewSchemaId);
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "shortcut-outcome")),
-  ).toContainText("Waiting for acknowledgement");
+  ).toContainText("Waiting for the server");
   await page
     .getByTestId(savedViewStartupToggleTestId(hostsViewSchemaId))
     .click();
@@ -366,7 +362,7 @@ test("preferences independently publish delayed reads and guard shortcut admissi
   await openSavedViewActionMenu(page, hostsViewSchemaId);
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "shortcut-outcome")),
-  ).toHaveText("Home update confirmed.");
+  ).toHaveText("Home updated.");
   expect(requests).toEqual([{ home_sheet_ref: timeline }]);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId(workbookShellReadyTestId())).toHaveAttribute(
@@ -376,7 +372,7 @@ test("preferences independently publish delayed reads and guard shortcut admissi
   await openIncidentControls(page);
   await expect(
     page.getByTestId(incidentAdministrationTestId("pref-home-sheet-ref")),
-  ).toContainText(timelineViewSchemaId);
+  ).toHaveText("View: Timeline");
 });
 
 test("preferences preserve personal isolation and viewer boundaries on a closed incident", async ({

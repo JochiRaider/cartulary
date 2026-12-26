@@ -97,6 +97,10 @@ it("Mention server search invalidates selection and exposes keyboard reachable u
   }) as HTMLInputElement;
   fireEvent.focus(chooser);
   await screen.findByRole("option", { name: "Second" });
+  // A result that fits one page draws no paging command.
+  expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Previous" })).toBeNull();
+  expect(screen.getByText("2 targets.")).toBeTruthy();
   fireEvent.keyDown(chooser, { key: "ArrowDown" });
   const activeOption = screen.getByRole("option", {
     name: "First",
@@ -224,14 +228,17 @@ it("Mention candidate paging retains the current page through read failure and r
     useWorkbookEntityCandidates(port, "host", "mention", true),
   );
   await waitFor(() => expect(hook.result.current.phase).toBe("ready"));
+  expect(hook.result.current.page).toBe(1);
   await act(() => hook.result.current.next());
   expect(hook.result.current).toMatchObject({
     phase: "failed",
     candidates: [first],
     error: "Offline",
+    page: 1,
   });
   await act(() => hook.result.current.retry());
   expect(hook.result.current.candidates).toEqual([second]);
+  expect(hook.result.current.page).toBe(2);
   expect(page.mock.calls.map((call) => call[0].cursor)).toEqual([
     null,
     "page-2",
@@ -340,8 +347,8 @@ it("Mention retry remains connected and focused while its response is held", asy
     return <TimelineMentionActionControls actions={actions} />;
   }
   render(<Panel />);
-  await screen.findByRole("button", { name: "Next targets" });
-  fireEvent.click(screen.getByRole("button", { name: "Next targets" }));
+  await screen.findByRole("button", { name: "Next" });
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
   const retry = await screen.findByRole("button", {
     name: "Retry target read",
   });
@@ -362,7 +369,7 @@ it("Mention retry remains connected and focused while its response is held", asy
   });
   expect(document.activeElement).toBe(filter);
 });
-it("Mention scope replacement retires pending read focus intent", async () => {
+it("Mention scope replacement hands a removed paging command's focus to the chooser once", async () => {
   const review = mentionReview();
   const row = mentionWorkbookRow(review);
   const owner = new WorkbookTimelineMentionOperationOwner(
@@ -425,7 +432,7 @@ it("Mention scope replacement retires pending read focus intent", async () => {
   }
   const view = render(<Panel scope="old" />);
   const loadMore = await screen.findByRole("button", {
-    name: "Next targets",
+    name: "Next",
   });
   loadMore.focus();
   fireEvent.click(loadMore);
@@ -436,7 +443,10 @@ it("Mention scope replacement retires pending read focus intent", async () => {
   const focusSelect = vi.spyOn(select, "focus");
   view.rerender(<Panel scope="new" />);
   await waitFor(() => expect(page).toHaveBeenCalledTimes(3));
-  expect(focusSelect).not.toHaveBeenCalled();
+  // The new scope draws no paging, so the chooser takes the focus Next held.
+  expect(loadMore.isConnected).toBe(false);
+  expect(focusSelect).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(select);
   await act(async () => {
     finish?.({
       kind: "rejected",
@@ -444,7 +454,8 @@ it("Mention scope replacement retires pending read focus intent", async () => {
     });
     await held;
   });
-  expect(focusSelect).not.toHaveBeenCalled();
+  // The retired read moves focus no further.
+  expect(focusSelect).toHaveBeenCalledTimes(1);
 });
 it("Mention initial retry and terminal paging admit one read per activation", async () => {
   const candidate = {

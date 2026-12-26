@@ -56,23 +56,24 @@ func (f *incidentBundleImportFinalizer) FinalizeIncidentBundleImportTx(
 		return importfinalizerport.ErrInitialAdminUnavailable
 	}
 
-	membership, err := txRepository.createBootstrapMembership(ctx, createBootstrapMembershipPersistenceParams{
-		IncidentID:  params.IncidentID,
-		UserID:      params.SubmittedByUserID,
-		JoinedAt:    publishedAt,
-		Role:        "admin",
-		DisplayName: initialAdmin.DisplayName,
+	membership, err := createMemberTx(ctx, tx, f.preferenceBootstrap, createMembershipPersistenceParams{
+		IncidentID:    params.IncidentID,
+		UserID:        params.SubmittedByUserID,
+		Role:          "admin",
+		JoinedAt:      publishedAt,
+		AddedByUserID: params.SubmittedByUserID,
+		DisplayName:   initialAdmin.DisplayName,
 	})
 	if err != nil {
 		return err
 	}
 
-	if err := f.preferenceBootstrap.InsertInitialTx(
+	if err := f.preferenceBootstrap.InsertIncidentDefaultTx(
 		ctx,
 		tx,
-		bootstrapport.InitialPreferenceInput{
+		bootstrapport.IncidentDefaultInput{
 			IncidentID:      params.IncidentID,
-			UserID:          params.SubmittedByUserID,
+			UpdatedByUserID: params.SubmittedByUserID,
 			CommitTimestamp: publishedAt,
 		},
 	); err != nil {

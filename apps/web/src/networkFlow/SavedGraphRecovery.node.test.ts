@@ -14,7 +14,7 @@ import {
   savedGraphResultFixture,
   savedGraphSelectorFixture,
   savedGraphTestAuthority,
-} from "./savedGraphTestFixtures";
+} from "./savedGraphTestSupport";
 
 const owners: SavedGraphController[] = [];
 afterEach(() => {

@@ -40,6 +40,8 @@ import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import { createViewRow } from "./support/workbook/query";
 
+test.use({ runtimeErrors: "reject" });
+
 /** The canvas and every thumbnail in the slide rail are drawn. */
 async function expectSlideDrawn(page: Page) {
   await expect(slideOnCanvas(page)).toHaveAttribute(
@@ -223,6 +225,11 @@ test("Capture the report builder deck list, an open deck with text, a diagram an
     await button.focus();
     await page.keyboard.press("Enter");
   };
+  // Delete removes the selected mark, and the picture is as it was.
+  await add("image-highlight");
+  await expect(part("mark", 0)).toBeFocused();
+  await page.getByTestId(reportBuilderTestId("image-delete")).click();
+  await expect(part("mark", 0)).toHaveCount(0);
   await add("image-highlight");
   await expect(part("mark", 0)).toBeFocused();
   await page.getByTestId(reportBuilderTestId("image-color")).click();

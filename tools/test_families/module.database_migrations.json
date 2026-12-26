@@ -122,6 +122,7 @@
           "TestHistoricalProductionDDLRollbackThroughZeroResidue_Integration",
           "TestImportSourceIndexPreservesAssociationsAndPrivileges_Integration",
           "TestLinksTagKeyRepair_Integration",
+          "TestMemberPreferenceObjectBackfill_Integration",
           "TestProductionDDLCatalogManifestParity_Integration",
           "TestProductionDDLContaminationFailsBeforeMutation_Integration",
           "TestProductionDDLExtensionPrerequisiteMatrix_Integration",

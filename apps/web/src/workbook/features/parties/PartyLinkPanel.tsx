@@ -95,19 +95,12 @@ export function PartyLinkPanel({
               patches.find((patch) => patch.id === entry.linkId)?.phase ?? "",
             )) ? (
             <>
-              <p
-                data-testid={coordinationWorkflowTestId(
-                  "party-partial-completion",
-                )}
-              >
+              <p>
                 The Party is saved. Review this source and link it without
                 creating again.
               </p>
               <Button
                 tone="secondary"
-                data-testid={coordinationWorkflowTestId(
-                  "party-retry-created-link",
-                )}
                 disabled={
                   !owner.canSubmit() ||
                   owner.patches.blocksRecord(review.source.record_id)

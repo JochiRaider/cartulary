@@ -25,16 +25,17 @@ type MutationOptions = {
 };
 type ShellGetOptions = { apiBase?: string | undefined; signal?: AbortSignal };
 
-function secondFactorPayload(code: string) {
-  if (code.trim() === "") {
-    return undefined;
-  }
+function totpAssertion(code: string) {
   return {
     kind: "totp" as const,
     assertion: {
       code,
     },
   };
+}
+
+function secondFactorPayload(code: string) {
+  return code.trim() === "" ? undefined : totpAssertion(code);
 }
 
 function totpEnrollmentRequestInit(
@@ -229,30 +230,34 @@ export function beginTotpEnrollment(
       | {
           authMode: "bootstrap";
           bootstrapToken: string;
-          currentPassword?: never;
-          currentFactorCode?: never;
+          activeFactorProof?: never;
         }
       | {
           authMode: "session";
           bootstrapToken?: never;
-          currentPassword: string;
-          currentFactorCode?: string;
+          /**
+           * Proofs of the active factor a replacement begins from. A first
+           * setup has no active factor and sends none (Core 01 REQ-01-525).
+           */
+          activeFactorProof?: {
+            readonly currentPassword: string;
+            readonly factorCode: string;
+          };
         }
     ),
 ) {
-  const secondFactor = secondFactorPayload(options.currentFactorCode ?? "");
+  const proof =
+    options.authMode === "session" ? options.activeFactorProof : undefined;
   const requestInit = totpEnrollmentRequestInit({
     ...options,
     body: {
       client_txn_id: options.clientTxnId,
-      ...(options.authMode === "session"
-        ? {
-            current_password: options.currentPassword ?? "",
-            ...(secondFactor === undefined
-              ? {}
-              : { second_factor: secondFactor }),
-          }
-        : {}),
+      ...(proof === undefined
+        ? {}
+        : {
+            current_password: proof.currentPassword,
+            second_factor: totpAssertion(proof.factorCode),
+          }),
     } satisfies BeginTOTPEnrollmentRequest,
   });
   return fetchHTTPOperation({

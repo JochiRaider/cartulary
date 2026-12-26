@@ -380,6 +380,14 @@ describe("deck list create", () => {
     expect(queryById(reportBuilderTestId("deck-create-dialog"))).toBeNull();
     await focused(reportBuilderTestId("deck-create"));
     expect(client.create).not.toHaveBeenCalled();
+
+    // Cancel does what Escape does.
+    await user.click(byId(reportBuilderTestId("deck-create")));
+    await focused(reportBuilderTestId("deck-create-title"));
+    await user.click(byId(reportBuilderTestId("deck-create-cancel")));
+    expect(queryById(reportBuilderTestId("deck-create-dialog"))).toBeNull();
+    await focused(reportBuilderTestId("deck-create"));
+    expect(client.create).not.toHaveBeenCalled();
   });
 
   it("sends the same request again after a lost answer, so a retry cannot make a second deck", async () => {
@@ -397,7 +405,7 @@ describe("deck list create", () => {
     await user.click(byId(reportBuilderTestId("deck-create-submit")));
     await screen.findByText("The server did not answer. Try again.");
     await user.click(byId(reportBuilderTestId("deck-create-submit")));
-    await screen.findByText(/temporarily unavailable.*unconfirmed/i);
+    await screen.findByText(/temporarily unavailable.*still unknown/i);
     await user.click(byId(reportBuilderTestId("deck-create-submit")));
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith("deck-new"));
     const [first, second] = client.create.mock.calls.map((call) => call[1]);
@@ -438,6 +446,17 @@ describe("deck list rename", () => {
     await user.click(deckControl("deck-a", "rename"));
     await user.type(deckControl("deck-a", "rename-input"), " changed");
     await user.keyboard("{Escape}");
+    expect(
+      queryById(reportBuilderDeckTestId("deck-a", "rename-input")),
+    ).toBeNull();
+    expect(rowTitles()).toEqual(["Alpha", "Bravo two"]);
+    await focused(reportBuilderDeckTestId("deck-a", "rename"));
+    expect(client.save).toHaveBeenCalledTimes(1);
+
+    // Cancel does what Escape does.
+    await user.click(deckControl("deck-a", "rename"));
+    await user.type(deckControl("deck-a", "rename-input"), " changed");
+    await user.click(deckControl("deck-a", "rename-cancel"));
     expect(
       queryById(reportBuilderDeckTestId("deck-a", "rename-input")),
     ).toBeNull();

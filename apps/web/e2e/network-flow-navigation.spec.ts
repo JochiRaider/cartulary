@@ -3,6 +3,7 @@ import { networkFlowDecoders } from "@cartulary/protocol-ts/network-flow";
 import {
   networkAnalysisEdgeFamilySelector,
   networkAnalysisEdgeTestId,
+  networkAnalysisEdgeTestIdPattern,
   networkAnalysisTestId,
   networkAnalysisVertexFamilySelector,
   networkAnalysisVertexTestId,
@@ -19,6 +20,8 @@ import {
   installOwnedRoute,
 } from "./support/transport/requestInterception";
 import { settledRequest } from "./support/transport/settledRequest";
+
+test.use({ runtimeErrors: "reject" });
 
 const graphRoute = /\/network-flow\/graphs\/query$/;
 const contributorRoute = /\/network-flow\/graphs\/contributors\/query$/;
@@ -125,7 +128,9 @@ test("Network Analysis navigates exact temporal contributors and rejects superse
   await expect(
     page.getByText("No flows start in this bucket.", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByTestId(/^network-flow-edge-/u)).toHaveCount(0);
+  await expect(
+    page.getByTestId(networkAnalysisEdgeTestIdPattern()),
+  ).toHaveCount(0);
   await expect(
     page.getByTestId(networkAnalysisTestId("graph-live-region")),
   ).toContainText("Selection cleared.");
@@ -206,11 +211,9 @@ test("Network Analysis navigates exact temporal contributors and rejects superse
   await expect(savedSurface).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Unsaved exploration" }).click();
   await expect(page.getByText("Bucket 2 of 3", { exact: true })).toBeVisible();
-  await expect(
-    page
-      .getByTestId(networkAnalysisTestId("status"))
-      .locator("[data-network-flow-state]"),
-  ).toHaveAttribute("data-network-flow-state", "graph_available");
+  await expect(page.getByTestId(networkAnalysisTestId("status"))).toContainText(
+    "graph available",
+  );
   // Sentinel: an app-issued tables read settles through the same request
   // events before the graph-query count is read.
   const tablesRefreshed = settledRequest(

@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "../../shared/controls/controls";
+import { countNoun } from "../../shared/countNoun";
+import { indexPaging, ListPaging } from "../../shared/ListPaging";
 import { WorkbookInspectorTechnicalDetails } from "../inspector/presentation/WorkbookInspectorFeedback";
 import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
 import type { WorkbookBatchReceipt } from "../runtime/workbookBatchOperation";
@@ -10,6 +12,12 @@ export type BatchReviewRecord = {
   readonly label: string;
 };
 const pageSize = 20;
+const pagingStyle = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: "var(--ct-spacing-sm)",
+} as const;
 
 /** Disposable choices over the owner's receipt, never another retained inventory. */
 export function WorkbookBatchRecordChoices({
@@ -21,6 +29,7 @@ export function WorkbookBatchRecordChoices({
 }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const list = useRef<HTMLUListElement>(null);
   const records = useMemo(() => {
     const seen = new Set<string>();
     return receipt.rows.flatMap((row, index) => {
@@ -79,10 +88,13 @@ export function WorkbookBatchRecordChoices({
       </label>
       <p role="status">
         {filtered.length
-          ? `Showing ${current * pageSize + 1}–${current * pageSize + choices.length} of ${filtered.length} returned records`
+          ? `Showing ${current * pageSize + 1}–${current * pageSize + choices.length} of ${countNoun(filtered.length, "returned record", "returned records")}`
           : "No returned records match"}
       </p>
       <ul
+        ref={list}
+        aria-label="Returned records"
+        tabIndex={-1}
         style={{
           margin: 0,
           paddingInlineStart: "var(--ct-spacing-lg)",
@@ -108,28 +120,12 @@ export function WorkbookBatchRecordChoices({
           </li>
         ))}
       </ul>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "var(--ct-spacing-sm)",
-        }}
-      >
-        <Button
-          tone="secondary"
-          disabled={current === 0}
-          onClick={() => setPage(current - 1)}
-        >
-          Previous records
-        </Button>
-        <Button
-          tone="secondary"
-          disabled={current >= last}
-          onClick={() => setPage(current + 1)}
-        >
-          Next records
-        </Button>
-      </div>
+      <ListPaging
+        {...indexPaging({ go: setPage, page: current, pageCount: last + 1 })}
+        focusList={() => list.current?.focus()}
+        label="Returned record pages"
+        style={pagingStyle}
+      />
     </section>
   );
 }

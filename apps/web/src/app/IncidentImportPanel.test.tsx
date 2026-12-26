@@ -1,3 +1,4 @@
+import { incidentImportJobTestId } from "@cartulary/ui-contracts";
 import {
   act,
   cleanup,
@@ -101,9 +102,7 @@ describe("incident import workflow", () => {
     );
     fireEvent.click(start());
     await settle();
-    expect(
-      screen.getByRole("button", { name: "Retry admission" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry upload" })).toBeTruthy();
   });
   it("locks file replacement while admission is unresolved", () => {
     vi.stubGlobal(
@@ -123,9 +122,7 @@ describe("incident import workflow", () => {
     );
     fireEvent.click(start());
     await settle();
-    expect(
-      screen.getByRole("button", { name: "Retry admission" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry upload" })).toBeTruthy();
   });
   it("keeps a late read from replacing the selected newer job", async () => {
     const oldRead = deferred<Response>();
@@ -170,6 +167,13 @@ describe("incident import workflow", () => {
     await settle();
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(screen.getByText("5 of 10 completed.")).toBeTruthy();
+
+    // Both imports of the session are listed; choosing the first shows it.
+    const first = screen.getByTestId(incidentImportJobTestId(importJobID));
+    expect(first.getAttribute("aria-current")).toBeNull();
+    fireEvent.click(first);
+    expect(first.getAttribute("aria-current")).toBe("true");
+    expect(screen.getByText("2 of 10 completed.")).toBeTruthy();
   });
   it("exposes retry after observation failure", async () => {
     vi.useFakeTimers();
@@ -185,9 +189,7 @@ describe("incident import workflow", () => {
     fireEvent.click(start());
     await settle();
     await act(() => vi.advanceTimersByTimeAsync(1000));
-    expect(
-      screen.getByRole("button", { name: "Retry observation" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Check status" })).toBeTruthy();
   });
   it("never opens a result from a nonterminal or wrong-code job", async () => {
     const invalid = importJob("running", {
@@ -273,7 +275,7 @@ it("restores import access only after a new confirmed session observation", asyn
     fetch.mock.calls.filter(([path]) => String(path).endsWith("/import")),
   ).toHaveLength(2);
   expect(
-    screen.getByText("Import accepted. Observe its job below."),
+    screen.getByText("Import started. Its progress is below."),
   ).toBeTruthy();
 });
 

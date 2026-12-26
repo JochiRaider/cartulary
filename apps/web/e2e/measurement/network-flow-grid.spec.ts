@@ -4,6 +4,8 @@ import {
   gridScrollportSelector,
   networkAnalysisDiagnosticCellTestId,
   networkAnalysisRowCellTestId,
+  networkAnalysisSavedGraphEdgeTestIdPattern,
+  networkAnalysisSavedGraphVertexTestIdPattern,
   networkAnalysisTestId,
 } from "@cartulary/ui-contracts";
 import type { Locator, Page } from "@playwright/test";
@@ -11,6 +13,8 @@ import type { Locator, Page } from "@playwright/test";
 import { settledExpansion } from "../support/runtime/settledAlternative";
 import { elementText } from "../support/runtime/settledRead";
 import { expect, test } from "./fixtures";
+
+test.use({ runtimeErrors: "reject" });
 
 type FixtureSurface = {
   readonly buttonLabel: string;
@@ -105,8 +109,10 @@ test("measures the saved graph viewer 500-vertex and 1000-edge DOM ceiling", asy
 }, testInfo) => {
   await page.goto("/measurement.html?fixture_rows=1000");
   await page.getByRole("button", { name: "Saved graph result" }).click();
-  const vertices = page.getByTestId(/^network-flow-saved-graph-vertex-/u);
-  const edges = page.getByTestId(/^network-flow-saved-graph-edge-/u);
+  const vertices = page.getByTestId(
+    networkAnalysisSavedGraphVertexTestIdPattern(),
+  );
+  const edges = page.getByTestId(networkAnalysisSavedGraphEdgeTestIdPattern());
   await expect(vertices).toHaveCount(500);
   await expect(edges).toHaveCount(1_000);
 

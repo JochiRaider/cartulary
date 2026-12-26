@@ -135,7 +135,7 @@ describe("Incident membership management characterization", () => {
   it("makes server continuation reachable", async () => {
     setup("next-members");
     await ready();
-    expect(screen.queryByRole("button", { name: "Next page" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Next" })).not.toBeNull();
   });
   it("admits a repeated create activation only once", async () => {
     const { writes } = setup();
@@ -225,7 +225,7 @@ describe("Incident membership management characterization", () => {
     await waitFor(() => expect(writes).toHaveLength(1));
     await settle(writes[0], error("membership_version_conflict", 409));
     expect(
-      screen.queryByRole("button", { name: /Observe current membership/u }),
+      screen.queryByRole("button", { name: /Check current membership/u }),
     ).not.toBeNull();
   });
   it("names role controls for their member", async () => {

@@ -1,6 +1,7 @@
 import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { Button } from "../shared/controls/controls";
+import { Button, FieldGroup } from "../shared/controls/controls";
+import { countNoun } from "../shared/countNoun";
 import {
   useWorkbookRecoveryPresentation,
   useWorkbookRecoverySource,
@@ -138,9 +139,9 @@ function IndicatorLinkDialog({
           {candidate.candidateValue}
         </code>
         <p>
-          Link this canonical IP endpoint to an indicator in this incident.
-          Linking creates or reuses a binding; flow rows and indicator
-          observations stay unchanged.
+          Link this canonical IP endpoint to an indicator in this incident. An
+          existing link is reused; flow rows and the indicator's observations
+          stay unchanged.
         </p>
         {state.limitError !== null ? (
           <div>
@@ -173,7 +174,7 @@ function IndicatorLinkDialog({
                 </Button>
               </div>
             ) : null}
-            <fieldset className="network-flow-link-targets">
+            <FieldGroup className="network-flow-link-targets" frame="bounded">
               <legend>Indicator target</legend>
               <label htmlFor="network-flow-indicator-target-create">
                 <NetworkFlowChoice
@@ -201,7 +202,7 @@ function IndicatorLinkDialog({
                 />{" "}
                 Existing indicator
               </label>
-            </fieldset>
+            </FieldGroup>
             {draft.targetMode === "existing_indicator" ? (
               <section
                 aria-label="Existing indicator selection"
@@ -327,14 +328,18 @@ function IndicatorLinkDialog({
             {candidate.selector.kind === "graph_edge" ||
             candidate.selector.kind === "graph_vertex" ? (
               <p>
-                Graph links retain at most {state.sourceLimit} source
+                A graph link keeps at most {state.sourceLimit} source
                 references. A contributor page may show only part of the
                 matching source set.
               </p>
             ) : (
               <p>
-                {candidate.sourceRefs.length} accepted source row
-                {candidate.sourceRefs.length === 1 ? "" : "s"} selected.
+                {countNoun(
+                  candidate.sourceRefs.length,
+                  "accepted source row",
+                  "accepted source rows",
+                )}{" "}
+                selected.
               </p>
             )}
             <NetworkFlowActionGroup>
@@ -358,7 +363,7 @@ function IndicatorLinkDialog({
         ) : (
           <div className="network-flow-dialog-form">
             <p>
-              Captured target:{" "}
+              Target of this request:{" "}
               {attempt?.request.target.mode === "existing_indicator" ? (
                 <code>{attempt.request.target.indicator_id}</code>
               ) : (
@@ -369,8 +374,8 @@ function IndicatorLinkDialog({
             {pending ? (
               <p role="status">
                 {settlement?.kind === "queued"
-                  ? "Waiting to dispatch this captured request…"
-                  : "Linking… Waiting for the binding receipt."}
+                  ? "Waiting to send this request…"
+                  : "Linking… Waiting for the server."}
               </p>
             ) : null}
             {settlement !== null && "feedback" in settlement ? (
@@ -378,26 +383,20 @@ function IndicatorLinkDialog({
             ) : null}
             {confirmed ? (
               <section
-                aria-label="Indicator binding receipt"
+                aria-label="Indicator link result"
                 className="network-flow-dialog-form"
+                data-indicator-link-id={
+                  settlement.receipt.binding.network_flow_indicator_binding_id
+                }
               >
                 <strong role="status">
                   {settlement.kind === "reused"
-                    ? "Existing indicator binding reused."
-                    : "Indicator binding created."}
+                    ? "Existing indicator link reused."
+                    : "Indicator link created."}
                 </strong>
                 {settlement.replay ? (
-                  <p>Recovered by replaying the exact original request.</p>
+                  <p>Recovered by sending the original request again.</p>
                 ) : null}
-                <p>
-                  Binding{" "}
-                  <code>
-                    {
-                      settlement.receipt.binding
-                        .network_flow_indicator_binding_id
-                    }
-                  </code>
-                </p>
                 <p>
                   Indicator{" "}
                   <code>
@@ -408,26 +407,33 @@ function IndicatorLinkDialog({
                   </code>
                 </p>
                 <p>
-                  {settlement.receipt.binding.source_row_refs.length} source
-                  {settlement.receipt.binding.source_row_refs.length === 1
-                    ? " reference"
-                    : " references"}{" "}
-                  retained
-                  {` from ${settlement.receipt.binding.source_row_refs_total_count} matching row${settlement.receipt.binding.source_row_refs_total_count === 1 ? "" : "s"}${settlement.receipt.binding.source_row_refs_truncated ? " (truncated)" : ""}`}
+                  {countNoun(
+                    settlement.receipt.binding.source_row_refs.length,
+                    "source reference",
+                    "source references",
+                  )}{" "}
+                  kept from{" "}
+                  {countNoun(
+                    settlement.receipt.binding.source_row_refs_total_count,
+                    "matching row",
+                    "matching rows",
+                  )}
+                  {settlement.receipt.binding.source_row_refs_truncated
+                    ? " (truncated)"
+                    : ""}
                   .
                 </p>
                 {settlement.kind === "reused" ? (
                   <p>
-                    This receipt retains the binding's original creation
-                    metadata.
+                    The details shown are from when the link was first created.
                   </p>
                 ) : null}
               </section>
             ) : null}
             {!confirmed ? (
               <p>
-                Closing this dialog only dismisses it. Server work may continue.
-                Use indicator link recovery to review this captured request.
+                Closing this dialog does not cancel the request, which may still
+                finish. Use indicator link recovery to review it.
               </p>
             ) : null}
             <NetworkFlowActionGroup>
@@ -450,7 +456,7 @@ function IndicatorLinkDialog({
                   disabled={!state.writable}
                   onClick={controller.replay}
                 >
-                  Replay exact request
+                  Send again
                 </Button>
               ) : null}
               {!confirmed && draft !== null ? (
@@ -463,9 +469,9 @@ function IndicatorLinkDialog({
               <details>
                 <summary>Forget local recovery</summary>
                 <p>
-                  This removes the recovery copy from this workbook session.
-                  Indicators or bindings may already exist on the server. It
-                  does not undo linking.
+                  This removes the recovery copy from this workbook session. The
+                  indicator or the link may already exist on the server. It does
+                  not undo linking.
                 </p>
                 <Button tone="danger" onClick={controller.abandonRecovery}>
                   Forget this request locally

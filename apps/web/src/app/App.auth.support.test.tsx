@@ -165,6 +165,8 @@ describe("ordinary shell support", () => {
         display_name: "Charlie Reviewer",
       }),
     ];
+    const filteredUsersURL =
+      "/api/v1/users?is_active=false&is_deployment_admin=true&limit=100";
     fetchMock.mockImplementation((input, init) => {
       const url = String(input);
       const method = (init?.method ?? "GET").toUpperCase();
@@ -175,6 +177,9 @@ describe("ordinary shell support", () => {
       }
       if (url === "/api/v1/users?limit=100&search=bravo" && method === "GET") {
         return Promise.resolve(userListResponse([bravoUser], null, false));
+      }
+      if (url === filteredUsersURL && method === "GET") {
+        return Promise.resolve(userListResponse(usersPageTwo, null, false));
       }
       if (
         url === "/api/v1/users/00000000-0000-4000-8000-000000000102" &&
@@ -204,15 +209,46 @@ describe("ordinary shell support", () => {
       />,
     );
 
+    // A listed user states its standing in words; its version is data.
+    const listedUser = await screen.findByTestId(
+      deploymentUserRowTestId("00000000-0000-4000-8000-000000000101"),
+    );
+    expect(listedUser.getAttribute("data-user-version")).toBe("1");
+    expect(listedUser.textContent).toContain(
+      "Active · Deployment administrator",
+    );
+    expect(
+      screen.getByTestId(deploymentAdminTestId("status")).textContent?.trim(),
+    ).toBe("");
+    const userFilter = screen.getByTestId(deploymentAdminTestId("user-filter"));
+    // The two list filters join the query, and "All" takes each out again.
+    const activeFilter = screen.getByTestId(
+      deploymentAdminTestId("user-is-active-filter"),
+    );
+    const adminFilter = screen.getByTestId(
+      deploymentAdminTestId("user-is-deployment-admin-filter"),
+    );
+    fireEvent.change(activeFilter, { target: { value: "false" } });
+    fireEvent.change(adminFilter, { target: { value: "true" } });
+    fireEvent.keyDown(userFilter, { key: "Enter" });
+    expect(
+      await screen.findByTestId(
+        deploymentUserRowTestId("00000000-0000-4000-8000-000000000103"),
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByTestId(
+        deploymentUserRowTestId("00000000-0000-4000-8000-000000000101"),
+      ),
+    ).toBeNull();
+    fireEvent.change(activeFilter, { target: { value: "all" } });
+    fireEvent.change(adminFilter, { target: { value: "all" } });
+    fireEvent.keyDown(userFilter, { key: "Enter" });
     expect(
       await screen.findByTestId(
         deploymentUserRowTestId("00000000-0000-4000-8000-000000000101"),
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByTestId(deploymentAdminTestId("status")).textContent?.trim(),
-    ).not.toBe("");
-    const userFilter = screen.getByTestId(deploymentAdminTestId("user-filter"));
     fireEvent.change(userFilter, {
       target: { value: "bravo" },
     });
@@ -250,11 +286,27 @@ describe("ordinary shell support", () => {
         deploymentUserRowTestId("00000000-0000-4000-8000-000000000103"),
       ),
     ).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    // Five reads of the flow above, and one for each of the two filter changes.
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+    expect(
+      fetchMock.mock.calls.filter(
+        ([input]) => String(input) === filteredUsersURL,
+      ),
+    ).toHaveLength(1);
   });
 
-  it("keeps account and deployment-admin panels reachable through stable selectors", () => {
+  it("keeps account and deployment-admin panels reachable through stable selectors", async () => {
     const session = sessionResource({ is_deployment_admin: true });
+    fetchMock.mockImplementation((input) =>
+      String(input).endsWith("/credential-state")
+        ? Promise.resolve(
+            jsonResponse({
+              meta: { request_id: "req-selectors" },
+              data: credentialStateResource(),
+            }),
+          )
+        : new Promise<Response>(() => {}),
+    );
 
     render(
       <>
@@ -271,6 +323,8 @@ describe("ordinary shell support", () => {
         <DeploymentUsersPanel controller={deploymentController(session)} />
       </>,
     );
+    // The credential forms follow the account's state, so they wait for it.
+    await screen.findByTestId(accountTestId("password-change"));
 
     for (const testId of [
       accountTestId("refresh-state"),
@@ -535,11 +589,8 @@ describe("ordinary shell support", () => {
           }
         />,
       );
-      fireEvent.change(
-        screen.getByTestId(accountTestId("totp-current-password")),
-        { target: { value: "Current Password!" } },
-      );
-      fireEvent.click(screen.getByTestId(accountTestId("totp-begin")));
+      // No authenticator is enrolled, so setup asks for no proof.
+      fireEvent.click(await screen.findByTestId(accountTestId("totp-begin")));
       await waitFor(() =>
         expect(
           screen.getByTestId(accountTestId("totp-setup-key")).textContent,
@@ -570,13 +621,16 @@ describe("ordinary shell support", () => {
   });
 });
 
-async function openAccountSecurity() {
+/** The credential forms follow the read state; a failed read shows none. */
+async function openAccountSecurity(credentialForms = true) {
   fireEvent.click(
     await screen.findByLabelText("Account and application navigation"),
   );
   fireEvent.click(screen.getByRole("menuitem", { name: "Account settings" }));
   fireEvent.click(screen.getByRole("tab", { name: "Security" }));
-  await screen.findByTestId(accountTestId("password-current"));
+  await screen.findByTestId(
+    accountTestId(credentialForms ? "password-current" : "refresh-state"),
+  );
 }
 
 function installAnonymousSessionRequiredFetch(

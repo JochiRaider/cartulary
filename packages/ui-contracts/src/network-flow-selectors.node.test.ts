@@ -3,19 +3,20 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   networkAnalysisColumnActionTestId,
   networkAnalysisDiagnosticCellTestId,
-  networkAnalysisDiagnosticTestId,
   networkAnalysisEdgeFamilySelector,
   networkAnalysisEdgeTestId,
-  networkAnalysisMappingColumnTestId,
+  networkAnalysisEdgeTestIdPattern,
   networkAnalysisRowCellTestId,
-  networkAnalysisRowTestId,
   networkAnalysisSavedGraphEdgeTestId,
+  networkAnalysisSavedGraphEdgeTestIdPattern,
   networkAnalysisSavedGraphTestId,
   networkAnalysisSavedGraphVertexTestId,
+  networkAnalysisSavedGraphVertexTestIdPattern,
   networkAnalysisTableTabTestId,
   networkAnalysisTestId,
   networkAnalysisVertexFamilySelector,
   networkAnalysisVertexTestId,
+  networkAnalysisVertexTestIdPattern,
 } from "./index";
 
 const networkAnalysisSelectors = [
@@ -42,7 +43,6 @@ const networkAnalysisSelectors = [
   "graph-surface-saved",
   "import-input",
   "import-progress",
-  "import-recovery",
   "import-replay",
   "import-resume",
   "import-source-reload",
@@ -70,8 +70,6 @@ const networkAnalysisSelectors = [
   "mode-graph",
   "mode-rejected",
   "mode-rows",
-  "page-next",
-  "page-previous",
   "page-status",
   "refresh",
   "rename-cancel",
@@ -80,23 +78,18 @@ const networkAnalysisSelectors = [
   "rename-submit",
   "rename-trigger",
   "rejected-grid",
-  "rejected-query-apply",
   "rejected-query-clear",
   "saved-graph-contributors",
   "saved-graph-create",
   "saved-graph-dialog",
   "saved-graph-heading",
   "saved-graph-name",
-  "saved-graph-reload",
   "saved-graph-result",
   "saved-graphs",
   "seeded-further-scopes",
-  "seeded-grid",
   "seeded-results",
   "seeded-scope",
-  "stale-state",
   "status",
-  "table-panel",
   "tab",
   "workspace",
   "workspace-header",
@@ -125,14 +118,17 @@ describe("@cartulary/ui-contracts Network Flow selectors", () => {
     expect(networkAnalysisVertexFamilySelector()).toBe(
       '[data-testid^="network-flow-vertex-"]',
     );
+    expect(networkAnalysisEdgeTestIdPattern().source).toBe(
+      "^network-flow-edge-",
+    );
+    expect(networkAnalysisVertexTestIdPattern().source).toBe(
+      "^network-flow-vertex-",
+    );
     expect(networkAnalysisEdgeTestId("edge:1")).toBe(
       "network-flow-edge-edge%3A1",
     );
     expect(networkAnalysisVertexTestId("vertex 1")).toBe(
       "network-flow-vertex-vertex%201",
-    );
-    expect(networkAnalysisSavedGraphTestId("graph/1")).toBe(
-      "network-flow-saved-graph-graph%2F1",
     );
     expect(networkAnalysisSavedGraphVertexTestId("vertex 1")).toBe(
       "network-flow-saved-graph-vertex-vertex%201",
@@ -140,12 +136,23 @@ describe("@cartulary/ui-contracts Network Flow selectors", () => {
     expect(networkAnalysisSavedGraphEdgeTestId("edge:1")).toBe(
       "network-flow-saved-graph-edge-edge%3A1",
     );
-    expect(networkAnalysisRowTestId("row/1")).toBe("network-flow-row-row%2F1");
+    // A family's pattern matches its members and nothing shorter.
+    expect(networkAnalysisSavedGraphVertexTestIdPattern().source).toBe(
+      "^network-flow-saved-graph-vertex-",
+    );
+    expect(networkAnalysisSavedGraphEdgeTestIdPattern().source).toBe(
+      "^network-flow-saved-graph-edge-",
+    );
+    expect(
+      networkAnalysisSavedGraphVertexTestIdPattern().test(
+        networkAnalysisSavedGraphTestId("graph/1"),
+      ),
+    ).toBe(false);
+    expect(networkAnalysisSavedGraphTestId("graph/1")).toBe(
+      "network-flow-saved-graph-graph%2F1",
+    );
     expect(networkAnalysisRowCellTestId("row/1", "source.address")).toBe(
       "network-flow-row-cell-row%2F1-source.address",
-    );
-    expect(networkAnalysisDiagnosticTestId("diag:1")).toBe(
-      "network-flow-diagnostic-diag%3A1",
     );
     expect(
       networkAnalysisDiagnosticCellTestId("diag:1", "diagnostic.message"),
@@ -161,11 +168,6 @@ describe("@cartulary/ui-contracts Network Flow selectors", () => {
       "network-flow-column-source.address-move-earlier",
       "network-flow-column-source.address-move-later",
       "network-flow-column-source.address-toggle",
-    ]);
-    expect([1, 2, 12].map(networkAnalysisMappingColumnTestId)).toEqual([
-      "network-flow-mapping-column-1",
-      "network-flow-mapping-column-2",
-      "network-flow-mapping-column-12",
     ]);
   });
 
@@ -185,13 +187,5 @@ describe("@cartulary/ui-contracts Network Flow selectors", () => {
     expect(() => networkAnalysisColumnActionTestId("", "toggle")).toThrow(
       /^Invalid field_key selector token: $/,
     );
-    expect(networkAnalysisMappingColumnTestId(Number.MAX_SAFE_INTEGER)).toBe(
-      `network-flow-mapping-column-${Number.MAX_SAFE_INTEGER}`,
-    );
-    for (const ordinal of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-      expect(() => networkAnalysisMappingColumnTestId(ordinal)).toThrow(
-        "source_column_ordinal must be a positive safe integer",
-      );
-    }
   });
 });

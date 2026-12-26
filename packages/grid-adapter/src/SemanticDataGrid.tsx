@@ -50,7 +50,7 @@ import {
   type GridEditorFocusTarget,
   type GridFillIntent,
   type GridHandle,
-  type GridRowStateInput,
+  type GridInteractionMode,
   type GridSortEntry,
   type GridSurfaceIdentity,
   gridRowIdentitiesEqual,
@@ -140,10 +140,10 @@ import {
   toggleSemanticRecordRange,
 } from "./semanticSelectionPolicy";
 import {
-  type GridResolvedSemanticState,
-  gridSemanticStateClassNames,
+  type GridRowSelectionState,
+  gridRowSelectionAttributes,
+  gridRowSelectionClassNames,
   mergeGridSemanticState,
-  resolveGridSemanticState,
 } from "./semanticState";
 import { useFrozenDataColumns } from "./useFrozenDataColumns";
 import { useGridColumnSizing } from "./useGridColumnSizing";
@@ -505,51 +505,28 @@ function useGridSemanticState<Row>({
   activeCellAnchor,
   activeRowIdentity,
   columns,
-  dataState,
   editable,
   getCellState,
-  getRowState,
   selectedRows,
   surface,
 }: Pick<
   SemanticDataGridProps<Row>,
-  | "activeRowIdentity"
-  | "columns"
-  | "dataState"
-  | "getCellState"
-  | "getRowState"
-  | "surface"
+  "activeRowIdentity" | "columns" | "getCellState" | "surface"
 > & {
   readonly activeCellAnchor: GridCellAnchor | null;
   readonly editable: boolean;
   readonly selectedRows: ReadonlySet<string>;
 }) {
-  const stale = dataState?.kind === "stale_error";
   const rowStateFor = useCallback(
-    (row: GridDataRow<Row>) =>
-      mergeGridSemanticState(getRowState?.(row), {
-        active:
-          activeCellAnchor !== null &&
-          gridRowIdentitiesEqual(activeCellAnchor.rowIdentity, row.rowIdentity),
-        bulkSelected:
-          coreRecordId(row) !== null &&
-          selectedRows.has(coreRecordId(row) ?? ""),
-        inspectorActive:
-          activeRowIdentity !== null &&
-          activeRowIdentity !== undefined &&
-          gridRowIdentitiesEqual(activeRowIdentity, row.rowIdentity),
-        readOnlyOrDerived: !editable,
-        saved: true,
-        stale,
-      }),
-    [
-      activeCellAnchor,
-      activeRowIdentity,
-      editable,
-      getRowState,
-      selectedRows,
-      stale,
-    ],
+    (row: GridDataRow<Row>): GridRowSelectionState => ({
+      bulkSelected:
+        coreRecordId(row) !== null && selectedRows.has(coreRecordId(row) ?? ""),
+      inspectorActive:
+        activeRowIdentity !== null &&
+        activeRowIdentity !== undefined &&
+        gridRowIdentitiesEqual(activeRowIdentity, row.rowIdentity),
+    }),
+    [activeRowIdentity, selectedRows],
   );
   const cellStateFor = useCallback(
     (row: GridDataRow<Row>, column: (typeof columns)[number]) => {
@@ -586,11 +563,7 @@ function useGridSemanticState<Row>({
     },
     [activeCellAnchor, editable, getCellState, rowStateFor, surface],
   );
-  const rowOwnerStateFor = useCallback(
-    (row: GridDataRow<Row>) => getRowState?.(row),
-    [getRowState],
-  );
-  return { cellStateFor, rowOwnerStateFor, rowStateFor };
+  return { cellStateFor, rowStateFor };
 }
 
 function useGridRegistration<Row>(
@@ -784,7 +757,7 @@ function useGridEditorController() {
 function useGridPasteController<Row>({
   clipboardPaste,
   columns,
-  editable,
+  editRefusal,
   presentationRef,
   surface,
   updateRange,
@@ -793,7 +766,8 @@ function useGridPasteController<Row>({
   SemanticDataGridProps<Row>,
   "clipboardPaste" | "columns" | "surface"
 > & {
-  readonly editable: boolean;
+  /** What a paste is told when the grid cannot edit; null when it can. */
+  readonly editRefusal: string | null;
   readonly presentationRef: MutableRefObject<GridRdgPresentationModel<Row>>;
   readonly announce: (message: string) => void;
   readonly updateRange: (range: GridCellRange | null) => void;
@@ -806,8 +780,8 @@ function useGridPasteController<Row>({
       clipboardText: ClipboardRepresentations,
       delivery?: object,
     ): boolean => {
-      if (!editable) {
-        announce("This workbook is read-only.");
+      if (editRefusal !== null) {
+        announce(editRefusal);
         return true;
       }
       const event =
@@ -851,7 +825,7 @@ function useGridPasteController<Row>({
     [
       clipboardPaste,
       columns,
-      editable,
+      editRefusal,
       presentationRef,
       surface,
       updateRange,
@@ -940,7 +914,6 @@ function useSemanticDataGrid<Row>(
     density = "default",
     draftRow: ownerDraftRow,
     getCellState,
-    getRowState,
     grouping = null,
     keyboardNavigation = "region",
     onActiveCellChange,
@@ -965,6 +938,10 @@ function useSemanticDataGrid<Row>(
     : undefined;
   const capabilities = resolveSemanticGridCapabilities(props);
   const effectiveInteractionMode = capabilities.interactionMode;
+  // What may be done in the grid, as a key: a change of it ends interactions
+  // and sizing that were admitted under the earlier one.
+  const interactionAuthorityKey =
+    effectiveInteractionMode?.kind ?? "never_edits";
   const editable = capabilities.editable;
   const vendorHandle = useRef<DataGridHandle>(null);
   const freezing = useFrozenDataColumns({
@@ -981,7 +958,7 @@ function useSemanticDataGrid<Row>(
     rows: dataRows,
     density,
     dataState: dataState.kind,
-    interactionMode: effectiveInteractionMode.kind,
+    interactionMode: interactionAuthorityKey,
     surfaceKey: gridSurfaceIdentityKey(surface),
     groupingFieldKey: grouping?.fieldKey ?? null,
   });
@@ -1144,7 +1121,7 @@ function useSemanticDataGrid<Row>(
       available:
         !gridDataStateBlocksInteraction(dataState) && dataRows.length > 0,
       scopeKey: interactionScopeKey,
-      authorityKey: effectiveInteractionMode.kind,
+      authorityKey: interactionAuthorityKey,
     }),
     root: () => vendorHandle.current?.element ?? null,
     cells: () => semanticCellElementsRef.current,
@@ -1180,12 +1157,12 @@ function useSemanticDataGrid<Row>(
   cancelInteractionRef.current = interaction.controller.cancel;
   const navigationState = useRef({
     available: !gridDataStateBlocksInteraction(dataState),
-    authority: effectiveInteractionMode.kind,
+    authority: interactionAuthorityKey,
     scope: interactionScopeKey,
   });
   navigationState.current = {
     available: !gridDataStateBlocksInteraction(dataState),
-    authority: effectiveInteractionMode.kind,
+    authority: interactionAuthorityKey,
     scope: interactionScopeKey,
   };
   const cellNavigation = useMemo(
@@ -1377,7 +1354,7 @@ function useSemanticDataGrid<Row>(
     announce: setKeyboardAnnouncement,
     clipboardPaste,
     columns,
-    editable,
+    editRefusal: capabilities.editRefusal,
     presentationRef: semanticPresentationRef,
     surface,
     updateRange: updateCellRange,
@@ -1385,14 +1362,12 @@ function useSemanticDataGrid<Row>(
 
   const { compiled: compiledBulkSelection, selectedRows } =
     useGridBulkSelection(dataRows, coreRecordBulkSelection, editable);
-  const { cellStateFor, rowOwnerStateFor, rowStateFor } = useGridSemanticState({
+  const { cellStateFor, rowStateFor } = useGridSemanticState({
     activeCellAnchor,
     activeRowIdentity,
     columns,
-    dataState,
     editable,
     getCellState,
-    getRowState,
     selectedRows,
     surface,
   });
@@ -1428,7 +1403,6 @@ function useSemanticDataGrid<Row>(
         draftFocusTargetRef,
         registerSemanticCell,
         rowGutter,
-        rowOwnerStateFor,
         surface,
       }),
     [
@@ -1452,7 +1426,6 @@ function useSemanticDataGrid<Row>(
       readEditorSeed,
       retainEditorDraft,
       rowGutter,
-      rowOwnerStateFor,
       surface,
     ],
   );
@@ -1872,6 +1845,7 @@ function useSemanticDataGrid<Row>(
       !editable || draftRow === undefined ? undefined : [draftRow],
     "aria-description":
       [
+        capabilities.readOnlyDescription,
         contextDescription,
         props.onClearCells
           ? "Delete clears selected cell contents. Backspace edits the active cell."
@@ -1992,10 +1966,7 @@ function useSemanticDataGrid<Row>(
         ),
         range: cellRangeRef.current,
         rangeKeyboardEntry: cellRangeSelection?.keyboardEntry,
-        readOnlyLabel:
-          effectiveInteractionMode.kind === "read_only"
-            ? effectiveInteractionMode.label
-            : "This workbook is read-only.",
+        readOnlyLabel: capabilities.editRefusal ?? "",
         row: args.row,
       });
       if (decision.kind === "ignore") return;
@@ -2081,23 +2052,14 @@ function useSemanticDataGrid<Row>(
         key,
         rowProps: RenderRowProps<GridDataRow<Row>, GridDraftRow<Row>>,
       ) => {
-        const semanticState = resolveGridSemanticState(
-          rowStateFor(rowProps.row),
-          "data row",
-        );
+        const rowState = rowStateFor(rowProps.row);
         return (
           <Row
             {...rowProps}
-            {...semanticRowAttributes(semanticState)}
+            {...gridRowSelectionAttributes(rowState)}
             data-cartulary-grid-row-kind="data"
             data-inspector-active={
-              activeRowIdentity !== null &&
-              gridRowIdentitiesEqual(
-                rowProps.row.rowIdentity,
-                activeRowIdentity,
-              )
-                ? "true"
-                : undefined
+              rowState.inspectorActive ? "true" : undefined
             }
             data-grid-row-identity-kind={rowProps.row.rowIdentity.kind}
             data-grid-row-version={coreRowVersion(rowProps.row) ?? undefined}
@@ -2112,11 +2074,7 @@ function useSemanticDataGrid<Row>(
         );
       },
     },
-    rowClass: (row) =>
-      gridSemanticStateClassNames(
-        "row",
-        resolveGridSemanticState(rowStateFor(row), "data row"),
-      ),
+    rowClass: (row) => gridRowSelectionClassNames(rowStateFor(row)),
     rowKeyGetter: (row: GridDataRow<Row>) =>
       gridRowIdentityKey(row.rowIdentity),
     ref: vendorHandle,
@@ -2209,7 +2167,7 @@ function ProductionGridBinding<Row>({
     model: GridSemanticPresentationModel<Row>,
   ) => void;
   readonly props: SemanticDataGridProps<Row>;
-  readonly rowStateFor: (row: GridDataRow<Row>) => GridRowStateInput;
+  readonly rowStateFor: (row: GridDataRow<Row>) => GridRowSelectionState;
   readonly sharedProps: DataGridProps<
     GridDataRow<Row>,
     GridDraftRow<Row>,
@@ -2265,9 +2223,7 @@ function GridBindingFrame<Row>({
   readonly density: GridDensity;
   readonly draftVisible: boolean;
   readonly requestFocus: GridHandle["requestFocus"];
-  readonly interactionMode: NonNullable<
-    SemanticDataGridProps<Row>["interactionMode"]
-  >;
+  readonly interactionMode: GridInteractionMode | null;
   readonly keyboardAnnouncement: string;
   readonly onDoubleClickCapture: (
     event: ReactMouseEvent<HTMLDivElement>,
@@ -2664,18 +2620,6 @@ function isMeasurableSemanticElement(
   return style.display !== "none" && style.visibility !== "hidden";
 }
 
-function semanticRowAttributes(state: GridResolvedSemanticState) {
-  return {
-    "aria-busy": state.stateIds.includes("pending") || undefined,
-    "aria-current": state.stateIds.includes("inspector-active") || undefined,
-    "aria-description": state.description,
-    "aria-invalid": state.stateIds.includes("invalid") || undefined,
-    "aria-selected": state.stateIds.includes("bulk-selected") || undefined,
-    "data-grid-primary-state": state.primary,
-    "data-grid-semantic-states": state.stateIds.join(" "),
-  } as const;
-}
-
 function GroupedSemanticDataGrid<Row>({
   revealRecordRef,
   columns,
@@ -2702,7 +2646,7 @@ function GroupedSemanticDataGrid<Row>({
   readonly publishPresentation: (
     model: GridSemanticPresentationModel<Row>,
   ) => void;
-  readonly rowStateFor: (row: GridDataRow<Row>) => GridRowStateInput;
+  readonly rowStateFor: (row: GridDataRow<Row>) => GridRowSelectionState;
   readonly vendorHandle: MutableRefObject<DataGridHandle | null>;
 }) {
   if (grouping === null || grouping === undefined) {
@@ -2940,14 +2884,11 @@ function GroupedSemanticDataGrid<Row>({
           key,
           rowProps: RenderRowProps<GridDataRow<Row>, GridDraftRow<Row>>,
         ) => {
-          const semanticState = resolveGridSemanticState(
-            rowStateFor(rowProps.row),
-            "data row",
-          );
+          const rowState = rowStateFor(rowProps.row);
           return (
             <Row
               {...rowProps}
-              {...semanticRowAttributes(semanticState)}
+              {...gridRowSelectionAttributes(rowState)}
               data-cartulary-grid-row-kind="data"
               data-grid-row-identity-kind={rowProps.row.rowIdentity.kind}
               data-grid-row-version={coreRowVersion(rowProps.row) ?? undefined}
@@ -2957,9 +2898,7 @@ function GroupedSemanticDataGrid<Row>({
                   : undefined
               }
               data-inspector-active={
-                semanticState.stateIds.includes("inspector-active")
-                  ? "true"
-                  : undefined
+                rowState.inspectorActive ? "true" : undefined
               }
               data-testid={rowProps.row.testId}
               key={key}

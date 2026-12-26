@@ -26,7 +26,10 @@
   font-family: var(--ct-typography-grid-fontFamily);
   font-size: var(--cartulary-grid-font-size);
   line-height: var(--cartulary-grid-line-height);
-  min-block-size: 176px;
+  /* The grid is sized by its area alone and scrolls inside it. A least block
+     size is the surface's to keep in its layout: one here would run the grid
+     past a shorter area, under whatever follows it. */
+  min-block-size: 0;
   min-inline-size: 0;
 }
 

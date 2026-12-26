@@ -20,6 +20,8 @@ import { publicHttpOperation } from "./support/transport/publicHttpOperationClie
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import { holdBrowserRequest } from "./support/transport/requestInterception";
 
+test.use({ runtimeErrors: "reject" });
+
 test("metadata edits each live field sparsely clears normalizes and reviews a real version conflict", async ({
   testActorPage: page,
 }) => {
@@ -99,10 +101,8 @@ test("metadata edits each live field sparsely clears normalizes and reviews a re
   await expect(panel.getByLabel("Severity", { exact: true })).toHaveValue("");
   // A normalized no-op acknowledges the same version.
   await expect(
-    panel.getByText(
-      `Version ${version}. Only changed promoted fields are submitted.`,
-    ),
-  ).toBeVisible();
+    panel.getByText("Only the fields you change are saved."),
+  ).toHaveAttribute("data-incident-version", String(version));
   await expect(panel).toHaveAttribute("data-metadata-operation", "confirmed");
   await panel.getByLabel("Severity", { exact: true }).fill("  intended  ");
   // Admit the local attempt before the competing write can trigger proactive
@@ -173,7 +173,7 @@ test("metadata edits each live field sparsely clears normalizes and reviews a re
     .getByRole("button", { name: "Confirm Close incident", exact: true })
     .click();
   await expect(
-    page.getByText("Close confirmed.", { exact: true }),
+    page.getByText("Close incident: done.", { exact: true }),
   ).toBeVisible();
   await openMetadata(page);
   await expect(panel.getByText(/This incident is closed/u)).toBeVisible();
@@ -206,9 +206,10 @@ test("metadata retains newer input and distinguishes confirmed failed reads from
   await panel
     .getByRole("button", { name: "Check access and refresh", exact: true })
     .click();
-  await expect(
-    panel.getByText("Incident controls synced.", { exact: true }),
-  ).toBeVisible();
+  await expect(panel).toHaveAttribute(
+    "data-incident-controls-load-state",
+    "synced",
+  );
   expect(fixture.writes).toHaveLength(1);
   fixture.mutation(500);
   await panel
@@ -217,9 +218,11 @@ test("metadata retains newer input and distinguishes confirmed failed reads from
   await expect(panel).toHaveAttribute("data-metadata-operation", "uncertain");
   fixture.observe({ severity: "newer exact  ", incident_version: 3 });
   await panel
-    .getByRole("button", { name: "Observe current values", exact: true })
+    .getByRole("button", { name: "Check current values", exact: true })
     .click();
-  await expect(panel.getByText(/The save result is uncertain/u)).toBeVisible();
+  await expect(
+    panel.getByText(/The outcome of the save is unknown/u),
+  ).toBeVisible();
   expect(fixture.writes).toHaveLength(2);
   await expect(
     page.getByText("Private diagnostic must not appear"),
@@ -232,7 +235,9 @@ test("metadata retains newer input and distinguishes confirmed failed reads from
   await panel
     .getByRole("button", { name: "Use this version", exact: true })
     .click();
-  await expect(panel.getByText(/remains unconfirmed/u)).toBeVisible();
+  await expect(
+    panel.getByText(/is still unknown\. You have reviewed/u),
+  ).toBeVisible();
   expect(fixture.writes).toHaveLength(2);
 });
 
@@ -408,7 +413,7 @@ test("metadata pending transport survives drawer return and cannot publish after
   await page.getByRole("menuitem", { name: "Incidents", exact: true }).click();
   const departure = page.getByRole("dialog", { name: "Leave metadata work?" });
   await expect(
-    departure.getByText(/cannot cancel a pending server operation/u),
+    departure.getByText(/does not cancel a save that is still running/u),
   ).toBeVisible();
   await departure
     .getByRole("button", { name: "Leave and forget recovery", exact: true })

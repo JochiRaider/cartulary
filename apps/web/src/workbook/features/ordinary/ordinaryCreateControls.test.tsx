@@ -176,7 +176,7 @@ describe("ordinary workbook reference controls", () => {
     expect(
       owner.getSnapshot().schemas[contract.viewSchemaId]?.draft.values,
     ).toEqual({});
-    fireEvent.click(screen.getByRole("button", { name: "Next candidates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(
       await screen.findByRole("radio", {
         name: `Second member (${second})`,

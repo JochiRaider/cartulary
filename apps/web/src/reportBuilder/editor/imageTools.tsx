@@ -10,7 +10,7 @@ import {
   reportBuilderTestId,
   type StableTestId,
 } from "@cartulary/ui-contracts";
-import { Tab } from "../../shared/controls/controls";
+import { FieldGroup } from "../../shared/controls/controls";
 
 import { MenuButton, type MenuItem } from "../MenuButton";
 import {
@@ -21,7 +21,7 @@ import {
   toolNames,
 } from "./imageParts";
 import { StepMenu } from "./stepTools";
-import { ToolButton } from "./ToolButton";
+import { ToolButton, ToolToggle } from "./ToolButton";
 
 const toolTestIds: Readonly<Record<ImageTool, StableTestId>> = {
   box: reportBuilderTestId("image-highlight"),
@@ -71,13 +71,14 @@ export function ImageTools({
   }));
   const subject = part === null ? "the selected mark" : partName(body, part);
   return (
-    <fieldset aria-label="Marks and covers" className="rb-ribbon-group">
+    <FieldGroup aria-label="Marks and covers" className="rb-ribbon-group">
       {tools.map((each) => (
-        <Tab
-          aria-disabled={available ? undefined : true}
-          aria-pressed={tool === each}
-          data-testid={toolTestIds[each]}
+        <ToolToggle
+          enabled={available}
           key={each}
+          label={toolNames[each]}
+          pressed={tool === each}
+          testId={toolTestIds[each]}
           onClick={(event) => {
             // A keyboard press reports no pointer clicks.
             if (event.detail === 0) onAdd(each);
@@ -89,9 +90,7 @@ export function ImageTools({
             event.stopPropagation();
             onTool(null);
           }}
-        >
-          {toolNames[each]}
-        </Tab>
+        />
       ))}
       <MenuButton
         enabled={mark !== undefined}
@@ -114,6 +113,6 @@ export function ImageTools({
         onPress={onDelete}
         testId={reportBuilderTestId("image-delete")}
       />
-    </fieldset>
+    </FieldGroup>
   );
 }

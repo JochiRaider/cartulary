@@ -25,6 +25,8 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 
+test.use({ runtimeErrors: "reject" });
+
 test("membership audit browses 105 real exact role changes with accepted query pagination and instant boundaries", async ({
   testActorPage: page,
   testActor,
@@ -101,7 +103,7 @@ test("membership audit browses 105 real exact role changes with accepted query p
       requests.push(new URL(request.url()));
   });
   const panel = await openMembershipAudit(page);
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   await panel
     .getByLabel("Actor user ID", { exact: true })
     .fill(query.actor_user_id);
@@ -113,17 +115,18 @@ test("membership audit browses 105 real exact role changes with accepted query p
     .selectOption(query.target_kind);
   await panel.getByLabel("Target ID", { exact: true }).fill(query.target_id);
   await panel.getByLabel("Target ID", { exact: true }).press("Enter");
-  await expect(panel.getByRole("status")).toContainText("Page 1: 100 events.");
+  await expect(panel.getByRole("status")).toContainText("100 events.");
   await expect(panel.getByRole("button", { name: /^Inspect / })).toHaveCount(
     100,
   );
   await panel
     .getByLabel("Action code", { exact: true })
     .selectOption("membership_deleted");
-  const next = panel.getByRole("button", { name: "Next page", exact: true });
+  const next = panel.getByRole("button", { name: "Next", exact: true });
   await next.focus();
   await page.keyboard.press("Enter");
-  await expect(panel.getByRole("status")).toContainText("Page 2: 5 events.");
+  await expect(panel.getByRole("status")).toContainText("5 events.");
+  await expect(panel.getByText("Page 2", { exact: true })).toBeVisible();
   await expect(next).toBeFocused();
   await expect(next).toBeDisabled();
   expect(requests.at(-1)?.searchParams.get("action_code")).toBe(
@@ -134,12 +137,10 @@ test("membership audit browses 105 real exact role changes with accepted query p
       panel.getByTestId(incidentMembershipAuditRowTestId(event.audit_event_id)),
     ).toHaveCount(1);
   await expect(panel.getByRole("button", { name: /^Inspect / })).toHaveCount(5);
-  await panel
-    .getByRole("button", { name: "Previous page", exact: true })
-    .click();
-  await expect(panel.getByRole("status")).toContainText("Page 1: 100 events.");
+  await panel.getByRole("button", { name: "Previous", exact: true }).click();
+  await expect(panel.getByRole("status")).toContainText("100 events.");
   await panel.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(panel.getByRole("status")).toContainText("Page 1: 100 events.");
+  await expect(panel.getByRole("status")).toContainText("100 events.");
   expect(requests.at(-1)?.searchParams.get("action_code")).toBe(
     query.action_code,
   );
@@ -207,7 +208,7 @@ test("membership audit fences delayed reads across query drawer section and visi
   const event = membershipBrowserEvent(fixture.incidentId);
   fixture.setPage([event], "next-page");
   const panel = await openMembershipAudit(page);
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   await panel.getByRole("button", { name: /^Inspect / }).click();
   await expect(
     panel.getByTestId(incidentMembershipAuditDetailTestId(auditBrowserEventId)),
@@ -216,7 +217,7 @@ test("membership audit fences delayed reads across query drawer section and visi
   fixture.fail();
   fixture.gateRead(pending.promise);
   const count = fixture.requests.length;
-  await panel.getByRole("button", { name: "Next page", exact: true }).click();
+  await panel.getByRole("button", { name: "Next", exact: true }).click();
   await expect.poll(() => fixture.requests.length).toBe(count + 1);
   const replacedPageSettled = new Promise<void>((resolve) => {
     const onSettled = (request: Request) => {
@@ -236,7 +237,7 @@ test("membership audit fences delayed reads across query drawer section and visi
     page.on("requestfailed", onSettled);
   });
   await expect(
-    panel.getByRole("button", { name: "Next page", exact: true }),
+    panel.getByRole("button", { name: "Next", exact: true }),
   ).toBeDisabled();
   fixture.setPage([]);
   await panel
@@ -250,16 +251,16 @@ test("membership audit fences delayed reads across query drawer section and visi
   ).toBeVisible();
   pending.release();
   await replacedPageSettled;
-  await expect(panel.getByRole("status")).toContainText("Page 1: 0 events.");
+  await expect(panel.getByRole("status")).toContainText("0 events.");
   fixture.setPage([event], "next-page");
   await panel
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
   await expect(
-    panel.getByRole("button", { name: "Next page", exact: true }),
+    panel.getByRole("button", { name: "Next", exact: true }),
   ).toBeEnabled();
   fixture.fail("invalid_pagination_request", "cursor_expired");
-  await panel.getByRole("button", { name: "Next page", exact: true }).click();
+  await panel.getByRole("button", { name: "Next", exact: true }).click();
   await expect(
     panel.getByRole("button", { name: "Reload first page", exact: true }),
   ).toBeVisible();
@@ -274,7 +275,11 @@ test("membership audit fences delayed reads across query drawer section and visi
   await panel
     .getByRole("button", { name: "Reload first page", exact: true })
     .click();
-  await expect(panel.getByRole("status")).toContainText("Page 1: 1 event.");
+  await expect(panel.getByRole("status")).toContainText("1 event.");
+  // A result that fits one page draws no paging (Design §12.8).
+  await expect(
+    panel.getByRole("navigation", { name: "Membership audit pages" }),
+  ).toHaveCount(0);
   for (const boundary of ["close", "section", "visibility"] as const) {
     const gate = responseBarrier(page);
     fixture.setPage([
@@ -312,7 +317,7 @@ test("membership audit fences delayed reads across query drawer section and visi
       if (boundary === "section") await page.keyboard.press("Escape");
       await openMembershipAudit(page);
     }
-    await expect(panel.getByRole("status")).toContainText("Page 1: 1 event.");
+    await expect(panel.getByRole("status")).toContainText("1 event.");
     await expect(panel.getByText("late_action", { exact: true })).toHaveCount(
       0,
     );
@@ -324,7 +329,7 @@ test("membership audit distinguishes temporary observation failure role downgrad
 }) => {
   const fixture = await installMembershipAuditPresentation(page);
   const panel = await openMembershipAudit(page);
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   fixture.setAccess("unavailable");
   await panel.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(panel.getByRole("status")).toContainText(
@@ -335,7 +340,7 @@ test("membership audit distinguishes temporary observation failure role downgrad
   await panel
     .getByRole("button", { name: "Try the read again", exact: true })
     .click();
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   fixture.setAccess("viewer");
   await panel.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(panel.getByText(/Only incident admins/)).toBeVisible();
@@ -347,7 +352,7 @@ test("membership audit distinguishes temporary observation failure role downgrad
   fixture.setAccess("admin");
   await page.reload();
   await openMembershipAudit(page);
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   fixture.setAccess("hidden");
   await panel.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page).not.toHaveURL(/incident_id=/);
@@ -355,7 +360,7 @@ test("membership audit distinguishes temporary observation failure role downgrad
   fixture.setAccess("admin");
   await openIncidentFromLanding(page, fixture.incidentId);
   await openMembershipAudit(page);
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   fixture.setAccess("session");
   await panel.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(panel).toHaveCount(0);
@@ -367,7 +372,7 @@ test("membership audit rejects malformed scope and preserves additive inert JSON
 }) => {
   const fixture = await installMembershipAuditPresentation(page);
   const panel = await openMembershipAudit(page);
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   fixture.setPage([
     membershipBrowserEvent("00000000-0000-4000-8000-000000009999", {
       action_code: "wrong_scope",
@@ -414,7 +419,7 @@ test("membership audit rejects malformed scope and preserves additive inert JSON
   await panel
     .getByRole("button", { name: "Try the read again", exact: true })
     .click();
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   await panel.getByRole("button", { name: /^Inspect future_action/ }).click();
   const details = panel.getByRole("region", { name: /^Details for / });
   await expect(details.getByText('"null"', { exact: true })).toBeVisible();

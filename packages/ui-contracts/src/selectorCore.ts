@@ -32,6 +32,24 @@ export function dataTestIdPrefixSelector(testIdPrefix: string): string {
   )}"]`;
 }
 
+// What every test ID of a one-argument family function starts with.
+function testIdFamilyPrefix(member: (id: string) => string): string {
+  return member("0").slice(0, -1);
+}
+
+/** Selects every element whose test ID a family function makes. */
+export function testIdFamilySelector(member: (id: string) => string): string {
+  return dataTestIdPrefixSelector(testIdFamilyPrefix(member));
+}
+
+/** Matches every test ID that a family function makes. */
+export function testIdFamilyPattern(member: (id: string) => string): RegExp {
+  return new RegExp(
+    `^${testIdFamilyPrefix(member).replace(/[\\^$.*+?()[\]{}|]/gu, "\\$&")}`,
+    "u",
+  );
+}
+
 export function dataTestIdSelector(testId: string): string {
   return `[data-testid="${cssAttributeValue(
     requireNonEmptySelectorValue(testId, "data-testid"),

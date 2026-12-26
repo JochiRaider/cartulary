@@ -14,7 +14,7 @@ import {
   type StableTestId,
 } from "@cartulary/ui-contracts";
 import { type ReactNode, useId } from "react";
-
+import { FieldGroup, FieldLabel } from "../../shared/controls/controls";
 import { MenuButton, type MenuItem } from "../MenuButton";
 import type { BlockPlace } from "../model/deckEdits";
 import {
@@ -43,7 +43,9 @@ function ShareSelect({
   const id = useId();
   return (
     <span className="rb-canvas-field">
-      <label htmlFor={id}>{label}</label>
+      <FieldLabel htmlFor={id} row="command">
+        {label}
+      </FieldLabel>
       <select
         className="rb-select"
         data-testid={testId}
@@ -238,7 +240,7 @@ export function CanvasTools({
   ];
   return (
     <>
-      <fieldset aria-label="Insert" className="rb-ribbon-group">
+      <FieldGroup aria-label="Insert" className="rb-ribbon-group">
         <ToolButton
           label="Text"
           onPress={() => onInsert("text")}
@@ -254,8 +256,8 @@ export function CanvasTools({
           onPress={() => onInsert("image")}
           testId={reportBuilderTestId("block-add-image")}
         />
-      </fieldset>
-      <fieldset aria-label="Arrange" className="rb-ribbon-group">
+      </FieldGroup>
+      <FieldGroup aria-label="Arrange" className="rb-ribbon-group">
         <MenuButton
           enabled={blockItems.length > 0}
           items={blockItems}
@@ -304,8 +306,8 @@ export function CanvasTools({
             testId={reportBuilderTestId("drawing-edit")}
           />
         )}
-      </fieldset>
-      <fieldset aria-label="Steps and dimming" className="rb-ribbon-group">
+      </FieldGroup>
+      <FieldGroup aria-label="Steps and dimming" className="rb-ribbon-group">
         <StepMenu
           current={selected?.step ?? null}
           enabled={selected !== undefined}
@@ -320,7 +322,7 @@ export function CanvasTools({
           pressed={selected?.dimmed ?? false}
           testId={reportBuilderTestId("dim")}
         />
-      </fieldset>
+      </FieldGroup>
       {children}
       {stepTools}
     </>

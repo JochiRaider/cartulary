@@ -54,7 +54,6 @@ import {
 } from "./entrypoints/http.js";
 import { importTargetRegistry } from "./entrypoints/import-targets.js";
 import {
-  networkFlowContractDescriptor,
   networkFlowDecoders,
   networkFlowErrorRegistry,
 } from "./entrypoints/network-flow.js";
@@ -1044,11 +1043,6 @@ describe("@cartulary/protocol-ts family conformance", () => {
   });
 
   it("decodes exact Network Flow contracts without exposing payload data on failure", () => {
-    expect(networkFlowContractDescriptor).toEqual({
-      profile_id: "network_flow_activity",
-      contract_major: 11,
-    });
-
     const valid = networkFlowDecoders.tableList.decode({
       schema_id: "cartulary.network_flow_table_list.v3",
       tables: [],

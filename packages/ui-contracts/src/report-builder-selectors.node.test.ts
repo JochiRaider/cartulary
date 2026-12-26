@@ -11,7 +11,6 @@ import {
   reportBuilderRecordTestId,
   reportBuilderRowTestId,
   reportBuilderSlideTestId,
-  reportBuilderStarterTestId,
   reportBuilderTestId,
 } from "./index";
 
@@ -19,7 +18,6 @@ const reportBuilderSelectors = [
   "tab",
   "workspace",
   "live-region",
-  "assertive-region",
   "status",
   "deck-list",
   "deck-list-empty",
@@ -101,9 +99,6 @@ const reportBuilderSelectors = [
   "image-step",
   "image-delete",
   "image-label-input",
-  "picker",
-  "picker-show-hidden",
-  "picker-more",
   "incident-open",
   "incident-panel",
   "incident-kind",
@@ -134,12 +129,10 @@ const reportBuilderSelectors = [
   "export-pages-slides",
   "export-pages-steps",
   "export-start",
-  "export-cancel",
   "export-progress",
   "export-result",
   "export-failure",
   "export-history",
-  "export-history-more",
   "presenting",
 ] as const;
 
@@ -204,9 +197,6 @@ describe("@cartulary/ui-contracts report builder selectors", () => {
     expect(reportBuilderExportTestId("export 1", "download")).toBe(
       "report-builder-export-export%201-download",
     );
-    expect(reportBuilderStarterTestId("two-columns")).toBe(
-      "report-builder-starter-two-columns",
-    );
     expect(reportBuilderDrawingPartTestId("b:1", "box", "WS 207")).toBe(
       "report-builder-drawing-b%3A1-box-WS%20207",
     );
@@ -243,7 +233,6 @@ describe("@cartulary/ui-contracts report builder selectors", () => {
     expect(() => reportBuilderDeckTestId("")).toThrow();
     expect(() => reportBuilderSlideTestId("")).toThrow();
     expect(() => reportBuilderBlockTestId("")).toThrow();
-    expect(() => reportBuilderStarterTestId("")).toThrow();
     for (const place of [0, -1, 1.5, Number.NaN])
       expect(() => reportBuilderRowTestId("s", place)).toThrow(
         "row must be a positive safe integer",

@@ -720,6 +720,17 @@ describe("workbook collaboration coverage", () => {
     fireEvent.blur(input);
     await openConflictRecovery();
     await screen.findByTestId(workbookConflictResolverTestId());
+    // The server's suggestion can be copied into the editor first.
+    fireEvent.click(
+      screen.getByTestId(
+        workbookConflictControlTestId("use-server-suggestion"),
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(workbookConflictControlTestId("merged-value")),
+      ).toHaveProperty("value", "Server again\nUse local"),
+    );
     fireEvent.click(
       screen.getByTestId(workbookConflictControlTestId("use-unsaved")),
     );

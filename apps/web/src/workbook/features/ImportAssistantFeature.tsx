@@ -1,5 +1,5 @@
 import { workbookImportAssistantTestId } from "@cartulary/ui-contracts";
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import type { WorkbookImportController } from "../../imports/WorkbookImportController";
 import {
   importApplyBlocker,
@@ -9,6 +9,7 @@ import {
 import { terminalCommonJob } from "../../services/commonJobContract";
 import { importFailureMessage } from "../../services/importClient";
 import { Button } from "../../shared/controls/controls";
+import { FileChooser, useFileSubmission } from "../../shared/FileSubmission";
 import { useWorkflowAttachment } from "../../shared/useWorkflowAttachment";
 
 import type { WorkbookDensityMode } from "../../shared/workbookShellContracts";
@@ -33,6 +34,8 @@ export function ImportAssistantFeature({
     controller.getSnapshot,
   );
   useWorkflowAttachment(controller.attachPresentation, true);
+  const chooser = useRef<HTMLInputElement>(null);
+  const submission = useFileSubmission(state.file, chooser);
   const pending =
     state.operation?.phase === "pending" ||
     state.operation?.phase === "uncertain" ||
@@ -80,32 +83,29 @@ export function ImportAssistantFeature({
             </p>
             {!state.session && !state.job ? (
               <div style={importActionsStyle}>
-                <label style={{ minWidth: 0 }}>
-                  Source workbook
-                  <input
-                    style={{ maxWidth: "100%" }}
-                    type="file"
-                    accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                    disabled={!state.canWrite || pending}
-                    onChange={(event) =>
-                      controller.chooseFile(
-                        event.currentTarget.files?.[0] ?? null,
-                      )
-                    }
-                  />
-                </label>
+                <FileChooser
+                  submission={submission}
+                  file={state.file}
+                  label="Source workbook"
+                  missingMessage="Select a source workbook."
+                  accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  disabled={!state.canWrite || pending}
+                  onChoose={(file) => controller.chooseFile(file)}
+                />
                 <Button
                   tone="secondary"
-                  disabled={!state.canWrite || !state.file || pending}
-                  onClick={() => void controller.upload()}
+                  disabled={!state.canWrite || pending}
+                  onClick={() => {
+                    if (submission.take() !== null) void controller.upload();
+                  }}
                 >
                   Upload and discover
                 </Button>
               </div>
             ) : null}
-            {state.file || state.session ? (
+            {state.session ? (
               <p style={{ margin: 0 }}>
-                Workbook: {state.session?.original_filename ?? state.file?.name}
+                Workbook: {state.session.original_filename}
               </p>
             ) : null}
             {state.operation?.attempt.kind === "upload" ? (

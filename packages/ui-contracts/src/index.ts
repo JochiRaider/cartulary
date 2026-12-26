@@ -7,7 +7,6 @@ export {
   currentIncidentRoleTestId,
   deploymentAdminTestId,
   deploymentUserRowTestId,
-  extensionProfileRowTestId,
   incidentAdministrationTestId,
   incidentControlsActionMessageTestId,
   incidentControlsCloseButtonTestId,
@@ -15,7 +14,6 @@ export {
   incidentControlsMenuTestId,
   incidentControlsPanelTestId,
   incidentControlsScrollportTestId,
-  incidentControlsStatusTestId,
   incidentControlsSurfaceTestId,
   incidentControlsTriggerTestId,
   incidentImportJobTestId,
@@ -33,7 +31,6 @@ export {
   incidentMembershipRoleInputTestId,
   incidentMembershipRoleSelectTestId,
   incidentMembershipRowTestId,
-  incidentMembershipVersionTestId,
   landingAdminMenuItemTestId,
   landingAdminPanelTestId,
   landingAdminShellTestId,
@@ -49,7 +46,6 @@ export {
   referencePackJobStatusTestId,
   referencePackListStatusTestId,
   referencePackRefreshAllButtonTestId,
-  referencePackRefreshSelectedButtonTestId,
   referencePackReloadButtonTestId,
   referencePackRowTestId,
   workbookImportAssistantTestId,
@@ -59,14 +55,27 @@ export {
   type CartularyControlFamily,
   type CartularyControlSize,
   type CartularyControlTone,
+  type CartularyFieldGroupFrame,
+  type CartularyFieldLabelRow,
+  type CartularyPicturePartKind,
   cartularyControlAttributes,
   cartularyControlFamilyAttribute,
   cartularyControlLayerCssText,
   cartularyControlSizeAttribute,
   cartularyControlToneAttribute,
   cartularyControlTones,
+  cartularyFieldGroupAttribute,
+  cartularyFieldGroupAttributes,
+  cartularyFieldGroupFrames,
+  cartularyFieldLabelAttribute,
+  cartularyFieldLabelAttributes,
+  cartularyFieldLabelRows,
+  cartularyFileChooserAttribute,
   cartularyInformationChipAttribute,
   cartularyInformationChipAttributes,
+  cartularyPicturePartAttribute,
+  cartularyPicturePartAttributes,
+  cartularyPicturePartKinds,
 } from "./controlLayer";
 export {
   type CartularyErrorPresentation,
@@ -95,6 +104,7 @@ export {
   assessmentCreateControlTestId,
   assessmentCreatePanelTestId,
   coordinationWorkflowTestId,
+  decisionSupersessionTestId,
   type EntityType,
   type EvidenceAccessContext,
   entityInspectButtonTestId,
@@ -113,11 +123,11 @@ export {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
   genericEditActionSelectTestId,
-  genericEditFieldSelectTestId,
-  genericEditRecordSelectTestId,
   genericEditSubmitTestId,
   genericEditValueTestId,
-  genericWorkbookTestId,
+  indicatorCreateTestId,
+  indicatorLifecycleTestId,
+  indicatorObservationTestId,
   mentionCreateEntityButtonTestId,
   mentionDismissButtonTestId,
   mentionResolveExistingButtonTestId,
@@ -153,19 +163,20 @@ export {
 export {
   networkAnalysisColumnActionTestId,
   networkAnalysisDiagnosticCellTestId,
-  networkAnalysisDiagnosticTestId,
   networkAnalysisEdgeFamilySelector,
   networkAnalysisEdgeTestId,
-  networkAnalysisMappingColumnTestId,
+  networkAnalysisEdgeTestIdPattern,
   networkAnalysisRowCellTestId,
-  networkAnalysisRowTestId,
   networkAnalysisSavedGraphEdgeTestId,
+  networkAnalysisSavedGraphEdgeTestIdPattern,
   networkAnalysisSavedGraphTestId,
   networkAnalysisSavedGraphVertexTestId,
+  networkAnalysisSavedGraphVertexTestIdPattern,
   networkAnalysisTableTabTestId,
   networkAnalysisTestId,
   networkAnalysisVertexFamilySelector,
   networkAnalysisVertexTestId,
+  networkAnalysisVertexTestIdPattern,
 } from "./networkFlowSelectors";
 export {
   type CartularyAc043PredicateId,
@@ -211,7 +222,6 @@ export {
   reportBuilderRecordTestId,
   reportBuilderRowTestId,
   reportBuilderSlideTestId,
-  reportBuilderStarterTestId,
   reportBuilderTestId,
 } from "./reportBuilderSelectors";
 
@@ -262,7 +272,6 @@ export {
   cellPresenceMarkerTestId,
   conflictMarkerTestId,
   draftCellTestId,
-  draftRelationshipItemsTestId,
   draftRowCreateButtonTestId,
   draftTimelineCollectionInputTestId,
   mentionItemTestId,
@@ -280,8 +289,6 @@ export {
   rowHistoryLoadingTestId,
   rowHistoryMessageTestId,
   rowHistoryOpenButtonTestId,
-  rowHistoryOpenInspectorButtonTestId,
-  rowHistoryOpenSelectedButtonTestId,
   rowHistoryPanelTestId,
   rowHistoryReadControlTestId,
   rowHistoryRestoreButtonTestId,
@@ -295,15 +302,12 @@ export {
   timelineCollectionInputTestId,
   timelineDraftEvidenceAttachSectionTestId,
   timelineDraftEvidenceFileInputTestId,
-  timelineEvidenceAttachSectionTestId,
   timelineEvidenceFileInputTestId,
-  timelineInspectorMessageTestId,
   timelineInspectorSectionTestId,
   timelineInspectorTestId,
   timelineMutationSubstrateReadyTestId,
   timelinePreviewRowTestId,
   timelineRowMarkReviewedButtonTestId,
-  timelineRowReplacementInputTestId,
   timelineRowSupersedeButtonTestId,
   timelineScalarEditorTestId,
   workbookActiveSurfaceFocusTargetTestId,
@@ -328,8 +332,6 @@ export {
   workbookFilterOperatorTestId,
   workbookFilterPopoverTestId,
   workbookFilterPopoverTriggerTestId,
-  workbookGroupMenuTestId,
-  workbookGroupMenuTriggerTestId,
   workbookIncidentIdentityTestId,
   workbookInlineDraftRowTestId,
   workbookInspectorCloseButtonTestId,
@@ -341,7 +343,6 @@ export {
   workbookQueryEntryTestId,
   workbookQueryOverflowEntryTestId,
   workbookResponsiveBandTestId,
-  workbookRowActionMenuButtonTestId,
   workbookRowContextMenuTestId,
   workbookShellReadyTestId,
   workbookShellSlotLabel,
@@ -356,34 +357,3 @@ export {
   workbookSurfacesMenuTriggerTestId,
   workbookViewBarQueryControlsTestId,
 } from "./workbookShellSelectors";
-export function decisionSupersessionTestId(
-  part:
-    | "editor"
-    | "replacement"
-    | "reason"
-    | "review"
-    | "review-action"
-    | "confirm"
-    | "recovery",
-) {
-  return `decision-supersession-${part}`;
-}
-
-export function indicatorLifecycleTestId(
-  part: "editor" | "intervals" | "support" | "recovery" | "recovery-trigger",
-) {
-  return `indicator-lifecycle-${part}`;
-}
-
-export function indicatorObservationTestId(
-  part: "editor" | "source" | "preview" | "recovery" | "recovery-trigger",
-) {
-  return `indicator-observation-${part}`;
-}
-
-export function indicatorCreateTestId(
-  part: "editor" | "result" | "recovery" | "recovery-trigger" | "field",
-  key = "",
-) {
-  return `indicator-create-${part}${key ? `-${key}` : ""}`;
-}

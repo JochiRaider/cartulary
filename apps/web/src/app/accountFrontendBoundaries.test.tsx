@@ -330,6 +330,7 @@ describe("account frontend boundaries", () => {
         }
       />,
     );
+    await screen.findByTestId(accountTestId("password-change"));
     input(accountTestId("password-current"), "Current Password!");
     input(accountTestId("password-next"), "Replacement Password!");
     act(() => {
@@ -374,6 +375,7 @@ describe("account frontend boundaries", () => {
         }
       />,
     );
+    await screen.findByTestId(accountTestId("password-change"));
     input(accountTestId("password-current"), "Current Password!");
     input(accountTestId("password-next"), "Replacement Password!");
     act(() => {
@@ -391,6 +393,228 @@ describe("account frontend boundaries", () => {
       ),
     );
     expect(sessionEvent).not.toHaveBeenCalled();
+  });
+
+  it("shows only the credential fields each authenticator state uses", async () => {
+    const securityFields = () =>
+      [...document.querySelectorAll("input")].map((element) =>
+        element.getAttribute("data-testid"),
+      );
+    const bodyKeys = (path: string) =>
+      writes(path).map(([, init]) =>
+        Object.keys(JSON.parse(String(init?.body))).sort(),
+      );
+    const open = (totp: ReturnType<typeof credentialStateResource>["totp"]) => {
+      fetchMock.mockReset();
+      fetchMock.mockImplementation((url) =>
+        String(url).endsWith("/credential-state")
+          ? Promise.resolve(response(credentialStateResource({ totp })))
+          : String(url).endsWith("/mfa/totp/begin")
+            ? Promise.resolve(
+                response({
+                  enrollment_id: "00000000-0000-4000-8000-000000000001",
+                  expires_at: new Date(Date.now() + 300_000).toISOString(),
+                  totp_setup: {
+                    secret_base32:
+                      "RPS5CE6AQ4OODIJC22FH374UBK33BGWY37H5TKC2UXA2ZQBGE6PA",
+                    otpauth_uri:
+                      "otpauth://totp/Cartulary?secret=RPS5CE6AQ4OODIJC22FH374UBK33BGWY37H5TKC2UXA2ZQBGE6PA",
+                    algorithm: "SHA256",
+                    digits: 6,
+                    period_seconds: 30,
+                  },
+                }),
+              )
+            : new Promise<Response>(() => {}),
+      );
+      return render(
+        <AccountSecurityPanel
+          controller={
+            new AccountSecurityController(() => ({
+              admitLogout: () => () => {},
+              actor: sessionResource().user_id,
+              current: () => true,
+              event: vi.fn(),
+            }))
+          }
+        />,
+      );
+    };
+
+    // Unread: the forms follow the state, so there is none to show yet.
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    const unread = render(
+      <AccountSecurityPanel
+        controller={
+          new AccountSecurityController(() => ({
+            admitLogout: () => () => {},
+            actor: sessionResource().user_id,
+            current: () => true,
+            event: vi.fn(),
+          }))
+        }
+      />,
+    );
+    await act(async () => {});
+    expect(securityFields()).toEqual([]);
+    expect(screen.queryByTestId(accountTestId("password-change"))).toBeNull();
+    expect(screen.queryByTestId(accountTestId("totp-begin"))).toBeNull();
+    unread.unmount();
+
+    // No active factor: the server reads neither proof (Core 01 REQ-01-524,
+    // REQ-01-525), so the tab asks for none.
+    for (const totp of [
+      {
+        state: "not_enrolled" as const,
+        enrolled_at: null,
+        pending_expires_at: null,
+      },
+      {
+        state: "pending" as const,
+        enrolled_at: null,
+        pending_expires_at: "2026-09-06T12:10:00Z",
+      },
+    ]) {
+      const view = open(totp);
+      await screen.findByTestId(accountTestId("password-change"));
+      expect(securityFields()).toEqual([
+        accountTestId("password-current"),
+        accountTestId("password-next"),
+      ]);
+      expect(screen.getByRole("region", { name: "TOTP setup" })).toBeDefined();
+      fireEvent.click(screen.getByTestId(accountTestId("totp-begin")));
+      const code = await screen.findByLabelText("TOTP code");
+      expect(code.getAttribute("data-testid")).toBe(
+        accountTestId("totp-complete-code"),
+      );
+      expect(bodyKeys("/api/v1/auth/mfa/totp/begin")).toEqual([
+        ["client_txn_id"],
+      ]);
+      input(accountTestId("password-current"), "Current Password!");
+      input(accountTestId("password-next"), "Replacement Password!");
+      fireEvent.click(screen.getByTestId(accountTestId("password-change")));
+      expect(bodyKeys("/api/v1/auth/password/change")).toEqual([
+        ["client_txn_id", "current_password", "new_password"],
+      ]);
+      view.unmount();
+    }
+
+    // An active factor: both forms carry its proofs.
+    open({
+      state: "active",
+      enrolled_at: "2026-09-06T11:00:00Z",
+      pending_expires_at: null,
+    });
+    await screen.findByTestId(accountTestId("password-change"));
+    expect(securityFields()).toEqual([
+      accountTestId("password-current"),
+      accountTestId("password-next"),
+      accountTestId("password-factor-code"),
+      accountTestId("totp-current-password"),
+      accountTestId("totp-current-factor"),
+    ]);
+    expect(
+      screen.getByRole("region", { name: "TOTP replacement" }),
+    ).toBeDefined();
+    fireEvent.click(screen.getByTestId(accountTestId("totp-begin")));
+    expect(writes("/api/v1/auth/mfa/totp/begin")).toHaveLength(0);
+    input(accountTestId("totp-current-password"), "Current Password!");
+    input(accountTestId("totp-current-factor"), "123456");
+    fireEvent.click(screen.getByTestId(accountTestId("totp-begin")));
+    await screen.findByLabelText("Replacement TOTP code");
+    expect(bodyKeys("/api/v1/auth/mfa/totp/begin")).toEqual([
+      ["client_txn_id", "current_password", "second_factor"],
+    ]);
+    input(accountTestId("password-current"), "Current Password!");
+    input(accountTestId("password-next"), "Replacement Password!");
+    fireEvent.click(screen.getByTestId(accountTestId("password-change")));
+    expect(writes("/api/v1/auth/password/change")).toHaveLength(0);
+    input(accountTestId("password-factor-code"), "654321");
+    fireEvent.click(screen.getByTestId(accountTestId("password-change")));
+    expect(bodyKeys("/api/v1/auth/password/change")).toEqual([
+      ["client_txn_id", "current_password", "new_password", "second_factor"],
+    ]);
+  });
+
+  it("rereads the authenticator state after its own enrollment and keeps focus in its section", async () => {
+    const states = [
+      { state: "not_enrolled", enrolled_at: null, pending_expires_at: null },
+      {
+        state: "pending",
+        enrolled_at: null,
+        pending_expires_at: "2026-09-06T12:10:00Z",
+      },
+      {
+        state: "active",
+        enrolled_at: "2026-09-06T12:00:00Z",
+        pending_expires_at: null,
+      },
+    ] as const;
+    let reads = 0;
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(
+        response(
+          String(url).endsWith("/credential-state")
+            ? credentialStateResource({
+                totp: states[Math.min(reads++, states.length - 1)] ?? states[2],
+              })
+            : String(url).endsWith("/mfa/totp/begin")
+              ? {
+                  enrollment_id: "00000000-0000-4000-8000-000000000001",
+                  expires_at: new Date(Date.now() + 300_000).toISOString(),
+                  totp_setup: {
+                    secret_base32:
+                      "RPS5CE6AQ4OODIJC22FH374UBK33BGWY37H5TKC2UXA2ZQBGE6PA",
+                    otpauth_uri:
+                      "otpauth://totp/Cartulary?secret=RPS5CE6AQ4OODIJC22FH374UBK33BGWY37H5TKC2UXA2ZQBGE6PA",
+                    algorithm: "SHA256",
+                    digits: 6,
+                    period_seconds: 30,
+                  },
+                }
+              : {
+                  user_id: sessionResource().user_id,
+                  totp: { enrolled_at: "2026-09-06T12:00:00Z" },
+                  sessions_revoked: false,
+                },
+        ),
+      ),
+    );
+    render(
+      <AccountSecurityPanel
+        controller={
+          new AccountSecurityController(() => ({
+            admitLogout: () => () => {},
+            actor: sessionResource().user_id,
+            current: () => true,
+            event: vi.fn(),
+          }))
+        }
+      />,
+    );
+    fireEvent.click(await screen.findByTestId(accountTestId("totp-begin")));
+    const code = await screen.findByTestId(accountTestId("totp-complete-code"));
+    // Beginning made the account's state pending; the tab reads it again.
+    await waitFor(() => expect(reads).toBe(2));
+    expect(screen.getByRole("region", { name: "TOTP setup" })).toBeDefined();
+    fireEvent.change(code, { target: { value: "123456" } });
+    const complete = screen.getByTestId(accountTestId("totp-complete"));
+    complete.focus();
+    fireEvent.click(complete);
+    // Completion made the factor active, so both forms now ask for its proofs.
+    await screen.findByRole("region", { name: "TOTP replacement" });
+    expect(reads).toBe(3);
+    expect(
+      screen.queryByTestId(accountTestId("totp-complete-code")),
+    ).toBeNull();
+    expect(
+      screen.getByTestId(accountTestId("password-factor-code")),
+    ).toBeDefined();
+    expect(
+      screen.getByTestId(accountTestId("totp-current-password")),
+    ).toBeDefined();
+    // The setup block left with focus on its command; the section's title takes it.
+    expect(document.activeElement?.textContent).toBe("TOTP replacement");
   });
 
   it("does not append a page from a replaced user query", async () => {
@@ -554,7 +778,7 @@ describe("account frontend boundaries", () => {
     await screen.findByRole("button", { name: "Retry session refresh" });
     expect(
       screen.getByTestId(deploymentAdminTestId("status")).textContent,
-    ).toContain("Patched local user");
+    ).toContain("User saved");
     expect(
       fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH"),
     ).toHaveLength(1);

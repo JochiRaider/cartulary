@@ -173,7 +173,7 @@ describe("Preference App integration", () => {
       f.write.resolve(json(envelope(homePreference(preferenceTimeline)))),
     );
     fireEvent.click(screen.getByText("Toggle controls"));
-    await screen.findByText("Home update confirmed.");
+    await screen.findByText("Home updated.");
     expect(f.controller.getSnapshot().surface?.sheetRef).toEqual(
       preferenceTimeline,
     );

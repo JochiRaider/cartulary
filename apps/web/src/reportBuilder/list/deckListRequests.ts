@@ -1,7 +1,7 @@
 import {
   isUnappliedRefusal,
   notAppliedText,
-  stillUnconfirmedText,
+  stillUnknownText,
   temporaryUnavailabilityText,
 } from "../../shared/publicError";
 // The deck list's requests (Report Composition §6) and the text it shows for
@@ -183,6 +183,6 @@ export function deckOutage(
   return answer.write === "first"
     ? notAppliedText()
     : answer.write === "recovery"
-      ? stillUnconfirmedText()
+      ? stillUnknownText()
       : temporaryUnavailabilityText();
 }

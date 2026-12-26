@@ -3512,6 +3512,121 @@ given write is in flight, because a hold also withholds the application's
 §8.5 schema rows and TH-HARNESS-AC-230 are unchanged. No schema, route or
 stored data changes.
 
+The maintainer's 2026-12-24 answer "Adopt all seven" named units OS-1 to OS-7
+of the other-surfaces refactoring iteration, drafted in §9.10 of the [other
+surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The answer
+"Accept all" of the same day had approved decisions D-1 to D-10 of that
+tracker's §9.4. Five units were applied: OS-2, OS-3, OS-4, OS-5 and OS-7. The
+recheck made before applying found that the other two contradict adopted text,
+so they were withheld and stay unadopted drafts. OS-1 would have the status
+strip show `Syncing` for an extension workspace's own save while no workbook
+mutation is in flight, and Core 03 REQ-03-089 maps the three labels to workbook
+mutations alone. OS-6 would add a second region that does not scroll to the
+inspector, and Design §7.3 limits the inspector's persistent region to 128 CSS
+px at its reference viewport. Design 0.12.0 carries the five. OS-2 adds a
+paragraph to §12.8: a list read in pages draws its Previous and Next commands
+and its page position only when the result has another page; the saved-view
+popover and lists that append with Load more are left out. OS-3 extends the
+`read_only` sentence of §12.8: the state reports that editing is withheld on a
+surface that otherwise edits, and a grid on a surface that never edits draws no
+interaction state and says so in its accessible description. OS-4 adds a
+paragraph to §13.1: the Network Analysis rows view shows its header row and at
+least three data rows at every supported size, and the query controls collapse
+to one row when less block size remains. The row count was not measured before
+adoption. OS-5 adds the `button.selected` row and a paragraph to §12.2 that
+keeps toggle buttons out of the tab family; it also adds `selected` to the
+Button row of §12.1, which the draft had left out and the exhaustive matrix
+needs. OS-7 changes one sentence of §8.2: the block's stale marker is the
+grid's compact data state of §12.8 and rows carry none of their own, which
+records the maintainer's "Leave it" of 2026-12-23. No requirement, criterion,
+token, route, schema or stored data changes.
+`contracts/design/presentation.v2.json` and the client follow in the
+iteration's implementation workstreams.
+
+The maintainer's 2026-12-24 answer "Adopt both" adopts the second drafts of
+units OS-1 and OS-6 of the other-surfaces refactoring iteration, in §9.10 of
+the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The answer
+"Draft both" of the same day had asked for them, by the paths recommended when
+the first drafts were withheld. OS-1 changes one sentence of Design §13.2: the
+Report builder's header shows the deck's save state as the word `Deck` followed
+by one of the §10.1 labels, and the status strip's primary save label reports
+workbook work alone. Core 03 REQ-03-089 is unchanged, and the accepted
+recommendation of decision D-1, one label in the strip, is not taken. OS-6 adds
+sentences to two paragraphs of Design §12.7: while a field's ordinary editor is
+attached, the editor presents that field's draft, write in flight and outcome,
+and the owner contributes no attention entry for them until the editor
+detaches; and a notice at its field states the outcome and its commands without
+repeating the record or the field, on one line for an accepted change that
+needs no further action. It adds no region, where the accepted recommendation
+of decision D-9 defined one. The first drafts of both units stay unadopted.
+Design is 0.13.0. No requirement, criterion, token, route, schema, stored data,
+fixture or member of `contracts/design/presentation.v2.json` changes. Nothing
+was run or rendered for the drafts. At adoption the client meets neither unit:
+the header shows the bare label, and the inspector lists an attached editor's
+draft and write in flight as unfinished work. Gaps G-7 and G-26 of the tracker
+carry that work.
+
+The maintainer's 2026-12-24 answer "Adopt both", given to the question that
+named units OS-8 and OS-9, adopts those two units of the other-surfaces
+refactoring iteration, in §9.10 of the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The answer
+"Accept both" of the same day had accepted decisions D-11 and D-12, for which
+they were drafted. OS-8 adds two sentences to Core 01 REQ-01-132: the
+transaction that creates an incident membership creates that user's per-user
+workbook-preference object with `home_sheet_ref=NULL` when none exists for the
+incident, and leaves unchanged an object that remains from an earlier
+membership. It adds two sentences to Core 01 REQ-01-150: every current incident
+membership has the object, and a current member's read of
+`workbook-preferences/me` returns it and does not fail as not found. It adds
+one clause to Core 04 AC-178, which proves that read for a newly added member
+as AC-171 proves it for an incident's creator. No identifier, trailer, Claim
+line, route, wire shape, error code or Appendix F row changes. This record
+changes no stored data: the one-time insert for memberships that have no object
+is implementation and needs the maintainer's separate authorization. OS-9 adds
+one paragraph to Design §12.5: a form that sends a chosen file keeps its
+command available while no file is chosen, answers an empty submission with a
+message at the chooser and a focus move to it, and draws the chooser as a
+secondary button; a command that opens the chooser and acts on the choice is
+outside the rule. Design is 0.14.0. No token, fixture or member of
+`contracts/design/presentation.v2.json` changes. Nothing was run or rendered
+for the drafts. At adoption neither unit is met. A member added through the
+membership route gets `404 incident_not_found` from the read until that member
+first sets a home surface. Of the three forms that send a chosen file, read in
+source, two make the command unavailable until a file is chosen and none moves
+focus to the chooser. Gaps G-28 and G-34 of the tracker carry that work.
+
+The maintainer's 2026-12-24 answer "Adopt and build" adopts unit OS-10 of the
+other-surfaces refactoring iteration, in §9.10 of the [other surfaces review
+findings tracker](../handoffs/other-surfaces-review-findings-tracker.md), and
+directs that the pass it describes be built. The answer "Remove all 25" of the
+same day had directed the removal of the web client's declarations that only
+tests used, which showed that the dead-code profile could not see such code:
+it counts tests as users. OS-10 changes three passages of the Testing Harness
+NLSpec. In TH-HARNESS-REQ-070 the authored report invocations are five, with
+a bounded production-web `dead-code` report added to the four. The same
+requirement gains a bounded production-web policy: it rejects unused files,
+exports and types under `apps/web/src` in a report made in the analyzer's
+production mode from the effective configuration, with a use inside the
+declaring file counted and the owner's test-support path patterns excluded,
+so that a file or declaration only tests or test support reach is a finding;
+test support is named by durable path patterns and the policy has no per-file
+or per-declaration exception. The policies are projected by
+`blocking_web_surface`, `blocking_package_surfaces` and
+`production_web_surface` in the reachability owner. The Fallow item of the
+raw-output retention list names the production-web report among the removed
+raw reports and says "its" resolved configurations where it said "both". The
+requirement's last sentence asks for this revision and for the owner schema's
+before the enforcement is implemented; this record is the first, and the
+owner schema `cartulary.fallow_reachability_owner.v1` gains the required
+block in place. Unchanged: the two sentences that keep report execution out
+of local `check`, the rule against per-file suppression growth, the summary
+schema `cartulary.fallow_static_summary.v3`, the artifact and failure-reason
+rows, every identifier and every Verified-by trailer. No product behavior,
+route, wire shape or stored data changes. At adoption the pass existed only
+as a scratch run, which reported one file under `apps/web/src`.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3667,7 +3782,7 @@ records are in §J.1 or in the document the row names.
 | Report Composition 1.5.0 | 2026-12-15 | "SP-4 metadata list (Recommended)", "SP-9 outcome rows (Recommended)", "SP-11 no item defaults (Recommended)", "Adopt proposed values (Recommended)" for SP-10 and "Adopt all four (Recommended)" for SP-5 to SP-8; on 2026-12-16 "SP-14 into 1.5.0 (Recommended)" | Report Composition 1.5.0: §1 (SP-8), Table 4-B, the Table 6-A list row and REQ-RC-034a (SP-4), REQ-RC-019b, REQ-RC-049 and Tables 10-A, 10-D, 10-E, 10-G and 11-A (SP-11), REQ-RC-027 and Table 12-E (SP-5), REQ-RC-032 and Table 12-E (SP-6), REQ-RC-073c and `RC-FIX-020` (SP-7), Table 6-A2 (SP-9), REQ-RC-034b, Table 6-G1 and Table 12-E (SP-10), REQ-RC-019d (SP-14); §15 and §16 removed (SP-8). The record is the 2026-12-15 paragraph of §J.1 that names SP-4 to SP-11 and SP-14. | Report Composition 1.6.0, for REQ-RC-019b, REQ-RC-027, REQ-RC-034b and Tables 6-G1 and 12-E; Report builder units SU-1 to SU-11 and SU-13, which replace Report Composition 1.x whole |
 | Report Composition 1.6.0 | 2026-12-16 | "SP-17 retirement", "SP-15/16/18 output bound", "SP-19 client_txn_id" and "SP-20/21/22 text cleanup" | Report Composition 1.6.0: REQ-RC-026, REQ-RC-027, Tables 6-A, 6-A1 and 12-E and `RC-FIX-005` (SP-17); Table 6-G1 (SP-15); REQ-RC-034b (SP-16, SP-20); Tables 4-B, 6-A and 12-C, REQ-RC-072, REQ-RC-074, §13 and `RC-AC-VALID-003` (SP-18); Tables 4-C and 6-B to 6-F (SP-19); Table 4-C, REQ-RC-023, Tables 6-A, 6-A1, 6-A2, 6-I, 11-C, 12-A and 12-F and `RC-FIX-002` (SP-21); REQ-RC-019b (SP-22). The record is the 2026-12-16 paragraph of §J.1 that names SP-15 to SP-22. | Report builder units SU-1 to SU-11 and SU-13, which replace Report Composition 1.x whole |
 | Reporting 1.6.0 | 2026-12-16 | "Adopt as Reporting 1.6.0 (Recommended)" for SP-23 | Reporting 1.6.0: §1, the paragraph after REQ-RPT-027f and Table 23-F; Core 01: the `invalid_release_request` reason registry. The record is the 2026-12-16 paragraph of §J.1 that names SP-23. | Report builder units SU-1 to SU-11 and SU-13, for REQ-RPT-027f, Table 23-F's composition rows and Core 01's composition reason codes, all removed |
-| Report builder units SU-1 to SU-11 and SU-13 | 2026-12-16 | "All units (Recommended)" and "Adopt all six (Recommended)" | Report Composition 2.0.0 (the whole document); Reporting 2.0.0; Core 00 §4.2 and REQ-00-065; Core 01 REQ-01-033, REQ-01-234, REQ-01-238, REQ-01-247 to REQ-01-249, REQ-01-252A, REQ-01-267A, REQ-01-328a, REQ-01-369, REQ-01-378, REQ-01-386, REQ-01-395, REQ-01-465a, REQ-01-476 to REQ-01-479a, REQ-01-544, REQ-01-634, REQ-01-647, REQ-01-661, REQ-01-716, Tables 3.3.5-A, 17.1-A, 17.3-A and 17.3-B; Core 02 REQ-02-143a and the paragraph after REQ-02-143b; Core 03 REQ-03-287a and REQ-03-287b; Core 04 REQ-04-028, REQ-04-031, REQ-04-032, REQ-04-046a, REQ-04-046b, REQ-04-046d to REQ-04-046h, REQ-04-158, AC-056, AC-104, AC-106, AC-267 to AC-269, AC-542 and AC-678 to AC-692; Extensions 0.14.12 and 0.14.13; OpenTelemetry OTEL-REQ-142; Reference Pack 0.7.1; Domain; Design 0.8.0. The record is the 2026-12-16 paragraph of §J.1 that names SU-1 to SU-11. | Report builder unit SU-21, for the open-deck and drag keyboard-path paragraphs of Design §13.2; Report builder unit SU-12, for the diagram and screenshot picker paragraphs of Design §13.2, §8.5 rows 11 and 12, and REQ-RC-141 |
+| Report builder units SU-1 to SU-11 and SU-13 | 2026-12-16 | "All units (Recommended)" and "Adopt all six (Recommended)" | Report Composition 2.0.0 (the whole document); Reporting 2.0.0; Core 00 §4.2 and REQ-00-065; Core 01 REQ-01-033, REQ-01-234, REQ-01-238, REQ-01-247 to REQ-01-249, REQ-01-252A, REQ-01-267A, REQ-01-328a, REQ-01-369, REQ-01-378, REQ-01-386, REQ-01-395, REQ-01-465a, REQ-01-476 to REQ-01-479a, REQ-01-544, REQ-01-634, REQ-01-647, REQ-01-661, REQ-01-716, Tables 3.3.5-A, 17.1-A, 17.3-A and 17.3-B; Core 02 REQ-02-143a and the paragraph after REQ-02-143b; Core 03 REQ-03-287a and REQ-03-287b; Core 04 REQ-04-028, REQ-04-031, REQ-04-032, REQ-04-046a, REQ-04-046b, REQ-04-046d to REQ-04-046h, REQ-04-158, AC-056, AC-104, AC-106, AC-267 to AC-269, AC-542 and AC-678 to AC-692; Extensions 0.14.12 and 0.14.13; OpenTelemetry OTEL-REQ-142; Reference Pack 0.7.1; Domain; Design 0.8.0. The record is the 2026-12-16 paragraph of §J.1 that names SU-1 to SU-11. | Report builder unit SU-21, for the open-deck and drag keyboard-path paragraphs of Design §13.2; Report builder unit SU-12, for the diagram and screenshot picker paragraphs of Design §13.2, §8.5 rows 11 and 12, and REQ-RC-141; Other surfaces OS-1 and OS-6, second drafts, for the save-state sentence of Design §13.2 |
 | Report builder unit SU-14 | 2026-12-16 | "Adopt SU-14 (Recommended)" | Core 01 REQ-01-478b, REQ-01-479, the `release_state_conflict` registry in §3.3.6.2 and the §17.3 tables; Reporting REQ-RPT-107b; Core 04 AC-679 |
 | Report builder unit SU-15 | 2026-12-17 | "Adopt all seven (Recommended)" | Report Composition Table 4-B, Table 7-F3, REQ-RC-123, §10.3 (REQ-RC-126), REQ-RC-131 and Table 9-A; Core 01 §17.3 (incident release list row); Core 04 AC-269 |
 | Report builder unit SU-16 | 2026-12-17 | "Adopt SU-16 (Recommended)" | Core 04 REQ-04-046e and AC-684 |
@@ -3697,6 +3812,10 @@ records are in §J.1 or in the document the row names.
 | Workbook interaction feedback IF-1 to IF-14 | 2026-12-21 | Maintainer answer "Adopt all fourteen" | Core 03 REQ-03-300, REQ-03-218, REQ-03-099, REQ-03-295, REQ-03-314, §2.3A, §13.4, §13.5 and §14.9; Core 04 AC-485, AC-456 and the new AC-702; Design 0.11.0 front matter, §3.6, §3.8, §3.9, §3.11, §6.1, §7.1, §7.4, §8.2, §8.3, §8.3A, §8.4, §8.6, §10.8, §12.1 to §12.5, §12.7, §12.8, §14.2, §14.3, §18.4 and §18.5; Testing Harness TH-HARNESS-REQ-417, §8, §8.5 and TH-HARNESS-AC-230. Departure from a grid editor is gated on local admission, and a late rejection marks the cell and moves no focus; controls gain hover and pressed states; an inspector field is edited in its own row; UI review action request v5 and bundle v5. The record is the "Adopt all fourteen" paragraphs of §J.1, whose last paragraph records the Design §8.3 correction-geometry sentence applied the same day with its measurement. | View-bar group size, for the three band tokens of IF-10 and the §7.1 sentence that names them; Review hold reporting, for two sentences of the TH-HARNESS-REQ-417 paragraph of IF-14 |
 | View-bar group size | 2026-12-23 | Maintainer answer "Widen to 15rem" | Design 0.11.1 front matter and §7.1. The View bar's surface/view group takes one size, `{layout.viewBarSavedViewInlineSize}` of 15rem, in base, narrow and compact desktop; the three band tokens are retired. The record is the "Widen to 15rem" paragraph of §J.1. | None |
 | Review hold reporting | 2026-12-24 | Maintainer answer "Narrow the sentence" | Testing Harness TH-HARNESS-REQ-417, v5 action paragraph. After a hold's bound the adapter delivers the withheld responses and a capture taken afterwards reports `writes_held` false; observations report whether writes are held and whether the pointer rests on a target. The withheld count and the expiry report are withdrawn. The record is the "Narrow the sentence" paragraph of §J.1. | None |
+| Other surfaces OS-2 to OS-5 and OS-7 | 2026-12-24 | Maintainer answer "Adopt all seven"; OS-1 and OS-6 withheld by the pre-adoption recheck | Design 0.12.0 front matter, §8.2, §12.1, §12.2, §12.8 and §13.1. Paging commands are drawn only when a result has another page; a grid on a surface that never edits draws no interaction state; the Network Analysis rows view has a least content; buttons gain a `selected` variant and toggle buttons stay out of the tab family; the block's stale marker is the grid's compact data state. OS-1 (Design §10.1 and §13.2) and OS-6 (Design §12.7) are not adopted. The record is the 2026-12-24 "Adopt all seven" paragraph of §J.1. | Other surfaces OS-1 and OS-6, second drafts, which adopts those two units in another form and amends none of the five |
+| Other surfaces OS-1 and OS-6, second drafts | 2026-12-24 | Maintainer answer "Adopt both" | Design 0.13.0 front matter, §12.7 and §13.2. The Report builder's header names the deck in its save state, and the status strip's label stays the workbook's; an attached ordinary editor's own work has no attention entry; a notice at its field does not repeat the record or the field, and an accepted change's notice takes one line. The first drafts of OS-1 and OS-6 are not adopted. The record is the 2026-12-24 "Adopt both" paragraph of §J.1 that names OS-1 and OS-6. | None |
+| Other surfaces OS-8 and OS-9 | 2026-12-24 | Maintainer answer "Adopt both", given to the question naming OS-8 and OS-9 | Core 01 REQ-01-132 and REQ-01-150, two sentences each; Core 04 AC-178, one clause; Design 0.14.0 front matter and §12.5, one paragraph. Creating an incident membership creates the member's workbook-preference object when none exists, and a current member's read returns it; a form that sends a chosen file keeps its command available and answers an empty submission at the chooser. No identifier, trailer or Appendix F row changes, and no stored data changes by this record. The record is the 2026-12-24 "Adopt both" paragraph of §J.1 that names OS-8 and OS-9. | None |
+| Other surfaces OS-10 | 2026-12-24 | Maintainer answer "Adopt and build" | Testing Harness TH-HARNESS-REQ-070, two passages, and the Fallow item of the raw-output retention list. The dead-code profile has five report invocations; a bounded production-web policy rejects unused files, exports and types under `apps/web/src` that only tests or test support reach, with test support named by durable path patterns and no per-file exception; the policy is projected by `production_web_surface` in the reachability owner, whose schema gains that block in place. Report execution stays out of local `check`. No identifier or trailer changes. The record is the "Adopt and build" paragraph of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

@@ -149,7 +149,7 @@ function TableDialog({
         <p id="network-flow-table-description">
           {rename ? (
             <>
-              Captured table: <strong>{target?.display_name}</strong>, version{" "}
+              Table: <strong>{target?.display_name}</strong>, version{" "}
               {target?.table_version}.
             </>
           ) : (
@@ -178,7 +178,11 @@ function TableDialog({
               data-testid={networkAnalysisTestId(inputId)}
               value={rename ? name : draft.confirmation}
               readOnly={!permitted || unresolved}
-              aria-invalid={feedback !== null || undefined}
+              // A notice to review the current table says nothing about the
+              // typed value, so it does not mark the field.
+              aria-invalid={
+                (feedback !== null && !draft.reviewRequired) || undefined
+              }
               aria-describedby="network-flow-table-field-help network-flow-table-feedback"
               onChange={(event) =>
                 rename
@@ -213,8 +217,8 @@ function TableDialog({
           {unresolved ? (
             <p>
               {pending
-                ? "Waiting for acknowledgement. Closing stops observation; the server may still complete the request."
-                : "The outcome is unknown. Replay sends the same transaction and request; it does not create a new change."}
+                ? "Waiting for the server. Closing stops the wait; the request may still finish."
+                : "The outcome is unknown. Send again repeats the same request; it does not make a second change."}
             </p>
           ) : null}
           {!sameAttempt && unresolved ? (
@@ -223,12 +227,10 @@ function TableDialog({
             </p>
           ) : null}
           {draft === null && operation?.status === "acknowledged" ? (
-            <p>
+            <p data-table-version={operation.receipt?.table_version}>
               The{" "}
-              {operation.attempt.action === "delete" ? "deletion" : "rename"}{" "}
-              was acknowledged at table version{" "}
-              {operation.receipt?.table_version}. This receipt records that
-              operation; current table metadata is loaded separately.
+              {operation.attempt.action === "delete" ? "deletion" : "rename"} is
+              done. The table's current details are read separately.
               {state.loadState === "error"
                 ? " Completed; refresh unavailable."
                 : ""}
@@ -281,7 +283,7 @@ function TableDialog({
               }
               onClick={() => void controller.replay()}
             >
-              Replay exact request
+              Send again
             </Button>
           ) : null}
           {draft ? (

@@ -421,7 +421,7 @@ export class IncidentMembershipAuditController {
     return this.state.page
       ? admission.intent.kind === "page"
         ? "The requested audit page could not be loaded. Displayed events were kept. Try the page again."
-        : "Membership audit refresh failed. Displayed events may be stale. Try the read again."
+        : "Membership audit refresh failed. The events shown may be out of date. Try the read again."
       : "Membership audit is unavailable. Try the read again.";
   }
   private fail(admission: Admission, problem: MembershipAuditProblem) {

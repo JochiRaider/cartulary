@@ -6,10 +6,7 @@ import { temporaryUnavailabilityText } from "../../shared/publicError";
 // empty states follow §12.8. The list is read again once announced deck
 // changes (REQ-RC-140) pause, keeping what is shown until the new page arrives.
 
-import {
-  reportBuilderDeckTestId,
-  reportBuilderTestId,
-} from "@cartulary/ui-contracts";
+import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import {
   useCallback,
   useEffect,
@@ -26,6 +23,7 @@ import type {
   ReportCompositionClient,
 } from "../../services/reportCompositionClient";
 import { useBuilder } from "../builderContext";
+import { findFocusTarget, focusKey, focusTarget } from "../focusTargets";
 import { checkDeckTitle } from "../model/deckEdits";
 import { CreateDeckDialog, RetireDeckDialog } from "./DeckDialogs";
 import { DeckRow, type RenameDraft } from "./DeckRow";
@@ -109,12 +107,8 @@ async function readDecks(
 export const deckChangePause = 1_000;
 export const refreshStatusDelay = 1_000;
 
-const createTestId: string = reportBuilderTestId("deck-create");
-const listTestId: string = reportBuilderTestId("deck-list");
-const openTestId = (deck: DeckListItem | undefined): string | null =>
-  deck === undefined
-    ? null
-    : reportBuilderDeckTestId(deck.composition_id, "open");
+const openFocusKey = (deck: DeckListItem | undefined): string | null =>
+  deck === undefined ? null : focusKey.deck(deck.composition_id, "open");
 
 export function DeckList({ onOpen }: DeckListProps) {
   const { accessSuspended, client, incidentId, onDeckChange, writable } =
@@ -141,23 +135,17 @@ export function DeckList({ onOpen }: DeckListProps) {
   // wanted controls that exists takes it.
   const focusWanted = useRef<readonly string[] | null>(null);
   const [, setFocusTurn] = useState(0);
-  const focusLater = useCallback((...testIds: (string | null)[]) => {
-    focusWanted.current = testIds.filter((testId) => testId !== null);
+  const focusLater = useCallback((...keys: (string | null)[]) => {
+    focusWanted.current = keys.filter((key) => key !== null);
     setFocusTurn((turn) => turn + 1);
   }, []);
   useLayoutEffect(() => {
     const wanted = focusWanted.current;
     if (wanted === null || root.current === null) return;
     focusWanted.current = null;
-    const controls = [
-      root.current,
-      ...root.current.querySelectorAll<HTMLElement>("[data-testid]"),
-    ];
-    for (const testId of wanted) {
-      const target = controls.find(
-        (control) => control.dataset.testid === testId,
-      );
-      if (target !== undefined) {
+    for (const key of wanted) {
+      const target = findFocusTarget(root.current, key);
+      if (target !== null) {
         target.focus();
         return;
       }
@@ -311,7 +299,7 @@ export function DeckList({ onOpen }: DeckListProps) {
       setRetiring(null);
       vanished = true;
     }
-    if (vanished) focusLater(createTestId, listTestId);
+    if (vanished) focusLater(focusKey.deckCreate, focusKey.deckList);
   }, [focusLater, listing, renaming, retiring]);
 
   const changeDecks = (
@@ -335,7 +323,7 @@ export function DeckList({ onOpen }: DeckListProps) {
   /** The Open of the next row, then of the previous one. */
   const neighbours = (id: string) => {
     const index = decks.findIndex((deck) => deck.composition_id === id);
-    return [openTestId(decks[index + 1]), openTestId(decks[index - 1])];
+    return [openFocusKey(decks[index + 1]), openFocusKey(decks[index - 1])];
   };
 
   /** A change was refused for access: the shell confirms it, the list reads again. */
@@ -348,14 +336,14 @@ export function DeckList({ onOpen }: DeckListProps) {
       text: "You do not have access to change these decks.",
       urgent: true,
     });
-    focusLater(opener, listTestId);
+    focusLater(opener, focusKey.deckList);
   };
   const deckGone = (id: string, focus: readonly (string | null)[]) => {
     removeDeck(id);
     setRenaming((current) => (current?.id === id ? null : current));
     setRetiring((current) => (current?.id === id ? null : current));
     setNotice({ text: "This deck is no longer available.", urgent: false });
-    focusLater(...focus, createTestId, listTestId);
+    focusLater(...focus, focusKey.deckCreate, focusKey.deckList);
   };
 
   // A retired deck remains readable. A mutation refusal carries no
@@ -380,7 +368,7 @@ export function DeckList({ onOpen }: DeckListProps) {
     }
     if (!resource || (listing.kind === "ready" && listing.next !== null))
       void load("refresh");
-    focusLater(reportBuilderDeckTestId(id, "open"), listTestId);
+    focusLater(focusKey.deck(id, "open"), focusKey.deckList);
   };
 
   // Create
@@ -409,7 +397,7 @@ export function DeckList({ onOpen }: DeckListProps) {
   const cancelRename = () => {
     if (renaming === null) return;
     setRenaming(null);
-    focusLater(reportBuilderDeckTestId(renaming.id, "rename"));
+    focusLater(focusKey.deck(renaming.id, "rename"));
   };
   const commitRename = async () => {
     if (renaming === null || renaming.busy) return;
@@ -417,7 +405,7 @@ export function DeckList({ onOpen }: DeckListProps) {
     if (deck === undefined) return;
     const id = deck.composition_id;
     const title = renaming.draft;
-    const opener = reportBuilderDeckTestId(id, "rename");
+    const opener = focusKey.deck(id, "rename");
     if (title === deck.title) {
       setRenaming(null);
       focusLater(opener);
@@ -497,7 +485,7 @@ export function DeckList({ onOpen }: DeckListProps) {
   const copyDeck = async (deck: DeckListItem) => {
     const id = deck.composition_id;
     if (copying.has(id)) return;
-    const opener = reportBuilderDeckTestId(id, "copy");
+    const opener = focusKey.deck(id, "copy");
     const focusIfGone = neighbours(id);
     setNotice(null);
     setCopying((current) => new Set(current).add(id));
@@ -564,7 +552,7 @@ export function DeckList({ onOpen }: DeckListProps) {
         ),
       ]);
       // Focus on the copy says the copy is made (Design §14.2 has no row).
-      focusLater(reportBuilderDeckTestId(item.composition_id, "open"));
+      focusLater(focusKey.deck(item.composition_id, "open"));
     } else if (answer.kind === "denied") changeDenied(opener);
     else
       setNotice({
@@ -594,12 +582,12 @@ export function DeckList({ onOpen }: DeckListProps) {
   const cancelRetire = () => {
     if (retiring === null) return;
     setRetiring(null);
-    focusLater(reportBuilderDeckTestId(retiring.id, "retire"));
+    focusLater(focusKey.deck(retiring.id, "retire"));
   };
   const confirmRetire = async () => {
     if (retiring === null || retiring.busy) return;
     const { id, version } = retiring;
-    const opener = reportBuilderDeckTestId(id, "retire");
+    const opener = focusKey.deck(id, "retire");
     const after = neighbours(id);
     setRetiring({ ...retiring, busy: true, problem: null });
     const signal = lifetimeSignal();
@@ -722,19 +710,24 @@ export function DeckList({ onOpen }: DeckListProps) {
     );
     setMore("idle");
     focusLater(
-      openTestId(page.decks[listing.decks.length]),
-      openTestId(page.decks.at(-1)),
-      listTestId,
+      openFocusKey(page.decks[listing.decks.length]),
+      openFocusKey(page.decks.at(-1)),
+      focusKey.deckList,
     );
   };
 
   const retry = (mode: "initial" | "refresh") => {
-    focusLater(listTestId);
+    focusLater(focusKey.deckList);
     void load(mode);
   };
 
   const createButton = (
-    <Button tone="primary" data-testid={createTestId} onClick={openCreate}>
+    <Button
+      tone="primary"
+      data-testid={reportBuilderTestId("deck-create")}
+      {...focusTarget(focusKey.deckCreate)}
+      onClick={openCreate}
+    >
       Create deck
     </Button>
   );
@@ -744,7 +737,8 @@ export function DeckList({ onOpen }: DeckListProps) {
     <section
       aria-labelledby={headingId}
       className="rb-deck-list"
-      data-testid={listTestId}
+      data-testid={reportBuilderTestId("deck-list")}
+      {...focusTarget(focusKey.deckList)}
       ref={root}
       tabIndex={-1}
     >
@@ -869,10 +863,10 @@ export function DeckList({ onOpen }: DeckListProps) {
         <CreateDeckDialog
           onCancel={() => {
             setCreating(false);
-            focusLater(createTestId);
+            focusLater(focusKey.deckCreate);
           }}
           onCreated={created}
-          onDenied={() => changeDenied(createTestId)}
+          onDenied={() => changeDenied(focusKey.deckCreate)}
         />
       ) : null}
       {writable && retiring !== null ? (

@@ -694,7 +694,6 @@ export function WorkbookSameFieldConflictResolver({
         {isCollection ? (
           <Button
             tone="secondary"
-            data-testid={workbookConflictControlTestId("apply-collection")}
             aria-busy={submitting}
             aria-disabled={submitting || !!conflict.compoundOperationId}
             onClick={() => {

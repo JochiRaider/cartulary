@@ -44,7 +44,7 @@ availability live in [extensions](../extensions/README.md).
 | [incidentRecordCatalog.test.ts](incidentRecordCatalog.test.ts) | Tests text search per kind, unfiltered lists, reads by ID with the predicate's limit, and refused pages, sessions and incidents. |
 | [importClient.test.ts](importClient.test.ts) | Tests exact workbook upload replay, acceptance/resource separation, and selection receipts. |
 | [importTargetContractAdapter.node.test.ts](importTargetContractAdapter.node.test.ts) | Tests for strict Import target contract decoding and generated-protocol alignment. |
-| [networkFlowContractAdapter.node.test.ts](networkFlowContractAdapter.node.test.ts) | Network Flow claimed-profile and compiled-contract-major admission tests. |
+| [networkFlowContractAdapter.node.test.ts](networkFlowContractAdapter.node.test.ts) | Tests that a Network Flow route error is named only by its registered code and status. |
 | [referencePacks.test.ts](referencePacks.test.ts) | Tests Reference Pack inline/asynchronous outcomes and exact selected-scope replay. |
 | [reportCompositionClient.node.test.ts](reportCompositionClient.node.test.ts) | Tests deck, export and export Job routes, list paging, payload unwrapping, kit-refused documents as contract failures, and PDF content checks. |
 | [storedFileContent.node.test.ts](storedFileContent.node.test.ts) | Tests typed reads, refused types and statuses, a slow file that arrives and a stalled one that fails, an unanswered request, stopping, and timed and closing revocation of tab URLs. |

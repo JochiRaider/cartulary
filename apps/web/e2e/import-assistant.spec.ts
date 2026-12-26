@@ -52,6 +52,8 @@ import {
   openTimelineRowActions,
 } from "./support/workbook/rowMutations";
 
+test.use({ runtimeErrors: "reject" });
+
 // TH-HARNESS-REQ-864: an import job's settlement wait has its own bound,
 // about twice a normal apply, instead of the whole test budget.
 const importSettlementTimeoutMs = 30_000;
@@ -610,6 +612,17 @@ test("Workbook Import Assistant discovers, maps, selects, applies, and navigates
 
   const assistant = page.getByTestId(workbookImportAssistantTestId());
   await expect(assistant).toBeVisible();
+  // With no file chosen the command stays available: pressing it sends
+  // nothing, marks the chooser, describes it and moves focus to it.
+  const source = assistant.getByLabel("Source workbook");
+  const upload = assistant.getByRole("button", {
+    name: "Upload and discover",
+  });
+  await expect(upload).toBeEnabled();
+  await upload.click();
+  await expect(source).toBeFocused();
+  await expect(source).toHaveAttribute("aria-invalid", "true");
+  await expect(source).toHaveAccessibleDescription(/Select a source workbook/);
   await assistant.getByLabel("Source workbook").setInputFiles({
     name: "timeline-import.csv",
     mimeType: "text/csv",

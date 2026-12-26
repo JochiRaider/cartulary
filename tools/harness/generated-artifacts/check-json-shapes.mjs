@@ -330,6 +330,31 @@ const frontendBoundaryKeys = new Set([
   "singleton_imports",
   "rules",
   "raw_design_token_literal_checks",
+  "stored_timestamp_text_checks",
+  "interface_text_term_checks",
+  "selector_contract",
+]);
+const frontendBoundaryInterfaceTextTermCheckKeys = new Set([
+  "id",
+  "level",
+  "message",
+  "terms",
+  "applies_to",
+]);
+const frontendBoundaryStoredTimestampTextCheckKeys = new Set([
+  "id",
+  "level",
+  "message",
+  "field_suffix",
+  "applies_to",
+]);
+const frontendBoundarySelectorContractKeys = new Set([
+  "compiler_options",
+  "contract_modules",
+  "contract_sources",
+  "test_sources",
+  "test_id_function_suffix",
+  "test_attribute",
 ]);
 const projectionProviderManifestKeys = new Set([
   "schema_id",
@@ -2414,6 +2439,24 @@ function validateRawDesignTokenLiteralCheck(check, label) {
   validateFrontendBoundaryAppliesTo(check.applies_to, `${label}.applies_to`);
 }
 
+function validateStoredTimestampTextCheck(check, label) {
+  requireString(check.id, `${label}.id`);
+  requireFrontendBoundaryLevel(check.level, `${label}.level`);
+  requireString(check.message, `${label}.message`);
+  requireString(check.field_suffix, `${label}.field_suffix`, {
+    pattern: /^_[a-z_]+$/u,
+  });
+  validateFrontendBoundaryAppliesTo(check.applies_to, `${label}.applies_to`);
+}
+
+function validateInterfaceTextTermCheck(check, label) {
+  requireString(check.id, `${label}.id`);
+  requireFrontendBoundaryLevel(check.level, `${label}.level`);
+  requireString(check.message, `${label}.message`);
+  requireStringArray(check.terms, `${label}.terms`, { nonEmpty: true });
+  validateFrontendBoundaryAppliesTo(check.applies_to, `${label}.applies_to`);
+}
+
 function validateFrontendImportBoundariesShape(file) {
   const config = readShapeFile(file, file);
   assertObjectKeys(config, frontendBoundaryKeys, file);
@@ -2446,6 +2489,31 @@ function validateFrontendImportBoundariesShape(file) {
     { keys: frontendBoundaryRawDesignLiteralCheckKeys },
     validateRawDesignTokenLiteralCheck,
   );
+  validateObjectArray(
+    config.stored_timestamp_text_checks ?? [],
+    `${file}.stored_timestamp_text_checks`,
+    { keys: frontendBoundaryStoredTimestampTextCheckKeys },
+    validateStoredTimestampTextCheck,
+  );
+  validateObjectArray(
+    config.interface_text_term_checks ?? [],
+    `${file}.interface_text_term_checks`,
+    { keys: frontendBoundaryInterfaceTextTermCheckKeys },
+    validateInterfaceTextTermCheck,
+  );
+  if (config.selector_contract !== undefined) {
+    const label = `${file}.selector_contract`;
+    const contract = requireObject(config.selector_contract, label);
+    assertObjectKeys(contract, frontendBoundarySelectorContractKeys, label);
+    requireString(contract.compiler_options, `${label}.compiler_options`);
+    for (const key of ["contract_modules", "contract_sources", "test_sources"]) {
+      requireStringArray(contract[key], `${label}.${key}`, { nonEmpty: true });
+    }
+    requireString(contract.test_id_function_suffix, `${label}.test_id_function_suffix`);
+    requireString(contract.test_attribute, `${label}.test_attribute`, {
+      pattern: /^data-[a-z]+$/u,
+    });
+  }
 }
 
 function validateSchedulerResourceRegistryShape(file) {

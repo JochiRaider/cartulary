@@ -118,7 +118,7 @@ func (a *Application) CreateMembership(
 		}, nil
 	}
 
-	created, err := txRepository.createMembership(ctx, createMembershipPersistenceParams{
+	created, err := createMemberTx(ctx, tx, a.preferenceBootstrap, createMembershipPersistenceParams{
 		IncidentID:    incidentID,
 		UserID:        targetUser.ID,
 		Role:          request.role,

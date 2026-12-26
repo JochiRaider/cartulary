@@ -1,7 +1,7 @@
 import { accountTestId } from "@cartulary/ui-contracts";
 import { useEffect, useMemo } from "react";
 import { Button } from "../shared/controls/controls";
-import { notAppliedText, stillUnconfirmedText } from "../shared/publicError";
+import { notAppliedText, stillUnknownText } from "../shared/publicError";
 import {
   type AccountEditState,
   type AccountResourceKind,
@@ -317,10 +317,10 @@ function AccountEditFeedback({
   else if (operation.kind === "uncertain")
     message =
       operation.reason === "temporarily_unavailable"
-        ? `${stillUnconfirmedText()} Discard edits does not cancel that request.`
+        ? `${stillUnknownText()} Discard edits does not cancel that request.`
         : `We could not confirm whether your ${kind} was saved. Retry save to check the same request.${operation.reason === "authorization" ? " Access is currently denied." : ""} Discard edits does not cancel that request.`;
   else if (operation.kind === "conflict") {
-    message = `${kind === "profile" ? "Display name" : "Density"} changed elsewhere. Your edit is retained. Review the saved value before saving again.`;
+    message = `${kind === "profile" ? "Display name" : "Density"} changed elsewhere. Your edit is kept. Review the saved value before saving again.`;
     alert = true;
   } else if (operation.kind === "rejected") {
     message =
@@ -348,7 +348,7 @@ function AccountEditFeedback({
       state.operation.publication === "failed"
     )
       message +=
-        " Account labels could not refresh. Retry refresh; your save is already confirmed.";
+        " Your change is saved. The account's labels could not be refreshed; choose Retry refresh.";
   } else if (accountDraftDirty(state)) message = "Unsaved changes.";
   if (accountReviewRequired(state) && operation.kind !== "conflict")
     message +=

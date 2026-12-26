@@ -64,16 +64,6 @@ ${root} .rb-canvas-drop {
   margin: 0;
 }
 
-${root} .rb-canvas-column,
-${root} .rb-canvas-title,
-${root} .rb-canvas-block-select {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
 ${root} .rb-canvas-column {
   cursor: default;
 }
@@ -91,12 +81,6 @@ ${root} .rb-canvas-title {
   display: flex;
   align-items: center;
   cursor: text;
-}
-
-${root} .rb-canvas-column:hover,
-${root} .rb-canvas-title:hover,
-${root} .rb-canvas-block-select:hover {
-  outline: 1px dashed ${cssToken("--ct-colors-canvas")};
 }
 
 ${root} .rb-canvas-column[aria-pressed="true"],
@@ -133,10 +117,6 @@ ${root} .rb-drawing {
   position: absolute;
   inset: 0;
   z-index: 3;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
   pointer-events: none;
 }
 
@@ -147,9 +127,6 @@ ${root} .rb-drawing-outline {
 }
 
 ${root} .rb-drawing-part {
-  border: 0;
-  padding: 0;
-  background: transparent;
   pointer-events: auto;
 }
 
@@ -165,10 +142,6 @@ ${root} .rb-drawing-part--arrow {
   cursor: pointer;
 }
 
-${root} .rb-drawing-part:hover {
-  outline: 1px dashed ${canvas};
-}
-
 ${root} .rb-drawing-part:focus-visible {
   outline: ${ring};
   outline-offset: 0;
@@ -181,7 +154,7 @@ ${root} .rb-drawing-outline {
   pointer-events: none;
 }
 
-${root} .rb-drawing-part--selected {
+${root} .rb-drawing-part.rb-drawing-part--selected {
   outline: 2px solid ${accent};
   outline-offset: 2px;
 }
@@ -212,16 +185,9 @@ ${root} .rb-image-draw {
 }
 
 ${root} .rb-image-part {
-  border: 0;
-  padding: 0;
-  background: transparent;
   pointer-events: auto;
   cursor: grab;
   touch-action: none;
-}
-
-${root} .rb-image-part:hover {
-  outline: 1px dashed ${accent};
 }
 
 ${root} .rb-image-part[data-later] {
@@ -276,12 +242,7 @@ ${root} .rb-changed-corner {
 ${root} .rb-changed-marker {
   inline-size: 22px;
   block-size: 22px;
-  padding: 0;
-  border: 2px solid ${cssToken("--ct-colors-semantic-caution")};
   border-radius: 50%;
-  background: ${cssToken("--ct-colors-surface-1")};
-  color: ${cssToken("--ct-colors-semantic-caution")};
-  font: inherit;
   font-size: 13px;
   font-weight: 700;
   line-height: 18px;

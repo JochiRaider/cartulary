@@ -1,4 +1,5 @@
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldLabel } from "../../shared/controls/controls";
+import { countNoun } from "../../shared/countNoun";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // The Incident panel (Design §13.2): finds the incident's events, hosts,
 // accounts, findings, notes and screenshots by search, one kind at a time.
@@ -152,7 +153,7 @@ export function IncidentPanel({
       announce(
         added.length > room
           ? `${next.length} events selected. ${mapLimit}`
-          : `${next.length} ${next.length === 1 ? "event" : "events"} selected`,
+          : `${countNoun(next.length, "event", "events")} selected`,
         "polite",
       );
     },
@@ -180,7 +181,9 @@ export function IncidentPanel({
       <DrawerStyles />
       <div className="rb-incident-find">
         <span className="rb-canvas-field">
-          <label htmlFor={kindId}>Find</label>
+          <FieldLabel htmlFor={kindId} row="command">
+            Find
+          </FieldLabel>
           <select
             className="rb-select"
             data-testid={reportBuilderTestId("incident-kind")}

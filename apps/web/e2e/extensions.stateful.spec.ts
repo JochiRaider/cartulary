@@ -4,6 +4,7 @@ import {
   incidentAdministrationTestId,
   incidentLandingTestId,
   networkAnalysisTestId,
+  reportBuilderTestId,
   saveStateTestId,
   surfaceTabTestId,
   workbookPreferenceTestId,
@@ -28,6 +29,17 @@ import {
   openNetworkFlowIncident,
 } from "./support/extensions/network_flow_activity/workspace";
 import { createIncidentMemberUser } from "./support/incidents/memberships";
+import {
+  expectSaveState,
+  openDeck,
+  openReportBuilder,
+} from "./support/reportBuilder/builder";
+import {
+  deckSchemaId,
+  oneRowSlide,
+  seedDeck,
+  textBlock,
+} from "./support/reportBuilder/decks";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { apiBase } from "./support/runtime/configuration";
 import { uniqueEmail } from "./support/runtime/fixtureIdentity";
@@ -136,6 +148,17 @@ test("Verify extension availability bootstrap, no-store startup, lazy Network An
     incidentId,
     "Pending Base work across extension navigation",
   );
+  const deckId = await seedDeck(page, incidentId, {
+    title: "Deck opened beside pending Base work",
+    document: {
+      schema_id: deckSchemaId,
+      slides: [
+        oneRowSlide("summary", "Summary", [
+          { width: 12, blocks: [textBlock("summary_text", "Summary")] },
+        ]),
+      ],
+    },
+  });
   await page.reload();
   const patchController = await installPatchController(page);
   const held = patchController.holdNextPatch({ recordId: row.record_id });
@@ -151,6 +174,18 @@ test("Verify extension availability bootstrap, no-store startup, lazy Network An
       page.getByTestId(networkAnalysisTestId("workspace")),
     ).toBeVisible();
     expect(networkFlowChunks).toHaveLength(1);
+    await expect(page.getByTestId(saveStateTestId())).toHaveText("Syncing");
+
+    // The Report builder with the Base write still held: the status strip
+    // speaks for the workbook, and the header names the deck's own state.
+    await openReportBuilder(page);
+    await openDeck(page, deckId);
+    await expectSaveState(page, "saved");
+    await expect(
+      page
+        .getByTestId(reportBuilderTestId("header"))
+        .getByText("Deck Saved", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Syncing");
 
     await page.getByTestId(surfaceTabTestId(timelineViewSchemaId)).click();
@@ -415,9 +450,7 @@ test("preferences store and clear the claimed authorized extension workspace wit
     await page.getByTestId(workbookPreferenceTestId(kind, "set")).click();
     await expect(
       page.getByTestId(workbookPreferenceTestId(kind, "outcome")),
-    ).toHaveText(
-      `${kind === "home" ? "Home" : "Incident default"} update confirmed.`,
-    );
+    ).toHaveText(`${kind === "home" ? "Home" : "Incident default"} updated.`);
     await expect(
       page.getByTestId(
         incidentAdministrationTestId(
@@ -431,9 +464,7 @@ test("preferences store and clear the claimed authorized extension workspace wit
     await page.getByTestId(workbookPreferenceTestId(kind, "clear")).click();
     await expect(
       page.getByTestId(workbookPreferenceTestId(kind, "outcome")),
-    ).toHaveText(
-      `${kind === "home" ? "Home" : "Incident default"} clear confirmed.`,
-    );
+    ).toHaveText(`${kind === "home" ? "Home" : "Incident default"} cleared.`);
   }
   expect(requests).toEqual([
     {

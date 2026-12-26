@@ -225,7 +225,7 @@ export class SavedGraphResultNavigation {
           resultState: "error",
           resultError: savedGraphReadFailure(
             new SyntaxError(),
-            "The result binding changed. Reload the current declaration.",
+            "The saved graph has a different result now. Reload the saved graph.",
           ),
         });
         return;
@@ -244,7 +244,7 @@ export class SavedGraphResultNavigation {
         return;
       const error = savedGraphReadFailure(
         caught,
-        "The selected immutable result could not be loaded. Retry the result or reload its declaration.",
+        "The selected result could not be loaded. Retry, or reload the saved graph.",
       );
       if (savedGraphReadDisposition(error, "result") !== "retain") {
         this.clear();
@@ -322,9 +322,7 @@ export class SavedGraphResultNavigation {
         !equalJSONResource(result.selector, selector) ||
         result.contributors.length > 100
       )
-        throw new SyntaxError(
-          "Contributors do not match the selected immutable result.",
-        );
+        throw new SyntaxError("Contributors do not match the selected result.");
       this.update({
         contributors: result.contributors,
         contributorState: "ready",
@@ -341,7 +339,7 @@ export class SavedGraphResultNavigation {
         return;
       const error = savedGraphReadFailure(
         caught,
-        "Contributors could not be loaded. Restart from the current immutable result.",
+        "Contributors could not be loaded. Start again from the current result.",
       );
       if (savedGraphReadDisposition(error, "contributors") !== "retain") {
         this.clear();

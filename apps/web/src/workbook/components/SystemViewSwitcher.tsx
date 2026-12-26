@@ -6,7 +6,14 @@ import {
 } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, MenuItem } from "../../shared/controls/controls";
+import {
+  menuSurface,
+  useMenuFocusInView,
+  useMenuRoomAbove,
+  useMenuScrollCut,
+} from "../../shared/menuRoom";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
+import { workbookFocusLandmarkId } from "../../shared/workbookFocusLandmarks";
 import { listSystemWorkbookSurfaceGroups } from "../models/workbookSurfaceRegistry";
 import { workbookTypography } from "./workbookFormStyles";
 
@@ -44,6 +51,13 @@ export function SystemViewSwitcher({
     if (disabled) setIsOpen(false);
   }, [disabled]);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const room = useMenuRoomAbove(menuRef, triggerRef, isOpen);
+  useMenuFocusInView(menuRef, isOpen);
+  const surface = menuSurface(
+    useMenuScrollCut(menuRef, isOpen),
+    "var(--ct-elevation-popover)",
+  );
   const activeSystemEntryIndex = systemViewSwitcherEntries.findIndex(
     (entry) => entry.viewSchemaId === activeViewSchemaId,
   );
@@ -88,6 +102,7 @@ export function SystemViewSwitcher({
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label="More views"
+        id={workbookFocusLandmarkId("moreViews")}
         data-active={activeSystemEntry === null ? "false" : "true"}
         data-testid={systemViewSwitcherTriggerTestId()}
         data-view-schema-id={activeSystemEntry?.viewSchemaId ?? ""}
@@ -118,8 +133,15 @@ export function SystemViewSwitcher({
         <div
           data-testid={systemViewSwitcherMenuTestId()}
           id={systemViewSwitcherMenuTestId()}
+          ref={menuRef}
           role="menu"
-          style={systemViewSwitcherMenuStyle}
+          data-cut-end={surface["data-cut-end"]}
+          data-cut-start={surface["data-cut-start"]}
+          style={{
+            ...systemViewSwitcherMenuStyle,
+            ...surface.style,
+            maxBlockSize: room ?? undefined,
+          }}
           tabIndex={-1}
           onKeyDown={(event) => {
             if (event.defaultPrevented || navigation.activeKey === null) return;
@@ -232,12 +254,13 @@ const systemViewSwitcherMenuStyle = {
   insetBlockEnd: "calc(100% + 0.35rem)",
   insetInlineStart: 0,
   width: "min(26rem, 80vw)",
-  maxHeight: "28rem",
+  // The block size limit is measured: the room above the trigger.
+  boxSizing: "border-box" as const,
   overflowY: "auto" as const,
+  overscrollBehavior: "contain" as const,
   border: "var(--ct-border-hairline)",
   borderRadius: "var(--ct-rounded-md)",
   background: "var(--ct-colors-surface-1)",
-  boxShadow: "var(--ct-elevation-popover)",
   padding: "0.5rem",
 };
 

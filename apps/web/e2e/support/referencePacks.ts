@@ -2,7 +2,10 @@ import type {
   GetJobResponse,
   ListReferencePacksResponse,
 } from "@cartulary/protocol-ts/http";
-import { referencePackAdminPanelTestId } from "@cartulary/ui-contracts";
+import {
+  referencePackAdminPanelTestId,
+  referencePackListStatusTestId,
+} from "@cartulary/ui-contracts";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { DeploymentAdministration } from "../pages/deploymentAdministration";
 import { rewriteSessionPresentation } from "./auth/sessionPresentation";
@@ -69,8 +72,8 @@ export async function openReferencePacks(page: Page) {
   await new DeploymentAdministration(page).selectPanel("reference-packs");
   const panel = page.getByTestId(referencePackAdminPanelTestId());
   await expect(
-    panel.getByText(/^(Reference packs loaded|No reference packs imported)$/),
-  ).toBeVisible();
+    panel.getByTestId(referencePackListStatusTestId()),
+  ).toHaveAttribute("data-catalog-state", "ready");
   await expect(
     panel.getByText("Checking current access and reconciling reference packs."),
   ).toHaveCount(0);

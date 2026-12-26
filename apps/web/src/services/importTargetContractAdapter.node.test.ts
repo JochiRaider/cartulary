@@ -1,3 +1,4 @@
+import { importTargetRegistry } from "@cartulary/protocol-ts/import-targets";
 import { describe, expect, it } from "vitest";
 import { workbookMappingRequest } from "../imports/workbookImportMapping";
 import {
@@ -5,8 +6,6 @@ import {
   importTestUnit,
 } from "../testing/workbookImportTestSupport";
 import {
-  importTargetRegistryDigest,
-  importTargetSemantics,
   requireClaimGatedAnalyticalImportTarget,
   selectableViewImportTargets,
   workbookImportTargets,
@@ -15,7 +14,8 @@ import { networkFlowMappingMetadata } from "./networkFlowContractAdapter";
 
 describe("generated import target frontend semantics", () => {
   it("partitions all 18 generated rows without a client fallback registry", () => {
-    expect(importTargetRegistryDigest).toMatch(/^[a-f0-9]{64}$/u);
+    const importTargetSemantics = importTargetRegistry.targets;
+    expect(importTargetRegistry.registry_sha256).toMatch(/^[a-f0-9]{64}$/u);
     expect(importTargetSemantics).toHaveLength(18);
     expect(
       new Set(importTargetSemantics.map((row) => row.target_id)).size,
@@ -99,7 +99,7 @@ describe("generated import target frontend semantics", () => {
         target.fields.map((field) => field.fieldKey),
       );
     }
-    for (const target of importTargetSemantics.filter(
+    for (const target of importTargetRegistry.targets.filter(
       (row) => row.public_projection_disposition !== "selectable",
     )) {
       expect(

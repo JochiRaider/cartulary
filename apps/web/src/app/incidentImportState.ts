@@ -58,7 +58,6 @@ export type KnownImport = {
 export type IncidentImportState = {
   readonly access: "checking" | "ready" | "unavailable" | "lost";
   readonly selectedFile: File | null;
-  readonly fieldError: "required" | null;
   readonly admission: Admission;
   readonly jobs: Readonly<Record<string, KnownImport>>;
   readonly order: readonly string[];
@@ -80,7 +79,6 @@ export type ImportAuthority = {
 export const initialImportState = (): IncidentImportState => ({
   access: "checking",
   selectedFile: null,
-  fieldError: null,
   admission: { kind: "idle" },
   jobs: {},
   order: [],
@@ -114,7 +112,6 @@ export type ImportEvent =
   | { type: "reset" }
   | { type: "access"; access: IncidentImportState["access"] }
   | { type: "file"; file: File | null }
-  | { type: "required" }
   | { type: "admission_started"; attempt: ImportAttempt }
   | {
       type: "admission_finished";
@@ -188,16 +185,12 @@ export function transitionImport(
         : {
             ...state,
             selectedFile: event.file,
-            fieldError: null,
             admission: { kind: "idle" },
           };
-    case "required":
-      return { ...state, fieldError: "required" };
     case "admission_started":
       return {
         ...state,
         admission: { kind: "pending", attempt: event.attempt },
-        fieldError: null,
       };
     case "admission_finished": {
       if (

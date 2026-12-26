@@ -100,13 +100,22 @@ describe("Commands interaction", () => {
     expect(
       within(panel).getAllByRole("button", { name: /^Inspect ·/ }),
     ).toHaveLength(20);
-    expect(within(panel).getByRole("status").textContent).toBe(
-      "21 commands. Page 1 of 2.",
+    expect(within(panel).getByRole("status").textContent).toBe("21 commands.");
+    const pages = within(
+      within(panel).getByRole("navigation", { name: "Command pages" }),
     );
-    await h.user.click(screen.getByRole("button", { name: "Next commands" }));
+    expect(pages.getByText("Page 1 of 2")).toBeTruthy();
+    // A drawn command with no page in its direction stays, unavailable.
+    expect(
+      pages
+        .getByRole("button", { name: "Previous" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    await h.user.click(pages.getByRole("button", { name: "Next" }));
     expect(
       within(panel).getAllByRole("button", { name: /^Inspect ·/ }),
     ).toHaveLength(1);
+    expect(pages.getByText("Page 2 of 2")).toBeTruthy();
     await h.user.click(
       screen.getByRole("textbox", { name: "Search commands" }),
     );
@@ -114,9 +123,8 @@ describe("Commands interaction", () => {
     expect(h.invoke).not.toHaveBeenCalled();
     // One page: no paging control and no page position (Design §8.3A).
     expect(screen.getByRole("status").textContent).toBe("1 command.");
-    expect(screen.queryByRole("button", { name: "Next commands" })).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Previous commands" }),
+      screen.queryByRole("navigation", { name: "Command pages" }),
     ).toBeNull();
     await h.user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(document.activeElement).toBe(draft);

@@ -19,6 +19,7 @@ import {
   sameImportUnitSource,
 } from "../services/importClient";
 import { importSessionIdFromReceipt } from "../services/importJobContract";
+import { countNoun } from "../shared/countNoun";
 import type { WorkbookIncidentRole } from "../shared/workbookShellContracts";
 import { createWorkflowAttachment } from "../shared/workflowAttachment";
 import {
@@ -844,7 +845,7 @@ export class WorkbookImportController {
       }),
       message: terminalImportSession(result.value.session)
         ? "Import completed. Review session and per-unit outcomes below."
-        : `Discovered ${result.value.units.length} import unit${result.value.units.length === 1 ? "" : "s"}. Review mappings and select or skip each unit.`,
+        : `Discovered ${countNoun(result.value.units.length, "import unit", "import units")}. Review mappings and select or skip each unit.`,
     });
     const first = this.state.units[0];
     if (first && !first.preview && !terminalImportSession(result.value.session))

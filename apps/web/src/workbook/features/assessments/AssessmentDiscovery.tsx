@@ -15,7 +15,10 @@ import {
 import { Button } from "../../../shared/controls/controls";
 import { WorkbookCandidateBrowsing } from "../../components/WorkbookCandidateBrowsing";
 import { WorkbookCandidateQueryControl } from "../../components/WorkbookCandidateQueryControl";
-import { WorkbookCandidateSelection } from "../../components/WorkbookCandidateSelection";
+import {
+  type WorkbookCandidateListFocus,
+  WorkbookCandidateSelection,
+} from "../../components/WorkbookCandidateSelection";
 import {
   candidatePagePending,
   useWorkbookCandidateDiscovery,
@@ -239,6 +242,7 @@ function CandidateList({
   ) => void;
 }) {
   const queryDisclosure = useRef<HTMLElement>(null);
+  const candidateList = useRef<WorkbookCandidateListFocus | null>(null);
   const [query, setQuery] = useState<WorkbookQueryState>(
     emptyWorkbookQueryState,
   );
@@ -274,6 +278,7 @@ function CandidateList({
         scopeKey={`assessment:${view}:${multiple}`}
         multiple={multiple}
         removalFallback={() => queryDisclosure.current}
+        listRef={candidateList}
         maximum={multiple ? 64 : 1}
         disabled={disabled}
         concealed={page.concealed || !page.canRead}
@@ -286,7 +291,10 @@ function CandidateList({
           )
         }
       />
-      <WorkbookCandidateBrowsing discovery={page} />
+      <WorkbookCandidateBrowsing
+        discovery={page}
+        focusList={() => candidateList.current?.focus()}
+      />
     </div>
   );
 }

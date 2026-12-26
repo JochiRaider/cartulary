@@ -9575,13 +9575,10 @@
         "file": "apps/web/src/workbook/models/workbookStartup.node.test.ts",
         "titles": [
           "workbook startup model applies selected saved-view identity without collapsing base view_schema_id",
+          "workbook startup model forwards only the sheet_ref members of a startup URL",
           "workbook startup model preserves extension workspace identity with no base schema or saved view",
-          "workbook startup model preserves required-reference-pack unavailable startup reasons",
           "workbook startup model rejects backend startup selections with non-standardized view_schema_id",
-          "workbook startup model rejects unsupported startup sheet_ref kinds at the frontend boundary",
-          "workbook startup model resolves workbook startup fallback order by stable sheet_ref identity",
-          "workbook startup model skips or clears invalid startup pointers without failing workbook open",
-          "workbook startup model treats deleted saved-view pointers as unavailable saved views"
+          "workbook startup model rejects unsupported startup sheet_ref kinds at the frontend boundary"
         ],
         "project_id": "node-unit"
       },
@@ -9753,7 +9750,7 @@
       "selector": {
         "file": "apps/web/src/workbook/models/workbookRequestDecoders.node.test.ts",
         "titles": [
-          "Workbook request decoders constructs exact create, linked-note, collection, and patch requests",
+          "Workbook request decoders constructs exact create, collection, and patch requests",
           "Workbook request decoders fails closed on malformed and future create or collection members",
           "Workbook request decoders rejects empty, ambiguous, and malformed patch changes"
         ],

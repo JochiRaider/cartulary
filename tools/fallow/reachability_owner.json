@@ -35,6 +35,19 @@
       "unused_types"
     ]
   },
+  "production_web_surface": {
+    "root": "apps/web/src",
+    "rules": [
+      "unused_files",
+      "unused_exports",
+      "unused_types"
+    ],
+    "test_support_globs": [
+      "apps/web/src/**/*TestSupport.ts",
+      "apps/web/src/**/*TestSupport.tsx",
+      "apps/web/src/testing/**"
+    ]
+  },
   "task_surface": {
     "owner_path": "tools/task_surface_owner.json",
     "script_extensions": [

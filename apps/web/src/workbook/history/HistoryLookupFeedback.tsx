@@ -1,4 +1,3 @@
-import { rowHistoryReadControlTestId } from "@cartulary/ui-contracts";
 import { Button } from "../../shared/controls/controls";
 import type { HistoryLookupState } from "./HistoryPageLookup";
 
@@ -38,31 +37,19 @@ export function HistoryLookupFeedback({
                 : "Review current history before continuing.")}
       </p>
       {state.phase === "paused" || state.phase === "failed" ? (
-        <Button
-          tone="secondary"
-          data-testid={rowHistoryReadControlTestId("continue-checking")}
-          onClick={onContinue}
-        >
+        <Button tone="secondary" onClick={onContinue}>
           {state.phase === "paused" ? "Continue checking" : "Retry checking"}
         </Button>
       ) : null}
       {state.phase === "restart_required" ||
       (purpose === "change" &&
         ["changed", "cancelled", "unavailable"].includes(state.phase)) ? (
-        <Button
-          tone="secondary"
-          data-testid={rowHistoryReadControlTestId("restart-checking")}
-          onClick={onRestart}
-        >
+        <Button tone="secondary" onClick={onRestart}>
           Start checking again
         </Button>
       ) : null}
       {recoverable ? (
-        <Button
-          data-testid={rowHistoryReadControlTestId("cancel-checking")}
-          tone="secondary"
-          onClick={onCancel}
-        >
+        <Button tone="secondary" onClick={onCancel}>
           Cancel checking
         </Button>
       ) : null}

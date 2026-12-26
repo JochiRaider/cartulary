@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import {
   networkAnalysisRowCellTestId,
   networkAnalysisTestId,
+  networkAnalysisVertexTestIdPattern,
 } from "@cartulary/ui-contracts";
 import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -16,6 +17,8 @@ import {
   installOwnedRoute,
   installPublicErrorResponse,
 } from "./support/transport/requestInterception";
+
+test.use({ runtimeErrors: "reject" });
 
 test("Network Analysis preserves committed pages and recovers expired-cursor responses across all exploration surfaces", async ({
   page,
@@ -33,7 +36,7 @@ test("Network Analysis preserves committed pages and recovers expired-cursor res
     if (surface === "contributors") {
       await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
       await page
-        .getByTestId(/^network-flow-vertex-/)
+        .getByTestId(networkAnalysisVertexTestIdPattern())
         .first()
         .getByRole("button", { name: /^Select vertex/u })
         .click();
@@ -42,6 +45,7 @@ test("Network Analysis preserves committed pages and recovers expired-cursor res
       name: "Network Flow result pages",
     });
     const status = nav.getByTestId(networkAnalysisTestId("page-status"));
+    const position = nav.getByText(/^Page \d+$/u);
     const grid = page.getByTestId(
       networkAnalysisTestId(
         surface === "rows"
@@ -54,7 +58,7 @@ test("Network Analysis preserves committed pages and recovers expired-cursor res
     const next = nav.getByRole("button", { name: "Next", exact: true });
     const previous = nav.getByRole("button", { name: "Previous", exact: true });
     const refresh = nav.getByRole("button", { name: "Refresh page" });
-    await expect(status).toHaveText("Page 1");
+    await expect(position).toHaveText("Page 1");
     const initialResponse = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
@@ -108,16 +112,18 @@ test("Network Analysis preserves committed pages and recovers expired-cursor res
       { times: 1 },
     );
     await next.click();
-    await expect(status).toHaveText("Page 1 · Loading page 2");
+    await expect(position).toHaveText("Page 1");
+    await expect(status).toHaveText("Loading page 2");
     failTransition();
     await expect(grid.getByRole("alert")).toContainText(
       "Could not load page 2. Showing page 1.",
     );
-    await expect(status).toHaveText("Page 1");
+    await expect(position).toHaveText("Page 1");
+    await expect(status).toHaveText("");
     await expect(next).toBeFocused();
     const retry = nav.getByRole("button", { name: "Retry page 2" });
     const second = await readPage(page, route, () => retry.click(), surface);
-    await expect(status).toHaveText("Page 2");
+    await expect(position).toHaveText("Page 2");
     expect(second[0]?.source_row_number).toBe(lastRow.source_row_number + 1);
     if (surface === "rows")
       await expect(
@@ -136,7 +142,7 @@ test("Network Analysis preserves committed pages and recovers expired-cursor res
     expect(await readPage(page, route, () => refresh.click(), surface)).toEqual(
       second,
     );
-    await expect(status).toHaveText("Page 2");
+    await expect(position).toHaveText("Page 2");
     await installOwnedRoute(page, route, (route) => route.abort("failed"), {
       times: 1,
     });
@@ -170,7 +176,7 @@ test("Network Analysis preserves committed pages and recovers expired-cursor res
         surface,
       ),
     ).toEqual(second);
-    await expect(status).toHaveText("Page 2");
+    await expect(position).toHaveText("Page 2");
     expect(requested).toBe(1);
     page.off("request", countRequest);
     const nextExpiry = await expireNext();
@@ -187,24 +193,56 @@ test("Network Analysis preserves committed pages and recovers expired-cursor res
     expect(await recovered).toEqual(first);
     expect(nextExpiry.hitCount()).toBe(1);
     await nextExpiry.dispose();
+    await expect(position).toHaveText("Page 1");
     await expect(status).toHaveText(
-      "Page 1 · The page cursor expired. Results restarted at page one.",
+      "The page cursor expired. Results restarted at page one.",
     );
     // Reissue a real backward-navigation chain before its local expiry response.
     await readPage(page, route, () => refresh.click(), surface);
     await readPage(page, route, () => next.click(), surface);
     await readPage(page, route, () => next.click(), surface);
-    await expect(status).toHaveText("Page 3");
+    await expect(position).toHaveText("Page 3");
     const previousExpiry = await expireNext();
     expect(
       await readPage(page, route, () => previous.click(), surface),
     ).toEqual(first);
+    await expect(position).toHaveText("Page 1");
     await expect(status).toHaveText(
-      "Page 1 · The page cursor expired. Results restarted at page one.",
+      "The page cursor expired. Results restarted at page one.",
     );
     await expect(previous).toBeFocused();
     expect(previousExpiry.hitCount()).toBe(1);
     await previousExpiry.dispose();
+    // A result that shrinks to one page draws no paging, and focus moves from
+    // the pressed command, which is gone, to the list (Design §12.8).
+    await readPage(page, route, () => next.click(), surface);
+    await expect(position).toHaveText("Page 2");
+    await installOwnedRoute(
+      page,
+      route,
+      async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        expect(body.data.meta.paging.next_cursor_token).toEqual(
+          expect.any(String),
+        );
+        body.data.meta.paging.next_cursor_token = null;
+        await route.fulfill({ response, json: body });
+      },
+      { times: 1 },
+    );
+    await readPage(page, route, () => previous.click(), surface);
+    await expect(next).toHaveCount(0);
+    await expect(previous).toHaveCount(0);
+    await expect(position).toHaveCount(0);
+    await expect(refresh).toBeVisible();
+    await expect
+      .poll(() =>
+        grid.evaluate((node) => node.contains(document.activeElement)),
+      )
+      .toBe(true);
+    await readPage(page, route, () => refresh.click(), surface);
+    await expect(position).toHaveText("Page 1");
     if (surface === "contributors") {
       await expect(
         page.getByTestId(networkAnalysisTestId("contributor-drawer")),
@@ -253,11 +291,10 @@ test("Network Analysis restarts real rows pagination at the cursor expiry bounda
       details: { reason_code: "expired", retry_action: "restart_query" },
     });
     expect(await recovered).toEqual(first);
+    await expect(nav.getByText(/^Page \d+$/u)).toHaveText("Page 1");
     await expect(
       nav.getByTestId(networkAnalysisTestId("page-status")),
-    ).toHaveText(
-      "Page 1 · The page cursor expired. Results restarted at page one.",
-    );
+    ).toHaveText("The page cursor expired. Results restarted at page one.");
   } finally {
     await clock.reset();
   }

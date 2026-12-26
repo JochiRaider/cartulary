@@ -6,11 +6,12 @@ import {
   mentionResolveTargetSelectTestId,
   mentionRestoreUnresolvedButtonTestId,
 } from "@cartulary/ui-contracts";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../../../shared/controls/controls";
+import { countNoun } from "../../../shared/countNoun";
+import { ListPaging } from "../../../shared/ListPaging";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import { WorkbookSearchableCandidateChooser } from "../../components/WorkbookSearchableCandidateChooser";
-import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
 import {
   type MentionCreationOperation,
   mentionCreateRequest,
@@ -35,101 +36,12 @@ export function TimelineMentionActionControls({
   const [correcting, setCorrecting] = useState(true);
   const correction = useRef<HTMLDetailsElement>(null);
   const pickerFieldset = useRef<HTMLFieldSetElement>(null);
-  const restartButton = useRef<HTMLButtonElement>(null);
-  const readActivation = useRef(false);
-  const focusIntent = useRef<{
-    kind: "retry" | "next";
-    key: string;
-    trigger: HTMLButtonElement;
-    seenPending: boolean;
-    interacted: boolean;
-  } | null>(null);
-  const [settlingControl, setSettlingControl] = useState<
-    "retry" | "next" | null
-  >(null);
-  useEffect(() => {
-    const interrupt = (event: Event) => {
-      const intent = focusIntent.current;
-      if (!intent) return;
-      if (
-        event.target === intent.trigger &&
-        (event.type === "focusin" ||
-          event.type === "pointerdown" ||
-          (event instanceof KeyboardEvent &&
-            ["Enter", " "].includes(event.key)))
-      )
-        return;
-      intent.interacted = true;
-    };
-    const stop = listenForWorkbookUserIntent(interrupt);
-    return () => {
-      stop();
-      focusIntent.current = null;
-    };
-  }, []);
-  useLayoutEffect(() => {
-    const intent = focusIntent.current;
-    if (!intent) return;
-    if (candidates.key !== intent.key) {
-      focusIntent.current = null;
-      setSettlingControl(null);
-      return;
-    }
-    if (candidates.pendingAction === intent.kind) {
-      intent.seenPending = true;
-      return;
-    }
-    if (!intent.seenPending || candidates.pendingAction !== null) return;
-    const disappearing =
-      intent.kind === "retry"
-        ? candidates.failedRead === null
-        : !candidates.hasMore && candidates.failedRead?.kind !== "continuation";
-    if (
-      disappearing &&
-      !intent.interacted &&
-      document.activeElement === intent.trigger
-    )
-      (
-        pickerFieldset.current?.querySelector<HTMLInputElement>(
-          '[role="combobox"]',
-        ) ?? restartButton.current
-      )?.focus({ preventScroll: true });
-    focusIntent.current = null;
-    setSettlingControl(null);
-  }, [
-    candidates.failedRead,
-    candidates.hasMore,
-    candidates.key,
-    candidates.pendingAction,
-  ]);
-  const invokeRead = (
-    kind: "retry" | "next" | "restart",
-    trigger: HTMLButtonElement,
-    run: () => void | Promise<void>,
-  ) => {
-    if (
-      readActivation.current ||
-      candidates.pendingAction !== null ||
-      candidates.failure === "authority" ||
-      (kind === "retry" && candidates.failedRead === null) ||
-      (kind === "next" && (candidates.phase !== "ready" || !candidates.hasMore))
-    )
-      return;
-    readActivation.current = true;
-    if (kind !== "restart") {
-      focusIntent.current = {
-        kind,
-        key: candidates.key,
-        trigger,
-        seenPending: false,
-        interacted: false,
-      };
-      setSettlingControl(kind);
-    }
-    void Promise.resolve(run()).finally(() => {
-      readActivation.current = false;
-    });
-  };
+  // The chooser's search field is where focus goes when a paging command or
+  // Retry is no longer drawn.
+  const focusTargets = () =>
+    pickerFieldset.current
+      ?.querySelector<HTMLInputElement>('[role="combobox"]')
+      ?.focus({ preventScroll: true });
   if (!subject)
     return (
       <p role="status">
@@ -144,16 +56,11 @@ export function TimelineMentionActionControls({
     );
   const creation = owner.creationForMention(subject.mentionId);
   const selected = candidates.selected;
+  // Retry stays drawn while its own read is in flight.
   const retryVisible =
     (candidates.failedRead !== null &&
       candidates.failure !== "unusable_continuation") ||
-    candidates.pendingAction === "retry" ||
-    settlingControl === "retry";
-  const loadMoreVisible =
-    candidates.hasMore ||
-    candidates.pendingAction === "next" ||
-    settlingControl === "next" ||
-    candidates.failedRead?.kind === "continuation";
+    candidates.pendingAction === "retry";
   const allowed = (action: Parameters<typeof owner.canSubmit>[0]) =>
     owner.canSubmit(action) && !blocked;
   return (
@@ -239,22 +146,32 @@ export function TimelineMentionActionControls({
                         ? "Searching targets…"
                         : candidates.candidates.length === 0
                           ? "No eligible targets found in this search."
-                          : `${candidates.candidates.length} target${candidates.candidates.length === 1 ? "" : "s"} on this page.${candidates.hasMore ? " More targets are available." : ""}`}
+                          : `${countNoun(candidates.candidates.length, "target", "targets")}${candidates.previous.length > 0 || candidates.hasMore ? " on this page" : ""}.`}
                   {candidates.selectionStale && candidates.selectedObservation
                     ? ` ${candidates.selectedObservation.displayText} awaits revalidation.`
                     : ""}
                 </p>
-                <div style={actionsStyle}>
-                  <Button
-                    tone="quiet"
-                    disabled={
-                      candidates.previous.length === 0 ||
-                      candidates.phase !== "ready"
-                    }
-                    onClick={() => void candidates.previousPage()}
-                  >
-                    Previous targets
-                  </Button>
+                <ListPaging
+                  focusList={focusTargets}
+                  label="Target pages"
+                  next={{
+                    available:
+                      candidates.hasMore && candidates.phase === "ready",
+                    busy: candidates.pendingAction === "next",
+                    go: () => void candidates.next(),
+                  }}
+                  paged={candidates.previous.length > 0 || candidates.hasMore}
+                  position={`Page ${candidates.page}`}
+                  previous={{
+                    available:
+                      candidates.previous.length > 0 &&
+                      candidates.phase === "ready",
+                    busy: candidates.pendingAction === "previous",
+                    go: () => void candidates.previousPage(),
+                  }}
+                  style={actionsStyle}
+                  tone="quiet"
+                >
                   {retryVisible ? (
                     <Button
                       tone="quiet"
@@ -262,35 +179,12 @@ export function TimelineMentionActionControls({
                       aria-disabled={
                         candidates.pendingAction !== null || undefined
                       }
-                      onClick={(event) =>
-                        invokeRead(
-                          "retry",
-                          event.currentTarget,
-                          candidates.retry,
-                        )
-                      }
+                      onClick={() => void candidates.retry()}
                     >
                       Retry target read
                     </Button>
                   ) : null}
-                  {loadMoreVisible ? (
-                    <Button
-                      tone="quiet"
-                      aria-busy={candidates.pendingAction === "next"}
-                      aria-disabled={
-                        candidates.pendingAction !== null ||
-                        candidates.phase !== "ready" ||
-                        undefined
-                      }
-                      onClick={(event) =>
-                        invokeRead("next", event.currentTarget, candidates.next)
-                      }
-                    >
-                      Next targets
-                    </Button>
-                  ) : null}
                   <Button
-                    ref={restartButton}
                     tone="quiet"
                     aria-busy={candidates.pendingAction === "restart"}
                     aria-disabled={
@@ -298,17 +192,11 @@ export function TimelineMentionActionControls({
                       candidates.failure === "authority" ||
                       undefined
                     }
-                    onClick={(event) =>
-                      invokeRead(
-                        "restart",
-                        event.currentTarget,
-                        candidates.restart,
-                      )
-                    }
+                    onClick={() => void candidates.restart()}
                   >
                     Restart target discovery
                   </Button>
-                </div>
+                </ListPaging>
               </fieldset>
               <div style={actionsStyle}>
                 <Button

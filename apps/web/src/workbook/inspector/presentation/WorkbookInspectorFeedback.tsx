@@ -159,10 +159,13 @@ export function WorkbookInspectorFeedbackView({
 export function WorkbookInspectorNoticeView({
   notice,
   consume,
+  messageStyle,
   visible = true,
 }: {
   readonly notice: WorkbookInspectorNotice;
   readonly consume: (notice: WorkbookInspectorNotice) => boolean;
+  /** How a message that is not an error is laid out among its neighbours. */
+  readonly messageStyle?: CSSProperties | undefined;
   readonly visible?: boolean;
 }) {
   const emission = useWorkbookInspectorNotice(notice, consume);
@@ -175,6 +178,7 @@ export function WorkbookInspectorNoticeView({
       {visible ? (
         <WorkbookInspectorFeedbackView
           feedback={notice.feedback}
+          neutralStyle={messageStyle}
           announce={false}
         />
       ) : null}

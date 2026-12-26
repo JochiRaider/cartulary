@@ -28,7 +28,7 @@ and nowhere else in the browser.
 | [history.ts](history.ts) | Undo and redo of the last 100 changes; typing in one field joins one step, and so does a change that follows from it; steps apply by slide over later merges. |
 | [recovery.ts](recovery.ts) | The tab's `sessionStorage` record of unsaved work and a title awaiting a pick, checked on read, and removal of one deck's or every builder record. |
 | [remoteChange.ts](remoteChange.ts) | What an announced deck change (REQ-RC-140) asks of the controller. |
-| [savePolicy.ts](savePolicy.ts) | Save answers by outcome, retry delays and the header's `Saved`, `Syncing` and `Conflict` state. |
+| [savePolicy.ts](savePolicy.ts) | Save answers by outcome, retry delays and the header's `Saved`, `Syncing` and `Conflict` state, which the header shows after the word `Deck`. |
 | [sha256.ts](sha256.ts) | SHA-256 as the lowercase hex a deck keeps: a source's `text_sha256` and an image block's `file_sha256`. |
 | [starters.ts](starters.ts) | The seven starters as plain content, as a whole deck or one slide. |
 

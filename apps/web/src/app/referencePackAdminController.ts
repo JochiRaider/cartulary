@@ -550,7 +550,7 @@ export class ReferencePackAdminController {
       },
     });
     this.announce(
-      `${referencePackCommandLabel(operation.command)} submitted. Awaiting server acknowledgment.`,
+      `${referencePackCommandLabel(operation.command)} sent. Waiting for the server…`,
     );
     const purpose = referencePackJobPurpose(operation.command);
     if (purpose)
@@ -583,9 +583,7 @@ export class ReferencePackAdminController {
           problem: null,
         },
       });
-      this.announce(
-        `${referencePackCommandLabel(operation.command)} committed.`,
-      );
+      this.announce(`${referencePackCommandLabel(operation.command)} done.`);
       this.invalidateCatalog();
       return;
     }
@@ -654,7 +652,7 @@ export class ReferencePackAdminController {
       },
     });
     this.announce(
-      `${referencePackCommandLabel(operation.command)} ${result.kind === "uncertain" ? "has an uncertain outcome. Exact request recovery is available." : "was rejected."}`,
+      `${referencePackCommandLabel(operation.command)}${result.kind === "uncertain" ? ": outcome unknown. Recovery is available." : " was rejected."}`,
     );
   }
   private updateJob(
@@ -754,7 +752,7 @@ export class ReferencePackAdminController {
           problem: result.problem,
         }));
         this.announce(
-          `${referencePackCommandLabel(job.command)} observation unavailable. Retry observation is available.`,
+          `${referencePackCommandLabel(job.command)}: status could not be read. Check status is available.`,
         );
         if (result.problem.kind === "unavailable") void this.reconcile(false);
         return false;
@@ -766,7 +764,7 @@ export class ReferencePackAdminController {
           problem: referencePackContractProblem,
         }));
         this.announce(
-          `${referencePackCommandLabel(job.command)} returned an inconsistent observation. Retry observation is available.`,
+          `${referencePackCommandLabel(job.command)}: the status read was inconsistent. Check status is available.`,
         );
         return false;
       }
@@ -902,8 +900,8 @@ export class ReferencePackAdminController {
       }));
       this.announce(
         accepted
-          ? `${referencePackCommandLabel(job.command)} cancellation acknowledged. Current state: ${result.job.status.replaceAll("_", " ")}.`
-          : `${referencePackCommandLabel(job.command)} cancellation outcome uncertain. Retry cancellation request is available.`,
+          ? `${referencePackCommandLabel(job.command)}: cancellation requested. Current state: ${result.job.status.replaceAll("_", " ")}.`
+          : `${referencePackCommandLabel(job.command)}: cancellation outcome unknown. Retry cancellation is available.`,
       );
     } else {
       this.updateJob(id, (value) => ({
@@ -996,11 +994,10 @@ export class ReferencePackAdminController {
       ...this.state,
       diagnostics: { ...this.state.diagnostics, [id]: diagnostic },
     });
-    this.announce(
-      diagnostic.phase === "ready"
-        ? "Validation details loaded."
-        : "Validation details could not be loaded. Retry the read to inspect this outcome.",
-    );
+    if (diagnostic.phase !== "ready")
+      this.announce(
+        "Validation details could not be loaded. Retry the read to inspect this outcome.",
+      );
   }
   dismissJob(id: string) {
     const job = this.state.jobs[id];

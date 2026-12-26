@@ -10,6 +10,14 @@ import { expect } from "@playwright/test";
 import type { OwnedBrowserScope } from "../support/runtime/cleanup";
 import { settledAlternative } from "../support/runtime/settledAlternative";
 
+/** The promoted-field form of Incident controls. Its fields are found by their labels. */
+export function promotedIncidentFields(page: Page) {
+  return page.getByRole("region", {
+    name: "Promoted incident fields",
+    exact: true,
+  });
+}
+
 export async function openIncidentFromLanding(page: Page, incidentId: string) {
   await new IncidentDirectory(page).goto();
   await page.getByTestId(landingIncidentOpenButtonTestId(incidentId)).click();
@@ -163,18 +171,18 @@ export class IncidentDirectory {
     tlp?: string;
   }) {
     if (options.tlp !== undefined) {
-      await this.page
-        .getByTestId(incidentAdministrationTestId("patch-tlp"))
+      await promotedIncidentFields(this.page)
+        .getByLabel("TLP", { exact: true })
         .selectOption(options.tlp);
     }
     if (options.currentPhase !== undefined) {
-      await this.page
-        .getByTestId(incidentAdministrationTestId("patch-current-phase"))
+      await promotedIncidentFields(this.page)
+        .getByLabel("Current phase", { exact: true })
         .fill(options.currentPhase);
     }
     if (options.externalCase !== undefined) {
-      await this.page
-        .getByTestId(incidentAdministrationTestId("patch-external-case"))
+      await promotedIncidentFields(this.page)
+        .getByLabel("Primary external case", { exact: true })
         .fill(options.externalCase);
     }
     await this.page
@@ -193,7 +201,7 @@ export class IncidentDirectory {
     });
     const closeButton = settings.getByRole("button", {
       exact: true,
-      name: "Close",
+      name: "Close account settings",
     });
     const shellWithoutSettings = this.page
       .getByTestId(appRouteTestId("app-shell"))

@@ -63,7 +63,6 @@ import {
   type GridEditorAdapter,
   type GridEditorFocusTarget,
   type GridHandle,
-  type GridInteractionMode,
   type GridRowGutter,
   type GridRowIdentity,
   type GridSemanticStateInput,
@@ -132,9 +131,12 @@ import {
   toggleSemanticRecordRange,
 } from "./semanticSelectionPolicy";
 import {
+  type GridRowSelectionState,
   type GridSemanticMarker,
-  gridRowGutterMarkers,
-  gridSemanticStateClassNames,
+  gridCellStateClassNames,
+  gridPendingRowMarkers,
+  gridRowSelectionAttributes,
+  gridRowSelectionClassNames,
   mergeGridSemanticState,
   resolveGridSemanticState,
 } from "./semanticState";
@@ -547,15 +549,13 @@ function activeEditorsEqual(
 function createTestSupportSemanticState<Row>({
   activeRowIdentity,
   bulkSelection,
-  dataState,
   editable,
   getCellState,
-  getRowState,
   rows,
   surface,
 }: Pick<
   SemanticDataGridProps<Row>,
-  "activeRowIdentity" | "dataState" | "getCellState" | "getRowState" | "surface"
+  "activeRowIdentity" | "getCellState" | "surface"
 > & {
   readonly bulkSelection: SemanticDataGridProps<Row>["coreRecordBulkSelection"];
   readonly editable: boolean;
@@ -569,19 +569,15 @@ function createTestSupportSemanticState<Row>({
           bulkSelection.selectedRecordIds,
           bulkSelection.isRecordSelectable,
         );
-  const rowStateFor = (row: GridDataRow<Row>): GridSemanticStateInput =>
-    mergeGridSemanticState(getRowState?.(row), {
-      bulkSelected:
-        row.rowIdentity.kind === "core_record" &&
-        bulkSelection?.selectedRecordIds.has(row.rowIdentity.recordId) === true,
-      inspectorActive:
-        activeRowIdentity !== null &&
-        activeRowIdentity !== undefined &&
-        gridRowIdentitiesEqual(row.rowIdentity, activeRowIdentity),
-      readOnlyOrDerived: !editable,
-      saved: true,
-      stale: dataState?.kind === "stale_error",
-    });
+  const rowStateFor = (row: GridDataRow<Row>): GridRowSelectionState => ({
+    bulkSelected:
+      row.rowIdentity.kind === "core_record" &&
+      bulkSelection?.selectedRecordIds.has(row.rowIdentity.recordId) === true,
+    inspectorActive:
+      activeRowIdentity !== null &&
+      activeRowIdentity !== undefined &&
+      gridRowIdentitiesEqual(row.rowIdentity, activeRowIdentity),
+  });
   const cellStateFor = (row: GridDataRow<Row>, column: GridColumn<Row>) => {
     const rowState = rowStateFor(row);
     return mergeGridSemanticState(
@@ -604,10 +600,7 @@ function createTestSupportSemanticState<Row>({
       },
     );
   };
-  // What the owner reports for the row itself, shown in its gutter. A stale
-  // block is told by the grid's body state, not by a marker on every row.
-  const rowOwnerStateFor = (row: GridDataRow<Row>) => getRowState?.(row);
-  return { bulkSelectionState, cellStateFor, rowOwnerStateFor, rowStateFor };
+  return { bulkSelectionState, cellStateFor, rowStateFor };
 }
 
 export type {
@@ -653,7 +646,6 @@ export type {
   GridPasteTargetResolution,
   GridRowGutter,
   GridRowIdentity,
-  GridRowStateInput,
   GridSemanticStateInput,
   GridSortDirection,
   GridSortEntry,
@@ -727,6 +719,7 @@ function TestGridHeader<Row>({
           <th
             role="columnheader"
             scope="col"
+            aria-label={grouping ? undefined : rowGutter?.accessibleLabel}
             data-testid={grouping ? undefined : rowGutter?.headerTestId}
           >
             {grouping
@@ -811,7 +804,7 @@ function TestGridBody<Row>({
   editable,
   focusSemanticAnchor,
   grouped,
-  interactionMode,
+  editRefusal,
   onCopyCell,
   onFillCells,
   onSelectRecord,
@@ -822,7 +815,6 @@ function TestGridBody<Row>({
   rangeRef,
   renderedRows,
   rowGutter,
-  rowOwnerStateFor,
   rowStateFor,
   setActiveEditor,
   setKeyboardAnnouncement,
@@ -848,7 +840,7 @@ function TestGridBody<Row>({
   readonly editable: boolean;
   readonly focusSemanticAnchor: (anchor: GridCellAnchor) => boolean;
   readonly grouped: boolean;
-  readonly interactionMode: GridInteractionMode;
+  readonly editRefusal: string | null;
   readonly onCopyCell: SemanticDataGridProps<Row>["onCopyCell"];
   readonly onFillCells: SemanticDataGridProps<Row>["onFillCells"];
   readonly onSelectRecord: (row: GridDataRow<Row>, shiftKey: boolean) => void;
@@ -859,10 +851,7 @@ function TestGridBody<Row>({
   readonly rangeRef: MutableRefObject<GridCellRange | null>;
   readonly renderedRows: readonly TestPresentationRow<Row>[];
   readonly rowGutter: GridRowGutter | undefined;
-  readonly rowOwnerStateFor: (
-    row: GridDataRow<Row>,
-  ) => GridSemanticStateInput | undefined;
-  readonly rowStateFor: (row: GridDataRow<Row>) => GridSemanticStateInput;
+  readonly rowStateFor: (row: GridDataRow<Row>) => GridRowSelectionState;
   readonly setActiveEditor: (editor: TestActiveEditor | null) => void;
   readonly setKeyboardAnnouncement: (announcement: string) => void;
   readonly surface: SemanticDataGridProps<Row>["surface"];
@@ -893,7 +882,7 @@ function TestGridBody<Row>({
             focusSemanticAnchor={focusSemanticAnchor}
             gridRow={row.gridRow}
             grouped={grouped}
-            interactionMode={interactionMode}
+            editRefusal={editRefusal}
             key={row.key}
             onCopyCell={onCopyCell}
             onFillCells={onFillCells}
@@ -904,7 +893,6 @@ function TestGridBody<Row>({
             publishActiveCell={publishActiveCell}
             rangeRef={rangeRef}
             rowGutter={rowGutter}
-            rowOwnerState={rowOwnerStateFor(row.gridRow)}
             rowState={rowStateFor(row.gridRow)}
             setActiveEditor={setActiveEditor}
             setKeyboardAnnouncement={setKeyboardAnnouncement}
@@ -966,7 +954,7 @@ function TestGridDataRow<Row>({
   focusSemanticAnchor,
   gridRow,
   grouped,
-  interactionMode,
+  editRefusal,
   onCopyCell,
   onFillCells,
   onSelectRecord,
@@ -976,14 +964,12 @@ function TestGridDataRow<Row>({
   publishActiveCell,
   rangeRef,
   rowGutter,
-  rowOwnerState,
   rowState,
   setActiveEditor,
   setKeyboardAnnouncement,
   surface,
   updateRange,
 }: {
-  readonly rowOwnerState: GridSemanticStateInput | undefined;
   readonly actionsColumn: GridActionsColumn<Row> | undefined;
   readonly activeEditor: TestActiveEditor | null;
   readonly bulkSelection: GridCoreRecordBulkSelection<Row> | undefined;
@@ -999,7 +985,7 @@ function TestGridDataRow<Row>({
   readonly focusSemanticAnchor: (anchor: GridCellAnchor) => boolean;
   readonly gridRow: GridDataRow<Row>;
   readonly grouped: boolean;
-  readonly interactionMode: GridInteractionMode;
+  readonly editRefusal: string | null;
   readonly onCopyCell: SemanticDataGridProps<Row>["onCopyCell"];
   readonly onFillCells: SemanticDataGridProps<Row>["onFillCells"];
   readonly onSelectRecord: (row: GridDataRow<Row>, shiftKey: boolean) => void;
@@ -1009,7 +995,7 @@ function TestGridDataRow<Row>({
   readonly publishActiveCell: (anchor: GridCellAnchor | null) => void;
   readonly rangeRef: MutableRefObject<GridCellRange | null>;
   readonly rowGutter: GridRowGutter | undefined;
-  readonly rowState: GridSemanticStateInput;
+  readonly rowState: GridRowSelectionState;
   readonly setActiveEditor: (editor: TestActiveEditor | null) => void;
   readonly setKeyboardAnnouncement: (announcement: string) => void;
   readonly surface: SemanticDataGridProps<Row>["surface"];
@@ -1023,7 +1009,8 @@ function TestGridDataRow<Row>({
       : null;
   return (
     <tr
-      {...testSemanticAttributes("row", rowState, "data row")}
+      {...gridRowSelectionAttributes(rowState)}
+      className={gridRowSelectionClassNames(rowState)}
       data-grid-row-identity-kind={gridRow.rowIdentity.kind}
       data-grid-row-version={coreRowVersion(gridRow) ?? undefined}
       data-grid-record-id={coreRecordId(gridRow) ?? undefined}
@@ -1075,9 +1062,6 @@ function TestGridDataRow<Row>({
           data-testid={gridRow.gutterTestId}
           scope="row"
         >
-          <TestStateMarkers
-            markers={gridRowGutterMarkers(rowOwnerState, "data row")}
-          />
           {gridRow.gutterContent ?? gridRow.gutterLabel ?? ""}
         </th>
       )}
@@ -1092,7 +1076,7 @@ function TestGridDataRow<Row>({
           editable={editable}
           focusSemanticAnchor={focusSemanticAnchor}
           gridRow={gridRow}
-          interactionMode={interactionMode}
+          editRefusal={editRefusal}
           key={column.fieldKey}
           onCopyCell={onCopyCell}
           onFillCells={onFillCells}
@@ -1123,7 +1107,7 @@ function TestGridDataCell<Row>({
   editable,
   focusSemanticAnchor,
   gridRow,
-  interactionMode,
+  editRefusal,
   onCopyCell,
   onFillCells,
   pendingRangeEnd,
@@ -1144,7 +1128,7 @@ function TestGridDataCell<Row>({
   readonly editable: boolean;
   readonly focusSemanticAnchor: (anchor: GridCellAnchor) => boolean;
   readonly gridRow: GridDataRow<Row>;
-  readonly interactionMode: GridInteractionMode;
+  readonly editRefusal: string | null;
   readonly onCopyCell: SemanticDataGridProps<Row>["onCopyCell"];
   readonly onFillCells: SemanticDataGridProps<Row>["onFillCells"];
   readonly pendingRangeEnd: MutableRefObject<GridCellAnchor | null>;
@@ -1166,7 +1150,7 @@ function TestGridDataCell<Row>({
   const editorActive = activeEditorsEqual(activeEditor, anchor, surface);
   return (
     <td
-      {...testSemanticAttributes("cell", cellState, column.label)}
+      {...testCellSemanticAttributes(cellState, column.label)}
       data-grid-field-key={column.fieldKey}
       role="gridcell"
       tabIndex={-1}
@@ -1222,7 +1206,7 @@ function TestGridDataCell<Row>({
           event,
           focusSemanticAnchor,
           gridRow,
-          interactionMode,
+          editRefusal,
           onFillCells,
           pendingRangeEnd,
           presentation,
@@ -1355,8 +1339,8 @@ function TestGridDraftRow<Row>({
           scope="row"
         >
           <TestStateMarkers
-            markers={gridRowGutterMarkers(
-              { pending: draftRow.pending },
+            markers={gridPendingRowMarkers(
+              draftRow.pending,
               gridNewRowGutterName.toLowerCase(),
             )}
           />
@@ -1447,7 +1431,7 @@ function handleTestCellKeyDown<Row>({
   event,
   focusSemanticAnchor,
   gridRow,
-  interactionMode,
+  editRefusal,
   onFillCells,
   pendingRangeEnd,
   presentation,
@@ -1465,7 +1449,7 @@ function handleTestCellKeyDown<Row>({
   readonly event: KeyboardEvent<HTMLTableCellElement>;
   readonly focusSemanticAnchor: (anchor: GridCellAnchor) => boolean;
   readonly gridRow: GridDataRow<Row>;
-  readonly interactionMode: GridInteractionMode;
+  readonly editRefusal: string | null;
   readonly onFillCells: SemanticDataGridProps<Row>["onFillCells"];
   readonly pendingRangeEnd: MutableRefObject<GridCellAnchor | null>;
   readonly presentation: ReturnType<typeof buildSemanticPresentationModel<Row>>;
@@ -1491,10 +1475,7 @@ function handleTestCellKeyDown<Row>({
     model: presentation,
     pageSize: 10,
     range: rangeRef.current,
-    readOnlyLabel:
-      interactionMode.kind === "read_only"
-        ? interactionMode.label
-        : "This workbook is read-only.",
+    readOnlyLabel: editRefusal ?? "",
     row: gridRow,
   });
   if (decision.kind === "focus_draft") {
@@ -1621,7 +1602,6 @@ function useSemanticDataGridTestSupport<Row>(
     density = "default",
     draftRow: ownerDraftRow,
     getCellState,
-    getRowState,
     grouping = null,
     keyboardNavigation = "region",
     interactionMode,
@@ -1634,6 +1614,7 @@ function useSemanticDataGridTestSupport<Row>(
     onSelectRow,
     onSortChange,
     dataRows: ownerDataRows,
+    readOnlyDescription,
     rowGutter,
     sort = [],
     surface,
@@ -1649,6 +1630,7 @@ function useSemanticDataGridTestSupport<Row>(
     interactionMode,
     onFillCells,
     onClearCells,
+    readOnlyDescription,
     surface,
   });
   const effectiveInteractionMode = capabilities.interactionMode;
@@ -1720,14 +1702,12 @@ function useSemanticDataGridTestSupport<Row>(
   focusCommand.current = focusRequests.requestFocus;
   assertGridRows(ownerDataRows);
 
-  const { bulkSelectionState, cellStateFor, rowOwnerStateFor, rowStateFor } =
+  const { bulkSelectionState, cellStateFor, rowStateFor } =
     createTestSupportSemanticState({
       activeRowIdentity,
       bulkSelection: effectiveBulkSelection,
-      dataState,
       editable,
       getCellState,
-      getRowState,
       rows: dataRows,
       surface,
     });
@@ -1816,6 +1796,7 @@ function useSemanticDataGridTestSupport<Row>(
                 dataState.kind === "initial_loading" ||
                 dataState.kind === "refreshing"
               }
+              aria-description={capabilities.readOnlyDescription ?? undefined}
               aria-readonly={!editable}
               role="grid"
               style={{ minWidth: 0, width: "100%" }}
@@ -1855,7 +1836,7 @@ function useSemanticDataGridTestSupport<Row>(
                 editable={editable}
                 focusSemanticAnchor={focusSemanticAnchor}
                 grouped={grouping !== null && grouping !== undefined}
-                interactionMode={effectiveInteractionMode}
+                editRefusal={capabilities.editRefusal}
                 onCopyCell={onCopyCell}
                 onFillCells={onFillCells}
                 onSelectRecord={(gridRow, shiftKey) => {
@@ -1884,7 +1865,6 @@ function useSemanticDataGridTestSupport<Row>(
                 rangeRef={rangeRef}
                 renderedRows={renderedRows}
                 rowGutter={rowGutter}
-                rowOwnerStateFor={rowOwnerStateFor}
                 rowStateFor={rowStateFor}
                 setActiveEditor={setActiveEditor}
                 setKeyboardAnnouncement={setKeyboardAnnouncement}
@@ -2273,29 +2253,17 @@ function TestGridEditor<Row>({
   );
 }
 
-function testSemanticAttributes(
-  scope: "cell" | "row",
+function testCellSemanticAttributes(
   input: GridSemanticStateInput,
   label: string,
 ) {
   const state = resolveGridSemanticState(input, label);
   return {
     "aria-busy": state.stateIds.includes("pending") || undefined,
-    "aria-current":
-      scope === "row" && state.stateIds.includes("inspector-active")
-        ? true
-        : undefined,
     "aria-description": state.description,
     "aria-invalid": state.stateIds.includes("invalid") || undefined,
-    "aria-readonly":
-      scope === "cell" && state.stateIds.includes("read-only")
-        ? true
-        : undefined,
-    "aria-selected":
-      scope === "row" && state.stateIds.includes("bulk-selected")
-        ? true
-        : undefined,
-    className: gridSemanticStateClassNames(scope, state),
+    "aria-readonly": state.stateIds.includes("read-only") ? true : undefined,
+    className: gridCellStateClassNames(state),
     "data-grid-primary-state": state.primary,
     "data-grid-semantic-states": state.stateIds.join(" "),
   } as const;

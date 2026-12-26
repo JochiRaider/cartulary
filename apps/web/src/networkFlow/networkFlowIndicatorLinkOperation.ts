@@ -282,7 +282,7 @@ function invalidLinkReceipt(): IndicatorLinkWriteError {
     kind: "read_failed",
     field: null,
     message:
-      "The link response could not be verified. The binding may exist. Recover this exact request before starting another link.",
+      "The server's answer could not be verified. The link may have been made. Recover this request before starting another link.",
   });
 }
 

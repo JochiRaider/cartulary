@@ -1,5 +1,6 @@
 import {
   cartularyDesignTokenVars,
+  incidentControlsSurfaceTestId,
   workbookPreferenceTestId,
 } from "@cartulary/ui-contracts";
 import { expect } from "./fixtures";
@@ -37,6 +38,8 @@ import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import { createRichTimelineIncident } from "./support/visual/timelineVisualFixture";
 
+test.use({ runtimeErrors: "reject" });
+
 test("Capture Membership audit loading inspected stale empty cursor recovery and density.", async ({
   testActorPage: page,
 }) => {
@@ -59,7 +62,7 @@ test("Capture Membership audit loading inspected stale empty cursor recovery and
     anchor: { locator: panel, align: "start" },
   });
   loading.release();
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   await panel.getByRole("button", { name: /^Inspect / }).click();
   const changes = panel.getByRole("region", {
     name: "Published field changes",
@@ -93,10 +96,10 @@ test("Capture Membership audit loading inspected stale empty cursor recovery and
   fixture.setPage([membershipBrowserEvent(fixture.incidentId)], "next-page");
   await panel.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(
-    panel.getByRole("button", { name: "Next page", exact: true }),
+    panel.getByRole("button", { name: "Next", exact: true }),
   ).toBeEnabled();
   fixture.fail("invalid_pagination_request", "cursor_expired");
-  await panel.getByRole("button", { name: "Next page", exact: true }).click();
+  await panel.getByRole("button", { name: "Next", exact: true }).click();
   await expect(
     panel.getByRole("button", { name: "Reload first page", exact: true }),
   ).toBeVisible();
@@ -109,7 +112,7 @@ test("Capture Membership audit loading inspected stale empty cursor recovery and
   await panel
     .getByRole("button", { name: "Reload first page", exact: true })
     .click();
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   await panel.getByRole("button", { name: /^Inspect / }).click();
   await page.setViewportSize({ width: 390, height: 480 });
   await scrollChanges();
@@ -152,7 +155,7 @@ test("Capture Membership audit loading inspected stale empty cursor recovery and
       reloadVisualApplication(page));
 
     await openMembershipAudit(page);
-    await expect(panel.getByRole("status")).toContainText("Page 1:");
+    await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
     await expect(panel).toHaveCSS(
       "font-size",
       cartularyDesignTokenVars[`--ct-density-${density}-fontSize`],
@@ -226,7 +229,9 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
     anchor: { locator: panel, align: "start" },
   });
   pending.release();
-  await expect(panel.getByText(/has an uncertain outcome/u)).toBeVisible();
+  await expect(
+    panel.getByText(/outcome of the membership change is unknown/u),
+  ).toBeVisible();
   await assertViewportVisualRegression(
     page,
     "membership-management-uncertain",
@@ -239,13 +244,14 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
     }),
   ]);
   await panel
-    .getByRole("button", { name: "Observe current membership", exact: true })
+    .getByRole("button", { name: "Check current membership", exact: true })
     .click();
-  await expect(
-    panel.getByText(/Observed role: reviewer; version: 2/u),
-  ).toBeVisible();
+  await expect(panel.getByText(/Current role: reviewer/u)).toHaveAttribute(
+    "data-membership-version",
+    "2",
+  );
   await panel
-    .getByRole("button", { name: "Review observed membership", exact: true })
+    .getByRole("button", { name: "Review current membership", exact: true })
     .first()
     .click();
   fixture.mutation(
@@ -269,7 +275,7 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
   await panel
     .getByRole("button", { name: "Retry member refresh", exact: true })
     .click();
-  await expect(panel.getByText(/Page 1:/u)).toBeVisible();
+  await expect(panel.getByText(/\d+ members?\./u)).toBeVisible();
   await panel
     .getByRole("button", {
       name: /^Remove incident access for Response analyst/u,
@@ -321,14 +327,16 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
       reloadVisualApplication(page));
 
     await openMembershipManagement(page);
-    await expect(panel.getByText(/Page 1:/u)).toBeVisible();
+    await expect(panel.getByText(/\d+ members?\./u)).toBeVisible();
     await expect(panel).toHaveCSS(
       "font-size",
       cartularyDesignTokenVars[`--ct-density-${density}-fontSize`],
     );
+    // A member's card keeps the card's padding in every density; the cell
+    // padding token belongs to grid cells and list rows.
     await expect(panel.getByRole("article")).toHaveCSS(
       "padding",
-      cartularyDesignTokenVars[`--ct-density-${density}-cellPadding`],
+      cartularyDesignTokenVars["--ct-spacing-md"],
     );
     await panel
       .getByRole("button", { name: /^Change role for Response analyst/u })
@@ -389,11 +397,12 @@ test("Capture Metadata editing loading dirty conflict uncertainty confirmation r
     anchor: { locator: review, align: "start" },
   });
   await panel
-    .getByRole("button", { name: "Observe current values", exact: true })
+    .getByRole("button", { name: "Check current values", exact: true })
     .click();
-  await expect(
-    panel.getByText("Incident controls synced.", { exact: true }),
-  ).toBeVisible();
+  await expect(panel).toHaveAttribute(
+    "data-incident-controls-load-state",
+    "synced",
+  );
   await panel
     .getByRole("button", { name: "Use this version", exact: true })
     .click();
@@ -498,8 +507,8 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
     // Independent observations can change the drawer height. Settle them before
     // focus and scroll establish this lifecycle fixture's capture position.
     await expect(
-      page.getByText("Incident controls synced.", { exact: true }),
-    ).toBeVisible();
+      page.getByTestId(incidentControlsSurfaceTestId()),
+    ).toHaveAttribute("data-incident-controls-load-state", "synced");
     for (const kind of ["home", "default"] as const) {
       await expect(
         page.getByTestId(workbookPreferenceTestId(kind, "read")),
@@ -611,13 +620,15 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
   );
   await confirm.click();
   await expect.poll(() => writes).toBe(1);
-  await expect(panel.getByText(/Close request sent/u)).toBeVisible();
+  await expect(panel.getByText(/Close incident sent/u)).toBeVisible();
   // The confirmation stays disabled while the close request is in flight.
   await capture("lifecycle-pending", confirm, false);
   pending.release();
-  await expect(panel.getByText(/Close result is uncertain/u)).toBeVisible();
+  await expect(
+    panel.getByText(/Close incident: outcome unknown/u),
+  ).toBeVisible();
   const replay = panel.getByRole("button", {
-    name: "Replay original action",
+    name: "Send again",
     exact: true,
   });
 
@@ -626,7 +637,7 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
   await replay.click();
   await expect(
     panel.getByText(
-      /The action is confirmed, but current state could not be refreshed/u,
+      /The action is done, but the incident's current state could not be refreshed/u,
     ),
   ).toBeVisible();
   const refresh = panel.getByRole("button", {
@@ -638,8 +649,8 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
   failedReads = false;
   await refresh.click();
   await expect(
-    panel.getByText(/Current accepted state: Closed, read-only · Version 2/u),
-  ).toBeVisible();
+    panel.getByText(/Current state: Closed, read-only/u),
+  ).toHaveAttribute("data-incident-version", "2");
   await capture("lifecycle-closed", panel);
   for (const density of ["compact", "comfortable"] as const) {
     await selectVisualDensity(page, density);
@@ -652,9 +663,11 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
       "font-size",
       cartularyDesignTokenVars[`--ct-density-${density}-fontSize`],
     );
+    // The card keeps the card's padding in every density; only its type
+    // follows the density.
     await expect(panel).toHaveCSS(
       "padding",
-      cartularyDesignTokenVars[`--ct-density-${density}-cellPadding`],
+      cartularyDesignTokenVars["--ct-spacing-md"],
     );
     await reason.fill("Review new evidence before reopening.");
     await panel

@@ -42,9 +42,9 @@ export function NetworkFlowImportSurface({
           summary: completed
             ? "Import completed"
             : attention
-              ? "Review retained import"
+              ? "Review import"
               : state.stage === "mapping"
-                ? "Mapping retained"
+                ? "Mapping kept"
                 : "Import in progress",
           attention: completed
             ? "completed"

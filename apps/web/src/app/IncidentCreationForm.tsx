@@ -206,7 +206,6 @@ export function IncidentCreationForm({
       aria-label="New incident"
       aria-busy={busy}
       noValidate
-      data-testid={incidentLandingTestId("create-form")}
       style={{
         ...formGridStyle,
         minWidth: 0,
@@ -297,8 +296,8 @@ export function IncidentCreationForm({
             color: "var(--ct-colors-ink-muted)",
           }}
         >
-          Closing this form does not cancel creation. Keep this tab open to
-          retain recovery.
+          Closing this form does not cancel creation. Keep this tab open so that
+          recovery stays available.
         </p>
       ) : null}
       <div

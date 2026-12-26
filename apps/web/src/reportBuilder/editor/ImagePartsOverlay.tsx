@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 
+import { PicturePart } from "../../shared/controls/controls";
 import type { Point, Rect } from "./canvasGeometry";
 import {
   arrowEnds,
@@ -364,8 +365,8 @@ export function ImagePartsOverlay({
             ? arrowEnds(at, mark).end
             : { x: rect.x + rect.width, y: rect.y + rect.height };
         return (
-          // biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command
-          <button
+          <PicturePart
+            kind="image_part"
             aria-label={partLabel(body, part)}
             aria-pressed={isSelected}
             className="rb-image-part"
@@ -405,7 +406,6 @@ export function ImagePartsOverlay({
               else controls.current.delete(partKey(part));
             }}
             style={box(hit)}
-            type="button"
           >
             {isSelected ? (
               <span
@@ -437,7 +437,7 @@ export function ImagePartsOverlay({
                 }}
               />
             ) : null}
-          </button>
+          </PicturePart>
         );
       })}
       {draftShape === null ? null : (

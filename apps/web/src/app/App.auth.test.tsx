@@ -279,7 +279,7 @@ describe("ordinary app shell", () => {
       screen.getByTestId(publicErrorSummaryTestIds("landing").details)
         .textContent,
     ).toBe("");
-    await openAccountSecurity();
+    await openAccountSecurity(false);
     await waitFor(() =>
       expect(
         screen.getByTestId(publicErrorCodeTestId("account")).textContent,
@@ -367,7 +367,7 @@ describe("ordinary app shell", () => {
       screen.getByTestId(publicErrorSummaryTestIds("landing").message)
         .textContent,
     ).toBe("");
-    await openAccountSecurity();
+    await openAccountSecurity(false);
     await waitFor(() =>
       expect(
         screen.getByTestId(publicErrorCodeTestId("account")).textContent,
@@ -1153,7 +1153,8 @@ describe("ordinary app shell", () => {
         .textContent,
     ).toContain("Field: code");
     expectPrivateErrorProbeNotRendered();
-    await expectStableFetchCount(fetchMock, 8);
+    // The begun enrollment changed the authenticator state, which is read again.
+    await expectStableFetchCount(fetchMock, 9);
   });
 
   it("ordinary deployment-admin controls create and load users, send versioned patch requests, and surface user_version_conflict plus last_deployment_admin on the shell", async () => {
@@ -1310,8 +1311,9 @@ describe("ordinary app shell", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByTestId(deploymentAdminTestId("target-user-version"))
-          .textContent,
+        screen
+          .getByTestId(deploymentAdminTestId("target-user-detail"))
+          .getAttribute("data-user-version"),
       ).toBe("1");
     });
     expect(
@@ -1346,6 +1348,12 @@ describe("ordinary app shell", () => {
       is_deployment_admin: false,
     });
 
+    // The MFA choice joins the same edit and is sent only because it changed.
+    const mfaRequired = screen.getByTestId(
+      deploymentAdminTestId("patch-mfa-required"),
+    ) as HTMLInputElement;
+    expect(mfaRequired.checked).toBe(true);
+    fireEvent.click(mfaRequired);
     fireEvent.click(screen.getByTestId(deploymentAdminTestId("patch-user")));
 
     await waitFor(() => {
@@ -1361,6 +1369,7 @@ describe("ordinary app shell", () => {
     expect(patchConflictRequest.body).toEqual({
       base_user_version: 1,
       display_name: "Reviewed edit",
+      mfa_required: false,
     });
 
     fireEvent.click(
@@ -1373,8 +1382,9 @@ describe("ordinary app shell", () => {
     );
     await waitFor(() => {
       expect(
-        screen.getByTestId(deploymentAdminTestId("target-user-version"))
-          .textContent,
+        screen
+          .getByTestId(deploymentAdminTestId("target-user-detail"))
+          .getAttribute("data-user-version"),
       ).toBe("9");
     });
     fireEvent.click(
@@ -1398,7 +1408,7 @@ describe("ordinary app shell", () => {
     });
     expect(
       screen.getByTestId(deploymentAdminTestId("status")).textContent,
-    ).toBe("Patch local user failed");
+    ).toBe("Save user failed");
     expect(findFetchCalls(fetchMock, "/api/v1/users", "POST")).toHaveLength(1);
     expect(
       findFetchCalls(
@@ -1509,7 +1519,7 @@ describe("ordinary app shell", () => {
     await waitFor(() => {
       expect(
         screen.getByTestId(deploymentAdminTestId("status")).textContent,
-      ).toBe("Loading target user");
+      ).toBe("Loading user…");
     });
 
     expect(screen.queryByTestId(deploymentAdminTestId("patch-user"))).toBe(
@@ -1541,13 +1551,14 @@ describe("ordinary app shell", () => {
     );
     await waitFor(() => {
       expect(
-        screen.getByTestId(deploymentAdminTestId("target-user-version"))
-          .textContent,
+        screen
+          .getByTestId(deploymentAdminTestId("target-user-detail"))
+          .getAttribute("data-user-version"),
       ).toBe("7");
     });
     expect(
       screen.getByTestId(deploymentAdminTestId("status")).textContent,
-    ).toBe("Loaded target user");
+    ).toBe("");
     fireEvent.change(
       screen.getByTestId(deploymentAdminTestId("patch-display-name")),
       { target: { value: "Reviewed edit" } },
@@ -1569,7 +1580,7 @@ describe("ordinary app shell", () => {
     });
     expect(
       screen.getByTestId(deploymentAdminTestId("status")).textContent,
-    ).toBe("Patch local user failed");
+    ).toBe("Save user failed");
     const patchRequest = requireJSONRequest(
       fetchMock,
       "/api/v1/users/00000000-0000-4000-8000-000000000002",
@@ -1592,7 +1603,7 @@ describe("ordinary app shell", () => {
     ).toHaveLength(2);
     expect(
       screen.getByTestId(deploymentAdminTestId("status")).textContent,
-    ).toBe("Patch local user failed");
+    ).toBe("Save user failed");
   });
 
   it("route-boundary deployment-admin load and action errors render public envelopes without private details", async () => {
@@ -1789,7 +1800,7 @@ describe("ordinary app shell", () => {
       null,
     );
     expect(
-      screen.queryByTestId(deploymentAdminTestId("target-user-version")),
+      screen.queryByTestId(deploymentAdminTestId("target-user-detail")),
     ).toBe(null);
     expect(screen.queryByTestId(deploymentAdminTestId("patch-user"))).toBe(
       null,
@@ -1803,8 +1814,9 @@ describe("ordinary app shell", () => {
     );
     await waitFor(() => {
       expect(
-        screen.getByTestId(deploymentAdminTestId("target-user-version"))
-          .textContent,
+        screen
+          .getByTestId(deploymentAdminTestId("target-user-detail"))
+          .getAttribute("data-user-version"),
       ).toBe("7");
     });
     fireEvent.change(
@@ -2106,13 +2118,16 @@ function renderApp() {
   return render(<AppRoot />);
 }
 
-async function openAccountSecurity() {
+/** The credential forms follow the read state; a failed read shows none. */
+async function openAccountSecurity(credentialForms = true) {
   fireEvent.click(
     await screen.findByLabelText("Account and application navigation"),
   );
   fireEvent.click(screen.getByRole("menuitem", { name: "Account settings" }));
   fireEvent.click(screen.getByRole("tab", { name: "Security" }));
-  await screen.findByTestId(accountTestId("password-current"));
+  await screen.findByTestId(
+    accountTestId(credentialForms ? "password-current" : "refresh-state"),
+  );
 }
 
 async function openDeploymentAdministration() {

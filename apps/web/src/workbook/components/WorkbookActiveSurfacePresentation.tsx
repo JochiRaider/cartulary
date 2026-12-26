@@ -8,6 +8,7 @@ import {
   reportingProfileId,
 } from "../../extensions/extensionWorkspaceIdentities";
 import type { SheetRef } from "../../shared/sheetRef";
+import type { WorkspaceStatusStrip } from "../../shared/WorkspaceStatusLine";
 import type {
   AuthorizationDenialReport,
   WorkbookIncidentRole,
@@ -29,9 +30,9 @@ import {
 type SharedWorkspaceProps = {
   /**
    * The workspace's status strip, complete, holding the status the workspace
-   * passes. The workspace places the result as its last row.
+   * reports as typed items. The workspace places the result as its last row.
    */
-  readonly statusStrip: (workspaceStatus?: ReactNode) => ReactNode;
+  readonly statusStrip: WorkspaceStatusStrip;
   readonly workAreaFrame: ComponentType<{ readonly children: ReactNode }>;
   readonly workbookNavigation?: ReactNode;
   readonly apiBase: string | undefined;

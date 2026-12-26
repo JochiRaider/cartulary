@@ -7,6 +7,7 @@ import type {
   NetworkFlowGraphSemanticQuery,
   NetworkFlowSavedGraph,
 } from "../services/networkFlowContractAdapter";
+import { normalizeSavedGraphDisplayName } from "../services/networkFlowContractAdapter";
 import type { NetworkFlowExtensionResourceChange } from "./networkFlowCollaborationInterpreter";
 import type { NetworkFlowRequestError } from "./networkFlowErrors";
 import {
@@ -49,8 +50,13 @@ type SavedGraphPreparation = {
   readonly intent: SavedGraphIntent;
   readonly draft: string;
 };
-type SavedGraphOperation = SavedGraphPreparation &
-  (
+type SavedGraphOperation = SavedGraphPreparation & {
+  /**
+   * The analyst has typed in the name field or submitted it. Until then the
+   * dialog shows no validation of the name (Design §12.8).
+   */
+  readonly nameEntered: boolean;
+} & (
     | {
         readonly phase: "preparing";
         readonly attempt: null;
@@ -573,7 +579,7 @@ export class SavedGraphController {
       if (generation !== this.generation || !this.current(scope, true)) return;
       const error = savedGraphReadFailure(
         caught,
-        "Saved graphs could not be read. Reload to recover current declarations.",
+        "Saved graphs could not be read. Reload to see them.",
       );
       this.handleReadFailure(error, "list");
       this.update({ listState: "error", listError: error });
@@ -607,6 +613,7 @@ export class SavedGraphController {
       operation: {
         intent,
         draft,
+        nameEntered: false,
         phase: "preparing",
         attempt: null,
         receipt: null,
@@ -634,6 +641,7 @@ export class SavedGraphController {
       operation: {
         intent,
         draft: op.draft,
+        nameEntered: op.nameEntered,
         phase: "preparing",
         attempt: null,
         receipt: null,
@@ -664,6 +672,7 @@ export class SavedGraphController {
       operation: {
         ...op,
         draft,
+        nameEntered: true,
         attempt: null,
         failure: null,
         phase: op.phase === "awaiting_review" ? op.phase : "preparing",
@@ -684,6 +693,15 @@ export class SavedGraphController {
       !this.admitIntent(op.intent)
     )
       return false;
+    // A name that cannot be saved is answered at its field: nothing is
+    // sent, and the dialog shows what the name needs.
+    if (
+      (op.intent.kind === "create" || op.intent.kind === "rename") &&
+      !normalizeSavedGraphDisplayName(op.draft).ok
+    ) {
+      this.update({ operation: { ...op, nameEntered: true } });
+      return false;
+    }
     this.admission = true; // Synchronous, before ID generation or asynchronous work.
     let attempt: SavedGraphAttempt;
     try {
@@ -705,7 +723,7 @@ export class SavedGraphController {
               : new SavedGraphWriteError(
                   "validation",
                   "rejected",
-                  "A secure transaction identifier could not be generated. Nothing was submitted.",
+                  "The request could not be prepared. Nothing was sent.",
                 ),
         },
       });
@@ -737,7 +755,7 @@ export class SavedGraphController {
           failure: new SavedGraphWriteError(
             "version_conflict",
             "rejected",
-            "The captured graph or authority changed. Review its current state before submitting.",
+            "The saved graph or your access changed. Review its current state before sending.",
           ),
         },
       });
@@ -822,19 +840,20 @@ export class SavedGraphController {
               throw new SavedGraphWriteError(
                 "authorization",
                 "rejected",
-                "The captured authority changed before dispatch. Review current access.",
+                "Your access changed before sending. Review your current access.",
               );
             if (!recovering && !this.intentContextCurrent(attempt.intent))
               throw new SavedGraphWriteError(
                 "version_conflict",
                 "rejected",
-                "The captured target changed before dispatch. Review its current state.",
+                "The saved graph changed before sending. Review its current state.",
               );
             context.dispatched = true;
             this.update({
               operation: {
                 intent: attempt.intent,
                 draft: op.draft,
+                nameEntered: op.nameEntered,
                 attempt,
                 phase: "submitting",
                 dispatch: "sent",
@@ -877,7 +896,7 @@ export class SavedGraphController {
         classified.category,
         context.uncertain ? "uncertain" : "rejected",
         !context.dispatched && classified.certainty === "uncertain"
-          ? "The request was stopped before dispatch. Nothing was submitted. Review current access before trying again."
+          ? "The request was stopped before sending. Nothing was sent. Review your access before trying again."
           : classified.message,
         classified.detail,
       );
@@ -965,7 +984,7 @@ export class SavedGraphController {
       notice:
         receipt.kind === "accepted"
           ? `${name}: ${attempt.intent.kind === "create" ? "saved graph created" : "refresh accepted"}.`
-          : `${name}: ${receipt.kind === "retired" ? "retired" : "rename acknowledged"}.`,
+          : `${name}: ${receipt.kind === "retired" ? "retired" : "renamed"}.`,
     });
     this.drafts.delete(
       `${attempt.intent.kind}:${attempt.intent.target?.graph_view_id ?? "new"}`,
@@ -1108,7 +1127,7 @@ export class SavedGraphController {
                 ...observation,
                 state: "paused" as const,
                 message:
-                  "Observation stopped. Server work may continue; resume when ready.",
+                  "Updates stopped. The build may still be running; resume when ready.",
               }
             : observation,
         ]),
@@ -1146,7 +1165,7 @@ export class SavedGraphController {
                 ...observation,
                 state: "paused",
                 message:
-                  "Observation stopped after navigation. Server work may continue.",
+                  "Updates stopped when you left. The build may still be running.",
               },
             },
           });
@@ -1325,7 +1344,7 @@ export class SavedGraphController {
       if (!current()) return null;
       const error = savedGraphReadFailure(
         caught,
-        "The current declaration could not be read. Reload to recover.",
+        "The saved graph could not be read. Reload to try again.",
       );
       this.handleReadFailure(error, "declaration", graphId);
       const disposition = savedGraphReadDisposition(error, "declaration");

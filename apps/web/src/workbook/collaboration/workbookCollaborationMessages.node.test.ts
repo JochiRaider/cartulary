@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
-import {
-  buildWorkbookPresenceInput,
-  buildWorkbookPresenceUpdateMessage,
-} from "./workbookCollaborationMessages";
+import { buildWorkbookPresenceInput } from "./workbookCollaborationMessages";
 
 describe("workbook collaboration presence messages", () => {
   it("builds default timeline presence payloads for WebSocket session establishment", () => {
@@ -69,24 +66,6 @@ describe("workbook collaboration presence messages", () => {
       mode: "editing",
       record_id: "record-1",
       field_key: "timeline.activity_synopsis_text",
-    });
-  });
-
-  it("builds presence_update messages without changing event names", () => {
-    expect(
-      buildWorkbookPresenceUpdateMessage(
-        { fieldKey: null, mode: "viewing", recordId: "record-1" },
-        { kind: "view_schema", id: timelineViewSchemaId },
-      ),
-    ).toEqual({
-      type: "presence_update",
-      payload: {
-        presence: {
-          sheet_ref: { kind: "view_schema", id: timelineViewSchemaId },
-          mode: "viewing",
-          record_id: "record-1",
-        },
-      },
     });
   });
 

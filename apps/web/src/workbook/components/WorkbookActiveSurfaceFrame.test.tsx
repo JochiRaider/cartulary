@@ -1,4 +1,5 @@
 import {
+  pasteConflictItemTestId,
   workbookConflictControlTestId,
   workbookConflictResolverTestId,
   workbookShellSlotTestId,
@@ -230,6 +231,7 @@ it.each([
       resolverActivation: null,
       sameFieldSummaryRef: createRef<HTMLDivElement>(),
     };
+    const onActivateOrigin = vi.fn();
     render(
       <WorkbookRecoveryFixture navigation={navigation}>
         <WorkbookActiveSurfaceFrame
@@ -238,12 +240,24 @@ it.each([
           apiBase={undefined}
           focus={focus}
           mutationRuntime={runtime}
-          onActivateOrigin={vi.fn()}
+          onActivateOrigin={onActivateOrigin}
           sheetRef={{ kind: "view_schema", id: timelineViewSchemaId }}
         />
       </WorkbookRecoveryFixture>,
     );
     act(() => navigation.activate(workbookRecoveryKey("batch", "paste-1")));
+    // The origin command names the conflict's surface, and each conflict of
+    // the paste has an entry that selects it.
+    fireEvent.click(
+      screen.getByTestId(workbookConflictControlTestId("activate-origin")),
+    );
+    expect(onActivateOrigin).toHaveBeenCalledWith(timelineViewSchemaId);
+    const entry = (key: string) =>
+      screen.getByTestId(pasteConflictItemTestId(key));
+    fireEvent.click(entry(second.key));
+    expect(entry(second.key).getAttribute("aria-current")).toBe("true");
+    fireEvent.click(entry(first.key));
+    expect(entry(first.key).getAttribute("aria-current")).toBe("true");
     fireEvent.change(
       screen.getByTestId(workbookConflictControlTestId("merged-value")),
       {

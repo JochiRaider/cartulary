@@ -13,7 +13,14 @@ export type SemanticGridCapabilities<Row> = {
     | undefined;
   readonly draftRow: SemanticDataGridProps<Row>["draftRow"] | undefined;
   readonly editable: boolean;
-  readonly interactionMode: GridInteractionMode;
+  /** What an edit attempt is told; null exactly when the grid can edit. */
+  readonly editRefusal: string | null;
+  /**
+   * Null on a surface that never edits: such a grid declares no interaction
+   * mode, and its description says so instead (Design §12.8).
+   */
+  readonly interactionMode: GridInteractionMode | null;
+  readonly readOnlyDescription: string | null;
 };
 
 type SemanticGridCapabilityInput<Row> = Pick<
@@ -26,6 +33,7 @@ type SemanticGridCapabilityInput<Row> = Pick<
   | "interactionMode"
   | "onFillCells"
   | "onClearCells"
+  | "readOnlyDescription"
   | "surface"
 >;
 
@@ -33,18 +41,36 @@ export function resolveSemanticGridCapabilities<Row>(
   input: SemanticGridCapabilityInput<Row>,
 ): SemanticGridCapabilities<Row> {
   assertAdmittedCapabilities(input);
-  const interactionMode =
-    input.interactionMode ??
-    (input.surface.kind === "extension_grid"
-      ? { kind: "read_only" as const, label: "Read only" }
-      : { kind: "editable" as const });
+  if (input.surface.kind === "extension_grid") {
+    const readOnlyDescription = input.readOnlyDescription?.trim() ?? "";
+    if (readOnlyDescription === "") {
+      throw new Error(
+        "Extension grid surfaces never edit and must describe their rows as read-only.",
+      );
+    }
+    return {
+      allowPasteCreateRows: false,
+      bulkSelection: undefined,
+      draftRow: undefined,
+      editable: false,
+      editRefusal: readOnlyDescription,
+      interactionMode: null,
+      readOnlyDescription,
+    };
+  }
+  const interactionMode = input.interactionMode ?? {
+    kind: "editable" as const,
+  };
   const editable = interactionMode.kind === "editable";
   return {
     allowPasteCreateRows: editable && input.allowPasteCreateRows === true,
     bulkSelection: editable ? input.coreRecordBulkSelection : undefined,
     draftRow: editable ? input.draftRow : undefined,
     editable,
+    editRefusal:
+      interactionMode.kind === "read_only" ? interactionMode.label : null,
     interactionMode,
+    readOnlyDescription: null,
   };
 }
 

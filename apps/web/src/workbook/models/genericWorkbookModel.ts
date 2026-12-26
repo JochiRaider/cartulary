@@ -11,7 +11,6 @@ import type {
   WorkbookProtocolCollectionActions,
   WorkbookProtocolPatchRecordRequest,
 } from "../adapters/workbookProtocolTypes";
-import { supportedPartyPairs } from "../features/parties/partyLinkModel";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { stringifyGridValue } from "../utils/workbookValueFormat";
 import { normalizeTagLabel } from "./workbookAuthoringValues";
@@ -417,8 +416,6 @@ export function genericReferenceOptionsFromRows(
   }));
 }
 
-export const partyLinkPairsForContract = supportedPartyPairs;
-
 export function extractEmailFromPartyText(value: string): string | null {
   const match = value.match(/[^\s<>@]+@[^\s<>@]+/u);
   return match?.[0] ?? null;
@@ -541,51 +538,6 @@ export function isMultilineGenericField(field: ViewFieldContract): boolean {
     field.fieldKey.endsWith("_summary") ||
     field.fieldKey.endsWith(".details")
   );
-}
-
-function genericErrorReason(
-  error: Readonly<Record<string, unknown>>,
-): string | null {
-  const details = error.details;
-  if (!isRecord(details)) return null;
-  const reason = details.reason_code;
-  return typeof reason === "string" ? reason : null;
-}
-
-function genericErrorRecord(payload: unknown): Record<string, unknown> | null {
-  if (!isRecord(payload)) return null;
-  return isRecord(payload.error) ? payload.error : null;
-}
-
-function parseGenericErrorBase(payload: unknown): string {
-  const error = genericErrorRecord(payload);
-  if (error === null) return "Request failed.";
-  const code = error.code;
-  if (typeof code === "string") {
-    const reason = genericErrorReason(error);
-    return reason === null ? code : `${code}: ${reason}`;
-  }
-  return typeof error.message === "string" ? error.message : "Request failed.";
-}
-
-export function parseMutationError(payload: unknown): string {
-  const base = parseGenericErrorBase(payload);
-  if (!payload || typeof payload !== "object" || !("error" in payload)) {
-    return base;
-  }
-  const error = payload.error;
-  if (!error || typeof error !== "object" || !("conflict" in error)) {
-    return base;
-  }
-  const conflict = error.conflict;
-  if (!conflict || typeof conflict !== "object") {
-    return base;
-  }
-  const fieldKey =
-    "field_key" in conflict && typeof conflict.field_key === "string"
-      ? conflict.field_key
-      : null;
-  return fieldKey ? `${base}: ${fieldKey}` : base;
 }
 
 export function enumValuesFor(

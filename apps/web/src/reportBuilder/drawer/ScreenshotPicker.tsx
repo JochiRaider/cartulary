@@ -221,7 +221,7 @@ export function ScreenshotPicker({
 
   if (accessSuspended || listing.kind === "refused")
     return (
-      <div className="rb-picker" data-testid={reportBuilderTestId("picker")}>
+      <div className="rb-picker">
         <DrawerStyles />
         {accessSuspended ? (
           <p className="rb-muted" role="status">
@@ -246,7 +246,7 @@ export function ScreenshotPicker({
   const hiddenCount = rest.filter((item) => !isImage(item)).length;
   const shown = rest.filter((item) => showHidden || isImage(item));
   return (
-    <div className="rb-picker" data-testid={reportBuilderTestId("picker")}>
+    <div className="rb-picker">
       <DrawerStyles />
       <LinkedReadFailure temporary={linked.temporary} retry={linked.retry} />
       {firstItems.length > 0 ? (
@@ -299,7 +299,6 @@ export function ScreenshotPicker({
                 type="checkbox"
                 checked={showHidden}
                 onChange={(event) => setShowHidden(event.currentTarget.checked)}
-                data-testid={reportBuilderTestId("picker-show-hidden")}
               />{" "}
               Show evidence that is not an image
             </label>
@@ -343,7 +342,6 @@ export function ScreenshotPicker({
                 tone="secondary"
                 disabled={listing.more === "loading"}
                 onClick={showMore}
-                data-testid={reportBuilderTestId("picker-more")}
               >
                 {listing.more === "loading" ? "Loading…" : "Show more"}
               </Button>

@@ -1,21 +1,14 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../shared/controls/controls";
+import { countNoun } from "../../shared/countNoun";
+import { ListPaging } from "../../shared/ListPaging";
 import type { WorkbookOperationFailure } from "../mutations/workbookOperationOutcome";
 import type { WorkbookCandidate } from "../ports/WorkbookCandidateReadPort";
 import type {
   WorkbookCandidateDiscovery,
   WorkbookCandidateDiscoverySnapshot,
 } from "../services/WorkbookCandidateDiscovery";
-import { listenForWorkbookUserIntent } from "./workbookUserIntent";
 
 type ReadAction = "first" | "previous" | "next" | "refresh" | "retry";
-type ReadIntent<T extends WorkbookCandidate> = {
-  readonly action: ReadAction;
-  readonly controller: WorkbookCandidateDiscovery<T>;
-  readonly scope: string;
-  readonly trigger: HTMLButtonElement;
-  owned: boolean;
-};
 
 export function workbookCandidateAuthorizationMessage(
   failure: WorkbookOperationFailure | null,
@@ -25,168 +18,53 @@ export function workbookCandidateAuthorizationMessage(
     : "Incident access needs verification.";
 }
 
-/** Read-only local recovery. These actions cannot dispatch parent mutations. */
+/**
+ * Read-only local recovery. These actions cannot dispatch parent mutations.
+ *
+ * Previous and Next are the shared paging part's. First, Refresh and Retry
+ * are this list's own commands beside it. First is drawn beyond the first
+ * page and where a read must restart from it, so a result that fits one page
+ * draws no command about pages. No command is disabled natively, so a press
+ * never drops focus, and a command that is no longer drawn hands focus to the
+ * candidates through `focusList`.
+ */
 export function WorkbookCandidateBrowsing<T extends WorkbookCandidate>({
   discovery,
+  focusList,
 }: {
   readonly discovery: WorkbookCandidateDiscoverySnapshot<T> & {
     readonly controller: WorkbookCandidateDiscovery<T>;
     readonly canRead: boolean;
     readonly enabled: boolean;
   };
+  /** Puts focus on the candidates this list pages. */
+  readonly focusList: () => void;
 }) {
-  const { page, pending, failure, controller, canRead, enabled } = discovery;
-  const statusId = useId();
-  const intentRef = useRef<ReadIntent<T> | null>(null);
-  const admissionRef = useRef<WorkbookCandidateDiscovery<T> | null>(null);
-  const [shownIntent, setShownIntent] = useState<ReadIntent<T> | null>(null);
+  const { page, pending, pendingRead, failure, controller, canRead, enabled } =
+    discovery;
   const restartRequired =
     failure?.kind === "invalid_contract" ||
     failure?.publicReason?.startsWith("cursor_");
   const retryable = Boolean(
     failure && !discovery.unavailable && !restartRequired,
   );
-  const intent =
-    shownIntent === intentRef.current &&
-    shownIntent?.controller === controller &&
-    shownIntent.scope === discovery.scope &&
-    canRead &&
-    enabled
-      ? shownIntent
-      : null;
-  const focusedIntent =
-    intent?.owned &&
-    intent.trigger.isConnected &&
-    typeof document !== "undefined" &&
-    document.activeElement === intent.trigger;
-
-  useEffect(() => {
-    if (!shownIntent) return;
-    const retire = (event: Event) => {
-      const current = intentRef.current;
-      if (!current) return;
-      if (
-        event.target === current.trigger &&
-        (event.type === "focusin" ||
-          event.type === "pointerdown" ||
-          (event instanceof KeyboardEvent &&
-            (event.key === "Enter" || event.key === " ")))
-      )
-        return;
-      current.owned = false;
-    };
-    return listenForWorkbookUserIntent(retire);
-  }, [shownIntent]);
-  useEffect(
-    () => () => {
-      intentRef.current = null;
-      admissionRef.current = null;
-    },
-    [],
-  );
-  useLayoutEffect(() => {
-    const current = intentRef.current;
-    if (!current) return;
-    const sameScope =
-      current.controller === controller &&
-      current.scope === discovery.scope &&
-      canRead &&
-      enabled;
-    const capable =
-      (current.action === "first" || current.action === "refresh") && enabled
-        ? true
-        : current.action === "previous"
-          ? discovery.previousCount > 0
-          : current.action === "next"
-            ? Boolean(page?.hasMore)
-            : retryable;
-    const retainedRetry =
-      current.action === "retry" && !capable && current.trigger.isConnected;
-    if (
-      !sameScope ||
-      (!pending &&
-        !retainedRetry &&
-        (capable ||
-          !current.owned ||
-          !current.trigger.isConnected ||
-          document.activeElement !== current.trigger))
-    ) {
-      intentRef.current = null;
-      setShownIntent(null);
-    }
+  const hasPrevious = discovery.previousCount > 0;
+  const hasNext = Boolean(page?.hasMore);
+  const paged = hasPrevious || hasNext;
+  // The controller admits one read at a time, so a command does nothing
+  // while another read is in flight.
+  const ready = enabled && !pending;
+  const read = (action: ReadAction) => () => {
+    if (canRead && ready) void controller[action]();
+  };
+  const own = (action: ReadAction, available: boolean) => ({
+    "aria-busy": pendingRead === action || undefined,
+    "aria-disabled": !available || !ready,
+    onClick: available ? read(action) : undefined,
   });
-
-  const capability = (action: ReadAction) =>
-    enabled &&
-    (action === "previous"
-      ? discovery.previousCount > 0
-      : action === "next"
-        ? Boolean(page?.hasMore)
-        : action === "retry"
-          ? retryable
-          : true);
-  const controlState = (action: ReadAction) => {
-    const available = capability(action);
-    const initiating = intent?.action === action;
-    const retained = initiating && (pending || focusedIntent);
-    return {
-      disabled: !available && !retained,
-      "aria-disabled": pending || !available,
-      "aria-busy": pending && initiating,
-      "aria-describedby": statusId,
-      onBlur: (event: React.FocusEvent<HTMLButtonElement>) => {
-        const current = intentRef.current;
-        if (current?.trigger !== event.currentTarget) return;
-        current.owned = false;
-        if (!pending) {
-          if (action === "retry" && !available && canRead && enabled) {
-            // Pointer activation needs stable geometry until the new click lands.
-            const retained = { ...current, owned: false };
-            intentRef.current = retained;
-            setShownIntent(retained);
-          } else {
-            intentRef.current = null;
-            setShownIntent(null);
-          }
-        }
-      },
-    };
-  };
-  const invoke = (action: ReadAction, trigger: HTMLButtonElement) => {
-    if (
-      !canRead ||
-      !capability(action) ||
-      pending ||
-      controller.getSnapshot().pending ||
-      controller.getSnapshot().concealed ||
-      admissionRef.current === controller
-    )
-      return;
-    admissionRef.current = controller;
-    const read = controller[action]();
-    if (controller.getSnapshot().pending) {
-      const next = {
-        action,
-        controller,
-        scope: discovery.scope,
-        trigger,
-        owned: document.activeElement === trigger,
-      } satisfies ReadIntent<T>;
-      intentRef.current = next;
-      setShownIntent(next);
-    }
-    void read.then(
-      () => {
-        if (admissionRef.current === controller) admissionRef.current = null;
-      },
-      () => {
-        if (admissionRef.current === controller) admissionRef.current = null;
-      },
-    );
-  };
   return (
     <div style={{ display: "grid", gap: "var(--ct-spacing-xs)", minWidth: 0 }}>
-      <p id={statusId} role={failure ? "alert" : "status"}>
+      <p role={failure ? "alert" : "status"}>
         {!canRead
           ? workbookCandidateAuthorizationMessage(failure)
           : !enabled
@@ -202,63 +80,52 @@ export function WorkbookCandidateBrowsing<T extends WorkbookCandidate>({
                   : page
                     ? page.candidates.length === 0
                       ? "No candidates match this query."
-                      : `Page ${discovery.pageNumber}: ${page.candidates.length} candidates; ${page.hasMore ? "more available" : "end of this query"}.`
+                      : `${countNoun(page.candidates.length, "candidate", "candidates")}${paged ? " on this page" : ""}.`
                     : "No candidate page loaded."}
       </p>
       {restartRequired ? (
         <p>Restart this query with First candidates.</p>
       ) : null}
       {canRead ? (
-        <div
+        <ListPaging
+          focusList={focusList}
+          label="Candidate pages"
+          next={{
+            available: ready && hasNext,
+            busy: pendingRead === "next",
+            go: read("next"),
+          }}
+          paged={paged}
+          position={`Page ${discovery.pageNumber}`}
+          previous={{
+            available: ready && hasPrevious,
+            busy: pendingRead === "previous",
+            go: read("previous"),
+          }}
           style={{
             display: "flex",
             flexWrap: "wrap",
+            alignItems: "center",
             gap: "var(--ct-spacing-xs)",
           }}
         >
-          <Button
-            type="button"
-            tone="secondary"
-            {...controlState("first")}
-            onClick={(event) => invoke("first", event.currentTarget)}
-          >
-            First candidates
-          </Button>
-          <Button
-            type="button"
-            tone="secondary"
-            {...controlState("previous")}
-            onClick={(event) => invoke("previous", event.currentTarget)}
-          >
-            Previous candidates
-          </Button>
-          <Button
-            type="button"
-            tone="secondary"
-            {...controlState("next")}
-            onClick={(event) => invoke("next", event.currentTarget)}
-          >
-            Next candidates
-          </Button>
-          <Button
-            type="button"
-            tone="secondary"
-            {...controlState("refresh")}
-            onClick={(event) => invoke("refresh", event.currentTarget)}
-          >
+          {/* First and Retry stay drawn while their own read is in flight. */}
+          {discovery.pageNumber > 1 ||
+          restartRequired ||
+          pendingRead === "first" ? (
+            <Button type="button" tone="secondary" {...own("first", true)}>
+              First candidates
+            </Button>
+          ) : null}
+          <Button type="button" tone="secondary" {...own("refresh", true)}>
             Refresh candidates
           </Button>
-          {retryable || intent?.action === "retry" ? (
-            <Button
-              type="button"
-              tone="secondary"
-              {...controlState("retry")}
-              onClick={(event) => invoke("retry", event.currentTarget)}
-            >
+          {retryable || pendingRead === "retry" ? (
+            <Button type="button" tone="secondary" {...own("retry", retryable)}>
               Retry candidates
             </Button>
           ) : null}
-        </div>
+        </ListPaging>
       ) : null}
     </div>
   );

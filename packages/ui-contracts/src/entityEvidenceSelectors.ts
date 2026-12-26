@@ -33,16 +33,7 @@ export type AssessmentCreateControl =
   | "submit"
   | "support-refs";
 
-export type GenericWorkbookSelector =
-  | "mutation-error"
-  | "note-source-record"
-  | "reference-load-error";
-
 export type CoordinationWorkflowSelector =
-  | "decision-reason"
-  | "decision-replacement"
-  | "decision-submit"
-  | "decision-target"
   | "party-clear-both"
   | "party-clear-both-cancel"
   | "party-clear-both-confirm"
@@ -52,8 +43,6 @@ export type CoordinationWorkflowSelector =
   | "party-existing"
   | "party-link-existing"
   | "party-pair"
-  | "party-partial-completion"
-  | "party-retry-created-link"
   | "task-blocked-reason"
   | "task-status";
 
@@ -85,17 +74,7 @@ const assessmentCreateControlTestIds = Object.freeze({
   "support-refs": "assessment-create-support-refs",
 } satisfies Record<AssessmentCreateControl, string>);
 
-const genericWorkbookTestIds = Object.freeze({
-  "mutation-error": "generic-mutation-error",
-  "note-source-record": "generic-create-note-source-record",
-  "reference-load-error": "generic-reference-load-error",
-} satisfies Record<GenericWorkbookSelector, string>);
-
 const coordinationWorkflowTestIds = Object.freeze({
-  "decision-reason": "decision-supersede-reason",
-  "decision-replacement": "decision-supersede-replacement",
-  "decision-submit": "decision-supersede-submit",
-  "decision-target": "decision-supersede-target",
   "party-clear-both": "party-link-clear-both",
   "party-clear-both-cancel": "party-link-clear-both-cancel",
   "party-clear-both-confirm": "party-link-clear-both-confirm",
@@ -105,8 +84,6 @@ const coordinationWorkflowTestIds = Object.freeze({
   "party-existing": "party-link-existing-party",
   "party-link-existing": "party-link-link-existing",
   "party-pair": "party-link-pair",
-  "party-partial-completion": "party-link-partial-completion",
-  "party-retry-created-link": "party-link-retry-created",
   "task-blocked-reason": "task-lifecycle-blocked-reason",
   "task-status": "task-lifecycle-status",
 } satisfies Record<CoordinationWorkflowSelector, string>);
@@ -128,16 +105,6 @@ export function assessmentCreateControlTestId(
     assessmentCreateControlTestIds,
     control,
     "assessment create control",
-  );
-}
-
-export function genericWorkbookTestId(
-  selector: GenericWorkbookSelector,
-): StableTestId {
-  return semanticSelectorTestId(
-    genericWorkbookTestIds,
-    selector,
-    "generic workbook selector",
   );
 }
 
@@ -265,14 +232,6 @@ export function genericCreateSubmitTestId(viewSchemaId: string): string {
   return viewScopedTestId("generic-create-submit", viewSchemaId);
 }
 
-export function genericEditRecordSelectTestId(viewSchemaId: string): string {
-  return genericEditControlTestId("record", viewSchemaId);
-}
-
-export function genericEditFieldSelectTestId(viewSchemaId: string): string {
-  return genericEditControlTestId("field", viewSchemaId);
-}
-
 export function genericEditActionSelectTestId(viewSchemaId: string): string {
   return genericEditControlTestId("action", viewSchemaId);
 }
@@ -326,4 +285,36 @@ function requireEntityType(value: EntityType): EntityType {
     return value;
   }
   throw new Error(`Invalid entity type selector token: ${value}`);
+}
+
+export function decisionSupersessionTestId(
+  part:
+    | "editor"
+    | "replacement"
+    | "reason"
+    | "review"
+    | "review-action"
+    | "confirm"
+    | "recovery",
+) {
+  return `decision-supersession-${part}`;
+}
+
+export function indicatorLifecycleTestId(
+  part: "editor" | "intervals" | "support" | "recovery",
+) {
+  return `indicator-lifecycle-${part}`;
+}
+
+export function indicatorObservationTestId(
+  part: "editor" | "source" | "preview" | "recovery",
+) {
+  return `indicator-observation-${part}`;
+}
+
+export function indicatorCreateTestId(
+  part: "editor" | "recovery" | "field",
+  key = "",
+) {
+  return `indicator-create-${part}${key ? `-${key}` : ""}`;
 }

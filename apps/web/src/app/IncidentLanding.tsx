@@ -9,6 +9,7 @@ import { useRef } from "react";
 import { publicErrorView } from "../services/browserApi";
 import { Button } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
+import { dataTableClassName } from "../shared/dataTable";
 import { ListTimestamp } from "../shared/listTimestamp";
 import { IncidentCreationForm } from "./IncidentCreationForm";
 import {
@@ -23,7 +24,8 @@ import {
 } from "./LandingAdminDisplay";
 import {
   countPillStyle,
-  dataTableStyle,
+  directoryPrimaryCellLayoutStyle,
+  directoryTableLayoutStyle,
   emptyStateStyle,
   errorTextStyle,
   headerActionRowStyle,
@@ -32,9 +34,7 @@ import {
   inlineStatusStyle,
   inputStyle,
   labelBlockStyle,
-  metadataTextStyle,
   monoMutedStyle,
-  primaryCellStyle,
   searchInputShellStyle,
   searchInputStyle,
   sectionEyebrowStyle,
@@ -43,11 +43,7 @@ import {
   strongTextStyle,
   surfaceHeaderStyle,
   surfacePanelStyle,
-  tableActionCellStyle,
-  tableCellStyle,
-  tableHeaderActionCellStyle,
-  tableHeaderCellStyle,
-  tableRowStyle,
+  tableEndCellLayoutStyle,
   tableShellStyle,
   titleOpenLayoutStyle,
   toolbarGridStyle,
@@ -221,17 +217,20 @@ export function IncidentLanding({
               data-testid={incidentLandingTestId("incident-list")}
               style={tableShellStyle}
             >
-              <table style={dataTableStyle}>
+              <table
+                className={dataTableClassName}
+                style={directoryTableLayoutStyle}
+              >
                 <thead>
                   <tr>
-                    <th style={tableHeaderCellStyle}>Incident</th>
-                    <th style={tableHeaderCellStyle}>Status</th>
-                    <th style={tableHeaderCellStyle}>Phase</th>
-                    <th style={tableHeaderCellStyle}>Severity</th>
-                    <th style={tableHeaderCellStyle}>TLP</th>
-                    <th style={tableHeaderCellStyle}>External case</th>
-                    <th style={tableHeaderCellStyle}>Updated</th>
-                    <th style={tableHeaderActionCellStyle}>Action</th>
+                    <th>Incident</th>
+                    <th>Status</th>
+                    <th>Phase</th>
+                    <th>Severity</th>
+                    <th>TLP</th>
+                    <th>External case</th>
+                    <th>Updated</th>
+                    <th style={tableEndCellLayoutStyle}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -241,9 +240,9 @@ export function IncidentLanding({
                       data-testid={landingIncidentCardTestId(
                         incident.incident_id,
                       )}
-                      style={tableRowStyle}
+                      data-incident-version={incident.incident_version}
                     >
-                      <td style={primaryCellStyle}>
+                      <td style={directoryPrimaryCellLayoutStyle}>
                         <p
                           data-generated-metadata="directory-incident-key"
                           style={monoMutedStyle}
@@ -259,34 +258,31 @@ export function IncidentLanding({
                         >
                           <span style={strongTextStyle}>{incident.title}</span>
                         </Button>
-                        <p style={metadataTextStyle}>
-                          v{incident.incident_version}
-                        </p>
                       </td>
-                      <td style={tableCellStyle}>
+                      <td>
                         <StatusBadge value={incident.status} />
                       </td>
-                      <td style={tableCellStyle}>
+                      <td>
                         <MutedUnset value={incident.current_phase} />
                       </td>
-                      <td style={tableCellStyle}>
+                      <td>
                         <MutedUnset value={incident.severity} />
                       </td>
-                      <td style={tableCellStyle}>
+                      <td>
                         <MutedUnset value={incident.tlp} />
                       </td>
-                      <td style={tableCellStyle}>
+                      <td>
                         <MutedUnset
                           value={incident.primary_external_case_ref}
                         />
                       </td>
-                      <td style={tableCellStyle}>
+                      <td>
                         <ListTimestamp
                           data-generated-metadata="directory-updated-at"
                           value={incident.updated_at}
                         />
                       </td>
-                      <td style={tableActionCellStyle}>
+                      <td style={tableEndCellLayoutStyle}>
                         <Button
                           tone="quiet"
                           data-testid={landingIncidentOpenButtonTestId(

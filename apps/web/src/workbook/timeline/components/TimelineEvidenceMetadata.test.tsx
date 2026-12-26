@@ -22,7 +22,7 @@ const scope: WorkbookReadScope = {
   epoch: 1,
 };
 const ids = Array.from({ length: 12 }, (_, i) => `evidence-${i}`);
-function row() {
+function row(linked: readonly string[] = ids) {
   return {
     ...createDraftRow(0),
     key: "source",
@@ -36,7 +36,7 @@ function row() {
       cells: {
         "timeline.attached_evidence_ids": {
           value: {
-            items: ids.map((id) => ({
+            items: linked.map((id) => ({
               item_ref: `link-${id}`,
               item_kind: "record_ref",
               display_text: id,
@@ -50,7 +50,7 @@ function row() {
 }
 afterEach(cleanup);
 it("renders bounded linked Evidence metadata and distinct preview download eligibility without issuing handles", async () => {
-  const source = row();
+  let source = row();
   const rowsRef = { current: [source] };
   const issueHandle = vi.fn(
     async (): Promise<EvidenceHandleOutcome> => ({
@@ -144,7 +144,7 @@ it("renders bounded linked Evidence metadata and distinct preview download eligi
       .getByRole("button", { name: "Preview Current evidence-2" })
       .getAttribute("aria-disabled"),
   ).toBe("false");
-  const next = screen.getByRole("button", { name: "Next evidence" });
+  const next = screen.getByRole("button", { name: "Next" });
   next.focus();
   fireEvent.click(next);
   await screen.findByText("Current evidence-5");
@@ -152,4 +152,22 @@ it("renders bounded linked Evidence metadata and distinct preview download eligi
   expect(screen.queryByText("Current evidence-0")).toBeNull();
   expect(metadataPort.query).toHaveBeenCalledTimes(2);
   expect(issueHandle).not.toHaveBeenCalled();
+  // Back again by its command, which keeps focus and stays in place.
+  const previous = screen.getByRole("button", { name: "Previous" });
+  previous.focus();
+  fireEvent.click(previous);
+  await screen.findByText("Current evidence-0");
+  expect(document.activeElement).toBe(previous);
+  expect(previous.hasAttribute("disabled")).toBe(false);
+  expect(previous.getAttribute("aria-disabled")).toBe("true");
+  // Links that fit one page draw no paging.
+  cleanup();
+  source = row(ids.slice(0, 3));
+  rowsRef.current = [source];
+  render(<Panel />);
+  await screen.findByText("Current evidence-2");
+  expect(
+    screen.queryByRole("navigation", { name: "Linked Evidence pages" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
 });

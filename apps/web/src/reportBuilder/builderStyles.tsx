@@ -41,7 +41,7 @@ ${root} *::after {
 
 /* The control layer paints buttons. These rules are layout only: no button
    wraps, and one that is not quiet is as tall as the 32 px inputs beside it. */
-${root} :is([data-ct-control="button"], [data-ct-control="tab"]) {
+${root} [data-ct-control="button"] {
   white-space: nowrap;
 }
 

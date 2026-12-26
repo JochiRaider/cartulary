@@ -31,9 +31,6 @@ func TestIncidentWorkbookPreferencesAuthorization_Integration(t *testing.T) {
 		} {
 			if !t.Run(tc.name, func(t *testing.T) {
 				f.setSubjectRole(t, tc.role)
-				if index == 1 {
-					requireAuthorizationResponse(t, authorizationWrite(t, f, f.subject, http.MethodPut, path, map[string]any{"home_sheet_ref": nil}), 200, "")
-				}
 				if index == 0 {
 					requireReadAuthentication(t, f, http.MethodGet, path, nil)
 				}

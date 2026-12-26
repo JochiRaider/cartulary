@@ -8,6 +8,7 @@
     "base_config",
     "blocking_web_surface",
     "blocking_package_surfaces",
+    "production_web_surface",
     "task_surface",
     "harness_entrypoints",
     "vitest",
@@ -98,6 +99,35 @@
               "unused_exports",
               "unused_types"
             ]
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "production_web_surface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "rules",
+        "test_support_globs"
+      ],
+      "properties": {
+        "root": {
+          "const": "apps/web/src"
+        },
+        "rules": {
+          "const": [
+            "unused_files",
+            "unused_exports",
+            "unused_types"
+          ]
+        },
+        "test_support_globs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/web_test_support_glob"
           },
           "uniqueItems": true
         }
@@ -329,6 +359,18 @@
     }
   },
   "$defs": {
+    "web_test_support_glob": {
+      "description": "A durable test-support pattern under apps/web/src: a directory subtree or a file-name suffix. A path that names one file is refused.",
+      "type": "string",
+      "anyOf": [
+        {
+          "pattern": "^apps/web/src/(?:[A-Za-z0-9._-]+/)+\\*\\*$"
+        },
+        {
+          "pattern": "^apps/web/src/\\*\\*/\\*[A-Za-z0-9]+\\.tsx?$"
+        }
+      ]
+    },
     "repo_path": {
       "type": "string",
       "minLength": 1,

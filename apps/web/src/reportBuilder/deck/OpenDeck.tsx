@@ -1,4 +1,5 @@
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
+import { countNoun } from "../../shared/countNoun";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // An open deck (Design §13.2, tracker BW-6.5 and BW-6.10): one DeckController,
 // and four regions around it, laid out so the slide has the room: a header
@@ -9,13 +10,7 @@ import { temporaryUnavailabilityText } from "../../shared/publicError";
 // runs. Presenting covers the screen.
 
 import { type Block, deckBlocks, type Slide } from "@cartulary/slide-kit";
-import {
-  dataTestIdSelector,
-  reportBuilderBlockTestId,
-  reportBuilderSlideTestId,
-  reportBuilderStarterTestId,
-  reportBuilderTestId,
-} from "@cartulary/ui-contracts";
+import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -58,6 +53,7 @@ import {
   type DrawingState,
   SlideEditor,
 } from "../editor/SlideEditor";
+import { findFocusTarget, focusKey, focusTarget } from "../focusTargets";
 import {
   MenuButton,
   type MenuItem,
@@ -157,10 +153,6 @@ const blockKinds: Readonly<Record<Block["kind"], string>> = {
   diagram: "Diagram block",
   image: "Image block",
 };
-
-/** `1 slide`, `2 slides`: a number with its noun for announcements. */
-const count = (n: number, one: string, many = `${one}s`) =>
-  `${n} ${n === 1 ? one : many}`;
 
 function findSlideBlock(slide: Slide, blockId: string | null): Block | null {
   if (blockId === null) return null;
@@ -412,19 +404,15 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
   const opener = useRef<HTMLElement | null>(null);
   const [presenting, setPresenting] = useState<number | null>(null);
 
-  const focusTestId = useCallback(
-    (testId: string) =>
-      rootRef.current?.querySelector<HTMLElement>(dataTestIdSelector(testId)) ??
-      null,
+  const focusTargetOf = useCallback(
+    (key: string) => findFocusTarget(rootRef.current, key),
     [],
   );
   const focusSelectedBlock = useCallback(
     (id: string | null) =>
-      (id === null
-        ? null
-        : focusTestId(reportBuilderBlockTestId(id, "select"))) ??
+      (id === null ? null : focusTargetOf(focusKey.block(id))) ??
       canvasRef.current,
-    [focusTestId],
+    [focusTargetOf],
   );
 
   // Focus moves after the render that shows its target.
@@ -550,7 +538,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
     announcedChanges.current = true;
     if (changedSlides > 0)
       announce(
-        `Changed in the incident: ${count(changedSlides, "slide")}`,
+        `Changed in the incident: ${countNoun(changedSlides, "slide", "slides")}`,
         "polite",
       );
   }, [announce, changedSlides, recordsChecked]);
@@ -620,8 +608,6 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
   );
 
   const actions = useMemo<SlideListActions>(() => {
-    const selectTestId = (slideId: string) =>
-      reportBuilderSlideTestId(slideId, "select");
     // A copy goes right after its slide, and is selected and focused.
     const selectCopy = (slideId: string) => {
       const slides =
@@ -630,12 +616,14 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
       const copied = slides[index + 1];
       if (index < 0 || copied === undefined) return;
       select(copied.slide_id);
-      pendingFocus.current = () => focusTestId(selectTestId(copied.slide_id));
+      pendingFocus.current = () =>
+        focusTargetOf(focusKey.slide(copied.slide_id));
     };
     const insert = (edit: (at: number) => DeckEdit) => {
       const added = insertSlide(edit);
       if ("slideId" in added)
-        pendingFocus.current = () => focusTestId(selectTestId(added.slideId));
+        pendingFocus.current = () =>
+          focusTargetOf(focusKey.slide(added.slideId));
     };
     return {
       select,
@@ -672,13 +660,12 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
         if (change((document) => deleteSlide(document, slideId)) !== null)
           return;
         if (neighbour === undefined) {
-          pendingFocus.current = () =>
-            focusTestId(reportBuilderTestId("slide-add"));
+          pendingFocus.current = () => focusTargetOf(focusKey.slideAdd);
           return;
         }
         select(neighbour.slideId);
         pendingFocus.current = () =>
-          focusTestId(selectTestId(neighbour.slideId));
+          focusTargetOf(focusKey.slide(neighbour.slideId));
       },
       move: (slideId, to) => {
         if (change((document) => moveSlide(document, slideId, to)) !== null)
@@ -689,10 +676,10 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
         announce(slidePosition(to, total), "polite");
         select(slideId);
         // The moved thumbnail keeps or takes focus, in its new place.
-        pendingFocus.current = () => focusTestId(selectTestId(slideId));
+        pendingFocus.current = () => focusTargetOf(focusKey.slide(slideId));
       },
     };
-  }, [announce, change, focusTestId, insertSlide, select]);
+  }, [announce, change, focusTargetOf, insertSlide, select]);
 
   // The drawer remembers what opened it; switching its content keeps that.
   const openDrawer = useCallback((content: DrawerContent) => {
@@ -739,13 +726,13 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
     // A deleted block leaves no place on the canvas: its slide's entry in
     // the list is the nearest stable one.
     if (drawer.kind === "block" && blockGone && selectedSlideId !== null)
-      focusTestId(reportBuilderSlideTestId(selectedSlideId, "select"))?.focus();
+      focusTargetOf(focusKey.slide(selectedSlideId))?.focus();
     else if (
       document.activeElement === null ||
       document.activeElement === document.body
     )
       canvasRef.current?.focus();
-  }, [blockGone, drawer, drawerShown, focusTestId, selectedSlideId]);
+  }, [blockGone, drawer, drawerShown, focusTargetOf, selectedSlideId]);
 
   const onSelectBlock = useCallback((id: string | null) => {
     const slideId = state.current.selected?.slideId ?? null;
@@ -912,7 +899,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
       // Design §14.2: the counts, and no deck or record text.
       const { counts } = drafted;
       announce(
-        `Map drafted: ${count(counts.events, "event")}, ${count(counts.boxes, "box", "boxes")}, ${count(counts.lines, "line")}.${
+        `Map drafted: ${countNoun(counts.events, "event", "events")}, ${countNoun(counts.boxes, "box", "boxes")}, ${countNoun(counts.lines, "line", "lines")}.${
           gone === 0
             ? ""
             : ` ${gone} of the selected events ${gone === 1 ? "is" : "are"} no longer in the incident and ${gone === 1 ? "is" : "are"} left out.`
@@ -1234,7 +1221,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
   /** Keeps one title of a deck renamed on both sides; focus goes to it. */
   const keepTitle = (pick: "mine" | "theirs") => {
     if (showRefusal(controller?.keepTitle(pick) ?? null) !== null) return;
-    pendingFocus.current = () => focusTestId(reportBuilderTestId("title"));
+    pendingFocus.current = () => focusTargetOf(focusKey.title);
   };
 
   const keep = (pick: "mine" | "theirs", slideId: string) => {
@@ -1244,7 +1231,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
         : controller?.keepTheirs(slideId);
     if (showRefusal(result ?? null) !== null) return;
     pendingFocus.current = () =>
-      focusTestId(reportBuilderSlideTestId(slideId, "select")) ??
+      focusTargetOf(focusKey.slide(slideId)) ??
       rootRef.current?.querySelector<HTMLElement>(
         '.rb-slide-list [aria-current="true"]',
       ) ??
@@ -1481,16 +1468,17 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
               />
             ) : null}
           </div>
-          <fieldset
+          <FieldGroup
             aria-label="Slide tools"
             className="rb-ribbon"
             data-testid={reportBuilderTestId("ribbon")}
           >
             {writable ? (
-              <fieldset aria-label="Slides" className="rb-ribbon-group">
+              <FieldGroup aria-label="Slides" className="rb-ribbon-group">
                 <Button
                   tone="quiet"
                   data-testid={reportBuilderTestId("slide-add")}
+                  {...focusTarget(focusKey.slideAdd)}
                   onClick={actions.add}
                 >
                   New slide
@@ -1499,7 +1487,6 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
                   items={slideStarters.map((name) => ({
                     key: name,
                     label: starterLabels[name],
-                    testId: reportBuilderStarterTestId(name),
                     onSelect: () => actions.addStarter(name),
                   }))}
                   label="Starter slide"
@@ -1522,10 +1509,10 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
                   menuLabel="Selected slide"
                   testId={reportBuilderTestId("slide-menu")}
                 />
-              </fieldset>
+              </FieldGroup>
             ) : null}
             {writable ? (
-              <fieldset aria-label="Incident" className="rb-ribbon-group">
+              <FieldGroup aria-label="Incident" className="rb-ribbon-group">
                 <Button
                   tone="quiet"
                   data-testid={reportBuilderTestId("incident-open")}
@@ -1535,7 +1522,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
                 >
                   Incident
                 </Button>
-              </fieldset>
+              </FieldGroup>
             ) : null}
             <div className="rb-ribbon-tools" ref={setToolSlot} />
             <p
@@ -1545,7 +1532,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
             >
               {refusal ?? ""}
             </p>
-          </fieldset>
+          </FieldGroup>
           <div className="rb-deck-body">
             <SlideList
               actions={actions}

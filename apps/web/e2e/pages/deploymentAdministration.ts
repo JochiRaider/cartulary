@@ -154,16 +154,9 @@ export class DeploymentAdministration {
     await expect(
       this.page.getByTestId(deploymentAdminTestId("target-user-id")),
     ).toHaveText(userId);
-    await expect
-      .poll(
-        async () =>
-          (
-            await this.page
-              .getByTestId(deploymentAdminTestId("target-user-version"))
-              .textContent()
-          )?.trim() ?? "",
-      )
-      .not.toBe("");
+    await expect(
+      this.page.getByTestId(deploymentAdminTestId("target-user-detail")),
+    ).toHaveAttribute("data-user-version", /^\d+$/);
   }
 
   async patchTargetUser() {
@@ -191,7 +184,7 @@ export class DeploymentAdministration {
     });
     const closeButton = settings.getByRole("button", {
       exact: true,
-      name: "Close",
+      name: "Close account settings",
     });
     const shellWithoutSettings = this.page
       .getByTestId(appRouteTestId("app-shell"))

@@ -22,6 +22,8 @@ import {
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
 
+test.use({ runtimeErrors: "reject" });
+
 test("imports real active and closed bundles with exact recovery and explicit workbook launch", async ({
   testActorPage: page,
 }, testInfo) => {
@@ -85,13 +87,13 @@ test("imports real active and closed bundles with exact recovery and explicit wo
     await expect(form.getByLabel("Incident bundle file")).toBeDisabled();
     expect(admissions).toHaveLength(1);
     release.release();
-    const retry = page.getByRole("button", { name: "Retry admission" });
+    const retry = page.getByRole("button", { name: "Retry upload" });
     await expect(retry).toBeVisible();
     await new DeploymentAdministration(page).selectPanel("deployment-users");
     await new DeploymentAdministration(page).selectPanel("incident-import");
     await retry.focus();
     await page.keyboard.press("Enter");
-    const retryRead = page.getByRole("button", { name: "Retry observation" });
+    const retryRead = page.getByRole("button", { name: "Check status" });
     await expect(retryRead).toBeVisible();
     expect(admissions).toHaveLength(2);
     expect(admissions[1]).toEqual(admissions[0]);
@@ -203,12 +205,10 @@ test("recovers import observation and cancellation without confusing terminal ou
     page.getByTestId(incidentImportTestId("progress")),
   ).not.toHaveAttribute("value");
   const refresh = async () => {
-    await page
-      .getByRole("button", { name: /^(Refresh job status|Retry observation)$/ })
-      .click();
+    await page.getByRole("button", { name: "Check status" }).click();
     await expect(
       page.getByRole("button", {
-        name: /^(Refresh job status|Retry observation)$/,
+        name: "Check status",
       }),
     ).toBeEnabled();
   };
@@ -222,7 +222,7 @@ test("recovers import observation and cancellation without confusing terminal ou
   ).toHaveAttribute("value", "2");
   fixture.failReads(true);
   await refresh();
-  await expect(detail).toContainText("Observation unavailable");
+  await expect(detail).toContainText("Progress could not be read");
   await expect(detail.getByRole("heading")).toHaveText("Processing");
   fixture.failReads(false);
   await refresh();
@@ -238,7 +238,9 @@ test("recovers import observation and cancellation without confusing terminal ou
   await page
     .getByRole("button", { name: "Cancel import", exact: true })
     .click();
-  await expect(detail).toContainText("Cancellation is unconfirmed");
+  await expect(detail).toContainText(
+    "The outcome of the cancellation is unknown",
+  );
   await expect(
     page.getByRole("button", { name: "Retry cancellation" }),
   ).toBeEnabled();
@@ -265,7 +267,7 @@ test("recovers import observation and cancellation without confusing terminal ou
   );
   await refresh();
   await expect(detail.getByRole("heading")).toHaveText("Import canceled");
-  await expect(detail).toContainText("Observation unavailable");
+  await expect(detail).toContainText("Progress could not be read");
   expect(fixture.admissionCount()).toBe(1);
 });
 
@@ -306,7 +308,7 @@ test("checks import actions and recovers access explicitly before accepting curr
   await expect(
     page
       .getByText(
-        "The action could not be confirmed. Review the current job status and retry.",
+        "The outcome of the action is unknown. Check the import's status and try again.",
         { exact: true },
       )
       .first(),
@@ -324,7 +326,7 @@ test("checks import actions and recovers access explicitly before accepting curr
     else await route.fallback();
   });
   fixture.readStatus(404);
-  await page.getByRole("button", { name: "Retry observation" }).click();
+  await page.getByRole("button", { name: "Check status" }).click();
   const retry = page.getByRole("button", { name: "Retry access", exact: true });
   await expect(retry).toBeVisible();
   await expect(
@@ -345,7 +347,7 @@ test("checks import actions and recovers access explicitly before accepting curr
       json: { data: { extensions: [] }, meta: { request_id: "profile-loss" } },
     }),
   );
-  await page.getByRole("button", { name: "Refresh job status" }).click();
+  await page.getByRole("button", { name: "Check status" }).click();
   await expect(page.locator("[data-incident-import]")).toHaveCount(0);
   await expect(page.getByText("Protected.tar", { exact: true })).toHaveCount(0);
 });

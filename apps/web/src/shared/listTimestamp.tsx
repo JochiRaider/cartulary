@@ -22,6 +22,23 @@ export function listTimestamp(
 }
 
 /**
+ * A timestamp where its record is inspected: the complete stored value
+ * (Design §12.8), as an element with its machine-readable time.
+ */
+export function RecordTimestamp({
+  value,
+  ...rest
+}: {
+  readonly value: string;
+} & Omit<ComponentProps<"time">, "children" | "dateTime">) {
+  return (
+    <time {...rest} dateTime={value}>
+      {value}
+    </time>
+  );
+}
+
+/**
  * A list's timestamp as an element: the list form as its text, the complete
  * value as its machine-readable time and its tooltip.
  */

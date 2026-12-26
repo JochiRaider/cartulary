@@ -159,6 +159,12 @@ export async function chooseMergeLoser(
     .getByRole("listbox", { name: "Matching duplicates", exact: true })
     .locator(`[data-candidate-record-id="${loser.recordId}"]`);
   await expect(option).toContainText(loser.label);
+  // Duplicates that fit one page draw no paging command.
+  await expect(
+    page
+      .getByRole("navigation", { name: "Duplicate pages" })
+      .getByRole("button", { name: /^(Previous|Next)$/u }),
+  ).toHaveCount(0);
   await option.click();
   await expect(page.getByText(`Selected: ${loser.label}`)).toBeVisible();
 }

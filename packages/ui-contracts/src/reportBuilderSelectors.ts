@@ -10,7 +10,6 @@ export type ReportBuilderSelector =
   | "tab"
   | "workspace"
   | "live-region"
-  | "assertive-region"
   | "status"
   | "deck-list"
   | "deck-list-empty"
@@ -92,9 +91,6 @@ export type ReportBuilderSelector =
   | "image-step"
   | "image-delete"
   | "image-label-input"
-  | "picker"
-  | "picker-show-hidden"
-  | "picker-more"
   | "incident-open"
   | "incident-panel"
   | "incident-kind"
@@ -125,12 +121,10 @@ export type ReportBuilderSelector =
   | "export-pages-slides"
   | "export-pages-steps"
   | "export-start"
-  | "export-cancel"
   | "export-progress"
   | "export-result"
   | "export-failure"
   | "export-history"
-  | "export-history-more"
   | "presenting";
 
 export type ReportBuilderDeckAction =
@@ -211,11 +205,6 @@ export function reportBuilderBlockTestId(
 ): StableTestId {
   const block = encodedTestId("report-builder-block", blockId, "block_id");
   return stableTestId(action === undefined ? block : `${block}-${action}`);
-}
-
-/** A starter slide offered by Add starter slide, named by the kit's name. */
-export function reportBuilderStarterTestId(name: string): StableTestId {
-  return stableTestId(encodedTestId("report-builder-starter", name, "starter"));
 }
 
 function placeOrdinal(value: number, name: string): number {

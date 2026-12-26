@@ -202,8 +202,10 @@ test("Existing Task plain candidate clicks stage additive references until expli
         .getByTestId(genericEditSubmitTestId(taskRequestsViewSchemaId))
         .press("Enter");
       await expect(
-        page.getByRole("region", { name: "Inspector changes" }),
-      ).toContainText("Saved, version 2");
+        page
+          .getByRole("region", { name: "Inspector changes" })
+          .locator('[data-row-version="2"]'),
+      ).toBeVisible();
       expect(writes).toEqual([
         expect.objectContaining({
           changes: [

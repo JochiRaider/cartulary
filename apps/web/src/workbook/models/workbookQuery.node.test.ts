@@ -25,15 +25,13 @@ import {
   changeFilterDraftOperandKind,
   clearFilterDraftValue,
   compareWorkbookGroupValues,
-  cycleWorkbookSortField,
   defaultFilterDraft,
   emptyWorkbookQueryState,
   type FilterDraft,
-  filterChipLabel,
   filterDraftForField,
   filterDraftFromFilter,
   filterDraftMembers,
-  toggleSortField,
+  replaceWorkbookSort,
   updateGroupBy,
   validateFilterDraft,
   workbookGroupValue,
@@ -1171,11 +1169,9 @@ describe("workbookQuery", () => {
     const contract = requireViewContract("cartulary.view.timeline.v2");
     const next = updateGroupBy(
       contract,
-      toggleSortField(
-        contract,
-        emptyWorkbookQueryState(),
-        "timeline.activity_synopsis_text",
-      ),
+      replaceWorkbookSort(contract, emptyWorkbookQueryState(), [
+        { direction: "asc", fieldKey: "timeline.activity_synopsis_text" },
+      ]),
       "timeline.capture_state",
     );
 
@@ -1190,48 +1186,21 @@ describe("workbookQuery", () => {
     });
   });
 
-  it("supports ordered additive sort cycles and enforces the owner limit", () => {
+  it("enforces the owner limit on a replaced sort", () => {
     const contract = requireViewContract("cartulary.view.timeline.v2");
     const sortable = contract.fields
       .map((field) => field.fieldKey)
       .filter((fieldKey) => contract.sortableFieldMap[fieldKey])
       .slice(0, 9);
-    let state = emptyWorkbookQueryState();
-    for (const fieldKey of sortable) {
-      state = cycleWorkbookSortField(contract, state, fieldKey, true);
-    }
     expect(sortable).toHaveLength(9);
-    expect(state.sort).toHaveLength(8);
-    const first = state.sort[0];
-    expect(first).toBeDefined();
-    if (first === undefined) return;
-    const descending = cycleWorkbookSortField(
+    const state = replaceWorkbookSort(
       contract,
-      state,
-      first.fieldKey,
-      true,
+      emptyWorkbookQueryState(),
+      sortable.map((fieldKey) => ({ direction: "asc" as const, fieldKey })),
     );
-    expect(descending.sort[0]).toEqual({ ...first, direction: "desc" });
-    const removed = cycleWorkbookSortField(
-      contract,
-      descending,
-      first.fieldKey,
-      true,
+    expect(state.sort.map((entry) => entry.fieldKey)).toEqual(
+      sortable.slice(0, 8),
     );
-    expect(
-      removed.sort.some((entry) => entry.fieldKey === first.fieldKey),
-    ).toBe(false);
-  });
-
-  it("describes filter chip labels from contract metadata", () => {
-    const contract = requireViewContract("cartulary.view.timeline.v2");
-    expect(
-      filterChipLabel(contract, {
-        fieldKey: "timeline.capture_state",
-        op: "eq",
-        arg: { value: "reviewed" },
-      }),
-    ).toBe("Capture State: reviewed");
   });
 
   it("initializes filter drafts from the declared contract operators", () => {

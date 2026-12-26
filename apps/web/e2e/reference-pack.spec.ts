@@ -30,6 +30,8 @@ import {
 } from "./support/transport/requestInterception";
 import { settledRequestMatching } from "./support/transport/settledRequest";
 
+test.use({ runtimeErrors: "reject" });
+
 test("imports and replays real pack bytes then activates disables reverifies and refreshes exact scope by keyboard", async ({
   testActorPage: page,
 }, testInfo) => {
@@ -81,12 +83,12 @@ test("imports and replays real pack bytes then activates disables reverifies and
   expect(admissions).toHaveLength(1);
   await expect(file).toBeDisabled();
   release.release();
-  const replay = panel.getByRole("button", { name: "Retry exact request" });
+  const replay = panel.getByRole("button", { name: "Send again" });
   await expect(replay).toBeVisible();
   await replay.focus();
   await page.keyboard.press("Enter");
   await expect(
-    panel.getByText("Committed. Catalog data may still need reloading.", {
+    panel.getByText("Done. Reload the catalog to see the result.", {
       exact: true,
     }),
   ).toBeVisible({ timeout: 30_000 });
@@ -97,6 +99,10 @@ test("imports and replays real pack bytes then activates disables reverifies and
     referencePackRowTestId(bundle.key, bundle.version),
   );
   await expect(row).toContainText("Verified, available");
+  // A list shows a timestamp to the second (Design §12.8).
+  await expect(row).toContainText(
+    /Current verification: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/u,
+  );
   await expect(row.getByRole("cell").nth(3)).toHaveText("No", {
     useInnerText: true,
   });
@@ -120,7 +126,7 @@ test("imports and replays real pack bytes then activates disables reverifies and
       timeout: 30_000,
     });
     await expect(
-      panel.getByText("Committed. Catalog data may still need reloading.", {
+      panel.getByText("Done. Reload the catalog to see the result.", {
         exact: true,
       }),
     ).toBeVisible({ timeout: 30_000 });
@@ -150,7 +156,7 @@ test("imports and replays real pack bytes then activates disables reverifies and
   await page.keyboard.press("Enter");
   await expect.poll(() => refreshes.length).toBe(1);
   await expect(
-    panel.getByText("Committed. Catalog data may still need reloading.", {
+    panel.getByText("Done. Reload the catalog to see the result.", {
       exact: true,
     }),
   ).toBeVisible({ timeout: 30_000 });
@@ -159,7 +165,7 @@ test("imports and replays real pack bytes then activates disables reverifies and
   await page.keyboard.press("Enter");
   await expect.poll(() => refreshes.length).toBe(2);
   await expect(
-    panel.getByText("Committed. Catalog data may still need reloading.", {
+    panel.getByText("Done. Reload the catalog to see the result.", {
       exact: true,
     }),
   ).toBeVisible({ timeout: 30_000 });
@@ -239,7 +245,7 @@ test("supports synchronous exact actions with idempotent replay and retained sel
   await expect(file).toHaveCount(0);
   await new DeploymentAdministration(page).selectPanel("reference-packs");
   await expect(
-    panel.getByText(`Selected file: ${bundle.upload.name}`),
+    panel.getByText(bundle.upload.name, { exact: true }),
   ).toBeVisible();
   await expect(file).toHaveValue("");
   await expect(file).toBeEnabled();
@@ -247,7 +253,7 @@ test("supports synchronous exact actions with idempotent replay and retained sel
   const start = panel.getByRole("button", { name: "Import", exact: true });
   await start.focus();
   await page.keyboard.press("Enter");
-  const replay = panel.getByRole("button", { name: "Retry exact request" });
+  const replay = panel.getByRole("button", { name: "Send again" });
   await expect(replay).toBeVisible();
   await new DeploymentAdministration(page).selectPanel("deployment-users");
   await new DeploymentAdministration(page).selectPanel("reference-packs");
@@ -258,7 +264,7 @@ test("supports synchronous exact actions with idempotent replay and retained sel
   fixture.failReads(true);
   await replay.focus();
   await page.keyboard.press("Enter");
-  const retryRead = panel.getByRole("button", { name: "Retry observation" });
+  const retryRead = panel.getByRole("button", { name: "Check status" });
   await expect(retryRead).toBeVisible();
   expect(fixture.admissions).toHaveLength(2);
   fixture.setStatus("succeeded");
@@ -266,7 +272,7 @@ test("supports synchronous exact actions with idempotent replay and retained sel
   await retryRead.focus();
   await page.keyboard.press("Enter");
   await expect(
-    panel.getByText("Committed. Catalog data may still need reloading.", {
+    panel.getByText("Done. Reload the catalog to see the result.", {
       exact: true,
     }),
   ).toBeVisible();
@@ -295,7 +301,7 @@ test("supports synchronous exact actions with idempotent replay and retained sel
   await panel.getByLabel("Search reference packs").fill("process");
   await panel.getByLabel("Search reference packs").press("Enter");
   await expect(
-    panel.getByText(/selected.*outside|outside.*loaded/i).first(),
+    panel.getByText(/selected keys are not in the rows shown/i).first(),
   ).toBeVisible();
   await panel.getByRole("button", { name: "Clear filters" }).click();
   await expect(rows.nth(2).getByRole("checkbox")).toBeChecked();
@@ -315,7 +321,7 @@ test("supports synchronous exact actions with idempotent replay and retained sel
     const commits = fixture.lifecycleCommits();
     fixture.loseLifecycleResponses(true);
     await rows.nth(1).getByRole("button", { name: label, exact: true }).click();
-    const replay = panel.getByRole("button", { name: "Retry exact request" });
+    const replay = panel.getByRole("button", { name: "Send again" });
     await expect(replay).toBeVisible();
     await expect(
       currentAction.getByRole("heading", {
@@ -327,10 +333,9 @@ test("supports synchronous exact actions with idempotent replay and retained sel
     await replay.focus();
     await page.keyboard.press("Enter");
     await expect(
-      currentAction.getByText(
-        "Committed. Catalog data may still need reloading.",
-        { exact: true },
-      ),
+      currentAction.getByText("Done. Reload the catalog to see the result.", {
+        exact: true,
+      }),
     ).toBeVisible();
     const requests = fixture.lifecycleRequests.slice(sent);
     expect(requests.map(({ path }) => path)).toEqual([

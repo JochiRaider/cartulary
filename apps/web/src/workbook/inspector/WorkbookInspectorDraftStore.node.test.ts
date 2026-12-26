@@ -47,6 +47,10 @@ it("retains original raw intent and review dependencies independently from saved
       saved,
       reviewRequiredFor,
     );
+  // An attached editor presents its own draft. The owner lists the draft
+  // once the editor detaches with it unsaved.
+  expect(attention(row)).toEqual([]);
+  store.detach("first");
   expect(attention(row)[0]?.category).toBe("draft");
   const replaced = structuredClone(row);
   replaced.row_version++;
@@ -77,9 +81,15 @@ it("retains original raw intent and review dependencies independently from saved
     "other",
   );
   expect(current[0]?.isCurrent()).toBe(true);
-  store.update(identity, replaced, "new selected draft", "first");
+  // Resuming the draft in an editor retires the entry: the editor presents
+  // the draft from then on.
+  store.resume(identity, "first");
   expect(current[0]?.isCurrent()).toBe(false);
+  expect(attention(replaced)).toEqual([]);
+  store.update(identity, replaced, "new selected draft", "first");
+  store.detach("first");
   const afterEdit = attention(replaced);
+  expect(afterEdit[0]?.category).toBe("draft");
   store.setAuthority(null);
   expect(afterEdit[0]?.isCurrent()).toBe(false);
   expect(attention(replaced)).toEqual([]);

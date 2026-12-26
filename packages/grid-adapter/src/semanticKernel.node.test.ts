@@ -91,6 +91,7 @@ describe("shared semantic grid kernel", () => {
     const extension = {
       columns,
       dataRows: [],
+      readOnlyDescription: "Flow rows are read-only.",
       surface: {
         extensionProfileId: "network_flow_activity",
         gridSchemaId: "network_flow.rows.v1",
@@ -98,22 +99,45 @@ describe("shared semantic grid kernel", () => {
         workspaceKey: "incident-1",
       },
     } as const;
+    // A surface that never edits declares no interaction mode. Its required
+    // description is also what an edit attempt is told.
     expect(resolveSemanticGridCapabilities(extension)).toMatchObject({
       editable: false,
-      interactionMode: { kind: "read_only", label: "Read only" },
+      editRefusal: "Flow rows are read-only.",
+      interactionMode: null,
+      readOnlyDescription: "Flow rows are read-only.",
     });
-    const admissionMessage =
-      "Extension grid surfaces cannot enable Core mutation or bulk-selection capabilities.";
-    for (const accepted of [
-      { interactionMode: { kind: "read_only", label: "Read only" } },
-      { allowPasteCreateRows: false },
-    ])
-      expect(
+    for (const readOnlyDescription of [undefined, " "])
+      expect(() =>
         resolveSemanticGridCapabilities({
           ...extension,
-          ...accepted,
+          readOnlyDescription,
         } as unknown as SemanticDataGridProps<Row>),
-      ).toMatchObject({ editable: false });
+      ).toThrow(
+        "Extension grid surfaces never edit and must describe their rows as read-only.",
+      );
+    expect(
+      resolveSemanticGridCapabilities({
+        columns,
+        dataRows: rows,
+        interactionMode: { kind: "read_only", label: "Closed, read-only" },
+        surface,
+      } as SemanticDataGridProps<Row>),
+    ).toMatchObject({
+      editable: false,
+      editRefusal: "Closed, read-only",
+      interactionMode: { kind: "read_only", label: "Closed, read-only" },
+      readOnlyDescription: null,
+    });
+    expect(editable).toMatchObject({ editRefusal: null });
+    const admissionMessage =
+      "Extension grid surfaces cannot enable Core mutation or bulk-selection capabilities.";
+    expect(
+      resolveSemanticGridCapabilities({
+        ...extension,
+        allowPasteCreateRows: false,
+      } as unknown as SemanticDataGridProps<Row>),
+    ).toMatchObject({ editable: false });
     for (const [capability, value] of [
       ["actionsColumn", { label: "Actions", renderCell: () => null }],
       ["allowPasteCreateRows", true],

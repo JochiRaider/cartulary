@@ -623,7 +623,3 @@ export class ExtensionAvailabilityController {
     return { epochId: this.#epochId, generation: this.#generation };
   }
 }
-
-export function extensionCapabilityActivationFailure() {
-  return Object.freeze({ code: "extension_capability_not_supported" });
-}

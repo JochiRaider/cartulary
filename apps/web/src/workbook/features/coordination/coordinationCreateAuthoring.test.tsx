@@ -526,7 +526,7 @@ describe("Coordination authoring", () => {
         name: "Remove selected Audience Parties Retained",
       }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Next candidates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await screen.findByRole("checkbox", { name: `Second (${memberId})` });
     fireEvent.keyDown(screen.getByLabelText("Audience Parties"), {
       key: "Escape",

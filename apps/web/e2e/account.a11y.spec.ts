@@ -15,6 +15,9 @@ import { installAccountEditingFixture } from "./support/auth/accountEditingFixtu
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { settledAttribute } from "./support/runtime/settledRead";
+import { expectMenuTakesItsRoom } from "./support/workbook/responsiveControls";
+
+test.use({ runtimeErrors: "reject" });
 
 test("a11y.account-menu keyboard focus names current state and nested navigation", async ({
   testActorPage: page,
@@ -89,6 +92,42 @@ test("a11y.account-menu keyboard focus names current state and nested navigation
   await expect(controls).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+
+  // In a short window the menu with Controls expanded takes the room between
+  // the top bar and the window's lower edge, and no more.
+  const window = page.viewportSize();
+  await page.setViewportSize({ width: 768, height: 640 });
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowUp");
+  await expect(controls).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(summary).toBeFocused();
+  const panel = page.getByTestId(accountTestId("application-menu"));
+  const accountRoom = {
+    top: await trigger.evaluate(
+      (control) => control.getBoundingClientRect().bottom,
+    ),
+    bottom: 640,
+  };
+  // End goes to the last Controls entry; Account settings lies below it.
+  await expectMenuTakesItsRoom(page, panel, accountRoom, {
+    contentAfterLastEntry: true,
+  });
+  await page.keyboard.press("Escape");
+  await expect(controls).toBeFocused();
+  await page.keyboard.press("End");
+  const settings = page.getByRole("menuitem", {
+    name: "Account settings",
+    exact: true,
+  });
+  await expect(settings).toBeFocused();
+  await expect(settings).toBeInViewport({ ratio: 1 });
+  await expectMenuTakesItsRoom(page, panel, accountRoom);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  if (window) await page.setViewportSize(window);
+
   await page.keyboard.press("Enter");
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
@@ -119,7 +158,16 @@ test("a11y.account-settings native forms radios validation and recovery", async 
   const settings = new AccountSettings(page);
   await settings.openProfile();
   const dialog = page.getByRole("dialog", { name: "Account settings" });
-  await dialog.getByRole("button", { name: "Close", exact: true }).focus();
+  // The dialog closes by the shell's one close control: an icon button named
+  // and tipped for the panel it closes.
+  const close = dialog.getByRole("button", {
+    name: "Close account settings",
+    exact: true,
+  });
+  await expect(close).toHaveAttribute("title", "Close account settings");
+  await expect(close).toHaveText("");
+  await expect(close.locator("svg")).toHaveCount(1);
+  await close.focus();
   await page.keyboard.press("Shift+Tab");
   await expect
     .poll(() =>

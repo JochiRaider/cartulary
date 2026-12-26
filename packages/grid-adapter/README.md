@@ -8,7 +8,19 @@ Ordinary structural gutter headers share the internal `gridRowGutterLabel`
 normalizer in production and test bindings: omitted, null, boolean and blank
 string labels render `Row`; explicit React content remains intact. Content stays
 in the compiled column name so grouping can replace it with the grouping label
-or field-key fallback. The header's accessible name comes from that content.
+or field-key fallback. The header's accessible name comes from that content,
+or from the gutter's `accessibleLabel` when a surface's visible label
+abbreviates its name; a grouped grid's name stays the grouping's.
+
+A grid on a surface that never edits (`surface.kind: "extension_grid"`)
+declares no interaction mode. It passes `readOnlyDescription`, which the grid
+carries in its accessible description and gives as the answer to an edit or
+paste attempt, and no interaction state is drawn over its rows (Design §12.8).
+`resolveSemanticGridCapabilities` refuses such a grid without the description.
+
+The grid has no least block size of its own. It fills its `GridViewport` and
+scrolls inside it; a surface that must show a least number of rows keeps that
+room in its own layout.
 
 ## Creation draft row
 

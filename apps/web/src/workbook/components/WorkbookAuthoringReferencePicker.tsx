@@ -29,7 +29,10 @@ import {
   workbookCandidateAuthorizationMessage,
 } from "./WorkbookCandidateBrowsing";
 import { WorkbookCandidateQueryControl } from "./WorkbookCandidateQueryControl";
-import { WorkbookCandidateSelection } from "./WorkbookCandidateSelection";
+import {
+  type WorkbookCandidateListFocus,
+  WorkbookCandidateSelection,
+} from "./WorkbookCandidateSelection";
 import { inputStyle } from "./workbookGridControlStyles";
 
 export type WorkbookAuthoringReferencePickerProps = Readonly<{
@@ -137,6 +140,7 @@ export function WorkbookAuthoringReferencePicker(
     setStaged({ freshness, items: selected });
   }
   const cancel = useRef<HTMLButtonElement>(null);
+  const candidateList = useRef<WorkbookCandidateListFocus | null>(null);
   useEffect(() => {
     cancel.current?.focus({ preventScroll: true });
   }, []);
@@ -232,9 +236,15 @@ export function WorkbookAuthoringReferencePicker(
         disabled={props.disabled || concealed}
         concealed={concealed}
         removalFallback={() => cancel.current}
+        listRef={candidateList}
         onChange={(items) => setStaged({ freshness, items })}
       />
-      {available ? <WorkbookCandidateBrowsing discovery={page} /> : null}
+      {available ? (
+        <WorkbookCandidateBrowsing
+          discovery={page}
+          focusList={() => candidateList.current?.focus()}
+        />
+      ) : null}
       <Button
         tone="secondary"
         type="button"

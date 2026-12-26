@@ -14,8 +14,14 @@ navigation uses semantic element refs without timers.
 | File | Responsibility |
 | --- | --- |
 | [auditReadValues.ts](auditReadValues.ts) | Shared audit filter fields, timestamp normalization, validation, and JSON display formatting. |
-| [listTimestamp.tsx](listTimestamp.tsx) | The one form of a timestamp in a list: UTC to the second, with the complete value as the element's time and tooltip. The directory, the audit tables, Reporting and the Report builder use it; History uses the `utc_offset` form, which adds the numeric offset Design requires there. An inspected record shows the complete value. |
-| [controls/controls.tsx](controls/controls.tsx) | The control layer's components: `Button`, `IconButton`, `Tab`, `MenuItem`, `Chip`, `ButtonLink` and `DisclosureSummary`, and `InformationChip` for a chip that is read and not pressed. Each names its family and tone; the stylesheet in `@cartulary/ui-contracts` paints it. Their `style` is typed as layout only. |
+| [listTimestamp.tsx](listTimestamp.tsx) | The one form of a timestamp in a list: UTC to the second, with the complete value as the element's time and tooltip. The directory, the audit tables, Reporting and the Report builder use it; History uses the `utc_offset` form, which adds the numeric offset Design requires there. An inspected record shows the complete value through `RecordTimestamp`. The boundary lint fails on a stored timestamp rendered as text. |
+| [ListPaging.tsx](ListPaging.tsx) | The one paging control of a list read in pages (Design §12.8): `Previous`, the page position and `Next`, drawn only while the result has another page, with the list's own commands beside them. A command with no page in its direction stays, unavailable, and a command whose read is in flight is marked busy and does nothing. When a focused command of the navigation is no longer drawn, focus moves to the list; that holds for the list's own commands too, such as a Retry that leaves once its read succeeds. `indexPaging` derives the same from a page index and a page count. |
+| [menuRoom.ts](menuRoom.ts) | What a menu that scrolls shares (workbook `More views`, the account menu): the room above a trigger measured from the clipping ancestors and the visual viewport, the marks and inner band of an edge that cuts content, and keeping the focused entry in view by scrolling the menu alone. |
+| [countNoun.ts](countNoun.ts) | A count with its noun in the right number (`1 table`, `2 tables`), from a singular and a plural. |
+| [dataTable.ts](dataTable.ts) | The one presentation of a table built from `table` elements: the class a table takes, the class of a cell that holds a technical value, and the rules, which the application mounts once. Cell text and a command in the same row share a baseline. A table adds layout only, such as a least width or fixed columns. |
+| [FileSubmission.tsx](FileSubmission.tsx) | Choosing a file for a form whose command sends it (Design §12.5). `useFileSubmission` holds whether a submission was refused for want of a file and returns the file or moves focus to the chooser; `FileChooser` draws the label, the native file input the control layer paints, the chosen file's name and the message. A form that opens the chooser and acts on the choice does not use it. |
+| [PanelHeader.tsx](PanelHeader.tsx) | The header of a panel that closes: the line that says what the panel belongs to, its title, and its one close control, an icon button named for the panel it closes (`Close incident controls`, `Close account settings`). The Controls drawer and the Account settings dialog take their header from it. |
+| [controls/controls.tsx](controls/controls.tsx) | The control layer's components: `Button`, `IconButton`, `Tab`, `MenuItem`, `Chip`, `ButtonLink` and `DisclosureSummary`, and `InformationChip` for a chip that is read and not pressed, with `FieldGroup` and `FieldLabel` for a group of fields and a field's label. Each names its family and tone; the stylesheet in `@cartulary/ui-contracts` paints it. Their `style` is typed as layout only. |
 | [controls/icons.tsx](controls/icons.tsx) | The semantic icon map and its `Icon` component. It is the only importer of the icon package: a site names an icon by its meaning. |
 | [displayName.ts](displayName.ts) | Shared display-name validation. |
 | [incidentResource.ts](incidentResource.ts) | Incident-resource validation and ordering of authoritative observations. |
@@ -23,19 +29,26 @@ navigation uses semantic element refs without timers.
 | [publicErrorPresentation.ts](publicErrorPresentation.ts) | Maps structured public errors and operation families to safe presentation. |
 | [sheetRef.ts](sheetRef.ts) | Workbook sheet-reference validation, stable keys, and semantic equality. |
 | [useRegisteredOverlayNavigation.ts](useRegisteredOverlayNavigation.ts) | Overlay keyboard navigation and focus restoration through registered semantic element refs; arrow keys reach `aria-disabled` items only when the consumer asks. |
-| [useTransientMessageController.ts](useTransientMessageController.ts) | Transient-message visibility timer with interaction pauses and explicit dismissal. |
+| [useTransientMessageController.ts](useTransientMessageController.ts) | Transient-message visibility timer with interaction pauses and explicit dismissal. The status line of a workspace is its consumer. |
+| [WorkspaceStatusLine.tsx](WorkspaceStatusLine.tsx) | What an extension workspace reports on the status strip, as typed items (a state, a confirmation, an error), and the one line that joins them, gives them their live regions and ends a confirmation on its clock. The workbook's status strip renders it; a workspace passes items and no markup. |
+| [workbookFocusLandmarks.ts](workbookFocusLandmarks.ts) | Element IDs of the shell controls that end the focus fallback ladder (surfaces menu, More views, incident identity) and their lookup from any surface. |
 | [workbookShellContracts.ts](workbookShellContracts.ts) | Shared app/workbook shell contracts for account identity, application menu handoff, incident-controls renderer props, and the authorization-recovery capability and outcomes. |
 
 ## Tests
 
 | File | Responsibility |
 | --- | --- |
-| [controls/controls.test.tsx](controls/controls.test.tsx) | Tests that each component names its family and tone, defaults to a plain button, keeps the caller's layout and cannot have its family or tone replaced, and that an information chip names its tone without becoming a control. |
+| [controls/controls.test.tsx](controls/controls.test.tsx) | Tests that each component names its family and tone, defaults to a plain button, keeps the caller's layout and cannot have its family or tone replaced, that an information chip names its tone without becoming a control, and that a picture part names its kind and no family. Also tests that a field group is a named `fieldset` with its frame and that a label names its row. |
 | [controls/icons.test.tsx](controls/icons.test.tsx) | Tests that every meaning draws as hidden decoration naming its meaning, and that two registered meanings of one context have different glyphs. |
 | [publicError.node.test.ts](publicError.node.test.ts) | Direct tests for allowlisted public detail projection, unsafe-message sanitization, and client code disjointness from registered server codes. |
 | [publicErrorPresentation.node.test.ts](publicErrorPresentation.node.test.ts) | Tests structured error presentation by operation context without inspecting human messages. |
+| [ListPaging.test.tsx](ListPaging.test.tsx) | Tests that paging is drawn only while the result has another page, that an unavailable or busy command stays and does nothing, and that focus moves to the list when a focused paging command or one of the list's own commands is no longer drawn. |
+| [FileSubmission.test.tsx](FileSubmission.test.tsx) | Tests that a submission with no file sends nothing, marks the chooser, describes it with the message and moves focus to it; that a choice clears the message; that the name beside the chooser is the owner's file; and that the input is emptied when the owner drops the file. |
+| [PanelHeader.test.tsx](PanelHeader.test.tsx) | Tests that the header titles the panel and closes it by one icon button that is named and tipped by its label. |
+| [countNoun.node.test.ts](countNoun.node.test.ts) | Tests zero, one and two. |
 | [useRegisteredOverlayNavigation.test.tsx](useRegisteredOverlayNavigation.test.tsx) | Tests registered overlay focus reconciliation, restoration cancellation, and removed items. |
 | [useTransientMessageController.test.tsx](useTransientMessageController.test.tsx) | Tests visible-time dismissal, hover/focus pausing, and transient-message lifetime. |
+| [WorkspaceStatusLine.test.tsx](WorkspaceStatusLine.test.tsx) | Tests that states and confirmations share one polite line, that an error is an alert apart from it, and that a confirmation leaves after its visible time, held by the pointer, while states and errors stay. |
 
 ## Control layer
 
@@ -49,7 +62,9 @@ application mounts that stylesheet once, beside the theme's variables.
 - **Choosing a component:** a command is a `Button` (`primary`, `secondary`,
   `quiet`, `ghost` or `danger`); an icon-only command is an `IconButton`; an
   entry of a menu or list is a `MenuItem`; a tab, a mode switch or a
-  place-marking button is a `Tab`; a pressable chip is a `Chip`, whose tone is
+  place-marking button is a `Tab`; a toggle, which arms a tool or switches a
+  property on and off, is a `Button` with `aria-pressed` and never a `Tab`; a
+  pressable chip is a `Chip`, whose tone is
   `neutral` or the state of its mention. A chip that is only read is an
   `InformationChip`: it has its tone's rest paint and no state.
 - **Icon buttons on a line of text:** an `IconButton` has the baseline of a
@@ -61,6 +76,15 @@ application mounts that stylesheet once, beside the theme's variables.
   layer paints it; a component adds no selected style of its own. A chosen
   control that is disabled takes the disabled fill and ink and keeps the cue
   that does not depend on colour: a tab its indicator, a menu item its weight.
+- **Field groups and labels:** a group of fields is a `FieldGroup`, a
+  `fieldset` with none of the browser's frame. `frame="bounded"` gives it the
+  hairline boundary; its `legend` takes the label type. A field's label is a
+  `FieldLabel`; in a row of commands it takes `row="command"`, the commands'
+  type. A class or style on either holds layout only.
+- **File choosers:** a native file input marked `data-ct-file-chooser` has
+  its button painted as a secondary button in every state and draws no text
+  of its own. Use `FileChooser` of [FileSubmission.tsx](FileSubmission.tsx),
+  which shows the chosen file's name beside it.
 - **Menus:** a menu item draws no surface of its own at rest, so the element
   that holds the items paints it. A menu or a list box that floats over the
   page paints `--ct-colors-surface-1`.
@@ -69,9 +93,15 @@ application mounts that stylesheet once, beside the theme's variables.
   cursor. Setting one is a type error, because an inline value would hide the
   layer's states. A class left on a control holds layout only as well.
 - **Native buttons:** the frontend lint rejects a native `button` outside this
-  folder. A button that is not a command, such as a part of a slide's picture
-  or a cell's conflict mark, carries a suppression that says why. A `summary`
-  that keeps the browser's marker stays native.
+  folder. A button that is a part of a picture and not a command, such as a
+  slide's thumbnail or a region of the slide on its canvas, is a
+  `PicturePart` of a declared kind. The layer paints each kind at rest and
+  under the pointer, so pointer states are declared once; the surface that
+  draws the picture lays the part out and shows which is chosen or focused,
+  by rules that name the part's class. A kind is added in
+  `cartularyPicturePartKinds` with its reason and its pointer cue. A cell's
+  conflict mark carries a suppression that says why. A `summary` that keeps
+  the browser's marker stays native.
 - **Icons:** [controls/icons.tsx](controls/icons.tsx) names each icon by its
   meaning, with the meanings of the design's icon registry under their
   registry ID. The import-boundary lint rejects the icon package anywhere

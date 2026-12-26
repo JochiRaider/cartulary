@@ -356,6 +356,21 @@ export function buildBlockingPackageSurfaceConfig({ config, owner }) {
   };
 }
 
+// Production mode drops test entries, so what only tests reach is unused.
+// A use inside the declaring file counts, and test support is left out of the
+// analysis by the owner's path patterns, never by a list of files or names.
+export function buildProductionWebSurfaceConfig({ config, owner }) {
+  return {
+    ...config,
+    production: true,
+    ignoreExportsUsedInFile: true,
+    ignorePatterns: uniqueSorted([
+      ...(config.ignorePatterns ?? []),
+      ...owner.production_web_surface.test_support_globs,
+    ]),
+  };
+}
+
 export function buildResolvedFallowConfig({
   root = defaultRepoRoot,
   ownerPath = defaultFallowReachabilityOwnerPath,

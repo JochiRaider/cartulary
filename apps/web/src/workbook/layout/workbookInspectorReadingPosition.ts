@@ -17,7 +17,7 @@ type Held = { readonly element: HTMLElement; readonly offset: number };
  * A press is not one of these states. While it lasts, the pressed element
  * keeps its place ahead of the state, so the release meets what was pressed.
  */
-export type WorkbookInspectorReadingState =
+type WorkbookInspectorReadingState =
   | { readonly kind: "none" }
   | { readonly kind: "top" }
   | (Held & { readonly kind: "placed" | "focused" | "reading" });

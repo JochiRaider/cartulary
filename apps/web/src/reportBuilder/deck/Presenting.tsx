@@ -2,17 +2,15 @@
 // one slide at a time with its steps in order, drawn by the slide kit.
 // Speaker notes are not shown. The Fullscreen API takes the container when
 // the browser allows it; otherwise the container covers the window.
+//
+// The presentation is all that is on screen, and a presenter cannot see
+// which element has focus. So it owns the keyboard for as long as it is
+// mounted: its keys are heard on the document, wherever focus is, and Tab
+// leaves focus on the slide.
 
 import type { Slide } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
-import {
-  type KeyboardEvent,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { reportBuilderRootClassName } from "../builderStyles";
@@ -39,6 +37,12 @@ export interface PresentingProps {
 const advanceKeys = new Set(["ArrowRight", " ", "Spacebar", "PageDown"]);
 const backKeys = new Set(["ArrowLeft", "PageUp"]);
 
+/** The place shown: another analyst's change may remove slides meanwhile. */
+function shownPlace(slides: readonly Slide[], place: PresentPlace) {
+  const last = Math.max(0, slides.length - 1);
+  return place.slide > last ? { slide: last, step: 1 } : place;
+}
+
 export function Presenting({
   slides,
   start,
@@ -50,10 +54,10 @@ export function Presenting({
   const containerRef = useRef<HTMLElement>(null);
   const leaveRef = useRef(onLeave);
   leaveRef.current = onLeave;
-  const last = Math.max(0, slides.length - 1);
-  // Another analyst's change may remove slides while presenting.
-  const shown = place.slide > last ? { slide: last, step: 1 } : place;
+  const shown = shownPlace(slides, place);
   const slide = slides[shown.slide];
+  const slidesRef = useRef(slides);
+  slidesRef.current = slides;
 
   const announced = useRef(shown.slide);
   useEffect(() => {
@@ -72,29 +76,18 @@ export function Presenting({
       // The browser left full screen (its own Escape): presenting ends too.
       else if (entered) leaveRef.current();
     };
-    document.addEventListener("fullscreenchange", changed);
-    try {
-      const request = container.requestFullscreen?.();
-      // A refusal keeps the window-covering container.
-      void request?.catch(() => {});
-    } catch {
-      // Refused synchronously: the container still covers the window.
-    }
-    return () => {
-      document.removeEventListener("fullscreenchange", changed);
-      if (document.fullscreenElement === container)
-        void document.exitFullscreen?.().catch(() => {});
-    };
-  }, []);
-
-  const onKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLElement>) => {
+    const onKey = (event: KeyboardEvent) => {
       // Keys pressed while presenting stay here: no shortcut of the deck
       // behind it applies.
       event.stopPropagation();
       if (event.key === "Escape") {
         event.preventDefault();
         leaveRef.current();
+        return;
+      }
+      if (event.key === "Tab") {
+        event.preventDefault();
+        container.focus();
         return;
       }
       const move = advanceKeys.has(event.key)
@@ -104,10 +97,26 @@ export function Presenting({
           : null;
       if (move === null) return;
       event.preventDefault();
-      setPlace(move(slides, shown));
-    },
-    [slides, shown],
-  );
+      setPlace((current) =>
+        move(slidesRef.current, shownPlace(slidesRef.current, current)),
+      );
+    };
+    document.addEventListener("fullscreenchange", changed);
+    document.addEventListener("keydown", onKey, true);
+    try {
+      const request = container.requestFullscreen?.();
+      // A refusal keeps the window-covering container.
+      void request?.catch(() => {});
+    } catch {
+      // Refused synchronously: the container still covers the window.
+    }
+    return () => {
+      document.removeEventListener("fullscreenchange", changed);
+      document.removeEventListener("keydown", onKey, true);
+      if (document.fullscreenElement === container)
+        void document.exitFullscreen?.().catch(() => {});
+    };
+  }, []);
 
   return createPortal(
     <section
@@ -116,7 +125,6 @@ export function Presenting({
       className={`${reportBuilderRootClassName} ${presentingClassName}`}
       data-testid={reportBuilderTestId("presenting")}
       tabIndex={-1}
-      onKeyDown={onKeyDown}
     >
       {slide === undefined ? null : (
         <SlideView

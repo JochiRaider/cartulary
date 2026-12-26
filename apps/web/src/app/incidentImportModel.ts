@@ -1,5 +1,5 @@
 import { clientTxnID } from "../services/browserApi";
-import { notAppliedText, stillUnconfirmedText } from "../shared/publicError";
+import { notAppliedText, stillUnknownText } from "../shared/publicError";
 import {
   captureImport,
   type ImportAdmissionOutcome,
@@ -185,11 +185,8 @@ export class IncidentImportController {
   submit = () => {
     if (!this.authorized() || !this.active || admissionUnresolved(this.state))
       return;
-    if (this.state.selectedFile === null) {
-      this.dispatch({ type: "required" });
-      this.announce("Select an incident bundle file.", "assertive");
-      return;
-    }
+    // The form's chooser answers a submission with no file (Design §12.5).
+    if (this.state.selectedFile === null) return;
     void this.admit(
       captureImport(this.state.selectedFile, this.transactionId()),
     );
@@ -209,7 +206,7 @@ export class IncidentImportController {
     if (this.state.admission.kind === "pending") return;
     const epoch = this.epoch;
     this.dispatch({ type: "admission_started", attempt });
-    this.announce("Uploading bundle and awaiting admission.");
+    this.announce("Uploading the bundle.");
     const result = await this.wait(
       (signal) => this.ports.admit(attempt, signal, replay),
       120_000,
@@ -243,12 +240,12 @@ export class IncidentImportController {
       this.announce(
         admission.kind === "uncertain"
           ? admission.problem === "temporarily_unavailable"
-            ? stillUnconfirmedText()
-            : "Import admission is unconfirmed. Retry the same upload to recover."
+            ? stillUnknownText()
+            : "The outcome of the upload is unknown. Retry the same upload to check it."
           : admission.kind === "rejected" &&
               admission.problem === "temporarily_unavailable"
             ? notAppliedText()
-            : "Import admission was rejected. Review the bundle before submitting again.",
+            : "The import was rejected. Review the bundle before uploading again.",
         "assertive",
       );
   }
@@ -375,7 +372,7 @@ export class IncidentImportController {
       this.announce(
         outcome.kind === "unavailable"
           ? "The import job is no longer available."
-          : "Job observation failed. The last validated status is retained. Retry observation to recover.",
+          : "Progress could not be read. The last known status is shown. Choose Check status to try again.",
         "assertive",
       );
       if (outcome.kind === "unavailable") this.beginAccessConfirmation();
@@ -455,7 +452,7 @@ export class IncidentImportController {
       action: { kind: "failed", action: action.action, jobId: action.jobId },
     });
     this.announce(
-      "The action could not be confirmed. Review the current job status and retry.",
+      "The outcome of the action is unknown. Check the import's status and try again.",
       "assertive",
     );
   }
@@ -497,8 +494,8 @@ export class IncidentImportController {
       this.announce(
         entry?.cancellation.kind === "uncertain"
           ? entry.cancellation.problem === "temporarily_unavailable"
-            ? stillUnconfirmedText()
-            : "Cancellation is unconfirmed. Checking the job status."
+            ? stillUnknownText()
+            : "The outcome of the cancellation is unknown. Checking the import's status."
           : entry?.cancellation.kind === "rejected" &&
               entry.cancellation.problem === "temporarily_unavailable"
             ? notAppliedText()
@@ -621,7 +618,6 @@ export class IncidentImportController {
       this.authority = outcome.authority;
       this.recoveryAuthority = null;
       this.dispatch({ type: "access", access: "ready" });
-      this.announce("Import access confirmed.");
       this.schedule(0);
     } else if (
       outcome.kind === "access_lost" ||
@@ -633,7 +629,7 @@ export class IncidentImportController {
     } else {
       this.dispatch({ type: "access", access: "unavailable" });
       this.announce(
-        "Import access could not be confirmed. Retry access to continue.",
+        "Import access could not be checked. Choose Retry access to continue.",
         "assertive",
       );
     }

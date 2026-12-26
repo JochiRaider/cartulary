@@ -14,6 +14,7 @@ import {
   landingAdminContentStyle,
   landingAdminHeaderMetaStyle,
   landingAdminHeaderStyle,
+  landingAdminLayoutCss,
   landingAdminMenuItemDescriptionStyle,
   landingAdminMenuItemLabelStyle,
   landingAdminMenuItemLayoutStyle,
@@ -149,6 +150,7 @@ export function LandingAdminShell({
         <div style={landingAccountNavStyle}>{accountMenu}</div>
       </header>
 
+      <style>{landingAdminLayoutCss}</style>
       <div className="aa-workspace" style={landingAdminWorkspaceStyle}>
         <nav
           data-testid={landingAdminShellTestId("menu")}
@@ -178,12 +180,13 @@ export function LandingAdminShell({
   );
 }
 
+// The directory states its own result: the landing inside this shell owns
+// the one live region for it, so the shell announces nothing.
 export function IncidentDirectoryShell({
   headingRef,
   accountMenu,
   children,
   currentUserLabel,
-  statusText,
 }: IncidentDirectoryShellProps) {
   return (
     <section
@@ -218,9 +221,6 @@ export function IncidentDirectoryShell({
         <div style={landingAccountNavStyle}>{accountMenu}</div>
       </header>
       <div style={landingAdminContentStyle}>{children}</div>
-      <p aria-live="polite" role="status" style={visuallyHiddenStyle}>
-        {statusText}
-      </p>
     </section>
   );
 }

@@ -42,7 +42,6 @@ import {
   workbookPreferenceTestId,
   workbookQueryEntryTestId,
   workbookQueryOverflowEntryTestId,
-  workbookRowActionMenuButtonTestId,
   workbookRowContextMenuTestId,
   workbookShellSlotLabel,
   workbookShellSlots,
@@ -252,12 +251,6 @@ describe("@cartulary/ui-contracts workbook shell and grid selectors", () => {
     expect(workbookInlineDraftRowTestId("cartulary.view.timeline.v2")).toBe(
       "cartulary.view.timeline.v2-inline-draft-row",
     );
-    expect(
-      workbookRowActionMenuButtonTestId(
-        "cartulary.view.timeline.v2",
-        "record-1",
-      ),
-    ).toBe("cartulary.view.timeline.v2-row-action-menu-record-1");
     expect(
       workbookRowContextMenuTestId("cartulary.view.timeline.v2", "record-1"),
     ).toBe("cartulary.view.timeline.v2-row-context-menu-record-1");

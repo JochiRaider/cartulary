@@ -73,9 +73,9 @@ Workbook internals are documented in the [workbook guide](../workbook/README.md)
 | [accountInputValidation.ts](accountInputValidation.ts) | Account email and provisioning-password validation shared by account controls. |
 | [accountOperation.ts](accountOperation.ts) | Normalizes account-operation failures into safe public errors. |
 | [accountPanelStyles.ts](accountPanelStyles.ts) | Shared account-panel form, card, action, and feedback styles. |
-| [accountSecurityModel.ts](accountSecurityModel.ts) | Credential and security-operation controller bound to the current account session. |
-| [AccountSecurityPanel.tsx](AccountSecurityPanel.tsx) | Account security controls for credentials, password changes, TOTP, and session actions. |
-| [AccountSettingsDialog.tsx](AccountSettingsDialog.tsx) | Account-settings dialog that hosts profile, appearance, and security panels. |
+| [accountSecurityModel.ts](accountSecurityModel.ts) | Credential and security-operation controller bound to the current account session. `credentialFormsFor` is the one table of what the credential forms ask for in each authenticator state: proofs of the active factor only when one exists (Core 01 REQ-01-524, REQ-01-525), and no form until the state has been read. The commands send only what that table names, and an enrollment that leaves the session open reads the state again. |
+| [AccountSecurityPanel.tsx](AccountSecurityPanel.tsx) | Account security controls for credentials, password changes, TOTP, and session actions. The forms and the authenticator section's title come from `credentialFormsFor`; the setup key and code entry exist only while an enrollment is held, and focus they held moves to the section's title when they leave. |
+| [AccountSettingsDialog.tsx](AccountSettingsDialog.tsx) | Account-settings dialog that hosts profile, appearance, and security panels. Its header is the shared [PanelHeader](../shared/PanelHeader.tsx). |
 | [accountSettingsEditing.test.tsx](accountSettingsEditing.test.tsx) | Tests profile retry, accessible field validation, and draft preservation during refresh. |
 | [accountSettingsModel.node.test.ts](accountSettingsModel.node.test.ts) | Tests account edit admission, revision acknowledgements, conflicts, and explicit review. |
 | [accountSettingsModel.ts](accountSettingsModel.ts) | Profile and appearance draft state, validation, review, and save coordination. |

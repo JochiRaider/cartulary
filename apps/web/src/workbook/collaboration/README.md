@@ -24,7 +24,7 @@ authentication transport.
 | [WorkbookCollaborationCoordinator.ts](WorkbookCollaborationCoordinator.ts) | Sole shell-lifetime effect coordinator for decoded collaboration plans, injected timing, the collaboration side of authorization recovery (concealment, surface refresh, resume and reconnect), reset settlement, and active-surface reconciliation. |
 | [workbookCollaborationEventPlan.ts](workbookCollaborationEventPlan.ts) | Pure closed routing from session events to Workbook-owned effects. |
 | [workbookCollaborationInvalidationPlan.ts](workbookCollaborationInvalidationPlan.ts) | Pure ordered invalidation plans for reset, authorization suspension and loss, role, closure, and disposal transitions. |
-| [workbookCollaborationMessages.ts](workbookCollaborationMessages.ts) | Workbook presence and Mention action payload helpers. |
+| [workbookCollaborationMessages.ts](workbookCollaborationMessages.ts) | The record-changed message types and the workbook presence input helper. |
 | [workbookCollaborationResetMachine.ts](workbookCollaborationResetMachine.ts) | Pure session-and-surface-keyed reset admission model. |
 | [workbookCollaborationTiming.ts](workbookCollaborationTiming.ts) | Clock and cancellable scheduler capabilities used by the coordinator effect shell. |
 | [workbookPresencePresentation.ts](workbookPresencePresentation.ts) | Projects deduplicated, scoped workbook presence into display modes and user summaries. |

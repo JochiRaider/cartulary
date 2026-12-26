@@ -945,8 +945,10 @@ test("Inspector edits bind the selected record and retain dirty fields through s
   await page.getByTestId(genericEditSubmitTestId(f.view)).click();
   expect((await sent).ok()).toBeTruthy();
   await expect(
-    page.getByRole("region", { name: "Inspector changes" }),
-  ).toContainText("Saved, version 4");
+    page
+      .getByRole("region", { name: "Inspector changes" })
+      .locator('[data-row-version="4"]'),
+  ).toBeVisible();
   const rows = await queryViewRows(page, f.incident, f.view);
   expect(
     rows.find((row) => row.record_id === f.first.record_id)?.cells[
@@ -1290,24 +1292,32 @@ test("Inspector uncertain recovery replays exact requests without consuming newe
     );
     await input.fill("Captured inspector value");
     await page.getByTestId(genericEditSubmitTestId(view)).click();
+    // The attached editor presents its uncertain write and the newer draft,
+    // and its recovery command names the field. Attention lists neither.
+    await expect(
+      page.getByRole("button", {
+        name: `Retry original change: ${requireViewContract(view).fieldMap[f.field]?.label}`,
+        exact: true,
+      }),
+    ).toBeVisible();
+    const attention = page.getByRole("button", {
+      name: /^(View:|Unfinished work)/,
+    });
+    await expect(attention).toHaveCount(0);
+    await input.fill("Newer unfinished value");
+    await expect(attention).toHaveCount(0);
+    await page.getByTestId(workbookInspectorCloseButtonTestId(view)).click();
     const retry = page.getByRole("button", {
       name: "Retry original change",
       exact: true,
     });
-    await expect(retry).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /^View:/, exact: true }),
-    ).toBeVisible();
-    await input.fill("Newer unfinished value");
-    await expect(
-      page.getByRole("button", { name: "Unfinished work (2)", exact: true }),
-    ).toBeVisible();
-    await page.getByTestId(workbookInspectorCloseButtonTestId(view)).click();
     await retry.focus();
     await retry.press("Enter");
     await expect(
-      page.getByRole("region", { name: "Inspector changes" }),
-    ).toContainText("Saved, version 2");
+      page
+        .getByRole("region", { name: "Inspector changes" })
+        .locator('[data-row-version="2"]'),
+    ).toBeVisible();
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toBe(bodies[0]);
     expect(await fetchRecordHistoryCount(page, f.first.record_id)).toBe(2);
@@ -1525,16 +1535,54 @@ test("Inspector field editors attach in place and a compact row submits on Enter
   await expect(
     unsaved.getByRole("button", { name: "Discard draft", exact: true }),
   ).toBeVisible();
+  // An attached editor is the cue for its own work: its draft adds no
+  // attention entry, and the control stays where it was.
+  const attention = inspector.getByText(
+    /Unsaved draft|Saving change|Saved change needs refresh/,
+  );
+  const controlMoved = async () => {
+    const box = await control(analyst).boundingBox();
+    if (!box) throw new Error("Missing the control");
+    return Math.round(Math.abs(box.y - controlBox.y));
+  };
+  await expect(attention).toHaveCount(0);
+  expect(await controlMoved()).toBeLessThanOrEqual(1);
   expect(writes).toEqual([]);
   await page.keyboard.press("Enter");
   await expect(editor("Analyst editor")).toBeVisible();
   await expect(control(analyst)).toHaveValue("Ana Li Jr");
   expect(writes).toEqual([[{ field_key: analyst, value: "Ana Li Jr" }]]);
-  // The accepted write's receipt stays with the attached editor until it is
-  // dismissed; without it the saved row is the read row again.
-  await editor("Analyst editor")
-    .getByRole("button", { name: "Dismiss change notice", exact: true })
-    .click();
+  await expect(attention).toHaveCount(0);
+  expect(await controlMoved()).toBeLessThanOrEqual(1);
+  // The accepted write's notice stays with the attached editor until it is
+  // dismissed. It is one line: the outcome and its dismiss command, without
+  // the record and the field that the row names.
+  const notice = editor("Analyst editor").getByRole("region", {
+    name: "Inspector changes",
+  });
+  const dismiss = notice.getByRole("button", {
+    name: "Dismiss change notice: Analyst",
+    exact: true,
+  });
+  await expect(dismiss).toHaveAttribute(
+    "title",
+    "Dismiss change notice: Analyst",
+  );
+  await expect(dismiss).toHaveText("");
+  await expect(dismiss.locator('[data-icon="close"]')).toBeVisible();
+  await expect(notice).toContainText("Change saved.");
+  await expect(notice).not.toContainText(/Analyst|version/);
+  await expect(notice.locator("[data-row-version]")).toHaveAttribute(
+    "data-row-version",
+    "2",
+  );
+  const noticeBox = await notice.boundingBox();
+  const dismissBox = await dismiss.boundingBox();
+  if (!noticeBox || !dismissBox) throw new Error("Missing the notice");
+  // One line: the command's height and the notice's own padding.
+  expect(noticeBox.height).toBeLessThanOrEqual(dismissBox.height + 10);
+  // Without the notice the saved row is the read row again.
+  await dismiss.click();
   await expectUnmoved(read, "saved with the editor attached");
   await control(analyst).focus();
   await page.keyboard.press("Escape");
@@ -1551,6 +1599,7 @@ test("Inspector field editors attach in place and a compact row submits on Enter
   // submits it exactly, and a later edit leaves it in place.
   await page.keyboard.press("Enter");
   await expect(control(analyst)).toBeFocused();
+  // The second and later saves here leave their notice with the editor.
   await control(analyst).press("End");
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("second line");
@@ -1607,6 +1656,20 @@ test("Inspector field editors attach in place and a compact row submits on Enter
   expect(writes[4]).toEqual([
     { field_key: source, value: "Accepted\r\nsource!" },
   ]);
+
+  // Closing an editor with its draft unsaved hands the cue to attention.
+  await page.keyboard.press("Escape");
+  await fieldRow(analyst)
+    .getByRole("button", { name: "Edit Analyst", exact: true })
+    .click();
+  await control(analyst).press("Control+End");
+  await page.keyboard.type("?");
+  await expect(editor("Unsaved change: Analyst")).toBeVisible();
+  await expect(attention).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(
+    inspector.getByText("Unsaved draft: Analyst").first(),
+  ).toBeVisible();
 });
 
 test("Inspector acknowledged refresh recovery preserves newer grid focus and never dispatches another patch", async ({
@@ -1904,8 +1967,10 @@ test("Existing Task reference queries stage typed Timeline filters and ordering 
     .getByTestId(genericEditSubmitTestId(taskRequestsViewSchemaId))
     .click();
   await expect(
-    page.getByRole("region", { name: "Inspector changes" }),
-  ).toContainText("Saved, version 2");
+    page
+      .getByRole("region", { name: "Inspector changes" })
+      .locator('[data-row-version="2"]'),
+  ).toBeVisible();
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({
     changes: [
@@ -2024,7 +2089,7 @@ test("Reference selection reaches later real targets and retains staged choices 
   await popup
     .getByRole("button", { name: "Retry references", exact: true })
     .click();
-  await expect(popup).toContainText("Page 1: 100 candidates; more available");
+  await expect(popup).toContainText("100 candidates on this page.");
   const list = popup.getByRole("group", {
     name: "Linked Records candidates",
   });
@@ -2053,9 +2118,13 @@ test("Reference selection reaches later real targets and retains staged choices 
   });
   await retry.focus();
   await retry.press("Space");
-  await expect(popup).toContainText("Page 2: 5 candidates; end of this source");
-  await expect(retry).toBeFocused();
-  await expect(retry).toHaveAttribute("aria-disabled", "true");
+  await expect(popup).toContainText("5 candidates on this page.");
+  // Retry leaves once its read succeeds, and the candidates take its focus.
+  await expect(retry).toHaveCount(0);
+  await expect(list.getByRole("checkbox").first()).toBeFocused();
+  await expect(
+    popup.getByRole("navigation", { name: /candidate pages$/u }),
+  ).toContainText("Page 2");
   const later = await list.getByRole("checkbox").last().getAttribute("value");
   if (!later) throw new Error("Missing later candidate");
   await activateCandidateIdentities(list, [...(await selectedOnPage()), later]);
@@ -2074,13 +2143,13 @@ test("Reference selection reaches later real targets and retains staged choices 
   await popup
     .getByRole("button", { name: "Apply candidate query", exact: true })
     .click();
-  await expect(popup).toContainText("Page 1: 0 candidates; end of this source");
+  await expect(popup).toContainText("No candidates match this query.");
   await popup.getByLabel("Linked Records filter value").fill(testActor.user_id);
   await popup.getByRole("button", { name: "Add filter", exact: true }).click();
   await popup
     .getByRole("button", { name: "Apply candidate query", exact: true })
     .click();
-  await expect(popup).toContainText("Page 1: 100 candidates; more available");
+  await expect(popup).toContainText("100 candidates on this page.");
   await expect(list.getByRole("checkbox")).toHaveCount(100);
   const surface = popup.getByLabel("Reference surface");
   await surface.focus();
@@ -2106,8 +2175,10 @@ test("Reference selection reaches later real targets and retains staged choices 
   expect((await input.inputValue()).split("\n")).toEqual(selected);
   await page.getByTestId(genericEditSubmitTestId(taskView)).click();
   await expect(
-    page.getByRole("region", { name: "Inspector changes" }),
-  ).toContainText("Saved");
+    page
+      .getByRole("region", { name: "Inspector changes" })
+      .locator("[data-row-version]"),
+  ).toBeVisible();
   expect(writes).toHaveLength(1);
   expect(writes[0]?.changes).toEqual([
     {
@@ -2124,21 +2195,22 @@ test("Reference selection reaches later real targets and retains staged choices 
   // A separate candidate retry after the acknowledgement is still read-only.
   await choose.click();
   await popup.getByLabel("Reference surface").selectOption(noteView);
-  await expect(popup).toContainText("Page 1: 100 candidates");
+  await expect(popup).toContainText("100 candidates on this page.");
   await popup.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(popup).toContainText("Page 2: 5 candidates");
+  await expect(popup).toContainText("5 candidates on this page.");
   await popup
     .getByRole("button", { name: "Cancel references", exact: true })
     .click();
   expect(writes).toHaveLength(1);
   expect(reads.length).toBeLessThanOrEqual(10);
   refreshFailure = false;
-  await page
-    .getByRole("button", { name: "Refresh saved change", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "Refresh saved change", exact: true }),
-  ).toHaveCount(0);
+  // At its field the notice's command names the field.
+  const refreshSaved = page.getByRole("button", {
+    name: `Refresh saved change: ${requireViewContract(taskView).fieldMap["task.linked_record_ids"]?.label}`,
+    exact: true,
+  });
+  await refreshSaved.click();
+  await expect(refreshSaved).toHaveCount(0);
   expect(writes).toHaveLength(1);
   const saved = (await queryViewRows(page, incident, taskView)).find(
     (row) => row.record_id === task.record_id,
@@ -2163,8 +2235,10 @@ test("Reference selection reaches later real targets and retains staged choices 
   await page.getByTestId(genericEditSubmitTestId(taskView)).click();
   expect((await removalAccepted).ok()).toBe(true);
   await expect(
-    page.getByRole("region", { name: "Inspector changes" }),
-  ).toContainText("Saved, version 3");
+    page
+      .getByRole("region", { name: "Inspector changes" })
+      .locator('[data-row-version="3"]'),
+  ).toBeVisible();
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[1]?.changes).toEqual([
     {
@@ -2210,9 +2284,7 @@ test("a11y.references native popup preserves keyboard focus and fits narrow zoom
       name: "Choose source party",
       exact: true,
     });
-    await expect(popup).toContainText(
-      "Page 1: 1 candidates; end of this source",
-    );
+    await expect(popup).toContainText("1 candidate.");
     expect(
       await popup.evaluate((element) => element.matches(":popover-open")),
     ).toBe(true);
@@ -2392,9 +2464,7 @@ test("Reference target deletion merge and membership removal preserve exact choi
   expect((await response).ok()).toBe(false);
   await expect(input).toHaveValue(party.record_id);
   await panel.getByRole("button", { name: "Choose source party" }).click();
-  await expect(picker).toContainText(
-    "Page 1: 0 candidates; end of this source",
-  );
+  await expect(picker).toContainText("No candidates match this query.");
   await expect(picker).toContainText("Chosen before deletion");
   await picker.getByRole("button", { name: "Cancel references" }).click();
   await expect(input).toHaveValue(party.record_id);
@@ -2493,9 +2563,7 @@ test("Reference target deletion merge and membership removal preserve exact choi
   await taskPanel
     .getByRole("button", { name: "Choose linked records", exact: true })
     .click();
-  await expect(records).toContainText(
-    "Page 1: 1 candidates; end of this source",
-  );
+  await expect(records).toContainText("1 candidate.");
   await expect(
     records.getByRole("checkbox", { name: new RegExp(loser.record_id) }),
   ).toHaveCount(0);

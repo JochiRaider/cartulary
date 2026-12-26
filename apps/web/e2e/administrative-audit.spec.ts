@@ -17,6 +17,8 @@ import { patchUser } from "./support/auth/sessions";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 
+test.use({ runtimeErrors: "reject" });
+
 test("administrative audit browses more than one hundred real exact matching events and timestamp boundaries", async ({
   testActorPage: page,
   testActor,
@@ -81,7 +83,7 @@ test("administrative audit browses more than one hundred real exact matching eve
         requests.push(new URL(request.url()));
     });
     const panel = await openAdministrativeAudit(page);
-    await expect(panel.getByRole("status")).toContainText("Page 1:");
+    await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
     await panel
       .getByLabel("Actor user ID", { exact: true })
       .fill(testActor.user_id);
@@ -93,17 +95,17 @@ test("administrative audit browses more than one hundred real exact matching eve
       .selectOption(query.target_kind);
     await panel.getByLabel("Target ID", { exact: true }).fill(target.user_id);
     await panel.getByLabel("Target ID", { exact: true }).press("Enter");
-    await expect(panel.getByRole("status")).toContainText(
-      "Page 1: 100 events. More events available.",
-    );
+    await expect(panel.getByRole("status")).toContainText("100 events.");
     for (const event of first.payload.data.audit_events)
       await expect(
         panel.getByTestId(administrativeAuditEventTestId(event.audit_event_id)),
       ).toHaveCount(1);
-    const next = panel.getByRole("button", { name: "Next page", exact: true });
+    const next = panel.getByRole("button", { name: "Next", exact: true });
     await next.focus();
     await page.keyboard.press("Enter");
-    await expect(panel.getByRole("status")).toContainText("Page 2: 5 events.");
+    await expect(panel.getByRole("status")).toContainText("5 events.");
+    await expect(panel.getByText("Page 2", { exact: true })).toBeVisible();
+    await expect(next).toBeFocused();
     await expect(next).toBeDisabled();
     for (const event of second.payload.data.audit_events)
       await expect(
@@ -112,12 +114,9 @@ test("administrative audit browses more than one hundred real exact matching eve
     await expect(panel.getByRole("button", { name: /^Inspect / })).toHaveCount(
       5,
     );
-    await panel
-      .getByRole("button", { name: "Previous page", exact: true })
-      .click();
-    await expect(panel.getByRole("status")).toContainText(
-      "Page 1: 100 events.",
-    );
+    await panel.getByRole("button", { name: "Previous", exact: true }).click();
+    await expect(panel.getByRole("status")).toContainText("100 events.");
+    await expect(panel.getByText("Page 1", { exact: true })).toBeVisible();
     await panel.getByLabel("Occurred at or after").fill(newest.occurred_at);
     await panel
       .getByRole("button", { name: "Apply filters", exact: true })
@@ -168,7 +167,7 @@ test("administrative audit fences delayed pages and errors with keyboard filter 
   const fixture = await installAuditPresentation(page);
   fixture.setPage([auditBrowserEvent()], "opaque-page-two");
   const panel = await openAdministrativeAudit(page);
-  await expect(panel.getByRole("status")).toContainText("Page 1:");
+  await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   const inspect = panel.getByRole("button", { name: /^Inspect / });
   await inspect.focus();
   await page.keyboard.press("Enter");
@@ -183,10 +182,10 @@ test("administrative audit fences delayed pages and errors with keyboard filter 
     }),
   ]);
   const readCount = fixture.requests.length;
-  await panel.getByRole("button", { name: "Next page", exact: true }).click();
+  await panel.getByRole("button", { name: "Next", exact: true }).click();
   await expect.poll(() => fixture.requests.length).toBe(readCount + 1);
   await expect(
-    panel.getByRole("button", { name: "Next page", exact: true }),
+    panel.getByRole("button", { name: "Next", exact: true }),
   ).toBeDisabled();
   fixture.setPage([]);
   await panel.getByLabel("Target ID", { exact: true }).fill("exact-target");
@@ -208,7 +207,11 @@ test("administrative audit fences delayed pages and errors with keyboard filter 
   await panel
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
-  await expect(panel.getByRole("status")).toContainText("Page 1: 1 event");
+  await expect(panel.getByRole("status")).toContainText("1 event.");
+  // A result that fits one page draws no paging (Design §12.8).
+  await expect(
+    panel.getByRole("navigation", { name: "Audit pagination" }),
+  ).toHaveCount(0);
   await panel.getByRole("button", { name: /^Inspect / }).click();
   const replacing = responseBarrier(page);
   fixture.setPage([]);
@@ -229,7 +232,7 @@ test("administrative audit fences delayed pages and errors with keyboard filter 
   staleError.release();
   fixture.setPage([auditBrowserEvent()]);
   await new DeploymentAdministration(page).selectPanel("administrative-audit");
-  await expect(panel.getByRole("status")).toContainText("Page 1: 1 event");
+  await expect(panel.getByRole("status")).toContainText("1 event.");
   expect(fixture.requests.length).toBe(hiddenReads + 1);
   fixture.fail("invalid_pagination_request", "cursor_query_mismatch");
   await panel.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -250,7 +253,7 @@ test("administrative audit fences delayed pages and errors with keyboard filter 
   fixture.setPage([auditBrowserEvent()]);
   await reload.focus();
   await page.keyboard.press("Enter");
-  await expect(panel.getByRole("status")).toContainText("Page 1: 1 event");
+  await expect(panel.getByRole("status")).toContainText("1 event.");
   await expect(panel).not.toContainText("Server diagnostic");
   fixture.setPage([
     auditBrowserEvent({

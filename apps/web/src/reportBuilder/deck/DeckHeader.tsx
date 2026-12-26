@@ -13,7 +13,8 @@ import {
   useState,
 } from "react";
 import { Button } from "../../shared/controls/controls";
-
+import { countNoun } from "../../shared/countNoun";
+import { focusKey, focusTarget } from "../focusTargets";
 import type { EditRefusal } from "../model/deckEdits";
 import type { SaveState } from "../model/savePolicy";
 
@@ -39,8 +40,7 @@ export interface DeckHeaderProps {
 /** What awaits a pick: the title, and the slides. */
 function waiting(unresolved: number, title: boolean) {
   const slides = unresolved - (title ? 1 : 0);
-  const named =
-    slides > 0 ? `${slides} ${slides === 1 ? "slide" : "slides"}` : "";
+  const named = slides > 0 ? countNoun(slides, "slide", "slides") : "";
   if (!title) return `${named} waiting`;
   return named === "" ? "Title waiting" : `Title and ${named} waiting`;
 }
@@ -106,6 +106,7 @@ function DeckTitle({
           tone="quiet"
           ref={buttonRef}
           data-testid={reportBuilderTestId("title")}
+          {...focusTarget(focusKey.title)}
           onClick={() => setDraft(title)}
         >
           {shown}
@@ -136,11 +137,16 @@ export function DeckHeader(props: DeckHeaderProps) {
         onRename={props.onRename}
       />
       <span className={`rb-save-state${conflict ? " rb-conflict" : ""}`}>
-        <span
-          data-save-state={saveState.label.toLowerCase()}
-          data-testid={reportBuilderTestId("save-state")}
-        >
-          {saveState.label}
+        {/* One phrase: the label names what it is about, because the status
+            strip's label beside it is the workbook's. */}
+        <span>
+          Deck{" "}
+          <span
+            data-save-state={saveState.label.toLowerCase()}
+            data-testid={reportBuilderTestId("save-state")}
+          >
+            {saveState.label}
+          </span>
         </span>
         {saveState.label === "Conflict" && saveState.unresolved > 0 ? (
           <span className="rb-muted">

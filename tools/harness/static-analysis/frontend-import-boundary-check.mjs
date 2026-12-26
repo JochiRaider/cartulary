@@ -3,6 +3,7 @@ import { builtinModules } from "node:module";
 import path from "node:path";
 import ts from "typescript";
 import { createFrontendModuleResolver } from "./frontend-module-resolution.mjs";
+import { evaluateSelectorContract, normalizeSelectorContract } from "./frontend-selector-contract.mjs";
 import { loadDesignTokenDocument } from "./contracts/frontend-design.mjs";
 import validateProtocolTsFrontendEntrypoints from "../contract/generated/schema-validators/validateCartularyProtocolTsFrontendEntrypoints.cjs";
 
@@ -174,6 +175,13 @@ function normalizeConfig(raw) {
     rawDesignTokenLiteralChecks: normalizeRawDesignTokenLiteralChecks(
       raw.raw_design_token_literal_checks ?? [],
     ),
+    selectorContract: normalizeSelectorContract(raw.selector_contract),
+    storedTimestampTextChecks: normalizeStoredTimestampTextChecks(
+      raw.stored_timestamp_text_checks ?? [],
+    ),
+    interfaceTextTermChecks: normalizeInterfaceTextTermChecks(
+      raw.interface_text_term_checks ?? [],
+    ),
   };
 }
 
@@ -208,6 +216,45 @@ function normalizeRawDesignTokenLiteralChecks(checks) {
     };
     if (!["error", "warning"].includes(normalized.level)) {
       throw new Error(`${label}.level must be error or warning`);
+    }
+    return normalized;
+  });
+}
+
+function normalizeStoredTimestampTextChecks(checks) {
+  return requireArray(checks, "stored_timestamp_text_checks").map((check, index) => {
+    const label = `stored_timestamp_text_checks[${index + 1}]`;
+    const normalized = {
+      appliesTo: normalizeAppliesTo(check?.applies_to, `${label}.applies_to`),
+      fieldSuffix: requireString(check?.field_suffix, `${label}.field_suffix`),
+      id: requireString(check?.id, `${label}.id`),
+      level: requireString(check?.level, `${label}.level`),
+      message: requireString(check?.message, `${label}.message`),
+    };
+    if (!["error", "warning"].includes(normalized.level)) {
+      throw new Error(`${label}.level must be error or warning`);
+    }
+    return normalized;
+  });
+}
+
+function normalizeInterfaceTextTermChecks(checks) {
+  return requireArray(checks, "interface_text_term_checks").map((check, index) => {
+    const label = `interface_text_term_checks[${index + 1}]`;
+    const normalized = {
+      appliesTo: normalizeAppliesTo(check?.applies_to, `${label}.applies_to`),
+      id: requireString(check?.id, `${label}.id`),
+      level: requireString(check?.level, `${label}.level`),
+      message: requireString(check?.message, `${label}.message`),
+      terms: requireStringArray(check?.terms, `${label}.terms`).map((term) =>
+        term.toLowerCase(),
+      ),
+    };
+    if (!["error", "warning"].includes(normalized.level)) {
+      throw new Error(`${label}.level must be error or warning`);
+    }
+    if (normalized.terms.length === 0) {
+      throw new Error(`${label}.terms must not be empty`);
     }
     return normalized;
   });
@@ -1233,6 +1280,161 @@ function evaluateRawDesignTokenLiterals(root, config, records) {
   return diagnostics;
 }
 
+// A stored timestamp is a property whose name ends in the check's suffix. It
+// reaches the page as text where a JSX child is the property itself, or a
+// branch, a fallback, a concatenation or a template span of that child. A
+// call and an element take the value as an argument or an attribute and
+// decide its form, so neither is entered. A value that reaches the page
+// through a variable or a data structure is not seen.
+function storedTimestampTextNodes(sourceFile, suffix) {
+  const found = [];
+  const stored = (node) =>
+    (ts.isPropertyAccessExpression(node) && node.name.text.endsWith(suffix)) ||
+    (ts.isElementAccessExpression(node) &&
+      ts.isStringLiteralLike(node.argumentExpression) &&
+      node.argumentExpression.text.endsWith(suffix));
+  const text = (node) => {
+    if (stored(node)) {
+      found.push(node);
+    } else if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isNonNullExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node)
+    ) {
+      text(node.expression);
+    } else if (ts.isConditionalExpression(node)) {
+      text(node.whenTrue);
+      text(node.whenFalse);
+    } else if (ts.isBinaryExpression(node)) {
+      const operator = node.operatorToken.kind;
+      if (operator === ts.SyntaxKind.AmpersandAmpersandToken) {
+        text(node.right);
+      } else if (
+        operator === ts.SyntaxKind.QuestionQuestionToken ||
+        operator === ts.SyntaxKind.BarBarToken ||
+        operator === ts.SyntaxKind.PlusToken
+      ) {
+        text(node.left);
+        text(node.right);
+      }
+    } else if (ts.isTemplateExpression(node)) {
+      for (const span of node.templateSpans) text(span.expression);
+    }
+  };
+  const visit = (node) => {
+    if (
+      ts.isJsxExpression(node) &&
+      node.expression &&
+      (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+    ) {
+      text(node.expression);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return found;
+}
+
+function evaluateStoredTimestampText(root, config, records) {
+  const diagnostics = [];
+  for (const check of config.storedTimestampTextChecks) {
+    for (const { file, content } of records) {
+      const relativeFile = repoRelative(root, file);
+      if (!file.endsWith(".tsx") || !isRuleApplicable(check, relativeFile)) {
+        continue;
+      }
+      const sourceFile = ts.createSourceFile(
+        file,
+        content,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TSX,
+      );
+      for (const node of storedTimestampTextNodes(sourceFile, check.fieldSuffix)) {
+        const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+        const value = node.getText(sourceFile);
+        diagnostics.push({
+          column: start.character + 1,
+          file: relativeFile,
+          importKind: "stored timestamp text",
+          level: check.level,
+          line: start.line + 1,
+          message: `${check.message} Found ${value}.`,
+          ruleID: check.id,
+          specifier: value,
+        });
+      }
+    }
+  }
+  return diagnostics;
+}
+
+// Interface text is JSX text, or a string literal or a template chunk that
+// reads as text: it holds white space, begins with a capital letter or ends
+// a sentence. A lower-case token is a code's own word, wherever it stands.
+// Text assembled from several strings is read one string at a time.
+function interfaceTextNodes(sourceFile) {
+  const found = [];
+  const readsAsText = (value) =>
+    /\s/u.test(value) || /^\p{Lu}/u.test(value) || /[.…?!]$/u.test(value);
+  const visit = (node) => {
+    if (ts.isJsxText(node)) {
+      const value = node.text.replace(/\s+/gu, " ").trim();
+      if (value) found.push({ node, value });
+    } else if (
+      ts.isStringLiteralLike(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    ) {
+      const value = node.text.replace(/\s+/gu, " ").trim();
+      if (readsAsText(value)) found.push({ node, value });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return found;
+}
+
+function evaluateInterfaceTextTerms(root, config, records) {
+  const diagnostics = [];
+  for (const check of config.interfaceTextTermChecks) {
+    for (const { file, content } of records) {
+      const relativeFile = repoRelative(root, file);
+      const tsx = file.endsWith(".tsx");
+      if ((!tsx && !file.endsWith(".ts")) || !isRuleApplicable(check, relativeFile)) {
+        continue;
+      }
+      const sourceFile = ts.createSourceFile(
+        file,
+        content,
+        ts.ScriptTarget.Latest,
+        true,
+        tsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      );
+      for (const { node, value } of interfaceTextNodes(sourceFile)) {
+        const text = value.toLowerCase();
+        const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+        for (const term of check.terms) {
+          if (!text.includes(term)) continue;
+          diagnostics.push({
+            column: start.character + 1,
+            file: relativeFile,
+            importKind: "interface text",
+            level: check.level,
+            line: start.line + 1,
+            message: `${check.message} Found "${term}" in ${JSON.stringify(value.length > 80 ? `${value.slice(0, 80)}…` : value)}.`,
+            ruleID: check.id,
+            specifier: term,
+          });
+        }
+      }
+    }
+  }
+  return diagnostics;
+}
+
 function lineColumnForIndex(content, index) {
   const prefix = content.slice(0, index);
   const lines = prefix.split(/\r?\n/);
@@ -1264,7 +1466,10 @@ export function checkFrontendImportBoundaries({ root, config: rawConfig }) {
     ...evaluateAcyclicImportGraphs(root, config, fileImportEntries),
     ...evaluateProtocolTSEntrypointAllowlists(root, fileImportEntries),
     ...evaluateRawDesignTokenLiterals(root, config, fileImportEntries),
+    ...evaluateStoredTimestampText(root, config, fileImportEntries),
+    ...evaluateInterfaceTextTerms(root, config, fileImportEntries),
     ...evaluateSupportBoundaries(root, fileImportEntries),
+    ...evaluateSelectorContract({ root, check: config.selectorContract, files, matchesGlob }),
   ];
   const errorCount = diagnostics.filter((diagnostic) => diagnostic.level === "error").length;
   const warningCount = diagnostics.filter((diagnostic) => diagnostic.level === "warning").length;

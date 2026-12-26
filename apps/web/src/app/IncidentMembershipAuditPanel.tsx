@@ -7,6 +7,7 @@ import {
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { formatAuditJSON } from "../shared/auditReadValues";
 import { Button } from "../shared/controls/controls";
+import { ListPaging } from "../shared/ListPaging";
 import { ListTimestamp, listTimestamp } from "../shared/listTimestamp";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type {
@@ -88,6 +89,7 @@ export function IncidentMembershipAuditPanel({
   );
   const root = useRef<HTMLElement>(null);
   const refresh = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const focused = useRef<HTMLElement | null>(null);
   const { page, read } = state;
   const busy = read.kind === "pending";
@@ -121,31 +123,44 @@ export function IncidentMembershipAuditPanel({
       .map((field) => `${labels[field]}: ${query[field]}`)
       .join("; ") || "All membership events";
   const navigation = (
-    <nav aria-label="Membership audit pages" style={auditActionsStyle}>
-      <Button
-        tone="secondary"
-        aria-disabled={!controller.canContinue() || state.history.length === 0}
-        onClick={controller.previous}
-      >
-        Previous page
-      </Button>
-      <Button
-        tone="secondary"
-        aria-disabled={!controller.canContinue() || !page?.paging.has_more}
-        onClick={controller.next}
-      >
-        Next page
-      </Button>
-      <Button
-        tone="secondary"
-        aria-disabled={!allowed || busy}
-        onClick={() => {
-          if (allowed && !busy) controller.refresh();
-        }}
-      >
-        {read.kind === "cursor_rejected" ? "Reload first page" : "First page"}
-      </Button>
-    </nav>
+    <ListPaging
+      focusList={() => list.current?.focus({ preventScroll: true })}
+      label="Membership audit pages"
+      next={{
+        available: controller.canContinue() && page?.paging.has_more === true,
+        go: controller.next,
+      }}
+      paged={
+        page !== null && (page.position.number > 1 || page.paging.has_more)
+      }
+      position={`Page ${page?.position.number ?? 1}`}
+      previous={{
+        available: controller.canContinue() && state.history.length > 0,
+        go: controller.previous,
+      }}
+      style={auditActionsStyle}
+    >
+      {read.kind === "cursor_rejected" ||
+      (page !== null && page.position.number > 1) ? (
+        <Button
+          tone="secondary"
+          aria-disabled={!allowed || busy}
+          onClick={() => {
+            if (allowed && !busy) controller.refresh();
+          }}
+        >
+          {read.kind === "cursor_rejected" ? "Reload first page" : "First page"}
+        </Button>
+      ) : null}
+      {page !== null &&
+      page.position.number > 1 &&
+      state.history.length === 0 ? (
+        <span style={metadataTextStyle}>
+          Previous goes back at most {membershipAuditHistoryLimit} pages. Use
+          First page to start over.
+        </span>
+      ) : null}
+    </ListPaging>
   );
   return (
     <section
@@ -263,13 +278,7 @@ export function IncidentMembershipAuditPanel({
               bound is exclusive. Applied times are shown in UTC.
             </p>
             <div style={auditActionsStyle}>
-              <Button
-                tone="secondary"
-                type="submit"
-                data-testid={incidentAdministrationTestId(
-                  "membership-audit-apply-filters",
-                )}
-              >
+              <Button tone="secondary" type="submit">
                 Apply filters
               </Button>
               <Button tone="secondary" onClick={controller.clearFilters}>
@@ -313,7 +322,7 @@ export function IncidentMembershipAuditPanel({
         <p style={auditTextStyle}>
           Previous results
           {read.kind === "failed" || read.kind === "cursor_rejected"
-            ? "; displayed events may be stale"
+            ? "; the events shown may be out of date"
             : ""}
           . Displayed filters: {filterContext(page.query)}
         </p>
@@ -322,11 +331,7 @@ export function IncidentMembershipAuditPanel({
       {page && allowed ? (
         <div aria-busy={busy}>
           {page.rows.length === 0 ? (
-            <p
-              data-testid={incidentAdministrationTestId(
-                "membership-audit-empty",
-              )}
-            >
+            <p>
               {page.position.number > 1
                 ? "No further events on this continuation."
                 : auditFilterFields.some((field) => page.query[field] !== "")
@@ -335,11 +340,13 @@ export function IncidentMembershipAuditPanel({
             </p>
           ) : (
             <ul
+              ref={list}
               aria-label="Incident membership audit events"
               data-testid={incidentAdministrationTestId(
                 "membership-audit-list",
               )}
               style={{ margin: 0, padding: 0, listStyle: "none" }}
+              tabIndex={-1}
             >
               {page.rows.map((event) => {
                 const expanded = state.expandedId === event.audit_event_id;
@@ -472,16 +479,6 @@ export function IncidentMembershipAuditPanel({
             </ul>
           )}
         </div>
-      ) : null}
-      {allowed ? (
-        <p style={metadataTextStyle}>
-          One page of up to 100 events is displayed. Previous page retains at
-          most {membershipAuditHistoryLimit} prior page links; First page begins
-          a fresh traversal.{" "}
-          {page && page.position.number > 1 && state.history.length === 0
-            ? "Earlier page links are outside the retained navigation window."
-            : ""}
-        </p>
       ) : null}
     </section>
   );

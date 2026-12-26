@@ -4,7 +4,10 @@ import type {
 } from "@cartulary/protocol-ts/http";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { openIncidentControls } from "../pages/deploymentAdministration";
-import { openIncidentFromLanding } from "../pages/incidentDirectory";
+import {
+  openIncidentFromLanding,
+  promotedIncidentFields,
+} from "../pages/incidentDirectory";
 import { rewriteSessionPresentation } from "./auth/sessionPresentation";
 import { createIncident } from "./incidents/fixtures";
 import type { BarrierOutcome } from "./runtime/cleanup";
@@ -21,10 +24,7 @@ import {
 } from "./transport/requestInterception";
 export async function openMetadata(page: Page) {
   await openIncidentControls(page, "incident-fields");
-  return page.getByRole("region", {
-    name: "Promoted incident fields",
-    exact: true,
-  });
+  return promotedIncidentFields(page);
 }
 /** Service-backed workbook with deterministic transport faults restricted to metadata/current access. */
 export async function installMetadataPresentation(

@@ -23,7 +23,6 @@ import {
   incidentMembershipRoleInputTestId,
   incidentMembershipRoleSelectTestId,
   incidentMembershipRowTestId,
-  incidentMembershipVersionTestId,
   landingAdminShellTestId,
   landingIncidentCardTestId,
   landingIncidentOpenButtonTestId,
@@ -65,6 +64,7 @@ import {
   IncidentDirectory,
   openIncidentAsTrackedUser,
   openIncidentFromLanding,
+  promotedIncidentFields,
 } from "./pages/incidentDirectory";
 import { installAccountEditingFixture } from "./support/auth/accountEditingFixture";
 import { csrfHeaders, loginLocalSession } from "./support/auth/browserSession";
@@ -94,6 +94,8 @@ import {
   setCurrentSavedViewAsDefault,
   setCurrentSavedViewAsHome,
 } from "./support/workbook/savedViews";
+
+test.use({ runtimeErrors: "reject" });
 
 type AccountDensityMode = "compact" | "default" | "comfortable" | null;
 
@@ -229,7 +231,7 @@ test("operates account application menus with keyboard focus and viewport contai
   await page.keyboard.press("Space");
   const dialog = page.getByRole("dialog", { name: "Account settings" });
   await expect(
-    dialog.getByRole("button", { name: "Close", exact: true }),
+    dialog.getByRole("button", { name: "Close account settings", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -249,7 +251,9 @@ test("operates account application menus with keyboard focus and viewport contai
   await displayName.fill("Analyst".repeat(36));
   await page.getByTestId(accountTestId("profile-save")).click();
   await expect(trigger).toHaveAttribute("title", "Analyst".repeat(36));
-  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Close account settings", exact: true })
+    .click();
   await page.goto(`/?incident_id=${incidentId}`);
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
 
@@ -499,10 +503,10 @@ async function expectWorkbookShellComposition(
   if (options.expectIncidentPreferences === true) {
     await expect(
       page.getByTestId(incidentAdministrationTestId("pref-default-sheet-ref")),
-    ).toHaveText("View schema: Timeline (cartulary.view.timeline.v2)");
+    ).toHaveText("View: Timeline");
     await expect(
       page.getByTestId(incidentAdministrationTestId("pref-home-sheet-ref")),
-    ).toHaveText("View schema: Timeline (cartulary.view.timeline.v2)");
+    ).toHaveText("View: Timeline");
   }
   await closeIncidentControls(page);
 }
@@ -647,10 +651,6 @@ function expectNear(actual: number, expected: number, tolerance = 1) {
 test("confirms workbook home and incident default preferences in a ready workbook shell", async ({
   page,
 }) => {
-  const pageErrors: string[] = [];
-  page.on("pageerror", (error) => {
-    pageErrors.push(error.message);
-  });
   const incidentKey = uniqueIncidentKey("WORKBOOK-PREFERENCES");
   const incidentTitle = "Incident workbook preferences";
   const incidentId = await createIncident(page, incidentKey, incidentTitle);
@@ -661,11 +661,11 @@ test("confirms workbook home and incident default preferences in a ready workboo
   await setCurrentSavedViewAsHome(page, timelineViewSchemaId);
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "shortcut-outcome")),
-  ).toHaveText("Home update confirmed.");
+  ).toHaveText("Home updated.");
   await setCurrentSavedViewAsDefault(page, timelineViewSchemaId);
   await expect(
     page.getByTestId(workbookPreferenceTestId("default", "shortcut-outcome")),
-  ).toHaveText("Incident default update confirmed.");
+  ).toHaveText("Incident default updated.");
 
   await expectWorkbookShellComposition(page, {
     expectIncidentPreferences: true,
@@ -673,7 +673,6 @@ test("confirms workbook home and incident default preferences in a ready workboo
     incidentKey,
     incidentTitle,
   });
-  expect(pageErrors).toEqual([]);
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
   await expect(
     page.getByTestId(gridShellTestId(timelineViewSchemaId)),
@@ -740,7 +739,9 @@ test("updates workbook density from Account Settings while the workbook remains 
           (await readTimelineSummaryGeometry(page, row.record_id)).density,
       )
       .toBe("compact");
-    await page.getByRole("button", { exact: true, name: "Close" }).click();
+    await page
+      .getByRole("button", { exact: true, name: "Close account settings" })
+      .click();
 
     const compactGeometry = await readTimelineSummaryGeometry(
       page,
@@ -1609,8 +1610,8 @@ test("shows incident discovery, raw querystring deep-link retrieval, and promote
     page.getByTestId(incidentAdministrationTestId("summary-title")),
   ).toHaveText("Incident administration incident-directory");
   await expect(
-    page.getByTestId(incidentAdministrationTestId("summary-version")),
-  ).toHaveText("Version 1");
+    page.getByTestId(incidentAdministrationTestId("summary-card")),
+  ).toHaveAttribute("data-incident-version", "1");
   await expect(
     page.getByTestId(incidentAdministrationTestId("summary-tlp")),
   ).toHaveText("Unset");
@@ -1624,14 +1625,14 @@ test("shows incident discovery, raw querystring deep-link retrieval, and promote
   ).toHaveText("Unset");
 
   await openIncidentControls(page, "incident-fields");
-  await page
-    .getByTestId(incidentAdministrationTestId("patch-tlp"))
+  await promotedIncidentFields(page)
+    .getByLabel("TLP", { exact: true })
     .selectOption("TLP:AMBER");
-  await page
-    .getByTestId(incidentAdministrationTestId("patch-current-phase"))
+  await promotedIncidentFields(page)
+    .getByLabel("Current phase", { exact: true })
     .fill("containment");
-  await page
-    .getByTestId(incidentAdministrationTestId("patch-external-case"))
+  await promotedIncidentFields(page)
+    .getByLabel("Primary external case", { exact: true })
     .fill("CASE-E202-PRIMARY");
   await page.getByTestId(incidentAdministrationTestId("patch-button")).click();
 
@@ -1643,8 +1644,8 @@ test("shows incident discovery, raw querystring deep-link retrieval, and promote
 
   await openIncidentControls(page);
   await expect(
-    page.getByTestId(incidentAdministrationTestId("summary-version")),
-  ).toHaveText("Version 2");
+    page.getByTestId(incidentAdministrationTestId("summary-card")),
+  ).toHaveAttribute("data-incident-version", "2");
   await expect(
     page.getByTestId(incidentAdministrationTestId("summary-tlp")),
   ).toHaveText("TLP:AMBER");
@@ -1709,7 +1710,7 @@ test("lets incident admins manage memberships and hides those controls from non-
   ).toHaveText("viewer");
   await page
     .getByRole("button", {
-      name: `Change role for ${memberUser.display_name} (${memberUser.user_id})`,
+      name: `Change role for ${memberUser.display_name}`,
       exact: true,
     })
     .click();
@@ -1725,8 +1726,8 @@ test("lets incident admins manage memberships and hides those controls from non-
     page.getByTestId(incidentMembershipRoleDisplayTestId(memberUser.user_id)),
   ).toHaveText("reviewer");
   await expect(
-    page.getByTestId(incidentMembershipVersionTestId(memberUser.user_id)),
-  ).toHaveText("Version 2");
+    page.getByTestId(incidentMembershipRowTestId(memberUser.user_id)),
+  ).toHaveAttribute("data-membership-version", "2");
 
   await closeIncidentControls(page);
   await openIncidentControls(page, "membership-audit");
@@ -1755,6 +1756,20 @@ test("lets incident admins manage memberships and hides those controls from non-
     },
   );
 
+  // A member who was added, and has set no home surface, has a preference
+  // object: the read answers with it and Controls shows it as unset.
+  const homeSurfaceRead = memberPage.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      response
+        .url()
+        .endsWith(`/api/v1/incidents/${incidentId}/workbook-preferences/me`),
+  );
+  await openIncidentControls(memberPage);
+  expect((await homeSurfaceRead).status()).toBe(200);
+  await expect(
+    memberPage.getByTestId(incidentAdministrationTestId("pref-home-sheet-ref")),
+  ).toHaveText("Unset");
   await openIncidentControls(memberPage, "memberships");
   await expect(
     memberPage.getByTestId(incidentMembershipAdminNoteTestId()),
@@ -1809,7 +1824,7 @@ test("lets incident admins manage memberships and hides those controls from non-
     .click();
   await expect(
     page.getByTestId(incidentAdministrationTestId("summary-status")),
-  ).toHaveText("active");
+  ).toHaveText("Active");
   await closeIncidentControls(page);
 
   await openIncidentControls(page, "memberships");
@@ -1908,7 +1923,9 @@ test("account settings retain edits through real version conflicts and exact com
     await committed.promise;
     await field.fill("Newer unsaved edit");
     await page.getByRole("tab", { name: "Appearance" }).click();
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Close account settings", exact: true })
+      .click();
     release.release();
     await settings.openProfile();
     await expect(field).toHaveValue("Newer unsaved edit");
@@ -2074,7 +2091,7 @@ test("account settings keyboard density recovery and constrained presentation", 
     group.getByRole("radio", { name: "Comfortable", exact: true }),
     page.getByRole("button", { name: "Save appearance" }),
     page.getByRole("button", { name: "Refresh appearance" }),
-    page.getByRole("button", { name: "Close", exact: true }),
+    page.getByRole("button", { name: "Close account settings", exact: true }),
   ]) {
     await control.focus();
     await expectAccountControlInViewport(control);

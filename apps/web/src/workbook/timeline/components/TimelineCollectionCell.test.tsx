@@ -405,21 +405,25 @@ describe("Timeline collection inspection", () => {
       .mockRejectedValueOnce(new Error("refresh failed"));
     render(<f.Surface />);
     fireEvent.click(screen.getByRole("button", { name: "Remove tag: beta" }));
+    // At its field a notice's commands name the field.
     const retry = await screen.findByRole("button", {
-      name: "Retry original change",
+      name: "Retry original change: Tags",
     });
     const firstRequest = f.send.mock.calls[0]?.[0];
     fireEvent.click(retry);
     await waitFor(() => expect(f.send).toHaveBeenCalledTimes(2));
     expect(f.send.mock.calls[1]?.[0]).toBe(firstRequest);
-    await screen.findByRole("button", { name: "Refresh saved change" });
-    expect(
-      screen.getByText(/Remove tag: beta.*Saved, version 2/u),
-    ).toBeTruthy();
+    const refresh = await screen.findByRole("button", {
+      name: "Refresh saved change: Tags",
+    });
+    // The notice names the operation and states the outcome once; the saved
+    // version is an attribute, not text.
+    const notice = refresh.closest("[data-row-version]");
+    expect(notice?.getAttribute("data-row-version")).toBe("2");
+    expect(notice?.textContent).toContain("Remove tag: beta");
+    expect(notice?.textContent).not.toMatch(/version/u);
     expect(f.send).toHaveBeenCalledTimes(2);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Refresh saved change" }),
-    );
+    fireEvent.click(refresh);
     await waitFor(() =>
       expect(f.patches.getSnapshot().entries[0]?.reconciliation).toBe(
         "complete",
@@ -481,7 +485,9 @@ describe("Timeline collection inspection", () => {
     await act(async () =>
       gate.resolve({ kind: "settled", minimumRowVersion: 2 }),
     );
-    await screen.findByRole("button", { name: "Dismiss change notice" });
+    await screen.findByRole("button", {
+      name: "Dismiss change notice: Tags",
+    });
     expect(f.send).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", { name: "Remove tag: beta" }),

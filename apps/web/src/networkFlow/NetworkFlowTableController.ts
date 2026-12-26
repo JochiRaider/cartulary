@@ -543,6 +543,11 @@ export class NetworkFlowTableController {
         draft: { ...this.state.draft, confirmation, error: null },
       });
   };
+  /** Ends the notice of a finished operation once it has been shown. */
+  readonly dismissNotice = (): void => {
+    if (this.state.notice !== null) this.update({ notice: null });
+  };
+
   readonly closeDialog = (): void => {
     this.stopObservation();
     this.update({ presentation: null });
@@ -609,7 +614,7 @@ export class NetworkFlowTableController {
       this.update({
         draft: {
           ...draft,
-          error: "Type the captured table name exactly to confirm deletion.",
+          error: "Type the table's name exactly to confirm deletion.",
         },
       });
       return;
@@ -710,7 +715,7 @@ export class NetworkFlowTableController {
               run.stop.signal.aborted
             )
               throw new Error(
-                "Table mutation authority changed before dispatch.",
+                "Your access to change tables changed before sending.",
               );
             if (!replay) {
               const target = this.state.tables.find(
@@ -724,7 +729,7 @@ export class NetworkFlowTableController {
                 this.state.draft?.reviewRequired
               )
                 throw new Error(
-                  "Table changed before dispatch. Review the current table.",
+                  "The table changed before sending. Review the current table.",
                 );
             }
             run.dispatched = true;

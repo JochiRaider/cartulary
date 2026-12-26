@@ -44,7 +44,7 @@ export const statusStripStyle = {
   alignItems: "center",
   gap: "0.8rem",
   minWidth: 0,
-  minHeight: "var(--ct-layout-statusStripHeight)",
+  minBlockSize: "var(--ct-layout-statusStripHeight)",
   padding: "0 1rem",
   borderTop: "var(--ct-border-hairline)",
   background: "var(--ct-colors-surface-1)",

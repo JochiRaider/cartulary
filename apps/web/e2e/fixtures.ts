@@ -24,6 +24,7 @@ import { loadWorkerAdminManifest } from "./support/auth/workerAdmin";
 import { installOwnedJobs } from "./support/jobs/ownership";
 import { OwnedBrowserScope } from "./support/runtime/cleanup";
 import { apiBase } from "./support/runtime/configuration";
+import { RuntimeErrorGate } from "./support/runtime/runtimeErrors";
 import { recordStallDiagnostics } from "./support/runtime/stallDiagnostics";
 
 export type SessionTracker = {
@@ -73,6 +74,7 @@ export type SessionTracker = {
 type CartularyTestFixtures = {
   browserScope: OwnedBrowserScope;
   jobSettlementTimeout: number;
+  runtimeErrors: "ignore" | "reject";
   testActor: Omit<WorkerAdmin, "parallel_index">;
   testActorEmail: string | undefined;
   sessionTracker: SessionTracker;
@@ -193,23 +195,35 @@ export const test = base.extend<CartularyTestFixtures, CartularyWorkerFixtures>(
 
     jobSettlementTimeout: [30_000, { option: true }],
 
+    // With "reject", a page error or an unexpected console error in any
+    // context of the row fails it. A spec file sets it for all its rows.
+    runtimeErrors: ["ignore", { option: true }],
+
     browserScope: [
       async (
-        { browser, fixtureProvisioner, jobSettlementTimeout },
+        { browser, fixtureProvisioner, jobSettlementTimeout, runtimeErrors },
         use,
         testInfo,
       ) => {
+        const gate =
+          runtimeErrors === "reject" ? new RuntimeErrorGate() : undefined;
         const scope: OwnedBrowserScope = new OwnedBrowserScope({
           browser,
-          initializeContext: (context) =>
-            installOwnedJobs(context, scope, jobSettlementTimeout, (subject) =>
-              recordStallDiagnostics(
-                context.request,
-                apiBase,
-                testInfo,
-                subject,
-              ),
-            ),
+          initializeContext: (context) => {
+            gate?.observe(context, scope);
+            return installOwnedJobs(
+              context,
+              scope,
+              jobSettlementTimeout,
+              (subject) =>
+                recordStallDiagnostics(
+                  context.request,
+                  apiBase,
+                  testInfo,
+                  subject,
+                ),
+            );
+          },
           revokeAllSessions: (userId, reason) =>
             revokeAllSessions(fixtureProvisioner, userId, reason),
           verifyRevokedSession: (snapshot) =>
@@ -222,7 +236,19 @@ export const test = base.extend<CartularyTestFixtures, CartularyWorkerFixtures>(
         try {
           await use(scope);
         } finally {
-          await scope.dispose();
+          try {
+            await scope.dispose();
+          } finally {
+            // Soft, so it adds to the row's own failure and to a cleanup
+            // failure without replacing either.
+            if (gate)
+              expect
+                .soft(
+                  gate.findings(),
+                  "page errors and unexpected console errors",
+                )
+                .toEqual([]);
+          }
         }
       },
       { auto: true },

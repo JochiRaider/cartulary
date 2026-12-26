@@ -513,6 +513,12 @@ export function useNetworkFlowPagedQuery<Item, Request, Metadata = unknown>(
     nextPage,
     notice: state.notice,
     pageNumber: state.committed?.pageNumber ?? null,
+    // Whether the committed result has a previous or a next page. Paging is
+    // drawn only then (Design §12.8); the `can…` values say what can be used.
+    paged:
+      state.committed !== null &&
+      (state.committed.pageNumber > 1 ||
+        state.committed.paging.next_cursor_token != null),
     paging: state.committed?.paging ?? null,
     previousPage,
     refresh,
@@ -576,6 +582,7 @@ export type NetworkFlowPageNavigation = Pick<
   | "error"
   | "notice"
   | "pageNumber"
+  | "paged"
   | "recovery"
   | "canNext"
   | "canPrevious"

@@ -82,12 +82,15 @@ Source-specific composition belongs in [features](../features/README.md) and
 | [WorkbookInspectorEditControl.tsx](WorkbookInspectorEditControl.tsx) | Accessible ordinary value control with retained reference identity and explicit clear intent. A compact property row gets the field's one-line control. |
 | [WorkbookInspectorDraftFeedback.tsx](WorkbookInspectorDraftFeedback.tsx) | Local Resume/Discard and changed saved-value review. |
 | [prepareWorkbookInspectorChange.ts](prepareWorkbookInspectorChange.ts) | Patch capability and scalar/action serialization; creation remains separately admitted. |
-| [workbookInspectorOrdinaryAttention.ts](workbookInspectorOrdinaryAttention.ts) | Immutable draft/PATCH attention projection; preserves distinct newer authoring and captured operations. |
+| [workbookInspectorOrdinaryAttention.ts](workbookInspectorOrdinaryAttention.ts) | Immutable draft/PATCH attention projection; preserves distinct newer authoring and captured operations, and leaves out a draft or operation whose editor is attached and presents it (Design §12.7). |
 | [WorkbookInspectorDraftStore.node.test.ts](WorkbookInspectorDraftStore.node.test.ts) | Draft, capability, review, security and captured-revision regressions. |
 | [useWorkbookInspectorEditDraft.test.tsx](useWorkbookInspectorEditDraft.test.tsx) | Frozen field/action binding through refresh, detachment, no-row and explicit return. |
 
 [WorkbookExplicitPatchRecovery.tsx](WorkbookExplicitPatchRecovery.tsx) keeps
 ordinary explicit attempt recovery reachable on its surface after inspector closure.
+At its field a notice states the outcome on one wrapping line, names the field
+only in its commands' accessible names, and carries the saved version as
+`data-row-version`.
 
 ## Query windows
 

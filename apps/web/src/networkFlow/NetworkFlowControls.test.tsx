@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   NetworkFlowChromeStyles,
   NetworkFlowField,
-  NetworkFlowNumberInput,
   NetworkFlowSelect,
   NetworkFlowTextInput,
   networkFlowChromeCssText,
@@ -13,7 +12,7 @@ import {
 } from "./NetworkFlowControls";
 
 describe("Network Flow control presentation seam", () => {
-  it("forwards refs and preserves field, invalid, and numeric semantics", () => {
+  it("forwards refs and preserves field and invalid semantics", () => {
     const inputRef = createRef<HTMLInputElement>();
     render(
       <div className={networkFlowChromeRootClassName}>
@@ -30,7 +29,6 @@ describe("Network Flow control presentation seam", () => {
             ref={inputRef}
           />
         </NetworkFlowField>
-        <NetworkFlowNumberInput aria-label="Page size" />
         <NetworkFlowSelect aria-label="Profile">
           <option>Default</option>
         </NetworkFlowSelect>
@@ -41,12 +39,6 @@ describe("Network Flow control presentation seam", () => {
     expect(
       screen.getByLabelText("Display name").getAttribute("aria-describedby"),
     ).toBe("display-name-error");
-    expect((screen.getByLabelText("Page size") as HTMLInputElement).type).toBe(
-      "number",
-    );
-    expect(screen.getByLabelText("Page size").getAttribute("inputmode")).toBe(
-      "numeric",
-    );
     expect(screen.getByRole("combobox", { name: "Profile" })).toBeTruthy();
   });
 
@@ -61,5 +53,17 @@ describe("Network Flow control presentation seam", () => {
     expect(networkFlowChromeCssText).toContain(":-webkit-autofill");
     expect(networkFlowChromeCssText).toContain(".network-flow-dialog");
     expect(networkFlowChromeCssText).toContain("@media (max-width: 768px)");
+    // Design §13.1: below narrow width or base height the query controls
+    // close to one row, and their fields show only while opened.
+    expect(networkFlowChromeCssText).toContain(
+      "@media (width < 1024px), (height < 720px)",
+    );
+    expect(networkFlowChromeCssText).toMatch(
+      /\.network-flow-query-fields:not\(\[data-open\]\) \{\s*display: none;/u,
+    );
+    // Above those sizes the command that opens them is not offered.
+    expect(networkFlowChromeCssText).toMatch(
+      /\.network-flow-query-command \{[^}]*display: none;/u,
+    );
   });
 });

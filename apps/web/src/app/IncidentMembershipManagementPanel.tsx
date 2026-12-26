@@ -10,7 +10,6 @@ import {
   incidentMembershipRoleInputTestId,
   incidentMembershipRoleSelectTestId,
   incidentMembershipRowTestId,
-  incidentMembershipVersionTestId,
 } from "@cartulary/ui-contracts";
 import {
   type CSSProperties,
@@ -20,7 +19,10 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "../shared/controls/controls";
-import { stillUnconfirmedText } from "../shared/publicError";
+import { countNoun } from "../shared/countNoun";
+import { ListPaging } from "../shared/ListPaging";
+import { ListTimestamp } from "../shared/listTimestamp";
+import { stillUnknownText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type {
   WorkbookDensityMode,
@@ -99,6 +101,7 @@ export function IncidentMembershipManagementPanel({
   );
   const root = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const focused = useRef<HTMLElement | null>(null);
   const previousEditor = useRef(state.editor?.id);
   const { editor, page, read, operation } = state;
@@ -132,14 +135,14 @@ export function IncidentMembershipManagementPanel({
   }, [state, editor]);
   const readText =
     state.access === "unavailable"
-      ? "Current membership access could not be checked. Your draft is retained; check access to continue."
+      ? "Current membership access could not be checked. Your draft is kept; check access to continue."
       : read.kind === "cursor_rejected"
         ? "This membership continuation is no longer usable. Reload the first page."
         : read.kind === "failed"
           ? read.reason === "access"
-            ? "Current membership access could not be checked. Your draft is retained; check access to continue."
+            ? "Current membership access could not be checked. Your draft is kept; check access to continue."
             : page
-              ? "Membership refresh failed. Previously loaded members may be stale."
+              ? "Membership refresh failed. The members shown may be out of date."
               : "Memberships are unavailable. Try the read again."
           : busy
             ? page
@@ -148,7 +151,7 @@ export function IncidentMembershipManagementPanel({
             : page
               ? page.rows.length === 0
                 ? "No memberships on this page."
-                : `Page ${page.position.number}: ${page.rows.length} ${page.rows.length === 1 ? "member" : "members"}. ${page.paging.has_more ? "More members are available." : "End of the current results."}`
+                : `${countNoun(page.rows.length, "member", "members")}.`
               : "Checking membership access…";
   const editBlocked =
     !admin ||
@@ -156,35 +159,37 @@ export function IncidentMembershipManagementPanel({
     operation.kind === "uncertain" ||
     operation.kind === "conflicted" ||
     state.transportPending;
-  const label = editor?.base
-    ? `${editor.base.display_name} (${editor.base.user_id})`
-    : "existing account";
+  const label = editor?.base?.display_name ?? "existing account";
   const nav = (
-    <nav aria-label="Membership pages" style={actions}>
-      <Button
-        tone="secondary"
-        aria-disabled={!allowed || busy}
-        onClick={() => {
-          if (allowed && !busy) controller.refresh();
-        }}
-      >
-        First page
-      </Button>
-      <Button
-        tone="secondary"
-        aria-disabled={!controller.canPage() || state.history.length === 0}
-        onClick={controller.previous}
-      >
-        Previous page
-      </Button>
-      <Button
-        tone="secondary"
-        aria-disabled={!controller.canPage() || !page?.paging.has_more}
-        onClick={controller.next}
-      >
-        Next page
-      </Button>
-    </nav>
+    <ListPaging
+      focusList={() => list.current?.focus({ preventScroll: true })}
+      label="Membership pages"
+      next={{
+        available: controller.canPage() && page?.paging.has_more === true,
+        go: controller.next,
+      }}
+      paged={Boolean(
+        page && (page.position.number > 1 || page.paging.has_more),
+      )}
+      position={`Page ${page?.position.number ?? 1}`}
+      previous={{
+        available: controller.canPage() && state.history.length > 0,
+        go: controller.previous,
+      }}
+      style={actions}
+    >
+      {page && page.position.number > 1 ? (
+        <Button
+          tone="secondary"
+          aria-disabled={!allowed || busy}
+          onClick={() => {
+            if (allowed && !busy) controller.refresh();
+          }}
+        >
+          First page
+        </Button>
+      ) : null}
+    </ListPaging>
   );
   return (
     <section
@@ -198,7 +203,6 @@ export function IncidentMembershipManagementPanel({
         ...stack,
         fontSize: `var(--ct-density-${density}-fontSize)`,
         lineHeight: `var(--ct-density-${density}-lineHeight)`,
-        ...{ "--mm-cell-padding": `var(--ct-density-${density}-cellPadding)` },
       }}
       onFocusCapture={(event) => {
         if (event.target instanceof HTMLElement) focused.current = event.target;
@@ -251,7 +255,7 @@ export function IncidentMembershipManagementPanel({
         <div style={card}>
           <p role="alert" style={text}>
             Current access is unavailable. Membership editing is suspended; your
-            draft is retained.
+            draft is kept.
           </p>
           <Button
             tone="secondary"
@@ -267,8 +271,8 @@ export function IncidentMembershipManagementPanel({
       operation.kind !== "pending" &&
       operation.kind !== "uncertain" ? (
         <p role="status" style={text}>
-          A previously admitted membership request is still settling. New
-          membership writes are unavailable until its transport settles.
+          An earlier membership change has not finished. New membership changes
+          are unavailable until it does.
         </p>
       ) : null}
       <MembershipOperationFeedback
@@ -343,9 +347,11 @@ export function IncidentMembershipManagementPanel({
                   />
                 </label>
               ) : (
-                <p style={muted}>
-                  Saved role: {editor.base?.role}. Reviewed version:{" "}
-                  {editor.base?.membership_version}.
+                <p
+                  data-membership-version={editor.base?.membership_version}
+                  style={muted}
+                >
+                  Saved role: {editor.base?.role}.
                 </p>
               )}
               {editor.kind === "add" ? (
@@ -413,11 +419,11 @@ export function IncidentMembershipManagementPanel({
               {editor.reviewRequired ? (
                 <div style={stack}>
                   <p role="alert" style={text}>
-                    The saved membership changed. Your draft is retained and
-                    needs review against current membership.
+                    The saved membership changed. Your draft is kept; review it
+                    against the current membership.
                   </p>
                   <Button tone="secondary" onClick={controller.refresh}>
-                    Observe current membership
+                    Check current membership
                   </Button>
                   <Button
                     tone="secondary"
@@ -428,7 +434,7 @@ export function IncidentMembershipManagementPanel({
                     }
                     onClick={controller.reviewObserved}
                   >
-                    Review observed membership
+                    Review current membership
                   </Button>
                 </div>
               ) : null}
@@ -470,25 +476,31 @@ export function IncidentMembershipManagementPanel({
           {nav}
           {page && state.history.length === 20 ? (
             <p style={muted}>
-              Previous navigation retains up to 20 pages. First page always
-              starts a new live read.
+              Previous goes back up to 20 pages. First page always reads the
+              list again.
             </p>
           ) : null}
           <div
+            ref={list}
             aria-busy={busy}
             data-testid={incidentMembershipListTestId()}
             style={stack}
+            tabIndex={-1}
           >
             {page?.rows.map((member) => (
               <article
                 className="mm-member"
                 key={`${member.incident_id}:${member.user_id}`}
+                data-membership-version={member.membership_version}
                 data-testid={incidentMembershipRowTestId(member.user_id)}
-                aria-label={`Member ${member.display_name} (${member.user_id})`}
-                style={{ ...card, padding: "var(--mm-cell-padding)" }}
+                data-user-id={member.user_id}
+                aria-label={`Member ${member.display_name}`}
+                style={card}
               >
                 <strong style={text}>{member.display_name}</strong>
-                <span style={muted}>{member.user_id}</span>
+                <span style={muted}>
+                  Member since <ListTimestamp value={member.joined_at} />
+                </span>
                 <span
                   data-testid={incidentMembershipRoleDisplayTestId(
                     member.user_id,
@@ -497,17 +509,11 @@ export function IncidentMembershipManagementPanel({
                 >
                   {member.role}
                 </span>
-                <span
-                  data-testid={incidentMembershipVersionTestId(member.user_id)}
-                  style={muted}
-                >
-                  Version {member.membership_version}
-                </span>
                 {admin ? (
                   <div style={actions}>
                     <Button
                       tone="secondary"
-                      aria-label={`Change role for ${member.display_name} (${member.user_id})`}
+                      aria-label={`Change role for ${member.display_name}`}
                       aria-disabled={editBlocked}
                       onClick={() => {
                         if (!editBlocked) controller.openMember(member, "role");
@@ -520,7 +526,7 @@ export function IncidentMembershipManagementPanel({
                       data-testid={incidentMembershipDeleteButtonTestId(
                         member.user_id,
                       )}
-                      aria-label={`Remove incident access for ${member.display_name} (${member.user_id})`}
+                      aria-label={`Remove incident access for ${member.display_name}`}
                       aria-disabled={editBlocked}
                       onClick={() => {
                         if (!editBlocked)
@@ -577,11 +583,11 @@ function MembershipOperationFeedback({
           style={text}
         >
           {op.kind === "confirmed"
-            ? "The membership write is confirmed. Current access must be checked before showing its details; the write will not be resent."
+            ? "The membership change is saved. Your access must be checked before its details are shown; the change will not be sent again."
             : op.kind === "pending"
               ? "A membership action is pending. Leaving cannot cancel server execution."
               : op.kind === "uncertain"
-                ? "The previous membership action remains unconfirmed. Check current access to recover."
+                ? "The outcome of the earlier membership change is still unknown. Check your access to continue."
                 : "The membership request was rejected. Check current access to review its details."}
         </p>
       </section>
@@ -610,15 +616,15 @@ function MembershipOperationFeedback({
           </p>
           {op.listRefresh === "pending" || op.accessRefresh === "pending" ? (
             <p style={muted}>
-              The write is confirmed. Refreshing current members and access.
+              The change is saved. Refreshing members and access…
             </p>
           ) : null}
           {op.listRefresh === "failed" || op.accessRefresh === "failed" ? (
             <div style={stack}>
               <p role="alert" style={text}>
-                The write is confirmed, but follow-up information could not
-                refresh. Recover the read or access check; the write will not be
-                resent.
+                The change is saved, but the member list or your access could
+                not be refreshed. Retry the refresh; the change will not be sent
+                again.
               </p>
               <div style={actions}>
                 {op.listRefresh === "failed" ? (
@@ -649,16 +655,23 @@ function MembershipOperationFeedback({
       {op.kind === "uncertain" ? (
         <p role="alert" style={text}>
           {op.problem.code === "service_unavailable"
-            ? stillUnconfirmedText()
-            : "The membership action has an uncertain outcome. A timeout, matching current state, or missing row does not confirm whether this attempt succeeded."}
+            ? stillUnknownText()
+            : "The outcome of the membership change is unknown. A timeout, a matching member list or a missing member does not show whether it went through."}
         </p>
       ) : null}
       {op.kind === "uncertain" || op.kind === "conflicted" ? (
         <>
-          <p style={muted}>
+          <p
+            data-membership-version={
+              op.attempt.input.kind === "add"
+                ? undefined
+                : op.attempt.input.payload.base_membership_version
+            }
+            style={muted}
+          >
             {op.attempt.input.kind === "add"
               ? `Reviewed email: ${op.attempt.input.payload.email}; role: ${op.attempt.input.payload.role}.`
-              : `Reviewed member: ${op.attempt.input.userId}; version: ${op.attempt.input.payload.base_membership_version}.`}
+              : `Reviewed member: ${op.attempt.label}.`}
           </p>
           <div style={actions}>
             {op.kind === "uncertain" && op.attempt.input.kind === "add" ? (
@@ -669,19 +682,19 @@ function MembershipOperationFeedback({
                   if (canRecover) controller.replay();
                 }}
               >
-                Replay exact add request
+                Send again
               </Button>
             ) : (
               <>
                 <Button tone="secondary" onClick={controller.observeCurrent}>
-                  Observe current membership
+                  Check current membership
                 </Button>
                 <Button
                   tone="secondary"
                   aria-disabled={!canRecover || !op.observed}
                   onClick={controller.reviewObserved}
                 >
-                  Review observed membership
+                  Review current membership
                 </Button>
               </>
             )}
@@ -696,16 +709,19 @@ function MembershipOperationFeedback({
             </Button>
           </div>
           {op.attempt.input.kind !== "add" ? (
-            <p style={muted}>
+            <p
+              data-membership-version={op.observed?.membership_version}
+              style={muted}
+            >
               {op.observed
-                ? `Observed role: ${op.observed.role}; version: ${op.observed.membership_version}. Review before a new attempt.`
-                : "Observe the current membership pages and use Next page to locate the member. Absence is not a receipt; no write will be retried automatically."}
+                ? `Current role: ${op.observed.role}. Review before a new change.`
+                : "Look through the member list, using Next, to find the member. A missing member does not show that the change failed; nothing is sent again automatically."}
             </p>
           ) : null}
           {!canRecover ? (
             <p style={muted}>
-              Recovery writes require current administrator access and a settled
-              transport.
+              Recovery needs current administrator access, and the earlier
+              request must have finished.
             </p>
           ) : null}
         </>
@@ -745,7 +761,7 @@ export function IncidentMembershipDepartureDialog({
           </h2>
           <p id="membership-departure-description" style={text}>
             {kind === "route"
-              ? "Leaving discards the draft and forgets local recovery for this incident. It cannot cancel a pending server operation or establish whether an uncertain operation succeeded."
+              ? "Leaving discards your draft and this incident's recovery record. It does not cancel a change that is still running, and it does not show whether a change with an unknown outcome went through."
               : "Stay to continue editing, or discard this draft before changing the active editor. Saving is an explicit action in the form."}
           </p>
           <div style={actions}>

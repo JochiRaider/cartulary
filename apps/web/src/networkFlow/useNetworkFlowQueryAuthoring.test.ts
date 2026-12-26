@@ -5,7 +5,7 @@ import {
   type NetworkFlowAcceptedQuery,
   reconstructAcceptedQuery,
 } from "./networkFlowQueryModel";
-import { tableFixture } from "./tableLifecycleTestFixtures";
+import { tableFixture } from "./tableLifecycleTestSupport";
 import { useNetworkFlowQueryAuthoring } from "./useNetworkFlowQueryAuthoring";
 
 afterEach(cleanup);

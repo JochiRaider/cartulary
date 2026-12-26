@@ -1,3 +1,4 @@
+import { incidentControlsSurfaceTestId } from "@cartulary/ui-contracts";
 import {
   act,
   cleanup,
@@ -228,7 +229,13 @@ describe("Incident metadata lifetime integration", () => {
     fireEvent.click(screen.getByText("Save promoted fields"));
     await waitFor(() => expect(s.writes).toHaveLength(1));
     fireEvent.click(screen.getByText("Summary"));
-    await screen.findByText("Incident controls synced.");
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId(incidentControlsSurfaceTestId())
+          .getAttribute("data-incident-controls-load-state"),
+      ).toBe("synced"),
+    );
     const count = s.preferences();
     await s.acknowledge();
     expect(s.preferences()).toBe(count);

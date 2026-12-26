@@ -15,6 +15,8 @@ import {
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 
+test.use({ runtimeErrors: "reject" });
+
 test("Capture incident import admission observation cancellation and result recovery states.", async ({
   testActorPage: page,
   testActor,
@@ -42,14 +44,14 @@ test("Capture incident import admission observation cancellation and result reco
   fixture.failAdmission(true);
   await form.getByRole("button", { name: "Start import" }).click();
   await expect(
-    page.getByRole("progressbar", { name: "Upload admission" }),
+    page.getByRole("progressbar", { name: "Upload status" }),
   ).toBeVisible();
   await assertViewportVisualRegression(
     page,
     "incident-import-admission-pending",
   );
   pending.release();
-  const retry = page.getByRole("button", { name: "Retry admission" });
+  const retry = page.getByRole("button", { name: "Retry upload" });
   await expect(retry).toBeVisible();
   await page.setViewportSize({ width: 640, height: 480 });
   await expectImportControlReachable(page, retry);
@@ -81,18 +83,16 @@ test("Capture incident import admission observation cancellation and result reco
   await expect(detail.getByRole("heading")).toHaveText("Queued");
   await page.getByRole("button", { name: "Pause updates" }).click();
   const refresh = async () => {
-    await page
-      .getByRole("button", { name: /^(Refresh job status|Retry observation)$/ })
-      .click();
+    await page.getByRole("button", { name: "Check status" }).click();
     await expect(
       page.getByRole("button", {
-        name: /^(Refresh job status|Retry observation)$/,
+        name: "Check status",
       }),
     ).toBeEnabled();
   };
   const focusObservationRecovery = async () => {
     const control = page.getByRole("button", {
-      name: /^(Refresh job status|Retry observation)$/,
+      name: "Check status",
     });
     await expect(control).toBeEnabled();
     // Observation can replace a previously disabled control. Declare keyboard
@@ -117,7 +117,7 @@ test("Capture incident import admission observation cancellation and result reco
   );
   fixture.failReads(true);
   await refresh();
-  await expect(detail).toContainText("Observation unavailable");
+  await expect(detail).toContainText("Progress could not be read");
   const retryObservation = await focusObservationRecovery();
   await assertViewportVisualRegression(
     page,
@@ -159,7 +159,7 @@ test("Capture incident import admission observation cancellation and result reco
       status === "failed" ? "Import failed" : "Import succeeded",
     );
     await expect(
-      page.getByRole("button", { name: "Refresh job status" }),
+      page.getByRole("button", { name: "Check status" }),
     ).toBeEnabled();
     await assertViewportVisualRegression(page, `incident-import-${status}`);
   }
@@ -190,7 +190,7 @@ test("Capture incident import admission observation cancellation and result reco
   await expect(
     page
       .getByText(
-        "The action could not be confirmed. Review the current job status and retry.",
+        "The outcome of the action is unknown. Check the import's status and try again.",
         { exact: true },
       )
       .first(),
@@ -202,7 +202,7 @@ test("Capture incident import admission observation cancellation and result reco
   fixture.gateReads(null);
   fixture.failReads(false);
   fixture.readStatus(404);
-  await page.getByRole("button", { name: "Retry observation" }).click();
+  await page.getByRole("button", { name: "Check status" }).click();
   const retryAccess = page.getByRole("button", {
     name: "Retry access",
     exact: true,

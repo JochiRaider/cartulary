@@ -87,7 +87,6 @@
       "specifier": "@cartulary/protocol-ts/network-flow",
       "authored_path": "packages/protocol-ts/src/entrypoints/network-flow.ts",
       "generated_module_allowlist": [
-        "packages/protocol-ts/src/generated/network-flow-descriptor.ts",
         "packages/protocol-ts/src/generated/network-flow-error-registry.ts",
         "packages/protocol-ts/src/generated/network-flow-mapping-registry.ts",
         "packages/protocol-ts/src/generated/network-flow-presentation.ts",

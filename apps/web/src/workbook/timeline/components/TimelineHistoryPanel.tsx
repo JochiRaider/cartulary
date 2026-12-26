@@ -1,8 +1,4 @@
-import {
-  rowHistoryOpenInspectorButtonTestId,
-  rowHistoryOpenSelectedButtonTestId,
-  timelineInspectorSectionTestId,
-} from "@cartulary/ui-contracts";
+import { timelineInspectorSectionTestId } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import type { RefCallback } from "react";
 import type { RecordHistoryItem } from "../../adapters/workbookHistoryResponse";
@@ -63,16 +59,12 @@ export function TimelineHistoryPanel({
         canMutate={canMutate}
         destructiveSubject="this timeline row"
         idleRecordId={selectedActiveRowRecordId ?? undefined}
-        openTestId={rowHistoryOpenSelectedButtonTestId()}
         refreshControl={
           selectedActiveRowRecordId === null
             ? undefined
             : {
                 label: "Refresh history",
                 onRefresh: () => onOpenHistory(selectedActiveRowRecordId),
-                testId: rowHistoryOpenInspectorButtonTestId(
-                  selectedActiveRowRecordId,
-                ),
               }
         }
         state={history}

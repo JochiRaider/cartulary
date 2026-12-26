@@ -21,6 +21,7 @@ import { createEvidenceImageCatalog } from "../services/evidenceImageCatalog";
 import { createEvidencePreviewClient } from "../services/evidencePreviewClient";
 import { createIncidentRecordCatalog } from "../services/incidentRecordCatalog";
 import { createReportCompositionClient } from "../services/reportCompositionClient";
+import type { WorkspaceStatusStrip } from "../shared/WorkspaceStatusLine";
 import type {
   AuthorizationDenialReport,
   WorkbookIncidentRole,
@@ -51,7 +52,7 @@ export type ReportBuilderWorkspaceProps = {
    * The workspace's status strip, complete. Workbook composition supplies it;
    * the workspace places it as its last row.
    */
-  readonly statusStrip: (workspaceStatus?: ReactNode) => ReactNode;
+  readonly statusStrip: WorkspaceStatusStrip;
   readonly workAreaFrame: ComponentType<{ readonly children: ReactNode }>;
   readonly workbookNavigation?: ReactNode;
   readonly apiBase: string | undefined;
@@ -244,7 +245,6 @@ function ReportBuilderWorkspaceContent(props: ReportBuilderWorkspaceProps) {
         aria-atomic="true"
         aria-live="assertive"
         className="rb-visually-hidden"
-        data-testid={reportBuilderTestId("assertive-region")}
       >
         {assertive}
       </div>

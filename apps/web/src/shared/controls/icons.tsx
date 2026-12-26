@@ -63,33 +63,6 @@ export const registeredIconGlyphs = {
   sort: ArrowUpDown,
 } as const;
 
-/**
- * The registry's required context of each registered meaning drawn here. Two
- * meanings of one context never share a glyph.
- */
-export const registeredIconContexts: Record<
-  keyof typeof registeredIconGlyphs,
-  readonly string[]
-> = {
-  add_row: ["view_bar", "draft_row_gutter"],
-  clear_contents: ["view_bar"],
-  close_editor: ["inspector_field_editor"],
-  columns: ["view_bar"],
-  copy_value: ["inspector_field", "value_reader"],
-  delete: ["row_action", "inspector"],
-  edit_field: ["inspector_field"],
-  evidence_attach: ["row", "inspector"],
-  filter: ["view_bar"],
-  find: ["view_bar"],
-  group: ["view_bar"],
-  inspect_value: ["view_bar"],
-  inspector_close: ["inspector"],
-  inspector_open: ["view_bar", "row_action"],
-  return: ["view_bar"],
-  saved_view: ["view_bar"],
-  sort: ["view_bar"],
-};
-
 /** Meanings the registry does not name. */
 const applicationIconGlyphs = {
   /** The signed-in account. */
@@ -139,8 +112,6 @@ const applicationIconGlyphs = {
 const glyphs = { ...registeredIconGlyphs, ...applicationIconGlyphs } as const;
 
 export type IconId = keyof typeof glyphs;
-
-export const iconIds = Object.keys(glyphs) as readonly IconId[];
 
 type IconProps = Omit<LucideProps, "ref" | "aria-hidden" | "aria-label"> & {
   readonly id: IconId;

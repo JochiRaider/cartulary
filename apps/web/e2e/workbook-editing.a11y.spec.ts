@@ -517,10 +517,10 @@ test("a11y.ordinary grid references and retained recovery support keyboard focus
         exact: true,
       }),
     ).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
+    // One page of candidates draws no command about pages.
     await expect(
       reference.getByRole("button", { name: "First candidates", exact: true }),
-    ).toBeFocused();
+    ).toHaveCount(0);
     await page.keyboard.press("Shift+Tab");
     await expect(candidate).toBeFocused();
     await expectVisibleFocus(candidate);

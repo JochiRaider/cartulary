@@ -116,16 +116,6 @@ export function workbookSortAppliedEntryTestId(
   );
 }
 
-export function workbookGroupMenuTriggerTestId(
-  viewSchemaId: string,
-): StableTestId {
-  return stableTestId(viewFirstTestId(viewSchemaId, "group-menu-trigger"));
-}
-
-export function workbookGroupMenuTestId(viewSchemaId: string): StableTestId {
-  return stableTestId(viewFirstTestId(viewSchemaId, "group-menu"));
-}
-
 export function workbookColumnsMenuTriggerTestId(
   viewSchemaId: string,
 ): StableTestId {
@@ -237,18 +227,6 @@ export function workbookInlineDraftRowTestId(
   viewSchemaId: string,
 ): StableTestId {
   return stableTestId(viewFirstTestId(viewSchemaId, "inline-draft-row"));
-}
-
-export function workbookRowActionMenuButtonTestId(
-  viewSchemaId: string,
-  recordId: string,
-): StableTestId {
-  return stableTestId(
-    viewFirstTestId(
-      viewSchemaId,
-      `row-action-menu-${requireRecordId(recordId)}`,
-    ),
-  );
 }
 
 export function workbookRowContextMenuTestId(

@@ -1,5 +1,9 @@
 import { Buffer } from "node:buffer";
-import { networkAnalysisTestId } from "@cartulary/ui-contracts";
+import {
+  networkAnalysisEdgeTestIdPattern,
+  networkAnalysisSavedGraphVertexTestIdPattern,
+  networkAnalysisTestId,
+} from "@cartulary/ui-contracts";
 import { test as base, expect } from "./fixtures";
 import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
 import {
@@ -15,10 +19,16 @@ import {
   openClaimedNetworkAnalysis,
 } from "./support/extensions/network_flow_activity/workspace";
 import { semanticGridCell } from "./support/workbook/keyboardGrid";
-import { expectNetworkAnalysisChromeGeometry } from "./support/workbook/presentationGeometry";
+import {
+  expectFieldGroupBoundariesFromTokens,
+  expectNetworkAnalysisChromeGeometry,
+  expectTableRowsShareBaseline,
+} from "./support/workbook/presentationGeometry";
 import { expectIncidentHeadingAndHeaders } from "./support/workbook/shellAccessibility";
 
 const test = base.extend<NetworkFlowFixtureFields>(networkFlowFixtureSetup);
+
+test.use({ runtimeErrors: "reject" });
 
 test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident heading, content-backed headers, tabs, queries, grids, inspector, graph, mapping, focus return, and ARIA evidence.", async ({
   page,
@@ -140,7 +150,44 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
       '[role="gridcell"] [data-grid-field-key]:not([data-grid-field-key^="__"])',
     )
     .first();
-  await expectIncidentHeadingAndHeaders(page, "Source row");
+  // The gutter is too narrow for its name, so it shows Row and keeps the name.
+  await expectIncidentHeadingAndHeaders(page, {
+    name: "Source row",
+    text: "Row",
+  });
+  // The rows never edit: their description says so and nothing covers them.
+  await expect(
+    page.getByRole("grid", { name: "Accepted Network Flow rows" }),
+  ).toHaveAccessibleDescription(
+    /Network Flow rows are read-only\. Range selection and copy are available\./u,
+  );
+  await expect(
+    page
+      .getByTestId(networkAnalysisTestId("accepted-grid"))
+      .getByRole("status"),
+  ).toHaveCount(0);
+  // The gutter's visible label fits its column, also under text spacing.
+  const gutterHeader = page.getByRole("columnheader", {
+    name: "Source row",
+    exact: true,
+  });
+  const gutterLabelFits = () =>
+    gutterHeader.evaluate((header) =>
+      [header, ...Array.from(header.querySelectorAll<HTMLElement>("*"))]
+        .filter((element) => getComputedStyle(element).display !== "inline")
+        .every((element) => element.scrollWidth <= element.clientWidth + 1),
+    );
+  expect(await gutterLabelFits()).toBe(true);
+  await withPresentation(
+    page,
+    {
+      textSpacing:
+        '[role="columnheader"], [role="columnheader"] * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }',
+    },
+    async () => {
+      expect(await gutterLabelFits()).toBe(true);
+    },
+  );
   const focusedGridCell = semanticGridCell(semanticCell);
   await semanticCell.click();
   await expect(
@@ -154,10 +201,20 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
   await expectVisibleFocus(graphMode);
   await graphMode.press("Enter");
   const edgeSelect = page
-    .getByTestId(/^network-flow-edge-/)
+    .getByTestId(networkAnalysisEdgeTestIdPattern())
     .first()
     .getByRole("button", { name: /^Select edge/u });
   await expect(edgeSelect).toBeVisible();
+  // In the vertex and edge tables a row's text and its command share one
+  // baseline, and the query's field groups take their boundary from tokens.
+  for (const header of ["Endpoint", "First endpoint"]) {
+    await expectTableRowsShareBaseline(
+      page.getByRole("table").filter({
+        has: page.getByRole("columnheader", { name: header, exact: true }),
+      }),
+    );
+  }
+  await expectFieldGroupBoundariesFromTokens(page);
   await edgeSelect.click();
   const drawer = page.getByTestId(networkAnalysisTestId("contributor-drawer"));
   await expect(drawer).toBeVisible();
@@ -182,18 +239,35 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
   await saveTrigger.press("Enter");
   const savedName = page.getByTestId(networkAnalysisTestId("saved-graph-name"));
   await expect(savedName).toBeFocused();
+  // A field's error waits for input (Design §12.8): the dialog opens with
+  // no invalid mark and no error text, and an empty submit sends nothing,
+  // marks the field and puts focus in it.
+  const saveGraph = page.getByRole("button", {
+    name: "Save graph",
+    exact: true,
+  });
+  await expect.soft(savedName).not.toHaveAttribute("aria-invalid", "true");
+  await expect
+    .soft(savedName)
+    .not.toHaveAccessibleDescription(/Enter a nonempty/u);
+  await saveGraph.focus();
+  await saveGraph.press("Enter");
+  await expect(savedName).toBeFocused();
+  await expect(savedName).toHaveAttribute("aria-invalid", "true");
+  await expect(savedName).toHaveAccessibleDescription(/Enter a nonempty name/u);
+  // The command is available, so it is the dialog's last stop.
   await savedName.press("Shift+Tab");
-  await expect(
-    page.getByRole("button", { name: "Close", exact: true }),
-  ).toBeFocused();
+  await expect(saveGraph).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(savedName).toBeFocused();
   await savedName.fill("é".repeat(33));
   await expect(savedName).toHaveAttribute("aria-invalid", "true");
   await expect(savedName).toHaveAccessibleDescription(/exceeds 64 bytes/);
-  await expect(
-    page.getByRole("button", { name: "Save graph", exact: true }),
-  ).toBeDisabled();
+  // The command stays available: pressed with a wrong name it returns to
+  // the field.
+  await saveGraph.focus();
+  await saveGraph.press("Enter");
+  await expect(savedName).toBeFocused();
   await expect(
     page.getByText("This name exceeds 64 bytes.", { exact: false }),
   ).toBeVisible();
@@ -263,7 +337,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
   ).toHaveCount(0);
   await expect(saveTrigger).toBeFocused();
   await expect(
-    savedPanel.getByText("Materialization succeeded.", { exact: true }),
+    savedPanel.getByText("Graph built.", { exact: true }),
   ).toBeVisible({ timeout: 15_000 });
 
   const savedOperation = savedPanel.getByRole("region", {
@@ -293,7 +367,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
   await page.setViewportSize({ width: 1440, height: 900 });
 
   const savedVertex = page
-    .getByTestId(/^network-flow-saved-graph-vertex-/u)
+    .getByTestId(networkAnalysisSavedGraphVertexTestIdPattern())
     .first()
     .getByRole("button");
   await savedVertex.click();
@@ -352,7 +426,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
   await retireSaved.press("Enter");
   await expect(
     page.getByRole("dialog", { name: "Retire saved graph" }),
-  ).toContainText("Leased immutable results remain protected");
+  ).toContainText("Results in use stay available.");
   await page.keyboard.press("Escape");
   await expect(retireSaved).toBeFocused();
 
@@ -367,12 +441,25 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
     .getByTestId(networkAnalysisTestId("advanced-filters"))
     .locator("summary")
     .click();
-  for (const viewport of [
-    { width: 1440, height: 900 },
-    { width: 1024, height: 720 },
-    { width: 768, height: 640 },
+  // At compact width the query controls are closed to one row. Their command
+  // opens them over the work area, where the filter editor is still open.
+  const queryCommand = page.getByRole("button", {
+    name: "Query controls",
+    exact: true,
+  });
+  for (const { collapsed, ...viewport } of [
+    { width: 1440, height: 900, collapsed: false },
+    { width: 1024, height: 720, collapsed: false },
+    { width: 768, height: 640, collapsed: true },
   ]) {
     await page.setViewportSize(viewport);
+    await expect(queryCommand).toBeVisible({ visible: collapsed });
+    if (collapsed) {
+      await queryCommand.focus();
+      await expectVisibleFocus(queryCommand);
+      await queryCommand.press("Enter");
+      await expect(queryCommand).toHaveAttribute("aria-expanded", "true");
+    }
     await expectNetworkAnalysisChromeGeometry(page);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -428,6 +515,9 @@ test("a11y.network-analysis.indicator-link keyboard target selection local error
   const dialog = page.getByTestId(
     networkAnalysisTestId("indicator-link-dialog"),
   );
+  // The text-spacing rules select the dialog by the attribute the product
+  // renders: a class name here would pass on a dialog it does not match.
+  const indicatorLinkDialog = `[data-testid="${networkAnalysisTestId("indicator-link-dialog")}"]`;
   const confirmation = page.getByTestId(
     networkAnalysisTestId("indicator-link-confirmation"),
   );
@@ -479,8 +569,7 @@ test("a11y.network-analysis.indicator-link keyboard target selection local error
   await withPresentation(
     page,
     {
-      textSpacing:
-        ".network-flow-link-dialog * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } .network-flow-link-dialog p { margin-block-end: 2em !important; }",
+      textSpacing: `${indicatorLinkDialog} * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } ${indicatorLinkDialog} p { margin-block-end: 2em !important; }`,
     },
     async () => {
       await page.setViewportSize({ width: 768, height: 480 });
@@ -526,7 +615,7 @@ test("a11y.network-analysis.indicator-link keyboard target selection local error
   await confirmation.fill(value);
   await confirmation.press("Enter");
   await expect(dialog.getByRole("status")).toHaveText(
-    "Indicator binding created.",
+    "Indicator link created.",
   );
   await dialog.getByRole("button", { name: "Done", exact: true }).focus();
   await page.keyboard.press("Enter");

@@ -36,6 +36,8 @@ type WorkbookReferenceSelectionSnapshot = Readonly<{
   previousCount: number;
   selected: readonly WorkbookReference[];
   loading: boolean;
+  /** The command whose read is in flight, so its control can say so. */
+  pendingRead: "first" | "previous" | "next" | "retry" | null;
   concealed: boolean;
   failure: Readonly<{
     phase: "initial" | "continuation";
@@ -107,6 +109,7 @@ export class WorkbookReferenceSelection {
       previousCount: 0,
       selected: selected.slice(0, this.limit),
       loading: false,
+      pendingRead: null,
       concealed: false,
       failure: null,
       selectionError:
@@ -140,12 +143,20 @@ export class WorkbookReferenceSelection {
   };
   #publish(next: WorkbookReferenceSelectionSnapshot) {
     if (this.#disposed) return;
-    this.#snapshot = next;
+    // A command's read is in flight only while a read is.
+    this.#snapshot = next.loading ? next : { ...next, pendingRead: null };
     for (const listener of this.#listeners) listener();
   }
   replace(
     surface: string | null,
     queryState: WorkbookQueryState = emptyWorkbookQueryState(),
+  ): Promise<void> {
+    return this.#replace(surface, queryState, null);
+  }
+  #replace(
+    surface: string | null,
+    queryState: WorkbookQueryState,
+    command: "first" | null,
   ): Promise<void> {
     const source = this.#source(surface);
     if (this.#disposed || this.#snapshot.concealed || !source)
@@ -161,17 +172,28 @@ export class WorkbookReferenceSelection {
       previousCount: 0,
       failure: null,
     });
-    return this.#load({
-      checkpoint: {
-        request: { source, queryState },
-        pageNumber: 1,
+    return this.#load(
+      {
+        checkpoint: {
+          request: { source, queryState },
+          pageNumber: 1,
+        },
+        history: [],
+        kind: "initial",
       },
-      history: [],
-      kind: "initial",
-    });
+      command,
+    );
   }
+  /**
+   * Reads the first page again. Beyond the first page this is the First
+   * command; otherwise it is a read no command stands for.
+   */
   first(): Promise<void> {
-    return this.replace(this.#snapshot.surface, this.#snapshot.queryState);
+    return this.#replace(
+      this.#snapshot.surface,
+      this.#snapshot.queryState,
+      this.#snapshot.pageNumber > 1 ? "first" : null,
+    );
   }
   next(): Promise<void> {
     const { page } = this.#snapshot;
@@ -182,43 +204,57 @@ export class WorkbookReferenceSelection {
       !this.#accepted
     )
       return Promise.resolve();
-    return this.#load({
-      checkpoint: {
-        request: {
-          ...this.#accepted.request,
-          cursorToken: page.paging.nextCursor,
-          ...(page.canonicalQuery
-            ? { expectedCanonicalQuery: page.canonicalQuery }
-            : {}),
+    return this.#load(
+      {
+        checkpoint: {
+          request: {
+            ...this.#accepted.request,
+            cursorToken: page.paging.nextCursor,
+            ...(page.canonicalQuery
+              ? { expectedCanonicalQuery: page.canonicalQuery }
+              : {}),
+          },
+          pageNumber: this.#accepted.pageNumber + 1,
         },
-        pageNumber: this.#accepted.pageNumber + 1,
+        history: [...this.#history, this.#accepted].slice(-10),
+        kind: "continuation",
       },
-      history: [...this.#history, this.#accepted].slice(-10),
-      kind: "continuation",
-    });
+      "next",
+    );
   }
   previous(): Promise<void> {
     const checkpoint = this.#history.at(-1);
     if (this.#snapshot.loading || !checkpoint) return Promise.resolve();
-    return this.#load({
-      checkpoint,
-      history: this.#history.slice(0, -1),
-      kind: "continuation",
-    });
+    return this.#load(
+      {
+        checkpoint,
+        history: this.#history.slice(0, -1),
+        kind: "continuation",
+      },
+      "previous",
+    );
   }
   retry(): Promise<void> {
     return this.#pending && !this.#snapshot.loading
-      ? this.#load(this.#pending)
+      ? this.#load(this.#pending, "retry")
       : Promise.resolve();
   }
-  async #load(pending: Pending): Promise<void> {
+  async #load(
+    pending: Pending,
+    command: WorkbookReferenceSelectionSnapshot["pendingRead"],
+  ): Promise<void> {
     if (this.#disposed || this.#snapshot.concealed) return;
     this.#controller?.abort();
     const controller = new AbortController();
     this.#controller = controller;
     const generation = ++this.#generation;
     this.#pending = pending;
-    this.#publish({ ...this.#snapshot, loading: true, failure: null });
+    this.#publish({
+      ...this.#snapshot,
+      loading: true,
+      pendingRead: command,
+      failure: null,
+    });
     const result = await this.#reader.page(
       pending.checkpoint.request,
       controller.signal,

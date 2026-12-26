@@ -65,7 +65,6 @@ export type {
   GridPresentationSnapshot,
   GridRowGutter,
   GridRowIdentity,
-  GridRowStateInput,
   GridSortEntry,
   GridSurfaceIdentity,
 } from "./core";

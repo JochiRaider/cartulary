@@ -34,6 +34,8 @@ import {
   InformationChip,
 } from "../../../shared/controls/controls";
 import { Icon } from "../../../shared/controls/icons";
+import { countNoun } from "../../../shared/countNoun";
+import { ListPaging } from "../../../shared/ListPaging";
 import { type SheetRef, sheetRefKey } from "../../../shared/sheetRef";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import {
@@ -1373,44 +1375,38 @@ function EntityMergePresentation({
                     ? "Searching duplicates…"
                     : listed.length === 0
                       ? "No eligible duplicates found in this search."
-                      : `${listed.length} duplicate${listed.length === 1 ? "" : "s"} on this page.${candidates.hasMore ? " More duplicates are available." : ""}`}
+                      : `${countNoun(listed.length, "duplicate", "duplicates")}${candidates.previous.length > 0 || candidates.hasMore ? " on this page" : ""}.`}
             </p>
-            <div style={mergeActionsStyle}>
-              <Button
-                tone="quiet"
-                aria-disabled={
-                  candidates.previous.length === 0 ||
-                  candidates.phase !== "ready" ||
-                  undefined
-                }
-                onClick={() => void candidates.previousPage()}
-              >
-                Previous duplicates
-              </Button>
+            <ListPaging
+              focusList={focusChooser}
+              label="Duplicate pages"
+              next={{
+                available: candidates.hasMore && candidates.phase === "ready",
+                busy: candidates.pendingAction === "next",
+                go: () => void candidates.next(),
+              }}
+              paged={candidates.previous.length > 0 || candidates.hasMore}
+              position={`Page ${candidates.page}`}
+              previous={{
+                available:
+                  candidates.previous.length > 0 &&
+                  candidates.phase === "ready",
+                busy: candidates.pendingAction === "previous",
+                go: () => void candidates.previousPage(),
+              }}
+              style={mergeActionsStyle}
+              tone="quiet"
+            >
               {candidates.failedRead !== null &&
               candidates.failure !== "unusable_continuation" ? (
                 <Button
                   tone="quiet"
                   aria-disabled={candidates.pendingAction !== null || undefined}
-                  onClick={() => {
-                    focusChooser();
-                    void candidates.retry();
-                  }}
+                  onClick={() => void candidates.retry()}
                 >
                   Retry duplicate read
                 </Button>
               ) : null}
-              <Button
-                tone="quiet"
-                aria-disabled={
-                  !candidates.hasMore ||
-                  candidates.phase !== "ready" ||
-                  undefined
-                }
-                onClick={() => void candidates.next()}
-              >
-                Next duplicates
-              </Button>
               <Button
                 tone="quiet"
                 aria-disabled={
@@ -1422,7 +1418,7 @@ function EntityMergePresentation({
               >
                 Restart duplicate search
               </Button>
-            </div>
+            </ListPaging>
           </fieldset>
           {target?.phase === "reading" ? (
             <p role="status" style={bodyStyle}>

@@ -24,7 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
-
+import { FieldGroup, PicturePart } from "../../shared/controls/controls";
 import type { Point, Rect } from "./canvasGeometry";
 import {
   type DrawingControl,
@@ -363,7 +363,7 @@ export function DrawingOverlay({
         );
 
   return (
-    <fieldset
+    <FieldGroup
       aria-label="Drawing"
       className="rb-drawing"
       data-testid={reportBuilderTestId("drawing")}
@@ -372,8 +372,8 @@ export function DrawingOverlay({
         const key = drawingPartKey(part);
         const chosen = selected.has(key);
         return (
-          // biome-ignore lint/correctness/noRestrictedElements: a part of the slide's picture, painted by the slide's stylesheet, and not a command
-          <button
+          <PicturePart
+            kind="region"
             aria-label={name(part)}
             aria-pressed={chosen}
             className={`rb-drawing-part rb-drawing-part--${part.kind}${
@@ -406,7 +406,6 @@ export function DrawingOverlay({
               else controlRefs.current.delete(key);
             }}
             style={box(rect)}
-            type="button"
           />
         );
       })}
@@ -458,6 +457,6 @@ export function DrawingOverlay({
           value={labelling.text}
         />
       )}
-    </fieldset>
+    </FieldGroup>
   );
 }

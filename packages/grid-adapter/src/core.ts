@@ -126,7 +126,6 @@ export type GridSemanticStateInput = {
 };
 
 export type GridCellStateInput = GridSemanticStateInput;
-export type GridRowStateInput = GridSemanticStateInput;
 
 export type GridCellStateContext<Row> = GridCellRenderContext<Row> & {
   readonly mutationIdentity?: GridMutationIdentity | undefined;
@@ -202,6 +201,8 @@ export type GridDraftRow<Row> = {
 };
 
 export type GridRowGutter = {
+  /** The header's accessible name, when its visible label abbreviates it. */
+  readonly accessibleLabel?: string | undefined;
   readonly headerTestId?: string | undefined;
   readonly label?: ReactNode | undefined;
   readonly minWidth?: number | undefined;
@@ -268,9 +269,6 @@ type SemanticDataGridBaseProps<Row> = {
   readonly getCellState?:
     | ((context: GridCellStateContext<Row>) => GridCellStateInput)
     | undefined;
-  readonly getRowState?:
-    | ((row: GridDataRow<Row>) => GridRowStateInput)
-    | undefined;
   readonly interactionMode?: GridInteractionMode | undefined;
   readonly onActiveCellChange?:
     | ((anchor: GridCellAnchor | null) => void)
@@ -310,6 +308,7 @@ export type SemanticDataGridProps<Row> =
         GridSurfaceIdentity,
         { readonly kind: "view_schema" }
       >;
+      readonly readOnlyDescription?: undefined;
     })
   | (Omit<
       SemanticDataGridBaseProps<Row>,
@@ -330,10 +329,14 @@ export type SemanticDataGridProps<Row> =
       readonly allowPasteCreateRows?: never;
       readonly coreRecordBulkSelection?: never;
       readonly draftRow?: never;
-      readonly interactionMode?: {
-        readonly kind: "read_only";
-        readonly label: string;
-      };
+      readonly interactionMode?: never;
+      /**
+       * An extension grid never edits, so it declares no interaction mode and
+       * draws no interaction state (Design §12.8). This sentence is the
+       * grid's accessible description: it says the rows are read-only and
+       * names what stays available.
+       */
+      readonly readOnlyDescription: string;
       readonly onFillCells?: never;
       readonly onClearCells?: never;
       readonly clipboardPaste?: never;

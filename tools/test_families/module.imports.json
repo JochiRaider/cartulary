@@ -431,6 +431,7 @@
         "file": "apps/web/src/imports/CommittedSourcesPanel.test.tsx",
         "project_id": "browser-unit",
         "titles": [
+          "appends later pages, keeps the list while a source is open and keeps loaded rows when a later page fails",
           "inspects distinct application identities and renders source text inertly with deliberate download",
           "withdraws source details on rejected reads and ignores a detached observation"
         ]

@@ -1138,6 +1138,7 @@ const networkFlowWorkspaceEntryTargets =
       op: requireString(op, `${label}.op`),
     };
   });
+requireString(networkFlowIndex.profile_id, "network-flow profile_id");
 for (const [label, artifact, schemaID] of [
   ["presentation", networkFlowPresentation, "cartulary.network_flow.presentation.v3"],
   ["mapping registry", networkFlowMappingRegistry, "cartulary.network_flow.mapping_registry.v3"],
@@ -1289,10 +1290,6 @@ const [networkFlowTypes, coreHTTPTypes, collaborationTypes] = await Promise.all(
   generatedTypes(collaborationProjectedTypeBundle, "CollaborationMessages"),
 ]);
 
-const descriptor = {
-  profile_id: requireString(networkFlowIndex.profile_id, "network-flow profile_id"),
-  contract_major: networkFlowIndex.contract_major,
-};
 const indicatorCreateConstraints = readJSON("contracts/indicators/create-constraints.v2.json");
 if (indicatorCreateConstraints.schema_id !== "cartulary.indicators.create_constraints.v2" ||
     indicatorCreateConstraints.owner_id !== "module.indicators") {
@@ -1383,14 +1380,6 @@ writeFilesAtomically([
     ),
   },
   {
-    path: path.join(generatedRoot, "network-flow-descriptor.ts"),
-    content: `${generatedMarker}\n\nexport const networkFlowContractDescriptor = ${JSON.stringify(
-      descriptor,
-      null,
-      2,
-    )} as const;\n`,
-  },
-  {
     path: path.join(generatedRoot, "network-flow-presentation.ts"),
     content: generatedConstSource(
       "networkFlowPresentationRegistry",
@@ -1411,6 +1400,7 @@ writeFilesAtomically([
   },
 ]);
 removeObsoleteGeneratedOutputs([
+  path.join(generatedRoot, "network-flow-descriptor.ts"),
   path.join(generatedRoot, "protocol-validators.ts"),
   path.join(generatedRoot, "view-schema-source-validator.ts"),
 ]);

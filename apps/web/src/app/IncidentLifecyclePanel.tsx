@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Button } from "../shared/controls/controls";
 import type { IncidentResource } from "../shared/incidentResource";
-import { stillUnconfirmedText } from "../shared/publicError";
+import { stillUnknownText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type {
   WorkbookDensityMode,
@@ -112,8 +112,8 @@ export function IncidentLifecyclePanel({
   const hasAttempt = "attempt" in operation;
   const actionLabel = hasAttempt
     ? operation.attempt.action === "close"
-      ? "Close"
-      : "Reopen"
+      ? "Close incident"
+      : "Reopen incident"
     : "Action";
   const problem = "problem" in operation ? operation.problem : undefined;
   const reviewResource =
@@ -123,20 +123,20 @@ export function IncidentLifecyclePanel({
   const status = pending
     ? operation.stage === "authorization"
       ? "Checking current administrator access…"
-      : `${actionLabel} request sent. Waiting for acknowledgement…`
+      : `${actionLabel} sent. Waiting for the server…`
     : operation.kind === "confirmed"
-      ? `${actionLabel} confirmed.`
+      ? `${actionLabel}: done.`
       : operation.kind === "uncertain"
-        ? `${actionLabel} result is uncertain. Current incident state cannot establish whether this action succeeded.`
+        ? `${actionLabel}: outcome unknown. The incident's current state does not show whether it went through.`
         : operation.kind === "rejected"
           ? lifecycleProblemMessage(operation.problem)
           : "";
   const blocked = !admin
-    ? "Only current incident admins can close, reopen or replay. Other current members retain authorized reads."
+    ? "Only current incident admins can close, reopen or send an action again. Other current members can still read."
     : pending
       ? "One lifecycle action is already being checked or sent."
       : state.transportPending
-        ? "The original dispatch has not settled. A timeout cannot establish server cancellation; another lifecycle dispatch remains unavailable."
+        ? "The original request has not finished. A timeout does not show that the server stopped it; another close or reopen stays unavailable until it finishes."
         : operation.kind === "uncertain" ||
             problem?.code === "client_txn_conflict"
           ? "Resolve or explicitly forget this recovery before reviewing a new action."
@@ -151,14 +151,12 @@ export function IncidentLifecyclePanel({
     <section
       data-incident-lifecycle=""
       data-density={density}
-      data-testid={incidentAdministrationTestId("lifecycle-panel")}
       aria-labelledby={`${prefix}-heading`}
       onFocusCapture={(event) => {
         lastFocus.current = event.target as HTMLElement;
       }}
       style={{
         ...card,
-        padding: `var(--ct-density-${density}-cellPadding)`,
         fontSize: `var(--ct-density-${density}-fontSize)`,
       }}
     >
@@ -172,20 +170,17 @@ export function IncidentLifecyclePanel({
         preferences under their ordinary permissions.
       </p>
       <p style={muted}>
-        Closing does not save or discard local work. Reopen permits new
-        authorized source-data writes; retained rejected drafts require a fresh
-        user action.
+        Closing does not save or discard unsaved work. Reopening allows
+        authorized edits again; a rejected draft that was kept is sent only when
+        you act on it.
       </p>
-      <p
-        style={text}
-        data-testid={incidentAdministrationTestId("lifecycle-current")}
-      >
+      <p data-incident-version={resource?.incident_version} style={text}>
         {resource ? (
           <>
             <span data-generated-metadata="lifecycle-current-key">
               {resource.incident_key}
             </span>
-            {` — ${resource.title}\nCurrent accepted state: ${resource.status === "closed" ? "Closed, read-only" : "Active"} · Version ${resource.incident_version}`}
+            {` — ${resource.title}\nCurrent state: ${resource.status === "closed" ? "Closed, read-only" : "Active"}`}
           </>
         ) : (
           "Loading incident identity…"
@@ -197,9 +192,9 @@ export function IncidentLifecyclePanel({
         style={muted}
       >
         {state.access === "unavailable"
-          ? "Current access could not be checked. Local work is retained."
+          ? "Current access could not be checked. Your unsaved work is kept."
           : state.read === "failed"
-            ? "Current incident state could not be refreshed. Displayed values may be stale."
+            ? "Current incident state could not be refreshed. What is shown may be out of date."
             : state.read === "loading"
               ? "Loading lifecycle controls…"
               : state.read === "refreshing"
@@ -281,27 +276,29 @@ export function IncidentLifecyclePanel({
       </p>
       {reviewResource ? (
         <section
-          data-testid={incidentAdministrationTestId("lifecycle-review")}
           style={card}
           aria-label="Lifecycle action review"
           aria-busy={pending}
+          data-incident-id={reviewResource.incident_id}
         >
           <h4 style={text}>
             {reviewedAction === "close"
               ? "Review Close incident"
               : "Review Reopen incident"}
           </h4>
-          <p style={text}>
+          <p
+            data-incident-version={reviewResource.incident_version}
+            style={text}
+          >
             <span data-generated-metadata="lifecycle-review-key">
               {reviewResource.incident_key}
             </span>{" "}
             — {reviewResource.title}
-            {"\n"}
-            <span data-generated-metadata="lifecycle-incident-id">
-              {reviewResource.incident_id}
-            </span>
-            {"\n"}Reviewed {reviewResource.status}, version{" "}
-            {reviewResource.incident_version}.
+            {"\n"}Reviewed while{" "}
+            {reviewResource.status === "closed"
+              ? "Closed, read-only"
+              : "Active"}
+            .
           </p>
           <p style={muted}>
             {reviewedAction === "close"
@@ -310,7 +307,7 @@ export function IncidentLifecyclePanel({
           </p>
           {pending ? (
             <p style={text}>
-              Captured reason: {operation.attempt.payload.reason}
+              Reason as sent: {operation.attempt.payload.reason}
             </p>
           ) : null}
           <div style={actions}>
@@ -362,8 +359,8 @@ export function IncidentLifecyclePanel({
       {operation.kind === "confirmed" &&
       (state.read === "failed" || state.access === "unavailable") ? (
         <p style={text}>
-          The action is confirmed, but current state could not be refreshed.
-          Refresh current incident; do not resubmit the action.
+          The action is done, but the incident's current state could not be
+          refreshed. Choose Refresh current incident; do not repeat the action.
         </p>
       ) : null}
       {operation.kind === "uncertain" ? (
@@ -371,14 +368,14 @@ export function IncidentLifecyclePanel({
           {problem ? (
             <p style={muted}>
               {problem.code === "service_unavailable"
-                ? stillUnconfirmedText()
-                : `${lifecycleProblemMessage(problem)} The earlier action remains unconfirmed.`}
+                ? stillUnknownText()
+                : `${lifecycleProblemMessage(problem)} The outcome of the earlier action is still unknown.`}
             </p>
           ) : null}
           <p style={muted}>
-            Replay sends the original action and captured reason, even if the
-            current incident has changed. It does not send your newer reason
-            input.
+            Send again sends the original action with the reason as sent, even
+            if the incident has changed since. It does not send a reason you
+            typed later.
           </p>
           <Button
             tone="primary"
@@ -387,7 +384,7 @@ export function IncidentLifecyclePanel({
             aria-describedby={`${prefix}-disabled`}
             onClick={controller.replay}
           >
-            Replay original action
+            Send again
           </Button>
         </>
       ) : null}
@@ -407,16 +404,10 @@ export function IncidentLifecyclePanel({
           </Button>
         </div>
       ) : null}
-      <p
-        style={muted}
-        data-testid={incidentAdministrationTestId("lifecycle-notice")}
-      >
-        {state.notice}
-      </p>
+      <p style={muted}>{state.notice}</p>
       <Button
         tone="secondary"
         ref={refresh}
-        data-testid={incidentAdministrationTestId("lifecycle-refresh")}
         aria-disabled={pending}
         onClick={controller.refresh}
       >
@@ -452,9 +443,9 @@ export function IncidentLifecycleDepartureDialog({
             Leave lifecycle work?
           </h2>
           <p id="lifecycle-departure-description" style={text}>
-            Leaving discards the local reason and forgets recovery for this
-            incident. It cannot cancel a server operation or establish whether
-            an uncertain action succeeded.
+            Leaving discards your reason and this incident's recovery record. It
+            does not cancel the action, and it does not show whether an action
+            with an unknown outcome went through.
           </p>
           <div style={actions}>
             <Button tone="secondary" onClick={dismiss}>

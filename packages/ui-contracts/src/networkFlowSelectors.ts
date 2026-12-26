@@ -1,9 +1,10 @@
 import type { StableTestId } from "./selectorCore";
 import {
-  dataTestIdPrefixSelector,
   encodedTestId,
   encodeSelectorSegment,
   stableTestId,
+  testIdFamilyPattern,
+  testIdFamilySelector,
 } from "./selectorCore";
 
 export type NetworkAnalysisSelector =
@@ -30,7 +31,6 @@ export type NetworkAnalysisSelector =
   | "graph-surface-saved"
   | "import-input"
   | "import-progress"
-  | "import-recovery"
   | "import-replay"
   | "import-resume"
   | "import-source-reload"
@@ -58,8 +58,6 @@ export type NetworkAnalysisSelector =
   | "mode-graph"
   | "mode-rejected"
   | "mode-rows"
-  | "page-next"
-  | "page-previous"
   | "page-status"
   | "refresh"
   | "rename-cancel"
@@ -68,23 +66,18 @@ export type NetworkAnalysisSelector =
   | "rename-submit"
   | "rename-trigger"
   | "rejected-grid"
-  | "rejected-query-apply"
   | "rejected-query-clear"
   | "saved-graph-contributors"
   | "saved-graph-create"
   | "saved-graph-dialog"
   | "saved-graph-heading"
   | "saved-graph-name"
-  | "saved-graph-reload"
   | "saved-graph-result"
   | "saved-graphs"
   | "seeded-further-scopes"
-  | "seeded-grid"
   | "seeded-results"
   | "seeded-scope"
-  | "stale-state"
   | "status"
-  | "table-panel"
   | "tab"
   | "workspace"
   | "workspace-header";
@@ -104,11 +97,21 @@ export function networkAnalysisTableTabTestId(
 }
 
 export function networkAnalysisEdgeFamilySelector(): string {
-  return dataTestIdPrefixSelector("network-flow-edge-");
+  return testIdFamilySelector(networkAnalysisEdgeTestId);
+}
+
+/** Matches the entry of every edge in the exploration graph. */
+export function networkAnalysisEdgeTestIdPattern(): RegExp {
+  return testIdFamilyPattern(networkAnalysisEdgeTestId);
 }
 
 export function networkAnalysisVertexFamilySelector(): string {
-  return dataTestIdPrefixSelector("network-flow-vertex-");
+  return testIdFamilySelector(networkAnalysisVertexTestId);
+}
+
+/** Matches the entry of every vertex in the exploration graph. */
+export function networkAnalysisVertexTestIdPattern(): RegExp {
+  return testIdFamilyPattern(networkAnalysisVertexTestId);
 }
 
 export function networkAnalysisEdgeTestId(edgeId: string): StableTestId {
@@ -129,12 +132,22 @@ export function networkAnalysisSavedGraphEdgeTestId(
   );
 }
 
+/** Matches the entry of every edge in the saved graph's result list. */
+export function networkAnalysisSavedGraphEdgeTestIdPattern(): RegExp {
+  return testIdFamilyPattern(networkAnalysisSavedGraphEdgeTestId);
+}
+
 export function networkAnalysisSavedGraphVertexTestId(
   vertexId: string,
 ): StableTestId {
   return stableTestId(
     encodedTestId("network-flow-saved-graph-vertex", vertexId, "vertex_id"),
   );
+}
+
+/** Matches the entry of every vertex in the saved graph's result list. */
+export function networkAnalysisSavedGraphVertexTestIdPattern(): RegExp {
+  return testIdFamilyPattern(networkAnalysisSavedGraphVertexTestId);
 }
 
 export function networkAnalysisSavedGraphTestId(
@@ -145,24 +158,12 @@ export function networkAnalysisSavedGraphTestId(
   );
 }
 
-export function networkAnalysisRowTestId(rowId: string): StableTestId {
-  return stableTestId(encodedTestId("network-flow-row", rowId, "row_id"));
-}
-
 export function networkAnalysisRowCellTestId(
   rowId: string,
   fieldKey: string,
 ): StableTestId {
   return stableTestId(
     `${encodedTestId("network-flow-row-cell", rowId, "row_id")}-${encodeSelectorSegment(fieldKey, "field_key")}`,
-  );
-}
-
-export function networkAnalysisDiagnosticTestId(
-  diagnosticId: string,
-): StableTestId {
-  return stableTestId(
-    encodedTestId("network-flow-diagnostic", diagnosticId, "diagnostic_id"),
   );
 }
 
@@ -182,13 +183,4 @@ export function networkAnalysisColumnActionTestId(
   return stableTestId(
     `network-flow-column-${encodeSelectorSegment(fieldKey, "field_key")}-${action}`,
   );
-}
-
-export function networkAnalysisMappingColumnTestId(
-  sourceColumnOrdinal: number,
-): StableTestId {
-  if (!Number.isSafeInteger(sourceColumnOrdinal) || sourceColumnOrdinal < 1) {
-    throw new Error("source_column_ordinal must be a positive safe integer");
-  }
-  return stableTestId(`network-flow-mapping-column-${sourceColumnOrdinal}`);
 }

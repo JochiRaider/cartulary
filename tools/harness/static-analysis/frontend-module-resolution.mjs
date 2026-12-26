@@ -3,14 +3,17 @@ import ts from "typescript";
 
 // Use the compiler's paths/extends/package rules without discovering a TS
 // program. Dependency inspection must not acquire human documents as inputs.
+// Executable source under the root: never a human document.
+export function admitsFrontendSource(root, file) {
+  const relative = path.relative(root, path.resolve(file));
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative) && !relative.split(path.sep).includes("docs") &&
+    !/\.(?:md|markdown)$/iu.test(relative) && !/^README(?:\.|$)/iu.test(path.basename(relative));
+}
+
 export function createFrontendModuleResolver(root) {
   const directories = new Map();
-  const admitted = (file) => {
-    const relative = path.relative(root, path.resolve(file));
-    return relative !== ".." && !relative.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relative) && !relative.split(path.sep).includes("docs") &&
-      !/\.(?:md|markdown)$/iu.test(relative) && !/^README(?:\.|$)/iu.test(path.basename(relative));
-  };
+  const admitted = (file) => admitsFrontendSource(root, file);
   const host = {
     fileExists: (file) => admitted(file) && ts.sys.fileExists(file),
     readFile: (file) => admitted(file) ? ts.sys.readFile(file) : undefined,

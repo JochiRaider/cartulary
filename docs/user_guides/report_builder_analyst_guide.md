@@ -321,8 +321,9 @@ Check that they still cover the intended areas before exporting.
 
 ## 6. Saving, reloading and working together
 
-The deck saves as you work. The header shows **Saved**, **Syncing** while work
-waits or is sent, or **Conflict**.
+The deck saves as you work. The header shows **Deck Saved**, **Deck Syncing**
+while work waits or is sent, or **Deck Conflict**. The label at the bottom of
+the window is the workbook's own and does not change with the deck.
 
 - **Losing the connection or reloading:** unsaved work stays in the browser
   tab and is sent when the deck can save again. Signing out, or another

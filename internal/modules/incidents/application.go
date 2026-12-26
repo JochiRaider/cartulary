@@ -1,9 +1,12 @@
 package incidents
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/workbook/startup/bootstrapport"
@@ -53,6 +56,32 @@ func NewApplication(dependencies ApplicationDependencies) (*Application, error) 
 		preferenceBootstrap: dependencies.PreferenceBootstrap,
 		now:                 dependencies.Now,
 	}, nil
+}
+
+// createMemberTx is the one place an incident membership is created: the
+// membership route, incident creation and incident-bundle import all call it.
+// It inserts the membership and, in the same transaction, gives the member
+// their per-user Workbook preference object, so every current member has one
+// (REQ-01-132, REQ-01-150). An object that remains from an earlier membership
+// is left unchanged.
+func createMemberTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	preferences bootstrapport.Writer,
+	params createMembershipPersistenceParams,
+) (MembershipRecord, error) {
+	membership, err := newRepository(tx).createMembership(ctx, params)
+	if err != nil {
+		return MembershipRecord{}, err
+	}
+	if err := preferences.EnsureMemberTx(ctx, tx, bootstrapport.MemberInput{
+		IncidentID:      params.IncidentID,
+		UserID:          params.UserID,
+		CommitTimestamp: params.JoinedAt,
+	}); err != nil {
+		return MembershipRecord{}, err
+	}
+	return membership, nil
 }
 
 func isNilApplicationDependency(dependency any) bool {

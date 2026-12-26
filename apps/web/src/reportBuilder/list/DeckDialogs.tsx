@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import type { DeckResource } from "../../services/reportCompositionClient";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import { checkDeckTitle, randomIdSource } from "../model/deckEdits";
 import {
@@ -183,7 +183,7 @@ export function CreateDeckDialog({
               value={title}
             />
           </div>
-          <fieldset className="rb-deck-dialog__choices">
+          <FieldGroup className="rb-deck-dialog__choices">
             <legend>Start with</legend>
             {startingPoints.map((point) => (
               <label key={point}>
@@ -199,7 +199,7 @@ export function CreateDeckDialog({
                 {startLabels[point]}
               </label>
             ))}
-          </fieldset>
+          </FieldGroup>
           <div className="rb-deck-dialog__field">
             <label htmlFor={`${id}-starter`}>Starter</label>
             <select

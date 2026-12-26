@@ -206,7 +206,7 @@ export class AuthenticationController {
           : {
               tone: "info",
               message:
-                "An earlier sign-in request is still settling. Check the current session or reload if it does not finish.",
+                "An earlier sign-in request has not finished. Check the current session, or reload if it does not.",
             },
     });
   };
@@ -346,7 +346,7 @@ export class AuthenticationController {
         banner: {
           tone: "info",
           message:
-            "An earlier authentication request is still settling. Check the current session or reload if it does not finish.",
+            "An earlier authentication request has not finished. Check the current session, or reload if it does not.",
         },
       });
       return;
@@ -405,7 +405,7 @@ export class AuthenticationController {
           banner: {
             tone: "error",
             message:
-              "Authentication outcome is uncertain. Check the current session. An outstanding request must settle before another sign-in; reload if it does not finish.",
+              "The outcome of sign-in is unknown. Check the current session. Wait for the earlier request to finish before signing in again; reload if it does not.",
           },
         });
         if (action === "login") void this.retrySession();
@@ -477,8 +477,8 @@ export class AuthenticationController {
         : {
             tone: "error",
             message: confirmed
-              ? "Sign-in was confirmed, but the current session remains unavailable. Retry the session check or reload."
-              : "The earlier authentication remains unconfirmed. Check the current session again or enter fresh credentials after the request settles; reload if it does not finish.",
+              ? "You are signed in, but the session could not be read. Retry the session check or reload."
+              : "The outcome of the earlier sign-in is still unknown. Check the current session again, or sign in again once the earlier request finishes; reload if it does not.",
           },
     });
   };

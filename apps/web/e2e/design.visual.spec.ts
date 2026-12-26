@@ -44,6 +44,8 @@ import {
 } from "./support/visual/timelineVisualFixture";
 import { assertWorkbookGridVisualRegression } from "./support/visual/workbookCaptures";
 
+test.use({ runtimeErrors: "reject" });
+
 async function failWorkbookVisualQuery(route: Route) {
   await route.abort("failed");
 }

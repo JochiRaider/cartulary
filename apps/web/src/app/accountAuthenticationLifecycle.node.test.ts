@@ -359,6 +359,7 @@ describe("authentication and Security operation lifetime", () => {
   });
   it("releases Security transport availability after retirement without publishing its outcome", async () => {
     const s = security();
+    await flush();
     const pending = deferred<Awaited<ReturnType<typeof api.changePassword>>>();
     s.changePassword.mockReturnValue(pending.promise);
     s.credentials();
@@ -786,6 +787,7 @@ describe("authentication and Security operation lifetime", () => {
   });
   it("keeps confirmed credential changes separate from failed propagation", async () => {
     const s = security();
+    await flush();
     s.event.mockRejectedValueOnce(new Error("read unavailable"));
     s.credentials();
     s.controller.password();

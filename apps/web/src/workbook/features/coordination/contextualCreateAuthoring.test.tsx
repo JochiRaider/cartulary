@@ -899,7 +899,7 @@ describe("contextual Task and Decision authoring", () => {
         name: `Remove selected ${label} Original source`,
       }),
     ).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Next candidates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() =>
       expect(reader.page).toHaveBeenCalledWith(
         expect.objectContaining({ cursor: "page2" }),

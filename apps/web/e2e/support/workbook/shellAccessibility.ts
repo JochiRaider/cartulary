@@ -6,8 +6,10 @@ import { settledAttribute } from "../runtime/settledRead";
 
 export async function expectIncidentHeadingAndHeaders(
   page: Page,
-  gutterLabel?: string,
+  /** The gutter header's name, and its visible label when that is shorter. */
+  gutter?: string | { readonly name: string; readonly text: string },
 ) {
+  const gutterLabel = typeof gutter === "string" ? gutter : gutter?.name;
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveCount(1);
   const identity = page.getByRole("button", { name: /^Incident details:/ });
@@ -21,7 +23,9 @@ export async function expectIncidentHeadingAndHeaders(
       exact: true,
     });
     await expect(header).toBeVisible();
-    await expect(header).toHaveText(gutterLabel);
+    await expect(header).toHaveText(
+      typeof gutter === "object" ? gutter.text : gutterLabel,
+    );
   }
   const result = await new AxeBuilder({ page })
     .withRules(["empty-table-header", "page-has-heading-one"])

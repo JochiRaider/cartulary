@@ -1,4 +1,7 @@
-import { incidentLandingTestId } from "@cartulary/ui-contracts";
+import {
+  incidentLandingTestId,
+  incidentMembershipRowTestId,
+} from "@cartulary/ui-contracts";
 import { expect, test } from "./fixtures";
 import { openIncidentControls } from "./pages/deploymentAdministration";
 import { openIncidentFromLanding } from "./pages/incidentDirectory";
@@ -20,6 +23,8 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
+
+test.use({ runtimeErrors: "reject" });
 
 test("membership management traverses live service pages and adds changes removes with audit visibility", async ({
   testActorPage: page,
@@ -54,7 +59,8 @@ test("membership management traverses live service pages and adds changes remove
   });
   await openIncidentFromLanding(page, incidentId);
   const panel = await openMembershipManagement(page);
-  await expect(panel.getByText(/Page 1: 100 members/u)).toBeVisible();
+  await expect(panel.getByText(/100 members\./u)).toBeVisible();
+  await expect(panel.getByText("Page 1", { exact: true })).toBeVisible();
   await expect(panel.getByRole("article")).toHaveCount(100);
   await createIncidentMemberUser(page, incidentId, {
     email: uniqueEmail("mm-live"),
@@ -64,13 +70,12 @@ test("membership management traverses live service pages and adds changes remove
     is_deployment_admin: false,
     mfa_required: false,
   });
-  await panel.getByRole("button", { name: "Next page", exact: true }).click();
+  await panel.getByRole("button", { name: "Next", exact: true }).click();
   await expect(
     panel.getByText("Live continuation member", { exact: true }),
   ).toBeVisible();
-  await panel
-    .getByRole("button", { name: "Previous page", exact: true })
-    .click();
+  await expect(panel.getByText("Page 2", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Previous", exact: true }).click();
   await expect(panel.getByRole("article")).toHaveCount(100);
   await panel
     .getByRole("button", { name: "Add existing account", exact: true })
@@ -82,18 +87,16 @@ test("membership management traverses live service pages and adds changes remove
   await expect(
     panel.getByText("Membership added.", { exact: true }),
   ).toBeVisible();
-  await expect(panel.getByText(/Page 1: 100 members/u)).toBeVisible();
-  await panel.getByRole("button", { name: "Next page", exact: true }).click();
+  await expect(panel.getByText(/100 members\./u)).toBeVisible();
+  await panel.getByRole("button", { name: "Next", exact: true }).click();
   await expect(panel.getByText("Later member", { exact: true })).toBeVisible();
   await expect(panel.getByRole("article")).toHaveCount(3);
-  await panel
-    .getByRole("button", { name: "Previous page", exact: true })
-    .click();
+  await panel.getByRole("button", { name: "Previous", exact: true }).click();
   await expect(panel.getByRole("article")).toHaveCount(100);
-  await panel.getByRole("button", { name: "Next page", exact: true }).click();
+  await panel.getByRole("button", { name: "Next", exact: true }).click();
   await panel
     .getByRole("button", {
-      name: `Change role for Later member (${target.user_id})`,
+      name: `Change role for Later member`,
       exact: true,
     })
     .click();
@@ -104,15 +107,18 @@ test("membership management traverses live service pages and adds changes remove
   await expect(
     panel.getByText("Membership role saved.", { exact: true }),
   ).toBeVisible();
-  await expect(panel.getByText(/Page 1: 100 members/u)).toBeVisible();
-  await panel.getByRole("button", { name: "Next page", exact: true }).click();
+  await expect(panel.getByText(/100 members\./u)).toBeVisible();
+  await panel.getByRole("button", { name: "Next", exact: true }).click();
   await panel
     .getByRole("button", {
-      name: `Remove incident access for Later member (${target.user_id})`,
+      name: `Remove incident access for Later member`,
       exact: true,
     })
     .click();
-  await expect(panel.getByText(/Reviewed version: 2/u)).toBeVisible();
+  await expect(panel.getByText(/Saved role:/u)).toHaveAttribute(
+    "data-membership-version",
+    "2",
+  );
   await panel
     .getByRole("button", { name: "Confirm removal", exact: true })
     .click();
@@ -134,7 +140,7 @@ test("membership management traverses live service pages and adds changes remove
   await audit
     .getByRole("button", { name: "Apply filters", exact: true })
     .click();
-  await expect(audit.getByRole("status")).toContainText("Page 1: 3 events.");
+  await expect(audit.getByRole("status")).toContainText("3 events.");
   await expect(
     audit.getByText("Membership created", { exact: true }),
   ).toBeVisible();
@@ -188,23 +194,29 @@ test("membership management separates confirmed refresh failure exact create rep
   await panel
     .getByRole("button", { name: "Retry member refresh", exact: true })
     .click();
-  await expect(panel.getByText(/Page 1:/u)).toBeVisible();
+  await expect(panel.getByText(/\d+ members?\./u)).toBeVisible();
+  // A result that fits one page draws no paging (Design §12.8).
+  await expect(
+    panel.getByRole("navigation", { name: "Membership pages" }),
+  ).toHaveCount(0);
   expect(fixture.writes).toHaveLength(1);
   fixture.mutation(500);
   await panel
     .getByRole("button", { name: "Add membership", exact: true })
     .click();
-  await expect(panel.getByText(/has an uncertain outcome/u)).toBeVisible();
+  await expect(
+    panel.getByText(/outcome of the membership change is unknown/u),
+  ).toBeVisible();
   const original = fixture.writes[1]?.body;
   await panel
     .getByLabel("User email", { exact: true })
     .fill("changed@example.test");
   fixture.mutation(200, membershipBrowserMember(fixture.incidentId));
-  await panel
-    .getByRole("button", { name: "Replay exact add request", exact: true })
-    .click();
+  await panel.getByRole("button", { name: "Send again", exact: true }).click();
   await expect(
-    panel.getByText(/Membership confirmed: existing membership/u),
+    panel.getByText(
+      /This person is already a member, or this change was already saved/u,
+    ),
   ).toBeVisible();
   expect(fixture.writes[2]?.body).toEqual(original);
   await expect(panel.getByLabel("User email", { exact: true })).toHaveValue(
@@ -222,7 +234,7 @@ test("membership management separates confirmed refresh failure exact create rep
     .selectOption("admin");
   await panel.getByRole("button", { name: "Save role", exact: true }).click();
   await expect(
-    panel.getByText(/membership changed after it was reviewed/u),
+    panel.getByText(/membership changed after you reviewed it/u),
   ).toBeVisible();
   fixture.setPage([
     membershipBrowserMember(fixture.incidentId, {
@@ -231,17 +243,21 @@ test("membership management separates confirmed refresh failure exact create rep
     }),
   ]);
   await panel
-    .getByRole("button", { name: "Observe current membership", exact: true })
+    .getByRole("button", { name: "Check current membership", exact: true })
     .click();
-  await expect(
-    panel.getByText(/Observed role: reviewer; version: 2/u),
-  ).toBeVisible();
+  await expect(panel.getByText(/Current role: reviewer/u)).toHaveAttribute(
+    "data-membership-version",
+    "2",
+  );
   await panel
-    .getByRole("button", { name: "Review observed membership", exact: true })
+    .getByRole("button", { name: "Review current membership", exact: true })
     .first()
     .click();
   expect(fixture.writes).toHaveLength(4);
-  await expect(panel.getByText(/Reviewed version: 2/u)).toBeVisible();
+  await expect(panel.getByText(/Saved role:/u)).toHaveAttribute(
+    "data-membership-version",
+    "2",
+  );
   await expect(panel.getByRole("combobox")).toHaveValue("admin");
   fixture.setAccess("unavailable");
   await panel.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -346,17 +362,19 @@ test("membership management self-demotion and self-removal recover current autho
     expect(closed.ok).toBe(true);
     await openIncidentFromLanding(page, incidentId);
     const panel = await openMembershipManagement(page);
-    await expect(panel.getByText(actor.user_id, { exact: true })).toBeVisible();
+    await expect(
+      panel.getByTestId(incidentMembershipRowTestId(actor.user_id)),
+    ).toBeVisible();
     if (action === "demote") {
       await panel
         .getByRole("button", {
-          name: `Change role for ${actor.display_name} (${actor.user_id})`,
+          name: `Change role for ${actor.display_name}`,
           exact: true,
         })
         .click();
       await panel
         .getByRole("combobox", {
-          name: `Role for ${actor.display_name} (${actor.user_id})`,
+          name: `Role for ${actor.display_name}`,
           exact: true,
         })
         .selectOption("viewer");
@@ -368,7 +386,7 @@ test("membership management self-demotion and self-removal recover current autho
         .click();
       await expect(panel.getByText(/Only incident admins/u)).toBeVisible();
       await expect(
-        panel.getByText(actor.user_id, { exact: true }),
+        panel.getByTestId(incidentMembershipRowTestId(actor.user_id)),
       ).toBeVisible();
       await expect(
         panel.getByRole("button", {
@@ -379,7 +397,7 @@ test("membership management self-demotion and self-removal recover current autho
     } else {
       await panel
         .getByRole("button", {
-          name: `Remove incident access for ${actor.display_name} (${actor.user_id})`,
+          name: `Remove incident access for ${actor.display_name}`,
           exact: true,
         })
         .click();

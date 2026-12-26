@@ -393,7 +393,7 @@ export class WorkbookPreferenceController {
     if (choice === "write") this.write(kind, operation.attempt.target);
     else
       this.announce(
-        `${kind === "home" ? "Home" : "Incident default"} recovery ended. Keeping the observed value; no write was sent.`,
+        `${kind === "home" ? "Home" : "Incident default"} recovery ended. Keeping the current value; nothing was sent.`,
       );
   };
   private write(kind: PreferenceKind, target: SheetRef | null) {
@@ -490,7 +490,7 @@ export class WorkbookPreferenceController {
           },
         });
         this.announce(
-          `${kind === "home" ? "Home" : "Incident default"} update is uncertain. Observe the current value before deciding whether to write again.`,
+          `${kind === "home" ? "Home" : "Incident default"} update: outcome unknown. Check the current value before changing it again.`,
         );
       } else if (!sent && this.state[kind].operation.kind === "pending") {
         this.slot(kind, {
@@ -537,7 +537,7 @@ export class WorkbookPreferenceController {
         operation: { kind: "confirmed", attempt, resource: result.value },
       });
       this.announce(
-        `${kind === "home" ? "Home" : "Incident default"} ${attempt.target === null ? "clear" : "update"} confirmed.`,
+        `${kind === "home" ? "Home" : "Incident default"} ${attempt.target === null ? "cleared" : "updated"}.`,
       );
     } else {
       const problem =
@@ -551,7 +551,7 @@ export class WorkbookPreferenceController {
       });
       this.announce(
         outcome === "uncertain"
-          ? `${kind === "home" ? "Home" : "Incident default"} update is uncertain. Observe the current value before deciding whether to write again.`
+          ? `${kind === "home" ? "Home" : "Incident default"} update: outcome unknown. Check the current value before changing it again.`
           : preferenceProblemText(problem),
       );
     }

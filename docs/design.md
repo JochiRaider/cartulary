@@ -1,5 +1,5 @@
 ---
-version: 0.11.1
+version: 0.14.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -370,6 +370,24 @@ Version 0.11.1 gives the View bar's surface/view group one size in every band
 in §7.1 and replaces its three band tokens with
 `layout.viewBarSavedViewInlineSize`, under the Appendix J view-bar group size
 record.
+Version 0.12.0 adopts other-surfaces units OS-2 to OS-5 and OS-7 under the
+Appendix J record of that name: paging commands only when a result has another
+page (§12.8); no interaction state on a grid that never edits (§12.8); the
+least content of the Network Analysis rows view (§13.1); a `selected` button
+variant, with toggle buttons kept out of the tab family (§12.1, §12.2); and the
+block's stale marker (§8.2). It changes no token or fixture.
+`contracts/design/presentation.v2.json` follows in downstream implementation.
+Version 0.13.0 adopts the second drafts of other-surfaces units OS-1 and OS-6
+under the Appendix J record of that name: the Report builder's header names the
+deck in its save state (§13.2); an attached ordinary editor's own work has no
+attention entry, and a notice at its field states only the outcome and its
+commands (§12.7). It changes no token, fixture or member of
+`contracts/design/presentation.v2.json`.
+Version 0.14.0 adopts other-surfaces unit OS-9 under the Appendix J record
+"Other surfaces OS-8 and OS-9": a form that sends a chosen file keeps its
+command available while no file is chosen and answers an empty submission at
+the chooser (§12.5). It changes no token, fixture or member of
+`contracts/design/presentation.v2.json`.
 
 ## 2. Normative language and statement classes
 
@@ -1351,7 +1369,7 @@ Design contract. Cell and row visual state selection MUST use the precedence tab
 | 6 | `read_only_or_derived` | Cell is read-only, hidden-derived, or non-writable. | Applies only when no higher-priority error, conflict, pending, or active edit state applies. | Accessible read-only state or visible read-only marker on focus. |
 | 7 | `saved` | No higher-priority state applies. | Default steady state. | Status strip `Saved`; no persistent success decoration required. |
 
-Design contract. `invalidate_or_refresh_required` is row-block state, not a cell-state priority. When it applies, the row or block MUST show a stale marker and MUST trigger refresh through owner behavior rather than inventing a design-local read path.
+Design contract. `invalidate_or_refresh_required` is row-block state, not a cell-state priority. When it applies, the block MUST show a stale marker and MUST trigger refresh through owner behavior rather than inventing a design-local read path. The marker is the grid's compact data state of §12.8: `refreshing` while the refresh runs and `stale_error` when it fails. Rows carry no stale marker of their own.
 
 Design contract. Cell state follows the write and not a mounted editor.
 `dirty_or_pending` applies from local admission until authoritative acceptance,
@@ -2231,7 +2249,7 @@ Design contract. The component variant matrix below is exhaustive for required c
 
 | Component family | Required variants |
 | --- | --- |
-| Button | `primary`, `secondary`, `quiet`, `danger`, `ghost`, `disabled`, `loading`. |
+| Button | `primary`, `secondary`, `quiet`, `danger`, `ghost`, `selected`, `disabled`, `loading`. |
 | Icon button | `default`, `selected`, `danger`, `disabled`, `loading`. |
 | Tab | `default`, `selected`, `disabled`. |
 | Text input/editor | `default`, `focused`, `invalid`, `read_only`, `dirty`, `disabled`. |
@@ -2259,6 +2277,7 @@ Design contract. An activation value of `Optional action` means the component in
 | `button.secondary` | `{components.button-secondary.backgroundColor}` | `{components.button-secondary.textColor}` | `{components.button-secondary.border}` | `{components.focus-ring.border}` | Label text | Accessible name from label | Activates secondary action | `tabbable` | `{motion.duration-fast}` | 50 |
 | `button.danger` | `{components.button-danger.backgroundColor}` | `{components.button-danger.textColor}` | `none` | `{components.focus-ring.border}` | Destructive label | Accessible name includes destructive verb | Activates destructive confirmation or action | `tabbable` | `{motion.duration-fast}` | 40 |
 | `button.ghost` | `transparent` | `{colors.ink-muted}` | `none` | `{components.focus-ring.border}` | Label text | Accessible name from label | Activates low-emphasis action | `tabbable` | `{motion.duration-fast}` | 50 |
+| `button.selected` | `{colors.surface-3}` | `{colors.ink}` | `{border.hairline}` | `{components.focus-ring.border}` | Selected marker | `aria-pressed=true` | Switches the declared tool or property | `tabbable` | `{motion.duration-fast}` | 40 |
 | `button.disabled` | `{colors.surface-2}` | `{colors.ink-tertiary}` | `{border.hairline}` | `none` | Disabled text or state | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
 | `button.loading` | `{colors.surface-2}` | `{colors.ink-muted}` | `{border.hairline}` | `{components.focus-ring.border}` | Pending marker and text | `aria-busy=true` | Blocked until loading clears | `tabbable` | `{motion.duration-fast}` | 20 |
 | `icon_button.default` | `transparent` | `{colors.ink-muted}` | `none` | `{components.focus-ring.border}` | Semantic icon ID | Accessible name from §3.11 | Activates declared action | `tabbable` | `{motion.duration-fast}` | 50 |
@@ -2330,6 +2349,11 @@ layer, as rules keyed by family, tone and state. A component MUST NOT set a
 resting background, foreground or border on an interactive control in a way
 that a state rule cannot override. Hover styling applies only where the primary
 input supports hover. Disabled and loading controls show neither state.
+
+Design contract. A control that arms a tool, or that switches a property of the
+selection on and off, is a toggle button: `button.selected` or
+`icon_button.selected` with `aria-pressed`. It MUST NOT use the tab family,
+which selects a surface or a section.
 
 Design contract. The transitioned properties are background color, border color
 and text color, with `{motion.duration-fast}` and `{motion.easing-standard}`.
@@ -2425,6 +2449,18 @@ Reveal work MUST stop when the editor is detached, superseded, or no longer owns
 focus; background outcomes MUST NOT move focus away from newer work.
 
 Design contract. Existing-row editor choice is driven by declared grid-editable field capability and semantic scalar or reference contract, never by display labels. The inspector's compact property rows attach the control this chooser selects for the same field. Enum, boolean, numeric, RFC 3339 timestamp, reference, single-line text, and multiline text editors share one commit, cancel, validation, conflict, and focus-restoration posture. Multiline editors use `Enter` to commit and `Shift+Enter` for a newline, including within a retained Timeline range. Native selects own Enter and ordinary option interaction; Tab/Shift+Tab or explicit Commit departs under the admission rule of Core 03 REQ-03-300. The existing `Alt+ArrowDown` correction-action shortcut remains available from the primary editor, including a closed select. Native picker dismissal and reference-popup keys precede parent editor commands. IME composition is never a grid command. A dirty editor MUST retain its local value across rejection, stale refresh, and read-only transition until the user cancels or an accepted result replaces it. A draft rejected after its editor closed is retained against its cell under the same rule.
+
+Design contract. A form whose command sends a file the analyst chooses keeps
+that command available while no file is chosen. Activating it then sends
+nothing, marks the chooser invalid, shows a message at the chooser that names
+the file to choose, and moves focus to the chooser. The message is the
+chooser's accessible description, so the focus move presents it, and no live
+region repeats it. Choosing a file clears the message. Only a reason other than
+the missing file, such as a submission in flight or a missing permission, makes
+the command unavailable. The chooser is drawn as a secondary button of §12.2
+and shows the chosen file's name beside it, or that no file is chosen. A
+command that opens the chooser and acts on the choice has no empty submission
+and is outside this rule.
 
 ### 12.6 Menus and popovers
 
@@ -2688,19 +2724,28 @@ compare dependencies, classify write success or construct retries. Deduplicate
 only by owner work identity; order by admitted section, owner local order, then
 stable identity. Older operations and newer drafts remain distinct. Concealment
 withdraws labels, counts, destinations and callbacks together. No unresolved
-work means no attention entry. Detailed attention stays in the body; the compact
-header entry only navigates. For one admitted item it reads `View: {owner label}`
-and goes directly to its original controls without resuming, submitting or
-retrying. For multiple items `Unfinished work (N)` opens the ordered summary.
-Header text may truncate; its accessible name and body text remain complete.
-Reopening never duplicates operations or notices.
+work means no attention entry. While a field's ordinary editor is attached,
+that editor presents the field's draft, its write in flight and the write's
+outcome, and the owner contributes no attention entry for them. The entry
+appears when the editor detaches with that work unfinished. Detailed attention
+stays in the body; the compact header entry only navigates. For one admitted
+item it reads `View: {owner label}` and goes directly to its original controls
+without resuming, submitting or retrying. For multiple items
+`Unfinished work (N)` opens the ordered summary. Header text may truncate; its
+accessible name and body text remain complete. Reopening never duplicates
+operations or notices.
 
 Design contract. Notices render at their captured field, item, region, panel or
-inspector destination. Acknowledged writes followed by failed display refresh
-say that saving succeeded and offer read recovery only. Unresolved critical
-feedback remains visible until its owner resolves, supersedes or retires it.
-Inspector notice announcements follow §14.2; the grid's error-state announcement
-mapping does not override these inspector-specific rows.
+inspector destination. A notice at its field states the outcome and offers its
+commands. It does not repeat the record or the field, which the row names, and
+its commands keep the field in their accessible names. The notice of an
+accepted change that needs no further action takes one line with its dismiss
+command. Where one line does not hold it, it wraps and is not cut. Acknowledged
+writes followed by failed display refresh say that saving succeeded and offer
+read recovery only. Unresolved critical feedback remains visible until its
+owner resolves, supersedes or retires it. Inspector notice announcements follow
+§14.2; the grid's error-state announcement mapping does not override these
+inspector-specific rows.
 
 ### 12.7A Inspector connections
 
@@ -2850,10 +2895,14 @@ Design contract. The Grid Adapter presentation projection for the closed Core
 
 Design contract. `editable` has no persistent interaction-state message.
 `read_only` is a neutral, non-blocking, polite owner-labeled state that
-preserves focus and co-displays through the same physical grid state plane.
-The data state remains primary. `permission_denied` suppresses the read-only
-co-display, and each compound state uses one highest-priority atomic live
-message rather than competing data and interaction announcements.
+preserves focus and co-displays through the same physical grid state plane. It
+reports that editing is withheld on a surface that otherwise edits: a closed
+incident, or a role without write access. A grid on a surface that never edits
+declares neither state. It draws no interaction state on the plane, and its
+accessible description says that rows are read-only and names what stays
+available. The data state remains primary. `permission_denied` suppresses the
+read-only co-display, and each compound state uses one highest-priority atomic
+live message rather than competing data and interaction announcements.
 
 Design contract. Toasts MUST NOT carry critical unresolved state as the only visible location. Critical unresolved state MUST also appear in the relevant row, cell, inspector section, or status strip.
 
@@ -2870,6 +2919,16 @@ timestamp in a list shows seconds at most, with the complete value where the
 record is inspected.
 
 Design contract. Dialogs are reserved for destructive confirmation, blocking authentication/session messages, unsupported viewport messages, and multi-step owner flows. Routine row edits MUST NOT open dialogs.
+
+Design contract. A list read in pages renders its Previous and Next commands
+and its page position only when the result has a previous or a next page. A
+result that fits one page shows no paging command, no page position and no
+sentence about pages. A drawn paging command with no page in its direction
+stays in place and is unavailable. When an activated paging command is no
+longer drawn, focus moves to the list. A list's other commands, such as
+Refresh, do not depend on paging. Commands follows this rule under §8.3A. The
+saved-view popover of §8.3 keeps its own controls, whose First also refreshes
+discovery. Lists that append with Load more are not read in pages.
 
 ## 13. Per-surface design contracts
 
@@ -2913,6 +2972,13 @@ Design contract. The Network Analysis empty state MUST be an operational empty s
 
 Design contract. Table, query, graph, contributor, and indicator-link flows MUST keep surrounding controls stable during mode changes and refreshes. Graph/table transitions MUST avoid layout jumps; contributor drawers MUST be adjacent analytical drawers, not modal promotional panels; graph and contributor rows MUST remain scannable by table/source grouping using shared grid or list density.
 
+Design contract. At every supported size the rows view MUST show its header row
+and at least three data rows at `{density.default-mode}` when the table has
+them. When the controls above the grid leave less block size than that, the
+query controls collapse to one row that names the applied query and offers one
+command to open them. Opened, they overlay the grid and take none of its block
+size; applying or closing them returns focus to that command.
+
 Design contract. Stale, invalidated, unauthorized, superseded, and partially unavailable Network Analysis states MUST use local workbook semantic-state styling from existing tokens such as `{colors.semantic-caution}`, `{colors.semantic-conflict}`, `{colors.ink-muted}`, and `{components.focus-ring.border}`. Network Analysis MUST NOT introduce a Network Flow-only color scale, hidden instruction text, or label-only state that lacks a non-color cue.
 
 Design contract. Unsaved graph exploration MUST present selected-object identity and visible temporal context together. Changing the selected bucket clears the prior object interaction and resets bounded object pages. Moving between object pages in the same bucket preserves a valid selection, identifies it as off-page when absent, and exposes `Reveal selected object`. Closing the contributor drawer, including through Escape, clears the object interaction. These local UI policies refine the existing Network Flow navigation surface; they do not change server graph or contributor semantics.
@@ -2955,7 +3021,7 @@ Design contract. An image block MUST load its file through an Evidence preview h
 
 Design contract. When a deck opens, a block holding text copied from a record that has changed since the text was copied, updated, or kept carries a small marker at its corner, and its slide carries one beside its thumbnail in the slide list; both use the stale styling of the semantic-state paragraph below, with a non-color cue and the accessible name `Changed in the incident`. Selecting the block shows `Changed in the incident` in the ribbon, a menu that names each changed record with its current text and offers `Keep mine`, and `Update` where the record's text now has a place in the block; activating the marker opens the same menu. Nothing on the slide changes until the analyst chooses. The markers are builder controls, not slide content, and are not drawn in thumbnails, in presenting, or in an export.
 
-Design contract. The header band MUST show the save state at all times with the §10.1 labels: `Syncing` while a save waits or is in flight, including unsaved changes kept across a lost connection or a reload; `Conflict` while a slide changed on both sides awaits the analyst's choice; `Saved` otherwise. In a conflict, the canvas MUST show both versions of each such slide side by side at the same scale, with one action to keep each.
+Design contract. The header band MUST show the deck's save state at all times as the word `Deck` followed by one of the §10.1 labels, in one accessible text: `Syncing` while a save waits or is in flight, including unsaved changes kept across a lost connection or a reload; `Conflict` while a slide changed on both sides awaits the analyst's choice; `Saved` otherwise. The status strip's primary save label reports workbook work alone under §10.1 and does not change with the deck's state. In a conflict, the canvas MUST show both versions of each such slide side by side at the same scale, with one action to keep each.
 
 Design contract. Export PDF MUST open a compact nonmodal panel in the drawer that offers one page per slide, the default, or one page per step, then shows progress in slides drawn with Cancel. On success the panel shows `Open` and `Download`; on failure it names the slide number, the slide title, and the owner's reason. The panel MUST list the deck's past exports, newest first, each with its time, its page choice, `Open`, and `Download`. The canvas, slide list, and save state stay usable while an export runs.
 

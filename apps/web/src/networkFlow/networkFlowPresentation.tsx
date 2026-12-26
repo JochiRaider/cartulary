@@ -5,9 +5,7 @@ import type {
 } from "@cartulary/grid-adapter";
 import {
   networkAnalysisDiagnosticCellTestId,
-  networkAnalysisDiagnosticTestId,
   networkAnalysisRowCellTestId,
-  networkAnalysisRowTestId,
 } from "@cartulary/ui-contracts";
 import type { CSSProperties, ReactNode } from "react";
 import {
@@ -164,7 +162,6 @@ export function networkFlowContributorsForGrid(
     data: contributor.row,
     gutterContent: contributor.row_ref.source_row_number,
     gutterLabel: `Source row ${contributor.row_ref.source_row_number}`,
-    testId: networkAnalysisRowTestId(contributor.row_ref.network_flow_row_id),
   }));
 }
 
@@ -183,7 +180,6 @@ export function networkFlowRowsForGrid(
     data: row,
     gutterContent: row.source_row_number,
     gutterLabel: `Source row ${row.source_row_number}`,
-    testId: networkAnalysisRowTestId(row.network_flow_row_id),
   }));
 }
 
@@ -200,7 +196,6 @@ export function networkFlowDiagnosticsForGrid(
       resourceId: diagnostic.diagnostic_id,
     },
     data: diagnostic,
-    testId: networkAnalysisDiagnosticTestId(diagnostic.diagnostic_id),
   }));
 }
 

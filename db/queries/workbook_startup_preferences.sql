@@ -113,7 +113,7 @@ INSERT INTO incident_workbook_preferences (
 )
 VALUES ($1, NULL, $2, $2, $3);
 
--- name: InsertUserWorkbookPreferencesBootstrap :exec
+-- name: EnsureUserWorkbookPreferences :exec
 INSERT INTO user_workbook_preferences (
     incident_id,
     user_id,
@@ -121,4 +121,5 @@ INSERT INTO user_workbook_preferences (
     created_at,
     updated_at
 )
-VALUES ($1, $2, NULL, $3, $3);
+VALUES ($1, $2, NULL, $3, $3)
+ON CONFLICT (incident_id, user_id) DO NOTHING;
