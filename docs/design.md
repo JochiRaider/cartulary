@@ -1,5 +1,5 @@
 ---
-version: 0.15.0
+version: 0.16.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -402,6 +402,15 @@ pending cell shows the submitted value where the client holds it (§8.2).
 `Update` shows below the control with the unsaved change (§12.7). Fourteen
 acceptance criteria are added (§18.3 to §18.5). It changes no token or fixture,
 and no member of `contracts/design/presentation.v2.json` changes with it.
+Version 0.16.0 adopts other-surfaces units OS-29 and OS-30 under the Appendix J
+record "Other surfaces OS-29 and OS-30". The View bar's `Clear contents` is
+unavailable while the grid declares `read_only`, and that state's owner label
+is its reason (§8.4). A single-line text field, a multiline text field and a
+native select that stand as controls of their own are instances of the Text
+input/editor family; a grid-mode cell editor and an editor on the slide canvas
+are not (§12.1). Two acceptance criteria are added (§18.4, §18.5). It changes
+no token or fixture, and no member of `contracts/design/presentation.v2.json`
+changes with it.
 
 ## 2. Normative language and statement classes
 
@@ -1743,7 +1752,9 @@ treatment with complete accessible names and tooltips, preserving Find's label,
 the saved-view allocation and conditional query-context row.
 It invokes the same selected-cell planner as
 Delete, independently of record-checkbox actions. Focus borrowing preserves the
-range and MUST NOT blur-submit authoring. An unavailable action exposes a safe
+range and MUST NOT blur-submit authoring. The action is unavailable while the
+grid declares the `read_only` interaction state of §12.8, and its reason is
+that state's owner label. An unavailable action exposes a safe
 local reason and the existing authoring/recovery path; no confirmation form is
 required for an eligible clear. Editors, native text selections, embedded controls,
 menus and composition keep Delete ownership. Backspace retains empty-editor entry.
@@ -2298,6 +2309,16 @@ Design contract. The component variant matrix below is exhaustive for required c
 
 Design contract. Hover and pressed are pointer states of a variant, not
 variants. §12.2 gives them.
+
+Design contract. A single-line text field, a multiline text field and a
+native select are instances of the Text input/editor family when they stand
+as a control of their own in a form, a bar, a panel or the inspector. Each
+takes that family's variants and, from the `text_input` rows of §12.2,
+their visual properties, accessible state, focusability and precedence. A
+select's activation chooses an option. Two editors are not instances and
+take their box from the content they edit: a grid-mode cell editor under
+§3.9, and an editor on the slide canvas under §13.2. A checkbox, a radio
+button and a file chooser are not instances of this family.
 
 ### 12.2 Component-state property matrix
 
@@ -3513,6 +3534,7 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-098` | §12.7 | Inspector press test | Content that arrives in the body or in a nested scrollport during a press does not move the pressed element. | A pressed element that moves before release. |
 | `D-AC-101` | §8.2 | Pending-cell test | With the write withheld, a cell shows the submitted value under its pending marker after an editor commit, an inspector submission and Clear contents, and the saved value after a paste, a fill and a tag assignment. | A saved value shown where the client holds the submitted one. |
 | `D-AC-103` | §12.7 | Attached-editor layout test | `Update` shows below the control with the unsaved change once the draft differs, and not before; `Close editor` stays in the control's row group. | `Update` in the control's line, or shown with no draft. |
+| `D-AC-105` | §8.4 | Read-only command test | On a Timeline whose grid declares `read_only`, Clear contents is unavailable and exposes that state's owner label as its reason; on an editable Timeline it is available. | A Clear contents command that is available where nothing is writable and answers only with a refusal. |
 
 ### 18.5 Component and surface criteria
 
@@ -3530,6 +3552,7 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-091` | §12.1 and §12.2 | Component role review | A control that arms a tool or switches a property of the selection is a `selected` button or icon button with `aria-pressed`. | A toggle in the tab family, or a chosen toggle without `aria-pressed`. |
 | `D-AC-092` | §12.5 | Form interaction test | With no file chosen the command is available; activating it sends nothing, marks the chooser invalid, shows the message as the chooser's accessible description and moves focus to the chooser; choosing a file clears the message. | A command unavailable only because no file is chosen, a submission without a file, or a live region that repeats the message. |
 | `D-AC-093` | §13.2 | Header state test | The Report builder's header shows `Deck` followed by `Syncing`, `Conflict` or `Saved` in one accessible text, and the status strip's primary label does not change with the deck's state. | A save label without `Deck`, or a strip label that follows the deck. |
+| `D-AC-106` | §12.1 | Field paint review | A single-line text field, a multiline text field and a native select that stand as controls of their own take the `text_input` rows in each state they enter. | A field that keeps the browser's default border or a paint of its own. |
 
 ### 18.6 Accessibility criteria
 

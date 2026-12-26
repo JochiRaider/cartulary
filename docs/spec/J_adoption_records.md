@@ -3697,6 +3697,42 @@ F-65). Of the grid adapter's focus requests, the row menu's return and the
 continuity restore leave the grid in place; the other callers were not
 classified as returns or reveals (OS-13).
 
+The maintainer's 2026-12-26 answer "Adopt both", given to the question naming
+OS-29 and OS-30, adopts those two units of the other-surfaces second
+iteration, in §10.11 of the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The answer
+"Accept all four" of the same day to decisions D-21 to D-24 (§10.4 of the
+tracker) had settled what the units state: D-23 for OS-29 and D-24 for OS-30.
+Decisions D-21 and D-22 need no specification text.
+
+In Design, OS-29 adds one sentence to the §8.4 paragraph on the View bar's
+`Clear contents`: the action is unavailable while the grid declares the
+`read_only` interaction state of §12.8, and its reason is that state's owner
+label. The paragraph's other sentences are unchanged, and the next one already
+said that an unavailable action exposes a safe local reason. §12.8 already
+requires a closed incident to omit or disable every mutation entry point; the
+action takes the disabled form there, and the unit gives a role without write
+access the same. The selected-cell planner of Core 03 §13.3.1 and the `Delete`
+row of §8.6 are unchanged. OS-30 adds a paragraph to §12.1: a single-line text
+field, a multiline text field and a native select are instances of the Text
+input/editor family when they stand as a control of their own in a form, a
+bar, a panel or the inspector, and they take the `text_input` rows of §12.2; a
+select's activation chooses an option. A grid-mode cell editor under §3.9 and
+an editor on the slide canvas under §13.2 are not instances, and neither is a
+checkbox, a radio button or a file chooser. The unit adds no family and no
+variant to the matrix of §12.1. Criteria `D-AC-105` (§18.4) and `D-AC-106`
+(§18.5) are added. Design is 0.16.0. No token, fixture or member of
+`contracts/design/presentation.v2.json` changes, and no Core requirement,
+criterion, identifier or trailer changes.
+
+Nothing was run or rendered for the units. At adoption the product meets
+neither. By reading, Timeline gives the View bar its `Clear contents` command
+whatever the grid's interaction state; the baseline walk saw it offered to a
+viewer (finding F-71), and a closed incident was not walked (OS-29; gap G-71
+of the tracker). Each site paints its own fields, and one select keeps the
+browser's border (OS-30; G-72; findings F-65 and F-73). How many fields differ
+from the `text_input` rows was not measured.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3887,6 +3923,7 @@ records are in §J.1 or in the document the row names.
 | Other surfaces OS-8 and OS-9 | 2026-12-24 | Maintainer answer "Adopt both", given to the question naming OS-8 and OS-9 | Core 01 REQ-01-132 and REQ-01-150, two sentences each; Core 04 AC-178, one clause; Design 0.14.0 front matter and §12.5, one paragraph. Creating an incident membership creates the member's workbook-preference object when none exists, and a current member's read returns it; a form that sends a chosen file keeps its command available and answers an empty submission at the chooser. No identifier, trailer or Appendix F row changes, and no stored data changes by this record. The record is the 2026-12-24 "Adopt both" paragraph of §J.1 that names OS-8 and OS-9. | None |
 | Other surfaces OS-10 | 2026-12-24 | Maintainer answer "Adopt and build" | Testing Harness TH-HARNESS-REQ-070, two passages, and the Fallow item of the raw-output retention list. The dead-code profile has five report invocations; a bounded production-web policy rejects unused files, exports and types under `apps/web/src` that only tests or test support reach, with test support named by durable path patterns and no per-file exception; the policy is projected by `production_web_surface` in the reachability owner, whose schema gains that block in place. Report execution stays out of local `check`. No identifier or trailer changes. The record is the "Adopt and build" paragraph of §J.1. | None |
 | Other surfaces iteration 2, twelve units | 2026-12-26 | Maintainer answer "Adopt the twelve"; the `chip.conflict` row of OS-17 and criteria `D-AC-100`, `D-AC-102` and `D-AC-104` withheld by the pre-adoption recheck | Core 01 REQ-01-150 and REQ-01-151, two sentences each; Core 03 REQ-03-220, one list item; Core 04 AC-153, two clauses; Appendix C, one informative comment; Design 0.15.0 front matter, §7.1, §8.2, §8.4, §9.4, §12.2, §12.3, §12.5, §12.7 and §18.3 to §18.5; Testing Harness TH-HARNESS-REQ-417, v5 action paragraph, and TH-HARNESS-AC-230, one phrase. Units OS-11 to OS-19, OS-21, OS-25 and OS-26: disabled text names the subtle ink; closing the inspector returns focus to its invoker; a focus return leaves the grid in place and the disclosure region moves no row; an editor of exact-sequence text changes only the edited span; a pressed inspector element keeps its place; the View bar's parts give way in a stated order; a chosen control that is disabled keeps its cue and a menu paints its surface; four readings of the review hold and pointer; a pending cell shows the submitted value where the client holds it; `Update` shows with the unsaved change; fourteen Design criteria; the preference routes never create an object and a missing one is a server fault. OS-20, OS-22 and OS-23 are drafted and not adopted. The record is the "Adopt the twelve" paragraphs of §J.1. | None |
+| Other surfaces OS-29 and OS-30 | 2026-12-26 | Maintainer answer "Adopt both", given to the question naming OS-29 and OS-30 | Design 0.16.0 front matter; §8.4, one sentence; §12.1, one paragraph; §18.4 and §18.5, one criterion each. The View bar's `Clear contents` is unavailable while the grid declares `read_only`, with that state's owner label as its reason; a single-line text field, a multiline text field and a native select that stand as controls of their own are instances of the Text input/editor family, and a grid-mode cell editor and an editor on the slide canvas are not. No Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the 2026-12-26 "Adopt both" paragraphs of §J.1 that name OS-29 and OS-30. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
