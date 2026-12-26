@@ -5125,6 +5125,34 @@ Known and left: goldens that pass while stale within the comparison's
 tolerance (§7.3 named 28 at the end of WS-C); the adapter's unused row-state port (§7.6); rows kept after
 a failed refresh have no per-row cue, by the maintainer's "Leave it".
 
+**Decided, 2026-12-26.** The maintainer answered every open decision of this
+effort; the answers, with what each needs, are in §9.33 of the
+[other surfaces findings](other-surfaces-review-findings-tracker.md) as A1
+to A11 and A15. None is drafted or built. §10 of that tracker plans them
+as its second iteration.
+
+- The disabled ink: Design is amended to the subtle ink (A1).
+- The ribbon toggles are toggle buttons, not tabs. This was settled earlier
+  by unit OS-5 of that tracker.
+- An inspector opened from another row's menu or from the view bar returns
+  focus to its invoker when it closes (A2).
+- The rules that have only a draft sentence here are drafted as units for
+  approval one by one (A4).
+- `Owner` in the Decisions inspector shows the member's name (A3).
+- A cell shows the submitted value under its pending marker wherever the
+  client knows it (A5).
+- The line break moves to Alt+Enter (A6).
+- `Update` sits below the inspector's compact control (A7).
+- The status strip carries `Review recovery`, and the notice goes (A8).
+- A nested scrollport takes the movement of content that arrives in it
+  (A9).
+- Tab before and after a create's acknowledgement stays as it is (A10).
+- The workbook's wording takes the vocabulary of the other areas (A11).
+- Goldens that pass while stale get a reviewed replace step, after a
+  harness specification unit (A15).
+
+The adapter's unused row-state port was removed by gap G-2 of that tracker.
+
 ## 9. Handoff
 
 The finished tracker carries the decisions, the adopted units and where each
@@ -5228,6 +5256,8 @@ commit carries that fix too.
 | 2026-12-24 | Maintainer answered "Fix the text". Network Analysis's status line joined a notice to the table count with no separator (`0 active tablesdelete-me was deleted.`). Its parts are now joined by one function with one mark between them (§8 of the [other surfaces findings](other-surfaces-review-findings-tracker.md)). Red `text-red-20261224a`; 32 browser and accessibility rows, two visual rows and 70 unit rows passed; no golden changed. Uncommitted. |
 | 2026-12-24 | Maintainer said "Commit the tree on to main". `make source-check` for `generated`, `catalog` and `schema` passed on the tree first. The whole tree went to `main` as one commit on top of `bdba8f636`: 750 paths, the 257 refreshed goldens and the one new golden among them. Another session's untracked `docs/handoffs/assessments-module-refactor-tracker.md` was left out. Not pushed. |
 | 2026-12-24 | Maintainer said "Push main". `main` was pushed to `origin` at commit `41199e16f`. This row was added on 2026-12-25, when a reading of both trackers for open questions found the push unrecorded here. |
+| 2026-12-26 | Maintainer answered "Go through them". The open decisions of this effort were put one at a time and answered (§8.3; §9.33 of the [other surfaces findings](other-surfaces-review-findings-tracker.md)). No product file changed, and nothing of the answers is drafted or built. |
+| 2026-12-26 | Maintainer answered "Adopt the twelve" in the other-surfaces tracker (§10.11 there). Of this effort's decisions, the units for A1 (disabled ink, Design §12.2), A2 (focus after the inspector closes, Core 03 REQ-03-220), A4 (the rules built ahead of the specifications: Design §7.1, §8.4, §9.4, §12.2, §12.3, §12.5 and §12.7, and TH-HARNESS-REQ-417), A5 (what a pending cell shows, Design §8.2) and A7 (`Update` below the control, Design §12.7) are adopted; Design is 0.15.0. The in-cell conflict mark's row is held. The units for A6 (Alt+Enter), A8 (`Review recovery` in the strip) and A15 (named goldens) are drafted and held. No product file changed. |
 
 ## 12. Visual refresh record
 

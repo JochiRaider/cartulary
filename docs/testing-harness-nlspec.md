@@ -11245,14 +11245,20 @@ and arbitrary script input are rejected before page mutation. This supports the
 workbook's required responsive focus qualification and its text-enlargement and
 text-spacing checks.
 
-The v5 action request (amended 2026-12-21, IF-14, and 2026-12-24) adds `hover`
+The v5 action request (amended 2026-12-21, IF-14, 2026-12-24, and 2026-12-26,
+OS-18) adds `hover`
 and `hold_writes`. `hover` changes no focus and sends no button event, and a
 capture taken afterwards shows the hovered state. `hold_writes` delays delivery
 only: the adapter never fabricates, alters, drops or reorders a request or
 response, takes no URL or pattern from the caller, and holds at most 64
 responses for at most 120 seconds, after which it delivers them; a capture
 taken afterwards reports `writes_held` false. A hold ends at `authenticate`, at
-a main-frame navigation and at session stop. Observations report whether writes
+a main-frame navigation and at session stop. Every pointer action other than
+`hover`, a `resize` and a main-frame navigation leave the pointer at the
+viewport origin. The target of `hover` may be disabled. A response that would
+exceed the bound of 64 ends the hold; it is delivered after the responses
+already withheld. `navigate` and `authenticate` end a hold before they act.
+Observations report whether writes
 are held and whether the pointer rests on a target. Each action advances the
 epoch as other page mutations do.
 
@@ -14060,7 +14066,7 @@ expected behavior. Failure codes below are normalized wrapper codes.
 | TH-HARNESS-AC-227 | REQ-885 | A list of recorded images with a fourth built and with one built again; an archive store of six archives, files of other names, a retained run that names the oldest, a run whose receipt cannot be read and a run with none; each container removal of the package producer and qualifications; a unit cache with a used and an unused record a month old, an old staging directory and a recent quarantine, collected twice within a day and once after it | The fourth image drops the oldest and the repeated one moves to the front; the store keeps the published archive, the newest three and the named one, and leaves other files; every container removal names its volumes; the cache removes the unused record and the old staging directory, keeps the used record and the recent quarantine, and does not look again within the day | A collector that removes a borrowed tag, an archive a retained run names or a file of another name, a container removed without its volumes, or a cache that removes a record a lookup just used fails. |
 | TH-HARNESS-AC-228 | REQ-886 | A pin of two packages built in a scratch directory, one holding a library behind a link and a link that leaves the tree; the same pin with an archive missing, an archive of another digest and a package nothing is copied from; a library name no package holds; the producer with an archive present, absent, altered and of a wrong digest at its source | The library resolves inside the extracted tree and the leaving link is refused; a missing or altered archive stops the build before anything is extracted; the unprovided library and the unused package are named; the producer requests nothing for the present archive, downloads the absent one, replaces the altered one and keeps nothing of the wrong digest | A file taken from the build host, an archive extracted without its digest, or an installation holding a library the pin does not provide fails. |
 | TH-HARNESS-AC-229 | TH-HARNESS-REQ-417 | Each v4 key on a focused control; zoom 200; text spacing `wcag`, then `default`; `wcag` followed by a main-frame navigation; a v3 request | Each key reaches the focused control with exactly its named modifiers and a lowercase letter; zoom 200 is observed as CSS zoom 2; observed text spacing follows each action and returns to `default` after navigation; focus is unchanged by zoom and spacing. | The v3 request fails `invalid_request` before admission; no page mutation. |
-| TH-HARNESS-AC-230 | TH-HARNESS-REQ-417 | `hover` on a button, then a capture; `hold_writes` true, a cell edit, a snapshot, then `hold_writes` false; a hold left for 120 seconds; a hold followed by `authenticate`; a v4 request | The capture's context reports `hovering` and the button's computed style is its hover state; no write response reaches the page while held and each arrives unchanged and in order on release; the expired hold delivers and is reported; `authenticate` ends the hold; focus is unchanged by `hover`. | The v4 request fails `invalid_request` before admission; no page mutation. |
+| TH-HARNESS-AC-230 | TH-HARNESS-REQ-417 | `hover` on a button, then a capture; `hold_writes` true, a cell edit, a snapshot, then `hold_writes` false; a hold left for 120 seconds; a hold followed by `authenticate`; a v4 request | The capture's context reports `hovering` and the button's computed style is its hover state; no write response reaches the page while held and each arrives unchanged and in order on release; the expired hold delivers and a capture taken afterwards reports `writes_held` false; `authenticate` ends the hold; focus is unchanged by `hover`. | The v4 request fails `invalid_request` before admission; no page mutation. |
 
 The numerical image cases MUST include transparent pixels, alpha-only differences,
 one-pixel boundaries, and zero/full changed area. Interface fixtures MUST include

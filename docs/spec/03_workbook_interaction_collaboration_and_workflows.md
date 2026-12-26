@@ -3453,8 +3453,9 @@ The base profile MUST support:
 - `Ctrl+K` for quick link or resolve on the current cell,
 - `Space` to preview linked evidence for the selected row,
 - `Alt+H` to open history for the selected row,
-- `Esc` to close the inspector and return focus to the prior cell, after
-  higher-priority local cancellation and §13.4's grid-owned range collapse.
+- `Esc` to close the inspector and return focus to the row or control it was
+  opened from, after higher-priority local cancellation and §13.4's grid-owned
+  range collapse.
 Profiles: base
 Verified by: AC-005, AC-485, AC-600
 

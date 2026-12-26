@@ -3627,6 +3627,76 @@ rows, every identifier and every Verified-by trailer. No product behavior,
 route, wire shape or stored data changes. At adoption the pass existed only
 as a scratch run, which reported one file under `apps/web/src`.
 
+The maintainer's 2026-12-26 answer "Adopt the twelve" adopts twelve units of
+the other-surfaces second iteration, OS-11 to OS-19, OS-21, OS-25 and OS-26, in
+§10.11 of the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The answers of
+the same day to the eighteen decisions at closure (§9.33 of the tracker) and
+"Yes accept the seven new decisions as recommended" had settled what the units
+state. Three drafted units stay unadopted, each with one open point: OS-20,
+OS-22 and OS-23. The recheck before applying withheld three pieces of the
+twelve. The `chip.conflict` row of OS-17 is not adopted, because Design §12.1's
+variant matrix is exhaustive and names no such chip variant. Criterion
+`D-AC-100` of OS-25 waits with that row, and criteria `D-AC-102` and
+`D-AC-104` wait with OS-20 and OS-22.
+
+In Design, OS-11 names `{colors.ink-subtle}` in the text cell of the six
+`disabled` rows of §12.2. OS-13 adds a paragraph to §8.4: a focus return to a
+grid cell leaves the grid's scroll position, a request that reveals its target
+is not a focus return, and a focused cell that was in view stays in view when
+the grid loses size. It adds a paragraph to §9.4: the disclosure region sits
+at the block end of the work area and moves no grid row. OS-14 adds a
+paragraph to §12.5: an editor of a field under Core 01 REQ-01-614 submits the
+saved sequence with only the edited span replaced. OS-15 adds a paragraph to
+§12.7: an element pressed in the inspector body keeps its place while content
+arrives, in the body or in a scrollport nested in it. OS-16 gives §7.1's
+sentence on the View bar's surface/view group the condition "whenever the
+bar's content fits at that size" and states the order in which the bar's parts
+give way otherwise; it qualifies the `MUST take exactly` of the view-bar group
+size record. OS-17 adds the row `selected + disabled` to §12.3 and a paragraph
+to §12.2 that makes the menu's surface the painter of the `{colors.surface-1}`
+its item rows name. OS-19 replaces one sentence of §8.2: a pending cell shows
+the submitted value where the client holds it, after an editor commit, an
+inspector submission and Clear contents, and the saved value after a paste, a
+fill or a tag assignment. OS-21 replaces two sentences of §12.7: primary
+`Update` shows below the control with the unsaved change, and `Close editor`
+stays in the control's row group. OS-25 adds fourteen criteria to §18.3, §18.4
+and §18.5: `D-AC-088` to `D-AC-095` for the rules of units OS-1 to OS-9, which
+no criterion named, and `D-AC-096` to `D-AC-099`, `D-AC-101` and `D-AC-103`
+for units of this record. Design is 0.15.0. No token, fixture or member of
+`contracts/design/presentation.v2.json` changes.
+
+In the Core, OS-12 changes one list item of Core 03 REQ-03-220: `Esc` closes
+the inspector and returns focus to the row or control it was opened from,
+where the item said the prior cell. Design §8.4 already said so. OS-26
+replaces two sentences in each of Core 01 REQ-01-150 and REQ-01-151 and two
+clauses of Core 04 AC-153: the two `PUT` routes replace only their pointer and
+never create the preference object, and a current member's missing object is a
+server fault that fails with `500` and `internal_error` under REQ-01-229. One
+informative comment of Appendix C restated the create clause and is corrected
+with it; the unit as approved did not name that comment. No identifier,
+trailer, Claim line, route, wire shape or error code is added or removed, and
+no stored data changes. In the Testing Harness NLSpec, OS-18 adds four
+sentences to the v5 action paragraph of TH-HARNESS-REQ-417: where the pointer
+rests after another pointer action, a resize or a navigation; that `hover`
+accepts a disabled target; that a response beyond the bound of 64 ends the
+hold; and that `navigate` and `authenticate` end a hold before they act. It
+gives TH-HARNESS-AC-230 the requirement's words for an expired hold, and the
+paragraph's amendment mark gains this date.
+
+Nothing was run or rendered for the units. At adoption the product does not
+meet five of them. Closing the inspector returns focus to the prior active
+cell (OS-12; gap G-43 of the tracker). Content that arrives in a nested
+scrollport moves a pressed element (OS-15; G-45). A cell keeps the saved value
+after an inspector submission and Clear contents (OS-19; G-46). `Update` sits
+in the control's line (OS-21; G-47). A `PUT` creates a missing preference
+object, and a member's read of a missing one answers `404 incident_not_found`
+(OS-26; G-60). Two more are met in part or not verified. Two rules of Network
+Analysis paint a disabled field's text in the tertiary ink (OS-11; finding
+F-65). Of the grid adapter's focus requests, the row menu's return and the
+continuity restore leave the grid in place; the other callers were not
+classified as returns or reveals (OS-13).
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3809,13 +3879,14 @@ records are in §J.1 or in the document the row names.
 | UI review interface RT-1 to RT-3 | 2026-12-20 | Maintainer answer "Adopt all three" | Testing Harness TH-HARNESS-REQ-417, §8.5 and TH-HARNESS-AC-229: UI review action request v4 (documented workbook keys, zoom 200, text spacing) and bundle v4 recording text spacing; referring schemas keep their versions. | Workbook interaction feedback IF-1 to IF-14, for the action request and bundle versions, the action table and the requirement's trailer |
 | Links unit SP-2 | 2026-12-21 | Maintainer answer "Move and amend" | Core 02 REQ-02-066 and REQ-02-170. A merge repoints a retained link whose other endpoint record is soft-deleted, and such a counterpart never refuses a merge. | None |
 | Links unit SP-1 | 2026-12-21 | Maintainer answer "Adopt SP-1" | Core 04 AC-631. It now also covers authorization of each further page, a closed incident, a deployment administrator without membership, and the absence of effects of a completed or cancelled record-reference read. | None |
-| Workbook interaction feedback IF-1 to IF-14 | 2026-12-21 | Maintainer answer "Adopt all fourteen" | Core 03 REQ-03-300, REQ-03-218, REQ-03-099, REQ-03-295, REQ-03-314, §2.3A, §13.4, §13.5 and §14.9; Core 04 AC-485, AC-456 and the new AC-702; Design 0.11.0 front matter, §3.6, §3.8, §3.9, §3.11, §6.1, §7.1, §7.4, §8.2, §8.3, §8.3A, §8.4, §8.6, §10.8, §12.1 to §12.5, §12.7, §12.8, §14.2, §14.3, §18.4 and §18.5; Testing Harness TH-HARNESS-REQ-417, §8, §8.5 and TH-HARNESS-AC-230. Departure from a grid editor is gated on local admission, and a late rejection marks the cell and moves no focus; controls gain hover and pressed states; an inspector field is edited in its own row; UI review action request v5 and bundle v5. The record is the "Adopt all fourteen" paragraphs of §J.1, whose last paragraph records the Design §8.3 correction-geometry sentence applied the same day with its measurement. | View-bar group size, for the three band tokens of IF-10 and the §7.1 sentence that names them; Review hold reporting, for two sentences of the TH-HARNESS-REQ-417 paragraph of IF-14 |
-| View-bar group size | 2026-12-23 | Maintainer answer "Widen to 15rem" | Design 0.11.1 front matter and §7.1. The View bar's surface/view group takes one size, `{layout.viewBarSavedViewInlineSize}` of 15rem, in base, narrow and compact desktop; the three band tokens are retired. The record is the "Widen to 15rem" paragraph of §J.1. | None |
+| Workbook interaction feedback IF-1 to IF-14 | 2026-12-21 | Maintainer answer "Adopt all fourteen" | Core 03 REQ-03-300, REQ-03-218, REQ-03-099, REQ-03-295, REQ-03-314, §2.3A, §13.4, §13.5 and §14.9; Core 04 AC-485, AC-456 and the new AC-702; Design 0.11.0 front matter, §3.6, §3.8, §3.9, §3.11, §6.1, §7.1, §7.4, §8.2, §8.3, §8.3A, §8.4, §8.6, §10.8, §12.1 to §12.5, §12.7, §12.8, §14.2, §14.3, §18.4 and §18.5; Testing Harness TH-HARNESS-REQ-417, §8, §8.5 and TH-HARNESS-AC-230. Departure from a grid editor is gated on local admission, and a late rejection marks the cell and moves no focus; controls gain hover and pressed states; an inspector field is edited in its own row; UI review action request v5 and bundle v5. The record is the "Adopt all fourteen" paragraphs of §J.1, whose last paragraph records the Design §8.3 correction-geometry sentence applied the same day with its measurement. | View-bar group size, for the three band tokens of IF-10 and the §7.1 sentence that names them; Review hold reporting, for two sentences of the TH-HARNESS-REQ-417 paragraph of IF-14; Other surfaces iteration 2, twelve units, for the §8.2 pending-cell sentence, the §12.7 `Update` sentence, the TH-HARNESS-REQ-417 v5 paragraph, which gains four sentences, and one phrase of TH-HARNESS-AC-230 |
+| View-bar group size | 2026-12-23 | Maintainer answer "Widen to 15rem" | Design 0.11.1 front matter and §7.1. The View bar's surface/view group takes one size, `{layout.viewBarSavedViewInlineSize}` of 15rem, in base, narrow and compact desktop; the three band tokens are retired. The record is the "Widen to 15rem" paragraph of §J.1. | Other surfaces iteration 2, twelve units, for the §7.1 sentence, which gains a condition and the order in which the bar's parts give way |
 | Review hold reporting | 2026-12-24 | Maintainer answer "Narrow the sentence" | Testing Harness TH-HARNESS-REQ-417, v5 action paragraph. After a hold's bound the adapter delivers the withheld responses and a capture taken afterwards reports `writes_held` false; observations report whether writes are held and whether the pointer rests on a target. The withheld count and the expiry report are withdrawn. The record is the "Narrow the sentence" paragraph of §J.1. | None |
 | Other surfaces OS-2 to OS-5 and OS-7 | 2026-12-24 | Maintainer answer "Adopt all seven"; OS-1 and OS-6 withheld by the pre-adoption recheck | Design 0.12.0 front matter, §8.2, §12.1, §12.2, §12.8 and §13.1. Paging commands are drawn only when a result has another page; a grid on a surface that never edits draws no interaction state; the Network Analysis rows view has a least content; buttons gain a `selected` variant and toggle buttons stay out of the tab family; the block's stale marker is the grid's compact data state. OS-1 (Design §10.1 and §13.2) and OS-6 (Design §12.7) are not adopted. The record is the 2026-12-24 "Adopt all seven" paragraph of §J.1. | Other surfaces OS-1 and OS-6, second drafts, which adopts those two units in another form and amends none of the five |
 | Other surfaces OS-1 and OS-6, second drafts | 2026-12-24 | Maintainer answer "Adopt both" | Design 0.13.0 front matter, §12.7 and §13.2. The Report builder's header names the deck in its save state, and the status strip's label stays the workbook's; an attached ordinary editor's own work has no attention entry; a notice at its field does not repeat the record or the field, and an accepted change's notice takes one line. The first drafts of OS-1 and OS-6 are not adopted. The record is the 2026-12-24 "Adopt both" paragraph of §J.1 that names OS-1 and OS-6. | None |
 | Other surfaces OS-8 and OS-9 | 2026-12-24 | Maintainer answer "Adopt both", given to the question naming OS-8 and OS-9 | Core 01 REQ-01-132 and REQ-01-150, two sentences each; Core 04 AC-178, one clause; Design 0.14.0 front matter and §12.5, one paragraph. Creating an incident membership creates the member's workbook-preference object when none exists, and a current member's read returns it; a form that sends a chosen file keeps its command available and answers an empty submission at the chooser. No identifier, trailer or Appendix F row changes, and no stored data changes by this record. The record is the 2026-12-24 "Adopt both" paragraph of §J.1 that names OS-8 and OS-9. | None |
 | Other surfaces OS-10 | 2026-12-24 | Maintainer answer "Adopt and build" | Testing Harness TH-HARNESS-REQ-070, two passages, and the Fallow item of the raw-output retention list. The dead-code profile has five report invocations; a bounded production-web policy rejects unused files, exports and types under `apps/web/src` that only tests or test support reach, with test support named by durable path patterns and no per-file exception; the policy is projected by `production_web_surface` in the reachability owner, whose schema gains that block in place. Report execution stays out of local `check`. No identifier or trailer changes. The record is the "Adopt and build" paragraph of §J.1. | None |
+| Other surfaces iteration 2, twelve units | 2026-12-26 | Maintainer answer "Adopt the twelve"; the `chip.conflict` row of OS-17 and criteria `D-AC-100`, `D-AC-102` and `D-AC-104` withheld by the pre-adoption recheck | Core 01 REQ-01-150 and REQ-01-151, two sentences each; Core 03 REQ-03-220, one list item; Core 04 AC-153, two clauses; Appendix C, one informative comment; Design 0.15.0 front matter, §7.1, §8.2, §8.4, §9.4, §12.2, §12.3, §12.5, §12.7 and §18.3 to §18.5; Testing Harness TH-HARNESS-REQ-417, v5 action paragraph, and TH-HARNESS-AC-230, one phrase. Units OS-11 to OS-19, OS-21, OS-25 and OS-26: disabled text names the subtle ink; closing the inspector returns focus to its invoker; a focus return leaves the grid in place and the disclosure region moves no row; an editor of exact-sequence text changes only the edited span; a pressed inspector element keeps its place; the View bar's parts give way in a stated order; a chosen control that is disabled keeps its cue and a menu paints its surface; four readings of the review hold and pointer; a pending cell shows the submitted value where the client holds it; `Update` shows with the unsaved change; fourteen Design criteria; the preference routes never create an object and a missing one is a server fault. OS-20, OS-22 and OS-23 are drafted and not adopted. The record is the "Adopt the twelve" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

@@ -88,8 +88,19 @@ On the maintainer's "Start WS-9" the iteration is validated and handed off
 `make check` and `make check` itself pass, and all 36 gaps are done. Two
 findings of its strict golden comparison, F-60 and F-61, are recorded and
 not planned. On the maintainer's "Commit the tree on to main" the iteration
-is one commit on `main`, the commit that holds this sentence. It is not
-pushed.
+is one commit on `main`, the commit that holds this sentence. It was
+pushed to `origin` later that day, once the 17 operation rows that only
+`make ci` starts had run and passed. On "Go through them" the maintainer
+answered the 18 open decisions of both efforts (§9.33). On "Write the
+plan" the next iteration is planned in §10: 30 gaps in fourteen
+workstreams, with seven new decisions and eighteen specification units to
+draft. The maintainer accepted the seven decisions as recommended. Fifteen
+of the units were drafted as proposed text (§10.11). On "Adopt the twelve",
+twelve are adopted and applied, one of them in part; three are drafted and
+held, and three are not drafted. On "Commit it" the adopted text, its
+Appendix J record and both trackers are one commit on `main`, the commit
+that holds this sentence; it is not pushed. Nothing of the plan is built or
+run.
 
 ## 1. How the walk was done
 
@@ -406,43 +417,43 @@ W-1 to W-3). These are added.
 | F-22 | **Seven workbook lists read in pages build their own paging.** Corrected 2026-12-25 (§9.21): first recorded as eight. | `WorkbookBatchRecordChoices.tsx` (`Previous records`), `WorkbookCandidateBrowsing.tsx` (`First`, `Previous`, `Next`, `Refresh` and `Retry candidates`), `WorkbookReferenceControl.tsx` (`First`, `Previous`, `Next`), `useEntityWorkbookInspectorComposition.tsx` (`Previous duplicates`), `TimelineSupersessionEditor.tsx` (`Previous replacements`), `TimelineEvidencePanel.tsx` (`Previous evidence`) and `TimelineMentionActionControls.tsx` (`Previous targets`). Six draw a paging command on a one-page result; linked Evidence alone draws its paging only when the result is longer than a page. §9.21 has the table. The eighth, `WorkbookSameFieldConflictResolver.tsx`, steps through conflicts one at a time and draws nothing for a single conflict: it is not a list read in pages (§9.7). | Design §12.8 covers every list read in pages. `shared/ListPaging.tsx` exists since WS-3 (§9.20). | Missing use of the shared part; outside the three areas. G-35. |
 | F-23 | **Committed sources in Imports pages forward only.** Corrected 2026-12-25 (§9.21): first recorded as having no way back. | `imports/CommittedSourcesPanel.tsx` draws `Next sources` while the page has a next cursor and replaces the list with the next page. It keeps no earlier cursor, and draws no `Previous` and no position. `Back to sources` drops the cursor, so from a later page it returns to the first page, and so does returning from a source opened on a later page. No test presses `Next sources`. | An analyst on page three cannot reach page two, and loses the place by opening a source. Design §12.8 draws `Previous` where a result has a previous page, and leaves out lists that append with Load more. | D-13, answered 2026-12-25: the list appends. G-36. |
 | F-24 | **Three sites carry their own code to keep focus on a pressed read command.** | `WorkbookCandidateBrowsing.tsx` keeps an intent in a ref and in state (about lines 40 to 175), `useReferenceReadControls` in `WorkbookReferenceControl.tsx` does the same (lines 371 to 512), and `TimelineMentionActionControls.tsx` has `focusIntent`, `settlingControl` and `invokeRead`. The first two disable a command natively unless it is the one pressed. Four sites disable natively with no such code: batch record choices, replacements, linked Evidence and the mention `Previous`. | From source, not run: at those four a press that reaches the first or the last page leaves focus on a disabled button. `ListPaging` never disables a command natively, so a pressed command keeps focus by construction. What the three sites' code also does for `Retry` is not read. | Duplicate mechanism; a focus hazard read from source. G-35. |
-| F-25 | **Eight owners each keep their own list of earlier cursors.** | `WorkbookCandidateDiscovery.ts`, `WorkbookReferenceSelection.ts`, `useWorkbookEntityCandidates.ts`, `useTimelineCandidates.ts`, `administrativeAuditController.ts`, `incidentMembershipAuditController.ts`, `incidentMembershipManagementController.ts` and `useNetworkFlowPagedQuery.ts`. Saved-view discovery was not read. | Each is tied to its owner's admission and failure rules, and Core 03 REQ-03-022A and REQ-03-310 state bounds for two of them. Whether one model can serve them is not traced. | Duplication; not planned (§9.7). |
-| F-26 | **The rejected-rows grid clips its first two headers.** | The grid shows `Source ro…` and `Source col…` at 100% in the golden `network-flow-analysis-rejected-diagnostics`, before and after WS-4 (§9.22). They are ordinary columns, not the gutter of G-13. Their default widths, 88 and 96 px, are in the second grid schema of `contracts/network-flow/presentation.v3.json`. | A clipped header on the diagnostics view, as N-6 was on the rows view. The Network Flow NLSpec says the descriptor carries each column's default and least width; a search of it for "width" found no pixel value, and I did not read it further. What else a change of that contract touches is not traced. | Defect outside WS-4, in a contract; not planned. |
-| F-27 | **The workbook's field sets do not use the layer's field group.** | 49 native `fieldset` elements in 39 files of `apps/web/src/workbook`, counted by a search on 2026-12-25; the three areas of this plan have none left (§9.23). | Each keeps its own resets of the browser's frame, as the 26 of G-17 did. A lint rule that restricts the native element, as one does for `button`, cannot be switched on until they convert. I did not read the 39 files. | Outside the three areas; not planned. |
-| F-28 | **Field labels on the three surfaces follow more than one rule.** | 66 native `label` elements in the three areas. `labelBlockStyle` (0.82rem, weight 700) has 33 uses in seven administration files; the layer's `FieldLabel` (12 px, weight 600) has 4 uses, one of them the file chooser's. | On an administration form the chooser's label is about 1 px smaller and lighter than the labels of the fields beside it. G-17 asked for a label rule and for the labels of a command row, not for every label. | Outside G-17's criterion; not planned. |
-| F-29 | **The mapping dialog lists what it requires before any input.** | `NetworkFlowMappingPanel.tsx` draws `Mapping requires attention` whenever the mapping has issues, from the first render (about line 311). From source; not run. | Design §12.8 holds a validation message until the analyst has entered or submitted a value in that control. Whether a list of what a mapping still needs is such a message is the maintainer's judgement; G-31 left it (§9.23). | Not planned. |
-| F-30 | **The builder's visual row sometimes loses three keyboard moves of a new cover.** A second run and a probable cause were added on 2026-12-25 (§9.26). | Runs `ws5-visual-1-20261225a` and `ws6-visual-pass-b-20261225a`, `report-builder.visual.spec.ts`: after three `Shift+ArrowRight` the cover's name still read `at 300, 135` when the 10 s wait ended; the test expects `at 420, 135`. The step passed in every other run of the row on that day. The second run's trace: the cover was focused, the three keys were sent within 30 ms, and the page asked Evidence for the picture's preview handle twice in the 65 ms after the cover was added, the second time 13 ms after the first key. From source: `SlideEditor` gives the image's canvas controls a target only while the picture is drawn with its grid known, and `useImageParts` draws no overlay without one. | Probable cause, not reproduced on purpose: the picture is drawn again after a cover or mark changes, its controls are removed while it is, focus drops to the page, and keys pressed then are lost. I did not determine which of the two, the grid or the drawn picture, is withdrawn. A writer would lose focus for a moment after each such change, and the row fails in some runs: one of six visual runs in WS-6. WS-5 and WS-6 did not change the picture or its store; I have no run that shows the step failing before WS-5. | Not planned. |
-| F-31 | **A pending authenticator setup cannot be shown again or restarted, and the Security tab still offers `Begin`.** | `BeginTOTPEnrollment` in `internal/platform/authn/store.go` answers a begin that carries another client transaction ID with `client_txn_conflict` while an enrollment is pending, for up to ten minutes (`PendingTOTPEnrollmentTTL`). The setup key is only in the begin response, and the tab holds it only while the dialog is open. The state resource carries `pending_expires_at`, which the tab does not show. From source; not run. | An analyst who closes the dialog before entering the code, or who began on another device, presses `Begin TOTP enrollment` and gets a conflict with no word on when it ends. The same command stays available above the key while this tab holds a setup. What the `pending` state should offer is the maintainer's choice: say when the setup ends, or let a begin replace it, which changes Core 01 REQ-01-525. | Not planned. |
-| F-32 | **A command that becomes unavailable while its request runs drops keyboard focus in Chrome.** | Run `ws10-g32-probe-20261225a`: when `Complete TOTP enrollment` took `disabled` for its request, the browser fired `blur` with no related target and the active element became `body`. jsdom keeps focus on the button, so unit tests do not see it. A search finds 21 `disabled` expressions on a pending, busy or submitting state in `apps/web/src/app`; I ran the probe on this one command only. Design §12.2 lists `button.loading` as `tabbable` with `aria-busy=true`. | After Enter on such a command, the next Tab starts from the top of the document or the dialog. G-32 handles it inside the setup block alone: the block counts a blur from a control that has just become unavailable as focus still held (§9.24). That rule goes when a pending command keeps focus, which is one change to the control layer and its callers. | Not planned. |
-| F-33 | **Three other shell dialogs build their own header.** | `DeploymentUsersPanel.tsx` has two dialogs with their own header style, context line and `h3`, closed by icon buttons named `Close create user` and `Close credential action`. `IncidentCreationForm.tsx` has an `h3` and a text button whose accessible name is `Close new incident`. From source. | G-33 names the drawer and the Account settings dialog, so these were left. Each is a `PanelHeader` with a context line, a title and a `closeLabel`; the New incident dialog's close would change from text to the icon. | Not planned. |
-| F-34 | **A panel header's inset differs from its panel's body by 1.6 px.** | `PanelHeader` keeps the drawer's `0.7rem 0.85rem`, which is 13.6 px at the side. The drawer's body and the Account settings tabs and panel use `--ct-spacing-md`, 12 px. Before G-33 the dialog's header was at 12 px too. From source and the captures of §9.24. | A title sits 1.6 px to the right of the content under it, in both panels now. One line of `PanelHeader` changes both. It was left because it moves the header in every capture that shows the Controls drawer, and G-33 is to leave the drawer as it looks. | Not planned. |
-| F-35 | **An inspector accessibility row reads the section navigation before a viewport change has settled.** | Run `ws10-suite-accessibility-20261225a`: `module.workbook.accessibility.timeline_names_its_coordination_run_as_one_neste_33c65589f7` failed at `workbook-inspector.a11y.spec.ts` line 1333. After `setViewportSize(1280, 720)` the test asks `settledAlternative` which presentation shows; the folded `Sections:` chooser was still visible, the navigation then unfolded, and the press waited 15 s for a chooser that was gone. The row passed alone in `ws10-a11y-rerun-20261225a` and in the suite of §9.23. | The row fails some runs for a reason that is not the product's. `settledAlternative` waits until one presentation is visible, which is true at once after a resize, before the inspector has measured its new width. WS-10 changed nothing the row loads. I saw it fail once; I did not measure how often. | Not planned. |
-| F-36 | **The incident summary's rows spread to the height of the card beside it.** | On `lifecycle-review` the tops of the summary's field labels are 64.8 px apart in the golden before §9.24 and 67.6 px after it, when the lifecycle card grew by its padding. Measured on the two captures; I did not read the rule that does it. | The distance between two fields of one card depends on the content of another card, so the summary reads looser whenever the lifecycle card holds a review or a recovery. | Not planned. |
-| F-37 | **Some test fixtures write a membership by SQL with no preference object.** | `storetest.SeedIncidentMembershipSQL`, `networkflowsupport/authorization.go` and six tests (`importassembly`, Entities candidate discovery, three of Network Flow, `platform/jobs`) insert into `incident_memberships` directly. The composed fixture `storesupport.SeedMembership`, with 36 calls, writes both rows. From a search in §9.25. | Those tests run on a state the product can no longer produce. `SeedIncidentMembershipSQL` also leaves out the incident-wide object. | Not planned. |
-| F-38 | **A backup from before migration 60 restores members without an object.** | Recovery binds a backup to the table catalog (`recovery_state_catalog_sha256`); I found no check of the migration version in `internal/modules/recovery`. Migration 60 changes no table, and `make generate` left the Recovery contracts unchanged. Read from source, not run. | After such a restore REQ-01-150 does not hold: those members' reads answer 404 again. No backup exists today (maintainer, 2026-12-06). | Not planned. |
-| F-39 | **A current member's missing object is answered as `incident_not_found`.** | Both preference reads map a missing row to 404 `incident_not_found` after the membership check has passed (`routes_startup.go`). Since §9.25 a missing row is a broken invariant for a member's object, as it always was for the incident-wide one. | A server fault would be reported as a client error, and the client would recheck access. Core's `PUT` also still says it creates the object "if it does not yet exist", which no member can reach now; OS-8 recorded that choice. | Not planned. |
-| F-40 | **A workbook collaboration row throws an uncaught `RangeError`.** | The measuring run of §9.26 (`ws6-measure-functional-20261225a`), `collaboration.spec.ts`, the test of multi-client live updates and delete and restore invalidation: `RangeError: Invalid index : 4` from `Array.prototype.with`, reached from the grid's `selectCell`. Seen once, in one run; the row passed. Not traced. | An exception in the grid's selection goes unreported; what the analyst sees then was not determined. No row fails on it, because workbook rows do not reject page errors (F-42). | Not planned. |
-| F-41 | **The review tool reports a page error that its own setting causes.** | R-4. `tools/harness/browser/ui-review/browser.mjs` creates its context with `serviceWorkers: "block"`, which the harness specification requires. The browser driver implements the option with a script, run in every frame, that reads `navigator.serviceWorker`; in a frame sandboxed without `allow-same-origin` that read throws. With the same option a Report builder row fails on R-4's message (`ws6-mut-m3-r4-20261225a`); without it the message is absent from 641 rows. | Every review of a page that holds the diagram frame lists one error that is not the product's, so a clean console and a real error look alike at a glance. | Not planned. A change is to the review tool and starts from its specification. |
-| F-42 | **Browser rows outside the three surfaces do not reject runtime errors.** | 135 of the 179 spec files do not set `runtimeErrors`. Ten of them call `rejectUnexpectedPageErrors` in single tests; it sees page errors only and fails a row with `feature.settle=1` and no text. Two more, `evidence-integration.spec.ts` and `timeline-range-selection.spec.ts`, keep a listener of their own. In the measuring run these files logged nothing unexpected except F-40. | Two mechanisms serve one purpose, and a page error or console error in most workbook rows fails nothing. | Not planned. Making `reject` the default for every row waits for F-40. |
-| F-43 | **Network Analysis view switches are tabs that carry `aria-pressed`.** | `NetworkAnalysisWorkspace.tsx`: `Rows`, `Rejected` and `Graph`, and `Explore` and `Saved`, are `Tab` with `aria-pressed`. Design §12.2 gives `tab.selected` the attribute `aria-selected` in a tablist or `aria-current` for a location button, and keeps `aria-pressed` for toggle buttons. The layer paints a tab as selected for any of these attributes. | Assistive technology announces a view switch as a pressed button. The paint is right. | Not planned. |
-| F-44 | **Two workbook conflict marks are native buttons outside the control layer.** | `useTimelineScalarRenderers.tsx` keeps two `noRestrictedElements` suppressions, each for a cell's conflict mark. They are the last two in the client's production source. | Their pointer states are what their own styles give, and no row checks them. The layer's picture parts and their `marker` kind exist for this (§9.26). | Not planned. |
+| F-25 | **Eight owners each keep their own list of earlier cursors.** | `WorkbookCandidateDiscovery.ts`, `WorkbookReferenceSelection.ts`, `useWorkbookEntityCandidates.ts`, `useTimelineCandidates.ts`, `administrativeAuditController.ts`, `incidentMembershipAuditController.ts`, `incidentMembershipManagementController.ts` and `useNetworkFlowPagedQuery.ts`. Saved-view discovery was not read. | Each is tied to its owner's admission and failure rules, and Core 03 REQ-03-022A and REQ-03-310 state bounds for two of them. Whether one model can serve them is not traced. | Duplication; not planned (§9.7). Planned on 2026-12-26 as G-58 (§10.3). |
+| F-26 | **The rejected-rows grid clips its first two headers.** | The grid shows `Source ro…` and `Source col…` at 100% in the golden `network-flow-analysis-rejected-diagnostics`, before and after WS-4 (§9.22). They are ordinary columns, not the gutter of G-13. Their default widths, 88 and 96 px, are in the second grid schema of `contracts/network-flow/presentation.v3.json`. | A clipped header on the diagnostics view, as N-6 was on the rows view. The Network Flow NLSpec says the descriptor carries each column's default and least width; a search of it for "width" found no pixel value, and I did not read it further. What else a change of that contract touches is not traced. | Defect outside WS-4, in a contract; not planned. Planned on 2026-12-26 as G-55 (§10.3). |
+| F-27 | **The workbook's field sets do not use the layer's field group.** | 49 native `fieldset` elements in 39 files of `apps/web/src/workbook`, counted by a search on 2026-12-25; the three areas of this plan have none left (§9.23). | Each keeps its own resets of the browser's frame, as the 26 of G-17 did. A lint rule that restricts the native element, as one does for `button`, cannot be switched on until they convert. I did not read the 39 files. | Outside the three areas; not planned. Planned on 2026-12-26 as G-56 (§10.3). |
+| F-28 | **Field labels on the three surfaces follow more than one rule.** | 66 native `label` elements in the three areas. `labelBlockStyle` (0.82rem, weight 700) has 33 uses in seven administration files; the layer's `FieldLabel` (12 px, weight 600) has 4 uses, one of them the file chooser's. | On an administration form the chooser's label is about 1 px smaller and lighter than the labels of the fields beside it. G-17 asked for a label rule and for the labels of a command row, not for every label. | Outside G-17's criterion; not planned. Planned on 2026-12-26 as G-56 (§10.3). |
+| F-29 | **The mapping dialog lists what it requires before any input.** | `NetworkFlowMappingPanel.tsx` draws `Mapping requires attention` whenever the mapping has issues, from the first render (about line 311). From source; not run. | Design §12.8 holds a validation message until the analyst has entered or submitted a value in that control. Whether a list of what a mapping still needs is such a message is the maintainer's judgement; G-31 left it (§9.23). | Closed on 2026-12-26 (§9.33, A13): the list is a status of the prepared draft, not a validation message. |
+| F-30 | **The builder's visual row sometimes loses three keyboard moves of a new cover.** A second run and a probable cause were added on 2026-12-25 (§9.26). | Runs `ws5-visual-1-20261225a` and `ws6-visual-pass-b-20261225a`, `report-builder.visual.spec.ts`: after three `Shift+ArrowRight` the cover's name still read `at 300, 135` when the 10 s wait ended; the test expects `at 420, 135`. The step passed in every other run of the row on that day. The second run's trace: the cover was focused, the three keys were sent within 30 ms, and the page asked Evidence for the picture's preview handle twice in the 65 ms after the cover was added, the second time 13 ms after the first key. From source: `SlideEditor` gives the image's canvas controls a target only while the picture is drawn with its grid known, and `useImageParts` draws no overlay without one. | Probable cause, not reproduced on purpose: the picture is drawn again after a cover or mark changes, its controls are removed while it is, focus drops to the page, and keys pressed then are lost. I did not determine which of the two, the grid or the drawn picture, is withdrawn. A writer would lose focus for a moment after each such change, and the row fails in some runs: one of six visual runs in WS-6. WS-5 and WS-6 did not change the picture or its store; I have no run that shows the step failing before WS-5. | Not planned. Planned on 2026-12-26 as G-37 (§10.3). |
+| F-31 | **A pending authenticator setup cannot be shown again or restarted, and the Security tab still offers `Begin`.** | `BeginTOTPEnrollment` in `internal/platform/authn/store.go` answers a begin that carries another client transaction ID with `client_txn_conflict` while an enrollment is pending, for up to ten minutes (`PendingTOTPEnrollmentTTL`). The setup key is only in the begin response, and the tab holds it only while the dialog is open. The state resource carries `pending_expires_at`, which the tab does not show. From source; not run. | An analyst who closes the dialog before entering the code, or who began on another device, presses `Begin TOTP enrollment` and gets a conflict with no word on when it ends. The same command stays available above the key while this tab holds a setup. What the `pending` state should offer is the maintainer's choice: say when the setup ends, or let a begin replace it, which changes Core 01 REQ-01-525. | Decided on 2026-12-26 (§9.33, A12): the session that began reopens its setup, and another session is told that one is pending and until when. No Core change. Not built. Planned on 2026-12-26 as G-50 (§10.3). |
+| F-32 | **A command that becomes unavailable while its request runs drops keyboard focus in Chrome.** | Run `ws10-g32-probe-20261225a`: when `Complete TOTP enrollment` took `disabled` for its request, the browser fired `blur` with no related target and the active element became `body`. jsdom keeps focus on the button, so unit tests do not see it. A search finds 21 `disabled` expressions on a pending, busy or submitting state in `apps/web/src/app`; I ran the probe on this one command only. Design §12.2 lists `button.loading` as `tabbable` with `aria-busy=true`. | After Enter on such a command, the next Tab starts from the top of the document or the dialog. G-32 handles it inside the setup block alone: the block counts a blur from a control that has just become unavailable as focus still held (§9.24). That rule goes when a pending command keeps focus, which is one change to the control layer and its callers. | Not planned. Planned on 2026-12-26 as G-41 (§10.3). |
+| F-33 | **Three other shell dialogs build their own header.** | `DeploymentUsersPanel.tsx` has two dialogs with their own header style, context line and `h3`, closed by icon buttons named `Close create user` and `Close credential action`. `IncidentCreationForm.tsx` has an `h3` and a text button whose accessible name is `Close new incident`. From source. | G-33 names the drawer and the Account settings dialog, so these were left. Each is a `PanelHeader` with a context line, a title and a `closeLabel`; the New incident dialog's close would change from text to the icon. | Not planned. Planned on 2026-12-26 as G-51 (§10.3). |
+| F-34 | **A panel header's inset differs from its panel's body by 1.6 px.** | `PanelHeader` keeps the drawer's `0.7rem 0.85rem`, which is 13.6 px at the side. The drawer's body and the Account settings tabs and panel use `--ct-spacing-md`, 12 px. Before G-33 the dialog's header was at 12 px too. From source and the captures of §9.24. | A title sits 1.6 px to the right of the content under it, in both panels now. One line of `PanelHeader` changes both. It was left because it moves the header in every capture that shows the Controls drawer, and G-33 is to leave the drawer as it looks. | Not planned. Planned on 2026-12-26 as G-51 (§10.3). |
+| F-35 | **An inspector accessibility row reads the section navigation before a viewport change has settled.** | Run `ws10-suite-accessibility-20261225a`: `module.workbook.accessibility.timeline_names_its_coordination_run_as_one_neste_33c65589f7` failed at `workbook-inspector.a11y.spec.ts` line 1333. After `setViewportSize(1280, 720)` the test asks `settledAlternative` which presentation shows; the folded `Sections:` chooser was still visible, the navigation then unfolded, and the press waited 15 s for a chooser that was gone. The row passed alone in `ws10-a11y-rerun-20261225a` and in the suite of §9.23. | The row fails some runs for a reason that is not the product's. `settledAlternative` waits until one presentation is visible, which is true at once after a resize, before the inspector has measured its new width. WS-10 changed nothing the row loads. I saw it fail once; I did not measure how often. | Not planned. Planned on 2026-12-26 as G-40 (§10.3). |
+| F-36 | **The incident summary's rows spread to the height of the card beside it.** | On `lifecycle-review` the tops of the summary's field labels are 64.8 px apart in the golden before §9.24 and 67.6 px after it, when the lifecycle card grew by its padding. Measured on the two captures; I did not read the rule that does it. | The distance between two fields of one card depends on the content of another card, so the summary reads looser whenever the lifecycle card holds a review or a recovery. | Not planned. Planned on 2026-12-26 as G-51 (§10.3). |
+| F-37 | **Some test fixtures write a membership by SQL with no preference object.** | `storetest.SeedIncidentMembershipSQL`, `networkflowsupport/authorization.go` and six tests (`importassembly`, Entities candidate discovery, three of Network Flow, `platform/jobs`) insert into `incident_memberships` directly. The composed fixture `storesupport.SeedMembership`, with 36 calls, writes both rows. From a search in §9.25. | Those tests run on a state the product can no longer produce. `SeedIncidentMembershipSQL` also leaves out the incident-wide object. | Not planned. Planned on 2026-12-26 as G-61 (§10.3). |
+| F-38 | **A backup from before migration 60 restores members without an object.** | Recovery binds a backup to the table catalog (`recovery_state_catalog_sha256`); I found no check of the migration version in `internal/modules/recovery`. Migration 60 changes no table, and `make generate` left the Recovery contracts unchanged. Read from source, not run. | After such a restore REQ-01-150 does not hold: those members' reads answer 404 again. No backup exists today (maintainer, 2026-12-06). | Not planned. Planned on 2026-12-26 as G-62 (§10.3). |
+| F-39 | **A current member's missing object is answered as `incident_not_found`.** | Both preference reads map a missing row to 404 `incident_not_found` after the membership check has passed (`routes_startup.go`). Since §9.25 a missing row is a broken invariant for a member's object, as it always was for the incident-wide one. | A server fault would be reported as a client error, and the client would recheck access. Core's `PUT` also still says it creates the object "if it does not yet exist", which no member can reach now; OS-8 recorded that choice. | Not planned. Planned on 2026-12-26 as G-60 (§10.3). |
+| F-40 | **A workbook collaboration row throws an uncaught `RangeError`.** | The measuring run of §9.26 (`ws6-measure-functional-20261225a`), `collaboration.spec.ts`, the test of multi-client live updates and delete and restore invalidation: `RangeError: Invalid index : 4` from `Array.prototype.with`, reached from the grid's `selectCell`. Seen once, in one run; the row passed. Not traced. | An exception in the grid's selection goes unreported; what the analyst sees then was not determined. No row fails on it, because workbook rows do not reject page errors (F-42). | Not planned. Planned on 2026-12-26 as G-38 (§10.3). |
+| F-41 | **The review tool reports a page error that its own setting causes.** | R-4. `tools/harness/browser/ui-review/browser.mjs` creates its context with `serviceWorkers: "block"`, which the harness specification requires. The browser driver implements the option with a script, run in every frame, that reads `navigator.serviceWorker`; in a frame sandboxed without `allow-same-origin` that read throws. With the same option a Report builder row fails on R-4's message (`ws6-mut-m3-r4-20261225a`); without it the message is absent from 641 rows. | Every review of a page that holds the diagram frame lists one error that is not the product's, so a clean console and a real error look alike at a glance. | Not planned. A change is to the review tool and starts from its specification. Planned on 2026-12-26 as G-65 (§10.3). |
+| F-42 | **Browser rows outside the three surfaces do not reject runtime errors.** | 135 of the 179 spec files do not set `runtimeErrors`. Ten of them call `rejectUnexpectedPageErrors` in single tests; it sees page errors only and fails a row with `feature.settle=1` and no text. Two more, `evidence-integration.spec.ts` and `timeline-range-selection.spec.ts`, keep a listener of their own. In the measuring run these files logged nothing unexpected except F-40. | Two mechanisms serve one purpose, and a page error or console error in most workbook rows fails nothing. | Not planned. Making `reject` the default for every row waits for F-40. Planned on 2026-12-26 as G-39 (§10.3). |
+| F-43 | **Network Analysis view switches are tabs that carry `aria-pressed`.** | `NetworkAnalysisWorkspace.tsx`: `Rows`, `Rejected` and `Graph`, and `Explore` and `Saved`, are `Tab` with `aria-pressed`. Design §12.2 gives `tab.selected` the attribute `aria-selected` in a tablist or `aria-current` for a location button, and keeps `aria-pressed` for toggle buttons. The layer paints a tab as selected for any of these attributes. | Assistive technology announces a view switch as a pressed button. The paint is right. | Not planned. Planned on 2026-12-26 as G-54 (§10.3). |
+| F-44 | **Two workbook conflict marks are native buttons outside the control layer.** | `useTimelineScalarRenderers.tsx` keeps two `noRestrictedElements` suppressions, each for a cell's conflict mark. They are the last two in the client's production source. | Their pointer states are what their own styles give, and no row checks them. The layer's picture parts and their `marker` kind exist for this (§9.26). | Not planned. Planned on 2026-12-26 as G-57 (§10.3). |
 | F-45 | **The three areas hold a wider system vocabulary than G-23 and G-24 cover.** | The parser scan of §9.27: 136 interface strings outside its proposal use `retained` (42), `observation` (29), `exact request` or `exact attempt` (23), `replay` (20), `captured` (19), `acknowledged` (14), `dispatch` (11), `declaration` (10), `receipt` (7) or `settle` (3); a string may hold several. 88 are in Network Analysis, 45 in the shell and 3 in reporting. Examples: `Replay exact action`, `Observation paused. Server work may continue; resume the known job.`, `The acknowledgement was not received. The request may have committed. Replay the exact request to recover its receipt.` | Design §12.8 names four terms and says "such as", so these stand against the rule in its sense, not its letter. After WS-7 a panel reads in two vocabularies where a rewritten sentence names a command that keeps its name. | Joined the proposal of §9.27 on the maintainer's "Add the wider set", 2026-12-25: 133 are worded and three stay as they are, for the reasons given there. Not applied. |
-| F-46 | **The workbook's own interface text still says `confirmed`.** | The same scan over `workbook`, `services` and `imports`: 42 strings in the workbook say `confirmed` or `unconfirmed` and one says `durable`; `services` has two and `imports` one. Examples: `The write is confirmed.`, `Request not confirmed`, `Access could not be confirmed. Checking continues automatically, and Retry is available.` Together with `collaboration`, these directories also say `uncertain` in 22 strings and `unknown` in 18 for the one state. The word list of the wider set (§9.27) matches 303 strings of the workbook, 4 of `imports` and 4 of `services`, among them the workbook's own `Replay exact action`, `Retry exact request` and `Pause observation`. Some are the workbook's noun for an indicator's observation; they were not sorted. | G-24 covers the three areas only, so the rule its lint enforces cannot cover the client. The workbook remediation left the word as an open item. | Not planned. |
-| F-47 | **Reference packs shows the cancellation-requested sentence on an operation that is already cancelled.** | Captures `reference-pack-canceled`, `-failed` and `-succeeded` of §9.28: under `Canceled` the operation reads `Cancelled. Changes already made are not undone.` and, on the next line, `Cancellation requested. The operation may still finish, and nothing is undone yet.` From source, `cancelLabels.acknowledged` in `ReferencePackAdminPanel.tsx` is drawn whenever the cancel request was answered, whatever the operation's state. The pair predates WS-7 (`The server confirmed cancellation…` over `Cancellation acknowledged…`); the accepted wording makes the second line contradict the first. | The line belongs to an operation that has not ended. Drawing it only until the operation ends removes the contradiction without a new string. | Not planned. |
-| F-48 | **Reference packs joins three counts to their nouns by hand.** | The same captures: `1 pack keys selected · 1 pack keys shown` and `1 selected keys are not in the rows shown:` (`ReferencePackAdminPanel.tsx` 399, 400 and 418). The model beside it uses the count function of G-30 for `Refresh 1 selected pack key`. | G-30 gave the three areas one function for this, and these three sites were not among its findings. | Not planned. |
-| F-49 | **The incident directory shows two empty-list messages at once.** | The new image of `incident-create-recovery-zoom` (§9.28): with a search that matches nothing, `No visible incidents match this query.` stands over `No visible incidents yet.` From source, the first is the table's empty state in `IncidentLanding.tsx` and the second is the model's status in `incidentDirectoryModel.ts`, which tests only whether the list is empty. Not changed by WS-7. | The second message is false when a search is active. | Not planned. |
-| F-50 | **The review met system words that neither word list of §9.27 holds, and two spellings of one word.** | Captures of §9.28, located in source: `after text normalization` in the reason's hint and `after normalization` in four field hints of Promoted fields; `Select a canonical TLP value.`; `Source-state writes will become unavailable` and `New authorized source-state writes will become available. Rejected drafts will not resume automatically.` in the lifecycle review; `1 of 1 job units` with a raw job identifier in the mapping dialog. Reference packs and Incident import now show `Cancelled.` and `The import was cancelled.` beside `Canceled` and `Import canceled`. | The first group needs wording decisions the two accepted sets did not take. The spellings came with accepted rows that used the British form where the panels' state names use the American one. | Not planned. |
+| F-46 | **The workbook's own interface text still says `confirmed`.** | The same scan over `workbook`, `services` and `imports`: 42 strings in the workbook say `confirmed` or `unconfirmed` and one says `durable`; `services` has two and `imports` one. Examples: `The write is confirmed.`, `Request not confirmed`, `Access could not be confirmed. Checking continues automatically, and Retry is available.` Together with `collaboration`, these directories also say `uncertain` in 22 strings and `unknown` in 18 for the one state. The word list of the wider set (§9.27) matches 303 strings of the workbook, 4 of `imports` and 4 of `services`, among them the workbook's own `Replay exact action`, `Retry exact request` and `Pause observation`. Some are the workbook's noun for an indicator's observation; they were not sorted. | G-24 covers the three areas only, so the rule its lint enforces cannot cover the client. The workbook remediation left the word as an open item. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
+| F-47 | **Reference packs shows the cancellation-requested sentence on an operation that is already cancelled.** | Captures `reference-pack-canceled`, `-failed` and `-succeeded` of §9.28: under `Canceled` the operation reads `Cancelled. Changes already made are not undone.` and, on the next line, `Cancellation requested. The operation may still finish, and nothing is undone yet.` From source, `cancelLabels.acknowledged` in `ReferencePackAdminPanel.tsx` is drawn whenever the cancel request was answered, whatever the operation's state. The pair predates WS-7 (`The server confirmed cancellation…` over `Cancellation acknowledged…`); the accepted wording makes the second line contradict the first. | The line belongs to an operation that has not ended. Drawing it only until the operation ends removes the contradiction without a new string. | Not planned. Planned on 2026-12-26 as G-52 (§10.3). |
+| F-48 | **Reference packs joins three counts to their nouns by hand.** | The same captures: `1 pack keys selected · 1 pack keys shown` and `1 selected keys are not in the rows shown:` (`ReferencePackAdminPanel.tsx` 399, 400 and 418). The model beside it uses the count function of G-30 for `Refresh 1 selected pack key`. | G-30 gave the three areas one function for this, and these three sites were not among its findings. | Not planned. Planned on 2026-12-26 as G-59 (§10.3). |
+| F-49 | **The incident directory shows two empty-list messages at once.** | The new image of `incident-create-recovery-zoom` (§9.28): with a search that matches nothing, `No visible incidents match this query.` stands over `No visible incidents yet.` From source, the first is the table's empty state in `IncidentLanding.tsx` and the second is the model's status in `incidentDirectoryModel.ts`, which tests only whether the list is empty. Not changed by WS-7. | The second message is false when a search is active. | Not planned. Planned on 2026-12-26 as G-52 (§10.3). |
+| F-50 | **The review met system words that neither word list of §9.27 holds, and two spellings of one word.** | Captures of §9.28, located in source: `after text normalization` in the reason's hint and `after normalization` in four field hints of Promoted fields; `Select a canonical TLP value.`; `Source-state writes will become unavailable` and `New authorized source-state writes will become available. Rejected drafts will not resume automatically.` in the lifecycle review; `1 of 1 job units` with a raw job identifier in the mapping dialog. Reference packs and Incident import now show `Cancelled.` and `The import was cancelled.` beside `Canceled` and `Import canceled`. | The first group needs wording decisions the two accepted sets did not take. The spellings came with accepted rows that used the British form where the panels' state names use the American one. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
 | F-51 | **The delete-notice test of WS-2 fast-forwards its clock before the pointer's hold has taken effect.** | `ws7add-functional-20261225a` (§9.29): `Network Analysis soft delete removes active table tab` failed once. From its trace: the status read `0 active tables · delete-me was deleted.`, the pointer came to rest on the notice, and `clock.fastForward(6000)` followed 4 ms after the hover returned; the status then read `0 active tables · A Network Flow table was deleted.` and later `0 active tables`. From source, `useTransientMessageController` records the hold as state in `onMouseEnter` and clears the timer in an effect's cleanup, which React runs after the commit, so a fast-forward before that commit fires the timer. Not reproduced on purpose. The row passed alone on the same files (`ws7add-delete-row-20261225a`) and in every earlier suite since WS-2. | The test has no observable to wait on between the hover and the fast-forward. A person cannot move a pointer and lose five seconds in 4 ms, so the product's hold is not shown to be at fault. | Fixed in §9.30. The cause was the clock, which applied a hold one render late; the test is unchanged. |
-| F-52 | **A deletion in Network Analysis is confirmed twice to the analyst who made it.** | The same trace: once the named notice ended, the status showed `A Network Flow table was deleted.` for its own five seconds. From source, the table controller sets the named notice and emits the removal, and `useNetworkFlowCollaborationController` answers every removal with the general message; the status draws the notice first and the message when the notice is gone (`NetworkAnalysisWorkspace.tsx`). Before WS-2 gave confirmations a clock, the second never surfaced. | The general message is meant for a change made elsewhere. For the analyst's own deletion it repeats, less exactly, what was just said. | Not planned. |
-| F-53 | **Three places the 33 rows did not cover.** | Found by the sweep and the closing scan of §9.29. `ReportingPanel.tsx:185` still names its command `Refresh job status`, where Incident import now says `Check status`. Incident import shows `Checking status…` and `Checking current job status…` two lines apart while one read runs (capture `incident-import-action-checking`; lines 292 and 357). `NetworkFlowTableLifecycle.tsx:206` states a table's version counter: `Current table: name, version 3.` | Each needs a row accepted under D-7. The second is two states of one read drawn as two lines, which wording alone does not settle. | Not planned. |
-| F-54 | **Sixteen sites that append build their own `Load more`, `Load older` or `Show more` command.** | Found while building G-36, by a text search of production source for the command names: `DeploymentUsersPanel.tsx`, `IncidentLanding.tsx`, `ReferencePackAdminPanel.tsx`, `ReportingPanel.tsx`, the Report builder's `ExportPanel.tsx`, `IncidentPanel.tsx`, `ScreenshotPicker.tsx` and `DeckList.tsx`, and in the workbook `DecisionSupersessionEditor.tsx`, `IndicatorLifecycleSupportPicker.tsx`, `ObservationPagingFeedback.tsx`, `NoteAssociationPanel.tsx`, `PartyLinkControls.tsx`, `WorkbookInspectorRecordHistory.tsx`, `WorkbookInspectorReferencedByRegion.tsx` and `WorkbookQueryBrowsingControls.tsx`. Five read at their sites set native `disabled` on the command: the first two, `ReportingPanel.tsx`, `PartyLinkControls.tsx` and `DecisionSupersessionEditor.tsx`. Committed sources, since G-36, uses `aria-disabled` and places focus itself. | No shared part appends; `ListPaging` is for lists read in pages. From source, not run: a command that disables itself natively on its own press is the focus loss of F-32. | Not planned. |
-| F-55 | **Three menus keep their own surface, and the control layer has no menu surface.** | `role="menu"` in production source: the Report builder's `MenuButton.tsx`, the surfaces menu in `WorkbookShellTopBar.tsx` and `WorkbookSortControl.tsx`, beside `More views` and the account menu. `shared/menuRoom.ts` (G-25) serves the last two only. A text search finds no block size limit and no scrolling in `MenuButton.tsx` or `WorkbookSortControl.tsx`. | Not rendered: whether any of the three can be taller than its room is not known. A menu added later has no part to use. | Not planned. |
-| F-56 | **A write in flight is stated twice where its notice is drawn.** | `WorkbookExplicitPatchRecovery.tsx`: while a write is submitting the notice draws the state line `Saving changes.` and, under it, the message `Saving inspector changes…`. An uncertain outcome draws `The outcome could not be confirmed. The original request is retained.` and `Outcome unconfirmed. Recover the original request.` From source; G-26 made only the accepted change one line. | Two sentences for one state, in two wordings. Each needs a row accepted under D-7. | Not planned. |
-| F-57 | **A saved change still states its version counter away from its field.** | The same file: where the notice is not at its field, the line reads `Saved, version N.` WS-7 took version counters out of the three areas' text (§9.27); the workbook was outside it (F-46). At its field the version is the attribute `data-row-version` since G-26. | A counter in interface text. Belongs with F-46. | Not planned. |
-| F-58 | **The candidate discovery's snapshot holds a field nothing reads.** | `WorkbookCandidateDiscovery.ts` declares `failedRead` on its snapshot and writes it in four places. No production module and no test reads it, at HEAD or now; the two `failedRead` readers in the workbook read the entity candidates hook's own field of that name. The dead-code gate does not see an unread property. | Dead state on a published snapshot. Small. | Not planned. |
-| F-59 | **The busy state of a command is written two ways in the workbook.** | A text search of `apps/web/src/workbook`: 9 lines write `aria-busy` as `… \|\| undefined`, absent while idle, as `ListPaging` and the lists of G-35 do. 21 other lines pass a value directly, which for a boolean leaves `aria-busy="false"` on an idle command. Counted by text; the 21 were not each read. | Tests must know which form a site uses, and assertions of G-35's tests changed with the form. No rule states one form. | Not planned. |
-| F-60 | **Three audit goldens pass while showing the changes table's cells in the earlier ink.** | The strict comparison of §9.32 (run `ws9-visual-probe-20261226a`): `administrative-audit-inspected-narrow`, `-spacing` and `-zoom` differ from the product in 10,741, 11,939 and 25,823 pixels, by up to 49 levels in a channel. The goldens draw the cell text in muted ink. The product draws the surface's ink since G-18 (§9.23). `-spacing` and `-zoom` equal the committed files; `-narrow` was replaced earlier in the iteration and is the only golden the iteration replaced that differs in a region. | A later return to muted ink would pass, and a reader of these goldens sees the earlier ink. Update mode replaces only a failing comparison, and the guide keeps a golden that satisfies it, so none was forced. | Not planned. |
-| F-61 | **Eight status strip goldens show `More views` as a filled, bordered button.** | The same comparison: `collaboration-conflict-strip`, `collaboration-recovered-saved-strip`, `collaboration-grid-recovered-saved-strip`, `collaboration-grid-saved-strip`, `collaboration-grid-syncing-strip`, `timeline-grid-conflict-strip`, `timeline-grid-saved-strip` and `timeline-grid-syncing-strip` differ in 2,881 or 2,972 pixels. The goldens draw the trigger with the secondary button's fill `#161A20` and a hairline border. The product draws it with no fill and no border, as a quiet command. The goldens and the trigger's `tone="quiet"` are both as committed in `41199e16f`, and this iteration changed neither that tone nor the quiet rules, so the difference predates it. The eight are not among the 28 goldens the earlier effort's comparison of 2026-12-23 listed. | As F-60. | Not planned. |
+| F-52 | **A deletion in Network Analysis is confirmed twice to the analyst who made it.** | The same trace: once the named notice ended, the status showed `A Network Flow table was deleted.` for its own five seconds. From source, the table controller sets the named notice and emits the removal, and `useNetworkFlowCollaborationController` answers every removal with the general message; the status draws the notice first and the message when the notice is gone (`NetworkAnalysisWorkspace.tsx`). Before WS-2 gave confirmations a clock, the second never surfaced. | The general message is meant for a change made elsewhere. For the analyst's own deletion it repeats, less exactly, what was just said. | Not planned. Planned on 2026-12-26 as G-53 (§10.3). |
+| F-53 | **Three places the 33 rows did not cover.** | Found by the sweep and the closing scan of §9.29. `ReportingPanel.tsx:185` still names its command `Refresh job status`, where Incident import now says `Check status`. Incident import shows `Checking status…` and `Checking current job status…` two lines apart while one read runs (capture `incident-import-action-checking`; lines 292 and 357). `NetworkFlowTableLifecycle.tsx:206` states a table's version counter: `Current table: name, version 3.` | Each needs a row accepted under D-7. The second is two states of one read drawn as two lines, which wording alone does not settle. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
+| F-54 | **Sixteen sites that append build their own `Load more`, `Load older` or `Show more` command.** | Found while building G-36, by a text search of production source for the command names: `DeploymentUsersPanel.tsx`, `IncidentLanding.tsx`, `ReferencePackAdminPanel.tsx`, `ReportingPanel.tsx`, the Report builder's `ExportPanel.tsx`, `IncidentPanel.tsx`, `ScreenshotPicker.tsx` and `DeckList.tsx`, and in the workbook `DecisionSupersessionEditor.tsx`, `IndicatorLifecycleSupportPicker.tsx`, `ObservationPagingFeedback.tsx`, `NoteAssociationPanel.tsx`, `PartyLinkControls.tsx`, `WorkbookInspectorRecordHistory.tsx`, `WorkbookInspectorReferencedByRegion.tsx` and `WorkbookQueryBrowsingControls.tsx`. Five read at their sites set native `disabled` on the command: the first two, `ReportingPanel.tsx`, `PartyLinkControls.tsx` and `DecisionSupersessionEditor.tsx`. Committed sources, since G-36, uses `aria-disabled` and places focus itself. | No shared part appends; `ListPaging` is for lists read in pages. From source, not run: a command that disables itself natively on its own press is the focus loss of F-32. | Not planned. Planned on 2026-12-26 as G-42 (§10.3). |
+| F-55 | **Three menus keep their own surface, and the control layer has no menu surface.** | `role="menu"` in production source: the Report builder's `MenuButton.tsx`, the surfaces menu in `WorkbookShellTopBar.tsx` and `WorkbookSortControl.tsx`, beside `More views` and the account menu. `shared/menuRoom.ts` (G-25) serves the last two only. A text search finds no block size limit and no scrolling in `MenuButton.tsx` or `WorkbookSortControl.tsx`. | Not rendered: whether any of the three can be taller than its room is not known. A menu added later has no part to use. | Not planned. Planned on 2026-12-26 as G-57 (§10.3). |
+| F-56 | **A write in flight is stated twice where its notice is drawn.** | `WorkbookExplicitPatchRecovery.tsx`: while a write is submitting the notice draws the state line `Saving changes.` and, under it, the message `Saving inspector changes…`. An uncertain outcome draws `The outcome could not be confirmed. The original request is retained.` and `Outcome unconfirmed. Recover the original request.` From source; G-26 made only the accepted change one line. | Two sentences for one state, in two wordings. Each needs a row accepted under D-7. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
+| F-57 | **A saved change still states its version counter away from its field.** | The same file: where the notice is not at its field, the line reads `Saved, version N.` WS-7 took version counters out of the three areas' text (§9.27); the workbook was outside it (F-46). At its field the version is the attribute `data-row-version` since G-26. | A counter in interface text. Belongs with F-46. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
+| F-58 | **The candidate discovery's snapshot holds a field nothing reads.** | `WorkbookCandidateDiscovery.ts` declares `failedRead` on its snapshot and writes it in four places. No production module and no test reads it, at HEAD or now; the two `failedRead` readers in the workbook read the entity candidates hook's own field of that name. The dead-code gate does not see an unread property. | Dead state on a published snapshot. Small. | Not planned. Planned on 2026-12-26 as G-59 (§10.3). |
+| F-59 | **The busy state of a command is written two ways in the workbook.** | A text search of `apps/web/src/workbook`: 9 lines write `aria-busy` as `… \|\| undefined`, absent while idle, as `ListPaging` and the lists of G-35 do. 21 other lines pass a value directly, which for a boolean leaves `aria-busy="false"` on an idle command. Counted by text; the 21 were not each read. | Tests must know which form a site uses, and assertions of G-35's tests changed with the form. No rule states one form. | Not planned. Planned on 2026-12-26 as G-41 (§10.3). |
+| F-60 | **Three audit goldens pass while showing the changes table's cells in the earlier ink.** | The strict comparison of §9.32 (run `ws9-visual-probe-20261226a`): `administrative-audit-inspected-narrow`, `-spacing` and `-zoom` differ from the product in 10,741, 11,939 and 25,823 pixels, by up to 49 levels in a channel. The goldens draw the cell text in muted ink. The product draws the surface's ink since G-18 (§9.23). `-spacing` and `-zoom` equal the committed files; `-narrow` was replaced earlier in the iteration and is the only golden the iteration replaced that differs in a region. | A later return to muted ink would pass, and a reader of these goldens sees the earlier ink. Update mode replaces only a failing comparison, and the guide keeps a golden that satisfies it, so none was forced. | Not planned. Planned on 2026-12-26 as G-64 (§10.3). |
+| F-61 | **Eight status strip goldens show `More views` as a filled, bordered button.** | The same comparison: `collaboration-conflict-strip`, `collaboration-recovered-saved-strip`, `collaboration-grid-recovered-saved-strip`, `collaboration-grid-saved-strip`, `collaboration-grid-syncing-strip`, `timeline-grid-conflict-strip`, `timeline-grid-saved-strip` and `timeline-grid-syncing-strip` differ in 2,881 or 2,972 pixels. The goldens draw the trigger with the secondary button's fill `#161A20` and a hairline border. The product draws it with no fill and no border, as a quiet command. The goldens and the trigger's `tone="quiet"` are both as committed in `41199e16f`, and this iteration changed neither that tone nor the quiet rules, so the difference predates it. The eight are not among the 28 goldens the earlier effort's comparison of 2026-12-23 listed. | As F-60. | Not planned. Planned on 2026-12-26 as G-64 (§10.3). |
 
 ### 9.3 Gap register
 
@@ -1518,6 +1529,7 @@ committed defect.
 | 2026-12-26 | WS-8: "Start WS-8". | §9.31. The four gaps are built: Committed sources appends, `More views` and the account menu take the room they have and mark a cut edge, an attached inspector editor adds no attention entry and its saved notice is one line, and the workbook's seven paged lists use `ListPaging`. 23 seeded faults each fail a check. The suites found three things, all repaired: a focus regression of G-36, a test that read an old sentence, and `First candidates` drawn on a one-page result. 15 goldens are refreshed after review. The stateful and functional suites, 304 affected rows, 41 rows only `ci` runs, the accessibility suite and two visual passes pass. Six findings, F-54 to F-59. No `make check` or `make ci`. |
 | 2026-12-26 | WS-9: "Start WS-9". | §9.32. No product file changed. The scans report no unread or unrendered selector name, no dead class rule and no legacy marker; both guards pass; `make format` and `make generate` leave the tree unchanged. Six lints, four source checks and `make migration-drift` pass. `beyond-check` passed 794 rows; the 11 reached rows outside it and outside `make check` passed by owner, and so did the assurance rows of the two static tools the iteration changed. A strict comparison of 271 fresh captures with their goldens found 11 goldens that pass while stale, 3 from this iteration (F-60) and 8 from before it (F-61); none was forced. `make check` passed: 408 units, 2,089 rows, 377 units from the exact cache. The handoff record of the framework's §9 is written. Not run: `make ci`, a seeded review session. Nothing is committed. |
 | 2026-12-26 | "Commit the tree on to main". | The iteration is one commit on `main`, the commit that holds this row: 608 paths. The other session's untracked `docs/handoffs/assessments-module-refactor-tracker.md` is left out. The workstreams change the same files, so no workstream reverts alone. Only this tracker changed after the validation of §9.32, and `make lint-markdown` passes. Not pushed. |
+| 2026-12-26 | "Go through them": the 18 open decisions of both efforts. | §9.33. Each was put with a recommendation, and all eighteen were answered as recommended; A10 and A13 close with no change. On the answers to A18 and A17 the 17 operation rows that only `make ci` starts ran by owner and passed, and `main` was then pushed to `origin` at `dbc05f8d8`. On A16 the typed Design projection and Design §18 were examined: no typed entry is missing, and eight rules of the units are named by no criterion. No product file changed. Nothing of the answers is drafted or built, and the next iteration is not planned. Only the two trackers changed, and `make lint-markdown` passes. |
 
 ### 9.10 Specification units (WS-S drafts)
 
@@ -6512,3 +6524,1751 @@ was committed to `main` as one commit, the commit that holds this section.
 The record above describes the tree before it: the safe restart command
 then reads that commit, not `41199e16f`, and the open question about the
 commit is answered.
+
+### 9.33 Decisions at closure, 2026-12-26
+
+After the commit the maintainer asked for every open and deferred question
+of both efforts. The list had 112 items in four groups: 18 decisions (A),
+6 unconfirmed choices (B), 53 items of deferred work and findings (C) and 35
+points not verified (D). On "Go through them" the 18 decisions were put one
+at a time, each with a recommendation. A14 was put after A16, so that it
+could take the earlier answers into account, and A17 last, because it
+depended on A18. Groups B, C and D were not gone through.
+
+A1 to A11 belong to the
+[workbook effort](workbook-interaction-feedback-remediation-tracker.md);
+its §8.3 points here.
+
+#### The answers
+
+| No. | Decision | Answer | What follows |
+| --- | --- | --- | --- |
+| A1 | The ink of disabled text: the control layer paints the subtle ink, Design §12.2's six disabled rows name the tertiary ink | Amend Design | A unit to draft: the six rows name `{colors.ink-subtle}`. No code changes. Design's token block already gives the quiet button that disabled ink. |
+| A2 | Where focus goes when an inspector opened from another row's menu or from the view bar closes | The invoker | A unit to draft: Core 03's shortcut line ("return focus to the prior cell") names the invoking row or control, as Design §8.4 does. Then the workbook changes. |
+| A3 | `Owner` in the Decisions inspector shows a member identifier | The member's name | The server projects a label for the field, which is a contract change. The capture risk of step I-7 goes with it. |
+| A4 | Rules built ahead of the specifications | Draft units | Each rule becomes a proposed unit for approval one by one: a focus return does not scroll the grid; the disclosure region moves no row and a focused cell stays in view; an editor of source-preserving text changes only the edited span; a pressed inspector command keeps its place; the view bar's yield order; the paint of a chosen control that is disabled and of a menu; a component-state row for the in-cell conflict mark; the readings of TH-HARNESS-REQ-417. |
+| A5 | What a pending cell shows after a write that had no editor | Show it where known | An inspector submission and Clear contents show the submitted value at once. A paste, a fill and a tag assignment keep the saved value, because the server decides the stored result. A unit for Design §8.2 says both; then the build. |
+| A6 | The key for a line break in a cell | Alt+Enter | A unit to draft: REQ-03-218, Design's keyboard matrix and the sentence of unit IF-8. Shift+Enter then moves up in every cell and in the new row. Then the build. |
+| A7 | The inspector's compact editor at its least width | `Update` below | A unit to draft for the sentence "Primary `Update` and `Close editor` follow the control in the same row group." Then the build. |
+| A8 | Work that needs recovery is stated in a notice and again in the status strip | The strip carries it | A unit to draft: the status strip shows the status with `Review recovery`, and the notice goes. Then the build. |
+| A9 | Content arriving in a nested scrollport above a pressed inspector command | One rule | The scrollport where content arrives takes the movement. Built with a check. |
+| A10 | Tab pressed before a create is acknowledged differs from Tab after it | Accept as it is | Closed. |
+| A11 | The workbook's wording against the vocabulary of WS-7 | Extend it | The strings are proposed for acceptance before they are applied, as D-7 required, and the interface-text rule then covers the workbook. F-46 is its record. |
+| A12 | F-31: a pending authenticator setup | Reopen and say when | No Core change. REQ-01-525 returns the original enrollment and seed to a replay of the same key from the same auth scope, so the tab keeps its key and reopens the setup. From another session the tab says that a setup is pending and until when, and offers no begin. |
+| A13 | F-29: the mapping dialog lists what it requires from its first render | A status | Closed. The list describes the draft that discovery prepared, so it is not a validation message under Design §12.8. Per-field errors keep waiting for input. |
+| A14 | What the next iteration takes | Everything | All 35 findings that are recorded and not planned, and the build work of these answers, with the run failures and the lost keyboard focus first (F-30, F-32, F-35, F-40, F-42). The plan is not written. |
+| A15 | 31 goldens pass while they differ from the product in a region | A reviewed replace | The owning clauses of the harness specification are read first, and a unit is drafted for a step that replaces named captures after review. On its approval the step is built and the 31 are replaced once. |
+| A16 | Whether units OS-1 to OS-10 need a typed entry or an acceptance criterion | Examine it | Examined; the result is below. Nothing changed. |
+| A17 | Pushing `main` | After the 17 rows pass | Pushed; see below. |
+| A18 | The rows that had not run | The 17 rows | Run; all passed. `make ci` and `make release-check` were not run. |
+
+The finding rows of §9.2 keep "Not planned" until the next plan is written;
+F-29 and F-31 carry their answers.
+
+#### The 17 rows
+
+These are the operation rows that only `make ci` starts and that §9.32 left
+out. They ran by owner on the committed tree, with no other run active.
+
+| Run | Owner | Rows | Result |
+| --- | --- | --- | --- |
+| `ws9-always-harness-browser-20261226a` | `harness.browser` | 2 | Pass |
+| `ws9-always-harness-command_surface-20261226a` | `harness.command_surface` | 11 | Pass |
+| `ws9-always-harness-evidence_accounting-20261226a` | `harness.evidence_accounting` | 1 | Pass |
+| `ws9-always-harness-generated_artifacts-20261226a` | `harness.generated_artifacts` | 1 | Pass |
+| `ws9-always-harness-release-20261226a` | `harness.release` | 2 | Pass |
+
+The five runs took about 94 seconds together, and the tree was unchanged
+after them. With §9.32, every row of `make ci` has now run on this tree; the
+aggregate itself has not.
+
+#### The push
+
+`main` was pushed to `origin` at `dbc05f8d8` after the 17 rows passed. The
+remote had not moved, and local and remote are equal. Nothing runs on the
+remote after a push.
+
+#### The typed projection and the criteria (A16)
+
+Read on the committed tree; nothing was run.
+
+- **`contracts/design/presentation.v2.json`.** No unit contradicts an entry,
+  and none needs a new one within what the file holds today.
+  - OS-3: the `read_only` entry still describes a surface that withholds
+    editing. A grid that never edits declares no mode, and the type has the
+    two modes only.
+  - OS-7: the block's stale marker is the compact placement of `refreshing`
+    and `stale_error`, which the file already types.
+  - OS-2: the file holds the Commands page size and no paging rule; the
+    unit adds behaviour and no value.
+  - The units did not touch §10.7, so `transient_confirmation` stands.
+- **`contracts/design/tokens.v1.json`.** It follows Design's token block.
+  The block has no entry for `button.selected` (OS-5), as it has none for
+  `button.ghost` or `icon_button.selected`: the component-state table names
+  colour tokens directly. No entry is missing by that convention.
+- **Design's acceptance criteria are §18,** not §17 as the list of open
+  questions said. There are 69. No unit added or changed one; the workbook
+  effort added `D-AC-087` for its pointer states. These rules of the units
+  are named by no criterion:
+  - the paging rule (OS-2);
+  - a grid that never edits (OS-3);
+  - the least content of the rows view (OS-4; §13.1 has no criterion at
+    all);
+  - that a toggle does not use the tab family (OS-5; `D-AC-041` covers only
+    its row in the matrix);
+  - the file submission (OS-9);
+  - the deck's named save state (OS-1), the attached editor as the cue for
+    its own work (OS-6) and the block's stale marker (OS-7).
+
+  Each has harness checks. §18 makes a rendered design-conformance claim
+  depend on its criteria, so these rules are outside such a claim today. A
+  unit that adds criteria for them is not drafted.
+- **Core and the harness specification.** OS-8 changed criterion AC-178
+  itself. Under `contracts/` the commit changed one file, the entry point
+  list, for the descriptor's removal; whether the preference read's
+  operation should lose a status was not examined. OS-10's typed side is
+  the reachability owner schema, which the commit changed.
+
+#### Where it stands
+
+- **Pushed and clean.** `main` and `origin/main` are at `dbc05f8d8`. The
+  only uncommitted changes are this record in both trackers.
+- **Nothing of the answers is drafted or built.** Eight answers need
+  specification text first (A1, A2, A4 to A8, A15), and the criteria of A16
+  would be a ninth unit.
+- **The next iteration is not planned.**
+- **Groups B, C and D** of the list are unanswered. Group C's findings are
+  in scope of A14; group D's points stay not verified.
+
+## 10. Iteration 2: the open findings and the decisions at closure
+
+Session `2026-12-26/other-surfaces-iteration-2` on `main@dbc05f8d8`. On
+"Write the plan" the maintainer asked for the plan of the next iteration,
+which by answer A14 of §9.33 takes every finding that §9 recorded and did not
+plan, and the build work of the answers A1 to A16. This step updates only
+this tracker. No code changed, and no harness run or review session was
+started for it: the evidence is the records of §9.2 and §9.33, the open
+items of both trackers, and the reads and counts of §10.1.
+
+The plan applies the five principles of §9. It is the controlling plan for
+the iteration and follows the
+[planning framework](cartulary_modular_refactor_planning_framework.md). Each
+workstream is its own slice and is recorded in §10.10 before the next one
+starts.
+
+**Target.** The seam of §9, widened from three surfaces to the whole web
+client: what a surface takes from the shared parts (the control layer, the
+shared presentation parts, the cell-write projection, the browser fixtures)
+and what it still does by hand. Most gaps are again one site doing by hand
+what a shared part does elsewhere, or a rule that the code follows and no
+specification states. Two workstreams lie outside the seam and can leave the
+iteration without touching another gap: WS-30 (server and data) and WS-32
+(goldens and the review tool).
+
+### 10.1 Baseline and method
+
+| Check | Result |
+| --- | --- |
+| Baseline | `main@dbc05f8d8`, equal to `origin/main`. Uncommitted: the record of §9.33 and this plan in this tracker, the matching record in the workbook tracker, and another session's untracked `docs/handoffs/assessments-module-refactor-tracker.md`. |
+| Inputs | The 35 findings F-25 to F-44, F-46 to F-50 and F-52 to F-61 of §9.2, of which F-29 is closed by A13. The answers A1 to A16 of §9.33. The deferred items and the points not verified of the list of open questions of 2026-12-26; that list is a scratch file, so §10.7 and §10.8 restate each item they use. |
+| Guards at the baseline | From §9.32 and §9.33, on the tree this commit holds: the dead-code gate, the selector contract, the stored-timestamp rule and the interface-text rule report nothing; `make check` passed with 2,089 rows; every row of `make ci` has run and passed, the aggregate itself has not. |
+| Counts made for the plan | Text searches of production source under `apps/web/src`, tests left out, none read site by site. Native `disabled` fed on one line from a pending, busy, submitting, working, loading or saving expression: 108 lines (workbook 71, Report builder 13, shell 12, Network Analysis 11, reporting 1); the lines hold form fields as well as commands. `aria-busy`: 63 lines, 20 of them in the form that is absent while idle; not sorted into commands and regions. Native `fieldset`: 49 in 39 workbook files; the one elsewhere is the layer's own `FieldGroup`. Native `label`: workbook 79, shell 46, Report builder 13, Network Analysis 7; `labelBlockStyle` has 33 uses and the layer's `FieldLabel` 4. `summary`: 38 in 32 files, with 3 uses of `DisclosureSummary`. `role="menu"`: `AccountApplicationMenu.tsx`, the Report builder's `MenuButton.tsx`, `SystemViewSwitcher.tsx`, `WorkbookShellTopBar.tsx` and `WorkbookSortControl.tsx`. Suppressions of the native-element lint rule: 2. |
+| View schemas read | The 17 files of `contracts/view-schemas`. Nine fields carry `direct_reference_contract_id: "incident_member_user_ref_v1"` and two creator fields carry none; all eleven have `read_kind: "text"` (F-62). |
+| Files read in part | `WorkbookActiveSurfaceFrame.tsx` (the recovery notice), `NetworkFlowMappingPanel.tsx`, `packages/grid-adapter/src/semanticDataState.ts`, `packages/ui-contracts/src/designPresentation.ts`, `contracts/design/presentation.v2.json` and `tokens.v1.json`. Every other site is known from its finding's record, and its gap says so. |
+| Owner clauses reread | Design §8.2 (pending cell), §10.7, §12.5, §12.7 (the `Update` sentence), §12.8 (validation messages), §18 and the token block's `button-quiet`; Core 03 REQ-03-218 and REQ-03-220; Core 01 REQ-01-525; harness TH-HARNESS-REQ-056 and TH-HARNESS-REQ-255. |
+| Not read | The Recovery NLSpec (G-62). The Network Flow NLSpec beyond the search of F-26 (G-55). The harness specification's clause on the review context (G-65) and on backend-boundary rules (G-61). Core's rules for member-reference reads (G-49). Design's rules for tablist keys (G-54) and for a form label's type (G-56). A gap that rests on one of these starts by reading it. |
+| Limits | Nothing was run for the plan. The counts are text searches, so an expression split over lines is not seen. Eight gaps start with a trace (G-37, G-38, G-41, G-49, G-53, G-58, G-59, G-65); if a trace contradicts the remediation written here, the gap is rewritten in §10.3 before it is built. |
+
+### 10.2 Findings added by the plan
+
+The findings of §9.2 keep their IDs; each row there now names its gap. These
+three come from the reads of §10.1.
+
+| ID | Finding | Evidence | Risk | Classification |
+| --- | --- | --- | --- | --- |
+| F-62 | **A member reference is read as text in ten views.** | Nine fields with the member reference contract: `decision.owner_user_id`, `evidence.owner_user_id`, `finding.owner_user_id`, `handoff.outgoing_owner_user_id`, `handoff.incoming_owner_user_id`, `lesson.owner_user_id`, `status_review.review_owner_user_id`, `task.owner_user_id`, and the read-only `assessment.assessor`. Two creator fields with no reference contract: `investigative_query.created_by_user_id` and `note.created_by_user_id`. Each has `read_kind: "text"`. | Answer A3 named `Owner` in the Decisions inspector. The same identifier shows wherever one of the eleven fields is drawn. How the reference editor and the inspector's reference summary name a member was not read. | Owner-required behaviour missing; G-49. |
+| F-63 | **Commands disable themselves natively while their request runs across the client, not only in the shell.** | 108 lines by the search of §10.1, against the 21 that F-32 counted in the shell with a wider pattern. The probe of F-32 ran on one command. | The focus loss of F-32 is to be expected at every such command, and at a form field that holds focus when its form submits. Only one site was run. | Defect pattern; G-41. |
+| F-64 | **Eight rules of the adopted units are named by no criterion of Design §18.** | §9.33, "The typed projection and the criteria". | A rendered design-conformance claim under §18 does not cover them. | Specification gap; G-66. Closed on 2026-12-26: unit OS-25 gave each of the eight rules a criterion (§10.11). |
+| F-65 | **Text is still painted in the tertiary ink in three places.** Network Analysis paints a disabled input and a disabled select in it on `surface-2`, 3.67:1, and an input's placeholder in it; the workbook's record history paints an empty-state line in it. | Found while drafting unit OS-11, 2026-12-26: `networkFlow/NetworkFlowControls.tsx` and `workbook/inspector/WorkbookRecordHistoryPresentation.tsx`. Ratios computed from Design's tokens; nothing rendered. | The disabled fields follow today's `text_input.disabled` row and differ from Design since OS-11 was adopted on 2026-12-26. All three are below the 4.5:1 of §14.3 for text. | Implementation gap. Not planned; it fits G-56, the fields of WS-29. |
+
+### 10.3 Gap register
+
+Kinds are those of §9.3: **removal**, **structure** and **visible**. A gap
+that needs a unit of §10.11 or a decision of §10.4 says so and does not start
+without it. "Trace first" means that the gap's first step reads or runs what
+the plan did not, and that the remediation is rewritten here if the trace
+contradicts it.
+
+#### Run failures (WS-22)
+
+**G-37. A picture's canvas controls live as long as their part (F-30).
+Visible only in that keys are no longer lost. Trace first.**
+
+- Remediation: reproduce by order first: hold the picture's preview read
+  after a cover is added and send the keys while it is held. Then give the
+  canvas controls of an image part a target that comes from the part's own
+  stored geometry, so that drawing the picture again changes the pixels
+  under the controls and never removes them. The trace says which of the
+  two is withdrawn today, the grid or the drawn picture.
+- Area: implementation, tests.
+- Rationale: a control that is removed and made again drops focus to the
+  page, and keys pressed in that window are lost without a sign. A wait in
+  the test would hide this from the row and leave it in the product.
+- Long-term benefit: a part's controls depend on the part and not on the
+  paint state of its picture, which later kinds of part inherit.
+- Compatibility and migration: none. No stored shape and no text changes.
+- Risk if left: an analyst who moves a new cover by keyboard loses moves at
+  random, and the builder's visual row fails some runs, as it did twice on
+  2026-12-25.
+- Passes when: the forced-order check fails before the change and passes
+  after it; the builder's visual row passes 20 of 20 runs of
+  `make test-stress` under CPU load; no golden changes.
+
+**G-38. The grid's selection cannot name a position that is gone (F-40).
+Structure. Trace first.**
+
+- Remediation: reproduce first: set the runtime-error gate on
+  `collaboration.spec.ts` and run its multi-client row under
+  `make test-stress` until the error shows, then read the stack. The error
+  is `RangeError: Invalid index : 4` from `Array.prototype.with`, reached
+  from the grid library's `selectCell`; neither the adapter nor the
+  workbook calls `.with(`, so the adapter hands the library a position that
+  the rendered rows or columns no longer have. The expected fix is at the
+  adapter: it keeps the selection as identities, a row key and a field key,
+  and resolves them to a position against the set it renders when it calls
+  the library. An identity that has left resolves to no selection.
+- Area: implementation (grid adapter), tests.
+- Rationale: clamping an index hides which cell was meant. An identity
+  either resolves or does not.
+- Long-term benefit: selection survives live inserts, deletes and column
+  changes by construction, on every grid.
+- Compatibility and migration: none.
+- Risk if left: an exception in selection while another analyst deletes or
+  restores a row. What the analyst then sees was never determined, and G-39
+  cannot start.
+- Passes when: an adapter unit check that removes the selected row and the
+  selected column fails before the change and passes after it; the
+  collaboration row passes 20 of 20 stress runs with the gate on.
+
+**G-39. Every browser row rejects runtime errors (F-42). Structure, tests
+only. Depends on G-37 and G-38.**
+
+- Remediation: measure first: one pass of the three suites with the gate
+  reporting and not failing lists what each row logs. Then `reject` becomes
+  the fixtures' default. The `runtimeErrors` option leaves the 44 files that
+  set it. `rejectUnexpectedPageErrors` and its ten callers are deleted, and
+  so are the two listeners in `evidence-integration.spec.ts` and
+  `timeline-range-selection.spec.ts`. A test that provokes an error
+  declares the message it expects, as the 44 files do today.
+- Area: tests (browser fixtures), documentation (the e2e guide).
+- Rationale: two mechanisms serve one purpose, and 135 of the 179 spec
+  files do not set the option. Ten of those check page errors in single
+  tests, and two keep a listener of their own.
+- Long-term benefit: an uncaught error or a console error fails the row
+  that causes it, whichever surface the row drives.
+- Compatibility and migration: none in the product. Rows may begin to fail
+  on errors that exist today; each is a finding that is fixed or declared
+  before the default changes.
+- Risk if left: an error such as F-40 stays invisible in three quarters of
+  the files.
+- Passes when: no spec file sets the option; the three suites pass with the
+  default; a page error seeded in a workbook row fails that row; every
+  unexpected entry of the measuring pass is fixed or declared.
+- Stays as it is: failed requests are not judged, an error after settlement
+  has begun is not counted, and the rows run in Chromium only.
+
+**G-40. A test names the presentation a size must show (F-35). Tests
+only.**
+
+- Remediation: after a viewport change the test states which presentation
+  of the inspector's section navigation that size shows by Design, and
+  waits for it. `settledAlternative` accepts whichever presentation is
+  visible, which is true at once after a resize and before the inspector
+  has measured its new width; it stays for the places where both are legal.
+  Its other callers are swept for a viewport change before the call.
+- Area: tests.
+- Rationale: the row adapted to what it saw and so could see the old state.
+  Stating the expected presentation also checks the product, which the
+  adaptive read did not.
+- Long-term benefit: the row fails only when the inspector shows the wrong
+  presentation for its width.
+- Compatibility and migration: none.
+- Risk if left: the accessibility suite fails some runs for a reason that
+  is not the product's.
+- Passes when: the row passes 20 of 20 stress runs under CPU load, and
+  fails when the navigation is kept folded at 1280 px.
+
+#### Commands that wait (WS-23)
+
+**G-41. A command has one pending state, and it keeps focus (F-32, F-59,
+F-63). Visible. Trace first.**
+
+- Remediation: sort the 108 lines into commands and form fields, with the
+  compiler and not the text search. The layer's `Button`, `IconButton` and
+  `MenuItem` take one property that means "my own request is running". It
+  sets `aria-busy="true"` and `aria-disabled="true"`, ignores activation
+  and leaves the element focusable; the layer's loading paint already keys
+  on `aria-busy`. Call sites stop writing `aria-busy` on a control and stop
+  feeding a pending expression into native `disabled`, which keeps the
+  meaning "unavailable for a reason other than its own request". A rule in
+  `make lint CHECK=frontend-boundary` rejects `aria-busy` written on a
+  layer control outside the layer. The rule in the authenticator setup
+  block that counts a blur from a control that has just become unavailable
+  as focus still held (§9.24) is deleted. A form field that holds focus
+  when its form submits has the same hazard; what a field does then is
+  settled in this gap's first step, and by a unit if Design must say it.
+- Area: implementation, tests, documentation (the control layer's guide).
+  Specification: none expected. Design §12.2 lists `button.loading` as
+  `tabbable` with `aria-busy=true`; WS-21 confirms that no sentence needs
+  to change.
+- Rationale: Chrome drops focus from a button that disables itself and
+  jsdom does not, so unit tests cannot see it. One property makes the right
+  behaviour the only way to say "pending".
+- Long-term benefit: Enter on any command keeps the analyst's place, and
+  tests read one form of the busy state.
+- Compatibility and migration: an idle command no longer carries
+  `aria-busy="false"`. Tests that assert `disabled` on a pending command
+  assert `aria-disabled`. No text changes. The loading paint is unchanged
+  by design, so a golden that differs is a finding.
+- Risk if left: after Enter on such a command the next Tab starts from the
+  top of the document or the dialog.
+- Passes when: a browser check on one command of the shell, the workbook,
+  Network Analysis and the Report builder finds focus on the command while
+  its request is held, and fails before the change; the lint rule fails on
+  a seeded site; the setup block's row passes without its blur rule.
+
+**G-42. One part appends to a list (F-54). Structure, visible at five
+sites. Depends on G-41.**
+
+- Remediation: a shared part beside `ListPaging` for lists that append. It
+  owns the command with the owner's label, its pending state through G-41,
+  the focus on the first added row, and a failed continuation that keeps
+  the loaded rows and offers `Retry`. The sixteen sites of F-54 and
+  Committed sources (G-36) use it.
+- Area: implementation, tests.
+- Rationale: G-36 built this behaviour once, for one list. Sixteen sites
+  each build their own command, and five disable it natively.
+- Long-term benefit: a list added later appends the same way, and one
+  selector function names the command.
+- Compatibility and migration: the five natively disabled commands take the
+  loading paint. Labels do not change.
+- Risk if left: seventeen ways to append, five of them with the focus loss
+  of F-32.
+- Passes when: no production file outside the part renders a `Load more`,
+  `Load older` or `Show more` command; the part's unit row covers focus,
+  failure and the pending state; a browser row appends on one list of each
+  area by pointer and by key.
+
+#### Workbook focus and keys (WS-24)
+
+**G-43. Closing an inspector returns focus to what opened it (A2).
+Visible. Needs unit OS-12.**
+
+- Remediation: the inspector records its invoker when it opens: the cell of
+  the row whose menu opened it, the view bar control, or the active cell
+  when a key opened it. Closing returns focus there without moving the
+  grid, as the two present returns do (`useTimelineRowActionMenu.ts`,
+  `useWorkbookGridContinuity.tsx`). An invoker that is gone falls back to
+  the active cell and then to the grid. One function owns the return on
+  every surface, and the same-field conflict resolver's return goes through
+  it.
+- Area: specification (Core 03 REQ-03-220), implementation, tests.
+- Rationale: the analyst lands on what they inspected. Design §8.4 already
+  says "invoking row/control"; Core 03's shortcut list says "the prior
+  cell", and the code follows that.
+- Long-term benefit: Core, Design and the code state one rule, and a new
+  way to open an inspector declares its invoker and gets the return.
+- Compatibility and migration: with a cell on row A active and the
+  inspector opened from row B's menu, focus now lands on B's cell, which
+  becomes the active cell. Tests that assert the return to A change.
+- Risk if left: Core and Design disagree, and the next focus change picks
+  one of them by accident.
+- Passes when: browser rows find focus on row B's cell with the grid's
+  scroll unchanged, on the view bar control when it opened the inspector,
+  and on the active cell when the invoker's row left while the inspector
+  was open; each fails with the present return.
+
+**G-44. Alt+Enter inserts a line break, and Shift+Enter moves up (A6).
+Visible. Needs unit OS-20.**
+
+- Remediation: in the grid editors that take line breaks, Alt+Enter inserts
+  the line break and keeps the editor. Shift+Enter commits and moves up in
+  every cell and in the new row, as Enter moves down. The key handling is
+  in `TimelineScalarEditor.tsx`, `WorkbookGridEditorControl.tsx`,
+  `useTimelineGridAnchorController.ts` and
+  `useTimelineKeyboardController.ts`; the fields are recounted at the start.
+- Area: specification (Core 03 REQ-03-218, Design's keyboard matrix, the
+  sentence of unit IF-8), implementation, tests.
+- Rationale: Shift+Enter pressed by habit in a short field stores a line
+  break that the saved cell shows as a space. Spreadsheets use Alt+Enter,
+  and Shift+Enter then means the same thing in every cell.
+- Long-term benefit: one meaning for each departure key across the grid.
+- Compatibility and migration: an analyst's habit changes: Shift+Enter no
+  longer inserts a line break. Stored values do not change. The Inspector's
+  editors are outside the gap.
+- Risk if left: stray line breaks in short fields, hard to see once saved.
+- Passes when: unit and browser rows show the line break on Alt+Enter with
+  the editor kept, and the move up on Shift+Enter in a multiline field, a
+  single-line field and the new row; any text that names the key says
+  Alt+Enter.
+
+**G-45. A nested scrollport takes the movement of content that arrives in
+it (A9). Visible only in that a press is no longer lost. Needs unit
+OS-15.**
+
+- Remediation: the owner of the inspector's reading position holds a
+  pressed control's place against every scrollport between the control and
+  the inspector body, not against the body alone. When content arrives
+  above the control inside a nested scrollport, that scrollport's offset
+  takes its height. The two commands that did nothing once and were never
+  examined again, on the pivot row and the Evidence row, are run under the
+  same forced-order check.
+- Area: specification (the rule of A4 with no exception), implementation,
+  tests.
+- Rationale: "a pressed command keeps its place" has one exception today,
+  and no row covers it.
+- Long-term benefit: the rule holds for any nesting an inspector section
+  adds later.
+- Compatibility and migration: none.
+- Risk if left: a press that lands on a control that has just moved does
+  nothing, with no message.
+- Passes when: a forced-order browser check commits content inside a nested
+  scrollport between press and release and finds the command under the
+  pointer and activated; it fails before the change.
+
+#### Cell state and inspector editing (WS-25)
+
+**G-46. A pending cell shows the submitted value wherever the client knows
+it (A5). Visible. Needs unit OS-19.**
+
+- Remediation: the cell-write projection (`workbookCellWriteProjection.ts`)
+  carries the submitted value for the writes whose stored result the client
+  knows: an inspector submission (`WorkbookExplicitPatchOwner.ts`) and
+  Clear contents (`WorkbookBatchOperationOwner.ts`). The cell draws that
+  value under its pending marker, and an editor opened on it starts from
+  it. A paste, a fill and a tag assignment keep the saved value, because
+  the server decides the stored result. A rejection returns the saved value
+  and is handled where it is today.
+- Area: specification (Design §8.2), implementation, tests, goldens.
+- Rationale: Design §8.2 says that a pending cell shows the submitted
+  value. The code does so for editor commits only.
+- Long-term benefit: one rule a reader can state: the cell shows what was
+  submitted when the client knows it, and what is saved when it does not.
+- Compatibility and migration: cells change at submission, not at
+  acceptance. No wire or stored shape changes.
+- Risk if left: an analyst reads the old value under a pending mark and
+  types the change again.
+- Passes when: browser rows that hold the response show the new value with
+  the marker after an inspector `Update` and after Clear contents, the
+  saved value after a rejection, and the saved value during a paste; new
+  goldens show a batch's and an inspector submission's pending cells, which
+  no capture holds today.
+
+**G-47. `Update` sits under the compact control (A7, and what G-26 left).
+Visible. Needs unit OS-21.**
+
+- Remediation: in the compact row of `WorkbookInspectorDetails.tsx` the
+  control shares its line with Clear and `Close editor` only. `Update` sits
+  in the line under the control, with the unsaved change. That line belongs
+  to the attached editor from the moment it attaches, so nothing opens
+  under the control when a draft first differs. The entry that appears when
+  an editor closes with its draft takes that place and moves no row under
+  it, where it moves them by 32 px today.
+- Area: specification (Design §12.7), implementation, tests, goldens.
+- Rationale: at the inspector's least width the control is about 110 px
+  wide, and a value above about twelve characters wraps.
+- Long-term benefit: the control's width no longer depends on how many
+  commands the row holds.
+- Compatibility and migration: the compact row is one line taller while
+  its editor is attached. No text changes.
+- Risk if left: values wrap inside the control, and the rows under a field
+  move twice during one edit.
+- Passes when: a geometry row measures the control at inspector widths of
+  420 px and at the 1440 and 1920 px windows against the width the unit
+  states; the rows under the field do not move when a draft first differs
+  or when the editor closes with its draft; a golden shows a compact row
+  with its editor attached, which none does today.
+
+**G-48. The status strip carries `Review recovery` (A8). Visible. Needs
+unit OS-22.**
+
+- Remediation: the strip's status for work that needs recovery carries the
+  action. The `Recovery attention` section in
+  `WorkbookActiveSurfaceFrame.tsx` is deleted, and its wrapper
+  `WorkbookWorkAreaAttention` with it if the notice was its only content,
+  which the gap reads first.
+- Area: specification (Design §10.1), implementation, tests, goldens.
+- Rationale: the notice repeats the strip's text one line above it.
+- Long-term benefit: one place states what needs the analyst's attention.
+  The notice's fractional height and the 41 px by which it moves the
+  browsing strip go with it.
+- Compatibility and migration: the notice and its selector name are
+  removed. Tests that press its button press the strip's.
+- Risk if left: two statements of one status, and a work area whose lower
+  edge sits on a fraction of a pixel while the notice shows.
+- Passes when: the status is drawn once; Tab reaches the action in the
+  strip and it opens Recovery; the grid's lower edge is on a whole pixel
+  and the browsing strip does not move when recovery work appears; the
+  goldens that showed the notice are reviewed and refreshed.
+
+#### Member names (WS-26)
+
+**G-49. A member reference shows the member's name (A3, F-62). Visible.
+Needs unit OS-24. Trace first.**
+
+- Remediation: read Core's rules for these fields first, and how the
+  reference editor (`stable-reference` in `WorkbookGridEditorControl.tsx`)
+  and `GenericInspectorReferenceSummary.tsx` name a member today. Then the
+  row read carries the member's display label beside the identifier,
+  resolved by the server in the same read, also for a member who has left
+  the incident. The field's read kind says that it is a member reference.
+  The grid, the inspector and History show the label; identity, writes and
+  filters keep the identifier. Whether a sort on the field orders by label
+  is settled in the unit.
+- Area: specification (Core), contracts (view schemas, the row read),
+  server, client, tests, goldens.
+- Rationale: the eleven fields of F-62 show an identifier where an analyst
+  expects a person.
+- Long-term benefit: a member reference is a declared kind of field, so a
+  twelfth field gets the name without a line of its own.
+- Compatibility and migration: the row read and the view schemas change,
+  and the generated clients with them. No stored data changes and no
+  migration is expected.
+- Risk if left: analysts read identifiers as owners in ten views, and the
+  `Owner` value makes one capture differ about once in 1,300 desktop runs.
+- Passes when: a check over the view schemas fails when a field whose key
+  ends in `_user_id` reads as text; browser rows show the name in the grid
+  and the inspector for a writable field and a read-only one, and for a
+  member who has left; the capture of the Decisions inspector needs no rule
+  for `Owner`.
+
+#### Account and shell (WS-27)
+
+**G-50. A pending authenticator setup can be reopened and says when it
+ends (A12, F-31). Visible. Depends on G-41.**
+
+- Remediation: the Security tab keeps the key of its begin request, in
+  memory and for the page's life, for as long as its setup is pending;
+  `accountSecurityModel.ts` makes a new key for every begin today. Pressing
+  the command again then replays the request, and by REQ-01-525 the server
+  returns the same enrollment and seed. When the state resource reports a
+  pending setup and the tab holds no key, as on another device or after a
+  reload, the tab says that a setup is pending and until when, from
+  `pending_expires_at`, and offers no begin until then. The begin command
+  is not drawn above the key while the tab holds a setup.
+- Area: implementation, tests, goldens. Specification: none.
+- Rationale: an analyst who closes the dialog before entering the code gets
+  a conflict for up to ten minutes, with no word on when it ends.
+- Long-term benefit: the tab shows each state the server can report and
+  offers only what that state allows.
+- Compatibility and migration: none on the wire. One new sentence, accepted
+  with the strings of G-63.
+- Risk if left: an analyst locked out of setup for ten minutes concludes
+  that it is broken.
+- Passes when: unit and browser rows show the same key after the dialog is
+  closed and the command pressed again; the sentence with the time and no
+  begin command for a pending state without a key; the command again after
+  the time has passed. The Security tab gets a golden; it has none.
+
+**G-51. Shell panels share one header and keep their own heights (F-33,
+F-34, F-36). Visible.**
+
+- Remediation: the two dialogs of `DeploymentUsersPanel.tsx` and the dialog
+  of `IncidentCreationForm.tsx` use `PanelHeader`; the New incident
+  dialog's close becomes the icon and keeps its accessible name.
+  `PanelHeader`'s side inset becomes the body's, `--ct-spacing-md`. The
+  incident summary's rows keep their own spacing whatever the height of
+  the card beside it; F-36 measured the effect and did not read the rule,
+  so the gap reads it first.
+- Area: implementation, tests, goldens.
+- Rationale: G-33 gave the drawer and one dialog a shared header and left
+  three dialogs and a 1.6 px difference behind.
+- Long-term benefit: one header part for every panel of the shell.
+- Compatibility and migration: every capture that shows a panel header
+  moves by 1.6 px in the header. No text changes.
+- Risk if left: a title that sits off the content under it, and a card
+  whose spacing depends on its neighbour.
+- Passes when: a geometry check finds the title's left edge on the body
+  content's left edge in the drawer and in a dialog; the summary's label
+  spacing is equal with and without a review in the lifecycle card; the
+  three dialogs draw `PanelHeader`.
+
+**G-52. A status says one true thing (F-47, F-49). Visible.**
+
+- Remediation: the incident directory's model knows whether a search is
+  active, so with a search that matches nothing the table's empty state is
+  the only message. Reference packs draws the cancellation-requested
+  sentence only until the operation ends.
+- Area: implementation, tests, goldens.
+- Rationale: each case shows two messages of which one is false.
+- Long-term benefit: a model's status is derived from the state it
+  describes and not from one test of it.
+- Compatibility and migration: none. No new string.
+- Risk if left: `No visible incidents yet.` under a search, and "may still
+  finish" under `Canceled`.
+- Passes when: unit rows for both models fail before and pass after; the
+  captures `incident-create-recovery-zoom` and `reference-pack-canceled`
+  show one message each.
+
+#### Network Analysis (WS-28)
+
+**G-53. The analyst's own deletion is confirmed once (F-52). Visible.
+Trace first.**
+
+- Remediation: read how a removal event names its author. The general
+  message of `useNetworkFlowCollaborationController` is for a change made
+  elsewhere; a removal that this session requested is answered by the
+  named notice alone.
+- Area: implementation, tests.
+- Rationale: the second message repeats, less exactly, what was just said.
+- Long-term benefit: the collaboration message keeps one meaning, that
+  someone else changed something.
+- Compatibility and migration: none.
+- Risk if left: ten seconds of confirmation for one deletion, the second
+  half of it vague.
+- Passes when: the delete row's status shows the named notice and then the
+  count alone; a deletion by another client still shows the general
+  message.
+
+**G-54. View switches are tabs that say `aria-selected` (F-43). Visible to
+assistive technology.**
+
+- Remediation: `Rows`, `Rejected` and `Graph`, and `Explore` and `Saved`,
+  in `NetworkAnalysisWorkspace.tsx` become tablists with `aria-selected`
+  and named panels, as the workbook's surface tabs are; Design's rules for
+  a tablist's keys are read first. The layer's `Tab` no longer accepts
+  `aria-pressed` and no longer paints it as selected, so the compiler keeps
+  the tab family from serving as a toggle, which unit OS-5 forbids.
+- Area: implementation, tests.
+- Rationale: assistive technology announces a view switch as a pressed
+  button.
+- Long-term benefit: the tab family has one selected attribute per use,
+  enforced by its type.
+- Compatibility and migration: the announcement changes, and so do tests
+  that read `aria-pressed`. No pixel changes.
+- Risk if left: the layer keeps painting a misuse as correct.
+- Passes when: an accessibility row asserts the roles and `aria-selected`;
+  the layer's unit row shows no selected paint for a tab that carries
+  `aria-pressed`; the type lint rejects a `Tab` with that attribute.
+
+**G-55. The rejected-rows grid shows its headers whole (F-26). Visible.
+Needs D-17.**
+
+- Remediation: read the Network Flow NLSpec's clause on column widths and
+  what else reads `contracts/network-flow/presentation.v3.json`. Then give
+  the first two columns of its second grid schema default and least widths
+  that hold their headers at the adopted type, as G-13 did for the rows
+  view, and regenerate.
+- Area: contracts (Network Flow presentation), tests, goldens.
+- Rationale: `Source ro…` and `Source col…` at 100% zoom.
+- Long-term benefit: the header check of G-13 covers both views.
+- Compatibility and migration: a typed contract changes and its generated
+  readers with it. No stored data changes.
+- Risk if left: clipped headers on the view an analyst opens to find out
+  why rows were rejected.
+- Passes when: the header geometry check of G-13 runs on the rejected view
+  and passes; the golden `network-flow-analysis-rejected-diagnostics` shows
+  both headers whole.
+
+#### The control layer's remaining native parts (WS-29)
+
+**G-56. Field groups and labels follow one rule across the client (F-27,
+F-28). Visible.**
+
+- Remediation: the workbook's 49 native `fieldset` elements use the
+  layer's `FieldGroup`. `labelBlockStyle` is deleted and form labels use
+  `FieldLabel`; Design's type for a form label is read first, and the layer
+  follows it if it differs. The 145 native `label` elements are sorted
+  during the conversion into field labels and the wrappers of checkboxes
+  and radios. The native-element lint rule then restricts `fieldset` as it
+  restricts `button`.
+- Area: implementation, tests, goldens, documentation.
+- Rationale: G-17 converted the 26 field sets of three areas and left 49 in
+  the workbook, and it left two label rules on one form.
+- Long-term benefit: a rule can be enforced once no exception is left.
+- Compatibility and migration: administration labels change from 0.82rem
+  at weight 700 to the layer's label. Workbook field sets lose their own
+  frame resets. No text changes.
+- Risk if left: a chooser's label that is smaller than its neighbours', and
+  a lint rule that cannot be switched on.
+- Passes when: no production file holds a native `fieldset`; the lint rule
+  is on and fails on a seeded one; `labelBlockStyle` is gone; the differing
+  goldens are reviewed and refreshed once.
+
+**G-57. Menus, conflict marks and disclosures are layer parts (F-44, F-55).
+Structure, visible where a menu's surface differed.**
+
+- Remediation: the layer gets a menu surface that owns the paint, the room
+  (`shared/menuRoom.ts`) and a block-size limit with scrolling; the five
+  `role="menu"` sites of §10.1 use it. The two conflict marks in
+  `useTimelineScalarRenderers.tsx` become the layer's picture part with its
+  marker kind, and the last two suppressions of the native-element rule
+  go. The 38 `summary` elements are sorted, and those that do not use
+  `DisclosureSummary` convert; the earlier effort named four as off the
+  layer.
+- Area: implementation, tests, goldens.
+- Rationale: three menus keep their own surface, and whether one can be
+  taller than its room was never rendered.
+- Long-term benefit: a menu, a mark or a disclosure added later has a part
+  to use, and the native-element rule has no exception.
+- Compatibility and migration: a menu whose surface differed changes paint.
+  No text changes.
+- Risk if left: a menu that runs off the window on a small one.
+- Passes when: no production file outside the layer's part sets
+  `role="menu"`; no suppression of the native-element rule remains; a
+  browser check in a short window scrolls inside a menu; the open
+  `More views` menu has a golden, which it lacks today.
+
+**G-58. One model for the earlier cursors of a paged read (F-25).
+Structure. Needs D-18. Trace first.**
+
+- Remediation: trace the eight owners of F-25 and saved-view discovery. The
+  gap is built only if one model holds every owner's admission and failure
+  rules and the bounds of Core 03 REQ-03-022A and REQ-03-310 without an
+  option per owner. If it does not, the trace's result goes to §10.7 and
+  the gap closes unbuilt.
+- Area: implementation, tests.
+- Rationale: eight lists of one thing. §9.7 left them because no trace
+  existed; the answer A14 takes them.
+- Long-term benefit: a ninth paged read does not write a ninth list.
+- Compatibility and migration: none intended.
+- Risk if left: a fix to one owner's cursor handling is not made in the
+  other seven.
+- Passes when: the trace is recorded; if built, each owner's unit rows pass
+  unchanged and no owner keeps a cursor list of its own.
+
+**G-59. Dead state and hand-made duplicates (F-48, F-58). Removal. Trace
+first for two parts.**
+
+- Remediation: delete `failedRead` from the snapshot of
+  `WorkbookCandidateDiscovery.ts`. Reference packs' three counts use the
+  count function of G-30 (`ReferencePackAdminPanel.tsx`, lines 399, 400 and
+  418 at F-48's reading). Trace the `inspector` branches for scalar fields
+  in the Timeline draft registry, keyboard controller and write
+  coordination, and delete those that no production path reaches. Trace
+  whether a cell's `stale` state has a source in the product; if it has
+  none and Design names the state, that is put to the maintainer and not
+  removed here.
+- Area: implementation, tests.
+- Rationale: the dead-code gate does not see an unread property or a
+  branch behind a value that is never passed.
+- Long-term benefit: the code that remains is code a path reaches.
+- Compatibility and migration: Reference packs reads `1 pack key selected`
+  where it reads `1 pack keys selected`. Nothing else is visible.
+- Risk if left: branches that a reader maintains and no analyst reaches.
+- Passes when: the type lint and the dead-code gate pass; the three counts
+  read correctly at one and at two; both traces are recorded.
+
+#### Server and data (WS-30)
+
+**G-60. A member's missing object is a server fault, and `PUT` only updates
+(F-39). Needs D-15 and unit OS-26.**
+
+- Remediation: both preference reads answer a missing object, after the
+  membership check has passed, as an internal error and not as
+  `incident_not_found`. Both `PUT` operations lose the path that creates
+  the object, and Core 01 loses the two clauses "create it if it does not
+  yet exist".
+- Area: specification (Core 01), server, contracts if a status list
+  changes, tests.
+- Rationale: since §9.25 no member and no incident can lack its object, so
+  a missing one is a broken invariant, and the create path is unreachable.
+- Long-term benefit: the client does not recheck access for a server
+  fault, and the server holds no path that nothing can reach.
+- Compatibility and migration: a client that relied on `PUT` to create the
+  object has none to rely on; the web client does not. No stored data
+  changes.
+- Risk if left: a fault reported as a client error.
+- Passes when: server tests remove the row and find the internal error on
+  both reads and both writes; the OpenAPI checks and
+  `make lint CHECK=backend-boundary` pass.
+
+**G-61. Test fixtures create a membership the way the product does (F-37).
+Tests only. The guard needs D-20.**
+
+- Remediation: `storetest.SeedIncidentMembershipSQL`,
+  `networkflowsupport/authorization.go` and the six tests of F-37 create
+  memberships through the composed fixture, which writes both rows. With
+  D-20 the backend-boundary rule that keeps test SQL off the collaboration
+  tables also covers the membership tables, after its owning clause in the
+  harness specification is read.
+- Area: tests, and tools with D-20.
+- Rationale: those tests run on a state the product can no longer produce.
+- Long-term benefit: a test cannot pass on data that breaks REQ-01-150.
+- Compatibility and migration: none.
+- Risk if left: a test that passes only because its member has no object.
+- Passes when: no test file outside the fixture inserts into
+  `incident_memberships`; with D-20 the lint fails on a seeded insert; the
+  owner slices of the converted tests pass.
+
+**G-62. A backup is bound to the migration version (F-38). Needs D-16, and
+unit OS-27 if the Recovery NLSpec must say it. Trace first.**
+
+- Remediation: read the Recovery NLSpec and how a restore decides that a
+  backup fits. A backup then records the migration version, and a restore
+  refuses a backup of another version with a stated reason.
+- Area: specification (Recovery), server, tests.
+- Rationale: Recovery binds a backup to the table catalog. A migration that
+  changes data and no table, as migration 60 does, passes that check and
+  restores a state that breaks an invariant.
+- Long-term benefit: every later data-only migration is covered without a
+  thought.
+- Compatibility and migration: a backup taken before this change cannot be
+  restored after it. By the maintainer's decision of 2026-12-06 that is
+  accepted, and no backup exists today.
+- Risk if left: a restore that brings back members whose reads fail.
+- Passes when: a Recovery test restores a backup marked with another
+  version and gets the refusal; a backup of the current version restores.
+
+#### Wording (WS-31)
+
+**G-63. One vocabulary for the whole client (A11, F-46, F-50, F-53, F-56,
+F-57). Visible. The strings are accepted before they are applied, as D-7
+required.**
+
+- Remediation: a proposal first, in the form of §9.27. It covers the
+  strings of `workbook`, `services`, `imports` and `collaboration` that
+  the word lists match (303, 4 and 4 by the earlier scan; the workbook's
+  own noun for an indicator's observation is sorted out first); the 42
+  that say `confirmed`; `uncertain` and `unknown` for one state; the
+  version counter in `Saved, version N.`; the two sentences for one state
+  in the patch recovery notice, which become one line per state; the
+  system words and the two spellings of "cancelled" of F-50; the three
+  places of F-53; and three sentences the workbook effort left:
+  `Saved; refresh required`, `Read failed. Retry or refresh.` and
+  `Query changes are unapplied.` On acceptance the parser script applies
+  them, and the interface-text rule covers every area of the client.
+- Area: implementation, tests, goldens, documentation.
+- Rationale: the shell says `Send again` where the workbook says `Replay`.
+- Long-term benefit: one rule and one lint for interface text.
+- Compatibility and migration: visible text and accessible names change;
+  tests that read them change with the script.
+- Risk if left: two vocabularies in one window.
+- Passes when: the accepted table is applied; the rule runs over all of
+  `apps/web/src` and finds nothing; the differing goldens are reviewed and
+  refreshed once.
+
+#### Goldens and the review tool (WS-32)
+
+**G-64. Named goldens can be replaced after review (A15, F-60, F-61).
+Needs unit OS-23.**
+
+- Remediation: read TH-HARNESS-REQ-056, TH-HARNESS-REQ-255 and the contract
+  of `browser-e2e-visual-update` first. The update then accepts the names
+  of captures to replace although they pass, through the same reviewed
+  candidate path; with no names it behaves as today. The names come from a
+  strict comparison, which is a scratch probe today (§9.32); the unit says
+  whether the harness provides that comparison as a report. The stale
+  goldens are then replaced once: 31 on 2026-12-26, counted again at that
+  time, since this iteration's gaps refresh some of them.
+- Area: specification (harness), tools, tests, goldens.
+- Rationale: a golden that differs from the product within the tolerance
+  passes, and so would a return to the old paint.
+- Long-term benefit: a stale golden can be corrected by a reviewed step and
+  not only by waiting for a change that fails it.
+- Compatibility and migration: the update command gains an input, so its
+  contract changes; whether that is a new schema version is read from the
+  harness rules.
+- Risk if left: 31 captures that do not guard what they show.
+- Passes when: harness rows show that a named passing capture is replaced
+  and no other, and that nothing passing is replaced without names; a
+  strict comparison after the replacement finds no capture that differs in
+  a region.
+
+**G-65. A review reports only the product's errors (F-41). Needs D-19 and
+unit OS-28. Trace first.**
+
+- Remediation: read why the review's browser context blocks service
+  workers. The recommendation of D-19 is one context definition for
+  ordinary rows and the review, so that the review stops setting an option
+  the rows do not set and the driver's script no longer throws in the
+  diagram frame.
+- Area: specification (harness), tools, tests.
+- Rationale: every review of a page with the diagram frame lists an error
+  that the tool causes.
+- Long-term benefit: a review's console is empty unless the product logged
+  something.
+- Compatibility and migration: none in the product.
+- Risk if left: a real error and the tool's own look alike at a glance.
+- Passes when: a seeded review of a Report builder page lists no page
+  error; the tool's contract rows pass.
+
+#### Specification (WS-21)
+
+**G-66. The rules of the units have criteria (A16, F-64). Needs D-14 and
+unit OS-25.**
+
+- Remediation: Design §18 gains a criterion for each of the eight rules of
+  §9.33 and for each rule this iteration adopts, in the form of the
+  section's table.
+- Area: specification.
+- Rationale: §18 makes a rendered design-conformance claim depend on its
+  criteria.
+- Long-term benefit: a claim of conformance covers the rules the checks
+  already prove.
+- Compatibility and migration: none.
+- Risk if left: adopted rules that no claim has to answer for.
+- Passes when: the unit is adopted with its Appendix J record and
+  `make lint-markdown` passes.
+- Status, 2026-12-26: done for the eight rules of §9.33 and for the units
+  adopted that day (fourteen rows). Three rows wait with what they name:
+  `D-AC-100`, `D-AC-102` and `D-AC-104` (§10.11).
+
+### 10.4 Decisions for the maintainer
+
+The answers A1 to A16 are given (§9.33) and are not asked again. These are
+new. A decision that changes a specification is drafted as a unit first and
+is adopted only on approval of that unit.
+
+**Accepted, 2026-12-26.** The maintainer accepted D-14 to D-20 as
+recommended ("Yes accept the seven new decisions as recommended"). No gap
+waits on a decision now; the gaps that need a unit still wait for that
+unit's approval.
+
+| ID | Question | Recommendation | If declined |
+| --- | --- | --- | --- |
+| D-14 | Do the rules of the units get criteria in Design §18 (G-66)? | Yes, one unit. | The rules stay outside a design-conformance claim, and G-66 is dropped. |
+| D-15 | What is a missing preference object (G-60)? | A server fault on read and on write, and both `PUT` clauses "create it if it does not yet exist" leave Core 01. | Only the read's error changes. The unreachable create path stays in Core and in the server. |
+| D-16 | Is a backup bound to the migration version (G-62)? | Yes: a restore refuses a backup of another version. This follows the decision of 2026-12-06 that older backups need not restore. | The effect is recorded only: a backup from before a data-only migration restores with that migration's invariant broken. |
+| D-17 | Do the two column widths of the rejected-rows grid change in the Network Flow presentation contract (G-55)? | Yes. | The two headers stay clipped, and G-55 is dropped. |
+| D-18 | Are the eight cursor lists traced for one model (G-58)? | Yes, in the baseline, and built only if one model serves all eight without an option per owner. | F-25 stays recorded and untraced. |
+| D-19 | Does the review use the same browser context as ordinary rows (G-65)? | Yes, by a harness specification unit, once the clause that sets the option is read. | Reviews keep listing the tool's own error, and G-65 is dropped. |
+| D-20 | Does the backend-boundary lint keep test SQL off the membership tables (G-61)? | Yes, after its owning clause is read. | The eight sites convert, and nothing keeps a ninth from appearing. |
+
+### 10.5 Workstreams
+
+| ID | Content | Depends on | Main risk | Exit criteria |
+| --- | --- | --- | --- | --- |
+| WS-20 Baseline | Rerun the scans and both guards at the starting commit. Reproduce F-30, F-35 and F-40 with `make test-stress`. Make the measuring pass of G-39. Walk in a seeded review the areas never walked: anything that needs a file to import, a report and its snapshot, a submitted change in Controls, Memberships and Account settings, the builder's image picker, a deck with a conflict or a lost connection, the viewer account and the account with no incident; and look again at the two defects the earlier effort saw in refreshed images. Run the traces of G-58 (with D-18) and G-59. Record for each gap today's check and where its first failing check goes. | Nothing. | The walk finds more than the iteration holds. New findings are recorded and join only by a decision. | §10.10 holds the baseline; every gap has a check or a stated reason for none. |
+| WS-21 Specification | The units of §10.11, drafted as proposed text and adopted one by one, each with its Appendix J record. G-66. | The answers of §9.33; D-14 to D-16 and D-19 for their units. | A unit that contradicts adopted text, as the first drafts of OS-1 and OS-6 did. Every passage a unit touches is read whole first, and restatements are swept. | Each approved unit is adopted with its record; `make lint-markdown` passes. A gap whose unit is not approved does not start. |
+| WS-22 Run failures | G-37 to G-40. | WS-20. | A fix that makes the row pass and leaves the product's defect. Each fix starts from a forced-order reproduction. | The three rows pass 20 of 20 stress runs; every browser row rejects runtime errors. |
+| WS-23 Commands that wait | G-41, G-42. | WS-20. | A conversion of about a hundred sites that changes a command's meaning. The compiler lists the sites, and each family is checked in a browser. | No command drops focus when its request starts; one part appends. |
+| WS-24 Workbook focus and keys | G-43 to G-45. | Units OS-12, OS-15, OS-20. | A focus return that makes an active cell in a capture. The visual suite runs before any refresh. | The three behaviours hold in browser rows that fail before the change. |
+| WS-25 Cell state and inspector editing | G-46 to G-48. | Units OS-19, OS-21, OS-22. | The projection showing a value the server then changes. Only writes whose result the client knows take part. | The held-response rows pass; the new goldens exist. |
+| WS-26 Member names | G-49. | Unit OS-24. | A contract change that reaches every row read. The trace sizes it before the unit is drafted. | Eleven fields show names; the schema check holds. |
+| WS-27 Account and shell | G-50 to G-52. | G-41 for G-50. | None beyond the goldens that move. | The rows of the three gaps pass. |
+| WS-28 Network Analysis | G-53 to G-55. | D-17 for G-55. | The contract of G-55 has readers the plan did not trace. | The rows of the three gaps pass. |
+| WS-29 The layer's remaining native parts | G-56 to G-59. | WS-20 for the traces; D-18. | Many goldens differ at once. One refresh, after every difference is reviewed. | No native `fieldset`, no menu outside the layer, no suppression of the native-element rule. |
+| WS-30 Server and data | G-60 to G-62. | D-15, D-16, D-20; units OS-26 and OS-27. | A change to Recovery made without its specification read. G-62 starts with it. | The server tests of the three gaps pass. |
+| WS-31 Wording | G-63. | The gaps that add or remove strings: G-48, G-50, G-52, G-53. | A string accepted in a table and wrong in its place. The proposal names each string's site and state. | The accepted strings are applied and the rule covers the client. |
+| WS-32 Goldens and the review tool | G-64, G-65. | Units OS-23 and OS-28; D-19. G-64's replacement comes after every workstream that refreshes goldens. | A replace step that weakens the update's guarantee. With no names it behaves as today, and a harness row proves that. | No capture differs from the product in a region; a review lists no error of its own. |
+| WS-33 Validation and handoff | The recipe of §9.32: scans and guards, `make test-slice SUITE=beyond-check`, the reached rows that only `make ci` holds, its operation rows by owner, one `make check`, the strict comparison, the source guides, the handoff record. | Everything above. | Reusing a cached pass for a changed input. The exact cache answers that. | Every gap is done or closed with a reason; the record is written. |
+
+### 10.6 Execution rules
+
+The rules of §9.6 apply. These are added or changed.
+
+- Each workstream ends with the question whether to commit it. Both earlier
+  efforts became one commit each because nothing was committed between
+  workstreams, and so no workstream of either reverts alone.
+- A gap marked "trace first" is rewritten in §10.3 before it is built if
+  its trace contradicts its remediation.
+- No schema migration is planned. A gap that turns out to need one stops
+  for the maintainer's authorization.
+- A row that fails some runs is fixed from a forced-order reproduction and
+  proved with `make test-stress`, never by a rerun or a longer wait.
+- A change to a harness tool or to a blocking check starts from its owning
+  clause in the harness specification, quoted in the record.
+- The strings of G-50 and G-63 are accepted before they are applied.
+
+### 10.7 Considered and not planned
+
+The answer A14 named the 35 findings and the build work of the answers.
+These items of the open-questions list are outside it and are not on a
+planned gap's path.
+
+| Item | Why not |
+| --- | --- |
+| Tightening the visual comparison | The maintainer chose the reviewed replace on A15. It is not asked again. |
+| Tab before a create is acknowledged (A10) | Closed as it is on 2026-12-26. |
+| The mapping dialog's list of requirements (F-29) | Closed as a status on 2026-12-26 (A13). |
+| Capture rules for the read-only timestamps of twelve views, and the 102 of 270 captures that mount a generated value with no rule | G-49 removes the one measured risk, `Owner`. The others have failed no run, and which captures mount them was never assessed. |
+| The navigation hook that resumes the presentation after every render of the shell | No finding traces to it since the shell stopped reading the session snapshot. It needs a trace of its own. |
+| A departed collection input's two presentations, and the pending token chip | Not built in the workbook effort and named by no finding since. |
+| A destructive menu item that is loading misses the contrast target | No such item is rendered. G-41 changes how a pending item is marked and looks at it then. |
+| An `uncertain` batch keeps its cells marked while Recovery holds it; a creation row's departure record can outlive a rejected create | The first is the state as it is. The second needs a trace and has no report behind it. |
+| At 1024 px Timeline's trailing actions are icons and Hosts' keep labels; the incident bar's statuses and buttons read alike | Both are as Design has them. |
+| The status strip's own `Saved` has no name | Unit OS-1 named the deck's label. No one has reported taking one for the other. |
+| Inputs, selects and text areas on the control layer; the shell's 616 inline style objects; eight production files above 1,400 lines; the workbook's own confirmations under Design §10.7; the conflict navigator, Find, the builder's step tools and the time-bucket commands | Carried from §9.7 with the same reasons. G-41 covers the navigator's natively disabled commands. |
+| `tools/harness_work_estimates.json` names two rows that WS-1 removed | The file is refreshed by its own maintenance. |
+| Smaller items of the earlier records: the fill handle's 3 px, the grid adapter's three native buttons, one view bar token used outside the bar, the attributes each grid render rewrites, the value reader's `Copy` label, the sort limit written in two functions, two row IDs that describe what their rows no longer hold, the raw ID `note-source-record`, the open filter editor over the query form, `DiagramEditor` marking stored text invalid at open, the gutter's widths as constants | None causes a defect an analyst meets. Each stays in its record. |
+| Forced colours and right-to-left | Never checked, and no finding names them. They need a plan of their own. |
+| Latency and the cost of an input on a full grid | Never measured. A performance question, not on this seam. |
+| The unconfirmed choices of both efforts (the builds that differ from an accepted gap, among them the paging commands, the collapse by size class, and messages about another analyst's change leaving after five seconds) | They stand as built unless the maintainer reverses one. |
+
+On a planned gap's path, and so taken: the notice's fractional height and
+the 41 px move (G-48); what G-26 left of the inspector finding (G-47); the
+two commands that did nothing once (G-45); the conflict resolver's return
+(G-43); the three workbook sentences left as they were (G-63); the four
+`summary` elements (G-57); the `inspector` branches of the Timeline draft
+registry and a cell's `stale` state (G-59); the sentence of
+TH-HARNESS-AC-230 and the count of readings of TH-HARNESS-REQ-417 (unit
+OS-18).
+
+### 10.8 The points not verified
+
+| Point | What the plan does |
+| --- | --- |
+| `make ci` and `make release-check` never ran | Every row of `make ci` ran on the baseline (§9.33). WS-33 repeats that recipe. The aggregates run on the maintainer's word only. |
+| No seeded review since the baseline of §9.11; areas never walked | WS-20 walks them. |
+| Migration 60 ran on harness databases only | G-62 covers the restore of an older backup. The migration's lock against a concurrent insert stays unexercised. |
+| Each effort is one commit | §10.6: a commit question ends each workstream. |
+| Cases of the press rule never run | G-45 adds the nested case and the two commands. A press inside an attached field editor, a blur commit and a touch press stay not run. |
+| No capture of a batch's or an inspector submission's pending cells; no golden of a compact row with its editor, of the open `More views` menu or of the Security tab | G-46, G-47, G-57 and G-50 add them. |
+| Replacing an active authenticator and changing a password were not run in a browser | G-50's rows drive the Security tab; these two flows are added there. |
+| Findings read from source and never run (F-33, F-38) | G-51 and G-62 run them. |
+| The runtime-error gate's limits | G-39 keeps them and says so. |
+| The other points of the list (checks without a mutation, widths that are computed, states with no golden beyond those above, causes never found) | They stay not verified. Each remains in the record that names it. |
+
+### 10.9 Framework criteria
+
+| Criterion | How the plan meets it |
+| --- | --- |
+| RF-AC-001 | One seam: what a surface of the web client takes from shared parts (§10, Target). WS-30 and WS-32 are outside it, by the answer A14; each can leave the iteration without touching another gap. |
+| RF-AC-002 | §10.1 lists what was read and what was not. Eight gaps are marked "trace first", and every other site is cited from its finding's record. |
+| RF-AC-003 | Contracts that change: the row read and the view schemas (G-49), the Network Flow presentation contract (G-55), the update command's contract (G-64), and possibly a status list of the preference routes (G-60). Core 01, Core 03, Design, the harness specification and, with D-16, the Recovery NLSpec change by units. Interface text, accessible names and state attributes, selector names and goldens change where a gap says so. No stored data changes and no migration is planned. |
+| RF-AC-004 | Each gap is marked removal, structure, visible or tests only. |
+| RF-AC-005 | WS-20 records today's check for each gap. The run failures start from forced-order reproductions; the conversions start from the compiler's site lists. |
+| RF-AC-006 | §10.5 gives each workstream its dependencies, main risk and exit criteria; §10.6 gives the order of checks. |
+| RF-AC-007 | Shared parts go to `apps/web/src/shared` and the control layer in `packages/ui-contracts`. The grid adapter keeps its package boundary in G-38. `make lint CHECK=frontend-boundary` and, for WS-30, `CHECK=backend-boundary` run in every slice. |
+| RF-AC-008 | §9.6: generated files change only through `make generate`. G-49 and G-55 change authored contracts and regenerate. |
+| RF-AC-009 | Nothing here refers to a delivery phase. |
+| RF-AC-010 | §10.10 is the record. The scans, both guards and the recipe of §9.32 let a later session recheck the baseline without rereading the client. |
+
+### 10.10 Execution record
+
+| Date | Step | Result |
+| --- | --- | --- |
+| 2026-12-26 | "Write the plan". | §10 written: 30 gaps (G-37 to G-66) in fourteen workstreams, seven decisions (D-14 to D-20) and eighteen units to draft (§10.11). Three findings added (F-62 to F-64). Only this tracker changed for it; nothing was run, and `make lint-markdown` passes. |
+| 2026-12-26 | "Yes accept the seven new decisions as recommended". | D-14 to D-20 recorded as accepted in §10.4. No gap waits on a decision; gaps that need a unit wait for that unit. |
+| 2026-12-26 | WS-21, drafting. | Fifteen units drafted as proposed text in §10.11: OS-11 to OS-23, OS-25 and OS-26. OS-24, OS-27 and OS-28 are not drafted; each waits for the trace of its gap (G-49, G-62, G-65). Every replaced passage was read whole and occurs once in its file; every new name is unused. The reads corrected two statements made when the decisions were put: A1 ("no code changes"; see F-65) and A4 ("none contradicts adopted text"; OS-16 qualifies a `MUST`). They also widened two units: OS-20 touches a fourth passage, and OS-22 changes three adopted sentences on the notice and keeps a visible statement in the compact band. No specification changed, nothing was run except `make lint-markdown`, and nothing is adopted. |
+| 2026-12-26 | "Adopt the twelve". | Units OS-11 to OS-19, OS-21, OS-25 and OS-26 applied by quoted text to Design (now 0.15.0), Core 01, Core 03, Core 04 and the harness specification, with the Appendix J record "Other surfaces iteration 2, twelve units" and its ledger row. The recheck before applying held the `chip.conflict` row of OS-17, which contradicts Design §12.1, and three criteria that name held pieces. It added one consequential edit, an informative comment of Appendix C that restated the clause OS-26 removes. Every replaced passage matched once, and each file equals its earlier text with only the stated replacements, compared with white space normalised. `make lint-markdown` passes. Nothing else was run. Five units are not met by the product until their gaps: OS-12 (G-43), OS-15 (G-45), OS-19 (G-46), OS-21 (G-47), OS-26 (G-60). OS-20, OS-22 and OS-23 stay drafted and held. Nothing is committed. |
+| 2026-12-26 | "Commit it". | The adopted specification text, its Appendix J record and both trackers are one commit on `main`, the commit that holds this row: nine documentation files and no product file. The two untracked trackers of other sessions are left out. `make lint-markdown` passes on the committed text. Not pushed. |
+
+### 10.11 Specification units (WS-21)
+
+Fifteen units were drafted below as proposed text on 2026-12-26. On the
+maintainer's "Adopt the twelve" of that day, twelve are adopted and applied,
+under the Appendix J record "Other surfaces iteration 2, twelve units"; one
+of them, OS-17, is adopted in part. Three drafted units are held, each with
+one open point: OS-20, OS-22 and OS-23. Three are not drafted, because each
+waits for the trace its gap begins with.
+
+| Unit | Source | Target | State |
+| --- | --- | --- | --- |
+| OS-11 | A1 | Design §12.2 | Adopted 2026-12-26. |
+| OS-12 | A2 | Core 03 REQ-03-220 | Adopted 2026-12-26. |
+| OS-13 | A4 | Design §8.4 and §9.4 | Adopted 2026-12-26. |
+| OS-14 | A4 | Design §12.5 | Adopted 2026-12-26. |
+| OS-15 | A4, A9 | Design §12.7 | Adopted 2026-12-26. |
+| OS-16 | A4 | Design §7.1 | Adopted 2026-12-26. It qualifies an adopted `MUST`. |
+| OS-17 | A4 | Design §12.2 and §12.3 | Adopted in part 2026-12-26. The `chip.conflict` row is held: it contradicts §12.1. |
+| OS-18 | A4 | Harness specification, TH-HARNESS-REQ-417 and TH-HARNESS-AC-230 | Adopted 2026-12-26. |
+| OS-19 | A5 | Design §8.2 | Adopted 2026-12-26. |
+| OS-20 | A6 | Core 03 REQ-03-218 and §2.3A; Design §8.6 and §12.5 | Drafted and held. Four passages, one more than planned. Open: what `Shift+Enter` does in the inspector's compact row. |
+| OS-21 | A7 | Design §12.7 | Adopted 2026-12-26. |
+| OS-22 | A8 | Design §10.1, §10.5 and §10.8 | Drafted and held. Wider than A8 was put: the notice is adopted Design text, and it is the only visible statement in the compact band. Open: whether the short message fits the compact strip. |
+| OS-23 | A15 | Harness specification, TH-HARNESS-REQ-255 and the command input table | Drafted and held. Open: whether an added input gives the command contract a new version. |
+| OS-24 | A3 | Core, the owner section of member-reference fields | Not drafted. Waits for the trace of G-49: how the server projects a label for a reference field, and Core's rules for `incident_member_user_ref_v1`. |
+| OS-25 | D-14 | Design §18 | Adopted 2026-12-26 for fourteen rows. `D-AC-100`, `D-AC-102` and `D-AC-104` are held with the `chip.conflict` row, OS-20 and OS-22. |
+| OS-26 | D-15 | Core 01 REQ-01-150 and REQ-01-151; Core 04 AC-153 | Adopted 2026-12-26, with one informative comment of Appendix C. |
+| OS-27 | D-16 | Recovery NLSpec | Not drafted. Waits for the trace of G-62: what a backup records about its schema today. The Recovery NLSpec is not read. |
+| OS-28 | D-19 | Harness specification, the review context | Not drafted. Waits for the trace of G-65 and the read of the review-context clause. |
+
+Checks common to every drafted unit: each passage it changes was read
+whole; Core 01, Core 03, Core 04, Design and the harness specification were
+searched for restatements of the changed words. Nothing was rendered or run
+for any unit.
+
+Corrections made at adoption, 2026-12-26. The sentence above first also
+said that Design §2.1's banned words do not occur in the new text. I had
+not run that scan when I wrote it; I read the adopted Design text against
+the list before applying, and none occurs. The appendices were not in the
+search for restatements. Searching them at adoption found one, in Appendix
+C (see OS-26). Design §12.1 was not read for OS-17, and it contradicts one
+of that unit's three parts.
+
+#### OS-11. Design §12.2: disabled text names the subtle ink
+
+
+Adopted and applied on 2026-12-26. The two Network Analysis rules of F-65 now differ from Design.
+
+Answer A1. No gap: the control layer already paints this ink.
+
+In the component-state table of §12.2, replace `{colors.ink-tertiary}` with
+`{colors.ink-subtle}` in the Text column of six rows: `button.disabled`,
+`icon_button.disabled`, `text_input.disabled`, `chip.disabled`,
+`menu_item.disabled` and `tab.disabled`. No other cell changes.
+
+What the checks found:
+
+- The control layer names the ink once, `disabledInk`, as
+  `--ct-colors-ink-subtle` (`packages/ui-contracts/src/controlLayer.ts`).
+- Computed from Design's tokens: the subtle ink is 7.63:1 on `canvas`,
+  7.25:1 on `surface-1`, 6.81:1 on `surface-2`, 6.24:1 on `surface-3` and
+  5.55:1 on `surface-4`. The tertiary ink is 4.11, 3.90, 3.67, 3.36 and
+  2.99. §14.3 asks 4.5:1 of a disabled state that communicates
+  information.
+- The six rows paint on `surface-2`, `surface-1` and a transparent
+  background. §14.3 declares the pair `cp.subtle.surface2` only. The unit
+  adds no pair; every surface token passes by computation.
+- The token block already holds `button-quiet.disabledTextColor:
+  "{colors.ink-subtle}"`. No token changes, so `contracts/design` does not
+  change.
+- §12.3's `destructive + disabled` row is untouched.
+- **Correction to A1 as it was put.** "No code changes" is not exact. Two
+  rules of Network Analysis paint a disabled input and a disabled select in
+  the tertiary ink on `surface-2`, 3.67:1, as today's `text_input.disabled`
+  row says (`networkFlow/NetworkFlowControls.tsx`). On adoption they differ
+  from Design. Recorded as F-65.
+
+#### OS-12. Core 03 REQ-03-220: where focus goes when the inspector closes
+
+
+Adopted and applied on 2026-12-26. The product does not meet it until G-43.
+
+Answer A2. Gap G-43.
+
+In REQ-03-220's list, replace:
+
+> - `Esc` to close the inspector and return focus to the prior cell, after
+>   higher-priority local cancellation and §13.4's grid-owned range collapse.
+
+with:
+
+> - `Esc` to close the inspector and return focus to the row or control it
+>   was opened from, after higher-priority local cancellation and §13.4's
+>   grid-owned range collapse.
+
+What the checks found:
+
+- Design §8.4's inspector row already says "invoking row/control after
+  closing", with the active grid container as fallback, and §8.5's ladder
+  says "return to eligible invoker or semantic fallback". The unit brings
+  Core into line with both.
+- Core 04's AC-005, AC-485 and AC-600 verify this requirement. None names
+  the prior cell.
+- Core 03's sentence on a collection's Escape ("Grid focus returns to the
+  original semantic cell") is about a token draft and is untouched.
+- Not settled by the unit: which element of an invoking row takes focus.
+  Design says "row" and no more. G-43 settles it at the build, and proposes
+  a Design sentence only if the build needs one.
+
+#### OS-13. Design §8.4 and §9.4: what a focus return and a lost block size may move
+
+
+Adopted and applied on 2026-12-26. Two callers of the grid adapter's focus
+request leave the grid in place today, the row menu's return and the
+continuity restore. The other callers, 19 by a text search, were not
+classified as returns or reveals; G-43 classifies them.
+
+Answer A4. Built in the workbook effort (§2.12 and §2.17 of its tracker).
+
+Add to §8.4, after the paragraph that ends "obsolete requests cannot
+restore focus.":
+
+> Design contract. A focus return to a grid cell leaves the grid's scroll
+> position as it is, whether or not that cell is in view. A request that
+> reveals its target is not a focus return: editor activation, rejection
+> recovery, correction controls, Find and keyboard navigation reveal their
+> target. When the grid loses block or inline size, a focused cell that was
+> in view stays in view by the least scroll.
+
+Add to §9.4, after the paragraph that begins "Auto-resolution disclosure
+remains in a compact same-sheet layout region":
+
+> Design contract. That region sits at the block end of the work area. Its
+> arrival, growth and removal move no grid row; the grid gives up block
+> size at its end under §8.4.
+
+What the checks found:
+
+- Design uses "focus return" in §8.4 for the matrix's column and for menu
+  dismissal. The new paragraph adds what a return may not move and removes
+  nothing.
+- The adapter focuses a cell that virtualization removed without a scroll,
+  so "whether or not that cell is in view" is what is built.
+- Design has no term "disclosure region"; §9.4 calls it a "compact
+  same-sheet layout region", and the new paragraph refers to that.
+- The second paragraph of the workbook tracker's draft said "When the grid
+  loses space". The unit says "block or inline size", since an inspector
+  that opens takes inline size.
+
+#### OS-14. Design §12.5: an editor of exact-sequence text changes only the edited span
+
+
+Adopted and applied on 2026-12-26.
+
+Answer A4. Built in the workbook effort (§2.17 of its tracker).
+
+Add to §12.5, after the paragraph that begins "Design contract.
+Existing-row editor choice is driven by":
+
+> Design contract. An editor of a field whose contract stores the exact
+> code-point sequence (Core 01 REQ-01-614) submits the saved sequence with
+> only the span the analyst edited replaced. Text the analyst did not
+> touch, including its line endings, is submitted as saved, whatever form
+> the browser's control gives it while it is edited.
+
+What the checks found:
+
+- Core 01 REQ-01-614 already requires the exact sequence to be stored and
+  compared, "including … line endings". It binds the contract; the unit
+  binds the editor.
+- Design does not use "source-preserving", so the unit names the contract
+  by its requirement.
+- `multiline_body_v1` and `reason_note_v1` normalize line endings by their
+  own rule and are outside the paragraph.
+
+#### OS-15. Design §12.7: a pressed command keeps its place
+
+
+Adopted and applied on 2026-12-26. The product does not meet the nested
+case until G-45.
+
+Answers A4 and A9. Gap G-45 builds the nested case.
+
+Add to §12.7, after the paragraph that ends "and the body has no reading
+position.":
+
+> Design contract. While a press on an element in the body lasts, that
+> element keeps its place, and the body stays where the press leaves it.
+> Content that arrives, expands or collapses during the press does not
+> move the element, whether it arrives in the body or in a scrollport
+> nested in it.
+
+What the checks found:
+
+- §12.7 names focus and a reader's scroll as the two events that decide the
+  reading position. A press is neither, so the paragraph adds a third rule
+  and changes neither of the two.
+- The body's case is built (`bdba8f636` and §2.18 of the workbook tracker).
+  The nested case is not: content that arrives in a nested scrollport above
+  a held control still moves the body by its height. The unit states the
+  rule A9 chose, and the product does not meet its last clause until G-45.
+
+#### OS-16. Design §7.1: what gives way in the view bar
+
+
+Adopted and applied on 2026-12-26.
+
+Answer A4. Built in the workbook effort (§2.22 of its tracker).
+
+In the paragraph that begins "Design contract. The View bar's surface/view
+group MUST take exactly", replace:
+
+> `{layout.viewBarSavedViewInlineSize}` in base, narrow and compact desktop. Its
+
+with:
+
+> `{layout.viewBarSavedViewInlineSize}` in base, narrow and compact desktop
+> whenever the bar's content fits at that size. Its
+
+and add after the sentence that ends "has the same inline offset on both.":
+
+> When the content cannot fit, as under enlarged text spacing near a band's
+> least width, the bar's parts give way in this order and no control lies
+> over another: the Group picker down to its least size, then the
+> surface/view group. Inside the group the view's name gives way first,
+> down to room for four characters, then the scope label, then the
+> `Modified` mark or a status message. The group's actions control is
+> never cut.
+
+What the checks found:
+
+- **Correction to A4 as it was put.** I said none of these rules
+  contradicts adopted text. This one qualifies an adopted `MUST`: the group
+  is narrower than "exactly" 15rem at 1280 px under text spacing. Design's
+  three rules there (the exact group, a label on every command, no overlap)
+  cannot all hold, and the build kept the last.
+- The order is the one the bars row asserts at 1440 px and 1280 px under
+  text spacing.
+- "Four characters" is the one number in the build (`4ch`).
+
+#### OS-17. Design §12.2 and §12.3: three paints the layer carries
+
+
+Adopted and applied in part on 2026-12-26: the §12.3 row and the menu
+paragraph. The `chip.conflict` row is held. Design §12.1 says its variant
+matrix "is exhaustive", and its Chip row names `neutral`, `unresolved`,
+`resolved`, `auto_resolved`, `dismissed`, `selected` and `disabled`; §12.2
+says "Component states not listed in the matrix are invalid". A second
+draft of that part, not adopted: add `conflict` to §12.1's Chip row together
+with the §12.2 row below and criterion `D-AC-100`. G-57 keeps the conflict
+mark as a named native exception until then.
+
+Answer A4. Gap G-57 moves the conflict mark onto the layer.
+
+Add to §12.3's table:
+
+```text
+| `selected + disabled` | `disabled` primary | Disabled background and text; the selected indicator or weight remains. |
+```
+
+Add to §12.2, after the component-state table:
+
+> Design contract. A menu's surface paints `{colors.surface-1}`. That is
+> the background the `menu_item.default`, `menu_item.disabled` and
+> `menu_item.destructive` rows name: the item itself paints no fill at
+> rest.
+
+Add to §12.2's component-state table, with the chip rows:
+
+```text
+| `chip.conflict` | `{colors.surface-2}` | `{colors.semantic-conflict}` | `1px solid {colors.semantic-conflict}` | `{components.focus-ring.border}` | Text `Conflict` | Name from the label and its field | Opens the same-field resolver | `conditional_action_focus` | `none` | 15 |
+```
+
+What the checks found:
+
+- The first two are what the layer paints today.
+- The third is the in-cell conflict mark as it is painted today by a native
+  button outside the layer: conflict border and text on `surface-2`. Its
+  text is 6.31:1 on `surface-2`, computed.
+- §10.8 gives a same-field conflict the locus "Cell marker and same-surface
+  resolver", and the icon registry's `conflict` row allows the text
+  `Conflict`. The row agrees with both.
+- The last column is Precedence. By its values a lower number wins
+  (`chip.disabled` 10, `chip.neutral` 60). The row takes 15, after
+  `chip.disabled` and before `chip.unresolved` (20). No two chip states
+  meet on the mark today, so the number is not exercised.
+- Not measured: whether the layer's chip fits the 18 px the mark takes in a
+  compact row. G-57 measures it before it converts the mark.
+
+#### OS-18. Harness specification: the readings of TH-HARNESS-REQ-417
+
+
+Adopted and applied on 2026-12-26. The paragraph's amendment mark gained
+the date and the unit, by the harness specification's own convention.
+
+Answer A4. Built in the workbook effort (WS-J and "Narrow the sentence").
+
+In TH-HARNESS-REQ-417's paragraph that begins "The v5 action request",
+add after the sentence that ends "and at session stop.":
+
+> Every pointer action other than `hover`, a `resize` and a main-frame
+> navigation leave the pointer at the viewport origin. The target of
+> `hover` may be disabled. A response that would exceed the bound of 64
+> ends the hold; it is delivered after the responses already withheld.
+> `navigate` and `authenticate` end a hold before they act.
+
+In TH-HARNESS-AC-230's pass condition, replace:
+
+> the expired hold delivers and is reported;
+
+with:
+
+> the expired hold delivers and a capture taken afterwards reports
+> `writes_held` false;
+
+What the checks found:
+
+- Each of the four sentences is a reading the requirement's own words
+  support, and each has a check in the tool's tests.
+- The `hover` row says the pointer stays "until the next pointer action,
+  navigation or resize". The first sentence says where it goes then.
+- The paragraph already says a hold ends "at `authenticate`, at a
+  main-frame navigation and at session stop". The last sentence adds that
+  it ends before the action, so the page that asked receives the responses.
+- The criterion's phrase was left as adopted when the requirement was
+  narrowed on 2026-12-24. The requirement no longer promises a report, so
+  the unit gives the criterion the requirement's words.
+
+#### OS-19. Design §8.2: what a pending cell shows
+
+
+Adopted and applied on 2026-12-26. The product does not meet it until G-46.
+
+Answer A5. Gap G-46.
+
+In the paragraph that begins "Design contract. Cell state follows the write
+and not a mounted editor.", replace:
+
+> `dirty_or_pending` applies from local admission until authoritative acceptance,
+> with or without an attached editor, and the cell shows the submitted value with
+> its pending marker.
+
+with:
+
+> `dirty_or_pending` applies from local admission until authoritative acceptance,
+> with or without an attached editor. The cell shows the submitted value with
+> its pending marker wherever the client holds that value: after an editor
+> commit, an inspector submission and Clear contents. After a paste, a fill
+> or a tag assignment the stored value is the server's to decide, and the
+> cell keeps the saved value under its pending marker until acceptance.
+
+What the checks found:
+
+- An editor commit already shows the submitted value. An inspector
+  submission and Clear contents show the saved value today, so the product
+  does not meet the new text until G-46.
+- That the server decides the stored value of a paste, a fill and a tag
+  assignment is taken from the workbook tracker's record of step F-6. I did
+  not read those three writes again for this unit; G-46 reads them first.
+- The paragraph's later sentences on `invalid` and `conflicted` cells are
+  untouched.
+
+#### OS-20. Core 03 and Design: Alt+Enter is the line break
+
+
+Drafted and held on 2026-12-26; not adopted.
+
+Answer A6. Gap G-44.
+
+Core 03 REQ-03-218, replace:
+
+> Multiline `Shift+Enter` MUST
+> insert a newline without committing or traversing.
+
+with:
+
+> In a multiline editor `Alt+Enter` MUST insert a newline without
+> committing or traversing; `Shift+Enter` there commits and moves as in
+> every other editor.
+
+Core 03 §2.3A, in the paragraph that begins "Ordinary Details MUST open",
+replace:
+
+> key contract under REQ-03-218, where `Shift+Enter` inserts a newline in a field
+> that admits one.
+
+with:
+
+> key contract under REQ-03-218, where `Alt+Enter` inserts a newline in a field
+> that admits one and `Shift+Enter` neither submits nor inserts.
+
+Design §8.6, replace the row:
+
+```text
+| `Shift+Enter` | Multiline `grid_edit` | Textarea owns input. | Insert newline without traversal. | None. | No. |
+```
+
+with:
+
+```text
+| `Alt+Enter` | Multiline `grid_edit` | Textarea owns input. | Insert newline without traversal. | None. | Yes. |
+```
+
+Design §12.5, replace:
+
+> Multiline editors use `Enter` to commit and `Shift+Enter` for a newline, including within a retained Timeline range.
+
+with:
+
+> Multiline editors use `Enter` to commit and `Alt+Enter` for a newline, including within a retained Timeline range.
+
+What the checks found:
+
+- The plan named three passages. The read found a fourth, the §12.5
+  sentence.
+- Design §8.6's row "`Enter` / `Shift+Enter` / `Tab` / `Shift+Tab` |
+  Timeline `grid_edit`" already gives `Shift+Enter` its movement in an
+  editor. With the multiline exception gone it holds in every editor, and
+  the row needs no change.
+- The last column becomes "Yes": a browser inserts nothing on `Alt+Enter`,
+  so the editor inserts the newline and takes the key.
+- **A choice inside the unit.** In the inspector's compact row there is no
+  movement. Core's list of what submits an ordinary editor is closed
+  (`Update`, `Ctrl/Cmd+Enter`, `Enter`), so the draft makes `Shift+Enter`
+  do nothing there. The other reading is that it submits as `Enter` does;
+  that would add a key to the closed list.
+- **Review tool.** TH-HARNESS-REQ-417's `Key` list has no `Alt+Enter`, and
+  says "a key newly assigned there takes a later interface revision". The
+  seeded review cannot press the key until that revision. Browser rows can.
+- No specification and no production source assigns `Alt+Enter` today.
+- Core 04's AC-005 names `Shift+Enter` among keys that "work in the grid"
+  and stays true.
+
+#### OS-21. Design §12.7: `Update` sits with the unsaved change
+
+
+Adopted and applied on 2026-12-26. The product does not meet it until G-47.
+
+Answer A7. Gap G-47.
+
+In the paragraph that begins "Design contract. An attached ordinary editor
+replaces the value in its own row.", replace:
+
+> title. The title, the dirty cue and the accepted value appear once the draft
+> differs from the accepted value, and stay until it is submitted or discarded.
+> Primary `Update` and `Close editor` follow the control in the same row group.
+
+with:
+
+> title. The title, the dirty cue, the accepted value and primary `Update`
+> appear below the control once the draft differs from the accepted value, and
+> stay until it is submitted or discarded. `Close editor` follows the control
+> in the same row group.
+
+What the checks found:
+
+- The rule covers compact and narrative rows alike, so `Update` has one
+  place.
+- `Update` no longer shows before a draft differs. Nothing can be submitted
+  then, so no command is lost; today it shows and is unavailable.
+- The rows below already move when the title appears, so `Update` adds no
+  second movement.
+- D-AC-083's "Update and Close editor are distinct" holds. The paragraph's
+  "Only Update, Ctrl/Cmd+Enter and Enter in a compact row submit" is
+  untouched.
+- The 77 px the control gains at the 420 px least width is arithmetic from
+  the workbook tracker, not a measurement.
+
+#### OS-22. Design §10.1, §10.5 and §10.8: the strip carries `Review recovery`
+
+
+Drafted and held on 2026-12-26; not adopted.
+
+Answer A8. Gap G-48.
+
+§10.1, replace the paragraph:
+
+> Design contract. When `client_txn_conflict_blocked=true`, the `Conflict` label is an entry point to the transaction-recovery panel defined in §10.5. Activating it moves focus to that panel. When a same-field resolver is the actionable conflict target, activating `Conflict` opens or focuses the first resolver by stable conflict-queue order. When overflow is the actionable target, activating `Conflict` focuses the overflow notice. The primary label remains `Conflict` in all three cases.
+
+with:
+
+> Design contract. While the selected secondary row's activation target lies in Recovery, the strip shows the quiet command `Review recovery` after the primary label, in every band that shows the label, and the label is text. The command is the one entry point to that target, and activating it moves focus there: the transaction-recovery panel of §10.5 when `client_txn_conflict_blocked=true`, the first resolver by stable conflict-queue order for a same-field conflict, the refused work for overflow, and the blocked edit for another terminal failure. The command does not change the primary label.
+
+§10.1, in the label table's `Conflict` row, replace "Conflict semantic
+marker and local entry point." with "Conflict semantic marker, followed by
+`Review recovery`."
+
+§10.1, in the secondary-message table, replace the activation target of
+priority 3, "Overflow notice.", with "The refused work in Recovery.", and
+of priority 5, "Blocking-failure notice.", with "The blocked edit in
+Recovery."
+
+§10.1, in the last paragraph, replace:
+
+> Compact mode preserves primary status and an
+> accessible secondary summary, with reduced incident-bar presence.
+
+with:
+
+> Compact mode preserves primary status and an
+> accessible secondary summary, with reduced incident-bar presence; while
+> `Review recovery` shows, it also shows the secondary message in its
+> narrow form.
+
+§10.5, replace:
+
+> A
+> visible same-surface notice remains while it is detached, including when another
+> recovery item is selected; arrival never replaces that item or steals focus.
+
+with:
+
+> While it is detached, the status strip's statement and its `Review
+> recovery` command are the visible same-surface notice, including when
+> another recovery item is selected, and no work-area notice repeats them.
+> Arrival never replaces that item or steals focus.
+
+§10.8, in the `queue_overflow` row, replace "Status secondary and
+same-surface overflow notice." with "Status secondary with `Review
+recovery`, and the refused work in Recovery."
+
+What the checks found:
+
+- **The notice is adopted text, which A8 did not say.** §10.5 requires "a
+  visible same-surface notice" while the panel is detached, and §10.8 names
+  an overflow notice. Removing the notice changes those sentences.
+- **The notice is not a repeat in every band.** In the compact band the
+  strip hides its secondary message and keeps it for assistive technology
+  only, so the work-area notice is the one visible statement there. The
+  unit keeps a statement visible by showing the narrow form in that band
+  while the command shows. Whether it fits beside the footer navigation is
+  not measured; if it does not, the unit comes back.
+- Core 03 REQ-03-302 requires "a visible same-surface blocking notice while
+  this panel is detached" and says queue overflow "retains its required
+  same-surface notice". The unit leaves Core as it is and makes the strip's
+  statement that notice. Core 03's "Dismissing an overflow notice changes
+  presentation only" then speaks of detaching the panel.
+- Today the strip's entry point is the primary label drawn as a quiet
+  button named `Open conflict recovery`, and the notice's button opens the
+  Recovery list. The strip's action goes to the exact item, so nothing is
+  lost with the notice.
+- "Lies in Recovery" covers priorities 2, 3, 4, 5 and 7. Priorities 1 and 6
+  name targets outside Recovery, an access notice and session recovery,
+  each with its own command. For those the label stays the entry point, as
+  built; Design was silent on it before and stays silent.
+- Priority 5's "Blocking-failure notice." already disagreed with §10.8,
+  which gives a refused write no notice. The unit brings the row into line.
+- Below the supported minimum the strip shows the label and the command
+  and no message. Whether that band shows the work-area notice today was
+  not read.
+
+#### OS-23. Harness specification: replacing named goldens
+
+
+Drafted and held on 2026-12-26; not adopted.
+
+Answer A15. Gap G-64.
+
+TH-HARNESS-REQ-255, replace:
+
+> Update mode MUST retain goldens that already satisfy ordinary comparison and
+> replace only missing or failing captures through the reviewed candidate path.
+
+with:
+
+> Update mode MUST retain goldens that already satisfy ordinary comparison and
+> replace only missing or failing captures through the reviewed candidate path,
+> except the captures its caller names with `REPLACE`. A named capture is
+> written from its fresh image through the same candidate path whether or not
+> its golden satisfies ordinary comparison.
+
+TH-HARNESS-REQ-255, in the paragraph that begins
+"`browser-e2e-visual-update` MUST select only the snapshot-producing
+subset", add after its first sentence:
+
+> `REPLACE` names a file of committed golden paths under
+> `apps/web/e2e/visual-goldens/`, one to a line. It does not widen the
+> selection. A path that is not a golden of a selected row MUST fail as a
+> usage error before any group runs.
+
+Command input table, add:
+
+```text
+| `browser-e2e-visual-update` | `REPLACE` | `path` | no | make command line | none | omitted | `invalid` | `path_token` | file of committed golden paths, one to a line | `usage_error`, exit `2` | `value` | `argv` |
+```
+
+What the checks found:
+
+- TH-HARNESS-REQ-056 authorizes snapshot mutation "only by
+  `browser-e2e-visual-update`". The unit keeps that: the named replace is
+  an input of the same command, with the same candidate directory,
+  validation and atomic promotion.
+- The command takes no row selection today, so a named golden is always a
+  golden of a selected row unless its path is wrong.
+- The row follows the form of `test-affected`'s `CHANGES`.
+- "Reviewed" stays the caller's act: the strict comparison before the run
+  names the captures, and the diff of the tracked images after it is the
+  record. The unit adds no evidence field.
+- Not read: whether an added input gives the command contract
+  `cartulary.harness.command.browser_e2e_visual_update.v3` a new version.
+  The unit names no version. G-64 reads that rule before it builds, and the
+  unit is amended if the rule needs words here.
+- The command's row in the command table describes it in prose and does not
+  list inputs; it needs no change.
+
+#### OS-25. Design §18: criteria for the units' rules
+
+
+Adopted and applied on 2026-12-26 for fourteen rows: `D-AC-088` to
+`D-AC-099`, `D-AC-101` and `D-AC-103`. Held: `D-AC-100` with the
+`chip.conflict` row of OS-17, `D-AC-102` with OS-20 and `D-AC-104` with
+OS-22. `make lint-markdown` passes with the rows; its criteria total does
+not count Design's criteria.
+
+Decision D-14. Gap G-66. Rows 096 to 104 are adopted only with the unit
+each names.
+
+Add to §18.3:
+
+```text
+| `D-AC-090` | §13.1 | Responsive geometry test | At every supported size the Network Analysis rows view shows its header row and at least three data rows at `{density.default-mode}` when the table has them; with less block size the query controls collapse to one row that names the applied query. | Fewer than three data rows shown while the table has them, or query controls that take the grid's block size when opened. |
+```
+
+Add to §18.4:
+
+```text
+| `D-AC-089` | §12.8 | Grid state review | A grid on a surface that never edits draws no interaction state and says in its accessible description that rows are read-only; a grid whose editing is withheld shows `read_only`. | An interaction-state message on a grid that never edits, or a description that omits the statement. |
+| `D-AC-094` | §12.7 | Inspector state test | While a field's ordinary editor is attached, its draft, its write in flight and the outcome show at the editor and the owner contributes no attention entry; the entry appears when the editor detaches with that work unfinished. | An attention entry for an attached editor's own work, or no entry after detachment with unfinished work. |
+| `D-AC-095` | §8.2 | Grid data-state test | A row block that needs refresh shows the grid's compact data state, `refreshing` while the refresh runs and `stale_error` when it fails; no row carries a stale marker of its own. | A stale marker on a row, or a failed refresh with no marker. |
+```
+
+Add to §18.5:
+
+```text
+| `D-AC-088` | §12.8 | Paged-list interaction test | A result that fits one page draws no paging command, no position and no sentence about pages; a result with another page draws Previous, Next and the position; a drawn command with no page in its direction stays in place and is unavailable; focus moves to the list when an activated command is no longer drawn. | A paging control on a one-page result, a paging command that leaves its place, or focus lost after paging. |
+| `D-AC-091` | §12.1 and §12.2 | Component role review | A control that arms a tool or switches a property of the selection is a `selected` button or icon button with `aria-pressed`. | A toggle in the tab family, or a chosen toggle without `aria-pressed`. |
+| `D-AC-092` | §12.5 | Form interaction test | With no file chosen the command is available; activating it sends nothing, marks the chooser invalid, shows the message as the chooser's accessible description and moves focus to the chooser; choosing a file clears the message. | A command unavailable only because no file is chosen, a submission without a file, or a live region that repeats the message. |
+| `D-AC-093` | §13.2 | Header state test | The Report builder's header shows `Deck` followed by `Syncing`, `Conflict` or `Saved` in one accessible text, and the status strip's primary label does not change with the deck's state. | A save label without `Deck`, or a strip label that follows the deck. |
+```
+
+With units of this section, add to §18.3:
+
+```text
+| `D-AC-099` | §7.1 | Text-spacing geometry test | With enlarged text spacing at each band's least width, no control of the View bar lies over another and the parts give way in the stated order. | An overlap, or the actions control cut. |
+```
+
+to §18.4:
+
+```text
+| `D-AC-096` | §8.4 and §9.4 | Focus-return and layout test | A focus return to a cell leaves the grid's scroll position unchanged, with the cell in view or not; the arrival of the disclosure region moves no grid row, and a focused cell that was in view stays in view. | A scroll on a focus return, or a grid row moved by the region. |
+| `D-AC-097` | §12.5 | Editor round-trip test | Editing a span of exact-sequence text submits the saved sequence with only that span replaced. | A changed code point outside the edited span, including a line ending. |
+| `D-AC-098` | §12.7 | Inspector press test | Content that arrives in the body or in a nested scrollport during a press does not move the pressed element. | A pressed element that moves before release. |
+| `D-AC-101` | §8.2 | Pending-cell test | With the write withheld, a cell shows the submitted value under its pending marker after an editor commit, an inspector submission and Clear contents, and the saved value after a paste, a fill and a tag assignment. | A saved value shown where the client holds the submitted one. |
+| `D-AC-102` | §8.6 and §12.5 | Keyboard test | In a multiline editor `Alt+Enter` inserts a newline without committing; `Shift+Enter` commits and moves up. | A newline on `Shift+Enter`, or a commit on `Alt+Enter`. |
+| `D-AC-103` | §12.7 | Attached-editor layout test | `Update` shows below the control with the unsaved change once the draft differs, and not before; `Close editor` stays in the control's row group. | `Update` in the control's line, or shown with no draft. |
+| `D-AC-104` | §10.1, §10.5 and §10.8 | Status strip test | While a recovery target exists the strip shows `Review recovery` after the primary label in every band that shows the label, with a visible statement in base, narrow and compact; no work-area notice repeats it; the command opens the exact target. | A second notice, a band with the label and no command, or a command that opens the list in place of the target. |
+```
+
+and to §18.5:
+
+```text
+| `D-AC-100` | §12.2 and §12.3 | Component state review | A chosen control that is disabled takes the disabled background and text and keeps its selected cue; a menu paints its surface and an item no fill at rest; the in-cell conflict mark resolves `chip.conflict`. | A chosen and disabled control without its cue, a filled item at rest, or a conflict mark outside the control layer. |
+```
+
+What the checks found:
+
+- The eight rules of F-64 each get one row, written from the adopted
+  sentence of its unit.
+- The newest criterion today is `D-AC-087`. The IDs follow it.
+- OS-11 gets no row: §14.3 and `D-AC-087` already bind disabled and pointer
+  contrast. OS-12, OS-18, OS-23 and OS-26 are not Design.
+- Not checked: whether a tool counts Design's criteria. `make
+  lint-markdown` reports a criteria total, so the adoption runs it.
+
+#### OS-26. Core 01 and Core 04: a missing preference object is a server fault
+
+
+Adopted and applied on 2026-12-26, with one consequential edit the draft
+did not name: an informative comment of Appendix C said both routes "create
+the preference object if absent", and now says they replace only the named
+pointer of an object that already exists and never create one. The product
+does not meet the unit until G-60: today a `PUT` creates a missing object.
+
+Decision D-15. Gap G-60.
+
+Core 01 REQ-01-150, replace:
+
+> If the preference object does not yet exist, the route MUST create it. If it already exists, the route MUST replace only `home_sheet_ref`.
+
+with:
+
+> The route MUST replace only `home_sheet_ref` of that object and MUST NOT create one. A current member whose object is missing is a server fault: `GET` and `PUT` MUST fail with `500` and `error.code = internal_error` under REQ-01-229.
+
+Core 01 REQ-01-151, replace:
+
+> If the preference object does not yet exist, the route MUST create it. If it already exists, the route MUST replace only `default_sheet_ref`.
+
+with:
+
+> REQ-01-163 and REQ-01-609 create this object with the incident. The route MUST replace only `default_sheet_ref` of that object and MUST NOT create one; a missing object is a server fault and fails as REQ-01-150 states.
+
+Core 04 AC-153, replace both occurrences of:
+
+> creates the preference object if absent, replaces only that pointer if present,
+
+with:
+
+> replaces only that pointer and never creates the object,
+
+and add to the first, after it:
+
+> fails with `500 error.code='internal_error'` when a current member's object is missing,
+
+What the checks found:
+
+- REQ-01-150 already says every current membership has the object, that
+  REQ-01-132, REQ-01-163 and REQ-01-609 create it, and that `GET` "MUST NOT
+  fail as not found". The create clause contradicted that since OS-8.
+- The incident-wide object is created by REQ-01-163 step 3 and REQ-01-609
+  step 4, with the incident.
+- `internal_error` is Core's registered `500` code, with the fixed envelope
+  of REQ-01-229. No code is added.
+- Today a member's missing object reads as `incident_not_found` (F-39).
+- Not read: what `GET …/workbook-startup` (REQ-01-151.1) does when an
+  object is missing. G-60 reads it before the build.
+- Migration 60 gave every existing membership its object, so no data
+  changes with this unit.

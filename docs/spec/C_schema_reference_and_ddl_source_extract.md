@@ -1375,8 +1375,8 @@ CREATE TABLE incident_workbook_preferences (
 -- Informative: public `PUT /api/v1/incidents/{incident_id}/workbook-
 -- preferences/me` accepts only `{ "home_sheet_ref": <sheet_ref|null> }`,
 -- and the `default` route accepts only
--- `{ "default_sheet_ref": <sheet_ref|null> }`. Both routes create the
--- preference object if absent, replace only the named pointer if present,
+-- `{ "default_sheet_ref": <sheet_ref|null> }`. Both routes replace only the
+-- named pointer of an object that already exists, never create one,
 -- and leave `updated_at` unchanged on no-op updates.
 -- These per-incident workbook preferences remain separate from the
 -- deployment-local account density preference in `account_preferences`.

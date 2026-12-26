@@ -1,5 +1,5 @@
 ---
-version: 0.14.0
+version: 0.15.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -388,6 +388,20 @@ Version 0.14.0 adopts other-surfaces unit OS-9 under the Appendix J record
 command available while no file is chosen and answers an empty submission at
 the chooser (§12.5). It changes no token, fixture or member of
 `contracts/design/presentation.v2.json`.
+Version 0.15.0 adopts eleven units of the other-surfaces second iteration
+under the Appendix J record "Other surfaces iteration 2, twelve units": OS-11,
+OS-13 to OS-17, OS-19, OS-21 and OS-25. Disabled text names the subtle ink
+(§12.2). A focus return leaves the grid's scroll position, a focused cell stays
+in view when the grid loses size (§8.4), and the disclosure region moves no
+grid row (§9.4). An editor of exact-sequence text changes only the edited span
+(§12.5). A pressed element in the inspector body keeps its place (§12.7). The
+View bar's parts give way in a stated order when its content does not fit
+(§7.1). A chosen control that is disabled keeps its cue, and a menu paints its
+own surface (§12.2, §12.3); the `chip.conflict` row of OS-17 is not adopted. A
+pending cell shows the submitted value where the client holds it (§8.2).
+`Update` shows below the control with the unsaved change (§12.7). Fourteen
+acceptance criteria are added (§18.3 to §18.5). It changes no token or fixture,
+and no member of `contracts/design/presentation.v2.json` changes with it.
 
 ## 2. Normative language and statement classes
 
@@ -1045,10 +1059,17 @@ heading. Loading, failed identity read and permitted accepted refresh remain
 truthfully distinguished. Account controls stay upper-right.
 
 Design contract. The View bar's surface/view group MUST take exactly
-`{layout.viewBarSavedViewInlineSize}` in base, narrow and compact desktop. Its
+`{layout.viewBarSavedViewInlineSize}` in base, narrow and compact desktop
+whenever the bar's content fits at that size. Its
 label truncates inside that allocation and keeps the complete name in its accessible
 name and tooltip. Spare inline size goes to the one flexible gap of §8.3, so a
-control that two surfaces share has the same inline offset on both. Modified is
+control that two surfaces share has the same inline offset on both. When the
+content cannot fit, as under enlarged text spacing near a band's least width,
+the bar's parts give way in this order and no control lies over another: the
+Group picker down to its least size, then the surface/view group. Inside the
+group the view's name gives way first, down to room for four characters, then
+the scope label, then the `Modified` mark or a status message. The group's
+actions control is never cut. Modified is
 subordinate configuration metadata. Routine actions use quiet controls; Add row
 remains the affirmative accent. In the incident bar, lifecycle state and
 presence are information in `{typography.metadata}` without control chrome;
@@ -1373,8 +1394,12 @@ Design contract. `invalidate_or_refresh_required` is row-block state, not a cell
 
 Design contract. Cell state follows the write and not a mounted editor.
 `dirty_or_pending` applies from local admission until authoritative acceptance,
-with or without an attached editor, and the cell shows the submitted value with
-its pending marker. A write rejected after its editor closed puts the cell in
+with or without an attached editor. The cell shows the submitted value with
+its pending marker wherever the client holds that value: after an editor
+commit, an inspector submission and Clear contents. After a paste, a fill or a
+tag assignment the stored value is the server's to decide, and the cell keeps
+the saved value under its pending marker until acceptance. A write rejected
+after its editor closed puts the cell in
 `conflicted` for a same-field conflict and in `invalid` otherwise. An `invalid`
 cell keeps showing the rejected value, marked as not saved; its accessible
 description gives the rejection message, and activation restores the draft in
@@ -1684,6 +1709,13 @@ Core 03 §2: first visible authorized creation control, then first eligible
 committed cell in navigation mode, then grid container. Delayed mounting does
 not complete a focus request; obsolete requests cannot restore focus.
 
+Design contract. A focus return to a grid cell leaves the grid's scroll
+position as it is, whether or not that cell is in view. A request that
+reveals its target is not a focus return: editor activation, rejection
+recovery, correction controls, Find and keyboard navigation reveal their
+target. When the grid loses block or inline size, a focused cell that was
+in view stays in view by the least scroll.
+
 | Region or component | Entry key/path | Navigation keys | Activation | Commit | Cancel | Escape behavior | Focus return | Fallback focus |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Footer built-in tabs | `Tab` to tablist | Arrow keys between tabs | `Enter` or `Space` selects | Selection commits immediately | `Esc` no-op | No-op unless menu open | Active tab | Incident identity |
@@ -1913,6 +1945,10 @@ cancellation and settlement; ordinary cell selection does not imply scalar edit.
 Design contract. If a value is auto-resolved, the user MUST be able to tell it was auto-resolved, inspect the match reason when `alias_text` is present in `chip_state_input_v1`, and correct it through the same surface or inspector.
 
 Design contract. Auto-resolution disclosure remains in a compact same-sheet layout region until successful correction/reversion or authoritative evidence establishes that the same source-bound mention no longer requires it (Core 03 §12.5). Review does not dismiss disclosure; seeing a row does not authorize fading. The chip state MUST remain marked as `auto_resolved` until the underlying resolution state changes.
+
+Design contract. That region sits at the block end of the work area. Its
+arrival, growth and removal move no grid row; the grid gives up block
+size at its end under §8.4.
 
 ## 10. Collaboration, save state, presence, and conflict design
 
@@ -2278,12 +2314,12 @@ Design contract. An activation value of `Optional action` means the component in
 | `button.danger` | `{components.button-danger.backgroundColor}` | `{components.button-danger.textColor}` | `none` | `{components.focus-ring.border}` | Destructive label | Accessible name includes destructive verb | Activates destructive confirmation or action | `tabbable` | `{motion.duration-fast}` | 40 |
 | `button.ghost` | `transparent` | `{colors.ink-muted}` | `none` | `{components.focus-ring.border}` | Label text | Accessible name from label | Activates low-emphasis action | `tabbable` | `{motion.duration-fast}` | 50 |
 | `button.selected` | `{colors.surface-3}` | `{colors.ink}` | `{border.hairline}` | `{components.focus-ring.border}` | Selected marker | `aria-pressed=true` | Switches the declared tool or property | `tabbable` | `{motion.duration-fast}` | 40 |
-| `button.disabled` | `{colors.surface-2}` | `{colors.ink-tertiary}` | `{border.hairline}` | `none` | Disabled text or state | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
+| `button.disabled` | `{colors.surface-2}` | `{colors.ink-subtle}` | `{border.hairline}` | `none` | Disabled text or state | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
 | `button.loading` | `{colors.surface-2}` | `{colors.ink-muted}` | `{border.hairline}` | `{components.focus-ring.border}` | Pending marker and text | `aria-busy=true` | Blocked until loading clears | `tabbable` | `{motion.duration-fast}` | 20 |
 | `icon_button.default` | `transparent` | `{colors.ink-muted}` | `none` | `{components.focus-ring.border}` | Semantic icon ID | Accessible name from §3.11 | Activates declared action | `tabbable` | `{motion.duration-fast}` | 50 |
 | `icon_button.selected` | `{colors.surface-3}` | `{colors.ink}` | `{border.hairline}` | `{components.focus-ring.border}` | Selected marker | `aria-pressed=true` for toggle instances; otherwise none | Activates declared action | `tabbable` | `{motion.duration-fast}` | 40 |
 | `icon_button.danger` | `transparent` | `{colors.semantic-destructive}` | `none` | `{components.focus-ring.border}` | Destructive icon and name | Accessible name includes destructive verb | Opens confirmation or destructive action | `tabbable` | `{motion.duration-fast}` | 30 |
-| `icon_button.disabled` | `transparent` | `{colors.ink-tertiary}` | `none` | `none` | Disabled state | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
+| `icon_button.disabled` | `transparent` | `{colors.ink-subtle}` | `none` | `none` | Disabled state | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
 | `text_input.default` | `{components.text-input.backgroundColor}` | `{components.text-input.textColor}` | `{components.text-input.border}` | `none` | Label or placeholder | Accessible name from label | Edits text | `tabbable` | `none` | 50 |
 | `text_input.focused` | `{components.text-input.backgroundColor}` | `{components.text-input.textColor}` | `{border.focus}` | `{components.focus-ring.border}` | Caret and focus ring | Focused input | Edits text | `tabbable` | `none` | 30 |
 | `text_input.invalid` | `{components.text-input.backgroundColor}` | `{colors.ink}` | `2px solid {colors.semantic-conflict}` | `{components.focus-ring.border}` | Error marker and message | `aria-invalid=true` | Edits text until valid | `tabbable` | `none` | 20 |
@@ -2299,12 +2335,12 @@ Design contract. An activation value of `Optional action` means the component in
 | `dialog.destructive` | `{colors.surface-1}` | `{colors.ink}` | `1px solid {colors.semantic-destructive}` | trapped focus | Destructive title and action label | `role=dialog`; destructive action named | Explicit confirmation | focus trapped | `{motion.duration-fast}` | 10 |
 | `icon_button.loading` | `transparent` | `{colors.ink-muted}` | `none` | `{components.focus-ring.border}` | Pending marker and accessible name | `aria-busy=true` | Blocked until loading clears | `tabbable` | `{motion.duration-fast}` | 20 |
 | `text_input.dirty` | `{components.text-input.backgroundColor}` | `{components.text-input.textColor}` | `1px dashed {colors.semantic-caution}` | `{components.focus-ring.border}` | Dirty marker | Described by pending or unsaved text | Edits text | `tabbable` | `none` | 35 |
-| `text_input.disabled` | `{colors.surface-2}` | `{colors.ink-tertiary}` | `{border.hairline}` | `none` | Disabled state text | `aria-disabled=true` | No mutation | `not_focusable` | `none` | 10 |
+| `text_input.disabled` | `{colors.surface-2}` | `{colors.ink-subtle}` | `{border.hairline}` | `none` | Disabled state text | `aria-disabled=true` | No mutation | `not_focusable` | `none` | 10 |
 | `chip.neutral` | `{components.chip.backgroundColor}` | `{components.chip.textColor}` | `{components.chip.border}` | `{components.focus-ring.border}` | Text label | Accessible name from label | Opens inspection path for action-bearing chip; otherwise information-only | `conditional_action_focus` | `none` | 60 |
 | `chip.selected` | `{colors.surface-3}` | `{colors.ink}` | `{border.strong}` | `{components.focus-ring.border}` | Selected marker | `aria-selected=true` or selected text | Selects or opens declared action | `tabbable` | `none` | 30 |
-| `chip.disabled` | `{colors.surface-2}` | `{colors.ink-tertiary}` | `{border.hairline}` | `none` | Disabled text | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
+| `chip.disabled` | `{colors.surface-2}` | `{colors.ink-subtle}` | `{border.hairline}` | `none` | Disabled text | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
 | `menu_item.default` | `{colors.surface-1}` | `{colors.ink}` | `none` | `none` | Item text | Accessible name from item text | Activates item | `tabbable` inside menu | `none` | 50 |
-| `menu_item.disabled` | `{colors.surface-1}` | `{colors.ink-tertiary}` | `none` | `none` | Disabled item text | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
+| `menu_item.disabled` | `{colors.surface-1}` | `{colors.ink-subtle}` | `none` | `none` | Disabled item text | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
 | `menu_item.destructive` | `{colors.surface-1}` | `{colors.semantic-destructive}` | `none` | `{components.focus-ring.border}` | Destructive verb text | Accessible name includes destructive verb | Opens confirmation or destructive action | `tabbable` inside menu | `none` | 20 |
 | `inspector_section.default` | `transparent` | `{colors.ink}` | `none` | `{components.focus-ring.border}` | Section heading | Heading and region label | Expands, collapses, or focuses section controls | `conditional_action_focus` | `none` | 50 |
 | `inspector_section.empty` | `transparent` | `{colors.ink-muted}` | `none` | `none` | Empty text | Empty message text | Optional action | `conditional_action_focus` | `none` | 60 |
@@ -2324,9 +2360,14 @@ Design contract. An activation value of `Optional action` means the component in
 | `button.quiet` | `{components.button-quiet.backgroundColor}` | `{components.button-quiet.textColor}` | `none` | `{components.focus-ring.border}` | Label text | Accessible name from label | Activates routine command | `tabbable` | `{motion.duration-fast}` | 50 |
 | `tab.default` | `transparent` | `{components.tab.textColor}` | `none` | `{components.focus-ring.border}` | Label text | `aria-selected=false` in a tablist; otherwise none | Selects the surface or section | `tabbable` through the group's roving focus | `{motion.duration-fast}` | 50 |
 | `tab.selected` | `transparent` | `{components.tab.selectedTextColor}` | Block-end `{components.tab.selectedIndicator}` | `{components.focus-ring.border}` | Selected indicator rule | `aria-selected=true` in a tablist; `aria-current` for a location button | No change on activation | `tabbable` through the group's roving focus | `{motion.duration-fast}` | 40 |
-| `tab.disabled` | `transparent` | `{colors.ink-tertiary}` | `none` | `none` | Disabled state and reason | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
+| `tab.disabled` | `transparent` | `{colors.ink-subtle}` | `none` | `none` | Disabled state and reason | `aria-disabled=true` | Blocked | `not_focusable` | `none` | 10 |
 
 Design contract. Component states not listed in the matrix are invalid in required fixtures unless a later design revision adds a row.
+
+Design contract. A menu's surface paints `{colors.surface-1}`. That is
+the background the `menu_item.default`, `menu_item.disabled` and
+`menu_item.destructive` rows name: the item itself paints no fill at
+rest.
 
 Design contract. Hover and pressed are pointer states of the rows above. Every
 enabled button, icon button, tab, menu item and action-bearing chip MUST change
@@ -2374,6 +2415,7 @@ Design contract. Compound component states MUST resolve through this precedence 
 | `pressed + hover` | `pressed` | Hover fill replaced. |
 | `loading + hover` | `loading` | No hover visual. |
 | `selected + hover` | `selected` primary | Hover fill from §12.2; the selected cue remains. |
+| `selected + disabled` | `disabled` primary | Disabled background and text; the selected indicator or weight remains. |
 
 Design contract. `active` in this table is the pressed state of §12.2.
 
@@ -2450,6 +2492,12 @@ focus; background outcomes MUST NOT move focus away from newer work.
 
 Design contract. Existing-row editor choice is driven by declared grid-editable field capability and semantic scalar or reference contract, never by display labels. The inspector's compact property rows attach the control this chooser selects for the same field. Enum, boolean, numeric, RFC 3339 timestamp, reference, single-line text, and multiline text editors share one commit, cancel, validation, conflict, and focus-restoration posture. Multiline editors use `Enter` to commit and `Shift+Enter` for a newline, including within a retained Timeline range. Native selects own Enter and ordinary option interaction; Tab/Shift+Tab or explicit Commit departs under the admission rule of Core 03 REQ-03-300. The existing `Alt+ArrowDown` correction-action shortcut remains available from the primary editor, including a closed select. Native picker dismissal and reference-popup keys precede parent editor commands. IME composition is never a grid command. A dirty editor MUST retain its local value across rejection, stale refresh, and read-only transition until the user cancels or an accepted result replaces it. A draft rejected after its editor closed is retained against its cell under the same rule.
 
+Design contract. An editor of a field whose contract stores the exact
+code-point sequence (Core 01 REQ-01-614) submits the saved sequence with
+only the span the analyst edited replaced. Text the analyst did not
+touch, including its line endings, is submitted as saved, whatever form
+the browser's control gives it while it is edited.
+
 Design contract. A form whose command sends a file the analyst chooses keeps
 that command available while no file is chosen. Activating it then sends
 nothing, marks the chooser invalid, shows a message at the chooser that names
@@ -2522,6 +2570,12 @@ until the other occurs or a new placement replaces it. A focused reading
 position MUST stay fully visible below sticky chrome. While an attached field
 editor holds focus, the editor's own reveal keeps its control, caret and context
 in view and the body has no reading position.
+
+Design contract. While a press on an element in the body lasts, that
+element keeps its place, and the body stays where the press leaves it.
+Content that arrives, expands or collapses during the press does not
+move the element, whether it arrives in the body or in a scrollport
+nested in it.
 
 Design contract. Both navigation modes contain ordinary buttons, not tabs.
 Enter/Space chooses a destination, closes the disclosure, scrolls only the body,
@@ -2615,9 +2669,10 @@ size, and rows below move only by the control's growth beyond the row's reading
 height. A compact property row attaches the control the grid uses for the same
 field under §12.5, where Enter submits. A narrative row attaches a multiline
 control, where Enter is native. The editor attaches without an `Unsaved change`
-title. The title, the dirty cue and the accepted value appear once the draft
-differs from the accepted value, and stay until it is submitted or discarded.
-Primary `Update` and `Close editor` follow the control in the same row group.
+title. The title, the dirty cue, the accepted value and primary `Update`
+appear below the control once the draft differs from the accepted value, and
+stay until it is submitted or discarded. `Close editor` follows the control
+in the same row group.
 `Discard draft` is a quiet local command shown only while a draft exists.
 Visible `Resume draft`, `Review draft` and `Manage` labels
 use adjacent field context; accessible names include the field and, when multiple
@@ -3434,6 +3489,8 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-025` | §7.4 | Below-minimum fixture | Below-minimum inline-size behavior is explicitly non-conformant or degraded with safe navigation preserved. | Below-minimum inline size claims design conformance or loses safe navigation. |
 | `D-AC-026` | §§7.1–7.5, 15.2A | Workbench fixture review | Footer bands, single dock, exact boundary tiers and each named state variant satisfy Core 04 AC-593. | Independent sidebars, clipped save state, hidden query scope or stale geometry. |
 | `D-AC-027` | §§8.3A, 8.5 | Keyboard/accessibility review | Commands borrowing, one-layer Escape and overlay/adjacent focus satisfy Core 04 AC-573–576. | Draft submission/discard on opening, stale retargeting or cascading Escape. |
+| `D-AC-090` | §13.1 | Responsive geometry test | At every supported size the Network Analysis rows view shows its header row and at least three data rows at `{density.default-mode}` when the table has them; with less block size the query controls collapse to one row that names the applied query. | Fewer than three data rows shown while the table has them, or query controls that take the grid's block size when opened. |
+| `D-AC-099` | §7.1 | Text-spacing geometry test | With enlarged text spacing at each band's least width, no control of the View bar lies over another and the parts give way in the stated order. | An overlap, or the actions control cut. |
 
 ### 18.4 State and interaction criteria
 
@@ -3448,6 +3505,14 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-036` | §8.5 | Keyboard test | `Esc` behavior follows the priority ladder and closes one layer only. | `Esc` closes multiple layers or wrong layer. |
 | `D-AC-037` | §8.5 | Focus test | Focus restoration follows the fallback ladder when the invoking element no longer exists. | Focus lost or restored to an undefined target. |
 | `D-AC-038` | §8.6 | Grid keyboard test | Grid keyboard behavior is defined for every key chord in every declared mode. | Key chord delegates to unspecified adapter behavior. |
+| `D-AC-089` | §12.8 | Grid state review | A grid on a surface that never edits draws no interaction state and says in its accessible description that rows are read-only; a grid whose editing is withheld shows `read_only`. | An interaction-state message on a grid that never edits, or a description that omits the statement. |
+| `D-AC-094` | §12.7 | Inspector state test | While a field's ordinary editor is attached, its draft, its write in flight and the outcome show at the editor and the owner contributes no attention entry; the entry appears when the editor detaches with that work unfinished. | An attention entry for an attached editor's own work, or no entry after detachment with unfinished work. |
+| `D-AC-095` | §8.2 | Grid data-state test | A row block that needs refresh shows the grid's compact data state, `refreshing` while the refresh runs and `stale_error` when it fails; no row carries a stale marker of its own. | A stale marker on a row, or a failed refresh with no marker. |
+| `D-AC-096` | §8.4 and §9.4 | Focus-return and layout test | A focus return to a cell leaves the grid's scroll position unchanged, with the cell in view or not; the arrival of the disclosure region moves no grid row, and a focused cell that was in view stays in view. | A scroll on a focus return, or a grid row moved by the region. |
+| `D-AC-097` | §12.5 | Editor round-trip test | Editing a span of exact-sequence text submits the saved sequence with only that span replaced. | A changed code point outside the edited span, including a line ending. |
+| `D-AC-098` | §12.7 | Inspector press test | Content that arrives in the body or in a nested scrollport during a press does not move the pressed element. | A pressed element that moves before release. |
+| `D-AC-101` | §8.2 | Pending-cell test | With the write withheld, a cell shows the submitted value under its pending marker after an editor commit, an inspector submission and Clear contents, and the saved value after a paste, a fill and a tag assignment. | A saved value shown where the client holds the submitted one. |
+| `D-AC-103` | §12.7 | Attached-editor layout test | `Update` shows below the control with the unsaved change once the draft differs, and not before; `Close editor` stays in the control's row group. | `Update` in the control's line, or shown with no draft. |
 
 ### 18.5 Component and surface criteria
 
@@ -3461,6 +3526,10 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-045` | §13 | Owner-boundary audit | The per-surface design table does not define Core-owned field membership, write rules, or route behavior. | Design table becomes product behavior owner. |
 | `D-AC-046` | §12.8 | Empty-state fixture | Empty-state behavior is defined for create-permitted and create-forbidden cases. | Empty state lacks reason or action rule. |
 | `D-AC-087` | §12.2 and §14.3 | Component interaction test | Every enabled button, icon button, tab, menu item and action-bearing chip resolves a hover and a pressed state from the declared tokens that differs from its resting state, with the declared transition; disabled and loading controls show neither; each pointer-state pair of §14.3 meets its ratio. | A control with no pointer state, a state set outside the control layer, a hover on a disabled control, or a pair below its ratio. |
+| `D-AC-088` | §12.8 | Paged-list interaction test | A result that fits one page draws no paging command, no position and no sentence about pages; a result with another page draws Previous, Next and the position; a drawn command with no page in its direction stays in place and is unavailable; focus moves to the list when an activated command is no longer drawn. | A paging control on a one-page result, a paging command that leaves its place, or focus lost after paging. |
+| `D-AC-091` | §12.1 and §12.2 | Component role review | A control that arms a tool or switches a property of the selection is a `selected` button or icon button with `aria-pressed`. | A toggle in the tab family, or a chosen toggle without `aria-pressed`. |
+| `D-AC-092` | §12.5 | Form interaction test | With no file chosen the command is available; activating it sends nothing, marks the chooser invalid, shows the message as the chooser's accessible description and moves focus to the chooser; choosing a file clears the message. | A command unavailable only because no file is chosen, a submission without a file, or a live region that repeats the message. |
+| `D-AC-093` | §13.2 | Header state test | The Report builder's header shows `Deck` followed by `Syncing`, `Conflict` or `Saved` in one accessible text, and the status strip's primary label does not change with the deck's state. | A save label without `Deck`, or a strip label that follows the deck. |
 
 ### 18.6 Accessibility criteria
 
