@@ -99,8 +99,13 @@ of the units were drafted as proposed text (§10.11). On "Adopt the twelve",
 twelve are adopted and applied, one of them in part; three are drafted and
 held, and three are not drafted. On "Commit it" the adopted text, its
 Appendix J record and both trackers are one commit on `main`, the commit
-that holds this sentence; it is not pushed. Nothing of the plan is built or
-run.
+that holds this sentence; it is not pushed. On "Start WS-20" the second
+iteration's baseline is taken (§10.12): the scans and both guards report
+nothing, two of the three intermittent failures are reproduced, the cause
+of one differs from what its gap assumed, both traces are recorded and
+eight findings are added (F-66 to F-73). On "Commit it" the baseline's
+record is one commit on `main`, the commit that holds this sentence; it is
+not pushed. Nothing of the plan is built.
 
 ## 1. How the walk was done
 
@@ -6690,6 +6695,17 @@ three come from the reads of §10.1.
 | F-63 | **Commands disable themselves natively while their request runs across the client, not only in the shell.** | 108 lines by the search of §10.1, against the 21 that F-32 counted in the shell with a wider pattern. The probe of F-32 ran on one command. | The focus loss of F-32 is to be expected at every such command, and at a form field that holds focus when its form submits. Only one site was run. | Defect pattern; G-41. |
 | F-64 | **Eight rules of the adopted units are named by no criterion of Design §18.** | §9.33, "The typed projection and the criteria". | A rendered design-conformance claim under §18 does not cover them. | Specification gap; G-66. Closed on 2026-12-26: unit OS-25 gave each of the eight rules a criterion (§10.11). |
 | F-65 | **Text is still painted in the tertiary ink in three places.** Network Analysis paints a disabled input and a disabled select in it on `surface-2`, 3.67:1, and an input's placeholder in it; the workbook's record history paints an empty-state line in it. | Found while drafting unit OS-11, 2026-12-26: `networkFlow/NetworkFlowControls.tsx` and `workbook/inspector/WorkbookRecordHistoryPresentation.tsx`. Ratios computed from Design's tokens; nothing rendered. | The disabled fields follow today's `text_input.disabled` row and differ from Design since OS-11 was adopted on 2026-12-26. All three are below the 4.5:1 of §14.3 for text. | Implementation gap. Not planned; it fits G-56, the fields of WS-29. |
+| F-66 | **The saved-view browser draws its own paging commands.** | `workbook/components/SavedViewBrowser.tsx` builds `First`, `Previous` and `Next` with a local `pagingButton` (lines 421 to 432); nine other workbook modules draw the shared paging part. Read in the trace of G-58; not run. | The part's rules for focus, names and the pending state (G-10, G-35) do not hold in this tenth pager. | Duplicate that G-35 left. Not planned. |
+| F-67 | **The Timeline candidate list changes its cursor history before the read.** | `useTimelineCandidates.ts` pushes or pops its list of earlier cursors before it sends the page read and does not restore it when the read fails. The list has no bound, and the hook has no test of its own. Read in the trace of G-58, one of ten differences between the nine owners; not run. | After a failed page read, `Previous` may lead to a page other than the one before the page shown. | Possible defect, by reading. Not planned. |
+| F-68 | **An inspector save may leave a scalar draft on the inspector's surface.** | By reading, in the trace of G-59: an inspector collection save (hosts, identities, tags) can join a queued grid edit of the same record (`workbookPendingQueue.ts:1368-1381`); the driver then replaces the unit's surface (`createTimelineMutationDriver.ts:313, 399`); a conflict on the same field writes the scalar draft on the `inspector` surface (`useTimelineConflictProjectionAdapter.ts:93-104`), where no scalar editor exists. Not run. | A conflicting draft that no editor shows. | Possible defect, by reading. Not planned. |
+| F-69 | **A failed report or snapshot job gives no reason.** | Walk as the admin: `Render internal report` ended twice in "Report: failed. 1 of 1 steps completed." and nothing else. `reporting/ReportingPanel.tsx` prints the status and the step count; the job carries `error_summary` (a code, a message, and whether a retry can help), and nothing under `reporting/` reads it. The same block shows the snapshot's identifier as text ("Snapshot ready:" and a UUID) and keeps a disabled `Cancel job` beside a finished job. By source only: `NetworkFlowMappingPanel.tsx:161` prints a failed job's code as `Job outcome:`. | The analyst cannot tell a failure they can repair from one they cannot, and "failed" beside "1 of 1 steps completed" reads as a contradiction. | Defect. Not planned. |
+| F-70 | **Memberships: the role form stands apart from its member, and a save leaves a box behind.** | Walk as the admin. (a) `Change role` on the second member opens the form at the top of the list, above every member. (b) While it is open the panel shows two primary commands, `Add existing account` and `Save role`. (c) `Save role` is available with the saved role chosen and sends the request; the answer is "Membership role already matched; no change was needed." (d) After a save, a box titled "Change role for Review viewer" stays above the list holding only "Membership role saved.", and `Add existing account` sits about 78 px lower. (e) After the save, focus is not on that member's `Change role`; the next Tab goes to `Refresh`, the panel's first command. (f) While the request runs the panel says "Saving the reviewed membership action… Closing this panel cannot cancel a server operation." | A keyboard user loses their place after each change; only the form's title says which member it edits. | Defect (e); design opportunity for the rest. Not planned. |
+| F-71 | **A viewer is offered commands that can only refuse, and one panel does not say why.** | Walk as the viewer. The view bar offers `Clear contents`; with a cell selected it answers with the alert "Clear contents requires available, editable Timeline cells. Review the selection and try again.", while `Add row` beside it is disabled. In Controls, `Import workbook` shows its chooser and command disabled with no sentence, where each of the other five panels says which role its action needs. `Summary and preferences` leaves `Reason` open to a viewer whose three lifecycle commands are disabled. | Low: nothing is written. Design keeps `Clear contents` "available at every width" and gives a "local explanation on rejection" (§8.6); it does not speak of a read-only incident. | Inconsistency. Not planned. |
+| F-72 | **The empty incident directory says it twice, and the landing header's eyebrow is accent yellow.** | Walk as the account with no incident: "No incidents are visible for this session yet." (`IncidentLanding.tsx:211`) stands above the status "No visible incidents yet." (`incidentDirectoryModel.ts:381`), beside a `0 loaded` badge. The `Cartulary` eyebrow measures `rgb(250, 204, 21)` (`LandingAdminLayout.tsx:128, 198`); WS-7 removed two accent eyebrows and did not reach this one. | Low. | Wording and paint. Not planned. |
+| F-73 | **The supersession form's select keeps the browser's border.** | The committed golden `timeline-supersession-authoring` shows the select `No replacement` with a 1 px border of `rgb(133, 133, 133)`, the browser's default, where the view bar's select has `rgb(43, 49, 60)`. It is the second of the two defects the earlier effort saw in refreshed images. The first, a text overlap in `membership-audit-inspected-spacing`, is not in the committed golden. | Low: one control drawn off the system. | Paint defect. Not planned. |
+
+F-66 to F-73 come from the baseline of §10.12: three from its traces, five
+from its seeded walk and its look at two goldens.
 
 ### 10.3 Gap register
 
@@ -6723,32 +6739,51 @@ Visible only in that keys are no longer lost. Trace first.**
 - Passes when: the forced-order check fails before the change and passes
   after it; the builder's visual row passes 20 of 20 runs of
   `make test-stress` under CPU load; no golden changes.
+- Baseline, 2026-12-26: reproduced. The visual row failed 3 of 20 stress
+  runs under CPU load (repetitions 4, 7 and 16), each at
+  `report-builder.visual.spec.ts:252` with the cover still at 300, 135
+  after three `Shift+ArrowRight` presses: all three moves were lost each
+  time. The trace is not made; it is this gap's first step.
 
-**G-38. The grid's selection cannot name a position that is gone (F-40).
-Structure. Trace first.**
+**G-38. A moved editor is reopened without the library committing its old
+position (F-40). Structure. Traced in WS-20.**
 
-- Remediation: reproduce first: set the runtime-error gate on
-  `collaboration.spec.ts` and run its multi-client row under
-  `make test-stress` until the error shows, then read the stack. The error
-  is `RangeError: Invalid index : 4` from `Array.prototype.with`, reached
-  from the grid library's `selectCell`; neither the adapter nor the
-  workbook calls `.with(`, so the adapter hands the library a position that
-  the rendered rows or columns no longer have. The expected fix is at the
-  adapter: it keeps the selection as identities, a row key and a field key,
-  and resolves them to a position against the set it renders when it calls
-  the library. An identity that has left resolves to no selection.
+- Cause, from the baseline (§10.12): `RangeError: Invalid index : 4` was
+  recorded in 18 of 20 stress runs of the collaboration row, once in each
+  and always with one stack: `Array.with`, the grid library's row update,
+  its editor commit, its `selectCell`, and a microtask of the adapter. The
+  microtask is the one that the retained-cell effect of
+  `packages/grid-adapter/src/SemanticDataGrid.tsx` queues to reopen an
+  editor whose row changed index. The position it passes is valid. The
+  library's `selectCell` first commits the editor it still holds, at that
+  editor's old row index, with `rows.with(oldIndex, row)`. When the rows
+  have shrunk below that index the call throws, and the reselection does
+  not happen. The adapter's comment at the microtask assumes the library
+  has dropped an out-of-bounds editor by then; it has not. This gap's first
+  writing, that the adapter hands the library a position that is gone, was
+  wrong.
+- Remediation: start from an adapter unit check that fixes the order: an
+  editor open on a row, rows removed so that the editor's old index is past
+  the end, then the reselection. Then change the adapter so that it never
+  asks the library to select while the library holds an editor at an index
+  its rows no longer have. Either the adapter closes the library's editor
+  before it hands the library the shrunken rows, or it reopens only after
+  the library's render has dropped that editor; the unit reproduction
+  decides which. No index is clamped and no exception is caught. The
+  comment is corrected with the code.
 - Area: implementation (grid adapter), tests.
-- Rationale: clamping an index hides which cell was meant. An identity
-  either resolves or does not.
-- Long-term benefit: selection survives live inserts, deletes and column
-  changes by construction, on every grid.
+- Rationale: the adapter already keeps the editor by identity. The fault
+  is the order of two steps, so the fix is an order the adapter controls.
+- Long-term benefit: an open editor survives rows that leave above it, on
+  every grid, and G-39 can start.
 - Compatibility and migration: none.
-- Risk if left: an exception in selection while another analyst deletes or
-  restores a row. What the analyst then sees was never determined, and G-39
-  cannot start.
-- Passes when: an adapter unit check that removes the selected row and the
-  selected column fails before the change and passes after it; the
-  collaboration row passes 20 of 20 stress runs with the gate on.
+- Risk if left: an exception each time a row leaves above an open editor
+  through another analyst's change. The row's own assertions pass in all 20
+  runs, so what the analyst sees of the editor afterwards is asserted by
+  nothing and was not determined in the baseline.
+- Passes when: the adapter unit check fails before the change and passes
+  after it; the collaboration row records no page error in 20 of 20 stress
+  runs with the gate on. Today it records one in 18 of 20.
 
 **G-39. Every browser row rejects runtime errors (F-42). Structure, tests
 only. Depends on G-37 and G-38.**
@@ -6776,6 +6811,15 @@ only. Depends on G-37 and G-38.**
   unexpected entry of the measuring pass is fixed or declared.
 - Stays as it is: failed requests are not judged, an error after settlement
   has begun is not counted, and the rows run in Chromium only.
+- Baseline, 2026-12-26: the measuring pass ran the accessibility, stateful
+  and functional suites with a recording probe in the fixture: 685 rows of
+  137 spec files, 29 of them gated. It recorded 642 failed-request records,
+  8 content-policy refusals in rows that declare them, 2 refused WebSocket
+  handshakes and one page error, the `RangeError` of G-38. The default
+  would fail one row of these suites today. The visual suite's 23 spec
+  files were not in the pass, and G-39 measures them before the default
+  changes. A passing cohort that is not visual keeps no Playwright report,
+  so a measurement has to write its own record.
 
 **G-40. A test names the presentation a size must show (F-35). Tests
 only.**
@@ -6797,6 +6841,10 @@ only.**
   is not the product's.
 - Passes when: the row passes 20 of 20 stress runs under CPU load, and
   fails when the navigation is kept folded at 1280 px.
+- Baseline, 2026-12-26: not reproduced. The row passed 20 of 20 stress
+  runs under CPU load, so the first half of the criterion is met before
+  any change and proves nothing. The proof is the second half, the failure
+  with the navigation kept folded at 1280 px.
 
 #### Commands that wait (WS-23)
 
@@ -6836,6 +6884,14 @@ F-63). Visible. Trace first.**
   Network Analysis and the Report builder finds focus on the command while
   its request is held, and fails before the change; the lint rule fails on
   a seeded site; the setup block's row passes without its blur rule.
+- Baseline, 2026-12-26: seen in the seeded walk on three more commands.
+  After `Save profile` in Account settings is pressed from the keyboard
+  and disables itself, the document's active element is not the command;
+  Tab then goes to `Refresh profile`. The same holds after
+  `Create snapshot` and `Save promoted fields`. In the capture of the
+  last, a focus ring is still painted on the disabled command although it
+  is not the active element; the trace settles what the browser does with
+  focus there.
 
 **G-42. One part appends to a list (F-54). Structure, visible at five
 sites. Depends on G-41.**
@@ -7236,28 +7292,47 @@ Structure. Needs D-18. Trace first.**
   other seven.
 - Passes when: the trace is recorded; if built, each owner's unit rows pass
   unchanged and no owner keeps a cursor list of its own.
+- Closed unbuilt, 2026-12-26: the trace of the baseline (§10.12) found
+  that one model cannot hold the nine owners without an option per owner.
+  By D-18 the gap is not built; its result is in §10.7, and its two side
+  findings are F-66 and F-67.
 
-**G-59. Dead state and hand-made duplicates (F-48, F-58). Removal. Trace
-first for two parts.**
+**G-59. Dead state and hand-made duplicates (F-48, F-58). Removal. Traced
+in WS-20.**
 
-- Remediation: delete `failedRead` from the snapshot of
-  `WorkbookCandidateDiscovery.ts`. Reference packs' three counts use the
-  count function of G-30 (`ReferencePackAdminPanel.tsx`, lines 399, 400 and
-  418 at F-48's reading). Trace the `inspector` branches for scalar fields
-  in the Timeline draft registry, keyboard controller and write
-  coordination, and delete those that no production path reaches. Trace
-  whether a cell's `stale` state has a source in the product; if it has
-  none and Design names the state, that is put to the maintainer and not
-  removed here.
+- Remediation, as the traces of the baseline set it (§10.12):
+  - Delete `failedRead` from the snapshot of
+    `WorkbookCandidateDiscovery.ts`. It is declared at line 33, written at
+    lines 66, 136, 220 and 254, and read nowhere.
+  - Reference packs' three counts use the count function of G-30
+    (`ReferencePackAdminPanel.tsx`, lines 399, 400 and 418), and the
+    sentence at line 418 makes its verb agree. Two browser tests hold the
+    wrong plural and change first: `reference-packs.visual.spec.ts:47`
+    asserts "1 selected keys are not in the rows shown:", and
+    `reference-pack.spec.ts:304` matches the plural.
+  - The `inspector` member of `TimelineScalarEditorSurface` stays: the
+    inspector's collection inputs (hosts, identities, tags) pass it. The
+    scalar branches that test for it are dead and go:
+    `timelineKeyboardIntentModel.ts:97`,
+    `useTimelineKeyboardController.ts:327`,
+    `useTimelineInteractionComposition.ts:144` and, by inference only,
+    `useTimelineMutationCommands.ts:716`. So do the conjuncts that are
+    always true at line 289 of the controller and lines 119, 139 and 148
+    of the intent model, and the tests that exercise only these. Each
+    branch is confirmed dead at the build.
+  - A cell's `stale` input is not removed here. It is decision D-21.
 - Area: implementation, tests.
 - Rationale: the dead-code gate does not see an unread property or a
   branch behind a value that is never passed.
 - Long-term benefit: the code that remains is code a path reaches.
-- Compatibility and migration: Reference packs reads `1 pack key selected`
-  where it reads `1 pack keys selected`. Nothing else is visible.
+- Compatibility and migration: Reference packs reads `1 pack key selected`,
+  `1 pack key shown` and `1 selected key is not in the rows shown:`. A
+  golden that shows one of these sentences changes with it. Nothing else
+  is visible.
 - Risk if left: branches that a reader maintains and no analyst reaches.
 - Passes when: the type lint and the dead-code gate pass; the three counts
-  read correctly at one and at two; both traces are recorded.
+  read correctly at one and at two, in the two browser tests corrected
+  first; the removed branches' tests are gone with them.
 
 #### Server and data (WS-30)
 
@@ -7425,6 +7500,9 @@ recommended ("Yes accept the seven new decisions as recommended"). No gap
 waits on a decision now; the gaps that need a unit still wait for that
 unit's approval.
 
+**Open, 2026-12-26.** D-21 comes from the trace of G-59 in the baseline
+(§10.12) and is not answered.
+
 | ID | Question | Recommendation | If declined |
 | --- | --- | --- | --- |
 | D-14 | Do the rules of the units get criteria in Design §18 (G-66)? | Yes, one unit. | The rules stay outside a design-conformance claim, and G-66 is dropped. |
@@ -7434,6 +7512,7 @@ unit's approval.
 | D-18 | Are the eight cursor lists traced for one model (G-58)? | Yes, in the baseline, and built only if one model serves all eight without an option per owner. | F-25 stays recorded and untraced. |
 | D-19 | Does the review use the same browser context as ordinary rows (G-65)? | Yes, by a harness specification unit, once the clause that sets the option is read. | Reviews keep listing the tool's own error, and G-65 is dropped. |
 | D-20 | Does the backend-boundary lint keep test SQL off the membership tables (G-61)? | Yes, after its owning clause is read. | The eight sites convert, and nothing keeps a ninth from appearing. |
+| D-21 | Does a grid cell keep a `stale` input that no surface sets (G-59)? | No. The three providers of cell state in the product never set it; only the adapter sets it, for an open editor refused as `stale_target`, and that stays as the editor's own outcome. Design's cell-state table in §8.2 names no stale cell and says "Rows carry no stale marker of their own"; staleness is the block's data state. Two adapter comments that speak of a stale row are corrected. If Design's sentence on grid patterns, which names stale cells among those that take no pattern, should then lose the word, that is drafted as a unit. | The input stays, reachable from no surface, and G-59 leaves it. |
 
 ### 10.5 Workstreams
 
@@ -7495,6 +7574,7 @@ planned gap's path.
 | Forced colours and right-to-left | Never checked, and no finding names them. They need a plan of their own. |
 | Latency and the cost of an input on a full grid | Never measured. A performance question, not on this seam. |
 | The unconfirmed choices of both efforts (the builds that differ from an accepted gap, among them the paging commands, the collapse by size class, and messages about another analyst's change leaving after five seconds) | They stand as built unless the maintainer reverses one. |
+| One model for the earlier cursors of a paged read (G-58, F-25) | Traced in WS-20 and closed unbuilt under D-18. Nine owners keep such a list: the eight of F-25 and saved-view discovery. They differ in ten ways, several of them fixed by clauses. Saved-view discovery follows Core 03 REQ-03-022A: at most 50 candidates, ten earlier page-start cursors, `First` and `Refresh` start a new chain, and closing keeps the page and its history. The entity candidates hook, in its mention use, follows REQ-03-310: at most 100, ten checkpoints, and `Restart` marks observations stale. The bound is 10 in four owners, 20 in three and absent in two. One model would need an option per owner. |
 
 On a planned gap's path, and so taken: the notice's fractional height and
 the 41 px move (G-48); what G-26 left of the inspector finding (G-47); the
@@ -7519,6 +7599,9 @@ OS-18).
 | Findings read from source and never run (F-33, F-38) | G-51 and G-62 run them. |
 | The runtime-error gate's limits | G-39 keeps them and says so. |
 | The other points of the list (checks without a mutation, widths that are computed, states with no golden beyond those above, causes never found) | They stay not verified. Each remains in the record that names it. |
+| Why the review session's report job failed (WS-20) | Not established: the baseline found no server log in the session's files. The browser row that renders a report passed the same day. F-69 covers what the panel shows. |
+| Areas the walk of WS-20 could not reach | The review tool has no action that chooses a file, so every import stops at its chooser. It drives one client and has no offline switch, so a deck conflict and a lost connection were not seen. The seeded incident holds no screenshot, so the image picker was seen empty only. |
+| The visual suite under the runtime-error probe | Not measured in WS-20. G-39 measures it before the default changes. |
 
 ### 10.9 Framework criteria
 
@@ -7544,6 +7627,8 @@ OS-18).
 | 2026-12-26 | WS-21, drafting. | Fifteen units drafted as proposed text in §10.11: OS-11 to OS-23, OS-25 and OS-26. OS-24, OS-27 and OS-28 are not drafted; each waits for the trace of its gap (G-49, G-62, G-65). Every replaced passage was read whole and occurs once in its file; every new name is unused. The reads corrected two statements made when the decisions were put: A1 ("no code changes"; see F-65) and A4 ("none contradicts adopted text"; OS-16 qualifies a `MUST`). They also widened two units: OS-20 touches a fourth passage, and OS-22 changes three adopted sentences on the notice and keeps a visible statement in the compact band. No specification changed, nothing was run except `make lint-markdown`, and nothing is adopted. |
 | 2026-12-26 | "Adopt the twelve". | Units OS-11 to OS-19, OS-21, OS-25 and OS-26 applied by quoted text to Design (now 0.15.0), Core 01, Core 03, Core 04 and the harness specification, with the Appendix J record "Other surfaces iteration 2, twelve units" and its ledger row. The recheck before applying held the `chip.conflict` row of OS-17, which contradicts Design §12.1, and three criteria that name held pieces. It added one consequential edit, an informative comment of Appendix C that restated the clause OS-26 removes. Every replaced passage matched once, and each file equals its earlier text with only the stated replacements, compared with white space normalised. `make lint-markdown` passes. Nothing else was run. Five units are not met by the product until their gaps: OS-12 (G-43), OS-15 (G-45), OS-19 (G-46), OS-21 (G-47), OS-26 (G-60). OS-20, OS-22 and OS-23 stay drafted and held. Nothing is committed. |
 | 2026-12-26 | "Commit it". | The adopted specification text, its Appendix J record and both trackers are one commit on `main`, the commit that holds this row: nine documentation files and no product file. The two untracked trackers of other sessions are left out. `make lint-markdown` passes on the committed text. Not pushed. |
+| 2026-12-26 | "Start WS-20". | The baseline is in §10.12. The scans and both guards report nothing. F-30 is reproduced (3 of 20 runs fail). F-35 is not (20 of 20 pass). F-40 is reproduced (the error in 18 of 20 passing runs), and its cause is not the one G-38 assumed, so G-38 is rewritten. The measuring pass of G-39 finds one row that a default gate would fail. The traces close G-58 unbuilt and narrow G-59; D-21 is new and open. The traces, the seeded walk and a look at two goldens add eight findings (F-66 to F-73), none planned. No product file changed: the fixture file that carried the probe is restored byte for byte. `make lint-markdown` passes. |
+| 2026-12-26 | "Commit it". | The baseline record is one commit on `main`, the commit that holds this row: this tracker alone, and no product or specification file. The two untracked trackers of other sessions are left out. `make lint-markdown` passes on the committed text. Not pushed; `main` is two commits ahead of `origin/main`. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -8272,3 +8357,149 @@ What the checks found:
   object is missing. G-60 reads it before the build.
 - Migration 60 gave every existing membership its object, so no data
   changes with this unit.
+
+### 10.12 WS-20: the baseline, 2026-12-26
+
+On the maintainer's "Start WS-20". Everything ran on `main@e36ebde4d`, whose
+product files equal `dbc05f8d8`. The workstream changes no product file. One
+browser fixture carried a recording probe while the measurements ran and is
+restored byte for byte, so only this tracker differs from the commit.
+
+#### What ran
+
+| Check | Result |
+| --- | --- |
+| Selector scan | 73, 120 and 147 names in Network Analysis, the application and the Report builder. None is on no element and none is unread; one application name is read through a helper only. As in §9.32. |
+| Style scan | No class rule without an element. Inline style objects: 115, 616 and 25, in the same order. |
+| Marker scan | No legacy marker. Fifteen lint suppressions: eight of `useExhaustiveDependencies`, three of `noStaticElementInteractions`, and one each of `noLabelWithoutControl`, `noNoninteractiveTabindex`, `noArrayIndexKey` and `noControlCharactersInRegex`. |
+| `make lint CHECK=frontend-boundary`, `make lint CHECK=frontend`, `make frontend-fallow-static` | Pass. |
+| `make test-stress`, 20 repetitions under CPU load, on the Report builder's visual row (`ws20-stress-f30-20261226a`) | 17 passed, 3 failed: F-30 reproduced. |
+| The same on the inspector's accessibility row (`ws20-stress-f35-20261226a`) | 20 passed: F-35 not reproduced. |
+| The same on the collaboration row, twice (`ws20-stress-f40-20261226a`, `ws20-stress-f40-20261226b`) | 40 passed. The second run carried the probe, which recorded the page error of F-40 in 18 of its 20 repetitions. |
+| The accessibility, stateful and functional suites with the probe (`ws20-measure-accessibility-20261226a`, `ws20-measure-stateful-20261226a`, `ws20-measure-functional-20261226a`) | Pass; 685 rows recorded. |
+| A seeded review session at 1440×900, as the viewer, the account with no incident, the admin and the editor | Walked and stopped; its receipt reads closed. |
+| The two goldens in which the earlier effort saw a defect | One defect is gone and one stands (F-73). |
+| The traces of G-58 and G-59 | Made by two delegated readers and checked in part; see below. |
+
+#### The three intermittent failures
+
+- **F-30, reproduced.** Repetitions 4, 7 and 16 failed at
+  `report-builder.visual.spec.ts:252`: the cover's description still read
+  "Cover 1, 160 by 90 pixels at 300, 135" ten seconds after three
+  `Shift+ArrowRight` presses, where the test expects 420. All three moves
+  were lost each time. No trace was made; it is G-37's first step.
+- **F-35, not reproduced.** Twenty of twenty passed. G-40 says what that
+  does to its criterion.
+- **F-40, reproduced, with its cause.** The row passes while its page
+  throws. The probe recorded `RangeError: Invalid index : 4` once in each of
+  18 repetitions, always with the same stack: `Array.with`, the grid
+  library's row update, its editor commit and its `selectCell`, called from
+  a microtask. Reading the built bundle at the stack's offsets places the
+  microtask in the adapter's retained-cell effect, which reopens an editor
+  whose row changed index. The library commits the editor it still holds at
+  that editor's old index before it selects the new position. G-38 is
+  rewritten for this cause.
+
+#### The measuring pass of G-39
+
+The fixture was changed for the measurement only: it appended one line for
+each row, holding every console error and page error of the row's pages, to
+a file outside the repository. A first probe attached its record to the
+test report and gave nothing, because a passing cohort that is not visual
+keeps no report.
+
+| Measure | Result |
+| --- | --- |
+| Rows and files | 685 rows of 137 spec files. 142 rows in 29 files already reject runtime errors. 44 of the 179 spec files set the option; the visual suite's 23 files were not in the pass. |
+| Rows that logged anything | 245, of which 182 are not gated. |
+| Failed-request records, which the gate expects in every row | 642: answers 400 (43), 401 (49), 403 (15), 404 (55), 409 (70), 418 (1), 500 (51) and 503 (12), and requests that did not complete (346). |
+| Refused WebSocket handshakes, also expected | 2. |
+| Content-policy refusals | 8, all in gated rows of `report-builder.spec.ts` that declare them. |
+| Page errors | 1: the `RangeError` of F-40, in the collaboration row. |
+| Any other console error | None. |
+
+The default would fail one row of these three suites today.
+
+#### The walk
+
+| Account | Walked | Seen |
+| --- | --- | --- |
+| Viewer | The directory, Timeline, Network Analysis, the Report builder and the six Controls panels. | Timeline states `Read-only` and disables `Add row`; `Clear contents` is offered and refuses (F-71). Network Analysis has no import command, and its query form works. The Report builder shows "No decks." and no command, which is the viewer's empty state of Design §13.2. Five Controls panels say which role their action needs; `Import workbook` does not (F-71). |
+| No incident | The directory and the Profile tab of Account settings. | The directory says it is empty twice (F-72). A display name was changed with the write held and then released: "Unsaved changes.", "Saving profile. You can keep editing.", "Profile saved.", and the account button takes the new name. Focus after the save is G-41's matter. |
+| Admin | Snapshots and reports, Promoted fields and Memberships. | A snapshot was created. A report failed twice with no reason shown (F-69). A promoted field was saved: "Saving promoted incident fields…", then "Saved promoted incident fields." A member's role was changed (F-70). |
+| Editor | The Report builder: a new deck, a slide, the `Image` command and a held write. | `Image` opens the Incident panel on Screenshots: "This incident has no screenshots in its evidence." With a write held for 12 seconds the header reads `Deck Syncing` and the status strip `Saved`, then `Deck Saved`. That is as Design §13.2 has it: "The status strip's primary save label reports workbook work alone". |
+
+The automated accessibility scan reported no violation on the thirteen pages
+and panels whose result was read. The review listed its own `serviceWorker`
+error on both Report builder pages, which is G-65's matter. What the walk
+could not reach is in §10.8.
+
+#### The traces
+
+Two delegated readers made the traces from source; neither ran anything.
+
+- **G-58.** Nine owners keep a list of earlier cursors, and one model
+  cannot serve them without an option per owner. The gap closes unbuilt
+  under D-18; §10.7 holds the result. Checked here: the seven bounds, the
+  code of the one owner that changes its list before the read (F-67), both
+  clause quotes, and the saved-view browser's own paging commands (F-66).
+  Not read: `workbook/query/WorkbookQueryBrowser.ts`, which keeps a
+  `cursors` list outside the nine.
+- **G-59.** The `inspector` surface of a Timeline scalar editor is live for
+  the inspector's collection inputs; three or four scalar branches behind
+  it are dead. A cell's `stale` input has no source in the product (D-21).
+  G-59 is rewritten. Checked here: `failedRead`, the three count lines and
+  the two tests that hold the wrong plural, the one place the adapter sets
+  `stale`, and Design's sentences. The dead branches and the chain of F-68
+  are the reader's findings and were not checked line by line.
+
+#### A check for each gap
+
+| Gap | Today's check | Where the first failing check goes |
+| --- | --- | --- |
+| G-37 | The builder's visual row, which fails 3 of 20 runs under load; `SlideEditor.test.tsx`. | A forced-order check written from the trace, in the builder's unit or browser tests as the trace places the fault. |
+| G-38 | `packages/grid-adapter/src/index.test.tsx`; no test removes rows under an open editor. The collaboration row passes while its page throws. | An adapter unit check in that file; then the gate on `collaboration.spec.ts`. |
+| G-39 | The option on 44 of 179 spec files; `support/runtime/cleanup.test.ts`. | A page error seeded in one workbook row, once the default is `reject`. |
+| G-40 | `workbook-inspector.a11y.spec.ts:1333`, which passes 20 of 20 today. | None can fail first by repetition. The mutation is the proof: the navigation kept folded at 1280 px. |
+| G-41 | The blur guard at `AccountSecurityPanel.tsx:458` and the setup block's row. | A browser check that holds a write and reads the active element, first on `Save profile`. |
+| G-42 | Each list's own rows; 21 production files hold an append command. | The new part's unit row. |
+| G-43 | `timeline-grid-entry.spec.ts:153`, which asserts the return to the prior cell. | New cases in that file. |
+| G-44 | None; waits for unit OS-20. | Unit rows of the Timeline keyboard model, then a browser row. |
+| G-45 | `workbook-inspector-reading-position.spec.ts`. | A forced-order case in that file. |
+| G-46 | `workbook-cell-departure.spec.ts`, `workbook-inspector-edit.spec.ts`, `workbook-save-status.spec.ts`. | Cases that hold the response, in the first two. |
+| G-47 | `workbook-inspector-edit.spec.ts`, `workbook-inspector.visual.spec.ts`. | A geometry row in the visual file. |
+| G-48 | None: no test names `Review recovery`. Waits for unit OS-22. | A browser row on the status strip. |
+| G-49 | None: no check reads the view schemas for member references. Waits for unit OS-24. | A check over `contracts/view-schemas`, placed where the trace finds the schema checks. |
+| G-50 | Unit rows of `accountSecurityModel.ts` and `useAccountSecurity.ts`; the `auth` browser files. The panel has no test file of its own. | Unit rows on the model, then a browser row and the Security tab's first golden. |
+| G-51 | `shared/PanelHeader.test.tsx`. | A geometry check in a shell browser row. |
+| G-52 | `incidentImportModel.node.test.ts`; the reference-pack model; two visual files. | Unit rows for both models. |
+| G-53 | `network-flow.spec.ts:818`, the delete notice. | That row, extended to the text after the notice leaves. |
+| G-54 | None asserts the roles of the two view switches (`AccountSettingsDialog.tsx:43`, `NetworkAnalysisWorkspace.tsx:679`). | An accessibility row. |
+| G-55 | None on the rejected view's headers. | The header geometry check of G-13, run on that view. |
+| G-56 | The lint rule `noRestrictedElements` in `biome.json`. | A seeded `fieldset` under the widened rule. |
+| G-57 | Two suppressions at `useTimelineScalarRenderers.tsx:186` and `304`. | A browser check of a menu in a short window. |
+| G-58 | Closed unbuilt. | None. |
+| G-59 | The type lint and the dead-code gate; two browser tests hold the wrong plural. | `reference-packs.visual.spec.ts:47`, corrected first. |
+| G-60 | The server's preference tests, among them `TestIncidentWorkbookPreferencesAuthorization_Integration` and `TestStoreCreateMembershipGivesTheMemberAPreferenceObject`. | Server tests that remove the object. |
+| G-61 | None: nine Go files outside generated code insert into `incident_memberships` by SQL. | A seeded insert under the lint, after its owning clause is read. |
+| G-62 | The backup metadata tests of `internal/modules/recovery`. | A Recovery test that restores a backup of another version. |
+| G-63 | The interface-text rule of `frontend-import-boundary-check.mjs`, over three areas. | The rule widened to all of `apps/web/src`, which fails on the workbook's strings. |
+| G-64 | `tools/harness/browser/tests/test-visual-promotion.mjs`. Waits for unit OS-23. | A harness row for a named passing capture. |
+| G-65 | None. The walk listed the tool's own error on two pages. Waits for unit OS-28. | A contract row of the review tool. |
+| G-66 | Done (§10.11). | None. |
+
+#### Limits
+
+- F-35 was not seen, so nothing new is known of its cause.
+- The cause of F-40 is read from one stack and the built bundle. The
+  forced-order unit check that G-38 starts with has not been written, so
+  the order of the two steps is inferred and not yet observed.
+- What the analyst sees of the editor after the exception was not looked
+  at.
+- The measuring pass left out the visual suite and ran each suite once.
+- The walk ran at 1440×900 only and looked at no other width.
+- F-66 to F-68 are read from source and not run. F-69's failure in the
+  review session has no established cause.
+- The traces were made by delegated readers. What was checked here is
+  named with each; the rest is their reading.
+- The per-gap table names files by search, not by reading each test.
