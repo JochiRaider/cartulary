@@ -20,8 +20,6 @@ import { publicHttpOperation } from "./support/transport/publicHttpOperationClie
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import { holdBrowserRequest } from "./support/transport/requestInterception";
 
-test.use({ runtimeErrors: "reject" });
-
 test("metadata edits each live field sparsely clears normalizes and reviews a real version conflict", async ({
   testActorPage: page,
 }) => {

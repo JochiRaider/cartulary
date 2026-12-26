@@ -1589,8 +1589,12 @@ function useSemanticDataGrid<Row>(
     }
     const restoreSeed = pendingEditorSeedRef.current;
     const activeElement = document.activeElement;
-    // RDG resets an out-of-bounds editor during its own render. Selecting in
-    // this layout effect would first commit that obsolete vendor position.
+    // RDG holds its editor at a numeric position and commits there before it
+    // selects another. It leaves that position by itself only beyond its
+    // selection bounds, which count the draft row, so an editor on the last
+    // record can sit at an index the rows no longer have. Close it here,
+    // uncommitted: React flushes that update before the microtask reselects.
+    if (ownsEditor) detachEditorPresentation?.();
     queueMicrotask(() => {
       if (
         pendingEditorSeedRef.current !== restoreSeed ||

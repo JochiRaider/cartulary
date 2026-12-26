@@ -35,7 +35,6 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import { rejectUnexpectedPageErrors } from "./support/runtime/observations";
 import { createTimelineFillers } from "./support/timeline/fixtures";
 import {
   awaitResponseBarrier,
@@ -1375,8 +1374,6 @@ test("Timeline bulk tag controls fit density Inspector zoom and text spacing wit
 test("Timeline Manage Tags makes Relationships current without scrolling the grid", async ({
   page,
 }) => {
-  rejectUnexpectedPageErrors(page);
-
   await page.setViewportSize({ width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,

@@ -14,8 +14,6 @@ import { settledExpansion } from "../support/runtime/settledAlternative";
 import { elementText } from "../support/runtime/settledRead";
 import { expect, test } from "./fixtures";
 
-test.use({ runtimeErrors: "reject" });
-
 type FixtureSurface = {
   readonly buttonLabel: string;
   readonly expectedColumns: number;

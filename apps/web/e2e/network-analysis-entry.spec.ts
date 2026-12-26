@@ -35,8 +35,6 @@ import {
   openTimelineInspector,
 } from "./support/workbook/rowMutations";
 
-test.use({ runtimeErrors: "reject" });
-
 // Core 01 REQ-01-711 row `network_flow_activity.flows_for_ip_indicator` and
 // Network Flow NF-REQ-054g, verified by Core 04 AC-643 to AC-647 and Network
 // Flow NF-AC-128.

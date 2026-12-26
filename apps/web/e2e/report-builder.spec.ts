@@ -96,8 +96,6 @@ import {
 } from "./support/transport/requestInterception";
 import { createViewRow, patchRecord } from "./support/workbook/query";
 
-test.use({ runtimeErrors: "reject" });
-
 // An export is a Job the installed renderer runs; it outlives the default
 // settlement window.
 test.use({ jobSettlementTimeout: 180_000 });

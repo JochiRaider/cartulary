@@ -52,8 +52,6 @@ import {
   openTimelineRowActions,
 } from "./support/workbook/rowMutations";
 
-test.use({ runtimeErrors: "reject" });
-
 // TH-HARNESS-REQ-864: an import job's settlement wait has its own bound,
 // about twice a normal apply, instead of the whole test budget.
 const importSettlementTimeoutMs = 30_000;

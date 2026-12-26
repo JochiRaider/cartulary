@@ -16,8 +16,6 @@ import { expect, test } from "./fixtures";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 
-test.use({ runtimeErrors: "reject" });
-
 type Paint = { readonly background: string; readonly color: string };
 
 /** A token's value as a browser reports a computed colour. */

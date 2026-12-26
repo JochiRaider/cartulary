@@ -34,18 +34,11 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import {
-  observePageRequests,
-  rejectUnexpectedPageErrors,
-} from "./support/runtime/observations";
+import { observePageRequests } from "./support/runtime/observations";
 import { readHttpOperationResponse } from "./support/transport/publicHttpOperationClient";
 import { createViewRow } from "./support/workbook/query";
 import { showInspectorSection } from "./support/workbook/responsiveControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
-
-test.beforeEach(({ page }) => {
-  rejectUnexpectedPageErrors(page);
-});
 
 test("pages real linked Evidence metadata without issuing access handles", async ({
   page,

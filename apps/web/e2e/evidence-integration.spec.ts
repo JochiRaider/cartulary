@@ -52,10 +52,6 @@ import {
   queryViewRows,
 } from "./support/workbook/query";
 
-test.beforeEach(({ page }) => {
-  failOnUnexpectedPageError(page);
-});
-
 test("Verify evidence attach, preview, download, and blocked preview through same-origin public handles.", async ({
   page,
 }) => {
@@ -860,10 +856,4 @@ function expectNoRawStorageDetailsInText(value: string) {
   for (const pattern of rawStorageLeakPatterns) {
     expect(value).not.toMatch(pattern);
   }
-}
-
-function failOnUnexpectedPageError(page: Page) {
-  page.on("pageerror", (error) => {
-    throw new Error(`Unexpected page error: ${error.stack ?? error.message}`);
-  });
 }

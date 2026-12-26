@@ -59,8 +59,6 @@ import {
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
 
-test.use({ runtimeErrors: "reject" });
-
 async function expectCurrentIncidentRole(page: Page, roleText: string) {
   const accountMenuTrigger = page.getByRole("button", {
     name: "Account and application navigation",

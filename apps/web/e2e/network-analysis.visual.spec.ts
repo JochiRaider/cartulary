@@ -25,8 +25,6 @@ import { openGenericInspectorForRecord } from "./support/workbook/rowMutations";
 
 const test = base.extend<NetworkFlowFixtureFields>(networkFlowFixtureSetup);
 
-test.use({ runtimeErrors: "reject" });
-
 test("Capture claimed Network Analysis accepted inspector, rejected diagnostics, and graph contributor drawer at the deterministic desktop viewport.", async ({
   page,
   networkFlowMinimalCSV,

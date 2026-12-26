@@ -81,7 +81,10 @@ grows and a grid without focus move nothing, and an open editor keeps its own
 reveal.
 
 Reordering reconciles the vendor editor position by semantic record and field
-even when an external control owns focus. Reattachment retains the exact draft
+even when an external control owns focus. The adapter closes the vendor's
+editor, uncommitted, before it selects the record's new position: the vendor
+commits an open editor at its old numeric position, and beside a draft row
+that position can lie past the last record. Reattachment retains the exact draft
 and text selection without a write; only an editor that previously owned focus
 may restore focus and scroll. Recovery controls and ordinary external controls
 keep their focus while the query presentation changes.

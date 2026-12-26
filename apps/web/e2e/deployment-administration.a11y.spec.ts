@@ -14,8 +14,6 @@ import { createDeploymentUser } from "./support/auth/deploymentUsers";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { uniqueEmail } from "./support/runtime/fixtureIdentity";
 
-test.use({ runtimeErrors: "reject" });
-
 test("a11y.deployment-users guarded drafts and credential dialogs remain keyboard reachable", async ({
   testActorPage: page,
   testActorRequest,

@@ -38,8 +38,6 @@ import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import { createRichTimelineIncident } from "./support/visual/timelineVisualFixture";
 
-test.use({ runtimeErrors: "reject" });
-
 test("Capture Membership audit loading inspected stale empty cursor recovery and density.", async ({
   testActorPage: page,
 }) => {

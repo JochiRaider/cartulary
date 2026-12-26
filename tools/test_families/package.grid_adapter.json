@@ -1069,6 +1069,7 @@
           "grid-adapter renders stable semantic row attributes, sort translation, and presentation-only group rows",
           "grid-adapter renders the production DataGrid with bounded fixed-height row output",
           "grid-adapter renders, selects, and focuses extension resources without Core identities",
+          "grid-adapter reopens an editor on its record when rows above it leave beside a draft row",
           "grid-adapter retains semantic editor drafts on a refused commit and closes on admission",
           "grid-adapter returns concealed rows to their former place without moving focus",
           "grid-adapter returns focus to the semantic grid root when an activated state action is replaced without owner focus",

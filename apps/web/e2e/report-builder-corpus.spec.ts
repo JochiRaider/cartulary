@@ -85,7 +85,6 @@ import { patchRecord } from "./support/workbook/query";
 
 const test = base.extend<Record<never, never>, CorpusWorker>(corpusFixture);
 
-test.use({ runtimeErrors: "reject" });
 test.use({ jobSettlementTimeout: 180_000 });
 const control = (page: Page, id: Parameters<typeof reportBuilderTestId>[0]) =>
   page.getByTestId(reportBuilderTestId(id));

@@ -17,8 +17,6 @@ import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { settledAttribute } from "./support/runtime/settledRead";
 import { expectMenuTakesItsRoom } from "./support/workbook/responsiveControls";
 
-test.use({ runtimeErrors: "reject" });
-
 test("a11y.account-menu keyboard focus names current state and nested navigation", async ({
   testActorPage: page,
 }, testInfo) => {

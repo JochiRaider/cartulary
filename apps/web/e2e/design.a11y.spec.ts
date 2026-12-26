@@ -59,8 +59,6 @@ import { createViewRow } from "./support/workbook/query";
 import { openFilterPopover } from "./support/workbook/queryControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 
-test.use({ runtimeErrors: "reject" });
-
 test("a11y.design-readiness.row-01 Verify global accessibility matrix for keyboard access, visible focus, System views, grid navigation/edit entry/exit, Esc, ARIA states, icon-only labels, contrast, and non-color-only empty/loading/error/blocked states.", async ({
   page,
 }) => {

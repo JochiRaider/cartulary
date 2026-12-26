@@ -28,8 +28,6 @@ import { expectIncidentHeadingAndHeaders } from "./support/workbook/shellAccessi
 
 const test = base.extend<NetworkFlowFixtureFields>(networkFlowFixtureSetup);
 
-test.use({ runtimeErrors: "reject" });
-
 test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident heading, content-backed headers, tabs, queries, grids, inspector, graph, mapping, focus return, and ARIA evidence.", async ({
   page,
   networkFlowMinimalCSV,

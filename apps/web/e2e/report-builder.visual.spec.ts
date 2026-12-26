@@ -40,8 +40,6 @@ import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import { createViewRow } from "./support/workbook/query";
 
-test.use({ runtimeErrors: "reject" });
-
 /** The canvas and every thumbnail in the slide rail are drawn. */
 async function expectSlideDrawn(page: Page) {
   await expect(slideOnCanvas(page)).toHaveAttribute(

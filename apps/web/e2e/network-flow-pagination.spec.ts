@@ -18,8 +18,6 @@ import {
   installPublicErrorResponse,
 } from "./support/transport/requestInterception";
 
-test.use({ runtimeErrors: "reject" });
-
 test("Network Analysis preserves committed pages and recovers expired-cursor responses across all exploration surfaces", async ({
   page,
 }) => {

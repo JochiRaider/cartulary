@@ -222,14 +222,11 @@ function drawWithheld(
   frame.appendChild(placeholder);
 }
 
-// A picture the slide drew that can be copied now: a decoded image, or the
+// Whether a picture the slide drew can be copied now: a decoded image, or the
 // canvas of an earlier pending copy.
-function drawnSource(
-  picture: HTMLImageElement | HTMLCanvasElement | undefined,
-): HTMLImageElement | HTMLCanvasElement | null {
-  if (picture instanceof HTMLCanvasElement)
-    return picture.width > 0 ? picture : null;
-  return picture?.complete && picture.naturalWidth > 0 ? picture : null;
+function copyable(picture: HTMLImageElement | HTMLCanvasElement): boolean {
+  if (picture instanceof HTMLCanvasElement) return picture.width > 0;
+  return picture.complete && picture.naturalWidth > 0;
 }
 
 // Never expose additional pixels while a fresh decision is pending. Copy
@@ -280,8 +277,15 @@ export function createSlideViewController(
   const images = new Map<string, ImageEntry>();
   let current: { slide: Slide; step: number } | null = null;
   let drawn: DrawnSlide | null = null;
-  // The picture each image block drew last, which a pending cover copies.
+  // The picture each image block drew last, and the last of its pictures
+  // that could be copied, which a pending cover copies. They differ while
+  // the drawn one decodes: every draw makes a new img, and an img can be
+  // copied only once it has decoded. A change made in that time copies the
+  // picture before it, so the slide never loses a picture it was showing.
+  // The copy source lasts only while every draw shows a picture for the
+  // block: nothing drawn before a withheld or unread image is copied later.
   const drawnPictures = new Map<string, HTMLImageElement | HTMLCanvasElement>();
+  const copySources = new Map<string, HTMLImageElement | HTMLCanvasElement>();
   let fonts: SlideViewReport["fonts"] = "loading";
   let disposed = false;
 
@@ -440,8 +444,11 @@ export function createSlideViewController(
     const { slide, step } = current;
     const pendingImages = new Map<string, HTMLCanvasElement>();
     for (const [id, entry] of images) {
+      const last = drawnPictures.get(id);
+      if (!last) copySources.delete(id);
+      else if (copyable(last)) copySources.set(id, last);
       if (!entry.previous) continue;
-      const source = drawnSource(drawnPictures.get(id));
+      const source = copySources.get(id) ?? null;
       const size =
         context.images.size(entry.body) ??
         (!entry.body.crop ? pngSize(entry.previous.png) : null);

@@ -27,8 +27,6 @@ import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 
-test.use({ runtimeErrors: "reject" });
-
 test("a11y.membership-audit exact filters inspection paging recovery and drawer focus remain reachable", async ({
   testActorPage: page,
 }, testInfo) => {

@@ -32,7 +32,6 @@ import { expect, test } from "./fixtures";
 import { createIncident } from "./support/incidents/fixtures";
 
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
-import { rejectUnexpectedPageErrors } from "./support/runtime/observations";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import { observeQuery, seed } from "./support/workbook/queryBrowsing";
@@ -43,7 +42,6 @@ import {
 
 async function exerciseContinuation(page: Page, view: string, actorId: string) {
   test.setTimeout(180_000);
-  rejectUnexpectedPageErrors(page);
   const count = 101;
   const incident = await createIncident(
     page,
@@ -194,7 +192,6 @@ async function exercisePublicSurface(
   view: string,
   actorId: string,
 ) {
-  rejectUnexpectedPageErrors(page);
   const incident = await createIncident(
     page,
     uniqueIncidentKey("WQS"),

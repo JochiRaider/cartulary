@@ -46,8 +46,6 @@ import { expectStatusStripIntact } from "./support/workbook/responsiveControls";
 
 const test = base.extend<NetworkFlowFixtureFields>(networkFlowFixtureSetup);
 
-test.use({ runtimeErrors: "reject" });
-
 function nextSavedGraphResult(page: Page) {
   return page
     .waitForResponse(

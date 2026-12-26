@@ -710,8 +710,6 @@ test("Timeline ranges release active gestures when the workbook surface unmounts
   const f = await seed(page);
   const first = required(f.ids[0]);
   const document = await page.evaluateHandle(() => window.document);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
   await reveal(page, first);
   await drag(page, cell(page, first), cell(page, required(f.ids[1])), false);
   await expect(grid(page)).toHaveAttribute(
@@ -737,7 +735,6 @@ test("Timeline ranges release active gestures when the workbook surface unmounts
   await reveal(page, first);
   await cell(page, first).click();
   await expect(editor(page, first)).toBeFocused();
-  expect(errors).toEqual([]);
   await document.dispose();
 });
 

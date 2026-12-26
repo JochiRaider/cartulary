@@ -34,10 +34,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import {
-  observePageRequests,
-  rejectUnexpectedPageErrors,
-} from "./support/runtime/observations";
+import { observePageRequests } from "./support/runtime/observations";
 import { settledAlternative } from "./support/runtime/settledAlternative";
 import {
   awaitResponseBarrier,
@@ -67,10 +64,6 @@ async function reviewFileSource(page: Page, filename: string) {
     .click();
   await recovery.getByRole("button", { name: "Resume", exact: true }).click();
 }
-
-test.beforeEach(({ page }) => {
-  rejectUnexpectedPageErrors(page);
-});
 
 test("recovers each uncertain file stage with exact requests after remount and refresh failure", async ({
   page,

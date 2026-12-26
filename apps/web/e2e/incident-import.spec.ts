@@ -22,8 +22,6 @@ import {
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
 
-test.use({ runtimeErrors: "reject" });
-
 test("imports real active and closed bundles with exact recovery and explicit workbook launch", async ({
   testActorPage: page,
 }, testInfo) => {

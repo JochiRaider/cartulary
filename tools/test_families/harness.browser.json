@@ -368,7 +368,6 @@
           "owned feature jobs owns late admission and settles terminal work before retiring its context",
           "owned feature jobs retains uncertain admission and settlement failure without private diagnostics",
           "owned page observations detaches listeners and keeps fresh contexts independent",
-          "owned page observations retains pageerror failure while disposing every listener and context",
           "owned page observations retains request failure while disposing every listener and context",
           "owned request interception cancels an active handler and waits for its abort to settle",
           "owned request interception cancels an explicit path matcher without releasing its request",

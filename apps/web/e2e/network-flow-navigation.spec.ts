@@ -21,8 +21,6 @@ import {
 } from "./support/transport/requestInterception";
 import { settledRequest } from "./support/transport/settledRequest";
 
-test.use({ runtimeErrors: "reject" });
-
 const graphRoute = /\/network-flow\/graphs\/query$/;
 const contributorRoute = /\/network-flow\/graphs\/contributors\/query$/;
 type RenderObservation = {

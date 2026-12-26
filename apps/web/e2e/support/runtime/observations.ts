@@ -25,17 +25,3 @@ export function observePageRequests(
   }, page.context());
   return stop;
 }
-
-/** Fail the owning test during settlement without throwing from an event emitter. */
-export function rejectUnexpectedPageErrors(page: Page) {
-  const scope = browserScopeFor(page);
-  let failed = false;
-  const listener = () => {
-    failed = true;
-  };
-  page.on("pageerror", listener);
-  scope.settleBeforeClosing(async () => {
-    page.off("pageerror", listener);
-    if (failed) throw new Error("Unexpected browser page error");
-  }, page.context());
-}

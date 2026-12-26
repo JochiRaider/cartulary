@@ -1916,6 +1916,7 @@
           "live slide view asks again for an image Evidence did not answer for and not for one it withheld",
           "live slide view asks again in a thumbnail for an image Evidence did not answer for",
           "live slide view clears the slide and ignores late answers once disposed",
+          "live slide view copies the last picture that had decoded when covers change before the newest picture has, and keeps none past a draw without a picture",
           "live slide view does not report the fault of text that has since changed",
           "live slide view draws a changed diagram once its text has stopped changing for the pause",
           "live slide view draws a presented slide's withheld image as an empty space of its size with no reason",

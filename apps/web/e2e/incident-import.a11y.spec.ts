@@ -13,8 +13,6 @@ import {
 } from "./support/incidents/import";
 import { responseBarrier } from "./support/runtime/cleanup";
 
-test.use({ runtimeErrors: "reject" });
-
 test("a11y.incident-import upload recovery progress and cancellation remain keyboard reachable", async ({
   testActorPage: page,
   testActor,

@@ -15,8 +15,6 @@ import {
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 
-test.use({ runtimeErrors: "reject" });
-
 test("Capture incident import admission observation cancellation and result recovery states.", async ({
   testActorPage: page,
   testActor,

@@ -74,7 +74,6 @@ export type SessionTracker = {
 type CartularyTestFixtures = {
   browserScope: OwnedBrowserScope;
   jobSettlementTimeout: number;
-  runtimeErrors: "ignore" | "reject";
   testActor: Omit<WorkerAdmin, "parallel_index">;
   testActorEmail: string | undefined;
   sessionTracker: SessionTracker;
@@ -195,22 +194,19 @@ export const test = base.extend<CartularyTestFixtures, CartularyWorkerFixtures>(
 
     jobSettlementTimeout: [30_000, { option: true }],
 
-    // With "reject", a page error or an unexpected console error in any
-    // context of the row fails it. A spec file sets it for all its rows.
-    runtimeErrors: ["ignore", { option: true }],
-
     browserScope: [
       async (
-        { browser, fixtureProvisioner, jobSettlementTimeout, runtimeErrors },
+        { browser, fixtureProvisioner, jobSettlementTimeout },
         use,
         testInfo,
       ) => {
-        const gate =
-          runtimeErrors === "reject" ? new RuntimeErrorGate() : undefined;
+        // A page error or an unexpected console error in any context of the
+        // row fails it. A row that provokes a console error declares it.
+        const gate = new RuntimeErrorGate();
         const scope: OwnedBrowserScope = new OwnedBrowserScope({
           browser,
           initializeContext: (context) => {
-            gate?.observe(context, scope);
+            gate.observe(context, scope);
             return installOwnedJobs(
               context,
               scope,
@@ -241,13 +237,12 @@ export const test = base.extend<CartularyTestFixtures, CartularyWorkerFixtures>(
           } finally {
             // Soft, so it adds to the row's own failure and to a cleanup
             // failure without replacing either.
-            if (gate)
-              expect
-                .soft(
-                  gate.findings(),
-                  "page errors and unexpected console errors",
-                )
-                .toEqual([]);
+            expect
+              .soft(
+                gate.findings(),
+                "page errors and unexpected console errors",
+              )
+              .toEqual([]);
           }
         }
       },

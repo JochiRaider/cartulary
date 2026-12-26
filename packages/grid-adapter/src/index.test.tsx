@@ -4744,6 +4744,107 @@ describe("grid-adapter", () => {
     ).toBe("record-1");
   });
 
+  it("reopens an editor on its record when rows above it leave beside a draft row", async () => {
+    const handle = createRef<GridHandle>();
+    const commit = vi.fn(() => ({ kind: "admitted" as const }));
+    type EditableHarnessRow = HarnessRow & {
+      readonly recordId: string;
+    };
+    const editableColumns: readonly GridColumn<EditableHarnessRow>[] = [
+      {
+        fieldKey: "label",
+        label: "Label",
+        contractWritable: true,
+        editor: {
+          initialDraftValue: (row) => row.label,
+          commit,
+          renderEditor: (context) => (
+            <input
+              aria-label="Last row semantic editor"
+              ref={context.focusTargetRef}
+              value={String(context.draftValue)}
+              onChange={(event) =>
+                context.setDraftValue(event.currentTarget.value)
+              }
+            />
+          ),
+        },
+        renderCell: ({ row }) => row.label,
+      },
+      {
+        fieldKey: "state",
+        label: "State",
+        renderCell: ({ row }) => row.state,
+      },
+    ];
+
+    function ShrinkingGridHarness() {
+      const [rows, setRows] = useState<readonly EditableHarnessRow[]>([
+        { recordId: "record-1", label: "Alpha", state: "open" },
+        { recordId: "record-2", label: "Beta", state: "open" },
+        { recordId: "record-3", label: "Gamma", state: "open" },
+      ]);
+      const gridRows = useMemo<readonly GridDataRow<EditableHarnessRow>[]>(
+        () =>
+          rows.map((row) => ({
+            kind: "data",
+            mutationIdentity: { kind: "core_row_version", baseRowVersion: 1 },
+            rowIdentity: { kind: "core_record", recordId: row.recordId },
+            data: row,
+          })),
+        [rows],
+      );
+      return (
+        <GridViewport testId="shrinking-grid-shell">
+          <button
+            type="button"
+            onClick={() => setRows((current) => current.slice(1))}
+          >
+            Remove first row
+          </button>
+          <SemanticDataGrid
+            ref={handle}
+            surface={{ kind: "view_schema", viewSchemaId: "test.view" }}
+            columns={editableColumns}
+            dataRows={gridRows}
+            draftRow={{
+              kind: "draft",
+              data: { recordId: "", label: "", state: "" },
+            }}
+          />
+        </GridViewport>
+      );
+    }
+
+    render(<ShrinkingGridHarness />);
+    await screen.findByText("Gamma");
+    act(() => handle.current?.activateEdit(gridAnchor("record-3", "label")));
+    const editor = await screen.findByRole("textbox", {
+      name: "Last row semantic editor",
+    });
+    fireEvent.change(editor, { target: { value: "Kept through removal" } });
+    (editor as HTMLInputElement).setSelectionRange(4, 4);
+    fireEvent.select(editor);
+    // The edited record is the last one. Once the first row leaves, its old
+    // vendor index is the draft row's, which the vendor counts as in bounds.
+    fireEvent.click(screen.getByRole("button", { name: "Remove first row" }));
+    const restored = await waitFor(() => {
+      const current = screen.getByRole("textbox", {
+        name: "Last row semantic editor",
+      });
+      expect(
+        current
+          .closest("[data-grid-record-id]")
+          ?.getAttribute("data-grid-record-id"),
+      ).toBe("record-3");
+      return current;
+    });
+    expect(document.activeElement).toBe(restored);
+    expect((restored as HTMLInputElement).value).toBe("Kept through removal");
+    expect((restored as HTMLInputElement).selectionStart).toBe(4);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it("keeps grouped editable draft cells stable across repeated local edits", async () => {
     type EditableHarnessRow = HarnessRow & {
       readonly recordId: string;

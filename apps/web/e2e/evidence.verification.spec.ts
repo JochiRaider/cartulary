@@ -23,17 +23,12 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import { rejectUnexpectedPageErrors } from "./support/runtime/observations";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
-
-test.beforeEach(({ page }) => {
-  rejectUnexpectedPageErrors(page);
-});
 
 test("keeps verification cancel visible and honors cancellation when completion races observation", async ({
   page,

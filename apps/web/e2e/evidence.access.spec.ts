@@ -35,10 +35,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import {
-  observePageRequests,
-  rejectUnexpectedPageErrors,
-} from "./support/runtime/observations";
+import { observePageRequests } from "./support/runtime/observations";
 import {
   awaitResponseBarrier,
   fulfillOperationError,
@@ -77,10 +74,6 @@ function fulfillEvidenceTransient(
     },
   );
 }
-
-test.beforeEach(({ page }) => {
-  rejectUnexpectedPageErrors(page);
-});
 
 test("redeems inline-safe previews and shows explicit blocked-preview outcomes", async ({
   page,

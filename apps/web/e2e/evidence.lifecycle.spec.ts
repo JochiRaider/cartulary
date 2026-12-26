@@ -30,7 +30,6 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import { rejectUnexpectedPageErrors } from "./support/runtime/observations";
 import {
   createViewRow,
   patchRecord,
@@ -76,10 +75,6 @@ async function waitForEvidenceRow(
   ).toBeVisible();
   return row;
 }
-
-test.beforeEach(({ page }) => {
-  rejectUnexpectedPageErrors(page);
-});
 
 test("tracks requested evidence before a blob exists and later advances it", async ({
   page,

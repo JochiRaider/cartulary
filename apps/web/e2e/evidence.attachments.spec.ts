@@ -14,10 +14,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import {
-  observePageRequests,
-  rejectUnexpectedPageErrors,
-} from "./support/runtime/observations";
+import { observePageRequests } from "./support/runtime/observations";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
@@ -35,10 +32,6 @@ function collectObjectUploadRoutes(page: Page): string[] {
   });
   return routes;
 }
-
-test.beforeEach(({ page }) => {
-  rejectUnexpectedPageErrors(page);
-});
 
 test("attaches a screenshot to a selected Timeline row without leaving the workbook surface", async ({
   page,
@@ -170,7 +163,6 @@ test("refreshes a second live workbook from the real evidence attach stream", as
     storageState: await page.context().storageState(),
   });
   const listener = await listenerContext.newPage();
-  rejectUnexpectedPageErrors(listener);
   {
     const socketMonitor = installIncidentSocketMonitor(listener, incidentId);
     await openTimelineSurface(listener, incidentId);

@@ -42,8 +42,6 @@ import { openRecoveryItem } from "./support/workbook/recovery";
 import { ensureTimelineGridTargetVisible } from "./support/workbook/rowMutations";
 import { createSavedView } from "./support/workbook/savedViews";
 
-test.use({ runtimeErrors: "reject" });
-
 test("lifecycle recovers a committed lost Close after another actor reopens without publishing its historical receipt", async ({
   testActorPage: page,
   browserScope,

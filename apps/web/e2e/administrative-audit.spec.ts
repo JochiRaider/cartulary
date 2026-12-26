@@ -17,8 +17,6 @@ import { patchUser } from "./support/auth/sessions";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 
-test.use({ runtimeErrors: "reject" });
-
 test("administrative audit browses more than one hundred real exact matching events and timestamp boundaries", async ({
   testActorPage: page,
   testActor,

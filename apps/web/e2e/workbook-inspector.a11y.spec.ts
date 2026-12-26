@@ -64,6 +64,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledAlternative } from "./support/runtime/settledAlternative";
+import { viewportSettlesAt } from "./support/runtime/viewportBand";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import { expectCollectionControlPainted } from "./support/workbook/collections";
 import {
@@ -1120,7 +1121,10 @@ async function expectInspectorCommandReflow(
     await target.focus();
     await expectInspectorFocusInBody(target);
     for (const width of [1024, 768, 320, 768, 1024, 1280]) {
-      await page.setViewportSize({ width, height: width <= 768 ? 640 : 720 });
+      await viewportSettlesAt(page, {
+        width,
+        height: width <= 768 ? 640 : 720,
+      });
       await expectInspectorFocusInBody(target);
     }
     for (const zoom of ["125%", "200%"]) {
@@ -1145,7 +1149,7 @@ async function expectInspectorReadingPosition(inspector: Locator) {
     await expectInspectorFocusInBody(details);
   };
   for (const input of ["PageDown", "wheel"]) {
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await selectDetails();
     await body.hover();
     const end = await body.evaluateHandle((element) => ({
@@ -1167,7 +1171,7 @@ async function expectInspectorReadingPosition(inspector: Locator) {
       exact: true,
     });
     await expect(current).toHaveAttribute("aria-current", "location");
-    await page.setViewportSize({ width: 768, height: 641 });
+    await viewportSettlesAt(page, { width: 768, height: 641 });
     const after = await body.evaluate(async (element) => {
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
@@ -1290,8 +1294,9 @@ test("a11y.inspector Timeline names its coordination run as one nested group in 
     subGroup.getByRole("heading", { name: "Coordination", exact: true }),
   ).toBeVisible();
 
+  // Each size is laid out before its boxes are read.
   const narrow = { width: 320, height: 720 };
-  await page.setViewportSize(narrow);
+  await viewportSettlesAt(page, narrow);
   await expect(inspector).toBeVisible();
   await checkStructure();
   await expectReachable(narrow.width);
@@ -1315,30 +1320,25 @@ test("a11y.inspector Timeline names its coordination run as one nested group in 
     },
   );
 
-  // Track the focused destination across the adjacent-to-overlay reflow.
-  await page.setViewportSize({ width: 1280, height: 720 });
-  const navigation = inspector.getByRole("group", {
-    name: "Section navigation",
+  // Track the focused destination across the adjacent-to-overlay reflow. The
+  // five standard labels fit an inspector of 420 px or more at default
+  // typography (Design §12.7), and zoom scales labels and room alike, so
+  // both layouts list the sections: each step waits for the list.
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
+  const sections = inspector.getByRole("navigation", {
+    name: "Inspector sections",
   });
-  const chooser = navigation.getByRole("button", { name: /^Sections: / });
-  const folded = async () =>
-    (await settledAlternative(
-      chooser,
-      navigation.getByRole("navigation", { name: "Inspector sections" }),
-      "responsive_presentation",
-    )) === "primary";
   for (const name of ["Relationships", "Workflow"]) {
-    const button = navigation.getByRole("button", { name, exact: true });
+    const button = sections.getByRole("button", { name, exact: true });
     const heading = inspector.getByRole("heading", { name, level: 3 });
-    if (await folded()) await chooser.press("Enter");
+    await expect(sections).toBeVisible();
     await button.press("Enter");
     await expect(heading).toBeFocused();
     await withPresentation(page, { zoom: "125%" }, async () => {
       await expect(heading).toBeFocused();
       await expect(heading).toBeInViewport({ ratio: 1 });
-      if (await folded())
-        await expect(chooser).toHaveAccessibleName(`Sections: ${name}`);
-      else await expect(button).toHaveAttribute("aria-current", "location");
+      await expect(sections).toBeVisible();
+      await expect(button).toHaveAttribute("aria-current", "location");
     });
   }
   await expectInspectorCommandReflow(inspector, row.record_id);

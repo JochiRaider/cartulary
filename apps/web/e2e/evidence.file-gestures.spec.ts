@@ -34,10 +34,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import {
-  observePageRequests,
-  rejectUnexpectedPageErrors,
-} from "./support/runtime/observations";
+import { observePageRequests } from "./support/runtime/observations";
 import { settledAlternative } from "./support/runtime/settledAlternative";
 import { settledAttribute } from "./support/runtime/settledRead";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
@@ -170,10 +167,6 @@ async function attachedTimelineIds(page: Page, incident: string) {
     .map((row) => row.record_id)
     .sort();
 }
-
-test.beforeEach(({ page }) => {
-  rejectUnexpectedPageErrors(page);
-});
 
 async function exerciseRowLocalGesture(
   page: Page,

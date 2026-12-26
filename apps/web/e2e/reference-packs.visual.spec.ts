@@ -15,8 +15,6 @@ import {
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 
-test.use({ runtimeErrors: "reject" });
-
 test("Capture Reference Pack catalog selection admission recovery and all job states.", async ({
   testActorPage: page,
   testActor,

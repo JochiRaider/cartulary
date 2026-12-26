@@ -24,8 +24,6 @@ import {
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 
-test.use({ runtimeErrors: "reject" });
-
 test("membership management traverses live service pages and adds changes removes with audit visibility", async ({
   testActorPage: page,
 }) => {

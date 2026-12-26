@@ -57,7 +57,6 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import { rejectUnexpectedPageErrors } from "./support/runtime/observations";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -1075,7 +1074,6 @@ test("a11y.evidence-verification exposes compact progress and keyboard cancellat
 test("a11y.linked Evidence text review preserves actions and focus across density and viewport", async ({
   page,
 }) => {
-  rejectUnexpectedPageErrors(page);
   const { incidentId, source, title, evidence } =
     await linkedTextReviewFixture(page);
   await openTimelineSurface(page, incidentId);

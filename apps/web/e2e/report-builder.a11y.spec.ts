@@ -38,8 +38,6 @@ import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { expectFieldGroupBoundariesFromTokens } from "./support/workbook/presentationGeometry";
 import { expectStatusStripIntact } from "./support/workbook/responsiveControls";
 
-test.use({ runtimeErrors: "reject" });
-
 const id = reportBuilderTestId;
 
 /** Whether focus is inside the element. */

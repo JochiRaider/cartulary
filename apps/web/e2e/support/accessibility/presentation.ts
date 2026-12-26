@@ -1,6 +1,9 @@
 import type { Page } from "@playwright/test";
+import { bandOfViewportSettles } from "../runtime/viewportBand";
 
 // Scope temporary styles to one observation, including its preparation failures.
+// The observation starts once the page has laid out for the presentation, and
+// the call returns once it has laid out for the restored one.
 export async function withPresentation<T>(
   page: Page,
   options: {
@@ -42,6 +45,7 @@ export async function withPresentation<T>(
     }, options);
     if (options.textSpacing)
       spacing = await page.addStyleTag({ content: options.textSpacing });
+    await bandOfViewportSettles(page);
     result = await observe();
   } catch (error) {
     failed = true;
@@ -74,6 +78,7 @@ export async function withPresentation<T>(
         }, before),
       );
       if (viewport) await restore(() => page.setViewportSize(viewport));
+      await restore(() => bandOfViewportSettles(page));
     }
     if (errors.length) {
       try {

@@ -17,10 +17,7 @@ import {
 } from "../transport/requestInterception";
 import { OwnedBrowserScope } from "./cleanup";
 import { OwnedFrontendPublications } from "./frontendBuild";
-import {
-  observePageRequests,
-  rejectUnexpectedPageErrors,
-} from "./observations";
+import { observePageRequests } from "./observations";
 import { expectConsoleErrors, RuntimeErrorGate } from "./runtimeErrors";
 
 function deferred<T>() {
@@ -796,7 +793,6 @@ describe("owned page observations", () => {
       const stop = observePageRequests(page, (request) =>
         observed.push(request),
       );
-      rejectUnexpectedPageErrors(page);
       events.emit("request", "before");
       if (attempt === 0) {
         stop();
@@ -808,32 +804,28 @@ describe("owned page observations", () => {
       events.emit("request", "after");
       expect(observed).toEqual(["before"]);
       expect(events.listenerCount("request")).toBe(0);
-      expect(events.listenerCount("pageerror")).toBe(0);
       await scope.dispose();
     }
   });
 
-  it.each(["request", "pageerror"])(
-    "retains %s failure while disposing every listener and context",
-    async (event) => {
-      const { scope, context, resource } = fixture();
-      await scope.newContext();
-      const events = new EventEmitter();
-      const page = Object.assign(events, {
-        context: () => context,
-      }) as unknown as Page;
-      const stop = observePageRequests(page, () => {
-        throw new Error("private request");
-      });
-      rejectUnexpectedPageErrors(page);
-      expect(() => events.emit(event, new Error("private page"))).not.toThrow();
-      stop();
-      await expect(scope.dispose()).rejects.toThrow("feature.settle");
-      expect(events.listenerCount("request")).toBe(0);
-      expect(events.listenerCount("pageerror")).toBe(0);
-      expect(resource.close).toHaveBeenCalledOnce();
-    },
-  );
+  it("retains request failure while disposing every listener and context", async () => {
+    const { scope, context, resource } = fixture();
+    await scope.newContext();
+    const events = new EventEmitter();
+    const page = Object.assign(events, {
+      context: () => context,
+    }) as unknown as Page;
+    const stop = observePageRequests(page, () => {
+      throw new Error("private request");
+    });
+    expect(() =>
+      events.emit("request", new Error("private page")),
+    ).not.toThrow();
+    stop();
+    await expect(scope.dispose()).rejects.toThrow("feature.settle");
+    expect(events.listenerCount("request")).toBe(0);
+    expect(resource.close).toHaveBeenCalledOnce();
+  });
 });
 
 describe("owned runtime errors", () => {
@@ -894,7 +886,7 @@ describe("owned runtime errors", () => {
     const refusal =
       "Loading the image 'https://probe.invalid/probe.png' violates the following Content Security Policy directive: \"default-src 'none'\".";
     expect(() => expectConsoleErrors(page, "content_policy_refusal")).toThrow(
-      "Only a row that rejects runtime errors declares one",
+      "The page's context is not one the row owns",
     );
     const gate = new RuntimeErrorGate();
     await scope.newContext();

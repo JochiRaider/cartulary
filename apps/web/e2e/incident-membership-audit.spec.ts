@@ -25,8 +25,6 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 
-test.use({ runtimeErrors: "reject" });
-
 test("membership audit browses 105 real exact role changes with accepted query pagination and instant boundaries", async ({
   testActorPage: page,
   testActor,

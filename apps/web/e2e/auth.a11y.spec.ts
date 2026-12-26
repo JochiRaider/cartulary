@@ -53,8 +53,6 @@ import {
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
 
-test.use({ runtimeErrors: "reject" });
-
 type IncidentMembershipRecord = {
   membership_version: number;
   role: string;

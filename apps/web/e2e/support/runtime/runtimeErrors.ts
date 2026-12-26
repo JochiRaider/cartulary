@@ -81,7 +81,6 @@ export class RuntimeErrorGate {
 /** Declare, for the rest of the row, an entry of the expected list. */
 export function expectConsoleErrors(page: Page, entry: DeclaredConsoleError) {
   const gate = gates.get(page.context());
-  if (!gate)
-    throw new Error("Only a row that rejects runtime errors declares one");
+  if (!gate) throw new Error("The page's context is not one the row owns");
   gate.expect(entry);
 }

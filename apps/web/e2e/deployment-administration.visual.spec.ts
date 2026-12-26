@@ -9,8 +9,6 @@ import { responseBarrier } from "./support/runtime/cleanup";
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 
-test.use({ runtimeErrors: "reject" });
-
 test("Capture Administrative audit loading empty unavailable paging and inspected values.", async ({
   testActorPage: page,
 }) => {

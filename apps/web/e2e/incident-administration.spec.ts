@@ -95,8 +95,6 @@ import {
   setCurrentSavedViewAsHome,
 } from "./support/workbook/savedViews";
 
-test.use({ runtimeErrors: "reject" });
-
 type AccountDensityMode = "compact" | "default" | "comfortable" | null;
 
 /** Establish only the preceding region; the selector journey itself uses keyboard input. */

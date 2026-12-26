@@ -30,8 +30,6 @@ import {
 } from "./support/transport/requestInterception";
 import { settledRequestMatching } from "./support/transport/settledRequest";
 
-test.use({ runtimeErrors: "reject" });
-
 test("imports and replays real pack bytes then activates disables reverifies and refreshes exact scope by keyboard", async ({
   testActorPage: page,
 }, testInfo) => {

@@ -10,8 +10,6 @@ import {
 } from "./support/referencePacks";
 import { responseBarrier } from "./support/runtime/cleanup";
 
-test.use({ runtimeErrors: "reject" });
-
 test("a11y.reference-packs keyboard selection upload observation and cancellation recovery remain reachable", async ({
   testActorPage: page,
   testActor,

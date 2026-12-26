@@ -69,6 +69,10 @@ Cropped and covered PNGs have a separate 96 MiB budget.
 
 While access is pending, views can reuse only the overlap with previously
 shown, already covered pixels. They apply the new covers before drawing.
+The pixels come from the last picture of the block that had decoded, which
+is the one before the newest while the newest decodes, so a change made in
+that time still shows a picture. A draw without a picture for the block ends
+that: nothing shown before a withheld or unread image is reused later.
 A record change, replacement or refusal invalidates affected views even
 after PNG eviction. The screenshot picker also discards its object URLs
 and cancels superseded requests. Protected reads report HTTP 401 and 403
@@ -113,5 +117,5 @@ drawing edits and reports `diagram_layout_failed`. See the
 | [slideImageStore.node.test.ts](slideImageStore.node.test.ts) | Shared reads, fresh and unavailable reads, change notices, a withheld record's other images, stopping reads and the byte limit. |
 | [slideImages.test.ts](slideImages.test.ts) | Withheld reasons, incident check, crop and cover drawing and the decoded grid check. |
 | [slideViewContext.test.ts](slideViewContext.test.ts) | One frame and the deck fonts from the build's files when the builder opens, and an image store whose reads stop when it closes. |
-| [slideViewController.test.ts](slideViewController.test.ts) | Font wait, redraw pause, last good drawing with fault line, small text, image placeholders, retries, disposal, thumbnails taking and following the canvas's images, and last pixels kept under new covers only for the same grid and never once their record is withheld. |
+| [slideViewController.test.ts](slideViewController.test.ts) | Font wait, redraw pause, last good drawing with fault line, small text, image placeholders, retries, disposal, thumbnails taking and following the canvas's images, last pixels kept under new covers only for the same grid and never once their record is withheld, and those pixels taken from the last picture that had decoded. |
 | [storedImage.node.test.ts](storedImage.node.test.ts) | Grid reading, Exif removal and refused files. |

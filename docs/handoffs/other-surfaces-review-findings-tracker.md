@@ -113,7 +113,13 @@ they need, OS-29 and OS-30, are drafted as proposed text in §10.11. On
 Appendix J record "Other surfaces OS-29 and OS-30". On "Commit it" that
 adoption, the gaps of the eight findings and the four decisions are one
 commit on `main`, the commit that holds this sentence; it is not pushed.
-Nothing of the plan is built.
+On "Start WS-22" the four run-failure gaps are built (§10.13): a picture
+stays on the slide while its covers change, the grid closes a moved editor
+before it reselects, the inspector row names the presentation its size
+shows, and every browser row rejects runtime errors. The three rows pass 20
+of 20 stress runs and the five browser suites pass. On "Commit it" WS-22
+is one commit on `main`, the commit that holds this sentence; it is not
+pushed. No other gap of the plan is built.
 
 ## 1. How the walk was done
 
@@ -6712,6 +6718,8 @@ three come from the reads of §10.1.
 | F-72 | **The incident directory states its emptiness and its count twice.** | Walk as the account with no incident: "No incidents are visible for this session yet." (`IncidentLanding.tsx:211`) stands above the status "No visible incidents yet." (`incidentDirectoryModel.ts:381`), beside a `0 loaded` badge. As the admin the badge reads `2 loaded` beside the status "2 incidents." Corrected on adding it to the plan: the accent-yellow `Cartulary` eyebrow is the product's name, and Design §5.2 gives the accent to "brand emphasis". It is no part of the finding. | Low. | Wording; G-52. |
 | F-73 | **The supersession form's select keeps the browser's border.** | The committed golden `timeline-supersession-authoring` shows the select `No replacement` with a 1 px border of `rgb(133, 133, 133)`, the browser's default, where the view bar's select has `rgb(43, 49, 60)`. `TimelineSupersessionEditor.tsx` styles it inline and sets no border; the control layer has no part for a field. It is the second of the two defects the earlier effort saw in refreshed images. The first, a text overlap in `membership-audit-inspected-spacing`, is not in the committed golden. | Low: one control drawn off the system. | Paint defect; G-72. |
 | F-74 | **The view bar does not draw three states that Design's control table gives its commands.** | Found while drafting unit OS-29, 2026-12-26, by reading. Design §8.3's table gives the create action "Visible only when owner behavior permits creation", `Inspect value` "Disabled with an explanation when no active cell exists" and `Inspect` "Disabled with an explanation when no inspectable context exists". `WorkbookViewBar.tsx` draws `Add row` disabled for a member who cannot create, and gives the other two no disabled state. Not run. | A difference between adopted text and the product; which side is right is not examined. | Possible specification or implementation gap. Not planned. |
+| F-75 | **A size change returns before the shell has laid out for it.** | Found in WS-22 while repairing G-40. `page.setViewportSize` resolves before the page has handled the resize, so a read made at once is answered for the old size. With the shell made to learn its size 400 ms late, the old inspector row failed at its first box read at 320 px, a step that never failed in a recorded run (`ws22-g40-delay-old-20261226a`). Since WS-22 the 8 steps that may meet either responsive presentation and the 120 temporary presentations wait for the stated band, and the 5 size changes of the repaired test go through `viewportSettlesAt`. The other 526 calls of `setViewportSize`, in 97 files, do not. Most are followed by an assertion that retries; which of them read at once was not examined. Two helpers wait two animation frames instead of a stated state: `settleResizedLayout` in `workbook-inspector-edit.spec.ts`, and the reading-position check of the inspector accessibility spec after a change of height alone, which the band cannot state. | A row can pass or fail by timing for a reason that is not the product's, as F-35 did. | Test defect class. Not planned. Recommended: every size change goes through `viewportSettlesAt`, and the boundary lint refuses `setViewportSize` anywhere else. |
+| F-76 | **The Host envelope rollback takes more than twice its budget.** | Found in WS-22 when the measurement rows ran with the gate. `module.revisions.measurement.host_paste_envelope_rollback` asserts that a whole-change-set rollback of a pasted Host envelope completes within 2,000 ms (AC-668). It took 4,432 ms in the slice (`ws22-measure-revisions-20261226a`), 4,638 ms alone on a quiet host (`ws22-measure-rollback-20261226b`) and 4,685 ms with this workstream's grid change reverted and the gate observing nothing (`ws22-measure-rollback-20261226c`), so WS-22 is not its cause. The gate reported nothing in any of the three. The row's last recorded run before today passed on 2026-12-14, and both efforts' commits lie between. Which target holds the row was not read. The other five rows of the slice pass. The cause is not established: neither which commit, nor whether the time is the server's or the client's. | A stated performance criterion is not met, and nothing that runs daily shows it. | Performance defect or stale budget. Not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -6728,33 +6736,57 @@ contradicts it.
 
 #### Run failures (WS-22)
 
-**G-37. A picture's canvas controls live as long as their part (F-30).
-Visible only in that keys are no longer lost. Trace first.**
+**G-37. A picture stays on the slide while its covers or crop change
+(F-30). Visible: the picture no longer blinks out, and keys are no longer
+lost. Rewritten on 2026-12-26 from its trace.**
 
-- Remediation: reproduce by order first: hold the picture's preview read
-  after a cover is added and send the keys while it is held. Then give the
-  canvas controls of an image part a target that comes from the part's own
-  stored geometry, so that drawing the picture again changes the pixels
-  under the controls and never removes them. The trace says which of the
-  two is withdrawn today, the grid or the drawn picture.
-- Area: implementation, tests.
-- Rationale: a control that is removed and made again drops focus to the
-  page, and keys pressed in that window are lost without a sign. A wait in
-  the test would hide this from the row and leave it in the product.
-- Long-term benefit: a part's controls depend on the part and not on the
-  paint state of its picture, which later kinds of part inherit.
+- Remediation: the slide view keeps, for each image block, the last picture
+  it drew that could be copied, and a pending copy is made from that one. An
+  `img` can be copied only once it has decoded, and every draw makes a new
+  `img`, so today a cover or crop change that follows a draw within the
+  decode time has nothing to copy and the slide shows no picture until the
+  next read answers. The kept picture is dropped when a draw shows no
+  picture for the block, so pixels never outlive a withheld record or pass
+  to another file. The canvas controls are not changed: they lose their
+  picture only because the slide does.
+- Area: implementation (`reportBuilder/view/slideViewController.ts`), tests.
+- Rationale: the controls of an image part are placed over the drawn
+  picture, and they are right to leave when there is none. The defect is
+  that the view withdraws a picture it has every right to keep showing. A
+  control target taken from stored geometry, as first planned, would keep
+  the controls over an empty frame and leave the blink.
+- Long-term benefit: one rule for what a pending edit may copy, held where
+  the picture is drawn; the editor needs no knowledge of the paint state.
 - Compatibility and migration: none. No stored shape and no text changes.
 - Risk if left: an analyst who moves a new cover by keyboard loses moves at
-  random, and the builder's visual row fails some runs, as it did twice on
-  2026-12-25.
-- Passes when: the forced-order check fails before the change and passes
-  after it; the builder's visual row passes 20 of 20 runs of
-  `make test-stress` under CPU load; no golden changes.
+  random and sees the picture blink out, and the builder's visual row fails
+  some runs, as it did twice on 2026-12-25.
+- Passes when: the forced-order unit check fails before the change and
+  passes after it; the forced-order browser probe shows the control kept;
+  the builder's visual row passes 20 of 20 runs of `make test-stress` under
+  CPU load; no golden changes.
 - Baseline, 2026-12-26: reproduced. The visual row failed 3 of 20 stress
   runs under CPU load (repetitions 4, 7 and 16), each at
-  `report-builder.visual.spec.ts:252` with the cover still at 300, 135
-  after three `Shift+ArrowRight` presses: all three moves were lost each
-  time. The trace is not made; it is this gap's first step.
+  `report-builder.visual.spec.ts:252` with the cover at 300, 135 after
+  three `Shift+ArrowRight` presses. A new cover starts at 240, so one move
+  was applied and two were lost; the first record of this baseline said all
+  three, which was wrong.
+- Trace, 2026-12-26: the drawn picture is withdrawn, not the grid. Run
+  `ws22-forced-g37-20261226a` pressed the key in the page at the moment the
+  covered picture's `img` was inserted, before it decoded. The move was
+  applied (240 to 300), the next draw removed the `img` and drew nothing,
+  the cover's control was removed with it, and both came back 61 ms later
+  when the next read answered. Twenty stress repetitions with a recording
+  probe all passed (`ws22-trace-g37-stress-20261226a`): the probe's own
+  round trip between focus and the keys moved the keys out of the window.
+- Built, 2026-12-26 (§10.13): the slide view keeps, for each image block,
+  the last of its pictures that could be copied, and a pending cover copies
+  that one. The unit check failed before the change and passes after it,
+  and fails again with the second half of the rule removed. The same forced
+  key on the fixed tree (`ws22-forced-g37-fixed-20261226a`) shows the
+  undecoded `img` replaced by a copy and the cover's control kept. The row
+  passed 20 of 20 stress runs under CPU load
+  (`ws22-stress-g37-20261226a`); no golden changed.
 
 **G-38. A moved editor is reopened without the library committing its old
 position (F-40). Structure. Traced in WS-20.**
@@ -6795,6 +6827,23 @@ position (F-40). Structure. Traced in WS-20.**
 - Passes when: the adapter unit check fails before the change and passes
   after it; the collaboration row records no page error in 20 of 20 stress
   runs with the gate on. Today it records one in 18 of 20.
+- Cause, made exact in WS-22: "the rows have shrunk below that index" was
+  too wide. The library drops an editor by itself once its position lies
+  beyond its selection bounds, and those bounds count the adapter's draft
+  row. The one position it keeps and cannot commit is the index equal to
+  the number of records: an editor on the last record, a row that leaves
+  above it, and a draft row on show. The unit check reproduced it with two
+  records as `RangeError: Invalid index : 2`, and the editor was gone with
+  its draft, which answers what the analyst saw.
+- Built, 2026-12-26 (§10.13): of the two orders the gap offered, the
+  adapter closes the library's editor, uncommitted, in the layout effect
+  that queues the reselection. React flushes that update before the
+  microtask runs. The unit check failed before the change and passes after
+  it: the editor is reopened on its record with its draft, its text
+  selection and focus, and nothing is committed. The collaboration row
+  passed 20 of 20 stress runs with the gate on
+  (`ws22-stress-g38-20261226a`), and no file of that run names the
+  exception.
 
 **G-39. Every browser row rejects runtime errors (F-42). Structure, tests
 only. Depends on G-37 and G-38.**
@@ -6831,6 +6880,19 @@ only. Depends on G-37 and G-38.**
   files were not in the pass, and G-39 measures them before the default
   changes. A passing cohort that is not visual keeps no Playwright report,
   so a measurement has to write its own record.
+- Built, 2026-12-26 (§10.13): the option is removed and not defaulted. The
+  fixtures build the gate for every row, and no row can switch it off. The
+  44 `test.use` statements are gone, and so are
+  `rejectUnexpectedPageErrors` with its 12 calls in 10 spec files, the 7
+  `beforeEach` hooks those calls left empty, and the listeners of the two
+  specs. A page error seeded in a row of a file that never set the option
+  fails that row (`ws22-g39-seed-20261226a`). The visual suite was not
+  measured apart: all five suites of `make browser-e2e` ran with the gate
+  on, 654 browser rows, and none reported an unexpected entry. The 31
+  measurement rows the gate covers for the first time ran too; 30 pass, and
+  the one that fails misses a timing budget for a reason older than this
+  workstream (F-76). No guide names the option or the older check, so none
+  changed.
 
 **G-40. A test names the presentation a size must show (F-35). Tests
 only.**
@@ -6856,6 +6918,18 @@ only.**
   runs under CPU load, so the first half of the criterion is met before
   any change and proves nothing. The proof is the second half, the failure
   with the navigation kept folded at 1280 px.
+- Built, 2026-12-26 (§10.13): the row waits for the listed navigation at
+  1280 px and at 125% zoom and no longer asks which presentation is on
+  show. The sweep's answer is one rule in place of a caller-by-caller
+  repair: a step that may meet either responsive presentation, and every
+  temporary presentation, first waits until the shell states the band of
+  the size the test set. With the navigation kept folded at 1280 px the
+  row fails at the wait for the list (`ws22-g40-folded-20261226a`). With
+  the shell made to learn its size 400 ms late the old row fails at its
+  first box read (`ws22-g40-delay-old-20261226a`); with 150 ms the
+  repaired row passes (`ws22-g40-delay-new-20261226e`). It passed 20 of 20
+  stress runs (`ws22-stress-g40-20261226a`). What the rule does not reach
+  is F-75.
 
 #### Commands that wait (WS-23)
 
@@ -7851,6 +7925,8 @@ OS-18).
 | 2026-12-26 | "Accept all four". | D-21 to D-24 accepted as recommended. D-21 needs no unit and G-59 now removes the owner's `stale` input of a cell; D-22 needs none now. Units OS-29 (Design §8.4) and OS-30 (Design §12.1) are drafted as proposed text, each with one criterion, after every passage they touch was read whole and Core 03, Core 04, Design and the appendices were searched for restatements. The read changed both: Design already foresees an unavailable `Clear contents`, and OS-30 excepts grid-mode cell editors and editors on the slide canvas. F-74 is recorded and not planned. No specification changed; only this tracker did, and `make lint-markdown` passes. Not committed. |
 | 2026-12-26 | "Adopt both". | Units OS-29 and OS-30 adopted and applied by quoted text: one sentence in Design §8.4, one paragraph in §12.1, criteria `D-AC-105` (§18.4) and `D-AC-106` (§18.5), Design 0.16.0 with its version sentence, and the Appendix J record "Other surfaces OS-29 and OS-30" with its ledger row. The recheck before applying found one adopted sentence the draft had not cited: Design §12.8 requires a closed incident to omit or disable every mutation entry point. It agrees with OS-29, and nothing was held. No earlier ledger row gains a later-records entry. The applied words equal the approved drafts, undoing them gives back the Design of before, and `make lint-markdown` passes with its counts unchanged. Nothing was run or rendered; the product meets neither unit until G-71 and G-72 are built. Not committed. |
 | 2026-12-26 | "Commit it". | The adoption of OS-29 and OS-30, the gaps G-67 to G-72 and the decisions D-21 to D-24 are one commit on `main`, the commit that holds this row: Design, Appendix J and this tracker, and no product file. The two untracked trackers of other sessions are left out. `make lint-markdown` passes on the committed text. Not pushed; `main` is three commits ahead of `origin/main`. |
+| 2026-12-26 | "Start WS-22". | G-37 to G-40 built (§10.13). G-37 was rewritten from its trace before it was built: the slide view withdrew the picture, so the fix is in the view and not in the controls. G-38's cause is made exact. G-39 removes the option instead of defaulting it. G-40 gives every responsive either-presentation step and every temporary presentation one wait. The three rows pass 20 of 20 stress runs under CPU load, the five browser suites pass with the gate on every row (657 rows, no golden changed), and 30 of the 31 measurement rows the gate newly covers pass. Two findings are recorded and not planned: F-75 and F-76. Nothing is committed. |
+| 2026-12-26 | "Commit it". | WS-22 is one commit on `main`, the commit that holds this row: the two product fixes with their unit checks, the browser-test support and 57 spec files, three catalog files with the regenerated render index, two source guides and this tracker. The two untracked trackers of other sessions are left out. `make lint-markdown` passes on the committed text. Not pushed; `main` is four commits ahead of `origin/main`. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -8887,3 +8963,131 @@ for the directory; that part of the finding stands.
 - The traces were made by delegated readers. What was checked here is
   named with each; the rest is their reading.
 - The per-gap table names files by search, not by reading each test.
+
+### 10.13 WS-22: the run failures, 2026-12-26
+
+On the maintainer's "Start WS-22". The four gaps are built, and every check
+named below ran on the final files. No golden changed. On "Commit it" the
+workstream is one commit on `main`, the commit that holds this section.
+
+#### What is built
+
+**G-37, a picture stays on the slide (product).**
+
+- **Cause.** The slide kit makes a new `img` on every draw, and an `img`
+  can be copied only once it has decoded. The slide view copied a pending
+  picture from the picture drawn last. A cover or crop change that landed
+  while that `img` was still decoding had nothing to copy, so the slide
+  drew no picture until the next read answered. The editor's controls
+  measure the drawn picture, so they left with it and the keys pressed in
+  that time were lost.
+- **Fix, in `slideViewController.ts`.** For each image block the view
+  keeps the last of its pictures that could be copied, beside the picture
+  drawn last, and a pending cover copies that one. A draw without a picture
+  for the block ends it, so nothing shown before a withheld or unread image
+  is copied later. The editor's overlay is unchanged.
+- **The gap was rewritten first.** Its plan gave the controls a target from
+  stored geometry. The trace showed the picture itself withdrawn, so §10.3
+  was changed before the build, as the execution rules require.
+
+**G-38, a moved editor (product).**
+
+- **Fix, in `SemanticDataGrid.tsx`.** In the layout effect that follows a
+  retained cell to its new position, the adapter closes the library's
+  editor, uncommitted, before the microtask that reselects. The draft and
+  the selection were already kept by the adapter and are reattached as
+  before. No index is clamped and no exception is caught.
+- **What the analyst saw** is now known: beside the exception, the editor
+  vanished with its draft.
+
+**G-40, the inspector row (tests).**
+
+- **One wait, in `support/runtime/viewportBand.ts`.** It computes the band
+  of the viewport width the test set, divided by the root's zoom, from the
+  layout metrics the shell reads, and waits until the shell's top bar
+  states that band. A page without the shell waits for nothing.
+- **Where it runs.** `settledAlternative` runs it before it answers for the
+  reason `responsive_presentation`, and `withPresentation` runs it before
+  the observation and after the restoration. A test that asks which
+  responsive presentation is on show can no longer be answered for the old
+  size, and no caller changed for it.
+- **The row** waits for the listed navigation at 1280 px and at 125% zoom
+  and presses the section's button there. Its five size changes go through
+  `viewportSettlesAt`, which sets the size and runs the wait.
+
+**G-39, the gate (tests).**
+
+- **No option.** `fixtures.ts` builds the gate for every row. The
+  `runtimeErrors` option, its type and its default are gone.
+- **Removed with it.** 44 `test.use` statements;
+  `rejectUnexpectedPageErrors`, its 12 calls in 10 spec files and the 7
+  hooks they left empty; `failOnUnexpectedPageError` in
+  `evidence-integration.spec.ts`; the listener and its assertion in
+  `timeline-range-selection.spec.ts`. The spec files were edited with the
+  TypeScript parser.
+- **Support tests.** The two tests of the removed check now cover request
+  observation alone, and the catalog loses the title "owned page
+  observations retains pageerror failure while disposing every listener and
+  context". `expectConsoleErrors` on a page of a context the row does not
+  own now says so.
+
+#### What changed from the plan
+
+- **G-37** is fixed in the slide view, not in the controls (rewritten in
+  §10.3).
+- **G-39** removes the option. The gap said `reject` becomes the default,
+  which would have left `ignore` available to any file.
+- **G-39's measuring pass of the visual suite** was not made apart. The
+  suite ran with the gate on and reported nothing, which answers the same
+  question.
+- **G-40's sweep** became a rule in two shared helpers. What it does not
+  reach is F-75.
+
+#### What ran
+
+| Check | Result |
+| --- | --- |
+| G-38 unit check, before the change | Failed: the editor was gone, with `RangeError: Invalid index : 2` |
+| G-37 unit check, before the change | Failed: no pending picture |
+| G-37 unit check with the rule's second half removed | Failed, as intended |
+| G-37 forced key in the browser, before (`ws22-forced-g37-20261226a`) and after (`ws22-forced-g37-fixed-20261226a`) | Before: the picture and the cover's control removed for 61 ms. After: the `img` replaced by a copy, the control kept, the row passes |
+| G-40 with the navigation kept folded at 1280 px (`ws22-g40-folded-20261226a`) | Failed at the wait for the listed navigation, as intended |
+| G-40 with the shell learning its size late | Old row, 400 ms: failed at its first box read. Repaired row, 150 ms: passed. At 400 ms the repaired row's 60 s limit ran out in its last step, after about sixty delayed size changes |
+| G-39 seeded page error (`ws22-g39-seed-20261226a`) | The row failed with `page error: seeded page error` |
+| `make format`; `make generate`; `make source-check` for `generated`, `schema` and `catalog` | Pass |
+| `make lint` for `types`, `frontend` and `frontend-boundary` | Pass. The first pass found the 7 emptied hooks, which were then removed |
+| `make frontend-fallow-static` | Pass |
+| The three unit rows whose titles changed, through `make test-slice` (`ws22-units-20261226a`, `b`, `d`) | Pass. The support row first failed on the old wording of the changed message (`c`) |
+| `make browser-e2e` for `support`, `accessibility`, `stateful`, `functional` and `visual` (`ws22-suite-<suite>-20261226a`) | 16, 60, 59, 466 and 56 rows passed; 654 of them are browser rows, each run today with the gate. No golden changed |
+| `make test-stress`, 20 repetitions under CPU load, for the builder's visual row, the inspector accessibility row and the collaboration row (`ws22-stress-g37`, `-g40`, `-g38-20261226a`) | 20 of 20 each. At the baseline: 17, 20 and 20 of 20, with the exception in 18 runs of the third |
+| The 31 measurement rows the gate newly covers, by owner (`ws22-measure-<owner>-20261226a`) | 30 passed. `host_paste_envelope_rollback` missed its timing budget; F-76 |
+| `make test-slice AFFECTED=check` over the whole change (`ws22-affected-20261226a`) | 572 rows passed |
+| `make lint-markdown` | Pass |
+
+The suites ran for a stated reason: the gate is new for the rows of 135
+spec files, and no targeted row can show what those rows log.
+
+#### Findings outside the slice
+
+Recorded in §9.2 and not planned: F-75, size changes that return before
+the shell has laid out, and F-76, the Host envelope rollback at more than
+twice its budget.
+
+#### Limits
+
+- **G-37's criterion names the visual row.** The unit check and the forced
+  key prove the order. The 20 stress runs prove only that the row no longer
+  fails by chance, and the baseline's three failures in 20 make that weak
+  evidence alone.
+- **G-38 in the browser.** No browser row forces the order; the proof there
+  is the collaboration row's 20 runs without a page error, where the
+  baseline had one in 18.
+- **G-40's wait reads the top bar.** A surface that takes its band from
+  another source would not be waited for; none was found among the rows
+  that ran.
+- **The gate judges** page errors and console errors. Failed requests are
+  not judged, as the gap states.
+- **Not run:** `make check`, `make ci`, `make release-check`, the rows of
+  `make ci` outside the affected set, and a seeded review session.
+- **Source guides:** the slide view's and the grid adapter's guides each
+  gained the new rule. No other guide was read for this workstream.

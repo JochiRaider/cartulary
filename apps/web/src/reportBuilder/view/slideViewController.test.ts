@@ -836,6 +836,108 @@ describe("live slide view", () => {
     });
   });
 
+  it("copies the last picture that had decoded when covers change before the newest picture has, and keeps none past a draw without a picture", async () => {
+    // jsdom decodes no image and has no 2D canvas: a picture is decoded once
+    // the test says so, and the canvas records what is painted.
+    const decoded = new WeakSet<HTMLImageElement>();
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockImplementation(
+      function (this: HTMLImageElement) {
+        return decoded.has(this);
+      },
+    );
+    vi.spyOn(
+      HTMLImageElement.prototype,
+      "naturalWidth",
+      "get",
+    ).mockImplementation(function (this: HTMLImageElement) {
+      return decoded.has(this) ? 40 : 0;
+    });
+    const painted: { source: unknown; covers: number[][] }[] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      function (this: HTMLCanvasElement) {
+        const record = { source: null as unknown, covers: [] as number[][] };
+        painted.push(record);
+        return {
+          drawImage: (source: unknown) => {
+            record.source = source;
+          },
+          fillRect: (...area: number[]) => {
+            record.covers.push(area);
+          },
+          fillStyle: "",
+        } as unknown as CanvasRenderingContext2D;
+      } as unknown as typeof HTMLCanvasElement.prototype.getContext,
+    );
+    const { view, root, fontsReady } = open();
+    await fontsReady();
+    const plain = imageBlock("20000000-0000-4000-8000-000000000002", null);
+    const covered = (covers: ImageBlock["image"]["covers"]): ImageBlock => ({
+      ...plain,
+      image: { ...plain.image, covers },
+    });
+    const picture = () =>
+      root.querySelector<HTMLImageElement>(".image .frame > img");
+    const pending = () =>
+      root.querySelector<HTMLCanvasElement>(
+        ".image .frame > canvas.pending-covers",
+      );
+    images.load.mockResolvedValueOnce({ kind: "shown", png });
+    view.show(slide(plain), 1);
+    await flush();
+    const shown = picture();
+    if (!shown) throw new Error("no picture drawn");
+    decoded.add(shown);
+
+    // A cover is added and its covered pixels are read. Their picture is on
+    // the slide and has not decoded.
+    images.load.mockResolvedValueOnce({ kind: "shown", png });
+    view.show(slide(covered([{ x: 1, y: 2, w: 3, h: 4 }])), 1);
+    const first = pending();
+    expect(painted.at(-1)).toEqual({ source: shown, covers: [[1, 2, 3, 4]] });
+    await flush();
+    const undecoded = picture();
+    expect(undecoded).not.toBeNull();
+    expect(pending()).toBeNull();
+
+    // The cover moves before that picture decodes: the slide keeps a
+    // picture, copied from the last one that could be copied.
+    const moved = deferred<SlideImage>();
+    images.load.mockReturnValueOnce(moved.promise);
+    view.show(slide(covered([{ x: 5, y: 2, w: 3, h: 4 }])), 1);
+    expect(pending()).not.toBeNull();
+    expect(painted.at(-1)).toEqual({ source: first, covers: [[5, 2, 3, 4]] });
+    expect(picture()).toBeNull();
+    moved.resolve({ kind: "shown", png: Uint8Array.from(png) });
+    await flush();
+
+    // Once the newest picture has decoded it is the one copied.
+    const newest = picture();
+    if (!newest) throw new Error("no picture drawn");
+    decoded.add(newest);
+    const again = deferred<SlideImage>();
+    images.load.mockReturnValueOnce(again.promise);
+    view.show(slide(covered([{ x: 7, y: 2, w: 3, h: 4 }])), 1);
+    expect(painted.at(-1)).toEqual({ source: newest, covers: [[7, 2, 3, 4]] });
+
+    // The record is withheld and the slide shows no picture. When it is
+    // shown again and changes before its picture decodes, nothing drawn
+    // before the withholding is copied.
+    again.resolve({ kind: "withheld", reason: "evidence_quarantined" });
+    await flush();
+    expect(picture()).toBeNull();
+    expect(pending()).toBeNull();
+    images.load.mockResolvedValueOnce({ kind: "shown", png });
+    view.show(slide(covered([])), 1);
+    await flush();
+    expect(picture()).not.toBeNull();
+    const copies = painted.length;
+    images.load.mockReturnValueOnce(deferred<SlideImage>().promise);
+    view.show(slide(covered([{ x: 1, y: 1, w: 1, h: 1 }])), 1);
+    expect(painted).toHaveLength(copies);
+    expect(pending()).toBeNull();
+    expect(picture()).toBeNull();
+  });
+
   it("clears the slide and ignores late answers once disposed", async () => {
     const { view, root, draws, reports, fontsReady } = open();
     await fontsReady();
