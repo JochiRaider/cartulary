@@ -24,6 +24,12 @@ Screenshot-only creation and ordinary first input share its existing creation
 identity. [timelineFileDraftRecovery.node.test.ts](timelineFileDraftRecovery.node.test.ts)
 verifies both orderings, detached acceptance and follow-on edits.
 
+A conflict is registered where its own field was edited. `planTimelineConflictPlace`
+reads the draft the unit captured for that field, so a later submission that
+joined the unit does not move the conflict to its own surface.
+[createTimelineMutationDriver.node.test.ts](createTimelineMutationDriver.node.test.ts)
+holds a joined write to that.
+
 `createTimelineMutationDriver` receives accepted clear predecessors through the
 Workbook driver registry. It advances later undispatched scalar baselines without
 altering exact dispatched attempts or conflicted fields. The editor draft registry

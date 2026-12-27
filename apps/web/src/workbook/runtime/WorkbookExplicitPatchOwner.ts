@@ -36,6 +36,10 @@ import type {
 import { applyWorkbookQueryRowPatch } from "../query/workbookQueryRowPatch";
 import { pendingCellWriteKey } from "./pending/workbookPendingQueue";
 import type { WorkbookConflictRegistration } from "./WorkbookConflictStore";
+import {
+  sameWorkbookCellWrites,
+  type WorkbookOperationCellWrite,
+} from "./workbookCellWriteProjection";
 import type { WorkbookConflictResolutionKind } from "./workbookConflictModel";
 
 export type ExplicitPatchAuthority = WorkbookMutationAuthority;
@@ -101,6 +105,34 @@ const unsettledPhases: ReadonlySet<ExplicitPatchOperation["phase"]> = new Set([
   "submitting",
   "uncertain",
 ]);
+
+/**
+ * The write each retained patch makes on its cells. A cell that showed the
+ * value its patch submitted shows the answered cell afterwards. A patch the
+ * server has answered comes first, so a later patch still in flight on a cell
+ * wins.
+ */
+function explicitPatchCellWrites(
+  entries: readonly ExplicitPatchOperation[],
+): ReadonlyMap<string, WorkbookOperationCellWrite> {
+  const cells = new Map<string, WorkbookOperationCellWrite>();
+  const key = ({ intent }: ExplicitPatchOperation, fieldKey: string) =>
+    pendingCellWriteKey(
+      intent.viewSchemaId,
+      intent.baseline.record_id,
+      fieldKey,
+    );
+  for (const entry of entries)
+    if (entry.receipt === null && unsettledPhases.has(entry.phase))
+      for (const change of entry.intent.changes)
+        cells.set(key(entry, change.field_key), {
+          kind: "pending",
+          submitted: Object.hasOwn(change, "value")
+            ? { value: change.value }
+            : null,
+        });
+  return cells;
+}
 
 /** Retained explicit PATCH lifetime, separate from the grid autosave FIFO. */
 export class WorkbookExplicitPatchOwner {
@@ -196,14 +228,18 @@ export class WorkbookExplicitPatchOwner {
   private readonly versions = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
   private snapshot: Snapshot = { revision: 0, authority: null, entries: [] };
-  private pendingCellKeys: ReadonlySet<string> = new Set();
+  private cellWriteMap: ReadonlyMap<string, WorkbookOperationCellWrite> =
+    new Map();
   /**
-   * The committed cells an admitted patch has yet to write, from its
-   * reservation until the server acknowledges or refuses it. An uncertain
-   * patch may have been applied, so its cells stay. The set keeps its identity
-   * until a cell enters or leaves it.
+   * The committed cells of each retained patch. A cell is pending from the
+   * patch's reservation until the server acknowledges or refuses it, with the
+   * value a scalar change stores; an uncertain patch may have been applied,
+   * so its cells stay. From the acknowledgement a cell is accepted with the
+   * cell the answer carried, for as long as the patch is retained. The map
+   * keeps its identity until a cell's write changes.
    */
-  pendingCells = (): ReadonlySet<string> => this.pendingCellKeys;
+  cellWrites = (): ReadonlyMap<string, WorkbookOperationCellWrite> =>
+    this.cellWriteMap;
   constructor(
     private readonly incidentId: string,
     private readonly transactionIds: SecureTransactionIdPort,
@@ -254,24 +290,9 @@ export class WorkbookExplicitPatchOwner {
       authority: this.authority,
       entries: this.canRead() ? [...this.entries.values()] : [],
     };
-    const cells = new Set(
-      this.snapshot.entries.flatMap((entry) =>
-        entry.receipt === null && unsettledPhases.has(entry.phase)
-          ? entry.intent.changes.map((change) =>
-              pendingCellWriteKey(
-                entry.intent.viewSchemaId,
-                entry.intent.baseline.record_id,
-                change.field_key,
-              ),
-            )
-          : [],
-      ),
-    );
-    if (
-      cells.size !== this.pendingCellKeys.size ||
-      [...cells].some((key) => !this.pendingCellKeys.has(key))
-    )
-      this.pendingCellKeys = cells;
+    const cells = explicitPatchCellWrites(this.snapshot.entries);
+    if (!sameWorkbookCellWrites(this.cellWriteMap, cells))
+      this.cellWriteMap = cells;
     for (const listener of this.listeners) listener();
   }
   setAuthority(authority: ExplicitPatchAuthority | null) {

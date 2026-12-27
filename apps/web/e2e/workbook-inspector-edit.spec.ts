@@ -1,6 +1,9 @@
 // biome-ignore lint/correctness/noUndeclaredDependencies: the workspace root pins the browser accessibility engine used by the Make-owned harness.
 import AxeBuilder from "@axe-core/playwright";
-import { scrollGridTargetIntoView } from "@cartulary/test-utils/grid";
+import {
+  scrollGridCellIntoView,
+  scrollGridTargetIntoView,
+} from "@cartulary/test-utils/grid";
 import {
   cartularyDesignPresentation,
   dataTestIdSelector,
@@ -45,10 +48,12 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import { settledAlternative } from "./support/runtime/settledAlternative";
 import { createInspectorReadingFixture } from "./support/timeline/inspectorReadingFixture";
+import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
   awaitResponseBarrier,
+  fulfillOperationError,
   holdBrowserRequest,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
@@ -56,6 +61,7 @@ import {
   committedGridCell,
   expectCellWriteMarker,
   expectCellWriteSettled,
+  recordCellText,
 } from "./support/workbook/cellWriteState";
 import { fetchRecordHistoryCount } from "./support/workbook/history";
 import { switchOrdinarySheet } from "./support/workbook/ordinaryCreate";
@@ -83,7 +89,11 @@ async function settleResizedLayout(page: Page) {
   );
 }
 
-async function fixture(page: Page, view: string = hostsViewSchemaId) {
+async function fixture(
+  page: Page,
+  view: string = hostsViewSchemaId,
+  beforeOpen: (incident: string) => void = () => {},
+) {
   const incident = await createIncident(
     page,
     uniqueIncidentKey("IER"),
@@ -99,14 +109,76 @@ async function fixture(page: Page, view: string = hostsViewSchemaId) {
     client_txn_id: uniqueTxn("inspector-b"),
     [field]: "Inspected B",
   });
+  beforeOpen(incident);
   await page.goto(`/?incident_id=${incident}&view_schema_id=${view}`);
   await expect(page.getByTestId(gridShellTestId(view))).toBeVisible();
   await openGenericInspectorForRecord(page, view, first.record_id);
-  return { incident, view, field, first, second };
+  return {
+    incident,
+    view,
+    field,
+    first,
+    second,
+    edit: () => editField(page, view, field),
+  };
 }
 async function editField(page: Page, view: string, field: string) {
   await page.locator(`[data-inspector-edit-field="${field}"]`).click();
   return page.getByTestId(genericEditValueTestId(view));
+}
+/** Two Timeline records with the first one's Data Source open for editing. */
+async function timelineSubmissionFixture(
+  page: Page,
+  beforeOpen: (incident: string) => void,
+) {
+  const incident = await createIncident(
+    page,
+    uniqueIncidentKey("IERT"),
+    "Inspector submission on Timeline",
+  );
+  const field = "timeline.data_source_text";
+  const [first, second] = await Promise.all(
+    ["A", "B"].map((name) =>
+      createViewRow(page, incident, timelineViewSchemaId, {
+        client_txn_id: uniqueTxn(`inspector-timeline-${name}`),
+        "timeline.activity_synopsis_text": `Timeline record ${name}`,
+        [field]: `Inspected ${name}`,
+      }),
+    ),
+  );
+  if (!first || !second) throw new Error("Timeline fixture rows are missing");
+  beforeOpen(incident);
+  await page.goto(
+    `/?incident_id=${incident}&view_schema_id=${timelineViewSchemaId}`,
+  );
+  await openTimelineInspector(page, first.record_id);
+  // The grid renders the columns in view; the Inspector covers part of it.
+  await scrollGridCellIntoView({
+    page,
+    surface: timelineViewSchemaId,
+    recordId: first.record_id,
+    cellKey: field,
+  });
+  return {
+    incident,
+    view: timelineViewSchemaId,
+    field,
+    first,
+    second,
+    edit: async () => {
+      await page
+        .getByTestId(timelineInspectorTestId())
+        .getByRole("button", { name: "Edit Data Source", exact: true })
+        .click();
+      return page.getByTestId(
+        timelineScalarEditorTestId({
+          fieldKey: field,
+          recordId: first.record_id,
+          surface: "inspector",
+        }),
+      );
+    },
+  };
 }
 
 async function expectReferenceDefinitionList(
@@ -502,21 +574,23 @@ test("a11y.inspector Entity edit keeps focus and context visible across field ch
     expect
       .soft((await inspectorFocusedControlGeometry(clear)).contained)
       .toBe(true);
-    const update = inspector.getByTestId(genericEditSubmitTestId(f.view));
-    await clear.press("Tab");
-    await expect(update).toBeFocused();
-    expect
-      .soft((await inspectorFocusedControlGeometry(update)).contained)
-      .toBe(true);
+    // The control's line comes first: Clear, then Close editor. Update
+    // follows with the unsaved change.
     const close = inspector.getByRole("button", {
       name: /^Close editor for /,
     });
-    await update.press("Tab");
+    await clear.press("Tab");
     await expect(close).toBeFocused();
     expect
       .soft((await inspectorFocusedControlGeometry(close)).contained)
       .toBe(true);
-    await close.press("Escape");
+    const update = inspector.getByTestId(genericEditSubmitTestId(f.view));
+    await close.press("Tab");
+    await expect(update).toBeFocused();
+    expect
+      .soft((await inspectorFocusedControlGeometry(update)).contained)
+      .toBe(true);
+    await update.press("Escape");
     await expect(resume).toBeFocused();
   }
   await page.evaluate(() => {
@@ -1341,30 +1415,138 @@ test("Inspector uncertain recovery replays exact requests without consuming newe
 test("An inspector submission marks its grid cell until the server answers", async ({
   page,
 }) => {
-  for (const view of [hostsViewSchemaId, evidenceViewSchemaId] as const) {
-    const f = await fixture(page, view),
-      input = await editField(page, view, f.field),
+  const submit = async (view: string, input: Locator, value: string) => {
+    await input.fill(value);
+    await page.getByTestId(genericEditSubmitTestId(view)).click();
+  };
+  for (const view of [
+    hostsViewSchemaId,
+    evidenceViewSchemaId,
+    timelineViewSchemaId,
+  ] as const) {
+    const sockets: {
+      opened?: ReturnType<typeof installIncidentSocketMonitor>;
+    } = {};
+    const observe = (incident: string) => {
+      sockets.opened = installIncidentSocketMonitor(page, incident);
+    };
+    const f =
+        view === timelineViewSchemaId
+          ? await timelineSubmissionFixture(page, observe)
+          : await fixture(page, view, observe),
+      socket = sockets.opened,
+      input = await f.edit(),
       submitted = committedGridCell(page, f.first.record_id, f.field),
       other = committedGridCell(page, f.second.record_id, f.field),
-      shown = page.getByTestId(rowCellTestId(f.first.record_id, f.field));
+      shown = page.getByTestId(rowCellTestId(f.first.record_id, f.field)),
+      path = `/api/v1/records/${f.first.record_id}`;
     await expectCellWriteSettled(submitted);
-    const held = await holdBrowserRequest(page, {
-      method: "PATCH",
-      path: `/api/v1/records/${f.first.record_id}`,
-    });
-    await input.fill("Submitted from the inspector");
-    await page.getByTestId(genericEditSubmitTestId(view)).click();
-    await held.waitForHit;
-    // The cell keeps its saved value under the pending marker until the
-    // server answers; no other cell is marked.
+    await expect(shown).toHaveText("Inspected A");
+    const painted = await recordCellText(page, f.first.record_id, f.field);
+    if (!socket) throw new Error("Missing incident socket observation");
+    // The write is held twice: before the server sees it, and after the
+    // server has answered it.
+    const send = responseBarrier(page),
+      reached = responseBarrier(page),
+      answered = responseBarrier(page),
+      deliver = responseBarrier(page);
+    const held = await installOwnedRoute(
+      page,
+      `**${path}`,
+      async (route) => {
+        if (route.request().method() !== "PATCH") {
+          await route.fallback();
+          return;
+        }
+        reached.release();
+        if (!(await awaitResponseBarrier(route, send.promise))) return;
+        const response = await route.fetch();
+        answered.release();
+        if (!(await awaitResponseBarrier(route, deliver.promise))) return;
+        await route.fulfill({ response });
+      },
+      () => {
+        for (const barrier of [send, reached, answered, deliver])
+          barrier.cancel();
+      },
+    );
+    await submit(view, input, "Submitted from the inspector");
+    await reached.promise;
+    // The client holds the value it submitted, so the cell shows it under
+    // the pending marker (Design §8.2); no other cell is marked.
     await expectCellWriteMarker(submitted, "pending");
     await expect(submitted).toHaveAttribute("aria-busy", "true");
-    await expect(shown).toHaveText("Inspected A");
+    await expect(shown).toHaveText("Submitted from the inspector");
     await expectCellWriteSettled(other);
-    held.release();
+    // The order that tells: the server's socket event reaches the client
+    // before the answer does, and the client ignores the echo of its own
+    // write. The rows that carry the change come with a later read, held too.
+    const rows = await holdBrowserRequest(page, {
+      method: "POST",
+      path: (pathAndQuery) => pathAndQuery.endsWith(`/views/${view}/query`),
+    });
+    const echoed = socket.waitForMessage("record_changed", {
+      startAt: socket.messageCount(),
+      matches: (message) => message.payload.record_id === f.first.record_id,
+    });
+    send.release();
+    await answered.promise;
+    await echoed;
+    await expectCellWriteMarker(submitted, "pending");
+    await expect(shown).toHaveText("Submitted from the inspector");
+    // The answer ends the marker, and the cell shows the cell the answer
+    // carried until its row does.
+    deliver.release();
+    await rows.waitForHit;
     await expectCellWriteSettled(submitted);
     await expect(shown).toHaveText("Submitted from the inspector");
+    rows.release();
     await held.dispose();
+    await rows.dispose();
+    await expect(shown).toHaveText("Submitted from the inspector");
+    // The saved value never returns between the answer and the rows that
+    // carry it.
+    expect(await painted.stop()).toEqual([
+      "Inspected A",
+      "Submitted from the inspector",
+    ]);
+
+    // A refused submission shows its value while the server holds the
+    // answer, and the refusal returns the saved value to the cell. The editor
+    // stayed attached after the accepted one.
+    const refusal = responseBarrier(page);
+    const refusalReached = responseBarrier(page);
+    const refused = await installOwnedRoute(
+      page,
+      `**${path}`,
+      async (route) => {
+        if (route.request().method() !== "PATCH") {
+          await route.fallback();
+          return;
+        }
+        refusalReached.release();
+        if (!(await awaitResponseBarrier(route, refusal.promise))) return;
+        await fulfillOperationError(
+          route,
+          "patchRecord",
+          400,
+          "invalid_mutation_payload",
+          { requestId: "inspector-submission-refusal" },
+        );
+      },
+      () => {
+        refusal.cancel();
+        refusalReached.cancel();
+      },
+    );
+    await submit(view, input, "Refused by the server");
+    await refusalReached.promise;
+    await expectCellWriteMarker(submitted, "pending");
+    await expect(shown).toHaveText("Refused by the server");
+    refusal.release();
+    await expectCellWriteSettled(submitted);
+    await expect(shown).toHaveText("Submitted from the inspector");
+    await refused.dispose();
   }
 });
 
@@ -1522,6 +1704,12 @@ test("Inspector field editors attach in place and a compact row submits on Enter
   expect(Math.abs(controlBox.x - savedBox.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(controlBox.y - savedBox.y)).toBeLessThanOrEqual(8);
   await expectUnmoved(read, "editor attached");
+  // The command to save comes with the unsaved change (Design §12.7): an
+  // editor whose draft equals the saved value offers no Update, and Enter
+  // has nothing to send. The write count below holds it to that.
+  await expect(update).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(control(analyst)).toBeFocused();
 
   // The title and the accepted value appear once the draft differs. Enter
   // sends exactly one write, and the saved row sits where the read row did.
@@ -1670,6 +1858,64 @@ test("Inspector field editors attach in place and a compact row submits on Enter
   await expect(
     inspector.getByText("Unsaved draft: Analyst").first(),
   ).toBeVisible();
+
+  // Update sits with the unsaved change, below the control. The control,
+  // its Clear command and Close editor fill the control's line: no other
+  // command has room on it, at the Inspector's least width and in wider
+  // windows.
+  await fieldRow(analyst)
+    .getByRole("button", { name: "Resume draft for Analyst", exact: true })
+    .click();
+  const resumed = editor("Unsaved change: Analyst");
+  await expect(resumed).toBeVisible();
+  const close = resumed.getByRole("button", {
+    name: "Close editor for Analyst",
+    exact: true,
+  });
+  const clear = resumed.getByRole("button", {
+    name: "Clear Analyst",
+    exact: true,
+  });
+  const design = cartularyDesignPresentation.inspector;
+  const height =
+    page.viewportSize()?.height ?? design.referenceViewport.height_px;
+  for (const width of [design.referenceViewport.width_px, 1440, 1920]) {
+    await page.setViewportSize({ width, height });
+    await expect(async () => {
+      const [group, input, erase, command, submit, aside] = await Promise.all([
+        resumed.boundingBox(),
+        control(analyst).boundingBox(),
+        clear.boundingBox(),
+        close.boundingBox(),
+        update.boundingBox(),
+        inspector.boundingBox(),
+      ]);
+      if (!group || !input || !erase || !command || !submit || !aside)
+        throw new Error("Missing the editor's geometry");
+      if (width === design.referenceViewport.width_px)
+        expect(aside.width).toBe(design.referenceViewport.inspector_width_px);
+      const room = design.fieldActionMinSizePx;
+      expect(input.x - group.x, "before the control").toBeLessThan(room);
+      expect(
+        erase.x - (input.x + input.width),
+        "between the control and Clear",
+      ).toBeLessThan(room);
+      expect(
+        command.x - (erase.x + erase.width),
+        "between Clear and Close editor",
+      ).toBeLessThan(room);
+      expect(
+        group.x + group.width - (command.x + command.width),
+        "after Close editor",
+      ).toBeLessThan(room);
+      expect(command.y, "Close editor on the control's line").toBeLessThan(
+        input.y + input.height,
+      );
+      expect(submit.y, "Update below the control").toBeGreaterThanOrEqual(
+        input.y + input.height - 1,
+      );
+    }).toPass();
+  }
 });
 
 test("Inspector acknowledged refresh recovery preserves newer grid focus and never dispatches another patch", async ({

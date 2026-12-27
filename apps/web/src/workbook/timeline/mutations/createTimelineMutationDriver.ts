@@ -40,6 +40,7 @@ import {
 } from "../models/timelineFieldRegistry";
 import {
   planTimelineAcceptedProjection,
+  planTimelineConflictPlace,
   planTimelineDiscard,
   planTimelineRejectedSettlement,
   planTimelineReplayAdmission,
@@ -272,8 +273,6 @@ export function createTimelineMutationDriver(
   ): boolean => {
     const pending = pendingSavesRefs.pendingQueueRef.current;
     const {
-      focusField,
-      focusKey,
       surface,
       rowSnapshot,
       continueOnFreshDraft,
@@ -308,9 +307,6 @@ export function createTimelineMutationDriver(
             ),
       ),
       sheetRef: ports.sheetRef,
-      focusField,
-      focusKey,
-      surface,
       rowSnapshot,
       continueOnFreshDraft,
       detectAutoResolution,
@@ -647,26 +643,23 @@ export function createTimelineMutationDriver(
       kind: "conflict",
       message: failureMessage,
     });
-    const registered = registerMutationConflict(
-      conflict,
+    const place = planTimelineConflictPlace(
       settlement.unit.rowKey,
-      meta.focusField,
-      meta.surface,
-      () => refreshTimelineConflict(settlement.unit, conflict.base_row_version),
-      meta.sheetRef,
-      new Map(
-        [...meta.draftRevisions].filter(([key]) => {
-          const binding = timelineScalarBindingForField(conflict.field_key);
-          return (
-            binding !== null &&
-            (key ===
-              inputFocusKey(settlement.unit.rowKey, binding.key, "grid") ||
-              key ===
-                inputFocusKey(settlement.unit.rowKey, binding.key, "inspector"))
-          );
-        }),
-      ),
+      conflict.field_key,
+      meta.draftRevisions,
     );
+    const registered =
+      place !== null &&
+      registerMutationConflict(
+        conflict,
+        settlement.unit.rowKey,
+        place.focusField,
+        place.surface,
+        () =>
+          refreshTimelineConflict(settlement.unit, conflict.base_row_version),
+        meta.sheetRef,
+        place.draftRevisions,
+      );
     if (!registered) {
       setMutationError(failureMessage);
       publishPendingQueueState();

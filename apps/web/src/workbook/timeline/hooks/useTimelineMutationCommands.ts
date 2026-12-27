@@ -203,8 +203,6 @@ export function useTimelineMutationCommands({
       clientTxnId,
       continueOnFreshDraft,
       detectAutoResolution,
-      focusField,
-      focusKey,
       mutationSignature,
       payloadIntent,
       promoteToCommittedRowInspect,
@@ -218,8 +216,6 @@ export function useTimelineMutationCommands({
       readonly clientTxnId: string;
       readonly continueOnFreshDraft: boolean;
       readonly detectAutoResolution: boolean;
-      readonly focusField: FocusFieldKey;
-      readonly focusKey: string;
       readonly mutationSignature: string;
       readonly payloadIntent: PendingReplayUnitInput["payloadIntent"];
       readonly promoteToCommittedRowInspect: boolean;
@@ -269,8 +265,6 @@ export function useTimelineMutationCommands({
           viewSchemaId: timelineViewSchemaId,
           rowKey,
           recordId: rowSnapshot.recordId,
-          focusField,
-          focusKey,
           surface,
           payloadIntent,
           clientTxnId,
@@ -468,8 +462,6 @@ export function useTimelineMutationCommands({
         clientTxnId,
         continueOnFreshDraft: options.continueOnFreshDraft,
         detectAutoResolution: false,
-        focusField,
-        focusKey,
         // Operation identity survives equal-text gestures; retries still use
         // the captured request and transaction owned by the existing driver.
         mutationSignature: JSON.stringify([
@@ -704,8 +696,6 @@ export function useTimelineMutationCommands({
         clientTxnId,
         continueOnFreshDraft: !callerDeparts && snapshot.recordId === null,
         detectAutoResolution: true,
-        focusField,
-        focusKey,
         mutationSignature: JSON.stringify([
           admission.mutationSignature,
           focusKey,

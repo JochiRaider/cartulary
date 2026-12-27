@@ -170,7 +170,6 @@ describe("Workbook Inspector presentation", () => {
                 }}
               />
             ),
-            actions: <button type="button">Update</button>,
             feedback: null,
             retainedDraft: null,
           }}
@@ -288,7 +287,6 @@ describe("Workbook Inspector presentation", () => {
               }}
             />
           ),
-          actions: <button type="button">Update</button>,
           feedback: null,
           retainedDraft: null,
         }}
@@ -320,38 +318,21 @@ describe("Workbook Inspector presentation", () => {
     expect(screen.queryByText("Accepted analyst")).toBeNull();
     expect(screen.queryByText(/Unsaved change/)).toBeNull();
     expect(screen.getByText("Accepted synopsis")).toBeTruthy();
-    expect(
-      within(group).getByRole("button", { name: "Update" }).parentElement,
-    ).toBe(
-      within(group).getByRole("button", { name: "Close editor for Analyst" })
-        .parentElement,
-    );
+    // With no draft there is nothing to save: no Update is drawn, the keys
+    // send nothing, and Close editor has the control's line to itself.
+    expect(within(group).queryByRole("button", { name: "Update" })).toBeNull();
+    const close = within(group).getByRole("button", {
+      name: "Close editor for Analyst",
+    });
+    expect(close.parentElement?.querySelectorAll("button")).toHaveLength(1);
     // A compact row has no room for the command's label; a narrative row
     // shows it. Both carry the same accessible name.
-    expect(
-      within(group).getByRole("button", { name: "Close editor for Analyst" })
-        .textContent,
-    ).toBe("");
-    // A compact row takes the grid editor's keys: Enter submits once, and
-    // Shift+Enter, composition and Enter on a command stay with the browser.
-    fireEvent.keyDown(control, { key: "Enter", shiftKey: true });
-    fireEvent.keyDown(control, { key: "Enter", altKey: true });
-    fireEvent.keyDown(control, { key: "Enter", isComposing: true });
-    fireEvent.keyDown(within(group).getByRole("button", { name: "Update" }), {
-      key: "Enter",
-    });
-    fireEvent.keyDown(control, { key: "Tab" });
-    fireEvent.blur(control);
-    expect(onSubmit).not.toHaveBeenCalled();
+    expect(close.textContent).toBe("");
     expect(fireEvent.keyDown(control, { key: "Enter" })).toBe(false);
-    fireEvent.keyDown(control, { key: "Enter", repeat: true });
-    expect(onSubmit).toHaveBeenCalledOnce();
     fireEvent.keyDown(control, { key: "Enter", ctrlKey: true });
-    expect(onSubmit).toHaveBeenCalledTimes(2);
-    view.rerender(present(analyst, false, false));
-    expect(fireEvent.keyDown(control, { key: "Enter" })).toBe(false);
-    expect(onSubmit).toHaveBeenCalledTimes(2);
-    // Once the draft differs, the title and the accepted value appear.
+    expect(onSubmit).not.toHaveBeenCalled();
+    // Once the draft differs, the title, the accepted value and Update
+    // appear together, under the control.
     view.rerender(present(analyst, true));
     const unsaved = screen.getByRole("group", {
       name: "Unsaved change: Analyst",
@@ -366,9 +347,36 @@ describe("Workbook Inspector presentation", () => {
     expect(screen.getByRole("textbox", { name: "Field control" })).toBe(
       control,
     );
+    const update = within(unsaved).getByRole("button", { name: "Update" });
+    expect(
+      unsaved
+        .querySelector("[data-inspector-unsaved-change]")
+        ?.contains(update),
+    ).toBe(true);
+    expect(close.parentElement?.querySelectorAll("button")).toHaveLength(1);
+    // A compact row takes the grid editor's keys: Enter submits once, and
+    // Shift+Enter, composition and Enter on a command stay with the browser.
+    fireEvent.keyDown(control, { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(control, { key: "Enter", altKey: true });
+    fireEvent.keyDown(control, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(update, { key: "Enter" });
+    fireEvent.keyDown(control, { key: "Tab" });
+    fireEvent.blur(control);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(control, { key: "Enter" })).toBe(false);
+    fireEvent.keyDown(control, { key: "Enter", repeat: true });
+    expect(onSubmit).toHaveBeenCalledOnce();
+    fireEvent.keyDown(control, { key: "Enter", ctrlKey: true });
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    fireEvent.click(update);
+    expect(onSubmit).toHaveBeenCalledTimes(3);
+    view.rerender(present(analyst, true, false));
+    expect(fireEvent.keyDown(control, { key: "Enter" })).toBe(false);
+    expect(onSubmit).toHaveBeenCalledTimes(3);
+    view.rerender(present(analyst, true));
     fireEvent.keyDown(control, { key: "Escape" });
     expect(onDetach).toHaveBeenCalledOnce();
-    expect(onSubmit).toHaveBeenCalledTimes(2);
+    expect(onSubmit).toHaveBeenCalledTimes(3);
     // An editor that cannot edit and holds no draft gives its row back to
     // the saved value; one that holds a draft keeps the draft in view.
     view.rerender(present(analyst, false, false, true));
@@ -398,9 +406,13 @@ describe("Workbook Inspector presentation", () => {
       }).textContent,
     ).toBe("Close editor");
     expect(fireEvent.keyDown(narrative, { key: "Enter" })).toBe(true);
-    expect(onSubmit).toHaveBeenCalledTimes(2);
     fireEvent.keyDown(narrative, { key: "Enter", metaKey: true });
     expect(onSubmit).toHaveBeenCalledTimes(3);
+    view.rerender(present(synopsis, true));
+    expect(fireEvent.keyDown(narrative, { key: "Enter" })).toBe(true);
+    expect(onSubmit).toHaveBeenCalledTimes(3);
+    fireEvent.keyDown(narrative, { key: "Enter", metaKey: true });
+    expect(onSubmit).toHaveBeenCalledTimes(4);
   });
   it("orders admitted action rows once with explicit outcomes across all configurations", () => {
     let admitted = 0;

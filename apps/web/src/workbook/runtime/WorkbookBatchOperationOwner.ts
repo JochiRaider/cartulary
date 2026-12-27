@@ -15,7 +15,12 @@ import {
   type WorkbookBatchTransport,
   type WorkbookBatchTransportOutcome,
   workbookBatchFieldKeys,
+  workbookBatchSubmittedValue,
 } from "./workbookBatchOperation";
+import {
+  sameWorkbookCellWrites,
+  type WorkbookOperationCellWrite,
+} from "./workbookCellWriteProjection";
 
 type PendingBatchOverlap = Pick<
   PendingReplayUnitState,
@@ -57,7 +62,8 @@ export class WorkbookBatchOperationOwner {
   private authorityGeneration = 0;
   private wakeQueued = false;
   private admissionError: string | null = null;
-  private pendingCellKeys: ReadonlySet<string> = new Set();
+  private cellWriteMap: ReadonlyMap<string, WorkbookOperationCellWrite> =
+    new Map();
   private snapshot: WorkbookBatchSnapshot = {
     authority: null,
     entries: [],
@@ -137,12 +143,16 @@ export class WorkbookBatchOperationOwner {
     this.publish();
   }
   /**
-   * The committed cells an admitted batch has yet to write: every field of
-   * every record target, from admission until the server acknowledges or
-   * rejects it. An uncertain batch may have been applied, so its cells stay.
-   * The set keeps its identity until a cell enters or leaves it.
+   * The committed cells of each retained batch: every field of every record
+   * target. A cell is pending from admission until the server acknowledges
+   * or rejects the batch, with the value the batch stores where the client
+   * holds it; an uncertain batch may have been applied, so its cells stay.
+   * From the acknowledgement a cell is accepted with the cell the answer
+   * carried, for as long as the batch is retained. The map keeps its
+   * identity until a cell's write changes.
    */
-  pendingCells = (): ReadonlySet<string> => this.pendingCellKeys;
+  cellWrites = (): ReadonlyMap<string, WorkbookOperationCellWrite> =>
+    this.cellWriteMap;
   /** Save-state facts are separate from operation admission and refresh. */
   get unsettledMutationCount() {
     return [...this.entries.values()].filter(
@@ -516,16 +526,9 @@ export class WorkbookBatchOperationOwner {
         : [],
       admissionError: this.authority ? this.admissionError : null,
     };
-    const cells = new Set(
-      this.snapshot.entries.flatMap((entry) =>
-        unsettledPhases.has(entry.phase) ? batchCells(entry.plan) : [],
-      ),
-    );
-    if (
-      cells.size !== this.pendingCellKeys.size ||
-      [...cells].some((key) => !this.pendingCellKeys.has(key))
-    )
-      this.pendingCellKeys = cells;
+    const cells = batchCellWrites(this.snapshot.entries);
+    if (!sameWorkbookCellWrites(this.cellWriteMap, cells))
+      this.cellWriteMap = cells;
     for (const listener of this.listeners) listener();
   }
 }
@@ -535,13 +538,27 @@ const unsettledPhases: ReadonlySet<WorkbookBatchEntry["phase"]> = new Set([
   "submitting",
   "uncertain",
 ]);
-function batchCells(plan: WorkbookBatchPlan): readonly string[] {
-  const fieldKeys = workbookBatchFieldKeys(plan);
-  return plan.recordIds.flatMap((recordId) =>
-    fieldKeys.map((fieldKey) =>
-      pendingCellWriteKey(plan.request.view_schema_id, recordId, fieldKey),
-    ),
-  );
+/**
+ * The write each retained batch makes on its cells. A cell that showed the
+ * value its batch submitted shows the answered cell afterwards. A batch the
+ * server has answered comes first, so a later batch still in flight on a cell
+ * wins.
+ */
+function batchCellWrites(
+  entries: readonly WorkbookBatchEntry[],
+): ReadonlyMap<string, WorkbookOperationCellWrite> {
+  const cells = new Map<string, WorkbookOperationCellWrite>();
+  for (const { phase, plan } of entries) {
+    if (!unsettledPhases.has(phase)) continue;
+    const submitted = workbookBatchSubmittedValue(plan);
+    for (const recordId of plan.recordIds)
+      for (const fieldKey of workbookBatchFieldKeys(plan))
+        cells.set(
+          pendingCellWriteKey(plan.request.view_schema_id, recordId, fieldKey),
+          { kind: "pending", submitted },
+        );
+  }
+  return cells;
 }
 function affectsUnit(plan: WorkbookBatchPlan, unit: PendingBatchOverlap) {
   return (

@@ -64,6 +64,7 @@ import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import {
   expectCellWriteMarker,
   expectCellWriteSettled,
+  recordCellText,
 } from "./support/workbook/cellWriteState";
 import { showTimelineCollectionColumns } from "./support/workbook/collections";
 import {
@@ -2965,12 +2966,14 @@ test("Timeline paste, fill, Clear contents and tag assignment mark each target c
         !targets.some((target) => target[0] === id && target[1] === field),
     );
   // While the server holds its answer every target cell carries the pending
-  // marker over its saved value, and no other cell does. The answer clears
-  // them all.
+  // marker, and no other cell does. A target shows the value the write
+  // stores where the client knows it, and its saved value where the server
+  // decides (Design §8.2). The answer clears every marker.
   const whileHeld = async (
     path: string,
     act: () => Promise<void>,
     targets: () => Cells,
+    known?: string,
   ) => {
     const before = await shown(scalars);
     const held = await holdBrowserRequest(page, { method: "POST", path });
@@ -2983,8 +2986,15 @@ test("Timeline paste, fill, Clear contents and tag assignment mark each target c
         "true",
       );
     }
-    expect(await shown(scalars)).toEqual(before);
-    for (const [recordId, fieldKey] of without(targets()))
+    const untouched = without(targets());
+    expect(await shown(scalars)).toEqual(
+      scalars.map((target, index) =>
+        known === undefined || untouched.includes(target)
+          ? before[index]
+          : known,
+      ),
+    );
+    for (const [recordId, fieldKey] of untouched)
       await expectCellWriteSettled(cell(page, recordId, fieldKey));
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Syncing");
     held.release();
@@ -3034,16 +3044,21 @@ test("Timeline paste, fill, Clear contents and tag assignment mark each target c
   for (const id of ids)
     await expect(text(id, source)).toHaveText("Shared source");
 
-  // Clear contents: one column over the three rows.
+  // Clear contents: one column over the three rows. The client knows a
+  // cleared cell is empty, so each target is empty from the key press, and
+  // its saved text never returns.
   await selectCell(page, first);
   await page.keyboard.press("Shift+ArrowDown");
   await page.keyboard.press("Shift+ArrowDown");
+  const painted = await recordCellText(page, first, synopsis);
   await whileHeld(
     `${views}/bulk-mutations`,
     () => page.keyboard.press("Delete"),
     () => ids.map((id) => [id, synopsis] as const),
+    "—",
   );
   for (const id of ids) await expect(text(id, synopsis)).toHaveText("—");
+  expect(await painted.stop()).toEqual(["Pasted one", "—"]);
 
   // Tag assignment: the tag collection of each selected record.
   await showTimelineCollectionColumns(page, ["Tags"]);

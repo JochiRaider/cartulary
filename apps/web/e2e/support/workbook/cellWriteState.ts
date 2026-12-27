@@ -1,4 +1,5 @@
 import {
+  dataTestIdSelector,
   gridCellPrimaryStateAttribute,
   rowCellTestId,
 } from "@cartulary/ui-contracts";
@@ -40,4 +41,48 @@ export async function expectCellWriteSettled(cell: Locator) {
     gridCellPrimaryStateAttribute,
     /^(?:pending|invalid|conflicted)$/,
   );
+}
+
+/**
+ * Records each text a committed cell shows, frame by frame, from this call
+ * until `stop`, which returns them in order without repeats. A value that
+ * returns for one frame is in the record, which a retried assertion would
+ * miss.
+ */
+export async function recordCellText(
+  page: Page,
+  recordId: string,
+  fieldKey: string,
+) {
+  const selector = dataTestIdSelector(rowCellTestId(recordId, fieldKey));
+  await page.evaluate((selector) => {
+    const records = window as unknown as Record<
+      string,
+      { running: boolean; readonly texts: string[] } | undefined
+    >;
+    const record = { running: true, texts: [] as string[] };
+    records[selector] = record;
+    const sample = () => {
+      if (!record.running) return;
+      const text = document.querySelector(selector)?.textContent;
+      if (typeof text === "string" && record.texts.at(-1) !== text)
+        record.texts.push(text);
+      requestAnimationFrame(sample);
+    };
+    sample();
+  }, selector);
+  return {
+    stop: () =>
+      page.evaluate((selector) => {
+        const record = (
+          window as unknown as Record<
+            string,
+            { running: boolean; readonly texts: string[] } | undefined
+          >
+        )[selector];
+        if (!record) throw new Error("No cell text was recorded");
+        record.running = false;
+        return [...record.texts];
+      }, selector),
+  };
 }

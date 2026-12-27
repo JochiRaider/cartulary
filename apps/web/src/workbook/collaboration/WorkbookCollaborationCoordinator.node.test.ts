@@ -282,8 +282,6 @@ describe("WorkbookCollaborationCoordinator", () => {
             },
           ],
         },
-        focusField: "activitySynopsisText",
-        focusKey: `${id}:activitySynopsisText`,
         surface: "grid",
         rowSnapshot: rowFromApi(
           normalizeTimelineFullRow(source(id), "fixture"),

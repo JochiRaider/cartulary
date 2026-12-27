@@ -7,15 +7,19 @@ import {
 import type { WorkbookConflictEntry } from "./workbookConflictModel";
 
 /**
- * Unsaved work on a committed cell, whether or not an editor is mounted. It
- * follows the write: pending from queue admission until acceptance, rejected
- * while a terminal failure halts replay on it, conflicted while a same-field
- * conflict is unresolved (Core 03 REQ-03-300).
+ * A write on a committed cell that the surface's rows do not show, whether or
+ * not an editor is mounted. It follows the write: pending from admission
+ * until the server answers, rejected while a terminal failure halts replay on
+ * it, and conflicted while a same-field conflict is unresolved (Core 03
+ * REQ-03-300).
  */
 export type WorkbookCellWriteState =
   | {
       readonly kind: "pending";
-      /** The submitted scalar value; null for an action payload. */
+      /**
+       * The value the write stores, where the client holds it; null for an
+       * action payload and for a result the server decides.
+       */
       readonly submitted: { readonly value: unknown } | null;
     }
   | {
@@ -26,23 +30,36 @@ export type WorkbookCellWriteState =
     }
   | { readonly kind: "conflicted" };
 
-/** Reads the unsaved work on one committed cell of a surface. */
+/** Reads the write on one committed cell of a surface. */
 type WorkbookSurfaceCellWrites = (
   recordId: string,
   fieldKey: string,
 ) => WorkbookCellWriteState | null;
 
-/** A write owner outside the queue: the cells its admitted work will write. */
+/** What an operation outside the queue does to one committed cell. */
+export type WorkbookOperationCellWrite = Extract<
+  WorkbookCellWriteState,
+  { readonly kind: "pending" }
+>;
+
+/** A write owner outside the queue: the cells its admitted work writes. */
 export type WorkbookOperationCellWrites = {
-  /** Keys of `pendingCellWriteKey`; one identity until the set changes. */
-  readonly pendingCells: () => ReadonlySet<string>;
+  /** By `pendingCellWriteKey`; one identity until a cell's write changes. */
+  readonly cellWrites: () => ReadonlyMap<string, WorkbookOperationCellWrite>;
   readonly subscribe: (listener: () => void) => () => void;
 };
 
-const operationPending: WorkbookCellWriteState = Object.freeze({
-  kind: "pending",
-  submitted: null,
-});
+/**
+ * What a cell shows in place of its row's own value, or null for the row's
+ * value: a pending or rejected write shows the value it submitted, where the
+ * client holds it (Design §8.2).
+ */
+export function workbookCellWriteShown(
+  state: WorkbookCellWriteState | null,
+): { readonly value: unknown } | null {
+  return state === null || state.kind === "conflicted" ? null : state.submitted;
+}
+
 const conflicted: WorkbookCellWriteState = Object.freeze({
   kind: "conflicted",
 });
@@ -71,7 +88,8 @@ function sameState(
   return sameSubmitted(a.submitted, b.submitted);
 }
 
-function sameCells(
+/** Whether two sets of cell writes describe the same writes. */
+export function sameWorkbookCellWrites(
   a: ReadonlyMap<string, WorkbookCellWriteState>,
   b: ReadonlyMap<string, WorkbookCellWriteState>,
 ): boolean {
@@ -84,13 +102,13 @@ function sameCells(
 }
 
 /**
- * One projection for every write path, read one surface at a time. The queue
- * knows the value an editor submitted, so its fact is shown first. An
+ * One projection for every write path, read one surface at a time. An
  * operation the server applies as a whole (a paste, fill, clear, tag
- * assignment or inspector submission) marks its cells pending over the saved
- * value, which stays until its acceptance brings the new rows. A surface's
- * reader keeps its identity until one of that surface's cells changes state,
- * so a write on another surface re-renders nothing here.
+ * assignment or inspector submission) marks its cells pending, with the value
+ * it stores where the client holds it. A queued write on the same cell is newer, so its
+ * fact wins. A surface's reader keeps its identity until one of that
+ * surface's cells changes state, so a write on another surface re-renders
+ * nothing here.
  */
 export function createWorkbookCellWriteProjection(source: {
   readonly facts: () => ReadonlyMap<string, PendingCellWriteFact>;
@@ -103,7 +121,10 @@ export function createWorkbookCellWriteProjection(source: {
     {
       readonly facts: ReadonlyMap<string, PendingCellWriteFact>;
       readonly conflicts: readonly WorkbookConflictEntry[];
-      readonly operations: readonly ReadonlySet<string>[];
+      readonly operations: readonly ReadonlyMap<
+        string,
+        WorkbookOperationCellWrite
+      >[];
       readonly cells: ReadonlyMap<string, WorkbookCellWriteState>;
       readonly read: WorkbookSurfaceCellWrites;
     }
@@ -113,7 +134,7 @@ export function createWorkbookCellWriteProjection(source: {
     const conflicts = source.conflicts();
     const operations = source
       .operations()
-      .map((operation) => operation.pendingCells());
+      .map((operation) => operation.cellWrites());
     const observed = surfaces.get(viewSchemaId);
     if (
       observed?.facts === facts &&
@@ -124,10 +145,9 @@ export function createWorkbookCellWriteProjection(source: {
       return observed.read;
     // Later sources win: a queued write over an operation, a conflict over both.
     const cells = new Map<string, WorkbookCellWriteState>();
-    for (const keys of operations)
-      for (const key of keys)
-        if (pendingCellWriteKeyIsOn(key, viewSchemaId))
-          cells.set(key, operationPending);
+    for (const writes of operations)
+      for (const [key, write] of writes)
+        if (pendingCellWriteKeyIsOn(key, viewSchemaId)) cells.set(key, write);
     for (const [key, fact] of facts)
       if (fact.viewSchemaId === viewSchemaId)
         cells.set(
@@ -152,7 +172,7 @@ export function createWorkbookCellWriteProjection(source: {
           conflicted,
         );
     const kept =
-      observed !== undefined && sameCells(observed.cells, cells)
+      observed !== undefined && sameWorkbookCellWrites(observed.cells, cells)
         ? observed
         : {
             cells,

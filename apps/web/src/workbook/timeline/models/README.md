@@ -22,7 +22,7 @@ Settlement uses that capture to preserve newer authoring.
 | [timelineConflictState.ts](timelineConflictState.ts) | Timeline-local same-field and grouped-paste conflict state types. |
 | [TimelineCaptureLifecycle.ts](TimelineCaptureLifecycle.ts) | Runtime draft allocation, accepted identity aliases and revision-preserving promotion over the retained draft store. |
 | [timelineMutationDriverPlans.node.test.ts](timelineMutationDriverPlans.node.test.ts) | Tests exact owner-unit replay admission, committed versions, and mutation settlement plans. |
-| [timelineMutationDriverPlans.ts](timelineMutationDriverPlans.ts) | Pure Timeline replay admission, settlement, discard, and accepted-projection decisions. |
+| [timelineMutationDriverPlans.ts](timelineMutationDriverPlans.ts) | Pure Timeline replay admission, settlement, discard, accepted-projection and conflict-place decisions. |
 | [timelineMutationIntents.ts](timelineMutationIntents.ts) | Exact scalar, collection-action, and draft-create mutation intent construction. |
 | [timelineMutationModels.node.test.ts](timelineMutationModels.node.test.ts) | Pure intent, deduplication, acceptance, version-ledger, and discriminated-collection evidence. |
 | [timelineMutationQueueAdmission.ts](timelineMutationQueueAdmission.ts) | Pure scalar/collection no-op, conflict, duplicate, and exact queue-admission decisions. |

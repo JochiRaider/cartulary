@@ -207,7 +207,10 @@ it("opens with saved values and submits only explicitly while Escape retains unf
   const close = screen.getByRole("button", {
     name: "Close editor for Location",
   });
-  expect(update.parentElement).toBe(close.parentElement);
+  // Update belongs to the unsaved change; Close editor has the control's
+  // line.
+  expect(update.closest("[data-inspector-unsaved-change]")).not.toBeNull();
+  expect(close.parentElement?.contains(update)).toBe(false);
   fireEvent.click(close);
   expect(f.patch).not.toHaveBeenCalled();
   expect(

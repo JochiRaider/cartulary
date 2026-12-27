@@ -11,7 +11,10 @@ import type {
   WorkbookBatchTransportOutcome,
 } from "./workbookBatchOperation";
 import { workbookBatchRecoveryItems } from "./workbookBatchRecoveryItems";
-import { createWorkbookCellWriteProjection } from "./workbookCellWriteProjection";
+import {
+  createWorkbookCellWriteProjection,
+  workbookCellWriteShown,
+} from "./workbookCellWriteProjection";
 
 function required<T>(value: T | null | undefined): T {
   if (value === undefined || value === null)
@@ -168,13 +171,14 @@ describe("Workbook batch operation ownership", () => {
         answer = resolve;
       });
     vi.mocked(transport.send).mockImplementationOnce(held);
-    expect(owner.pendingCells().size).toBe(0);
+    const pending = (from = owner) => [...from.cellWrites().keys()];
+    expect(owner.cellWrites().size).toBe(0);
     expect(read("row", synopsis)).toBeNull();
 
     // Admission marks every field of every record target at once.
     const id = required(owner.admit(clear(), { delivery: {} }));
-    const admitted = owner.pendingCells();
-    expect([...admitted].sort()).toEqual(
+    const admitted = owner.cellWrites();
+    expect([...admitted.keys()].sort()).toEqual(
       [
         cell("row", synopsis),
         cell("row", analyst),
@@ -183,12 +187,14 @@ describe("Workbook batch operation ownership", () => {
       ].sort(),
     );
     expect(changed).toHaveBeenCalled();
-    // The batch's cells keep their saved value under the pending marker; the
-    // queued editor write keeps showing the value it submitted.
-    expect(read("row", synopsis)).toEqual({ kind: "pending", submitted: null });
-    expect(read("edited", analyst)).toEqual({
-      kind: "pending",
-      submitted: null,
+    // The client holds what a clear stores, so its cells show that under
+    // the pending marker; the queued editor write is newer and keeps showing
+    // the value it submitted.
+    const cleared = { kind: "pending", submitted: { value: null } };
+    expect(read("row", synopsis)).toEqual(cleared);
+    expect(read("edited", analyst)).toEqual(cleared);
+    expect(workbookCellWriteShown(read("row", synopsis))).toEqual({
+      value: null,
     });
     expect(read("edited", synopsis)).toEqual({
       kind: "pending",
@@ -197,10 +203,10 @@ describe("Workbook batch operation ownership", () => {
     expect(read("other", synopsis)).toBeNull();
     const marked = writes.surface(view);
     await settle();
-    // Dispatch changes no cell, so the set and the surface's reader keep
+    // Dispatch changes no cell, so the map and the surface's reader keep
     // identity, and the other surface's reader never changed.
     expect(owner.getSnapshot().entries[0]?.phase).toBe("submitting");
-    expect(owner.pendingCells()).toBe(admitted);
+    expect(owner.cellWrites()).toBe(admitted);
     expect(writes.surface(view)).toBe(marked);
     expect(writes.surface("another view")).toBe(elsewhere);
     expect(elsewhere("row", synopsis)).toBeNull();
@@ -209,18 +215,19 @@ describe("Workbook batch operation ownership", () => {
     answer({ kind: "uncertain" });
     await settle();
     expect(owner.getSnapshot().entries[0]?.phase).toBe("uncertain");
-    expect(owner.pendingCells()).toBe(admitted);
+    expect(owner.cellWrites()).toBe(admitted);
     // Session loss conceals the batch, and its return shows it again.
     owner.suspend();
-    expect(owner.pendingCells().size).toBe(0);
+    expect(owner.cellWrites().size).toBe(0);
     owner.setAuthority(authority);
-    expect(owner.pendingCells().size).toBe(4);
-    // Acknowledgement clears every cell of the batch.
+    expect(pending()).toHaveLength(4);
+    // Acknowledgement ends every marker of the batch.
     owner.retry(id);
     await settle();
     expect(owner.getSnapshot().entries[0]?.phase).toBe("acknowledged");
-    expect(owner.pendingCells().size).toBe(0);
+    expect(owner.cellWrites().size).toBe(0);
     expect(read("row", synopsis)).toBeNull();
+    expect(read("edited", analyst)).toBeNull();
     expect(read("edited", synopsis)?.kind).toBe("pending");
 
     // A rejected batch wrote nothing and leaves no mark; Recovery lists it.
@@ -229,10 +236,10 @@ describe("Workbook batch operation ownership", () => {
       failure: { kind: "validation", message: "Refused" },
     });
     owner.admit(clear(), { delivery: {} });
-    expect(owner.pendingCells().size).toBe(4);
+    expect(pending()).toHaveLength(4);
     await settle();
     expect(owner.getSnapshot().entries.at(-1)?.phase).toBe("rejected");
-    expect(owner.pendingCells().size).toBe(0);
+    expect(pending()).toEqual([]);
 
     // A paste marks its columns on record targets only, a fill its one
     // field, and a tag assignment the Timeline tag collection.
@@ -269,13 +276,18 @@ describe("Workbook batch operation ownership", () => {
       },
       { delivery: {} },
     );
-    expect([...each.owner.pendingCells()].sort()).toEqual(
+    expect([...each.owner.cellWrites().keys()].sort()).toEqual(
       [
         cell("pasted", synopsis),
         cell("pasted", analyst),
         cell("filled", synopsis),
         cell("tagged", "timeline.tags"),
       ].sort(),
+    );
+    // What these store is the server's to decide: each cell keeps its saved
+    // value under the marker.
+    expect([...each.owner.cellWrites().values()]).toEqual(
+      Array.from({ length: 4 }, () => ({ kind: "pending", submitted: null })),
     );
   });
 

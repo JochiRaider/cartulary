@@ -163,6 +163,27 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
   await blurActiveElement(page);
   await assertViewportVisualRegression(page, "workbook-inspector-details");
 
+  // A compact row with its editor attached and its draft differing: the
+  // control, Clear and Close editor share one line, and Update sits with the
+  // unsaved change below it (Design §12.7).
+  const compact = page.locator(
+    '[data-inspector-saved-field="timeline.analyst_text"]',
+  );
+  await compact.locator("[data-inspector-edit-field]").click();
+  await compact.getByRole("textbox").fill("Unfinished analyst");
+  await expect(
+    compact.getByRole("button", { name: "Update", exact: true }),
+  ).toBeVisible();
+  await compact.scrollIntoViewIfNeeded();
+  await assertViewportVisualRegression(page, "workbook-inspector-compact-edit");
+  await compact
+    .getByRole("button", { name: "Discard draft", exact: true })
+    .click();
+  await compact
+    .getByRole("button", { name: "Close editor for Analyst", exact: true })
+    .click();
+  await expect(compact.getByRole("textbox")).toHaveCount(0);
+
   const field = page.locator(
     '[data-inspector-saved-field="timeline.activity_synopsis_text"]',
   );

@@ -146,8 +146,19 @@ differs and no golden was refreshed. G-44 waits for unit OS-20, which is
 drafted and held. Two findings, F-79 and F-80, are recorded and not
 planned. On "Commit ws-24" the two built gaps are one commit on `main`,
 the commit that holds this sentence; it is not pushed, and it leaves the
-other session's specification edits uncommitted in the checkout. No other
-gap of the plan is built.
+other session's specification edits uncommitted in the checkout. On
+"Start WS-25" three of its four gaps are built (§10.18): a cell shows what
+an inspector submitted, and is empty after Clear contents, while its write
+is pending; `Update` sits beside the unsaved change under the control and
+exists only while a draft does; and a conflict of a joined write is shown
+at its own field. G-46 and G-47 were rewritten first, one from its trace
+and one against the adopted text. Two goldens were refreshed once and one
+is new. G-48 waits for unit OS-22, which is drafted and held. Three
+findings, F-81 to F-83, are recorded and not planned. On "Commit to
+main" the three built gaps are one commit on `main`, the commit that holds
+this sentence; it is not pushed, and it leaves the other session's
+specification edits uncommitted in the checkout. No other gap of the plan
+is built.
 
 ## 1. How the walk was done
 
@@ -6752,6 +6763,9 @@ three come from the reads of §10.1.
 | F-78 | **Code that restores a dropped focus has no case left for a command of the layer.** | Found in WS-23, by reading. Since G-41 the layer never natively disables a command that holds focus, so a browser no longer drops focus from one. Five places still react to that drop: the saved-view browser sends focus to the first candidate when its paging command is natively disabled (`SavedViewBrowser.tsx`); the recovery panel treats a blur from a `:disabled` target as an action that disabled itself (`WorkbookRecoveryPanel.tsx`); the reference pack panel moves focus when its origin matches `:disabled` (`useReferencePackAdmin.ts`); the Columns panel chooses another target when a move button is disabled (`WorkbookColumnsControl.tsx`); and the overlay navigation retires a focused item that is natively disabled (`useRegisteredOverlayNavigation.ts`). Each also handles a control that leaves the document, which still happens, and the overlay hook also serves native checkboxes, so none is removable whole. Read, and not proved unreachable case by case. Not planned. |
 | F-79 | **A focused command in a grid row leaves the page when an inspector opens beside the grid.** | Found in WS-24 by two probes on Hosts at 1280 px (`ws24-hosts-probe-20261226b`, `-c`). The inspector narrows the grid from 1278 px to 858 px, the grid stops drawing the column that holds the row's `Inspect` command, and the command that was just pressed is no longer in the page. In the adjacent layout the inspector takes no focus when it opens, so after a pointer press the document body held keyboard focus while the inspector stayed open; a key press was not probed. When the inspector closes, the grid widens, clamps its scroll offset (1706 to 1286) and draws the cell again a moment later. The grid keeps focus through a width change for a cell and not for a control inside one. G-43 returns to the row's cell at the close for this reason; it does nothing for the focus lost at the opening. Older than WS-24. | An analyst who opens an inspector from a row's command has no keyboard focus in the page until they move it. | Accessibility defect. Not planned. |
 | F-80 | **Timeline closes its Inspector on `Esc` pressed anywhere; the layout closes an adjacent inspector only on `Esc` pressed inside it.** | Found in WS-24, by reading. `useTimelineInspectorEscape` listens on the document and closes the Inspector on `Esc` from any target but a text control, without reading whether another handler took the key; the grid stops only an `Esc` that it owned (an editor or a range). The layout's own handler, which serves every surface and Timeline too, closes an adjacent inspector only when the key is pressed inside it. So on Timeline `Esc` in a plain grid cell beside the Inspector closes it, and since G-43 focus then goes to what opened the Inspector, as Core 03 REQ-03-220 says: another row's cell, which becomes the active cell, or the view bar's control. Before G-43 it stayed on the active cell. On the other surfaces the same key in a cell does nothing to the inspector. Not run in a browser row with another row's cell focused. | On Timeline a key pressed in the grid moves the analyst's place to another row or to the view bar. Two handlers answer one key by different rules. | Behaviour to decide: whether Timeline keeps its own handler. Not planned. |
+| F-81 | **A Timeline grid editor opened on a pending cell starts from the saved value.** | Found in WS-25, by reading; no row covers it. Since G-46 a cell whose inspector submission or Clear contents is in flight shows the submitted value under its pending marker. `useTimelineScalarRenderers.tsx` still gives the cell's editor the row's committed value (`committedValues[binding.key]`), and `TimelineScalarEditor` compares its draft against that value to decide whether there is a change. On Hosts, Identities and the generic surfaces the editor reads the value the cell shows. | For the time a write is in flight, opening the cell shows the old text where the cell showed the new one, and typing the submitted value back counts as a change. | Behaviour to decide: whether the editor starts from the shown value, or the cell refuses an editor while such a write is pending. Not planned. |
+| F-82 | **On the entity and generic surfaces a queued write's value is read from two places.** | Found in WS-25, by reading. `EntityWorkbookSurface.tsx` and `GenericWorkbookSurface.tsx` read the managed patch driver's `visibleEdit` first and the cell-write projection's submitted value second. For a queued editor write both hold the value: the driver sets a visible edit at admission, and the projection copies the queue fact's `submitted`. Timeline reads the projection alone. Not examined: which cases only the visible edit holds. One is known, a refused admission keeps a visible edit and has no queue fact. Whether a cell can show the saved value between the acceptance of a queued write and the read that follows it is not measured. | Two sources for one fact can disagree, and a change to one misses the other. | Duplication to trace before any removal. Not planned. |
+| F-83 | **The Timeline conflict adapter returns a handler that nothing reads.** | Found in WS-25 while tracing G-68, by text search. `useTimelineConflictProjectionAdapter.ts` builds `handleMutationConflict` (line 162) and returns it (line 191); no other file names it. It is the only production caller of `parseSameFieldConflict` in `workbookConflictModel.ts`, whose other callers are its unit tests. The dead-code gate does not see an unread member of a returned object. | A second parser of a conflict answer that no path reaches, kept in step by hand. | Removal, of the kind G-59 holds. Not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -7283,19 +7297,33 @@ pressed one alone.**
 #### Cell state and inspector editing (WS-25)
 
 **G-46. A pending cell shows the submitted value wherever the client knows
-it (A5). Visible. Needs unit OS-19.**
+it (A5). Visible. Needs unit OS-19. Rewritten 2026-12-27 from its trace;
+built in §10.18.**
 
-- Remediation: the cell-write projection (`workbookCellWriteProjection.ts`)
-  carries the submitted value for the writes whose stored result the client
-  knows: an inspector submission (`WorkbookExplicitPatchOwner.ts`) and
-  Clear contents (`WorkbookBatchOperationOwner.ts`). The cell draws that
-  value under its pending marker, and an editor opened on it starts from
-  it. A paste, a fill and a tag assignment keep the saved value, because
-  the server decides the stored result. A rejection returns the saved value
-  and is handled where it is today.
-- Area: specification (Design §8.2), implementation, tests, goldens.
+- Remediation: each write owner outside the queue reports, for every cell
+  it writes, the value the client holds. `WorkbookExplicitPatchOwner.ts`
+  reports the `value` of a scalar change of an inspector submission, and
+  `WorkbookBatchOperationOwner.ts` an empty value for Clear contents. They
+  report no value for an action payload, a paste, a fill and a tag
+  assignment, whose stored result the server decides. The cell-write
+  projection (`workbookCellWriteProjection.ts`) carries that value in its
+  pending state, as it already does for an editor commit, and one reader,
+  `workbookCellWriteShown`, gives every surface kind the value to draw
+  under the pending marker. A record-reference cell keeps its saved label,
+  because the client holds the record's identifier and not its label. A
+  refusal returns the saved value and is handled where it is today.
+- What the trace changed: the answer needs no state of its own. A surface's
+  rows take the answered row in the notification that ends the marker
+  (`useGenericSurfaceQuery.ts` for an inspector submission, the Timeline
+  owner, the batch apply), so the saved value does not return between the
+  answer and the next read. An "answered" state was built for that window
+  and removed when the forced-order check passed without it. The planned
+  sentence "an editor opened on it starts from it" holds on Hosts,
+  Identities and the generic surfaces only: a Timeline editor opened on
+  such a cell still starts from the saved value (§10.18, limits).
+- Area: specification (Design §8.2), implementation, tests.
 - Rationale: Design §8.2 says that a pending cell shows the submitted
-  value. The code does so for editor commits only.
+  value. The code did so for editor commits only.
 - Long-term benefit: one rule a reader can state: the cell shows what was
   submitted when the client knows it, and what is saved when it does not.
 - Compatibility and migration: cells change at submission, not at
@@ -7303,35 +7331,49 @@ it (A5). Visible. Needs unit OS-19.**
 - Risk if left: an analyst reads the old value under a pending mark and
   types the change again.
 - Passes when: browser rows that hold the response show the new value with
-  the marker after an inspector `Update` and after Clear contents, the
-  saved value after a rejection, and the saved value during a paste; new
-  goldens show a batch's and an inspector submission's pending cells, which
-  no capture holds today.
+  the marker after an inspector `Update` on Hosts, Evidence and Timeline
+  and after Clear contents; the saved value returns after a refusal; the
+  cells of a paste and a fill keep their saved value while held; with the
+  server's socket event delivered before the held answer and the next read
+  held too, the cell never shows the saved value again. No golden is
+  added: a pending cell of these writes is the grid's one pending state,
+  which the capture `timeline-grid-cell-write-states` already holds.
 
-**G-47. `Update` sits under the compact control (A7, and what G-26 left).
-Visible. Needs unit OS-21.**
+**G-47. `Update` sits under the control, with the unsaved change (A7).
+Visible. Needs unit OS-21. Rewritten 2026-12-27 against the adopted text;
+built in §10.18.**
 
-- Remediation: in the compact row of `WorkbookInspectorDetails.tsx` the
-  control shares its line with Clear and `Close editor` only. `Update` sits
-  in the line under the control, with the unsaved change. That line belongs
-  to the attached editor from the moment it attaches, so nothing opens
-  under the control when a draft first differs. The entry that appears when
-  an editor closes with its draft takes that place and moves no row under
-  it, where it moves them by 32 px today.
+- Remediation: in `WorkbookInspectorDetails.tsx` the control's line holds
+  the control, its Clear command where the field has one, and `Close
+  editor`, in a compact row and in a narrative one. The component draws
+  `Update` itself, once, in the head line of the
+  unsaved change, beside its title, and only while a draft exists. The
+  three inspectors stop passing an `Update` of their own, and the editor's
+  `actions` slot goes. Enter and Ctrl/Cmd+Enter submit when `Update` is
+  offered and do nothing without a draft.
+- What the adopted text changed: the plan said that the line under the
+  control belongs to the editor from the moment it attaches, so that no
+  row moves when a draft first differs or when the editor closes with its
+  draft. Design §12.7 as adopted with OS-21 says the opposite: the title,
+  the accepted value and `Update` "appear below the control once the draft
+  differs", and the rows below move then, once. The rows that move when an
+  editor closes with its draft (32 px, what G-26 left) are not part of
+  this gap and stay as recorded.
 - Area: specification (Design §12.7), implementation, tests, goldens.
-- Rationale: at the inspector's least width the control is about 110 px
-  wide, and a value above about twelve characters wraps.
+- Rationale: at the inspector's least width the control shares its line
+  with two commands, and a value above about twelve characters wraps.
 - Long-term benefit: the control's width no longer depends on how many
-  commands the row holds.
-- Compatibility and migration: the compact row is one line taller while
-  its editor is attached. No text changes.
-- Risk if left: values wrap inside the control, and the rows under a field
-  move twice during one edit.
-- Passes when: a geometry row measures the control at inspector widths of
-  420 px and at the 1440 and 1920 px windows against the width the unit
-  states; the rows under the field do not move when a draft first differs
-  or when the editor closes with its draft; a golden shows a compact row
-  with its editor attached, which none does today.
+  commands the row holds, and one component owns the submit command of
+  every inspector.
+- Compatibility and migration: no `Update` is drawn before a draft
+  differs. No text changes.
+- Risk if left: values wrap inside the control at the least width.
+- Passes when: a browser row finds no `Update` while the draft equals the
+  saved value and sends no write on Enter then; once the draft differs,
+  `Update` is below the control and the control, Clear and `Close editor`
+  fill the control's line, at an inspector width of 420 px and at the 1440
+  and 1920 px windows; a golden shows a compact row with its editor attached
+  and its draft differing, which none does today.
 
 **G-48. The status strip carries `Review recovery` (A8). Visible. Needs
 unit OS-22.**
@@ -7385,6 +7427,9 @@ Needs unit OS-24. Trace first.**
   and the inspector for a writable field and a read-only one, and for a
   member who has left; the capture of the Decisions inspector needs no rule
   for `Owner`.
+- 2026-12-27, from G-46 (§10.18): a pending inspector submission of a
+  member reference shows the submitted identifier in its cell. The gap
+  settles what that cell shows once a saved one shows a name.
 
 #### Account and shell (WS-27)
 
@@ -7636,6 +7681,10 @@ in WS-20.**
   first; the removed branches' tests are gone with them.
 - Order, 2026-12-26: G-68 comes before the removal of the scalar branches,
   because its reproduction decides whether a path still writes there.
+- 2026-12-27, G-68 built (§10.18): the path its reproduction found was a
+  joined unit's context, which gave every field of the unit the surface of
+  the last submission. The context no longer stores a surface. The
+  branches are still confirmed dead at the build, one by one.
 
 #### Server and data (WS-30)
 
@@ -7818,27 +7867,27 @@ Structure. Defect by reading.**
   failed `Previous`, and the position names a page that is not shown.
 - Passes when: the unit rows fail before the change and pass after it.
 
-**G-68. A joined write keeps each field's own surface (F-68). Structure.
-Trace first.**
+**G-68. A joined write keeps each field's own place (F-68). Structure.
+Built 2026-12-27.**
 
-- Remediation: reproduce first, in the unit tests of the Timeline mutation
-  driver: a grid edit of a scalar field is queued, an inspector save of
-  hosts, identities or tags for the same record joins it, and the scalar
-  field then conflicts. If the scalar draft lands on the `inspector`
-  surface, the unit's context records a surface with each field it carries
-  in place of one surface for the unit, so a conflict writes a field's
-  draft where that field was edited. If the reproduction shows no stray
-  draft, the gap closes with the reason recorded.
+- Remediation as built: the reproduction showed the defect. A grid edit of
+  a scalar field was queued, an inspector save of tags for the same record
+  joined its unit, and the scalar field's conflict was registered at the
+  Inspector's tag input. The unit's context no longer records a surface, a
+  focus field and a focus key. `planTimelineConflictPlace`
+  (`timelineMutationDriverPlans.ts`) derives a conflict's place from the
+  draft the unit captured for the conflict's own field.
 - Area: implementation, tests.
-- Rationale: the chain is read from three files and was never run. One
-  surface for a unit is wrong as soon as two submissions join.
+- Rationale: one surface for a unit is wrong as soon as two submissions
+  join.
 - Long-term benefit: G-59 can remove the dead scalar branches of the
   inspector surface without leaving a path that still writes there.
 - Compatibility and migration: none.
 - Risk if left: a conflicting draft that no editor shows.
-- Passes when: the reproduction is recorded; if the defect is real, its
-  unit row fails before the change and passes after it. This gap comes
-  before G-59's removal of the branches.
+- Passes when: the unit row
+  `web.workbook.regression.timeline_joined_write_conflict_place` fails
+  before the change and passes after it (§10.18). This gap comes before
+  G-59's removal of the branches.
 
 **G-69. A failed job says why (F-69). Visible.**
 
@@ -8145,6 +8194,8 @@ OS-18).
 | 2026-12-26 | "Commit WS-23". | WS-23 is one commit on `main`, the commit that holds this row: 141 files, among them 67 product files, 28 unit test files, 23 browser-test files, thirteen goldens with the golden manifest, two catalog files and the ownership manifest with the regenerated render index, two source guides, Design, Appendix J and this tracker. Design and Appendix J are committed with this workstream's passages only (OS-31 and OS-32; Design 0.18.0). The other session's edits to those two files, to the Report Composition specification and to Core 04 stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is five commits ahead of `origin/main`. |
 | 2026-12-27 | "Start WS-24". | G-43 and G-45 built (§10.17); G-44 not started, it waits for unit OS-20. One owner, `useWorkbookInspectorReturn`, records what an inspector is invoked from and returns focus there at the close, on every workbook surface: a control outside the grid, a cell through the grid with its scroll left as it is, a declared collection trigger, then the grid's ladder. `Esc` returns from wherever it is pressed; a close by a control that remains leaves focus on it. The continuity tokens, Timeline's three return paths, the coordinator's focus port and `completeAction`, and the model's `action_completed` cause are removed. The reading-position owner holds an element's place in every scrollport between it and the inspector body. G-43 was rewritten from its trace; three rows of the first suite run corrected the `Esc` and trigger readings. Final state: affected rows 404 pass, and the support, accessibility, stateful, functional and visual suites pass (16, 60, 59, 466, 56); no golden changed. F-79 and F-80 recorded, not planned. Nothing committed. Another session's uncommitted specification edits are in the checkout and are left alone. |
 | 2026-12-27 | "Commit ws-24". | The built part of WS-24 (G-43 and G-45) is one commit on `main`, the commit that holds this row: 47 files, among them 22 product files, ten unit test files, four browser-test files, two catalog files and the ownership manifest with the regenerated render index, six source guides and this tracker. No golden and no specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification and Core 04 stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is six commits ahead of `origin/main`. |
+| 2026-12-27 | "Start WS-25". | G-46, G-47 and G-68 built (§10.18); G-48 not started, it waits for unit OS-22. The cell-write projection carries the value a pending write submitted where the client holds it: owners outside the queue report `cellWrites()` with the scalar value of an inspector submission and the empty value of Clear contents, and none for a paste, a fill and a tag assignment. An answered state built for the time between the answer and the next read was removed when a forced-order browser check passed without it. `WorkbookInspectorDetails.tsx` draws `Update` once, beside the unsaved change's title, while a draft exists; the editor's `actions` slot and three `Update` buttons are gone, and the keys send nothing without a draft. `planTimelineConflictPlace` places a conflict at the draft its own field captured. Three tests of the old rules were restated after the suites. Two goldens refreshed once, one new capture `workbook-inspector-compact-edit`; the visual suite then passes twice. Findings F-81 to F-83 recorded, not planned. Nothing committed. |
+| 2026-12-27 | "Commit to main". | The built part of WS-25 (G-46, G-47 and G-68) is one commit on `main`, the commit that holds this row: 44 files, among them 16 product files, eight unit test files, five browser-test files, three goldens with the golden manifest, five catalog and registry files with the regenerated render index, four source guides and this tracker. No specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification, Core 04 and the harness specification stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is seven commits ahead of `origin/main`. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -10269,3 +10320,263 @@ The commit that holds this section does so.
 #### Findings outside the slice
 
 F-79 and F-80, in the table of §10.2. Neither is planned or fixed.
+
+### 10.18 WS-25: cell state and inspector editing, 2026-12-27
+
+On the maintainer's "Start WS-25". G-46, G-47 and G-68 are built. G-48,
+`Review recovery` in the status strip, is not started: it waits for unit
+OS-22, which is drafted and held. On "Commit to main" the three built gaps
+are one commit on `main`, the commit that holds this section.
+
+#### What the traces changed
+
+- **G-68 is real.** The reproduction queued a grid edit of Raw Activity,
+  joined an inspector save of tags to its unit, and answered with a
+  conflict on Raw Activity. The conflict was registered at the Inspector's
+  tag input (`expected 'tags' to be 'rawActivityText'`), because the unit's
+  context kept one surface and one focus for all its fields, those of the
+  last submission that joined.
+- **G-46 needs no state for the answer.** I first built an "answered"
+  state that held the cell the server returned until the surface's row
+  carried it, to cover the time between the answer and the next read. A
+  browser check then forced the order that would need it: the server's
+  socket event reaches the client before the held answer, the client
+  ignores that echo of its own write, and the next read is held too. The
+  check passed with the state switched off
+  (`ws25-g46-m3-20261227a`). The surface's rows already take the answered
+  row in the notification that ends the marker:
+  `useGenericSurfaceQuery.ts` subscribes to the inspector submission
+  owner, the Timeline Inspector hands the row to its owner, and a batch
+  applies its rows at acknowledgement. I removed the state. The
+  projection keeps three states.
+- **A Timeline editor does not start from a pending value.** G-46 said
+  that an editor opened on such a cell starts from the submitted value.
+  That holds on Hosts, Identities and the generic surfaces, whose editors
+  read the value the cell shows. A Timeline editor reads its own draft or
+  the row's saved value, and its save compares against the row. G-46 is
+  rewritten in §10.3 to say so, and the case is finding F-81.
+- **A record reference keeps its label.** The client holds the identifier
+  of a submitted reference and not its label, so a reference cell keeps
+  its saved label under the pending marker.
+- **G-47 is rewritten in §10.3 against the adopted text.** The plan said
+  that the line under the control belongs to the editor from the moment
+  it attaches, so that no row moves when a draft first differs. Design
+  §12.7 as adopted with OS-21 says that the title, the accepted value and
+  `Update` "appear below the control once the draft differs". The rows
+  below move then, once, as they did before this workstream.
+- **The control's line also holds Clear.** My first form of the line
+  check allowed the control and `Close editor` only and failed on the
+  built product: a clearable field's control carries its own Clear
+  command. The check and the gap now name it.
+- **Enter sent an unchanged value.** With no draft, Enter in a compact
+  Timeline row submitted the saved value again. The keys now submit when
+  `Update` is offered and send nothing without a draft.
+
+#### What is built
+
+- **G-68** (`timeline/models/timelineMutationDriverPlans.ts`,
+  `timelineControllerPorts.ts`,
+  `timeline/mutations/createTimelineMutationDriver.ts`,
+  `WorkbookTimelineMutationOwner.ts`,
+  `timeline/hooks/useTimelineMutationCommands.ts`):
+  `planTimelineConflictPlace` derives a conflict's row, surface and focus
+  from the draft the unit captured for the conflict's own field. The
+  replay context no longer stores `surface`, `focusField` and `focusKey`.
+- **G-46** (`runtime/workbookCellWriteProjection.ts`,
+  `WorkbookExplicitPatchOwner.ts`, `WorkbookBatchOperationOwner.ts`,
+  `workbookBatchOperation.ts`): an owner outside the queue reports
+  `cellWrites()`, a map from cell to its pending write with the value the
+  client holds, in place of `pendingCells()`, a set of cells. The
+  inspector submission owner reports the `value` of a scalar change; the
+  batch owner reports an empty value for Clear contents
+  (`workbookBatchSubmittedValue`) and none for a paste, a fill and a tag
+  assignment. `workbookCellWriteShown` reads the value a cell shows in
+  place of its row's own, and the three surface kinds use it
+  (`components/EntityWorkbookSurface.tsx`, `GenericWorkbookSurface.tsx`,
+  `timeline/components/useTimelineScalarRenderers.tsx`).
+- **G-47** (`inspector/WorkbookInspectorDetails.tsx`,
+  `timeline/components/TimelineInspectorDetails.tsx`,
+  `features/generic/GenericWorkbookInspectorPresentation.tsx`,
+  `features/entities/useEntityWorkbookInspectorComposition.tsx`): the
+  details component draws `Update` itself, in the head line of the
+  unsaved change beside its title, while a draft exists. The editor's
+  `actions` slot and the three inspectors' own `Update` buttons are gone.
+  The control's line holds the control, its Clear command and `Close
+  editor`.
+
+#### What changed for the analyst
+
+- **A cell shows what the inspector submitted.** After `Update` in an
+  inspector, on Timeline, Hosts, Identities and the generic surfaces, the
+  grid cell shows the new value at once under its pending marker. Before,
+  it showed the saved value until the server answered.
+- **Clear contents empties its cells on the key press.** Before, they
+  kept their values under the pending marker until the answer.
+- **A paste, a fill and a tag assignment are unchanged.** Their cells keep
+  the saved value under the marker, because the server decides what is
+  stored.
+- **A refused submission** returns the cell to its saved value.
+- **No `Update` before a change.** An attached editor whose value equals
+  the saved one shows no `Update`. Once the value differs, `Update`
+  appears beside "Unsaved change: <field>" under the control. Enter and
+  Ctrl/Cmd+Enter send nothing before that; in a compact Timeline row
+  Enter used to send the saved value again.
+- **The control is wider.** Its line holds the control, Clear and
+  `Close editor`. In the new capture, at 1280 px, the outline of the
+  Analyst control is 179 px wide; decision A7 measured about 110 px. No
+  image of that state from before exists, so the gain is not measured.
+- **The unsaved change is 13 px taller.** Its head line now has the
+  height of `Update`. Rows below move 13 px more than before when a draft
+  first differs, and revealing the editor scrolls the Inspector 13 px
+  further.
+- **Tab order** in an attached editor is the control, Clear,
+  `Close editor`, then `Update`.
+- **A conflict on a grid field** is shown at that field when an inspector
+  save had joined its write, where it was shown at the Inspector's tag
+  input.
+
+#### Tests
+
+- **Unit, G-68** (new row
+  `web.workbook.regression.timeline_joined_write_conflict_place`, two
+  titles in the new `createTimelineMutationDriver.node.test.ts`): a
+  joined write registers a conflict where its own field was edited, and a
+  conflict is placed at the draft its field captured.
+- **Unit, G-46, restated inside their registered titles:** the inspector
+  submission owner reports each patched cell with the value it submits
+  until the server answers, and the answered row is in `latestRow` when
+  the marker ends; the batch owner reports an empty value for a clear and
+  none for a paste, a fill and a tag assignment.
+- **Browser, G-46, inspector submissions**
+  (`module.workbook.browser.inspector_submission_cell_state`, on Hosts,
+  Evidence and Timeline): with the write held, the cell shows the
+  submitted value under the pending marker and no other cell is marked.
+  The check then forces the order that could show the saved value again:
+  the server answers, its socket event reaches the client, the answer is
+  held, and the next view read is held too. A recorder that samples the
+  cell's text every animation frame sees the saved value, then the
+  submitted one, and nothing else. A second submission is refused while
+  held: the cell shows its value under the marker and returns to the
+  saved value on the refusal.
+- **Browser, G-46, batches**
+  (`module.timeline.browser.batch_cell_state`): the cells of Clear
+  contents are empty while the write is held, and the recorder sees no
+  other text; the cells of a paste and a fill keep their saved text.
+- **Unit, G-47, restated**
+  (`web.workbook.regression.inspector_editor_in_place`,
+  `inspector_entity_editing`): no `Update` without a draft; the keys send
+  nothing then; with a draft `Update` is inside the unsaved change and
+  `Close editor` has its line to itself; Enter, Ctrl/Cmd+Enter and a
+  click each submit once.
+- **Browser, G-47**
+  (`module.workbook.browser.inspector_editor_in_place`): no `Update` when
+  the editor attaches, and Enter then sends no write; with a draft, at the
+  reference window (Inspector 420 px wide) and at 1440 and 1920 px,
+  `Update` is below the control and the control, Clear and `Close editor`
+  leave no room for another command on their line.
+- **Browser, restated to the new rules:** the Timeline clear row
+  (`module.timeline.browser.clear_membership`) expects empty cells while
+  its clear is held, where it expected the saved text; the entity edit
+  accessibility row
+  (`module.workbook.accessibility.inspector_entity_ordinary_edit_reveal_c435d77f80`)
+  follows the new Tab order.
+- **Proofs.** Before the change: the G-68 row
+  (`ws25-g68-repro-20261227a`), the inspector submission row
+  (`ws25-g46-before-wb-20261227a`), the batch row at Clear contents
+  (`ws25-g46-before-tl-20261227a`) and the editor row
+  (`ws25-g47-before-20261227a`) each fail as intended. With `Update` put
+  back on the control's line the editor row fails at "between Clear and
+  Close editor", 81 px where under 28 is expected
+  (`ws25-g47-m1-20261227a`); with the G-68 fix switched off its row fails
+  (`ws25-g68-m1-20261227a`). Files were restored and compared after each.
+
+#### Goldens
+
+One refresh, after every difference was reviewed, with the 271 goldens
+copied first.
+
+- **`workbook-inspector-attached-edit`:** `Update` has left the line under
+  the control, where `Close editor` now stands alone, and sits beside
+  "Unsaved change: Activity Synopsis". Content above the editor is 13 px
+  higher, by the taller unsaved change.
+- **`workbook-inspector-retained-draft`:** the same 13 px of scroll and
+  nothing else. With the shift taken out, the Inspector's content is equal
+  pixel for pixel; a probe that restored the body's scroll after the new
+  capture's steps gave the same image (`ws25-visual-row-20261227b`), so
+  those steps are not the cause.
+- **`workbook-inspector-compact-edit`, new:** a compact row with a draft.
+  The control, Clear and the close icon share its line; `Update` is
+  beside "Unsaved change: Analyst" below. It is registered in the
+  normalization rules, the fixture registry and the Timeline profiles.
+- **Each refreshed golden equals the image reviewed**, byte for byte of
+  its pixels, and no other golden's hash changed.
+- **No golden is added for G-46.** A pending cell that shows a submitted
+  value is painted as the pending cell of an editor commit, which
+  `timeline-grid-cell-write-states` already holds.
+
+#### What ran
+
+The suites ran because inspector editing and the value a pending cell
+shows changed on every workbook surface, the tests that press `Update` or
+read a cell under a held write are spread over all of them, and the
+affected set holds almost no browser rows. The visual suite ran before
+the refresh and twice after it, as the golden procedure asks.
+
+| Check | Run | Result |
+| --- | --- | --- |
+| G-68 row, before and after | `ws25-g68-repro-20261227a`, `ws25-g68-fixed-20261227b` | Fails as intended; passes |
+| G-46 rows before the change | `ws25-g46-before-wb-20261227a`, `ws25-g46-before-tl-20261227a` | Each fails as intended |
+| G-46 with the answered state switched off | `ws25-g46-m1-20261227a`, `ws25-g46-m2-wb-20261227a`, `ws25-g46-m2-tl-20261227a`, `ws25-g46-m3-20261227a` | Each passes, which is why the state was removed |
+| G-46 rows, final build | `ws25-g46-unit-20261227f`, `ws25-g46-wb-20261227f`, `ws25-g46-tl-20261227f` | 2 unit rows and 2 browser rows pass |
+| G-47 row before the change | `ws25-g47-before-20261227a` | Fails as intended: `Update` shown with no draft |
+| G-47 rows, built | `ws25-g47-unit-20261227a`, `ws25-g47-wb-20261227a`, `-b` | 3 unit rows pass. The browser row failed once on my own line check, which had not counted Clear, then passes |
+| Affected rows | `ws25-affected-20261227a` | 319 pass, 1 fail: a unit test that expected `Update` beside `Close editor`, restated |
+| Accessibility, stateful, support and functional suites | `ws25-accessibility-20261227a`, `-stateful-`, `-support-`, `-functional-` | 59 pass, 1 fail; 59 and 16 pass; 465 pass, 1 fail. The two failures are tests of the old rules, restated |
+| The three restated rows | `ws25-three-unit-20261227a`, `-a11y-`, `-clear-` | 3 pass |
+| Visual suite before the refresh | `ws25-visual-20261227a` | 55 pass, 1 fail: two captures differ and one has no golden |
+| The refresh | `ws25-visual-update-20261227a` | Three goldens written, each equal to the image reviewed |
+| Visual suite after the refresh, two passes | `ws25-visual-pass1-20261227a`, `-pass2-` | 56 pass, twice |
+| Seeded faults and runs before the change | listed under Tests | Each fails as intended; files restored |
+| `make format`; `make generate`; `make lint CHECK=types`, `frontend`, `frontend-boundary`; `make frontend-fallow-static` | | Pass on the final state |
+| `make source-check CHECK=schema`, `generated`, `catalog` | | Pass after the refresh |
+| `make lint-markdown` | | Pass |
+
+The affected set and the four suites were not repeated after the three
+tests were restated; each restated row was rerun alone.
+
+#### Limits
+
+- **The forced order proves less than it reads.** The part of the
+  inspector row that holds the answer and the next read passes before
+  this workstream too: it guards the handover of the answered row, which
+  already existed. Before the change the row fails earlier, at the value
+  a pending cell shows, and the refusal part comes after that.
+- **Hosts, Evidence and Timeline have the browser check.** Identities and
+  the other generic views read the same projection through the same two
+  surface components and have no row of their own.
+- **A Timeline editor opened on a pending cell** starts from the saved
+  value (F-81). No row covers it.
+- **A member reference shows the submitted identifier while pending,** as
+  its saved cell shows an identifier today. G-49 gives such a field the
+  member's name and has to settle its pending cell with it.
+- **The new rows were not stressed.** The inspector row and the batch row
+  passed in every run on the final build: their own and the functional
+  suite's.
+- **The rows below an editor still move by 32 px when it closes with its
+  draft,** as G-26 left them. G-47 does not cover that.
+- **Not run:** `make check`, `make ci`, `make release-check` and a seeded
+  review session.
+
+#### The checkout
+
+The checkout still holds another session's uncommitted specification
+edits (Design, Appendix J, the Report Composition specification, Core 04
+and, since 2026-12-27, the harness specification) and two untracked
+trackers. This workstream changes none of those files: it adopts no unit.
+A commit of WS-25's built part takes the workstream's 43 product, test,
+catalog, golden and guide files and this tracker, and leaves the rest.
+The commit that holds this section does so.
+
+#### Findings outside the slice
+
+F-81 to F-83, in the table of §10.2. None is planned or fixed.

@@ -6820,6 +6820,35 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.timeline_joined_write_conflict_place",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/timeline/mutations/createTimelineMutationDriver.node.test.ts",
+        "titles": [
+          "a conflict is placed at the draft its field captured",
+          "a joined write registers a conflict where its own field was edited"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.timeline_keyboard_event_and_focus_ownership_97dc4e9a17",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",

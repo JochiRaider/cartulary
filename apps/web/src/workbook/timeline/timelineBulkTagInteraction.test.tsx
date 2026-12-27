@@ -543,9 +543,6 @@ describe("Timeline bulk tag interaction", () => {
     pending.replayContextByUnitId.set("prerequisite", {
       draftRevisions: revisions,
       sheetRef: { kind: "view_schema", id: timelineViewSchemaId },
-      focusField: identity.field,
-      focusKey: "first",
-      surface: "grid",
       rowSnapshot: selectedRow,
       continueOnFreshDraft: false,
       detectAutoResolution: false,

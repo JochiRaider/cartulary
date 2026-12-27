@@ -928,11 +928,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-attached-edit-linux.png",
-      "sha256": "319fb436e2bf6b0fc517443360ff2798fd0d0544cfb80a55f76553dcdecf05ce"
+      "sha256": "77c9397c9decd229a7abb61aadfc0352f9d1bd02e28d38cdcf9359e3abbed045"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-compact-actions-linux.png",
       "sha256": "e827ef5fd12912d407fc3b103df9b137e7b6e429c6388750a5622d69bff627ac"
+    },
+    {
+      "path": "apps/web/e2e/visual-goldens/workbook-inspector-compact-edit-linux.png",
+      "sha256": "6f077482a0c4d0f35e371b6b1dbf879796edb013600df9f1cee29f1044fcb8bc"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-coordination-subgroup-narrow-linux.png",
@@ -972,7 +976,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-retained-draft-linux.png",
-      "sha256": "c2bd61dfd8ec6953b4368c1d55615085c5d9a003c719851d066256fe2a5f6734"
+      "sha256": "ea73c882a9c82cbadb1d2ea6d506dac7aa8337abb337c6226bd722dd81eaab2c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-rollback-preview-linux.png",

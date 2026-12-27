@@ -680,6 +680,12 @@
       "kind": "sparse",
       "reason": "Existing one-row sparse inspector reading and geometry specimen, including its editing, history, and error observations."
     },
+    "workbook-inspector-compact-edit": {
+      "capture_id": "visual.capture.5a5ee292914b053ad5fe",
+      "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-compact-edit-linux.png",
+      "kind": "sparse",
+      "reason": "Existing one-row sparse inspector reading and geometry specimen, including its editing, history, and error observations."
+    },
     "workbook-inspector-compact-actions": {
       "capture_id": "visual.capture.71cdac0894298756ae7e",
       "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-compact-actions-linux.png",

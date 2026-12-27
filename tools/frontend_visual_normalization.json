@@ -3034,6 +3034,38 @@
         "expected_count": 1
       }
     ],
+    "workbook-inspector-compact-edit": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      },
+      {
+        "id": "technical-record-id",
+        "target": "[data-generated-metadata=\"technical-record-id\"]",
+        "replacement": "00000000-0000-0000-0000-000000000000",
+        "expected_count": 2
+      },
+      {
+        "id": "timeline-edited-at",
+        "target": "[data-generated-metadata=\"timeline-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00.000000Z",
+        "expected_count": 1
+      },
+      {
+        "id": "timeline-recorded-at",
+        "target": "[data-generated-metadata=\"timeline-recorded-at\"]",
+        "replacement": "2025-01-01T00:00:00.000000Z",
+        "expected_count": 1
+      }
+    ],
     "auth-invalid-credentials": [],
     "design-grid-background-refresh": [
       {
@@ -5067,6 +5099,10 @@
     "workbook-inspector-attached-edit": {
       "capture_id": "visual.capture.8c45f7d88d5adff8043c",
       "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-attached-edit-linux.png"
+    },
+    "workbook-inspector-compact-edit": {
+      "capture_id": "visual.capture.5a5ee292914b053ad5fe",
+      "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-compact-edit-linux.png"
     },
     "auth-invalid-credentials": {
       "capture_id": "visual.capture.7b162f0667c8f09001d8",

@@ -1,5 +1,8 @@
 import { gridEditorDepartureChord } from "@cartulary/grid-adapter";
-import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import {
+  cartularyDesignPresentation,
+  genericEditSubmitTestId,
+} from "@cartulary/ui-contracts";
 import type {
   ViewContract,
   ViewFieldContract,
@@ -34,7 +37,6 @@ import {
 
 type WorkbookInspectorEditorSlots = {
   readonly content: ReactNode;
-  readonly actions: ReactNode;
   readonly feedback: ReactNode;
   readonly retainedDraft: ReactNode;
 };
@@ -439,7 +441,8 @@ export function WorkbookInspectorDetails({
                       ) {
                         event.preventDefault();
                         event.stopPropagation();
-                        if (!event.repeat && canSubmit) onSubmit();
+                        // The keys submit when Update is offered.
+                        if (!event.repeat && unsaved && canSubmit) onSubmit();
                       }
                     }}
                   >
@@ -448,7 +451,6 @@ export function WorkbookInspectorDetails({
                     >
                       <div style={controlStyle}>{editor.content}</div>
                       <div style={compact ? compactActionsStyle : actionsStyle}>
-                        {editor.actions}
                         <Button
                           tone="quiet"
                           aria-label={`Close editor for ${field.label}`}
@@ -466,8 +468,20 @@ export function WorkbookInspectorDetails({
                     </div>
                     {unsaved ? (
                       <div data-inspector-unsaved-change style={unsavedStyle}>
-                        <div style={unsavedTitleStyle}>
-                          Unsaved change: {field.label}
+                        <div style={unsavedHeadStyle}>
+                          <div style={unsavedTitleStyle}>
+                            Unsaved change: {field.label}
+                          </div>
+                          <Button
+                            tone="primary"
+                            data-testid={genericEditSubmitTestId(
+                              contract.viewSchemaId,
+                            )}
+                            disabled={!canSubmit}
+                            onClick={onSubmit}
+                          >
+                            Update
+                          </Button>
                         </div>
                         <div style={labelStyle}>Saved value</div>
                         <div
@@ -578,7 +592,7 @@ const actionsStyle = {
   gap: "var(--ct-spacing-xs)",
   alignItems: "center",
 } satisfies CSSProperties;
-// The commands sit on the control's line and never make that line taller.
+// Close editor sits on the control's line and never makes that line taller.
 const compactActionsStyle = {
   ...actionsStyle,
   flexWrap: "nowrap",
@@ -594,10 +608,19 @@ const unsavedStyle = {
   gap: "var(--ct-spacing-xs)",
   minInlineSize: 0,
 } satisfies CSSProperties;
+// The unsaved change's title and its command, Update, on one line.
+const unsavedHeadStyle = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: "var(--ct-spacing-xs)",
+  minInlineSize: 0,
+} satisfies CSSProperties;
 const unsavedTitleStyle = {
   ...workbookTypography("metadata"),
   color: "var(--ct-colors-ink)",
   fontWeight: "var(--ct-typography-section-heading-fontWeight)",
+  flex: "1 1 8rem",
   minInlineSize: 0,
   overflowWrap: "anywhere",
 } satisfies CSSProperties;

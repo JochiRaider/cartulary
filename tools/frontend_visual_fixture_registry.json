@@ -215,6 +215,7 @@
         "apps/web/e2e/visual-goldens/workbook-inspector-public-error-linux.png",
         "apps/web/e2e/visual-goldens/workbook-inspector-details-linux.png",
         "apps/web/e2e/visual-goldens/workbook-inspector-attached-edit-linux.png",
+        "apps/web/e2e/visual-goldens/workbook-inspector-compact-edit-linux.png",
         "apps/web/e2e/visual-goldens/workbook-inspector-retained-draft-linux.png"
       ],
       "seed_id": "visual.seed.base_inspector",
@@ -290,6 +291,14 @@
           "surface_kind": "workbook_shell"
         },
         "apps/web/e2e/visual-goldens/workbook-inspector-attached-edit-linux.png": {
+          "viewport_css_px": "1280x720",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        },
+        "apps/web/e2e/visual-goldens/workbook-inspector-compact-edit-linux.png": {
           "viewport_css_px": "1280x720",
           "device_scale_factor": 1,
           "browser_zoom_percent": 100,

@@ -352,8 +352,6 @@ export class WorkbookTimelineMutationOwner {
             viewSchemaId: timelineViewSchemaId,
             rowKey: key,
             recordId: null,
-            focusField: "rawActivityText",
-            focusKey: inputFocusKey(key, "rawActivityText", "grid"),
             surface: "grid",
             payloadIntent,
             clientTxnId,

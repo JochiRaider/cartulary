@@ -2,7 +2,6 @@ import {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
   genericEditActionSelectTestId,
-  genericEditSubmitTestId,
   genericEditValueTestId,
 } from "@cartulary/ui-contracts";
 import type {
@@ -315,17 +314,6 @@ function GenericDetails(props: GenericDetailsProps) {
               <span role="status">Select an available field.</span>
             )}
           </fieldset>
-        ) : null,
-        actions: field ? (
-          <Button
-            data-testid={genericEditSubmitTestId(props.contract.viewSchemaId)}
-            disabled={props.mutationPending || !props.edit.canSubmit}
-            tone="primary"
-            type="button"
-            onClick={() => void props.submitEdit()}
-          >
-            Update
-          </Button>
         ) : null,
         feedback: (
           <>

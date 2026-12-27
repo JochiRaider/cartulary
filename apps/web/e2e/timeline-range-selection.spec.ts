@@ -1698,7 +1698,10 @@ test("Timeline clear captures offscreen loaded membership and orders later overl
       ),
     ).toEqual(f.ids.slice(0, 100));
     expect(queries).toEqual([]);
-    await expect(cell(page, last)).toContainText(
+    // The client holds what a clear stores, so the cell is empty from the
+    // key press, under its pending marker (Design §8.2).
+    await expect(cell(page, last)).toContainText("—");
+    await expect(cell(page, last)).not.toContainText(
       String(required(f.rows[99]).cells[synopsis]?.value),
     );
     await page.keyboard.type("Later value");

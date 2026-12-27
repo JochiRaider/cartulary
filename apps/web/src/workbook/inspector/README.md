@@ -27,7 +27,7 @@ Source-specific composition belongs in [features](../features/README.md) and
 | [useWorkbookInspectorReturn.test.tsx](useWorkbookInspectorReturn.test.tsx) | Tests the return to a control outside the grid, to a cell through the grid, to the row of a control the grid draws, down the ladder when the invoker is gone, a declared invoker, a declared grid control that its owner finds again, an active cell that moved where the inspector follows it, focus that the analyst put elsewhere, and a dismissal by the inspector's key. |
 | [useWorkbookInspectorReturn.ts](useWorkbookInspectorReturn.ts) | Sole owner of where focus goes when an inspector closes: to the row or control it was invoked from. It records the invoker at each invocation, from keyboard focus or from a declaration when the invoker is gone by the close, and returns there once: when the closing region took focus along, or when the analyst dismissed the inspector with `Esc`, wherever the key was pressed (Core 03 REQ-03-220). A close by a control that remains leaves focus on it. A control outside the grid takes focus itself. An element the grid draws is never held, because the grid redraws its cells when an inspector beside it opens or closes: a grid control is declared by an owner that finds it again at the return, or stands for its cell, and every other return goes through the grid. The layout calls it at the region's opening and closing and tells it of its own `Esc` close. |
 | [WorkbookInspectorContextualActions.tsx](WorkbookInspectorContextualActions.tsx) | Renders admitted contextual inspector actions from canonical feature declarations, and the Workflow section in its four groups. |
-| [WorkbookInspectorDetails.tsx](WorkbookInspectorDetails.tsx) | The attached field editor in its value's place: its group, key rule, unsaved-change region, focus and commands supplied by source owners. |
+| [WorkbookInspectorDetails.tsx](WorkbookInspectorDetails.tsx) | The attached field editor in its value's place: its group, key rule, focus, and the unsaved-change region with its `Update` command. Source owners supply the control and its feedback. |
 | [WorkbookInspectorSavedDetails.tsx](WorkbookInspectorSavedDetails.tsx) | Independent saved-value reading in declared order with optional presentation slots, and the one rule that lays a field out as a compact property row or a narrative. |
 | [WorkbookInspectorDeclaredPanelList.tsx](WorkbookInspectorDeclaredPanelList.tsx) | Renders declared inspector panels in their owner-defined order. |
 | [WorkbookInspectorReferencedByRegion.test.tsx](WorkbookInspectorReferencedByRegion.test.tsx) | Tests that Referenced by reads only when expanded, aborts on retarget, pages on request, marks itself stale without reading, and keeps focus on its disclosure row. |
@@ -143,9 +143,13 @@ decides the row's layout for the saved value and the editor alike. A compact
 property row holds the field's control in a one-line box, with the close
 command as an icon so the control keeps its width; a narrative row holds a
 multiline control that grows with its text. Source-preserving text gets a
-multiline control in both, so a line break in a compact value survives an edit. Update and Ctrl/Cmd+Enter submit
-everywhere. Enter submits in a compact row, where Shift+Enter inserts a line
-break; a narrative row keeps Enter for its text. Blur retains the attached
+multiline control in both, so a line break in a compact value survives an edit.
+The control's line holds the control, its Clear command and Close editor.
+`Update` belongs to the unsaved change: the component draws it beside that
+region's title once a draft exists, so it takes no room on the control's line.
+Update and Ctrl/Cmd+Enter submit everywhere, and Enter submits in a compact
+row, where Shift+Enter inserts a line break; a narrative row keeps Enter for its
+text. Without a draft there is nothing to submit and the keys send nothing. Blur retains the attached
 editor; field switching, closing and Escape detach without submitting.
 
 A saved field's read actions sit in the row's last column. Copy and Edit are

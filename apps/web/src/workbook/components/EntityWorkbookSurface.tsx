@@ -122,6 +122,7 @@ import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { WorkbookQuerySurfaceLayout } from "../query/WorkbookQuerySurfaceLayout";
 import type { WorkbookViewQueryPort } from "../query/WorkbookViewQueryPort";
 import type { WorkbookMutationRuntime } from "../runtime/WorkbookMutationRuntime";
+import { workbookCellWriteShown } from "../runtime/workbookCellWriteProjection";
 import { workbookClipboardPasteContract } from "../utils/workbookClipboard";
 import { workbookGridEditorAdapter } from "./WorkbookGridEditorControl";
 import { WorkbookUnavailableGridDrafts } from "./WorkbookParkedGridDrafts";
@@ -660,16 +661,22 @@ export function EntityWorkbookSurface({
   const entityColumns: readonly GridColumn<EntityRow>[] =
     visibleEntityAnchorColumns.map((column) => {
       const field = contract.fieldMap[column.fieldKey];
-      const displayedValue = (row: EntityRow) => {
+      // What the cell shows in place of its row's own value: a queued edit,
+      // else the value a pending write submitted.
+      const shownCell = (row: EntityRow) => {
         const local = mutationRuntime.visibleEdit(
           contract.viewSchemaId,
           row.recordId,
           column.fieldKey,
         );
         return local === undefined
-          ? row.rawRow.cells[column.fieldKey]?.value
-          : local;
+          ? workbookCellWriteShown(
+              cellWriteState(row.recordId, column.fieldKey),
+            )
+          : { value: local };
       };
+      const displayedValue = (row: EntityRow) =>
+        (shownCell(row) ?? row.rawRow.cells[column.fieldKey])?.value;
       return {
         ...column,
         contractWritable: field?.gridEditable === true,
@@ -741,11 +748,7 @@ export function EntityWorkbookSurface({
             column.fieldKey,
           ) === undefined,
         renderCell: ({ row }) => {
-          const visibleEdit = mutationRuntime.visibleEdit(
-            contract.viewSchemaId,
-            row.recordId,
-            column.fieldKey,
-          );
+          const shown = shownCell(row);
           return (
             <WorkbookContinuityCell
               continuity={entityFocus.port}
@@ -766,9 +769,9 @@ export function EntityWorkbookSurface({
                   />
                 }
               >
-                {visibleEdit === undefined
+                {shown === null
                   ? entityCellContent(entityType, row, column.fieldKey)
-                  : genericCellLabel(visibleEdit)}
+                  : genericCellLabel(shown.value)}
               </WorkbookPresenceCellLayout>
             </WorkbookContinuityCell>
           );

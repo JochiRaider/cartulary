@@ -6,6 +6,13 @@ import type {
   PendingReplayUnitState,
 } from "../../runtime/pending/workbookPendingQueue";
 import type { TimelineReplayAdmissionContext } from "./timelineControllerPorts";
+import {
+  type FocusFieldKey,
+  inputFocusKey,
+  type TimelineScalarEditorSurface,
+  timelineFieldBinding,
+  timelineScalarEditorSurfaces,
+} from "./timelineFieldRegistry";
 
 export type TimelinePendingReplayAdmission = PendingReplayUnitInput &
   TimelineReplayAdmissionContext;
@@ -68,6 +75,43 @@ export function planTimelineReplayAdmission({
     kind: "dispatch",
     committedRowVersion: currentRowVersion ?? null,
   };
+}
+
+export type TimelineConflictPlace = {
+  readonly focusField: FocusFieldKey;
+  readonly surface: TimelineScalarEditorSurface;
+  /** The draft a resolved conflict settles; none for a collection. */
+  readonly draftRevisions: ReadonlyMap<string, number>;
+};
+
+/**
+ * A conflict belongs to its own field and is shown where the unit captured
+ * that field's draft. Writes authored in different places join one unit, so
+ * the unit cannot say where: only the field's draft can. A field the unit
+ * wrote without a draft has no editor to return to and is shown in its grid
+ * cell. A field Timeline does not edit has no place.
+ */
+export function planTimelineConflictPlace(
+  rowKey: string,
+  fieldKey: string,
+  draftRevisions: ReadonlyMap<string, number>,
+): TimelineConflictPlace | null {
+  const binding = timelineFieldBinding(fieldKey);
+  if (binding.kind === "readonly") return null;
+  const focusField = binding.kind === "scalar" ? binding.key : binding.draftKey;
+  for (const surface of timelineScalarEditorSurfaces) {
+    const key = inputFocusKey(rowKey, focusField, surface);
+    const revision = draftRevisions.get(key);
+    if (revision !== undefined)
+      return {
+        focusField,
+        surface,
+        draftRevisions: new Map(
+          binding.kind === "scalar" ? [[key, revision]] : [],
+        ),
+      };
+  }
+  return { focusField, surface: "grid", draftRevisions: new Map() };
 }
 
 export type TimelineRejectedSettlementPlan =

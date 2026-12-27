@@ -7,7 +7,6 @@ import type { SheetRef } from "../../../shared/sheetRef";
 import type {
   CollectionDraftKey,
   CollectionFieldKey,
-  FocusFieldKey,
   RowValues,
   TimelineScalarEditorSurface,
 } from "./timelineFieldRegistry";
@@ -102,8 +101,7 @@ export type TimelineRowMutationEditorPort = {
 
 /** Caller-owned admission intent; retained capture is constructed by the driver. */
 export type TimelineReplayAdmissionContext = {
-  focusField: FocusFieldKey;
-  focusKey: string;
+  /** Where the analyst authored what this admission carries. */
   surface: TimelineScalarEditorSurface;
   rowSnapshot: WorkbookRow;
   continueOnFreshDraft: boolean;
@@ -112,7 +110,14 @@ export type TimelineReplayAdmissionContext = {
   viewportContinuityToken: number | undefined;
 };
 
-export type TimelineReplayContext = TimelineReplayAdmissionContext & {
+/**
+ * A unit holds every write that joined it, so it has no surface of its own:
+ * each captured draft names where its field was authored.
+ */
+export type TimelineReplayContext = Omit<
+  TimelineReplayAdmissionContext,
+  "surface"
+> & {
   capturePredecessor?: string;
   draftRevisions: ReadonlyMap<string, number>;
   sheetRef: SheetRef;

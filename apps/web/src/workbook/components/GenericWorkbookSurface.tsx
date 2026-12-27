@@ -20,7 +20,10 @@ import {
   gridShellTestId,
   workbookInlineDraftRowTestId,
 } from "@cartulary/ui-contracts";
-import type { ViewContract } from "@cartulary/view-contracts";
+import {
+  isRecordReferenceField,
+  type ViewContract,
+} from "@cartulary/view-contracts";
 import {
   type CSSProperties,
   useCallback,
@@ -99,6 +102,7 @@ import { useWorkbookQueryRestart } from "../query/WorkbookQueryBrowsingContext";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { WorkbookQuerySurfaceLayout } from "../query/WorkbookQuerySurfaceLayout";
 import type { WorkbookMutationRuntime } from "../runtime/WorkbookMutationRuntime";
+import { workbookCellWriteShown } from "../runtime/workbookCellWriteProjection";
 import { workbookClipboardPasteContract } from "../utils/workbookClipboard";
 import { workbookGridEditorAdapter } from "./WorkbookGridEditorControl";
 import { WorkbookUnavailableGridDrafts } from "./WorkbookParkedGridDrafts";
@@ -498,13 +502,26 @@ export function ContractWorkbookSurface({
   const columns: readonly GridColumn<WorkbookQueryRow>[] =
     visibleAnchorColumns.map((column) => {
       const field = contract.fieldMap[column.fieldKey];
+      // A queued edit, else the value a pending write submitted, else the
+      // row's own value.
       const displayedValue = (row: WorkbookQueryRow) => {
         const local = mutationRuntime.visibleEdit(
           contract.viewSchemaId,
           row.record_id,
           column.fieldKey,
         );
-        return local === undefined ? row.cells[column.fieldKey]?.value : local;
+        if (local !== undefined) return local;
+        // A submitted record reference is an identifier; the cell shows a
+        // label, which comes with the server's answer.
+        const submitted =
+          field !== undefined && isRecordReferenceField(field)
+            ? null
+            : workbookCellWriteShown(
+                cellWriteState(row.record_id, column.fieldKey),
+              );
+        return submitted === null
+          ? row.cells[column.fieldKey]?.value
+          : submitted.value;
       };
       return {
         ...column,

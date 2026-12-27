@@ -164,8 +164,6 @@ function fixture() {
           buildStableMutationSignature(payloadIntent),
           clientTxnId,
         ]),
-        focusField: "activitySynopsisText",
-        focusKey: "draft",
         surface,
         rowSnapshot: authored,
         continueOnFreshDraft: true,

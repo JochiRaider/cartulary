@@ -13,6 +13,7 @@ import {
 } from "../../components/WorkbookPresenceMarkers";
 import { workbookTypography } from "../../components/workbookFormStyles";
 import type { WorkbookCellWriteReader } from "../../hooks/useWorkbookCellWriteState";
+import { workbookCellWriteShown } from "../../runtime/workbookCellWriteProjection";
 import { stringifyGridValue } from "../../utils/workbookValueFormat";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import {
@@ -268,15 +269,18 @@ export function useTimelineScalarRenderers({
         row.recordId === null ? null : `${row.recordId}:${binding.fieldKey}`;
       const localConflict =
         conflictKey === null ? undefined : conflictQueue[conflictKey];
-      // An admitted or rejected write shows what was submitted; the cell's
-      // marker says it is not saved (Design §8.2).
-      const write =
+      // An admitted or rejected write shows what was submitted, where the
+      // client holds it; the cell's marker says it is not saved (Design
+      // §8.2).
+      const shown =
         row.recordId === null
           ? null
-          : cellWriteState(row.recordId, binding.fieldKey);
+          : workbookCellWriteShown(
+              cellWriteState(row.recordId, binding.fieldKey),
+            );
       const text = stringifyGridValue(
-        write !== null && write.kind !== "conflicted" && write.submitted
-          ? write.submitted.value
+        shown
+          ? shown.value
           : readTimelineCellValue(row.rawRow, binding.fieldKey),
       );
       return (

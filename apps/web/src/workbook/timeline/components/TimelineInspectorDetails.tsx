@@ -1,10 +1,6 @@
-import {
-  genericEditSubmitTestId,
-  timelineScalarEditorTestId,
-} from "@cartulary/ui-contracts";
+import { timelineScalarEditorTestId } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
 import type { SheetRef } from "../../../shared/sheetRef";
 import { inspectorDetailsUpdateFeature } from "../../inspector/inspectorCapabilityResolver";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
@@ -223,16 +219,6 @@ export function TimelineInspectorDetails({
               surface: "inspector",
             })}
           />
-        ) : null,
-        actions: field ? (
-          <Button
-            tone="primary"
-            data-testid={genericEditSubmitTestId(timelineViewSchemaId)}
-            disabled={!canSubmit}
-            onClick={() => void submit()}
-          >
-            Update
-          </Button>
         ) : null,
         feedback: (
           <>

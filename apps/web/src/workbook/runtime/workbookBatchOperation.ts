@@ -37,6 +37,20 @@ export function workbookBatchFieldKeys(
       : "timeline.tags",
   ];
 }
+const cleared = Object.freeze({ value: null });
+/**
+ * The value a batch stores in each of its target cells, where the client
+ * holds it: a clear stores none. What a paste, a fill and a tag assignment
+ * store is the server's to decide.
+ */
+export function workbookBatchSubmittedValue(
+  plan: WorkbookBatchPlan,
+): { readonly value: unknown } | null {
+  return plan.operation !== "pasteWorkbookClipboard" &&
+    plan.request.kind === "clear_cells_v1"
+    ? cleared
+    : null;
+}
 export type WorkbookBatchReceipt = {
   readonly viewSchemaId: string;
   readonly changeSetId: string | null;

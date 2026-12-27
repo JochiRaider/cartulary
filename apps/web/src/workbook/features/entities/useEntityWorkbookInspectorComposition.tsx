@@ -6,7 +6,6 @@ import {
   entityMergePreconditionDetailsTestId,
   entityReusableIdentifierItemTestId,
   entityReusableIdentifiersSectionTestId,
-  genericEditSubmitTestId,
   genericEditValueTestId,
   timelinePreviewRowTestId,
 } from "@cartulary/ui-contracts";
@@ -883,7 +882,6 @@ function useEntityEditSlots(props: EntityDetailsProps) {
   if (!props.selectedEdit.field || !props.selectedEntity)
     return {
       content: null,
-      actions: null,
       feedback: null,
       retainedDraft: null,
     };
@@ -926,17 +924,6 @@ function useEntityEditSlots(props: EntityDetailsProps) {
           testId={genericEditValueTestId(props.contract.viewSchemaId)}
         />
       </>
-    ),
-    actions: (
-      <Button
-        data-testid={genericEditSubmitTestId(props.contract.viewSchemaId)}
-        disabled={props.mutationPending || !props.edit.canSubmit}
-        tone="primary"
-        type="button"
-        onClick={() => void props.submitEdit()}
-      >
-        Update
-      </Button>
     ),
     feedback: (
       <>
