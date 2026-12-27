@@ -242,16 +242,19 @@ export function CanvasTools({
     <>
       <FieldGroup aria-label="Insert" className="rb-ribbon-group">
         <ToolButton
+          icon="text"
           label="Text"
           onPress={() => onInsert("text")}
           testId={reportBuilderTestId("block-add-text")}
         />
         <ToolButton
+          icon="diagram"
           label="Diagram"
           onPress={() => onInsert("diagram")}
           testId={reportBuilderTestId("block-add-diagram")}
         />
         <ToolButton
+          icon="image"
           label="Image"
           onPress={() => onInsert("image")}
           testId={reportBuilderTestId("block-add-image")}
@@ -260,18 +263,21 @@ export function CanvasTools({
       <FieldGroup aria-label="Arrange" className="rb-ribbon-group">
         <MenuButton
           enabled={blockItems.length > 0}
+          icon="slide_block"
           items={blockItems}
           label="Block"
           menuLabel="Selected block"
           testId={reportBuilderTestId("block-menu")}
         />
         <MenuButton
+          icon="slide_column"
           items={columnItems}
           label="Column"
           menuLabel={`Column ${columnNumber} of ${row.columns.length}, ${width}/12 wide`}
           testId={reportBuilderTestId("column-menu")}
         />
         <MenuButton
+          icon="slide_row"
           items={rowItems}
           label="Row"
           menuLabel={`Row ${rowNumber} of ${slide.rows.length}`}
@@ -294,6 +300,7 @@ export function CanvasTools({
         )}
         <ToolButton
           enabled={block !== null}
+          icon="edit_block"
           label="Edit block"
           onPress={onEditBlock}
           testId={reportBuilderTestId("block-open")}
@@ -301,6 +308,7 @@ export function CanvasTools({
         {drawing === null ? null : (
           <ToolButton
             enabled={drawing.available}
+            icon="edit_drawing"
             label="Edit drawing"
             onPress={drawing.onEdit}
             testId={reportBuilderTestId("drawing-edit")}

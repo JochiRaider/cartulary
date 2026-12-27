@@ -8,6 +8,7 @@
 import {
   type ArrowColor,
   type BoxColor,
+  type DeckIconName,
   editFlowchart,
   type Flowchart,
   type FlowchartEdit,
@@ -52,6 +53,12 @@ export type DrawingAction =
       readonly text: string;
     }
   | { readonly kind: "shape"; readonly box: string; readonly shape: FlowShape }
+  | {
+      readonly kind: "icon";
+      readonly box: string;
+      /** An icon of the deck icon list, or null to take the box's away. */
+      readonly icon: DeckIconName | null;
+    }
   | {
       readonly kind: "box_color";
       readonly box: string;
@@ -247,6 +254,14 @@ function plan(chart: Flowchart, action: DrawingAction): Planned | string {
         edit: { kind: "set_box_shape", box: action.box, shape: action.shape },
         ...nothingAdded,
         message: "Shape changed",
+        focus: same({ kind: "box", id: action.box }),
+        label: false,
+      };
+    case "icon":
+      return {
+        edit: { kind: "set_box_icon", box: action.box, icon: action.icon },
+        ...nothingAdded,
+        message: action.icon === null ? "Icon removed" : "Icon changed",
         focus: same({ kind: "box", id: action.box }),
         label: false,
       };

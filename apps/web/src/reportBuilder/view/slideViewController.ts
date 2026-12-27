@@ -49,7 +49,8 @@ export interface SlideViewOptions {
 }
 
 export interface DiagramViewFault extends DiagramFault {
-  // The line Mermaid stopped at, for text that does not parse.
+  // The line Mermaid stopped at, for text that does not parse, or the line
+  // of a refused statement; null when the fault names none.
   readonly line: number | null;
 }
 

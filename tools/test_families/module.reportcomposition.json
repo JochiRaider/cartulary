@@ -61,7 +61,7 @@
           "scenario_report_builder_diagram_frame_types"
         ],
         "titles": [
-          "the diagram frame draws a flowchart, a sequence, a Gantt chart, a timeline and a state diagram, and names a pie chart as a type a slide does not draw"
+          "the diagram frame draws each allowed diagram type, names a chart past its bound, and names a class diagram as a type a slide does not draw"
         ]
       },
       "evidence_class": "browser",
@@ -96,11 +96,50 @@
         "stage": "webserver_backed",
         "scenario_ids": [
           "scenario_report_builder_diagram_frame_headers",
-          "scenario_report_builder_diagram_frame_isolation"
+          "scenario_report_builder_diagram_frame_isolation",
+          "scenario_report_builder_third_party_notices"
         ],
         "titles": [
           "the diagram frame makes no network request, and a frame that reloads is discarded while its diagram shows as not drawn and that text is never drawn again",
-          "the preview server and the application server send the diagram frame with exactly the headers its build emitted"
+          "the preview server and the application server send the diagram frame with exactly the headers its build emitted",
+          "the preview server and the application server serve one notices text that names each bundled package and each package merged into Mermaid, with its license text and its source"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.builder_diagram_text_field_marks_fault_lines_sug_74b6f97281",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_diagram_text_field"
+        ],
+        "titles": [
+          "an analyst types Mermaid in a field that marks the line a fault names and describes it, takes a box name and an icon name from a list that leaves focus in the text, and leaves Tab and Escape to the drawer"
         ]
       },
       "evidence_class": "browser",
@@ -342,6 +381,46 @@
       ],
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.chart_pages",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_chart_pages"
+        ],
+        "titles": [
+          "A bar and line chart, a pie chart, a quadrant chart, a Sankey, a fishbone and flowcharts with deck icons draw in the builder and in Present, and each PDF page matches its slide within 1 px"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
     },
     {
       "row_id": "module.reportcomposition.browser.identity_briefing",
@@ -823,7 +902,8 @@
         "titles": [
           "block drawer gives an editor a text block's text size, leaving its kind to the drawer heading and its place, height and Delete to the canvas",
           "block drawer gives an editor each kind's own controls, and says when the block has left the slide",
-          "block drawer shows a refused edit's message in a polite status line until a change goes through"
+          "block drawer shows a refused edit's message in a polite status line until a change goes through",
+          "block drawer shows above the block's controls what Update would change for each changed record that offers it: the whole text now with removed words struck through and named Removed, the whole text after with added words underlined and named Added, and Update and Keep mine"
         ],
         "project_id": "browser-unit"
       },
@@ -997,6 +1077,35 @@
           "canvas places works in the first empty column when nothing is selected, else the first column"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.conflict_view_lists_what_differs_with_marks_b0bf4ad66f",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/deck/ConflictView.test.tsx",
+        "project_id": "browser-unit",
+        "titles": [
+          "conflict view lists under the two versions the title, the speaker notes and each differing block in slide order, with both texts and the words or Mermaid lines one version alone holds underlined and named for it",
+          "conflict view names without marks a block that differs in another way or that one version alone holds, says when only the layout differs, and lists nothing when a version deleted the slide"
+        ]
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -1449,6 +1558,7 @@
         "titles": [
           "diagram editor drops the hand placements of boxes the text no longer holds once the text is left, in the typing's undo step, and keeps them while the boxes are unknown",
           "diagram editor keeps the caution but offers no split when the diagram is already alone on its slide",
+          "diagram editor marks in the text the line its message names, as not drawn for a parse error and a refused statement and as drawn for the first line the drawing editor cannot read, with the message the field's description",
           "diagram editor names every other reason a diagram is not drawn in plain words without announcing it",
           "diagram editor names the first line that keeps a drawn flowchart from drawing editing, without announcing it, and nothing for text it reads or another diagram type",
           "diagram editor saves every input through setDiagramMermaid as one undo step and draws nothing of its own beside the text",
@@ -1569,6 +1679,95 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.frontend.diagram_text_field_numbers_lines_marks_fault_lin_1aedea394a",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/diagramText/DiagramTextField.test.tsx",
+        "project_id": "browser-unit",
+        "titles": [
+          "diagram text field is a named and described multiline text field that shows each line's number outside its text, and passes on typing, a refusal and the deck's own changes",
+          "diagram text field leaves Tab and Shift+Tab to move focus and inserts nothing for them, with the suggestion list open or closed",
+          "diagram text field marks the line a fault names and the first line the drawing editor cannot read with a marker beside the line's number, one mark a line, and no line the text does not hold",
+          "diagram text field suggests in a list that leaves focus in the text: no entry is chosen on opening, the arrow keys choose, Enter then inserts and otherwise ends the line, Space types a space, and Escape closes the list and nothing else"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_text_suggestions_offer_type_words_names_b47b9e0d93",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/diagramText/diagramTextWords.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "diagram text suggestions offer the boxes of a flowchart, the participants of a sequence and the states of a state diagram that other lines hold, outside labels and messages",
+          "diagram text suggestions offer the deck icon list after icon: in a flowchart box's form and write the whole value, in quotes after one space",
+          "diagram text suggestions offer the word that begins a diagram of each allowed type for the text's first word, and nothing unasked for an empty word"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_text_tokens_set_apart_type_words_stateme_792d08654e",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/diagramText/diagramTextTokens.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "diagram text tokens set apart the word that begins a diagram of each type, the words that open a statement of that type, and comments, and nothing else"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.frontend.drawing_changes_add_a_box_or_an_arrow_as_new_lin_0a85accdb4",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.frontend",
@@ -1585,6 +1784,7 @@
         "titles": [
           "drawing changes add a box or an arrow as new lines only, place a dropped box by hand, and target the copied sources at the new part",
           "drawing changes delete a box with its placement, its arrows and the sources naming them, and focus the first box left",
+          "drawing changes give a box an icon of the deck icon list, change it and take it away on the box's own line, keeping its label, placement and sources",
           "drawing changes number a new arrow after the arrows labelled with whole numbers",
           "drawing changes relabel in place with spaces cleaned, refuse a label no drawing can show, and refuse text the editor cannot read"
         ]
@@ -2064,6 +2264,7 @@
           "accepts one CSS pixel on either axis and reports the direction",
           "detects local movement with stationary anchors and subpixel edge shading",
           "detects missing and extra detail inside an otherwise aligned region",
+          "places a tile by a whole pixel of ink and not by the shading of an edge",
           "refuses empty or truncated comparisons",
           "rejects two pixels of page drift and larger shifts outside the search window"
         ],
@@ -2375,6 +2576,35 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.frontend.slide_differences_list_title_notes_and_blocks_5a38680823",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/compare/slideDifferences.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "slide differences lists the title, the notes and each differing block in slide order, with both texts of a text block and of a diagram whose text differs",
+          "slide differences names without texts a block that differs in another way or that one version alone holds, this version's blocks first, and lists nothing for a change of layout alone"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.frontend.slide_image_store_shares_reads_and_withholds_rec_8bc92153bd",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.frontend",
@@ -2526,6 +2756,36 @@
           "stored image grid refuses other formats, JPEG frames the export does not decode, broken structure and empty grids"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.text_difference_marks_words_and_lines_in_a_budget_46a70e1462",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/compare/textDifference.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "text difference marks the lines of each Mermaid text that the other lacks, a changed line on both sides with its indentation, and no blank line",
+          "text difference marks the words of each text that the other lacks, a name or a path as one word and white space never, and gives each text back whole",
+          "text difference marks word by word up to its budget of edits and the differing stretch whole past it, and counts no word the other text lacks"
+        ]
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -2734,7 +2994,7 @@
           "deck SVG admission in Chromium refuses a document type, a comment, a processing instruction, character data, a parse error and a root other than svg",
           "deck SVG admission in Chromium refuses scripts, links, foreign content, images, styles, markers, identifiers and event attributes anywhere in the drawing",
           "deck SVG admission in Chromium refuses values the converter never writes: other paints, url() references, units, non-finite numbers and unknown keywords",
-          "deck SVG admission in Chromium returns every drawing the deck converter emits for the five diagram types and a placed flowchart with reveals unchanged"
+          "deck SVG admission in Chromium returns every drawing the deck converter emits for each diagram type and a placed flowchart with reveals unchanged"
         ],
         "project_id": "renderer-node"
       },
@@ -2826,6 +3086,9 @@
         "file": "packages/report-renderer/src/deck-stage.integration.test.ts",
         "titles": [
           "deck stage in the installed renderer draws every page's slide text into the print page and never the speaker notes",
+          "deck stage in the installed renderer exports a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds, twice to the same PDF",
+          "deck stage in the installed renderer exports a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds, twice to the same PDF",
+          "deck stage in the installed renderer exports flowcharts whose boxes name deck icons, laid out by ELK, placed by hand and with every icon of the list, twice to the same PDF, which is not the PDF of the same boxes without icons",
           "deck stage in the installed renderer refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF",
           "deck stage in the installed renderer renders the six shared decks in both page modes with the expected pages, repeatably and with nothing unsafe"
         ],
@@ -2915,9 +3178,12 @@
         "file": "packages/slide-kit/src/drawing.test.ts",
         "titles": [
           "slide kit drawing in Chromium breaks a box label only where the analyst typed <br> and keeps an address on an arrow whole, so addresses and host names print whole",
+          "slide kit drawing in Chromium draws a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds to the same bytes twice, and refuses each one past its bound by name",
           "slide kit drawing in Chromium draws a hand-placed flowchart to the same SVG bytes twice and keeps every box in place while reveals are hidden",
+          "slide kit drawing in Chromium draws a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds to the same bytes twice, the Sankey without a gradient and with room for every node, and refuses each one past its bound by name",
+          "slide kit drawing in Chromium draws each allowed diagram type and refuses other types and Table 9-A constructs before any request leaves the page",
+          "slide kit drawing in Chromium draws flowchart boxes with listed icons under ELK and with hand placement to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws",
           "slide kit drawing in Chromium draws slide text as characters so markup, template syntax and scripts run nothing",
-          "slide kit drawing in Chromium draws the five allowed diagram types and refuses other types and Table 9-A constructs before any request leaves the page",
           "slide kit drawing in Chromium fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole",
           "slide kit drawing in Chromium fades dimmed boxes with every arrow they touch and every group they fill, and hides an arrow while either of its ends is hidden",
           "slide kit drawing in Chromium fits small text to the slide body across reveals without resizing short columns",
@@ -3271,9 +3537,13 @@
       "selector": {
         "file": "packages/slide-kit/src/diagram-checks.test.ts",
         "titles": [
-          "slide kit diagram checks allow flowchart, sequence, gantt, timeline and state and no other Mermaid type",
-          "slide kit diagram checks refuse drawings over the box, arrow, participant, message, task, event and state limits",
-          "slide kit diagram checks refuse each Table 9-A construct by name before Mermaid draws"
+          "slide kit diagram checks allow the types REQ-RC-110 builds and no other Mermaid type",
+          "slide kit diagram checks hold the deck icon list of Table 9-C as forty names in seven groups, each with a glyph of plain strokes",
+          "slide kit diagram checks plan a Sankey in the columns Mermaid lays out and refuse values and circles it cannot",
+          "slide kit diagram checks read a text's type from its first word past blank and comment lines, and name the line of the statement a text check refuses",
+          "slide kit diagram checks refuse drawings over each Table 9-A size limit",
+          "slide kit diagram checks refuse each Table 9-A construct by name before Mermaid draws",
+          "slide kit diagram checks size a Sankey for its fullest column and color its nodes in the order the text names them"
         ],
         "project_id": "renderer-node"
       },
@@ -3302,6 +3572,7 @@
           "slide kit flowchart edits change only the lines naming what they edit and make exactly their change, for every edit kind on 300 generated charts",
           "slide kit flowchart edits color boxes and arrows with palette classes defined once after the last statement and leave an analyst's classes alone",
           "slide kit flowchart edits draw palette box text at a contrast ratio of at least 4.5:1 on its fill",
+          "slide kit flowchart edits give a box an icon, change it and take it away in the box's own text, keeping the label the box shows",
           "slide kit flowchart edits give new box, arrow and group IDs no box, arrow, group, class or generated arrow ID uses",
           "slide kit flowchart edits keep linkStyle indexes on their arrows and drop the indexes and lines of deleted arrows",
           "slide kit flowchart edits refuse unknown boxes, arrows and groups, used or unreadable IDs and unwritable arrows with a clear error",
@@ -3335,6 +3606,7 @@
           "slide kit flowchart text follows Mermaid's membership, edge order and arrow IDs for chains, & and nodes named in several groups",
           "slide kit flowchart text keeps every byte in one piece of one line, so edits print from the same lines",
           "slide kit flowchart text reads 1,000 generated flowcharts and prints each back byte for byte",
+          "slide kit flowchart text reads a box's icon form: the icon, the label the form gives, the label Mermaid clears, and where in an & list Mermaid applies it",
           "slide kit flowchart text reads every bracket shape, edge type and length of classic syntax",
           "slide kit flowchart text reads the incident map's groups, shapes, labels, arrows and lines",
           "slide kit flowchart text refuses each construct it does not read at its line"

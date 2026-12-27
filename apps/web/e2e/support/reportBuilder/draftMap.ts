@@ -53,10 +53,13 @@ export async function draftMap(
       if (!body) throw new Error("No slide body");
       const area = body.getBoundingClientRect();
       const bounds = node.getBoundingClientRect();
-      return bounds.top < area.top ||
-        bounds.bottom > area.bottom ||
-        bounds.left < area.left ||
-        bounds.right > area.right
+      // One layout unit: the canvas draws the slide to scale, and two boxes
+      // with one edge then agree only to the rounding of that scale.
+      const unit = 1 / 64;
+      return bounds.top < area.top - unit ||
+        bounds.bottom > area.bottom + unit ||
+        bounds.left < area.left - unit ||
+        bounds.right > area.right + unit
         ? [node.textContent]
         : [];
     }),

@@ -4,6 +4,8 @@ import {
   type DeckDocument,
   type DiagramBody,
   type DiagramResult,
+  deckIconGlyphs,
+  deckIconNames,
   deckSchemaID,
   type FlowchartPlaces,
   type ImageBody,
@@ -419,6 +421,36 @@ const select = (blockId: string) =>
   screen.getByTestId(reportBuilderBlockTestId(blockId, "select"));
 const status = () =>
   within(screen.getByTestId("ribbon-slot")).getByRole("status");
+
+/**
+ * The ribbon's commands, each with the icon it draws before its label (Design
+ * §3.10). Every command has an icon and keeps its label, and commands with
+ * different labels draw different glyphs.
+ */
+function ribbonIcons(): Record<string, string | null> {
+  const commands = within(screen.getByTestId("ribbon-slot"))
+    .getAllByRole("button")
+    .map((button) => {
+      // Its first node: the icon comes before the label's text.
+      const icon =
+        button.firstChild instanceof Element ? button.firstChild : null;
+      return {
+        label: button.textContent ?? "",
+        icon: icon?.getAttribute("data-icon") ?? null,
+        glyph: icon?.innerHTML ?? "",
+      };
+    });
+  for (const command of commands) {
+    expect(command.label).not.toBe("");
+    expect(command.icon, command.label).not.toBeNull();
+  }
+  const labels = new Set(commands.map((command) => command.label));
+  const glyphs = new Set(commands.map((command) => command.glyph));
+  expect(glyphs.size, [...labels].join(", ")).toBe(labels.size);
+  return Object.fromEntries(
+    commands.map((command) => [command.label, command.icon]),
+  );
+}
 
 type Menu = "block-menu" | "column-menu" | "row-menu";
 type User = ReturnType<typeof userEvent.setup>;
@@ -948,6 +980,19 @@ describe("slide canvas", () => {
     const user = userEvent.setup();
     const { slide, state } = renderEditor(findings(), { selected: "b_3" });
     await drawn();
+    // Every command of the ribbon draws its icon before its label.
+    expect(ribbonIcons()).toEqual({
+      Text: "text",
+      Diagram: "diagram",
+      Image: "image",
+      Block: "slide_block",
+      Column: "slide_column",
+      Row: "slide_row",
+      "Edit block": "edit_block",
+      "Edit drawing": "edit_drawing",
+      Step: "step",
+      Dim: "dim",
+    });
     await user.click(
       screen.getByTestId(reportBuilderTestId("block-add-diagram")),
     );
@@ -1016,6 +1061,10 @@ describe("slide canvas", () => {
     expect(
       screen.getByTestId(reportBuilderTestId("step-status")).textContent,
     ).toBe("Start");
+    expect(ribbonIcons()).toMatchObject({
+      "Previous step": "step_previous",
+      "Next step": "step_next",
+    });
     expect(
       screen
         .getByTestId(reportBuilderTestId("step-previous"))
@@ -1195,20 +1244,25 @@ describe("slide canvas", () => {
       [
         "b_1",
         [
-          { recordId: host, kind: "host", name: "WS-115", update: true },
+          {
+            recordId: host,
+            kind: "host",
+            name: "WS-115",
+            updates: [{ place: "text", now: "WS-107", next: "WS-115" }],
+          },
           // Its new text has no place in the block: Keep mine alone.
           {
             recordId: event,
             kind: "event",
             name: "Login from 10.0.0.9",
-            update: false,
+            updates: [],
           },
-          { recordId: note, kind: "note", name: null, update: false },
+          { recordId: note, kind: "note", name: null, updates: [] },
         ],
       ],
     ]);
     const onRecordChoice = vi.fn();
-    renderEditor(findings(), { changes, onRecordChoice });
+    const editor = renderEditor(findings(), { changes, onRecordChoice });
     await drawn();
     const marker = screen.getByTestId(
       reportBuilderBlockTestId("b_1", "changed"),
@@ -1224,29 +1278,77 @@ describe("slide canvas", () => {
 
     await user.click(marker);
     const items = screen.getAllByRole("menuitem");
+    // A record offers Update, so Compare is first, where the menu opens,
+    // and says where it leads (Design §12.6).
     expect(items.map((item) => item.textContent)).toEqual([
+      "Compare",
       "Update to “WS-115”",
       "Keep mine, not “WS-115”",
       "Keep mine, not “Login from 10.0.0.9”",
       "Keep mine; the note is no longer in the incident",
     ]);
-    expect(items[0]?.getAttribute("data-testid")).toBe(
+    const compare = items[0] as HTMLElement;
+    expect(compare.getAttribute("data-testid")).toBe(
+      reportBuilderTestId("changed-compare"),
+    );
+    expect(
+      document.getElementById(compare.getAttribute("aria-describedby") ?? "")
+        ?.textContent,
+    ).toBe("Opens this block's controls in the drawer");
+    expect(items[1]?.getAttribute("aria-describedby")).toBeNull();
+    expect(items[1]?.getAttribute("data-testid")).toBe(
       reportBuilderRecordTestId(host, "update"),
     );
-    await user.click(items[0] as HTMLElement);
+    await user.click(items[1] as HTMLElement);
     expect(onRecordChoice).toHaveBeenLastCalledWith("b_1", host, "update");
+    // Compare at the marker selects the block and opens its controls, and
+    // chooses nothing.
+    expect(editor.state.edits).toBe(0);
+    await user.click(marker);
+    await user.click(
+      screen.getByTestId(reportBuilderTestId("changed-compare")),
+    );
+    expect(editor.state.selections.at(-1)).toBe("b_1");
+    expect(editor.state.edits).toBe(1);
+    expect(onRecordChoice).toHaveBeenCalledTimes(1);
 
     await user.click(select("b_1"));
     const button = ribbonMenu() as HTMLElement;
     expect(button.textContent).toBe("Changed in the incident");
+    expect(ribbonIcons()).toMatchObject({
+      "Changed in the incident": "changed_source",
+    });
     button.focus();
     await user.keyboard("{Enter}");
     await user.click(
       screen.getByTestId(reportBuilderRecordTestId(note, "keep")),
     );
     expect(onRecordChoice).toHaveBeenLastCalledWith("b_1", note, "keep");
+    // In the ribbon the menu opens on Compare, which opens the controls.
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement?.textContent).toBe("Compare");
+    await user.keyboard("{Enter}");
+    expect(editor.state.edits).toBe(2);
+    expect(onRecordChoice).toHaveBeenCalledTimes(2);
     await user.click(select("b_2"));
     expect(ribbonMenu()).toBeNull();
+    cleanup();
+
+    // No record offers Update: there is nothing to compare.
+    renderEditor(findings(), {
+      changes: new Map([
+        ["b_1", [{ recordId: note, kind: "note", name: null, updates: [] }]],
+      ]),
+      onRecordChoice,
+    });
+    await drawn();
+    await user.click(
+      screen.getByTestId(reportBuilderBlockTestId("b_1", "changed")),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Keep mine; the note is no longer in the incident"]);
     cleanup();
 
     renderEditor(findings(), {
@@ -1832,6 +1934,21 @@ describe("slide canvas drawing tools", () => {
       drawing: rowDrawing,
     });
     await startDrawingOn(user);
+    // The drawing tools draw their icons too, and Delete keeps its label.
+    expect(ribbonIcons()).toEqual({
+      "Add box": "add_box",
+      "Add group": "add_group",
+      Connect: "connect",
+      Label: "label",
+      Shape: "shape",
+      Color: "color",
+      Line: "line_style",
+      Delete: "delete",
+      Step: "step",
+      Dim: "dim",
+      "Arrange automatically": "arrange_automatically",
+      Done: "done",
+    });
     // Tools that need a part stay listed and say they are unavailable.
     expect(tool("drawing-shape").getAttribute("aria-disabled")).toBe(null);
     await user.click(tool("drawing-add-box"));
@@ -1851,6 +1968,92 @@ describe("slide canvas drawing tools", () => {
     await user.click(tool("drawing-shape"));
     await user.click(screen.getByRole("menuitem", { name: "Cylinder" }));
     expect(chartNow(slide()).boxes[0]?.shape).toBe("cylinder");
+    // Shape also lists each icon of the deck icon list by its glyph and its
+    // name, after the shapes, and No icon last, which a box without an icon
+    // cannot use.
+    await user.click(tool("drawing-shape"));
+    const shapeItems = screen.getAllByRole("menuitem");
+    expect(shapeItems.map((item) => item.textContent)).toEqual([
+      "Rounded rectangle",
+      "Rectangle",
+      "Pill",
+      "Rectangle with side bars",
+      "Cylinder",
+      "Circle",
+      "Double circle",
+      "Diamond",
+      "Hexagon",
+      "Parallelogram",
+      "Parallelogram leaning left",
+      "Trapezoid",
+      "Upside-down trapezoid",
+      "Flag",
+      ...deckIconNames.map((name) =>
+        name === "usb"
+          ? "USB icon"
+          : name === "wifi"
+            ? "Wi-Fi icon"
+            : name === "vpn"
+              ? "VPN icon"
+              : name === "api"
+                ? "API icon"
+                : `${name.charAt(0).toUpperCase()}${name.slice(1).replaceAll("-", " ")} icon`,
+      ),
+      "No icon",
+    ]);
+    // Each icon's glyph is the slide kit's, drawn as decoration.
+    expect(
+      shapeItems.map((item) => {
+        const glyph = item.querySelector("svg.rb-deck-icon");
+        return glyph === null
+          ? null
+          : [
+              glyph.getAttribute("aria-hidden"),
+              glyph.getAttribute("viewBox"),
+              glyph.getAttribute("stroke"),
+              glyph.getAttribute("fill"),
+              glyph.getAttribute("stroke-width"),
+              glyph.children.length,
+            ];
+      }),
+    ).toEqual([
+      ...Array.from({ length: 14 }, () => null),
+      ...deckIconNames.map((name) => [
+        "true",
+        "0 0 24 24",
+        "currentColor",
+        "none",
+        "2",
+        deckIconGlyphs[name].length,
+      ]),
+      null,
+    ]);
+    expect(
+      screen.getByRole("menuitem", { name: "User icon" }).innerHTML,
+    ).toContain('<circle cx="12" cy="7" r="4"></circle>');
+    const noIcon = () =>
+      screen.getByRole<HTMLButtonElement>("menuitem", { name: "No icon" });
+    expect(noIcon().disabled).toBe(true);
+    await user.click(screen.getByRole("menuitem", { name: "Server icon" }));
+    // The box showed its ID, and shows it still under its icon.
+    expect(chartNow(slide()).boxes[0]).toMatchObject({
+      label: "a",
+      icon: "server",
+    });
+    expect(announce).toHaveBeenLastCalledWith("Icon changed", "polite");
+    await drawn();
+    part("box", "a").focus();
+    await user.click(tool("drawing-shape"));
+    expect(noIcon().disabled).toBe(false);
+    await user.click(noIcon());
+    expect(chartNow(slide()).boxes[0]).toMatchObject({
+      label: "a",
+      shape: "cylinder",
+      icon: null,
+    });
+    expect(announce).toHaveBeenLastCalledWith("Icon removed", "polite");
+    await drawn();
+    part("box", "a").focus();
     await user.click(tool("drawing-color"));
     await user.click(screen.getByRole("menuitem", { name: "Red" }));
     expect(chartNow(slide()).boxes[0]?.color).toBe("red");
@@ -2133,6 +2336,24 @@ describe("slide canvas image marks", () => {
   it("adds a highlight, a label and a cover from the keyboard in the middle of the picture, moves, resizes, colors, steps, retypes and deletes them by key, and gives viewers no marks to change", async () => {
     const user = userEvent.setup();
     const { slide, state, announce, previews } = await picturedImage();
+    // The image tools draw their icons beside the canvas tools'.
+    expect(ribbonIcons()).toEqual({
+      Text: "text",
+      Diagram: "diagram",
+      Image: "image",
+      Block: "slide_block",
+      Column: "slide_column",
+      Row: "slide_row",
+      "Edit block": "edit_block",
+      Step: "step",
+      Dim: "dim",
+      Highlight: "highlight",
+      Arrow: "arrow_mark",
+      Label: "label",
+      Cover: "cover",
+      Color: "color",
+      Delete: "delete",
+    });
     tool("image-highlight").focus();
     await user.keyboard("{Enter}");
     // The middle quarter of the image.

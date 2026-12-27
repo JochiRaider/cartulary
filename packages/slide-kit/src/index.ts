@@ -4,6 +4,7 @@
 
 export * from "./admit-svg.ts";
 export * from "./colors.ts";
+export * from "./deck-icons.ts";
 export * from "./diagram.ts";
 export * from "./diagram-checks.ts";
 export * from "./diagram-places.ts";

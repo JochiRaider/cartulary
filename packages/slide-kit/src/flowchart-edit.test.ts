@@ -6,6 +6,7 @@ import {
   sampleEdit,
   sampleFlowcharts,
 } from "../test-support/flowchart-samples.ts";
+import type { DeckIconName } from "./deck-icons.ts";
 import {
   editFlowchart,
   type FlowchartEdit,
@@ -65,6 +66,7 @@ function concerns(
       break;
     case "set_box_label":
     case "set_box_shape":
+    case "set_box_icon":
     case "set_box_color":
       names.add(edit.box);
       classes = true;
@@ -264,6 +266,154 @@ describe("slide kit flowchart edits", () => {
         editFlowchart(chart, { kind: "set_box_label", box: "A", label }),
       ).toThrow(/flowchart_label_unwritable/);
     }
+  });
+
+  it("give a box an icon, change it and take it away in the box's own text, keeping the label the box shows", () => {
+    const server = 'icon: "deck:server"';
+    const made = (body: string, edit: FlowchartEdit) => {
+      const out = editFlowchart(read(`flowchart LR\n  ${body}\n`), edit);
+      expect(out.startsWith("flowchart LR\n")).toBe(true);
+      // What the editor writes, the reader reads.
+      read(out);
+      return out.slice("flowchart LR\n".length);
+    };
+    const icon = (box: string, name: DeckIconName | null): FlowchartEdit => ({
+      kind: "set_box_icon",
+      box,
+      icon: name,
+    });
+    // The form goes after the mention that holds the box's label.
+    expect(made("A[Web server] --> B", icon("A", "server"))).toBe(
+      `  A[Web server]@{ ${server} } --> B\n`,
+    );
+    expect(made("A --> B\n  A[Web server]", icon("A", "server"))).toBe(
+      `  A --> B\n  A[Web server]@{ ${server} }\n`,
+    );
+    // A box that showed its ID keeps showing it: the form says the label,
+    // or a mention after the form does where a form cannot hold it.
+    expect(made("A[Web server] --> B", icon("B", "user"))).toBe(
+      '  A[Web server] --> B@{ icon: "deck:user", label: "B" }\n',
+    );
+    expect(made("A[Web server] --> _u", icon("_u", "user"))).toBe(
+      '  A[Web server] --> _u@{ icon: "deck:user" }\n  _u["_u"]\n',
+    );
+    // Where Mermaid reads no form, a mention of its own holds it.
+    expect(made("A e1@--> B", icon("A", "server"))).toBe(
+      `  A e1@--> B\n  A@{ ${server}, label: "A" }\n`,
+    );
+    expect(made("A --> B\n  style C fill:#f4f4f5", icon("C", "key"))).toBe(
+      '  A --> B\n  style C fill:#f4f4f5\n  C@{ icon: "deck:key", label: "C" }\n',
+    );
+    expect(made("A --> B; B --> C", icon("B", "server"))).toBe(
+      `  A --> B@{ ${server}, label: "B" }; B --> C\n`,
+    );
+    // Another icon changes the form's `icon` member and nothing else.
+    expect(
+      made(
+        `A[Web server]@{ form: "circle", ${server}, h: 64 } --> B`,
+        icon("A", "database"),
+      ),
+    ).toBe(
+      '  A[Web server]@{ form: "circle", icon: "deck:database", h: 64 } --> B\n',
+    );
+    // Taking the icon away takes every form of the box; a label a form
+    // gave moves into brackets, and a box without a label shows its ID.
+    expect(made(`A[Web server]@{ ${server} } --> B`, icon("A", null))).toBe(
+      "  A[Web server] --> B\n",
+    );
+    expect(
+      made(
+        `A@{ ${server} } --> B\n  A@{ icon: "deck:mail", label: "Mail relay" }`,
+        icon("A", null),
+      ),
+    ).toBe('  A["Mail relay"] --> B\n  A\n');
+    expect(made(`A@{ ${server} } --> B`, icon("A", null))).toBe("  A --> B\n");
+    expect(made("A[Web server] --> B", icon("A", null))).toBe(
+      "  A[Web server] --> B\n",
+    );
+    // A box has a shape or an icon: giving a shape takes the icon away.
+    expect(
+      made(`A[Web server]@{ ${server} } --> B`, {
+        kind: "set_box_shape",
+        box: "A",
+        shape: "cylinder",
+      }),
+    ).toBe('  A[("Web server")] --> B\n');
+    // A label goes in brackets, and the forms' own labels go. The box's ID
+    // as its label is also the form's, since Mermaid shows no bracket
+    // label that is the ID on an icon box.
+    expect(
+      made(`A@{ ${server}, label: "Old" } --> B`, {
+        kind: "set_box_label",
+        box: "A",
+        label: "New <b>",
+      }),
+    ).toBe(`  A["New &lt;b&gt;"]@{ ${server} } --> B\n`);
+    expect(
+      made(`A[Web server]@{ ${server} } --> B`, {
+        kind: "set_box_label",
+        box: "A",
+        label: "A",
+      }),
+    ).toBe(`  A["A"]@{ ${server}, label: "A" } --> B\n`);
+    expect(
+      made(`A@{ ${server} } --> B`, {
+        kind: "set_box_label",
+        box: "A",
+        label: "A",
+      }),
+    ).toBe(`  A@{ ${server}, label: "A" } --> B\n`);
+    // A color class goes before the form, and an arrow's ID right after it.
+    expect(
+      made(`A[Web server]@{ ${server} } --> B`, {
+        kind: "set_box_color",
+        box: "A",
+        color: "red",
+      }),
+    ).toBe(
+      `  A[Web server]:::red@{ ${server} } --> B\n  classDef red fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b\n`,
+    );
+    expect(
+      made(`A@{ ${server} } --> B`, { kind: "name_arrows", arrows: [0] }),
+    ).toBe(`  A@{ ${server} }e1@--> B\n`);
+    // Mermaid applies a form once it has read the next node of its & list.
+    // A list written anew keeps that order: here the brackets after B still
+    // win over the form's label.
+    const rewritten = made(`A@{ ${server}, label: "A" } & B & A[Named] --> C`, {
+      kind: "delete_box",
+      box: "B",
+    });
+    expect(rewritten).toBe(
+      `  A@{ ${server}, label: "A" }\n  A[Named] & C\n  A --> C\n  A --> C\n`,
+    );
+    expect(read(`flowchart LR\n${rewritten}`).boxes[0]).toMatchObject({
+      id: "A",
+      label: "Named",
+      icon: "server",
+    });
+    // Every label Mermaid can show is shown on an icon box as on any box,
+    // and a box keeps its label when it gains and loses an icon.
+    const plain = read("flowchart LR\n  A[Web server] --> B\n");
+    const formed = read(`flowchart LR\n  A@{ ${server} } --> B\n`);
+    for (const label of [...hostileLabels, "A", "B", "Web server"]) {
+      const relabelled = read(
+        editFlowchart(formed, { kind: "set_box_label", box: "A", label }),
+      );
+      expect(relabelled.boxes[0], label).toMatchObject({
+        label,
+        icon: "server",
+      });
+      const labelled = read(
+        editFlowchart(plain, { kind: "set_box_label", box: "A", label }),
+      );
+      const given = read(editFlowchart(labelled, icon("A", "attacker")));
+      expect(given.boxes[0], label).toMatchObject({ label, icon: "attacker" });
+      const taken = read(editFlowchart(given, icon("A", null)));
+      expect(taken.boxes[0], label).toMatchObject({ label, icon: null });
+    }
+    expect(() => editFlowchart(plain, icon("Z", "server"))).toThrow(
+      /flowchart_edit_unknown_box/,
+    );
   });
 
   it("keep linkStyle indexes on their arrows and drop the indexes and lines of deleted arrows", () => {

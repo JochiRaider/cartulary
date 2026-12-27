@@ -249,15 +249,29 @@ describe("deck change checks", () => {
     const { opened, later, checked, current } = await fixture();
     const changes = deckChanges(later, current, checked);
     expect(Object.fromEntries(changes.blocks)).toEqual({
-      b_host: [{ recordId: host, kind: "host", name: "WS-115", update: true }],
+      // Update is offered with each text it would change: the block's own
+      // text whole, or a box's label, beside the text it would put.
+      b_host: [
+        {
+          recordId: host,
+          kind: "host",
+          name: "WS-115",
+          updates: [{ place: "text", now: "WS-114", next: "WS-115" }],
+        },
+      ],
       b_map: [
-        { recordId: host, kind: "host", name: "WS-115", update: true },
+        {
+          recordId: host,
+          kind: "host",
+          name: "WS-115",
+          updates: [{ place: "label", now: "WS-114", next: "WS-115" }],
+        },
         // Its arrow's label is the event's number, which Update leaves.
         {
           recordId: first,
           kind: "event",
           name: "Password spraying",
-          update: false,
+          updates: [],
         },
       ],
       // A key holds several records' text, so the copy has no one place.
@@ -266,10 +280,10 @@ describe("deck change checks", () => {
           recordId: first,
           kind: "event",
           name: "Password spraying",
-          update: false,
+          updates: [],
         },
       ],
-      b_note: [{ recordId: note, kind: "note", name: null, update: false }],
+      b_note: [{ recordId: note, kind: "note", name: null, updates: [] }],
     });
     expect([...changes.slides]).toEqual(["s_one", "s_two"]);
     // A read that failed says nothing: its records are not offered.

@@ -100,6 +100,10 @@ ${root} .rb-menu {
   border: 1px solid ${cssToken("--ct-colors-hairline-strong")};
   border-radius: ${cssToken("--ct-component-button-secondary-rounded")};
   box-shadow: ${cssToken("--ct-elevation-popover")};
+  /* A long menu, such as the shapes and deck icons, scrolls inside the
+     window; the focused item is scrolled into view. */
+  max-block-size: calc(100vh - 14rem);
+  overflow-y: auto;
 }
 
 ${root} .rb-menu--point {
@@ -111,6 +115,14 @@ ${root} .rb-menu-item {
   min-block-size: 32px;
   padding: ${cssToken("--ct-spacing-xxs")} ${cssToken("--ct-spacing-sm")};
   white-space: nowrap;
+}
+
+/* A deck icon's glyph before its name, in the item's text color. */
+${root} .rb-menu-item .rb-deck-icon {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-inline-end: ${cssToken("--ct-spacing-xs")};
 }
 
 /* The ring sits inside the item, where the menu does not clip it. */
@@ -328,6 +340,45 @@ ${root} .rb-conflict-side {
   margin: 0;
 }
 
+${root} .rb-conflict-differences {
+  display: flex;
+  flex-direction: column;
+  gap: ${cssToken("--ct-spacing-sm")};
+}
+
+${root} .rb-conflict-differences > ul {
+  display: flex;
+  flex-direction: column;
+  gap: ${cssToken("--ct-spacing-sm")};
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+${root} .rb-conflict-differences > ul > li {
+  display: flex;
+  flex-direction: column;
+  gap: ${cssToken("--ct-spacing-xs")};
+}
+
+${root} .rb-conflict-differences p,
+${root} .rb-conflict-differences h4 {
+  margin: 0;
+}
+
+${root} .rb-conflict-differences h4 {
+  font: inherit;
+  font-weight: 600;
+}
+
+${root} .rb-conflict-text {
+  display: flex;
+  flex-direction: column;
+  gap: ${cssToken("--ct-spacing-xs")};
+  min-inline-size: 0;
+}
+
+${root} .rb-conflict-differences > h3,
 ${root} .rb-conflict-side > h3 {
   margin: 0;
   font-family: ${cssToken("--ct-typography-section-heading-fontFamily")};

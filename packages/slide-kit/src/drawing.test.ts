@@ -12,7 +12,15 @@ import {
 } from "playwright-chromium";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { ink, paper, slideText } from "./colors.ts";
+import { deckIconGlyphs, deckIconNames } from "./deck-icons.ts";
 import type { DiagramResult, MermaidEngine } from "./diagram.ts";
+import {
+  allowedDiagramType,
+  diagramHeaders,
+  diagramHeaderType,
+  diagramTypes,
+} from "./diagram-checks.ts";
 import type {
   Block,
   DiagramBody,
@@ -118,6 +126,9 @@ async function openKit(): Promise<{
   page: Page;
   context: BrowserContext;
   outside: string[];
+  // What the browser reported as an error: a thrown one, and one it logs
+  // when it is handed something it cannot draw.
+  errors: string[];
 }> {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
@@ -140,10 +151,13 @@ async function openKit(): Promise<{
   const opened = await context.newPage();
   const errors: string[] = [];
   opened.on("pageerror", (error) => errors.push(error.message));
+  opened.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
   await opened.goto(`${origin}/`);
   await opened.waitForFunction(() => document.body.dataset.ready === "true");
   expect(errors).toEqual([]);
-  return { page: opened, context, outside };
+  return { page: opened, context, outside, errors };
 }
 
 async function drawDiagrams(
@@ -162,6 +176,145 @@ async function drawDiagrams(
       results.push(await drawer.draw(item.body, item.id));
     return results;
   }, items);
+}
+
+// What tells one chart series or pie slice from the next, in order.
+const chartSeries = [
+  ink.blue,
+  ink.red,
+  "#a45b9f",
+  "#0f825e",
+  "#8f0272",
+  "#5e69e8",
+];
+
+// Every color the deck profile may draw. A box the analyst has not colored
+// is light grey with a grey border and slide text; the other hues each say
+// something: a note, a Gantt task's status, a Gantt marker, a chart series.
+// Mermaid's own theme colors, lavender #ececff and #9370db among them, are
+// not here.
+const neutralFill = "#f4f4f5";
+const deckDiagramColors: ReadonlySet<string> = new Set([
+  ...chartSeries,
+  slideText,
+  paper,
+  neutralFill,
+  ink.grey,
+  // Groups, lifelines and frame labels.
+  "#f7f7f8",
+  "#c9c9d1",
+  "#a1a1aa",
+  "#71717a",
+  // Notes.
+  "#fff7d6",
+  "#a16207",
+  // Gantt tasks by status, and the marker line.
+  "#fde3c8",
+  "#9a3412",
+  "#431407",
+  "#93c5fd",
+  ink.blue,
+  "#e4e4e7",
+  "#fb9a84",
+  "#7c2d12",
+  ink.navy,
+]);
+
+// One drawing of each allowed type that uses every part the type colors by
+// itself: box shapes, groups, notes, frames, each arrow head, task statuses,
+// and more timeline sections than Mermaid's scale has hues.
+const colorSamples = [
+  "flowchart LR\n  A[Rect] -->|label| B(Round)\n  B --> C{Decision}\n  C -->|yes| D[(Database)]\n  C -.->|no| E([Stadium])\n  subgraph zone[Internal network]\n    B\n    D\n    subgraph inner[DMZ]\n      F{{Hexagon}}\n    end\n  end\n  F ==> G[/Slanted/]\n  G --> H((Circle))\n  H --> I>Flag]\n  I --> J[[Subroutine]]\n  J --> K(((Double)))\n  K --x L[\\Back\\]\n  L --o M[/Trap\\]\n  M <--> A",
+  "stateDiagram-v2\n  [*] --> Open\n  Open --> Contained : isolate\n  state Contained {\n    [*] --> Imaging\n    Imaging --> Rebuilt\n    --\n    [*] --> Reset\n  }\n  Contained --> pick\n  state pick <<choice>>\n  pick --> Closed : clean\n  pick --> Open : reinfected\n  state split <<fork>>\n  Closed --> split\n  split --> A1\n  split --> A2\n  state merge <<join>>\n  A1 --> merge\n  A2 --> merge\n  merge --> [*]\n  note right of Open : Under watch\n  Open : description line",
+  "sequenceDiagram\n  autonumber\n  actor Attacker\n  participant VPN as VPN gateway\n  participant DC\n  box Internal\n  participant FS as File server\n  end\n  Attacker->>VPN: Login\n  activate VPN\n  VPN-->>Attacker: Denied\n  deactivate VPN\n  Note over Attacker,VPN: Spray fails\n  loop Every hour\n    VPN->>DC: Check\n  end\n  alt found\n    DC->>FS: Read\n  else not found\n    DC--xFS: Drop\n  end\n  opt maybe\n    FS-)DC: Async\n  end\n  par one\n    DC->>FS: A\n  and two\n    DC->>VPN: B\n  end\n  critical Must\n    DC->>FS: C\n  option Fail\n    DC->>FS: D\n  end\n  break stop\n    DC->>FS: E\n  end\n  DC-|\\FS: top half\n  DC-|/FS: bottom half\n  DC-\\\\FS: top stick\n  DC-//FS: bottom stick\n  DC<<->>FS: both",
+  "gantt\n  title Response plan\n  dateFormat YYYY-MM-DD\n  axisFormat %d %b\n  section VPN\n  Stolen session :crit, s1, 2026-11-03, 1d\n  Critical active :crit, active, s2, after s1, 1d\n  Critical done :crit, done, s3, after s2, 1d\n  section Response\n  Cleanup :active, c1, after s1, 2d\n  Done task :done, c2, 2026-11-03, 1d\n  Plain task :c3, after c2, 2d\n  Milestone :milestone, m1, 2026-11-06, 0d\n  section Third\n  More :t1, 2026-11-04, 2d\n  section Fourth\n  Marker :vert, v1, 2026-11-05, 0d\n  Long label that sits outside its bar :t9, 2026-11-07, 1h",
+  "timeline\n  title Week one\n  section Access\n    3 Nov : Phishing : Session stolen\n    4 Nov : Hash reused\n  section Spread\n    5 Nov : Lateral movement\n  section Third\n    7 Nov : Exfil",
+  "timeline\n  title Days\n  1 : a\n  2 : b\n  3 : c\n  4 : d\n  5 : e\n  6 : f\n  7 : g\n  8 : h\n  9 : i\n  10 : j\n  11 : k\n  12 : l\n  13 : m",
+  // Seven lines, one more than the series colors; bars beside a line with
+  // both axes titled; and a pie of twelve slices, as many as Mermaid colors.
+  'xychart\n  title "Outbound data by host"\n  x-axis ["00", "08", "16"]\n  y-axis "GB" 0 --> 40\n  line "WS-014" [1, 3, 36]\n  line "FS-02" [4, 6, 30]\n  line "DC-01" [2, 2, 3]\n  line "VPN" [9, 20, 25]\n  line "MAIL" [5, 9, 9]\n  line "DNS" [7, 8, 12]\n  line "WEB" [11, 14, 18]',
+  'xychart\n  title "Alerts by severity"\n  x-axis "Week" ["44", "45", "46"]\n  y-axis "Alerts"\n  bar "High" [12, 30, 8]\n  bar "Medium" [40, 55, 22]\n  line "Closed" [35, 60, 20]',
+  'pie showData\n  title Alerts by source\n  "EDR" : 20\n  "Mail" : 15\n  "Proxy" : 12\n  "Firewall" : 10\n  "IDS" : 9\n  "DLP" : 8\n  "SIEM" : 7\n  "User" : 6\n  "DNS" : 5\n  "VPN" : 4\n  "WAF" : 3\n  "Other" : 1',
+  // A quadrant chart with every part named; a Sankey of seven nodes, one
+  // more than the series colors; and a fishbone three lines deep.
+  "quadrantChart\n  title Findings by effort and risk\n  x-axis Low effort --> High effort\n  y-axis Low risk --> High risk\n  quadrant-1 Plan\n  quadrant-2 Fix now\n  quadrant-3 Accept\n  quadrant-4 Watch\n  VPN without MFA: [0.2, 0.9]\n  Flat network: [0.85, 0.8]\n  Weak log retention: [0.35, 0.3]",
+  "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nWS-020,FS-02,7\nFS-02,Staging,18\nDC-01,Staging,2\nStaging,203.0.113.7,14\nStaging,198.51.100.9,6",
+  "ishikawa\n  Data left the network\n    People\n      Shared admin password\n    Technology\n      Flat network\n        Vendor exception\n      No DLP",
+];
+
+interface DrawnPaint {
+  readonly tag: string;
+  readonly fill: string | null;
+  readonly stroke: string | null;
+  readonly text: string;
+  // A text's size, and whether a fill lets nothing behind it show through.
+  readonly size: string | null;
+  readonly solid: boolean;
+}
+
+// What each converted drawing shows: a fill that is not transparent and a
+// stroke that has a width. The conversion writes both on every element, a
+// group's among them, which its parts inherit.
+function drawnPaints(
+  page: Page,
+  svgs: readonly string[],
+): Promise<DrawnPaint[][]> {
+  return page.evaluate(
+    (list) =>
+      list.map((svg) =>
+        [
+          ...new DOMParser()
+            .parseFromString(svg, "image/svg+xml")
+            .querySelectorAll(
+              "svg, g, rect, path, polygon, polyline, circle, ellipse, line, text, tspan",
+            ),
+        ].map((element) => {
+          const value = (name: string) => element.getAttribute(name);
+          const shown = Number(value("opacity")) > 0;
+          return {
+            tag: element.localName,
+            fill:
+              shown &&
+              element.localName !== "line" &&
+              value("fill") !== "none" &&
+              Number(value("fill-opacity")) > 0
+                ? value("fill")
+                : null,
+            stroke:
+              shown &&
+              value("stroke") !== "none" &&
+              Number.parseFloat(value("stroke-width") ?? "") > 0 &&
+              Number(value("stroke-opacity")) > 0
+                ? value("stroke")
+                : null,
+            text:
+              element.localName === "text" ? (element.textContent ?? "") : "",
+            size: element.localName === "text" ? value("font-size") : null,
+            solid:
+              Number(value("opacity")) === 1 &&
+              Number(value("fill-opacity")) === 1,
+          };
+        }),
+      ),
+    svgs,
+  );
+}
+
+// WCAG contrast of two #rrggbb colors.
+function contrast(a: string, b: string): number {
+  const luminance = (color: string) => {
+    const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
+      const channel = Number.parseInt(color.slice(at, at + 2), 16) / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const [light = 0, dark = 0] = [luminance(a), luminance(b)].sort(
+    (x, y) => y - x,
+  );
+  return (light + 0.05) / (dark + 0.05);
 }
 
 const diagram = (
@@ -289,8 +442,8 @@ describe("slide kit drawing in Chromium", () => {
     }
   });
 
-  it("draws the five allowed diagram types and refuses other types and Table 9-A constructs before any request leaves the page", async () => {
-    const { page, context, outside } = await openKit();
+  it("draws each allowed diagram type and refuses other types and Table 9-A constructs before any request leaves the page", async () => {
+    const { page, context, outside, errors } = await openKit();
     try {
       const failure = await page.evaluate(async (body) => {
         const { kit } = globalThis as unknown as KitGlobal;
@@ -329,6 +482,11 @@ describe("slide kit drawing in Chromium", () => {
         "gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d %b\n  section VPN\n  Stolen session :crit, s1, 2026-11-03, 1d\n  section Response\n  Cleanup :active, after s1, 2d",
         "timeline\n  title Week one\n  3 Nov : Phishing : Session stolen\n  4 Nov : Hash reused",
         "stateDiagram-v2\n  [*] --> Open\n  Open --> Contained : isolate\n  Contained --> [*]\n  note right of Open : Under watch",
+        'xychart\n  title "Failures and lockouts"\n  x-axis "Day" ["3 Nov", "4 Nov", "5 Nov"]\n  y-axis "Count" 0 --> 500\n  bar "Failures" [42, 61, 480]\n  line "Lockouts" [2, 5, 120]',
+        'pie title Initial access by vector\n  "Phishing" : 62\n  "Stolen credentials" : 27\n  "Exposed service" : 11',
+        "quadrantChart\n  title Hosts\n  x-axis Few alerts --> Many alerts\n  y-axis Low value --> High value\n  DC-01: [0.4, 0.9]\n  WS-014: [0.9, 0.3]",
+        "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nFS-02,Staging,12",
+        "ishikawa\n  Outage\n    People\n      One admin on call\n    Process",
       ];
       const drawn = await drawDiagrams(
         page,
@@ -339,12 +497,34 @@ describe("slide kit drawing in Chromium", () => {
       );
       expect(
         drawn.map((result) => (result.ok ? result.type : result.fault)),
-      ).toEqual(["flowchart", "sequence", "gantt", "timeline", "state"]);
+      ).toEqual([
+        "flowchart",
+        "sequence",
+        "gantt",
+        "timeline",
+        "state",
+        "xychart",
+        "pie",
+        "quadrant",
+        "sankey",
+        "fishbone",
+      ]);
       for (const result of drawn) {
         if (!result.ok) throw new Error("diagram refused");
         expect(result.svgs).toHaveLength(1);
         const svg = result.svgs[0] ?? "";
         expect(svg.startsWith("<svg ")).toBe(true);
+        // A drawing states its own size, that of its view box. Mermaid
+        // sizes a bar and line chart to its container whatever the profile
+        // says, so that one states none.
+        const root = /^<svg [^>]*>/.exec(svg)?.[0] ?? "";
+        const stated = (name: string) =>
+          new RegExp(` ${name}="([^"]*)"`).exec(root)?.[1];
+        expect([stated("width"), stated("height")], result.type).toEqual(
+          result.type === "xychart"
+            ? ["100%", undefined]
+            : (stated("viewBox") ?? "").split(" ").slice(2),
+        );
         for (const active of [
           "<foreignObject",
           "href",
@@ -353,15 +533,324 @@ describe("slide kit drawing in Chromium", () => {
           "<a ",
           "filter",
           "url(",
+          "Gradient",
         ])
           expect(svg).not.toContain(active);
       }
+      // Each type draws with the deck's colors and no other, so the only
+      // hues in a drawing are the analyst's and the ones that carry a
+      // status. Mermaid's theme would otherwise draw lavender boxes, a
+      // different hue for each timeline section, and its own text colors.
+      const colorItems = colorSamples.map((text, index) => ({
+        id: `color-${index}`,
+        body: diagram(text),
+      }));
+      const colored = await drawDiagrams(page, colorItems);
+      expect(
+        colored.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual([
+        "flowchart",
+        "state",
+        "sequence",
+        "gantt",
+        "timeline",
+        "timeline",
+        "xychart",
+        "xychart",
+        "pie",
+        "quadrant",
+        "sankey",
+        "fishbone",
+      ]);
+      const coloredSVGs = colored.map((result) =>
+        result.ok ? (result.svgs[0] ?? "") : "",
+      );
+      // REQ-RC-113: a second drawing of each is the same bytes.
+      expect(
+        (await drawDiagrams(page, colorItems)).map((result) =>
+          result.ok ? result.svgs[0] : null,
+        ),
+      ).toEqual(coloredSVGs);
+      const paints = await drawnPaints(page, coloredSVGs);
+      expect(
+        paints.map((paint) =>
+          [
+            ...new Set(
+              paint
+                .flatMap((found) => [found.fill, found.stroke])
+                .filter(
+                  (color): color is string =>
+                    color !== null && !deckDiagramColors.has(color),
+                ),
+            ),
+          ].sort(),
+        ),
+      ).toEqual(colorSamples.map(() => []));
+      const [
+        flowchart = [],
+        state = [],
+        sequence = [],
+        gantt = [],
+        sections = [],
+        days = [],
+        lines = [],
+        bars = [],
+        pie = [],
+        quadrant = [],
+        sankey = [],
+        fishbone = [],
+      ] = paints;
+      const colorsOf = (
+        paint: readonly DrawnPaint[],
+        tag: string,
+        part: "fill" | "stroke",
+      ) =>
+        [
+          ...new Set(
+            paint
+              .filter((found) => found.tag === tag)
+              .map((found) => found[part])
+              .filter((color) => color !== null),
+          ),
+        ].sort();
+      // A box nobody colored: light grey, a grey border, slide text.
+      for (const [paint, label] of [
+        [flowchart, "Rect"],
+        [state, "Closed"],
+      ] as const) {
+        expect(
+          paint.some(
+            (found) =>
+              found.tag === "rect" &&
+              found.fill === neutralFill &&
+              found.stroke === ink.grey,
+          ),
+        ).toBe(true);
+        expect(paint.find((found) => found.text === label)?.fill).toBe(
+          slideText,
+        );
+      }
+      // A timeline draws grey nodes, grey lines and slide text in every
+      // section and for every period, past the twelve steps of Mermaid's
+      // scale.
+      for (const paint of [sections, days])
+        expect(
+          [
+            ...new Set(
+              paint
+                .flatMap((found) => [found.fill, found.stroke])
+                .filter((color) => color !== null),
+            ),
+          ].sort(),
+        ).toEqual([slideText, ink.grey, neutralFill]);
+      // A sequence message's line is grey as a flowchart arrow is, a
+      // lifeline lighter, and a frame's line between the two.
+      expect(colorsOf(sequence, "line", "stroke")).toEqual([
+        ink.grey,
+        "#71717a",
+        "#a1a1aa",
+      ]);
+      // A Gantt section's band is grey or white; a task's fill is its
+      // status, and its label is dark on that fill.
+      expect(colorsOf(gantt, "rect", "fill")).toEqual([
+        "#93c5fd",
+        "#e4e4e7",
+        neutralFill,
+        "#fb9a84",
+        "#fde3c8",
+        paper,
+      ]);
+      expect(colorsOf(gantt, "text", "fill")).toEqual([
+        ink.navy,
+        slideText,
+        "#431407",
+      ]);
+      // A chart's lines and bars take the series colors in order and its
+      // axes are grey; a seventh line takes the first color again. Every
+      // word is slide text, a legend entry beside its colored mark.
+      const inOrder = (
+        paint: readonly DrawnPaint[],
+        tag: string,
+        part: "fill" | "stroke",
+      ) =>
+        paint
+          .filter((found) => found.tag === tag)
+          .map((found) => found[part])
+          .filter(
+            (color): color is string =>
+              color !== null && chartSeries.includes(color),
+          )
+          .filter((color, at, all) => color !== all[at - 1]);
+      expect(inOrder(lines, "path", "stroke").slice(0, 7)).toEqual([
+        ...chartSeries,
+        chartSeries[0],
+      ]);
+      expect(colorsOf(lines, "path", "stroke")).toEqual(
+        [...chartSeries, ink.grey].sort(),
+      );
+      expect(inOrder(bars, "rect", "fill").slice(0, 2)).toEqual(
+        chartSeries.slice(0, 2),
+      );
+      expect(colorsOf(bars, "path", "stroke")).toEqual(
+        [chartSeries[2], ink.grey].sort(),
+      );
+      for (const chart of [lines, bars])
+        expect(colorsOf(chart, "text", "fill")).toEqual([slideText]);
+      // A chart's words are drawn at the profile's sizes: a title, then an
+      // axis title, then the axis labels and the legend.
+      const sizeOf = (paint: readonly DrawnPaint[], word: string) =>
+        paint.find((found) => found.tag === "text" && found.text === word)
+          ?.size;
+      const sizesOf = (paint: readonly DrawnPaint[]) =>
+        [
+          ...new Set(
+            paint
+              .filter((found) => found.tag === "text")
+              .map((found) => found.size),
+          ),
+        ].sort();
+      expect(
+        ["Alerts by severity", "Week", "Alerts", "46", "High"].map((word) =>
+          sizeOf(bars, word),
+        ),
+      ).toEqual(["20px", "17px", "17px", "15px", "15px"]);
+      for (const chart of [lines, bars])
+        expect(sizesOf(chart)).toEqual(["15px", "17px", "20px"]);
+      // A pie's slices take the series colors and, from the seventh, the
+      // colors after the first, so the last slice of twelve is not the
+      // color of the first slice it touches. The slide shows between
+      // slices, a percentage is white on its slice, and the title and the
+      // legend are slide text.
+      expect(inOrder(pie, "path", "fill")).toEqual([
+        ...chartSeries,
+        ...chartSeries.slice(1),
+        chartSeries[1],
+      ]);
+      expect(colorsOf(pie, "path", "stroke")).toEqual([paper]);
+      expect(colorsOf(pie, "circle", "stroke")).toEqual([]);
+      // A slice is solid: the contrast measured below is that of white on
+      // the slice's own color, with nothing of the slide showing through.
+      expect(
+        pie
+          .filter((found) => found.tag === "path" && found.fill !== null)
+          .map((found) => found.solid),
+      ).toEqual(Array.from({ length: 12 }, () => true));
+      const pieWords = pie.filter((found) => found.tag === "text");
+      expect(pieWords.map((found) => found.text)).toContain("EDR [20]");
+      for (const word of pieWords)
+        expect(word.fill, word.text).toBe(
+          /^\d+%$/.test(word.text) ? paper : slideText,
+        );
+      expect(
+        ["Alerts by source", "EDR [20]", "20%"].map((word) =>
+          sizeOf(pie, word),
+        ),
+      ).toEqual(["20px", "17px", "17px"]);
+      expect(sizesOf(pie)).toEqual(["17px", "20px"]);
+      // Design §13.2: text 4.5:1 on what it sits on, a border 3:1 on the
+      // slide. A series color is a mark on the slide and, in a pie, what a
+      // white percentage sits on.
+      expect(contrast(slideText, neutralFill)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(ink.grey, paper)).toBeGreaterThanOrEqual(3);
+      expect(contrast(ink.grey, neutralFill)).toBeGreaterThanOrEqual(3);
+      for (const color of chartSeries)
+        expect(contrast(color, paper), color).toBeGreaterThanOrEqual(4.5);
+      // A quadrant chart's four fields are the neutral fill behind grey
+      // lines and its points the first series color. Every word is slide
+      // text at a chart's sizes: the title, then the axis and field names,
+      // then a point's name.
+      expect(colorsOf(quadrant, "rect", "fill")).toEqual([neutralFill]);
+      expect(colorsOf(quadrant, "line", "stroke")).toEqual([ink.grey]);
+      expect(colorsOf(quadrant, "circle", "fill")).toEqual([chartSeries[0]]);
+      expect(colorsOf(quadrant, "text", "fill")).toEqual([slideText]);
+      expect(
+        [
+          "Findings by effort and risk",
+          "High effort",
+          "Low risk",
+          "Fix now",
+          "Flat network",
+        ].map((word) => sizeOf(quadrant, word)),
+      ).toEqual(["20px", "17px", "17px", "17px", "15px"]);
+      expect(sizesOf(quadrant)).toEqual(["15px", "17px", "20px"]);
+      // A Sankey's nodes take the series colors in the order the text
+      // first names them, the seventh the first color again, and each link
+      // the color of the node it leaves, so no link is a gradient. A name
+      // is slide text on a halo of the slide's paper, its value after it.
+      const partsOf = (
+        paint: readonly DrawnPaint[],
+        tag: string,
+        part: "fill" | "stroke",
+      ) =>
+        paint.filter((found) => found.tag === tag).map((found) => found[part]);
+      expect(partsOf(sankey, "rect", "fill")).toEqual([
+        ...chartSeries,
+        chartSeries[0],
+      ]);
+      expect(partsOf(sankey, "path", "stroke")).toEqual(
+        [0, 0, 3, 1, 2, 4, 4].map((at) => chartSeries[at]),
+      );
+      expect(colorsOf(sankey, "path", "fill")).toEqual([]);
+      expect(colorsOf(sankey, "text", "fill")).toEqual([slideText]);
+      expect(colorsOf(sankey, "text", "stroke")).toEqual([paper]);
+      expect(
+        sankey
+          .filter((found) => found.tag === "text")
+          .map((found) => found.text.replace(/\s+/g, " ")),
+      ).toContain("Staging (20)");
+      // A fishbone's spine, ribs and arrowheads are grey, its head and
+      // the boxes of its first causes the neutral fill, and its words slide
+      // text at the size its layout spaces lines for.
+      expect(colorsOf(fishbone, "line", "stroke")).toEqual([ink.grey]);
+      expect(colorsOf(fishbone, "rect", "fill")).toEqual([neutralFill]);
+      expect(colorsOf(fishbone, "path", "fill")).toEqual([
+        ink.grey,
+        neutralFill,
+      ]);
+      expect(colorsOf(fishbone, "text", "fill")).toEqual([slideText]);
+      expect(sizeOf(fishbone, "People")).toBe("16px");
+      expect(sizeOf(fishbone, "No DLP")).toBe("16px");
+      expect(sizesOf(fishbone)).toEqual(["14px", "16px"]);
       const refused = await drawDiagrams(page, [
-        { id: "other-0", body: diagram('pie\n  "A" : 1') },
+        {
+          id: "other-0",
+          body: diagram("erDiagram\n  HOST ||--o{ ALERT : raises"),
+        },
         { id: "other-1", body: diagram("classDiagram\n  class A") },
         { id: "other-2", body: diagram("mindmap\n  root") },
         { id: "other-3", body: diagram("not a diagram at all") },
         { id: "bad-0", body: diagram("flowchart LR\n  A -->|") },
+        // Charts Mermaid cannot lay out: one with nothing to plot, on
+        // which it fails; statements with fewer values than the axis has
+        // categories, for which it would write NaN; and a bar below the
+        // start of its axis, for which it would write a negative length.
+        // The last three are refused before Mermaid draws.
+        { id: "bad-1", body: diagram('xychart\n  x-axis ["a", "b"]') },
+        {
+          id: "bad-2",
+          body: diagram('xychart\n  x-axis ["a", "b", "c"]\n  bar [5]'),
+        },
+        {
+          id: "bad-3",
+          body: diagram('xychart\n  x-axis ["a", "b", "c"]\n  line [5]'),
+        },
+        {
+          id: "bad-4",
+          body: diagram(
+            'xychart horizontal\n  x-axis ["a", "b"]\n  y-axis "n" 100 --> 500\n  bar [42, 300]',
+          ),
+        },
+        // Sankeys Mermaid cannot lay out, for which it would write NaN: a
+        // value below zero, one that is no number, one past what its
+        // arithmetic holds, and no value above zero. Links that run in a
+        // circle have no columns. None is handed to Mermaid.
+        { id: "bad-5", body: diagram("sankey\n\nA,B,-5\nA,C,10") },
+        { id: "bad-6", body: diagram("sankey\n\nA,B,many\nA,C,10") },
+        { id: "bad-7", body: diagram("sankey\n\nA,B,1e300\nA,C,10") },
+        { id: "bad-8", body: diagram("sankey\n\nA,B,0\nA,C,0") },
+        { id: "bad-9", body: diagram("sankey\n\nA,B,1\nB,A,1") },
+        // A node Mermaid cannot color, whose link it would leave out.
+        { id: "bad-10", body: diagram("sankey\n\n__proto__,B,5\nA,B,1") },
         {
           id: "construct-0",
           body: diagram(
@@ -401,14 +890,545 @@ describe("slide kit drawing in Chromium", () => {
         { reason: "diagram_type_unsupported", construct: null },
         { reason: "diagram_type_unsupported", construct: null },
         { reason: "diagram_unparsable", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
         { reason: "diagram_construct_refused", construct: "directive" },
         { reason: "diagram_construct_refused", construct: "href" },
         { reason: "diagram_construct_refused", construct: "img" },
         { reason: "diagram_construct_refused", construct: "icon" },
         { reason: "diagram_construct_refused", construct: "icon" },
       ]);
+      // Each word the kit says begins a diagram of an allowed type is one
+      // the pinned Mermaid detects as that type, and the kit's reading of a
+      // text's first word agrees with Mermaid's for every type it allows.
+      const begun = diagramTypes.flatMap((type) =>
+        diagramHeaders[type].map((word) => ({ type, word })),
+      );
+      const detected = await page.evaluate(
+        (words) => {
+          const { kit } = globalThis as unknown as KitGlobal;
+          return words.map((word) => {
+            try {
+              return kit.mermaid.detectType(`${word}\n  A`);
+            } catch {
+              return null;
+            }
+          });
+        },
+        begun.map(({ word }) => word),
+      );
+      expect(
+        detected.map((type) =>
+          type === null ? null : allowedDiagramType(type),
+        ),
+      ).toEqual(begun.map(({ type }) => type));
+      expect(
+        begun.map(({ word }) => diagramHeaderType(`${word}\n  A`)),
+      ).toEqual(begun.map(({ type }) => type));
+      expect(begun).toHaveLength(15);
       // Nothing reached Mermaid's drawing: no request left the page.
       expect(outside).toEqual([]);
+      // The browser was handed nothing it could not draw.
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Report Composition RC-FIX-125, as far as the kit draws: each chart at
+  // its Table 9-A bound and one past it.
+  it("draws a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds to the same bytes twice, and refuses each one past its bound by name", async () => {
+    const { page, context, outside, errors } = await openKit();
+    try {
+      const values = (count: number) =>
+        Array.from({ length: count }, (_, at) => (at % 17) + 1).join(", ");
+      const categories = (count: number) =>
+        Array.from({ length: count }, (_, at) => `"h${at}"`).join(", ");
+      // A statement plots one value for each category the axis lists.
+      const byCategory = (count: number, statements: readonly string[]) =>
+        [
+          "xychart",
+          `  x-axis [${categories(count)}]`,
+          ...statements.map((statement) => `  ${statement}`),
+        ].join("\n");
+      // Without categories a statement plots each value it gives.
+      const byNumber = (count: number) =>
+        `xychart\n  x-axis "Minute" 0 --> ${count - 1}\n  line [${values(count)}]`;
+      const slices = (count: number) =>
+        [
+          "pie",
+          '  "first" : 500',
+          ...Array.from(
+            { length: count - 1 },
+            (_, at) => `  "s${at}" : ${(at % 9) + 1}`,
+          ),
+        ].join("\n");
+      const atBound = [
+        // Four statements over a hundred categories; the last gives more
+        // values than there are categories and plots a hundred of them.
+        byCategory(100, [
+          `bar [${values(100)}]`,
+          `line [${values(100)}]`,
+          `bar [${values(100)}]`,
+          `line [${values(150)}]`,
+        ]),
+        byCategory(400, [`line [${values(400)}]`]),
+        byNumber(400),
+        slices(160),
+      ].map((text, index) => ({ id: `bound-${index}`, body: diagram(text) }));
+      const first = await drawDiagrams(page, atBound);
+      expect(
+        first.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual(["xychart", "xychart", "xychart", "pie"]);
+      const second = await drawDiagrams(page, atBound);
+      expect(second).toEqual(first);
+      // What was counted was drawn: the points of each line, and a legend
+      // entry for each of the hundred and sixty slices.
+      const boundSVGs = first.map((result) =>
+        result.ok ? (result.svgs[0] ?? "") : "",
+      );
+      const linePoints = await page.evaluate(
+        ([svgs, colors]) =>
+          svgs.map((svg) =>
+            [
+              ...new DOMParser()
+                .parseFromString(svg, "image/svg+xml")
+                .querySelectorAll("path"),
+            ]
+              .filter((path) =>
+                colors.includes(path.getAttribute("stroke") ?? ""),
+              )
+              .map(
+                (path) =>
+                  (path.getAttribute("d") ?? "").match(/[ML]/g)?.length ?? 0,
+              ),
+          ),
+        [boundSVGs, chartSeries] as const,
+      );
+      expect(linePoints).toEqual([[100, 100], [400], [400], []]);
+      const [, , , pie = []] = await drawnPaints(page, boundSVGs);
+      expect(
+        pie.filter(
+          (found) => found.tag === "text" && /^(first|s\d+)$/.test(found.text),
+        ),
+      ).toHaveLength(160);
+
+      const past = await drawDiagrams(
+        page,
+        [
+          // A fifth statement counts a value for each category though it
+          // gives one.
+          byCategory(100, [
+            `bar [${values(100)}]`,
+            `line [${values(100)}]`,
+            `bar [${values(100)}]`,
+            `line [${values(100)}]`,
+            "bar [1]",
+          ]),
+          byCategory(401, [`line [${values(401)}]`]),
+          byNumber(401),
+          slices(161),
+        ].map((text, index) => ({ id: `past-${index}`, body: diagram(text) })),
+      );
+      const refusedBy = (construct: string) => ({
+        ok: false,
+        fault: { reason: "diagram_construct_refused", construct },
+      });
+      expect(past).toEqual([
+        refusedBy("xychart_values"),
+        refusedBy("xychart_values"),
+        refusedBy("xychart_values"),
+        refusedBy("pie_slices"),
+      ]);
+      expect(outside).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Report Composition RC-FIX-127, as far as the kit draws: each further
+  // type at its Table 9-A bound and one past it.
+  it("draws a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds to the same bytes twice, the Sankey without a gradient and with room for every node, and refuses each one past its bound by name", async () => {
+    const { page, context, outside, errors } = await openKit();
+    try {
+      const rows = <T>(count: number, row: (at: number) => T) =>
+        Array.from({ length: count }, (_, at) => row(at));
+      // Sixteen points across and as many rows up as the count needs.
+      const points = (count: number) =>
+        [
+          "quadrantChart",
+          "  title Hosts",
+          "  x-axis Few alerts --> Many alerts",
+          "  y-axis Low value --> High value",
+          ...rows(
+            count,
+            (at) =>
+              `  Host ${at}: [${(((at % 16) * 6 + 5) / 100).toFixed(2)}, ${((Math.floor(at / 16) * 9 + 5) / 100).toFixed(2)}]`,
+          ),
+        ].join("\n");
+      const sankey = (links: readonly string[]) =>
+        ["sankey", "", ...links].join("\n");
+      // Every link into one node, so a column holds as many nodes as there
+      // are links; and twenty sources into thirteen sinks.
+      const fan = (count: number) =>
+        sankey(rows(count, (at) => `Host ${at},Staging,${(at % 9) + 1}`));
+      const mesh = (count: number) =>
+        sankey(
+          rows(count, (at) => `S${at % 20},T${(at * 3) % 13},${(at % 9) + 1}`),
+        );
+      // Eight causes, and the rest shared among them one line deeper.
+      const causes = (count: number) => {
+        const lines = ["ishikawa", "  Data left the network"];
+        for (let branch = 0; branch < 8; branch += 1) {
+          lines.push(`    Branch ${branch}`);
+          for (let at = 8 + branch; at < count; at += 8)
+            lines.push(`      Cause ${at}`);
+        }
+        return lines.join("\n");
+      };
+      const atBound = [points(160), fan(160), mesh(160), causes(160)].map(
+        (text, index) => ({ id: `bound-${index}`, body: diagram(text) }),
+      );
+      const first = await drawDiagrams(page, atBound);
+      expect(
+        first.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual(["quadrant", "sankey", "sankey", "fishbone"]);
+      expect(await drawDiagrams(page, atBound)).toEqual(first);
+      const boundSVGs = first.map((result) =>
+        result.ok ? (result.svgs[0] ?? "") : "",
+      );
+      // REQ-RC-112: no link is a gradient, which the deck SVG list refuses.
+      for (const svg of boundSVGs) {
+        expect(svg).not.toContain("Gradient");
+        expect(svg).not.toContain("url(");
+      }
+      // What was counted was drawn: a circle for each point, a path for
+      // each link and a line of text for the effect and each cause.
+      const [quadrant = [], fanned = [], meshed = [], fishbone = []] =
+        await drawnPaints(page, boundSVGs);
+      const count = (paint: readonly DrawnPaint[], tag: string) =>
+        paint.filter((found) => found.tag === tag).length;
+      expect(count(quadrant, "circle")).toBe(160);
+      expect([count(fanned, "path"), count(fanned, "rect")]).toEqual([
+        160, 161,
+      ]);
+      expect([count(meshed, "path"), count(meshed, "rect")]).toEqual([160, 33]);
+      expect(count(fishbone, "text")).toBe(161);
+
+      // A Sankey's nodes stand in the columns the kit planned for, and
+      // each has a height: Mermaid's own 400 px would leave a column of
+      // sixteen or more none. The shapes are those of the plan's test.
+      const shapes = [
+        ["A,B,1", "B,C,1", "A,C,1"],
+        ["A,B,1", "B,C,1", "A,X,1", "B,Y,1"],
+        ["S1,H1,1", "S2,H1,1", "S3,H2,1", "H1,T,2", "H2,T,1"],
+        rows(16, (at) => `S${at},T,1`),
+        rows(40, (at) => `S${at},T,${(at % 5) + 1}`),
+      ].map((links, index) => ({
+        id: `shape-${index}`,
+        body: diagram(sankey(links)),
+      }));
+      const shaped = await drawDiagrams(page, shapes);
+      expect(
+        shaped.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual(shapes.map(() => "sankey"));
+      const columns = await page.evaluate(
+        (svgs) =>
+          svgs.map((svg) => {
+            const nodes = [
+              ...new DOMParser()
+                .parseFromString(svg, "image/svg+xml")
+                .querySelectorAll("rect"),
+            ].map((rect) => ({
+              column: rect.parentElement?.getAttribute("x") ?? "",
+              height: Number(rect.getAttribute("height")),
+            }));
+            const held = new Map<string, number>();
+            for (const { column } of nodes)
+              held.set(column, (held.get(column) ?? 0) + 1);
+            return {
+              columns: held.size,
+              tallest: Math.max(...held.values()),
+              least: Math.min(...nodes.map(({ height }) => height)),
+            };
+          }),
+        [
+          ...shaped.map((result) => (result.ok ? (result.svgs[0] ?? "") : "")),
+          boundSVGs[1] ?? "",
+          boundSVGs[2] ?? "",
+        ],
+      );
+      expect(columns.map(({ columns, tallest }) => [columns, tallest])).toEqual(
+        [
+          [3, 1],
+          [3, 3],
+          [3, 3],
+          [2, 16],
+          [2, 40],
+          [2, 160],
+          [2, 20],
+        ],
+      );
+      for (const { least } of columns) expect(least).toBeGreaterThan(1);
+
+      const past = await drawDiagrams(
+        page,
+        [points(161), fan(161), mesh(161), causes(161)].map((text, index) => ({
+          id: `past-${index}`,
+          body: diagram(text),
+        })),
+      );
+      const refusedBy = (construct: string) => ({
+        ok: false,
+        fault: { reason: "diagram_construct_refused", construct },
+      });
+      expect(past).toEqual([
+        refusedBy("quadrant_points"),
+        refusedBy("sankey_links"),
+        refusedBy("sankey_links"),
+        refusedBy("fishbone_causes"),
+      ]);
+      expect(outside).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Report Composition RC-FIX-126, as far as the kit draws: boxes that name
+  // icons of the deck icon list under ELK and with hand placement, a name
+  // outside the list, and a participant's icon.
+  it("draws flowchart boxes with listed icons under ELK and with hand placement to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws", async () => {
+    const { page, context, outside, errors } = await openKit();
+    try {
+      const map = [
+        "flowchart LR",
+        '  ATT@{ icon: "deck:attacker", label: "Attacker" } -->|1 phish| WS[WS-207]@{ icon: "deck:workstation" }',
+        '  WS -->|2 token| DC@{ icon: "deck:server", label: "DC-01", form: "square" }',
+        "  DC --> DB[(Customer DB)]",
+        "  subgraph tenant[Tenant]",
+        '    M@{ icon: "deck:mail", label: "Mail", pos: "t", h: 64 }',
+        '    K[Key vault]:::red@{ icon: "deck:key" }',
+        "  end",
+        "  DC --> M",
+        "  M --> K",
+        "  classDef red fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b",
+      ].join("\n");
+      const used = [
+        "attacker",
+        "workstation",
+        "server",
+        "mail",
+        "key",
+      ] as const;
+      const positions = [
+        { box: "ATT", x: 80, y: 120 },
+        { box: "WS", x: 280, y: 120 },
+        { box: "DC", x: 480, y: 120 },
+        { box: "DB", x: 480, y: 300 },
+        { box: "M", x: 700, y: 100 },
+        { box: "K", x: 700, y: 280 },
+      ];
+      // Every icon of the list, each on a box of its own.
+      const every = [
+        "flowchart TB",
+        ...deckIconNames.map(
+          (name, at) => `  n${at}@{ icon: "deck:${name}", label: "${name}" }`,
+        ),
+      ].join("\n");
+      const items = [
+        { id: "icons-elk", body: diagram(map) },
+        { id: "icons-placed", body: diagram(map, { positions }) },
+        { id: "icons-every", body: diagram(every) },
+      ];
+      const first = await drawDiagrams(page, items);
+      expect(
+        first.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual(["flowchart", "flowchart", "flowchart"]);
+      // REQ-RC-113: a second drawing of each is the same bytes.
+      expect(await drawDiagrams(page, items)).toEqual(first);
+      const [elk = "", placed = "", all = ""] = first.map((result) =>
+        result.ok ? (result.svgs[0] ?? "") : "",
+      );
+      expect(placed).not.toBe(elk);
+      // Each glyph is the kit's own data, drawn as shapes: every element of
+      // every named icon is in the drawing as the kit holds it.
+      const drawn = (svg: string, name: (typeof deckIconNames)[number]) =>
+        deckIconGlyphs[name].every(([tag, attributes]) =>
+          new RegExp(
+            `<${tag}(?= )(?=[^>]* ${Object.entries(attributes)
+              .map(([attribute, value]) => `${attribute}="${value}"`)
+              .join("[^>]*>)(?=[^>]* ")}[^>]*>)`,
+          ).test(svg),
+        );
+      for (const name of used) {
+        expect(drawn(elk, name), name).toBe(true);
+        expect(drawn(placed, name), name).toBe(true);
+      }
+      for (const name of deckIconNames)
+        expect(drawn(all, name), name).toBe(true);
+      // The cylinder is a shape; no glyph is drawn that no box names.
+      expect(drawn(elk, "database")).toBe(false);
+      // A hand-placed icon box is drawn with its centre at the given point.
+      for (const position of positions)
+        expect(placed, position.box).toContain(
+          `transform="translate(${position.x}, ${position.y})"`,
+        );
+      // Nothing in an icon box is drawn from an address, a font glyph or an
+      // image, and Mermaid's placeholder for an unknown icon is not drawn.
+      for (const svg of [elk, placed, all]) {
+        for (const active of [
+          "<foreignObject",
+          "href",
+          "<script",
+          "<image",
+          "<a ",
+          "<use",
+          "filter",
+          "url(",
+          "Gradient",
+          "#087ebf",
+        ])
+          expect(svg).not.toContain(active);
+      }
+      // The deck's colors and no other. A glyph takes its box's line color:
+      // grey on a box the analyst has not colored, and the color's own
+      // line on a colored one.
+      const paints = await drawnPaints(page, [elk, placed, all]);
+      expect(
+        paints.map((paint) =>
+          [
+            ...new Set(
+              paint
+                .flatMap((found) => [found.fill, found.stroke])
+                .filter(
+                  (color): color is string =>
+                    color !== null && !deckDiagramColors.has(color),
+                ),
+            ),
+          ].sort(),
+        ),
+      ).toEqual([[], [], []]);
+      const glyphStrokes = await page.evaluate(
+        (svg) =>
+          Object.fromEntries(
+            [
+              ...new DOMParser()
+                .parseFromString(svg, "image/svg+xml")
+                .querySelectorAll("svg svg"),
+            ].map((glyph) => {
+              // The box's group: the nearest that holds its label too.
+              let box = glyph.parentElement;
+              while (box && !box.querySelector("text")) box = box.parentElement;
+              const strokes = new Set(
+                [...glyph.querySelectorAll("path, rect, circle, line")].map(
+                  (shape) =>
+                    `${shape.getAttribute("stroke")} ${shape.getAttribute("fill")} ${shape.getAttribute("stroke-width")}`,
+                ),
+              );
+              return [
+                box?.querySelector("text")?.textContent?.trim() ?? "",
+                [...strokes].sort(),
+              ];
+            }),
+          ),
+        elk,
+      );
+      expect(glyphStrokes).toEqual({
+        Attacker: [`${ink.grey} none 2px`],
+        "WS-207": [`${ink.grey} none 2px`],
+        "DC-01": [`${ink.grey} none 2px`],
+        Mail: [`${ink.grey} none 2px`],
+        "Key vault": [`${ink.red} none 2px`],
+      });
+      // Reveals and dimmed boxes treat an icon box as any box (REQ-RC-107).
+      const [revealed, dimmed] = await drawDiagrams(page, [
+        {
+          id: "icons-revealed",
+          body: diagram(map, {
+            reveals: [{ step: 1, boxes: ["DC"], arrows: [] }],
+          }),
+        },
+        { id: "icons-dimmed", body: diagram(map, { dimmed_boxes: ["ATT"] }) },
+      ]);
+      if (!revealed?.ok || !dimmed?.ok) throw new Error("refused");
+      const [before = "", after = ""] = revealed.svgs;
+      expect(revealed.svgs).toHaveLength(2);
+      expect(drawn(before, "server")).toBe(false);
+      expect(before).not.toContain("DC-01");
+      expect(drawn(before, "attacker")).toBe(true);
+      expect(drawn(after, "server")).toBe(true);
+      expect(after).toContain("DC-01");
+      const opacities = await page.evaluate((svg) => {
+        const opacity = (element: Element | null): number =>
+          element
+            ? Number(element.getAttribute("opacity") ?? "1") *
+              opacity(element.parentElement)
+            : 1;
+        const root = new DOMParser().parseFromString(
+          svg,
+          "image/svg+xml",
+        ).documentElement;
+        return {
+          texts: Object.fromEntries(
+            [...root.querySelectorAll("text")].map((text) => [
+              text.textContent?.trim() ?? "",
+              opacity(text),
+            ]),
+          ),
+          glyphs: [...root.querySelectorAll("svg svg")].map(opacity).sort(),
+        };
+      }, dimmed.svgs[0] ?? "");
+      expect(opacities.texts).toMatchObject({
+        Attacker: 0.4,
+        "WS-207": 1,
+        "DC-01": 1,
+        Mail: 1,
+      });
+      // One glyph of the five is faded with its box.
+      expect(opacities.glyphs).toEqual([0.4, 1, 1, 1, 1]);
+      // What is refused is refused before Mermaid draws: an icon outside
+      // the list, an icon of another pack, a participant's icon, and a
+      // size Mermaid would write into the drawing as no length.
+      const refusals = await drawDiagrams(
+        page,
+        [
+          'flowchart LR\n  A@{ icon: "deck:fingerprint", label: "Print" } --> B',
+          'flowchart LR\n  A@{ icon: "deck:server" } --> B@{ icon: "mdi:server" }',
+          'flowchart LR\n  A@{ icon: "server" } --> B',
+          'sequenceDiagram\n  participant A\n  properties A: {"icon": "deck:server"}\n  A->>A: hi',
+          'flowchart LR\n  A@{ icon: "deck:server", h: "abc" } --> B',
+          'flowchart LR\n  A@{ icon: "deck:server", h: -20 } --> B',
+          'flowchart LR\n  A@{ icon: "deck:server", w: .inf } --> B',
+        ].map((text, index) => ({
+          id: `icons-refused-${index}`,
+          body: diagram(text),
+        })),
+      );
+      expect(
+        refusals.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual([
+        { reason: "diagram_construct_refused", construct: "icon" },
+        { reason: "diagram_construct_refused", construct: "icon" },
+        { reason: "diagram_construct_refused", construct: "icon" },
+        { reason: "diagram_construct_refused", construct: "icon" },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+      ]);
+      // No glyph came from outside the page, and the browser was handed
+      // nothing it could not draw.
+      expect(outside).toEqual([]);
+      expect(errors).toEqual([]);
     } finally {
       await context.close();
     }

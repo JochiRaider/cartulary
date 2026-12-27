@@ -7,7 +7,11 @@
 // parent page with the slide kit's drawer, the same drawer the export page
 // uses, and the page admits every drawing again before showing it.
 
-import { createDiagramDrawer, diagramRenderID } from "@cartulary/slide-kit";
+import {
+  createDiagramDrawer,
+  diagramRenderID,
+  refusedStatementLine,
+} from "@cartulary/slide-kit";
 import {
   clusterDb,
   createCommonLayoutRenderer,
@@ -51,14 +55,16 @@ async function draw({
       places: true,
     });
     // The drawer says only that the text does not parse; parsing it again
-    // with the same configuration yields Mermaid's error and its line.
-    const line =
-      !result.ok && result.fault.reason === "diagram_unparsable"
+    // with the same configuration yields Mermaid's error and its line. A
+    // statement a text check refuses stands on a line the kit names.
+    const line = result.ok
+      ? null
+      : result.fault.reason === "diagram_unparsable"
         ? await mermaid.mermaidAPI.getDiagramFromText(body.mermaid).then(
             () => null,
             (error: unknown) => diagramErrorLine(body.mermaid, error),
           )
-        : null;
+        : refusedStatementLine(body.mermaid, result.fault);
     return { request, result, line };
   } catch {
     return {

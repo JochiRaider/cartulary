@@ -7,7 +7,7 @@ import {
   reportBuilderTestId,
 } from "@cartulary/ui-contracts";
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import { test as base, expect } from "./fixtures";
 import {
   openIncidentAsTrackedUser,
@@ -45,6 +45,7 @@ import { digest, template } from "./support/reportBuilder/deckBinding";
 import {
   type DeckDocument,
   deckSchemaId,
+  diagramBlock,
   imageBlock,
   itemAt,
   listDeckExports,
@@ -117,11 +118,24 @@ async function printDeck(
 // Mermaid emits a zero-width break opportunity for an empty sequence label.
 const compact = (text: string) => text.replace(/\s|\u200b/g, "");
 
+interface PresentOptions {
+  readonly storyFocus?: string;
+  readonly pictures?: boolean;
+  /** A check of each slide as Present draws it, before its picture. */
+  readonly each?: (frame: Locator, slideId: string) => Promise<void>;
+}
+
+// Each step's picture is kept for a story deck, whose frame is also checked
+// against the selected box, and when pictures are asked for.
 async function present(
   page: Page,
   deck: DeckDocument,
   steps: number[],
-  storyFocus?: string,
+  {
+    storyFocus,
+    pictures = storyFocus !== undefined,
+    each,
+  }: PresentOptions = {},
 ) {
   await selectSlide(page, itemAt(deck.slides, 0, "First slide").slide_id);
   await control(page, "present").click();
@@ -147,6 +161,7 @@ async function present(
       const frame = view.locator(".slide");
       if (storyFocus !== undefined)
         await checkStoryFrame(frame, slide, storyFocus, i);
+      await each?.(frame, slide.slide_id);
       for (const block of slideBlocks(slide))
         if (block.image)
           await expect(
@@ -189,10 +204,9 @@ async function present(
         step: i + 1,
         last: i + 1 === count,
         text: compact(text),
-        png:
-          storyFocus === undefined
-            ? null
-            : await frame.screenshot({ scale: "css", animations: "disabled" }),
+        png: pictures
+          ? await frame.screenshot({ scale: "css", animations: "disabled" })
+          : null,
       });
     }
   }
@@ -612,7 +626,9 @@ test("All shared story decks draw with current sources and every presentation st
       );
       slides++;
     }
-    const frames = await present(page, doc, steps, story.selected_box);
+    const frames = await present(page, doc, steps, {
+      storyFocus: story.selected_box,
+    });
     pages += frames.length;
     for (const mode of ["steps", "slides"] as const) {
       const expected =
@@ -668,6 +684,191 @@ test("All shared story decks draw with current sources and every presentation st
   await expect(
     page.getByTestId(reportBuilderBlockTestId("b_key", "changed")),
   ).toBeVisible();
+});
+
+// A deck icon is drawn as a glyph on the icon grid, in strokes of the box's
+// line color and no fill.
+async function expectDeckIcons(slide: Locator, count: number) {
+  const glyphs = slide.locator('.diagram svg.drawing svg[viewBox="0 0 24 24"]');
+  await expect(glyphs).toHaveCount(count);
+  for (const glyph of await glyphs.all()) {
+    await expect(glyph).toBeVisible();
+    const strokes = await glyph
+      .locator("path, rect, circle, line, ellipse, polyline, polygon")
+      .evaluateAll((shapes) =>
+        shapes.map((shape) => [
+          shape.getAttribute("stroke"),
+          shape.getAttribute("fill"),
+        ]),
+      );
+    expect(strokes.length).toBeGreaterThan(0);
+    for (const [stroke, fill] of strokes) {
+      expect(["#52525b", "#b3261e"]).toContain(stroke);
+      expect(fill).toBe("none");
+    }
+  }
+}
+
+// Report Composition RC-FIX-125 to RC-FIX-127, by RC-FIX-101's measure: a
+// bar and line chart, a pie chart, a quadrant chart, a Sankey, a fishbone and
+// a flowchart whose boxes name icons of the deck icon list, laid out by ELK
+// and placed by hand, draw in the builder and in Present, and each PDF page
+// matches what Present drew within 1 px.
+test("A bar and line chart, a pie chart, a quadrant chart, a Sankey, a fishbone and flowcharts with deck icons draw in the builder and in Present, and each PDF page matches its slide within 1 px", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const { incidentId } = await seedIncident(page, corpus, "story", {});
+  const iconMap = [
+    "flowchart LR",
+    '  ATT@{ icon: "deck:attacker", label: "Attacker" } -->|1 phish| WS[WS-207]@{ icon: "deck:workstation" }',
+    '  WS -->|2 token| DC@{ icon: "deck:server", label: "DC-01", form: "square" }',
+    "  DC --> DB[(Customer DB)]",
+    "  subgraph tenant[Tenant]",
+    '    M@{ icon: "deck:mail", label: "Mail", pos: "t", h: 64 }',
+    '    K[Key vault]:::red@{ icon: "deck:key" }',
+    "  end",
+    "  DC --> M",
+    "  M --> K",
+    "  classDef red fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b",
+  ].join("\n");
+  const iconLabels = [
+    "Attacker",
+    "WS-207",
+    "DC-01",
+    "Customer DB",
+    "Key vault",
+  ];
+  const charts: readonly {
+    readonly slide: string;
+    readonly title: string;
+    readonly mermaid: string;
+    readonly labels: readonly string[];
+    /** The boxes placed by hand; none leaves the layout to ELK. */
+    readonly positions?: { box: string; x: number; y: number }[];
+    /** How many deck icons the drawing holds; none when absent. */
+    readonly icons?: number;
+  }[] = [
+    {
+      slide: "s_bars",
+      title: "Sign-in failures peaked on 5 November",
+      mermaid:
+        'xychart\n  title "Failures and lockouts"\n  x-axis "Day" ["3 Nov", "4 Nov", "5 Nov", "6 Nov"]\n  y-axis "Count" 0 --> 500\n  bar "Failed" [42, 61, 480, 310]\n  line "Locked out" [2, 5, 120, 80]',
+      labels: ["Failures and lockouts", "5 Nov", "Failed", "Locked out"],
+    },
+    {
+      slide: "s_pie",
+      title: "Most alerts came from two sources",
+      mermaid:
+        'pie showData\n  title Alerts by source\n  "EDR" : 31\n  "Mail gateway" : 22\n  "Proxy" : 14\n  "Firewall" : 9',
+      labels: ["Alerts by source", "Mail gateway [22]", "41%", "12%"],
+    },
+    {
+      slide: "s_quadrant",
+      title: "Two findings need work now",
+      mermaid:
+        "quadrantChart\n  title Findings by effort and risk\n  x-axis Low effort --> High effort\n  y-axis Low risk --> High risk\n  quadrant-1 Plan\n  quadrant-2 Fix now\n  quadrant-3 Accept\n  quadrant-4 Watch\n  VPN without MFA: [0.2, 0.9]\n  Flat network: [0.85, 0.8]\n  Weak log retention: [0.35, 0.3]",
+      labels: ["Findings by effort and risk", "Fix now", "VPN without MFA"],
+    },
+    {
+      slide: "s_sankey",
+      title: "Most data left through one staging host",
+      mermaid:
+        "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nWS-020,FS-02,7\nFS-02,Staging,18\nDC-01,Staging,2\nStaging,203.0.113.7,14\nStaging,198.51.100.9,6",
+      labels: ["WS-020 (7)", "Staging (20)", "203.0.113.7 (14)"],
+    },
+    {
+      slide: "s_fishbone",
+      title: "Two kinds of cause let data leave",
+      mermaid:
+        "ishikawa\n  Data left the network\n    People\n      Shared admin password\n    Technology\n      Flat network\n        Vendor exception\n      No DLP",
+      labels: ["People", "Technology", "No DLP"],
+    },
+    {
+      slide: "s_icons",
+      title: "The attacker reached the key vault in four moves",
+      mermaid: iconMap,
+      labels: iconLabels,
+      icons: 5,
+    },
+    {
+      slide: "s_placed",
+      title: "The same map with every box placed by hand",
+      mermaid: iconMap,
+      labels: iconLabels,
+      // A deck holds its hand placements in the order of their boxes'
+      // names.
+      positions: [
+        { box: "ATT", x: 80, y: 120 },
+        { box: "DB", x: 480, y: 300 },
+        { box: "DC", x: 480, y: 120 },
+        { box: "K", x: 700, y: 280 },
+        { box: "M", x: 700, y: 100 },
+        { box: "WS", x: 280, y: 120 },
+      ],
+      icons: 5,
+    },
+  ];
+  const document: DeckDocument = {
+    schema_id: deckSchemaId,
+    slides: charts.map((chart) =>
+      oneRowSlide(chart.slide, chart.title, [
+        {
+          width: 12,
+          blocks: [
+            diagramBlock(
+              `b${chart.slide.slice(1)}`,
+              chart.mermaid,
+              chart.positions,
+            ),
+          ],
+        },
+      ]),
+    ),
+  };
+  const deck = await seedDeck(page, incidentId, { title: "Charts", document });
+  await enter(page, incidentId, deck);
+  for (const chart of charts) {
+    await selectSlide(page, chart.slide);
+    const canvas = slideOnCanvas(page);
+    await expect(canvas.locator(".title")).toHaveText(chart.title);
+    await expect(canvas).toHaveAttribute("data-slide-state", "drawn");
+    await expect(canvas.locator(".diagram svg.drawing")).toHaveCount(1);
+    for (const label of chart.labels)
+      await expect(
+        canvas.getByText(label, { exact: true }).first(),
+      ).toBeVisible();
+    await expectDeckIcons(canvas, chart.icons ?? 0);
+  }
+  // Present draws the same glyphs, and its picture of each slide is what the
+  // PDF page is compared with below.
+  const frames = await present(
+    page,
+    document,
+    charts.map(() => 1),
+    {
+      pictures: true,
+      each: (frame, slideId) =>
+        expectDeckIcons(
+          frame,
+          charts.find((chart) => chart.slide === slideId)?.icons ?? 0,
+        ),
+    },
+  );
+  const pdf = await printDeck(
+    page,
+    testInfo,
+    incidentId,
+    deck,
+    "slides",
+    charts.length,
+  );
+  const printed = pdfPageTexts(pdf).map(compact);
+  for (const [index, chart] of charts.entries())
+    for (const label of chart.labels)
+      expect(printed[index], label).toContain(compact(label));
+  await checkPdfAlignment(testInfo, "charts", "slides", pdf, frames);
 });
 
 test("Copy slide and dim the rest preserves the original story map and dims every unselected part", async ({

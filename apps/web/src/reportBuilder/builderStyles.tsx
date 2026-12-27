@@ -131,6 +131,32 @@ ${root} .rb-error {
   padding-inline-start: ${cssToken("--ct-spacing-sm")};
 }
 
+/* One text of a comparison, as stored: line breaks and spaces kept. A mark
+   is a line in the text's own ink, never a color. */
+${root} .rb-marked-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+${root} .rb-marked-text--mono {
+  font-family: ${cssToken("--ct-typography-mono-fontFamily")};
+  font-size: ${cssToken("--ct-typography-mono-fontSize")};
+  line-height: ${cssToken("--ct-typography-mono-lineHeight")};
+  font-variant-ligatures: none;
+}
+
+${root} .rb-mark--underlined {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+${root} .rb-mark--struck {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
 ${root} .rb-visually-hidden {
   position: absolute;
   inline-size: 1px;

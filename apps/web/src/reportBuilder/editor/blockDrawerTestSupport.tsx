@@ -20,6 +20,7 @@ import type {
 } from "../../services/evidencePreviewClient";
 import type { ReportCompositionClient } from "../../services/reportCompositionClient";
 import { BuilderContext, type BuilderServices } from "../builderContext";
+import type { RecordChange } from "../deck/recordChecks";
 import type { DeckEdit } from "../model/DeckController";
 import type { EditRefusal } from "../model/deckEdits";
 import {
@@ -35,6 +36,7 @@ import type {
   SlideViewReport,
 } from "../view/slideViewController";
 import { BlockDrawer } from "./BlockDrawer";
+import type { RecordChoice } from "./ChangedMenu";
 
 export const recordId = "20000000-0000-4000-8000-000000000002";
 
@@ -222,6 +224,9 @@ export type DrawerOptions = {
   readonly refusal?: EditRefusal;
   /** Escape closes the drawer, removing it, as in the open deck. */
   readonly closesOnEscape?: boolean;
+  /** The block's changed records, and the receiver of a choice. */
+  readonly changes?: readonly RecordChange[];
+  readonly onRecordChoice?: (recordId: string, choice: RecordChoice) => void;
 };
 
 /** Renders the drawer in a stand-in open deck. */
@@ -277,6 +282,13 @@ export function renderDrawer(options: DrawerOptions) {
             <BlockDrawer
               blockId={options.blockId}
               change={change}
+              {...(options.changes === undefined ||
+              options.onRecordChoice === undefined
+                ? {}
+                : {
+                    changes: options.changes,
+                    onRecordChoice: options.onRecordChoice,
+                  })}
               onReplaceImage={onReplaceImage}
               report={report}
               slide={slide}

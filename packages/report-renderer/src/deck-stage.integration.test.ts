@@ -156,6 +156,155 @@ function request(kit: Installed, document: unknown, pages: "slides" | "steps") {
   return kit.stage.decodeDeckStageRequest(Buffer.from(JSON.stringify(body)));
 }
 
+// Chart texts for Report Composition RC-FIX-125: a bar and line chart over
+// categories, one over a numeric axis, and a pie chart, each with the given
+// count of what its Table 9-A row bounds.
+const chartValues = (count: number) =>
+  Array.from({ length: count }, (_, at) => (at % 17) + 1).join(", ");
+const chartByCategory = (count: number, statements: number) =>
+  [
+    "xychart",
+    '  title "Events by host"',
+    `  x-axis [${Array.from({ length: count }, (_, at) => `"h${at}"`).join(", ")}]`,
+    ...Array.from(
+      { length: statements },
+      (_, at) => `  ${at % 2 === 0 ? "bar" : "line"} [${chartValues(count)}]`,
+    ),
+  ].join("\n");
+const chartByNumber = (count: number) =>
+  `xychart\n  title "Requests"\n  x-axis "Minute" 0 --> ${count - 1}\n  line [${chartValues(count)}]`;
+const pieSlices = (count: number) =>
+  [
+    "pie showData",
+    "  title Alerts by source",
+    '  "first" : 500',
+    ...Array.from(
+      { length: count - 1 },
+      (_, at) => `  "s${at}" : ${(at % 9) + 1}`,
+    ),
+  ].join("\n");
+
+// Texts for Report Composition RC-FIX-127: a quadrant chart, a Sankey with
+// every link into one node, and a fishbone of eight causes with the rest one
+// line deeper, each with the given count of what its Table 9-A row bounds.
+const quadrantPoints = (count: number) =>
+  [
+    "quadrantChart",
+    "  title Hosts",
+    "  x-axis Few alerts --> Many alerts",
+    "  y-axis Low value --> High value",
+    ...Array.from(
+      { length: count },
+      (_, at) =>
+        `  Host ${at}: [${(((at % 16) * 6 + 5) / 100).toFixed(2)}, ${((Math.floor(at / 16) * 9 + 5) / 100).toFixed(2)}]`,
+    ),
+  ].join("\n");
+const sankeyLinks = (count: number) =>
+  [
+    "sankey",
+    "",
+    ...Array.from(
+      { length: count },
+      (_, at) => `Host ${at},Staging,${(at % 9) + 1}`,
+    ),
+  ].join("\n");
+const fishboneCauses = (count: number) => {
+  const lines = ["ishikawa", "  Data left the network"];
+  for (let branch = 0; branch < 8; branch += 1) {
+    lines.push(`    Branch ${branch}`);
+    for (let at = 8 + branch; at < count; at += 8)
+      lines.push(`      Cause ${at}`);
+  }
+  return lines.join("\n");
+};
+
+// Texts for Report Composition RC-FIX-126: a map whose boxes name icons of
+// the deck icon list, the hand placement of its boxes, and a flowchart with
+// every icon of Table 9-C on a box of its own.
+const iconMap = (icons: boolean) =>
+  [
+    "flowchart LR",
+    icons
+      ? '  ATT@{ icon: "deck:attacker", label: "Attacker" } -->|1 phish| WS[WS-207]@{ icon: "deck:workstation" }'
+      : "  ATT[Attacker] -->|1 phish| WS[WS-207]",
+    icons
+      ? '  WS -->|2 token| DC@{ icon: "deck:server", label: "DC-01" }'
+      : "  WS -->|2 token| DC[DC-01]",
+    "  DC --> DB[(Customer DB)]",
+    "  subgraph tenant[Tenant]",
+    icons ? '    M@{ icon: "deck:mail", label: "Mail" }' : "    M[Mail]",
+    icons
+      ? '    K[Key vault]:::red@{ icon: "deck:key" }'
+      : "    K[Key vault]:::red",
+    "  end",
+    "  DC --> M",
+    "  M --> K",
+    "  classDef red fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b",
+  ].join("\n");
+// A deck holds its hand placements in the order of their boxes' names.
+const iconMapPositions = [
+  { box: "ATT", x: 80, y: 120 },
+  { box: "DB", x: 480, y: 300 },
+  { box: "DC", x: 480, y: 120 },
+  { box: "K", x: 700, y: 280 },
+  { box: "M", x: 700, y: 100 },
+  { box: "WS", x: 280, y: 120 },
+];
+const deckIconList = [
+  "server workstation laptop phone printer camera container controller storage usb",
+  "internet cloud firewall router switch wifi vpn",
+  "user group admin service-account attacker",
+  "mail database file folder backup web api chat",
+  "key lock certificate shield alert",
+  "script terminal malware command-and-control",
+  "building",
+].flatMap((group) => group.split(" "));
+const everyIcon = [
+  "flowchart TB",
+  ...deckIconList.map(
+    (name, at) => `  n${at}@{ icon: "deck:${name}", label: "${name}" }`,
+  ),
+].join("\n");
+
+// A deck of one slide for each diagram text, the diagram filling the slide.
+const diagramDeck = (texts: readonly string[]) => ({
+  schema_id: "cartulary.report_composition.v2",
+  slides: texts.map((mermaid, index) => ({
+    notes: "",
+    rows: [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                block_id: `b_chart${index}`,
+                diagram: {
+                  dimmed_boxes: [],
+                  marks: [],
+                  mermaid,
+                  positions: [],
+                  reveals: [],
+                },
+                dimmed: false,
+                height: 1,
+                image: null,
+                kind: "diagram",
+                sources: [],
+                step: 0,
+                text: null,
+              },
+            ],
+            width: 12,
+          },
+        ],
+        height: 1,
+      },
+    ],
+    slide_id: `s_chart${index}`,
+    title: `Chart ${index + 1}`,
+  })),
+});
+
 async function loopbackPort(): Promise<number> {
   const listener = createServer();
   await new Promise<void>((resolve, reject) => {
@@ -326,6 +475,78 @@ describe("deck stage in the installed renderer", () => {
     }
   }, 300_000);
 
+  // RC-FIX-125 at the bounds. A diagram that is not drawn refuses the whole
+  // export, so a rendered outcome says each chart drew; one past each bound
+  // is among the refusals below.
+  it("exports a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds, twice to the same PDF", async () => {
+    const kit = await installed();
+    const deck = diagramDeck([
+      chartByCategory(100, 4),
+      chartByNumber(400),
+      pieSlices(160),
+    ]);
+    const input = request(kit, deck, "slides");
+    const { result, pdf } = await runStage(kit, input);
+    if (result.outcome !== "rendered" || !pdf)
+      throw new Error(JSON.stringify(result.refusal));
+    expect(result.page_count).toBe(3);
+    const loaded = await PDFDocument.load(pdf, { updateMetadata: false });
+    expect(loaded.getPageCount()).toBe(3);
+    expect(kit.pdf.pdfHoldsForbiddenName(loaded)).toBe(false);
+    const again = await runStage(kit, request(kit, deck, "slides"));
+    expect(again.result.pdf_sha256).toBe(result.pdf_sha256);
+  }, 300_000);
+
+  // RC-FIX-127 at the bounds, on the same terms. The Sankey's hundred and
+  // sixty links run into one node, so one column holds as many nodes.
+  it("exports a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds, twice to the same PDF", async () => {
+    const kit = await installed();
+    const deck = diagramDeck([
+      quadrantPoints(160),
+      sankeyLinks(160),
+      fishboneCauses(160),
+    ]);
+    const input = request(kit, deck, "slides");
+    const { result, pdf } = await runStage(kit, input);
+    if (result.outcome !== "rendered" || !pdf)
+      throw new Error(JSON.stringify(result.refusal));
+    expect(result.page_count).toBe(3);
+    const loaded = await PDFDocument.load(pdf, { updateMetadata: false });
+    expect(loaded.getPageCount()).toBe(3);
+    expect(kit.pdf.pdfHoldsForbiddenName(loaded)).toBe(false);
+    const again = await runStage(kit, request(kit, deck, "slides"));
+    expect(again.result.pdf_sha256).toBe(result.pdf_sha256);
+  }, 300_000);
+
+  // RC-FIX-126 through the installed renderer. A diagram that is not drawn
+  // refuses the whole export, so a rendered outcome says each flowchart
+  // drew its icons from the glyph data the installation holds; an icon
+  // outside the list is among the refusals below.
+  it("exports flowcharts whose boxes name deck icons, laid out by ELK, placed by hand and with every icon of the list, twice to the same PDF, which is not the PDF of the same boxes without icons", async () => {
+    const kit = await installed();
+    expect(deckIconList).toHaveLength(40);
+    const deckOf = (icons: boolean) => {
+      const deck = diagramDeck([iconMap(icons), iconMap(icons), everyIcon]);
+      const placed = deck.slides[1]?.rows[0]?.columns[0]?.blocks[0]?.diagram;
+      if (!placed) throw new Error("the deck holds no second diagram");
+      Object.assign(placed, { positions: iconMapPositions });
+      return deck;
+    };
+    const deck = deckOf(true);
+    const { result, pdf } = await runStage(kit, request(kit, deck, "slides"));
+    if (result.outcome !== "rendered" || !pdf)
+      throw new Error(JSON.stringify(result.refusal));
+    expect(result.page_count).toBe(3);
+    const loaded = await PDFDocument.load(pdf, { updateMetadata: false });
+    expect(loaded.getPageCount()).toBe(3);
+    expect(kit.pdf.pdfHoldsForbiddenName(loaded)).toBe(false);
+    const again = await runStage(kit, request(kit, deck, "slides"));
+    expect(again.result.pdf_sha256).toBe(result.pdf_sha256);
+    const plain = await runStage(kit, request(kit, deckOf(false), "slides"));
+    expect(plain.result.outcome).toBe("rendered");
+    expect(plain.result.pdf_sha256).not.toBe(result.pdf_sha256);
+  }, 300_000);
+
   it("refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF", async () => {
     const kit = await installed();
     type Diagram = { mermaid: string };
@@ -381,7 +602,7 @@ describe("deck stage in the installed renderer", () => {
       ],
       [
         "before-after",
-        { 0: "flowchart LR\n  A -->|", 1: 'pie\n  "A" : 1' },
+        { 0: "flowchart LR\n  A -->|", 1: "classDiagram\n  class A" },
         {
           reason_code: "diagram_unparsable",
           slide_id: "s_saw",
@@ -391,7 +612,7 @@ describe("deck stage in the installed renderer", () => {
       ],
       [
         "overlap",
-        { 0: 'pie\n  "A" : 1' },
+        { 0: "classDiagram\n  class A" },
         {
           reason_code: "diagram_type_unsupported",
           slide_id: "s_gantt",
@@ -400,8 +621,64 @@ describe("deck stage in the installed renderer", () => {
         },
       ],
     ];
-    for (const [name, changes, refusal] of cases) {
-      const input = request(kit, await broken(name, changes), "slides");
+    // RC-FIX-125 one past each bound. The last two are charts Mermaid
+    // cannot lay out (REQ-RC-111): a statement with fewer values than the
+    // axis has categories, and a bar below the start of its axis. The
+    // builder does not draw them, so an export does not print them.
+    const chartAt = (construct: string | null) => ({
+      reason_code:
+        construct === null
+          ? "diagram_layout_failed"
+          : "diagram_construct_refused",
+      slide_id: "s_chart0",
+      block_id: "b_chart0",
+      construct,
+    });
+    const refusals: [unknown, Record<string, string | null>][] = [
+      [diagramDeck([chartByCategory(401, 1)]), chartAt("xychart_values")],
+      [diagramDeck([chartByNumber(401)]), chartAt("xychart_values")],
+      [diagramDeck([pieSlices(161)]), chartAt("pie_slices")],
+      [
+        diagramDeck(['xychart\n  x-axis ["a", "b", "c"]\n  bar [5]']),
+        chartAt(null),
+      ],
+      [
+        diagramDeck([
+          'xychart\n  x-axis ["a", "b"]\n  y-axis "n" 100 --> 500\n  bar [42, 300]',
+        ]),
+        chartAt(null),
+      ],
+      // RC-FIX-127 one past each bound, and a Sankey Mermaid cannot lay
+      // out: a value below zero has no share of its column.
+      [diagramDeck([quadrantPoints(161)]), chartAt("quadrant_points")],
+      [diagramDeck([sankeyLinks(161)]), chartAt("sankey_links")],
+      [diagramDeck([fishboneCauses(161)]), chartAt("fishbone_causes")],
+      [diagramDeck(["sankey\n\nA,B,-5\nA,C,10"]), chartAt(null)],
+      // RC-FIX-126: an icon outside the deck icon list, an icon of another
+      // pack, and a sequence participant's icon.
+      [
+        diagramDeck([
+          'flowchart LR\n  A@{ icon: "deck:skull", label: "Attacker" } --> B',
+        ]),
+        chartAt("icon"),
+      ],
+      [
+        diagramDeck([
+          'flowchart LR\n  A@{ icon: "fa:fa-server", label: "Server" } --> B',
+        ]),
+        chartAt("icon"),
+      ],
+      [
+        diagramDeck([
+          'sequenceDiagram\n  participant A\n  properties A: {"icon": "deck:server"}\n  A->>A: hi',
+        ]),
+        chartAt("icon"),
+      ],
+    ];
+    for (const [name, changes, refusal] of cases)
+      refusals.push([await broken(name, changes), refusal]);
+    for (const [document, refusal] of refusals) {
+      const input = request(kit, document, "slides");
       const { result, pdf } = await runStage(kit, input);
       expect(result).toEqual({
         schema_id: "cartulary.report_composition_deck_stage_result.v1",

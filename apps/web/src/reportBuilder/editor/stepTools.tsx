@@ -60,6 +60,7 @@ export function StepNavigation({
     <FieldGroup aria-label="Steps" className="rb-ribbon-group rb-ribbon-steps">
       <ToolButton
         enabled={shownStep > 1}
+        icon="step_previous"
         label="Previous step"
         onPress={() => onStep(shownStep - 1)}
         testId={reportBuilderTestId("step-previous")}
@@ -69,6 +70,7 @@ export function StepNavigation({
       </span>
       <ToolButton
         enabled={shownStep < steps}
+        icon="step_next"
         label="Next step"
         onPress={() => onStep(shownStep + 1)}
         testId={reportBuilderTestId("step-next")}
@@ -106,6 +108,7 @@ export function StepMenu({
   return (
     <MenuButton
       enabled={enabled}
+      icon="step"
       items={items}
       label="Step"
       menuLabel={`Step of ${subject}`}
@@ -129,6 +132,7 @@ export function DimToggle({
   return (
     <ToolToggle
       enabled={enabled}
+      icon="dim"
       label="Dim"
       pressed={pressed}
       testId={testId}

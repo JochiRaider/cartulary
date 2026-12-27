@@ -18,12 +18,14 @@ import {
   notesViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
-import type { Frame, Page } from "@playwright/test";
+import type { Frame, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   openIncidentAsTrackedUser,
   openIncidentFromLanding,
 } from "./pages/incidentDirectory";
+import { withPresentation } from "./support/accessibility/presentation";
+import { expectLocatorContrast } from "./support/accessibility/records";
 import { csrfHeaders } from "./support/auth/browserSession";
 import { linkEvidenceToTimeline } from "./support/evidence/browser";
 import { createIncident } from "./support/incidents/fixtures";
@@ -528,6 +530,51 @@ test("two analysts editing different slides of one deck both keep their work, an
         .getByRole("region", { name: "Saved version", exact: true })
         .getByText("First slide, first analyst"),
     ).toBeVisible();
+    // Under the two versions, what differs: the title alone, with the one
+    // word each version alone holds underlined in the text's own ink and
+    // named for its version.
+    const differences = conflict.getByTestId(
+      reportBuilderTestId("conflict-differences"),
+    );
+    await expect(differences.getByRole("listitem")).toHaveCount(1);
+    await expect(
+      differences.getByRole("heading", { name: "Title", exact: true }),
+    ).toBeVisible();
+    const onlyMine = differences.getByRole("group", {
+      name: "Only in your version",
+    });
+    const onlySaved = differences.getByRole("group", {
+      name: "Only in the saved version",
+    });
+    await expect(onlyMine).toHaveText(["second"]);
+    await expect(onlySaved).toHaveText(["first"]);
+    await expect(differences.locator(".rb-mark")).toHaveCount(2);
+    for (const mark of [onlyMine, onlySaved]) {
+      await expect(mark).toHaveCSS("text-decoration-line", "underline");
+      await expect(mark).toHaveCSS(
+        "color",
+        await mark
+          .locator("xpath=..")
+          .evaluate((text) => getComputedStyle(text).color),
+      );
+      await expectLocatorContrast(mark, "conflict-mark");
+    }
+    // The list is below both drawings, which keep one scale.
+    const sides = await Promise.all(
+      ["Your version", "Saved version"].map((name) =>
+        conflict
+          .getByRole("region", { name, exact: true })
+          .locator(".rb-conflict-slide")
+          .boundingBox(),
+      ),
+    );
+    expect(sides[0]?.width).toBeGreaterThan(100);
+    expect(sides[0]?.width).toBe(sides[1]?.width);
+    const listTop = (await differences.boundingBox())?.y ?? 0;
+    for (const side of sides)
+      expect(listTop).toBeGreaterThanOrEqual(
+        (side?.y ?? 0) + (side?.height ?? 0),
+      );
     await other
       .getByTestId(reportBuilderSlideTestId(first, "keep-mine"))
       .click();
@@ -645,6 +692,37 @@ test("an analyst draws a flowchart without typing Mermaid: renames boxes in plac
   await byBuilderId("drawing-color").click();
   await menuItem("Red").click();
   await expectSaveState(page, "saved", 30_000);
+  // Shape also gives a box one icon of the deck icon list (REQ-RC-119),
+  // drawn on the slide as its glyph above the box's label; No icon, which a
+  // box without an icon cannot use, takes it away and leaves the text as it
+  // was.
+  const styled = (await diagramOf()).diagram.mermaid;
+  const glyphs = slideOnCanvas(page).locator(
+    'svg.drawing svg[viewBox="0 0 24 24"]',
+  );
+  await box("B").focus();
+  await byBuilderId("drawing-shape").click();
+  await expect(menuItem("No icon")).toHaveJSProperty("disabled", true);
+  await menuItem("Workstation icon").click();
+  await expect(byBuilderId("live-region")).toHaveText("Icon changed");
+  await expect(glyphs).toHaveCount(1);
+  await expect(glyphs).toBeVisible();
+  await expectDiagramDrawn(page, ["Mailbox", "Workstation", "Fileserver"]);
+  await expectSaveState(page, "saved", 30_000);
+  expect((await diagramOf()).diagram.mermaid).toBe(
+    styled.replace(
+      'B["Workstation"]',
+      'B["Workstation"]@{ icon: "deck:workstation" }',
+    ),
+  );
+  await box("B").focus();
+  await byBuilderId("drawing-shape").click();
+  await menuItem("No icon").click();
+  await expect(byBuilderId("live-region")).toHaveText("Icon removed");
+  await expect(glyphs).toHaveCount(0);
+  await expectDiagramDrawn(page, ["Mailbox", "Workstation", "Fileserver"]);
+  await expectSaveState(page, "saved", 30_000);
+  expect((await diagramOf()).diagram.mermaid).toBe(styled);
   expect((await diagramOf()).diagram).toMatchObject({
     mermaid:
       'flowchart LR\n  A["Mailbox"]:::red --> B["Workstation"]\n  n1[("Fileserver")]\n  B e1@--> n1\n  A e2@--> n1\n  classDef red fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b\n',
@@ -833,6 +911,75 @@ test("the preview server and the application server send the diagram frame with 
   }
 });
 
+// The client's third-party notices are one text its build writes from what
+// it bundled: the application's packages, the frame's, and the packages
+// Mermaid is published with merged into its own files, which no bundler
+// names. Both servers serve the same bytes.
+const thirdPartyNoticesPath = "/assets/third-party-notices.txt";
+
+test("the preview server and the application server serve one notices text that names each bundled package and each package merged into Mermaid, with its license text and its source", async ({
+  testActorPage: page,
+}) => {
+  const texts: string[] = [];
+  for (const origin of [webBase, apiBase]) {
+    const response = await page.request.get(
+      `${origin}${thirdPartyNoticesPath}`,
+    );
+    expect(response.status(), origin).toBe(200);
+    expect(response.headers()["content-type"], origin).toMatch(
+      /^text\/plain\b/,
+    );
+    texts.push(await response.text());
+  }
+  const [text = "", served] = texts;
+  expect(served, "the application server serves the same build").toBe(text);
+  // A rule opens and closes each package's heading; its text follows.
+  const parts = text.split(`${"=".repeat(72)}\n`);
+  expect(parts.length % 2, "every heading has a text").toBe(1);
+  const entries: { heading: string[]; text: string }[] = [];
+  for (let index = 1; index < parts.length; index += 2)
+    entries.push({
+      heading: (parts[index] ?? "").trimEnd().split("\n"),
+      text: (parts[index + 1] ?? "").trim(),
+    });
+  for (const { heading, text: licenseText } of entries) {
+    expect(heading, heading[0]).toHaveLength(3);
+    expect(heading[0]).toMatch(/^\S+ \S+$/);
+    expect(heading[1], heading[0]).toMatch(/^License: \S/);
+    expect(heading[2], heading[0]).toMatch(/^Source: \S/);
+    expect(licenseText.length, heading[0]).toBeGreaterThan(40);
+  }
+  const headings = entries.map(({ heading }) => heading[0] ?? "");
+  expect(headings).toEqual([...headings].sort());
+  const names = headings.map((heading) => heading.split(" ")[0]);
+  expect(new Set(names).size).toBeGreaterThan(40);
+  // The application's bundle, the frame's bundle, and Mermaid's own files:
+  // each is named with a whole license text.
+  for (const name of [
+    "react",
+    "react-dom",
+    "lucide-react",
+    "@codemirror/view",
+    "diff",
+    "mermaid",
+    "d3",
+    "dompurify",
+    "elkjs",
+  ]) {
+    const entry = entries.find(({ heading }) =>
+      heading[0]?.startsWith(`${name} `),
+    );
+    expect(entry?.text.length ?? 0, name).toBeGreaterThan(400);
+  }
+  // ELK is published under a license that asks for where its source is.
+  const elk = entries.find(({ heading }) => heading[0]?.startsWith("elkjs "));
+  expect(elk?.heading.slice(1)).toEqual([
+    "License: EPL-2.0",
+    "Source: https://github.com/kieler/elkjs.git",
+  ]);
+  expect(elk?.text).toContain("Eclipse Public License - v 2.0");
+});
+
 // AC-684, Core 04 REQ-04-046e (SU-16): Mermaid draws in a sandboxed frame
 // of its own opaque origin that can reach no network, and a frame that
 // navigates is discarded with the text it was drawing.
@@ -946,6 +1093,44 @@ test("the diagram frame makes no network request, and a frame that reloads is di
   await expectDiagramDrawn(page, ["Mailbox", "Workstation", "Fileserver"]);
   expect(frame.isDetached()).toBe(false);
 
+  // Report Composition REQ-RC-119 and RC-FIX-126: boxes that name icons of
+  // the deck icon list draw from glyph data the frame already holds, so the
+  // frame asks nothing of the network while it draws them. An icon outside
+  // the list, an icon of another pack and a participant's icon are named
+  // and not drawn.
+  const asked: string[] = [];
+  const record = (request: Request) => {
+    if (request.frame() === frame) asked.push(request.url());
+  };
+  page.on("request", record);
+  await typeMermaid(
+    page,
+    'flowchart LR\n  A@{ icon: "deck:attacker", label: "Attacker" } --> M[Mail relay]@{ icon: "deck:mail" }\n  M --> F@{ icon: "deck:server", label: "Fileserver" }\n',
+  );
+  await expectDiagramDrawn(page, ["Attacker", "Mail relay", "Fileserver"]);
+  await expect(
+    slideOnCanvas(page).locator('svg.drawing svg[viewBox="0 0 24 24"]'),
+  ).toHaveCount(3);
+  const error = page.getByTestId(reportBuilderTestId("diagram-error"));
+  for (const refused of [
+    'flowchart LR\n  A@{ icon: "deck:skull", label: "Attacker" } --> B\n',
+    'flowchart LR\n  A@{ icon: "fa:fa-server", label: "Server" } --> B\n',
+    'sequenceDiagram\n  participant A\n  properties A: {"icon": "deck:server"}\n  A->>A: hi\n',
+  ]) {
+    await typeMermaid(page, refused);
+    await expect(error).toHaveText(
+      "Diagram not drawn. A box uses an icon outside the deck icon list, or a participant uses an icon.",
+    );
+  }
+  await typeMermaid(
+    page,
+    "flowchart LR\n  Mailbox --> Workstation\n  Workstation --> Fileserver\n",
+  );
+  await expectDiagramDrawn(page, ["Mailbox", "Workstation", "Fileserver"]);
+  page.off("request", record);
+  expect(asked).toEqual([]);
+  expect(frame.isDetached()).toBe(false);
+
   // The frame reloads itself when asked to draw this one text; other
   // diagrams pass through. It may still answer before the new document
   // loads, as a document that starts a navigation while drawing can.
@@ -965,7 +1150,6 @@ test("the diagram frame makes no network request, and a frame that reloads is di
   });
   const reloading = "flowchart LR\n  Reloaded --> Frame\n";
   await typeMermaid(page, reloading);
-  const error = page.getByTestId(reportBuilderTestId("diagram-error"));
   await expect(error).toHaveText(
     "Diagram not drawn. The drawing holds content a slide cannot show.",
   );
@@ -1023,10 +1207,12 @@ test("the diagram frame makes no network request, and a frame that reloads is di
   expect(fresh.isDetached()).toBe(false);
 });
 
-// REQ-RC-110: the frame carries Mermaid's chunks for the five deck diagram
-// types and no other type's (vite.config.ts), so each of the five draws in
-// the built frame, and another type is named as one a slide does not draw.
-test("the diagram frame draws a flowchart, a sequence, a Gantt chart, a timeline and a state diagram, and names a pie chart as a type a slide does not draw", async ({
+// REQ-RC-110: the frame carries Mermaid's chunks for the deck's diagram
+// types and no other type's (vite.config.ts), so each type draws in the
+// built frame, and another type is named as one a slide does not draw. A
+// chart or diagram past its Table 9-A bound is named by its construct
+// (RC-FIX-125, RC-FIX-127).
+test("the diagram frame draws each allowed diagram type, names a chart past its bound, and names a class diagram as a type a slide does not draw", async ({
   testActorPage: page,
 }) => {
   test.setTimeout(180_000);
@@ -1059,17 +1245,308 @@ test("the diagram frame draws a flowchart, a sequence, a Gantt chart, a timeline
       "stateDiagram-v2\n  [*] --> Open\n  Open --> Contained\n",
       ["Open", "Contained"],
     ],
+    [
+      'xychart\n  title "Sign-in failures"\n  x-axis "Day" ["3 Nov", "4 Nov"]\n  y-axis "Count" 0 --> 100\n  bar "Failed" [42, 61]\n  line "Locked out" [2, 5]\n',
+      ["Sign-in failures", "Day", "3 Nov", "Count", "Failed", "Locked out"],
+    ],
+    // The pie chart is the type Mermaid's Langium-based parser reads.
+    [
+      'pie showData\n  title Access by vector\n  "Phishing" : 3\n  "Stolen credentials" : 1\n',
+      ["Access by vector", "Phishing [3]", "Stolen credentials [1]", "75%"],
+    ],
+    [
+      "quadrantChart\n  title Findings\n  x-axis Low effort --> High effort\n  y-axis Low risk --> High risk\n  quadrant-2 Fix now\n  VPN without MFA: [0.2, 0.9]\n",
+      ["Findings", "High effort", "Low risk", "Fix now", "VPN without MFA"],
+    ],
+    // A Sankey names each node with the sum of its links after it.
+    [
+      "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nFS-02,Staging,12\n",
+      ["WS-014 (15)", "DC-01 (3)", "Staging (12)"],
+    ],
+    [
+      "ishikawa\n  Outage\n    People\n      Fatigue\n    Process\n",
+      ["Outage", "People", "Fatigue", "Process"],
+    ],
+    // Sixteen nodes in one column, which Mermaid's own size has no room
+    // for. This row fails on any error the browser logs.
+    [
+      `sankey\n\n${Array.from({ length: 16 }, (_, at) => `S${at},Staging,1`).join("\n")}\n`,
+      ["S0 (1)", "S15 (1)", "Staging (16)"],
+    ],
   ];
   for (const [text, labels] of drawn) {
     await typeMermaid(page, text);
     await expectDiagramDrawn(page, labels);
   }
-  await typeMermaid(page, 'pie\n  "Phishing" : 3\n');
-  await expect(
-    page.getByTestId(reportBuilderTestId("diagram-error")),
-  ).toHaveText(
-    "Diagram not drawn. Only flowchart, sequence, Gantt, timeline and state diagrams are drawn.",
+  const error = page.getByTestId(reportBuilderTestId("diagram-error"));
+  const ones = (count: number) => Array.from({ length: count }, () => 1);
+  await typeMermaid(page, `xychart\n  line [${ones(401).join(", ")}]\n`);
+  await expect(error).toHaveText(
+    "Diagram not drawn. A bar and line chart plots at most 400 values.",
   );
+  await typeMermaid(
+    page,
+    `pie\n${ones(161)
+      .map((value, slice) => `  "s${slice}" : ${value}`)
+      .join("\n")}\n`,
+  );
+  await expect(error).toHaveText(
+    "Diagram not drawn. A pie chart holds at most 160 slices.",
+  );
+  for (const [text, message] of [
+    [
+      `quadrantChart\n${ones(161)
+        .map((_, point) => `  P${point}: [0.5, 0.5]`)
+        .join("\n")}\n`,
+      "Diagram not drawn. A quadrant chart holds at most 160 points.",
+    ],
+    [
+      `sankey\n\n${ones(161)
+        .map((value, link) => `S${link},Staging,${value}`)
+        .join("\n")}\n`,
+      "Diagram not drawn. A Sankey diagram holds at most 160 links.",
+    ],
+    [
+      `ishikawa\n  Outage\n${ones(161)
+        .map((_, cause) => `    Cause ${cause}`)
+        .join("\n")}\n`,
+      "Diagram not drawn. A fishbone diagram holds at most 160 causes.",
+    ],
+  ] as const) {
+    await typeMermaid(page, text);
+    await expect(error).toHaveText(message);
+  }
+  // A chart Mermaid cannot lay out is not handed to it: a statement with
+  // fewer values than the axis has categories, a bar below the start of its
+  // axis, and a Sankey link with a value below zero. This row fails on any
+  // error the browser logs.
+  for (const [unplaced, placed, label] of [
+    [
+      'xychart\n  x-axis ["a", "b", "c"]\n  bar [5]\n',
+      'xychart\n  title "Given"\n  x-axis ["a", "b", "c"]\n  bar [5, 6, 7]\n',
+      "Given",
+    ],
+    [
+      'xychart\n  x-axis ["a", "b"]\n  y-axis "n" 100 --> 500\n  bar [42, 300]\n',
+      'xychart\n  title "Within"\n  x-axis ["a", "b"]\n  y-axis "n" 0 --> 500\n  bar [42, 300]\n',
+      "Within",
+    ],
+    ["sankey\n\nA,B,-5\nA,C,10\n", "sankey\n\nA,B,5\nA,C,10\n", "A (15)"],
+  ] as const) {
+    await typeMermaid(page, unplaced);
+    await expect(error).toHaveText(
+      "Diagram not drawn. The diagram could not be laid out.",
+    );
+    await typeMermaid(page, placed);
+    await expectDiagramDrawn(page, [label]);
+  }
+  await typeMermaid(page, "classDiagram\n  class Host\n");
+  await expect(error).toHaveText(
+    "Diagram not drawn. Only flowcharts, sequences, Gantt charts, timelines, state diagrams, bar and line charts, pie charts, quadrant charts, Sankey diagrams and fishbone diagrams are drawn.",
+  );
+});
+
+// Design §13.2 (AL-4, AL-4a): the drawer's Mermaid text field numbers its
+// lines, marks the line a fault names beside its number, and may suggest
+// words in a list that leaves focus in the text. Tab moves focus on, and
+// Escape closes the list and nothing else.
+test("an analyst types Mermaid in a field that marks the line a fault names and describes it, takes a box name and an icon name from a list that leaves focus in the text, and leaves Tab and Escape to the drawer", async ({
+  testActorPage: page,
+}) => {
+  test.setTimeout(180_000);
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("RB-TEXT"),
+    "Report builder diagram text",
+  );
+  await openIncidentFromLanding(page, incidentId);
+  await openReportBuilder(page);
+  await createDeck(page, incidentId, "Diagram text");
+  await addSlide(page);
+  await addDiagramBlock(page);
+  await openBlockControls(page);
+
+  const drawer = page.getByTestId(reportBuilderTestId("drawer"));
+  const field = drawer.getByRole("textbox", { name: "Mermaid text" });
+  await expect(field).toBeVisible();
+  await expect(field).toHaveAttribute("aria-multiline", "true");
+  const marks = page.getByTestId(reportBuilderTestId("diagram-line-mark"));
+  const list = page.getByRole("listbox", { name: "Suggestions" });
+  const lines = () =>
+    field.evaluate((element) =>
+      [...element.children].map((line) => line.textContent ?? ""),
+    );
+  // Whether the mark stands beside the line it names: its middle lies
+  // within that line's height.
+  const markStandsAtLine = async (line: number) => {
+    const mark = await marks.boundingBox();
+    const row = await field
+      .locator(":scope > *")
+      .nth(line - 1)
+      .boundingBox();
+    if (mark === null || row === null) return false;
+    const middle = mark.y + mark.height / 2;
+    return middle >= row.y && middle <= row.y + row.height;
+  };
+  // How far the list stands inside the window on its nearest side.
+  const listInsideWindow = async () => {
+    const box = await list.boundingBox();
+    const window = page.viewportSize();
+    if (box === null || window === null) return Number.NaN;
+    return Math.min(
+      box.x,
+      box.y,
+      window.width - box.x - box.width,
+      window.height - box.y - box.height,
+    );
+  };
+
+  // A press below the last line, inside the field's frame, moves focus to
+  // the text as it does in any text box.
+  const shortText = await field.boundingBox();
+  if (shortText === null) throw new Error("The field has no box");
+  expect(shortText.height).toBeLessThan(120);
+  await page.mouse.click(shortText.x + 60, shortText.y + 140);
+  await expect(field).toBeFocused();
+
+  // Typed with the keyboard, a new line keeps the indentation of the last.
+  await typeMermaid(page, "");
+  await field.pressSequentially("flowchart LR");
+  await field.press("Enter");
+  await field.pressSequentially("  Web[Web server] --> Db[Database]");
+  await expectDiagramDrawn(page, ["Web server", "Database"]);
+  await expect(marks).toHaveCount(0);
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await field.press("Enter");
+  expect(await lines()).toEqual([
+    "flowchart LR",
+    "  Web[Web server] --> Db[Database]",
+    "  ",
+  ]);
+
+  // A line that does not parse is marked beside its number, and the message
+  // that names it describes the field.
+  await field.pressSequentially("Db --> --> Web");
+  const fault = page.getByTestId(reportBuilderTestId("diagram-error"));
+  await expect(fault).toHaveText("Diagram not drawn. Line 3 does not parse.");
+  await expect(marks).toHaveCount(1);
+  await expect(marks).toHaveAttribute("data-line", "3");
+  await expect(marks).toHaveAttribute("data-kind", "invalid");
+  await expect(marks).toBeVisible();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAccessibleDescription(
+    "Diagram not drawn. Line 3 does not parse.",
+  );
+  // The mark stands where its line stands, also at 200% zoom and with
+  // wider text spacing.
+  await expect.poll(() => markStandsAtLine(3)).toBe(true);
+  await withPresentation(
+    page,
+    {
+      zoom: "200%",
+      textSpacing:
+        "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
+    },
+    async () => {
+      await marks.scrollIntoViewIfNeeded();
+      await expect(marks).toBeVisible();
+      await expect.poll(() => markStandsAtLine(3)).toBe(true);
+    },
+  );
+  await expect.poll(() => markStandsAtLine(3)).toBe(true);
+  // A press on the mark puts the caret at the start of the line it names.
+  await marks.click();
+  await expect(field).toBeFocused();
+  await field.pressSequentially("X");
+  expect((await lines()).at(2)).toBe("X  Db --> --> Web");
+  await field.press("ControlOrMeta+z");
+  expect((await lines()).at(2)).toBe("  Db --> --> Web");
+  // The field's own undo takes the typed line back, and the mark with it.
+  await field.press("ControlOrMeta+z");
+  await expect(fault).toHaveCount(0);
+  await expect(marks).toHaveCount(0);
+  expect(await lines()).toEqual([
+    "flowchart LR",
+    "  Web[Web server] --> Db[Database]",
+  ]);
+  await field.press("Enter");
+
+  // A word that begins a box's name opens the list; focus stays in the text
+  // and no entry is chosen until an arrow key chooses one.
+  await field.pressSequentially("W");
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("option")).toHaveText(["Web"]);
+  await expect(list.getByRole("option", { selected: true })).toHaveCount(0);
+  await expect(field).toBeFocused();
+  // Escape closes the list and nothing else.
+  await field.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await expect(field).toBeFocused();
+  expect((await lines()).at(-1)).toBe("  W");
+  await field.pressSequentially("e");
+  await expect(list.getByRole("option")).toHaveText(["Web"]);
+  await field.press("ArrowDown");
+  await expect(list.getByRole("option", { selected: true })).toHaveText("Web");
+  await expect(field).toBeFocused();
+  await field.press("Enter");
+  await expect(list).toHaveCount(0);
+  expect((await lines()).at(-1)).toBe("  Web");
+
+  // After icon: the list holds the deck icon list, and the chosen name is
+  // written as the text needs it.
+  await field.pressSequentially(" --> Srv[File server]@{ icon: se");
+  await expect(list.getByRole("option")).toHaveText([
+    "server",
+    "service-account",
+  ]);
+  // The list opens at the caret, near the window's edge here, and stays
+  // whole inside the window.
+  await expect.poll(listInsideWindow).toBeGreaterThanOrEqual(8);
+  await field.press("ArrowDown");
+  await field.press("Enter");
+  await field.pressSequentially(" }");
+  expect((await lines()).at(-1)).toBe(
+    '  Web --> Srv[File server]@{ icon: "deck:server" }',
+  );
+  await expectDiagramDrawn(page, ["Web server", "Database", "File server"]);
+  await expect(marks).toHaveCount(0);
+
+  // A refused statement is marked on its own line, which its message names.
+  await field.press("Enter");
+  await field.pressSequentially("click Web go");
+  await expect(fault).toHaveText(
+    "Diagram not drawn. It uses a click statement on line 4.",
+  );
+  await expect(marks).toHaveAttribute("data-line", "4");
+  await field.press("ControlOrMeta+z");
+  await expect(fault).toHaveCount(0);
+  await expect(marks).toHaveCount(0);
+  expect(await lines()).toHaveLength(3);
+
+  // Asked for with Ctrl+Space where no word is typed, the list holds every
+  // box the text names.
+  await field.press("Enter");
+  await expect(list).toHaveCount(0);
+  await field.press("Control+Space");
+  await expect(list.getByRole("option")).toHaveText(["Web", "Db", "Srv"]);
+  await expect(list.getByRole("option", { selected: true })).toHaveCount(0);
+  await field.press("Escape");
+  await expect(list).toHaveCount(0);
+  await field.press("ControlOrMeta+z");
+  expect(await lines()).toHaveLength(3);
+
+  // Tab inserts nothing and moves focus on; Escape, with no list open,
+  // closes the drawer.
+  const before = await lines();
+  await field.press("Tab");
+  await expect(field).not.toBeFocused();
+  await expect(drawer).toBeVisible();
+  expect(await lines()).toEqual(before);
+  await field.focus();
+  await field.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expectSaveState(page, "saved");
 });
 
 // Report builder Phase 7 (design §13.2): the Incident panel finds each kind
@@ -1373,14 +1850,60 @@ test("text copied from a record that changes is offered when the deck opens, Kee
     "WS-207",
   );
 
-  // Keep mine on both, from the corner marker and from the ribbon.
+  // Keep mine on both: from the comparison the corner marker opens, and
+  // from the ribbon.
   await marker("b_text").click();
   await expect(menu.getByRole("menuitem")).toHaveText([
+    "Compare",
     "Update to “WS-215”",
     "Keep mine, not “WS-215”",
   ]);
-  await menu.getByRole("menuitem", { name: "Keep mine, not “WS-215”" }).click();
+  // Compare, which has focus as the menu opens, says that it opens the
+  // block's controls; there the whole text now and the whole text Update
+  // would put show with the removed word struck through and the added word
+  // underlined, each named, in the text's own ink. Looking changes nothing.
+  const compare = menu.getByRole("menuitem", { name: "Compare" });
+  await expect(compare).toBeFocused();
+  await expect(compare).toHaveAccessibleDescription(
+    "Opens this block's controls in the drawer",
+  );
+  await page.keyboard.press("Enter");
+  const comparison = page.getByTestId(
+    reportBuilderTestId("changed-comparison"),
+  );
+  await expect(comparison).toBeVisible();
+  await expect(
+    comparison.getByRole("heading", { name: "Host “WS-215”" }),
+  ).toBeVisible();
+  const removed = comparison.getByRole("group", { name: "Removed" });
+  const added = comparison.getByRole("group", { name: "Added" });
+  await expect(removed).toHaveText(["WS-207"]);
+  await expect(added).toHaveText(["WS-215"]);
+  await expect(removed).toHaveCSS("text-decoration-line", "line-through");
+  await expect(added).toHaveCSS("text-decoration-line", "underline");
+  for (const mark of [removed, added]) {
+    await expect(mark).toHaveCSS(
+      "color",
+      await mark
+        .locator("xpath=..")
+        .evaluate((text) => getComputedStyle(text).color),
+    );
+    await expectLocatorContrast(mark, "comparison-mark");
+  }
+  await expect(slideOnCanvas(page).getByText("WS-207")).toHaveCount(2);
+  await expect(marker("b_text")).toBeVisible();
+  // Keep mine from the drawer: the comparison leaves, the drawer stays and
+  // takes focus at its heading.
+  await comparison.getByRole("button", { name: "Keep mine" }).click();
+  await expect(comparison).toHaveCount(0);
   await expect(marker("b_text")).toHaveCount(0);
+  await expect(
+    page
+      .getByTestId(reportBuilderTestId("drawer"))
+      .getByRole("heading", { name: "Text block" }),
+  ).toBeFocused();
+  await page.getByTestId(reportBuilderTestId("drawer-close")).click();
+  await expect(slideOnCanvas(page).getByText("WS-207")).toHaveCount(2);
   await page.getByTestId(reportBuilderBlockTestId("b_map", "select")).click();
   await page.getByTestId(reportBuilderTestId("changed-menu")).click();
   await menu.getByRole("menuitem", { name: "Keep mine, not “WS-215”" }).click();
@@ -1404,8 +1927,16 @@ test("text copied from a record that changes is offered when the deck opens, Kee
   await expect(changed("hosts")).toBeVisible();
   await marker("b_text").click();
   await menu.getByRole("menuitem", { name: "Update to “WS-301”" }).click();
+  // The drawing's box, from the comparison: its label now and after.
   await marker("b_map").click();
-  await menu.getByRole("menuitem", { name: "Update to “WS-301”" }).click();
+  await menu.getByRole("menuitem", { name: "Compare" }).click();
+  await expect(comparison.locator(".rb-comparison-text")).toHaveText([
+    "Label nowWS-207",
+    "After UpdateWS-301",
+  ]);
+  await comparison.getByRole("button", { name: "Update" }).click();
+  await expect(comparison).toHaveCount(0);
+  await page.getByTestId(reportBuilderTestId("drawer-close")).click();
   await expect(changed("hosts")).toHaveCount(0);
   await expectSaveState(page, "saved", 30_000);
   let saved = await readDeck(page, incidentId, deckId);

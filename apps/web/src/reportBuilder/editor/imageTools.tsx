@@ -11,6 +11,7 @@ import {
   type StableTestId,
 } from "@cartulary/ui-contracts";
 import { FieldGroup } from "../../shared/controls/controls";
+import type { IconId } from "../../shared/controls/icons";
 
 import { MenuButton, type MenuItem } from "../MenuButton";
 import {
@@ -28,6 +29,13 @@ const toolTestIds: Readonly<Record<ImageTool, StableTestId>> = {
   arrow: reportBuilderTestId("image-arrow"),
   label: reportBuilderTestId("image-label"),
   cover: reportBuilderTestId("image-cover"),
+};
+
+const toolIcons: Readonly<Record<ImageTool, IconId>> = {
+  box: "highlight",
+  arrow: "arrow_mark",
+  label: "label",
+  cover: "cover",
 };
 
 const tools: readonly ImageTool[] = ["box", "arrow", "label", "cover"];
@@ -75,6 +83,7 @@ export function ImageTools({
       {tools.map((each) => (
         <ToolToggle
           enabled={available}
+          icon={toolIcons[each]}
           key={each}
           label={toolNames[each]}
           pressed={tool === each}
@@ -94,6 +103,7 @@ export function ImageTools({
       ))}
       <MenuButton
         enabled={mark !== undefined}
+        icon="color"
         items={colorItems}
         label="Color"
         menuLabel={`Color of ${subject}`}
@@ -109,6 +119,7 @@ export function ImageTools({
       />
       <ToolButton
         enabled={part !== null}
+        icon="delete"
         label="Delete"
         onPress={onDelete}
         testId={reportBuilderTestId("image-delete")}

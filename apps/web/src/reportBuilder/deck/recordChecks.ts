@@ -3,7 +3,8 @@
 // records' text now, read through the workbook query's record-ID predicate,
 // one request per record kind for each 100 records. A block whose copy
 // changed is offered `Keep mine`, and `Update` where the record's text now
-// has a place in the block. Nothing here changes the deck until the analyst
+// has a place in the block, with each text `Update` would change beside the
+// text it would put. Nothing here changes the deck until the analyst
 // chooses, and either choice is one ordinary edit that Undo reverses.
 
 import {
@@ -110,14 +111,26 @@ export function checkedEntries(document: DeckDocument): ReadonlySet<string> {
   return keys;
 }
 
+/** One text `Update` would change: the text now and the text it would put. */
+export interface UpdateText {
+  /** A text block's whole text, or the label of a box or an arrow. */
+  readonly place: "text" | "label";
+  readonly now: string;
+  readonly next: string;
+}
+
 /** A changed record of a block, as the analyst is offered it. */
 export interface RecordChange {
   readonly recordId: string;
   readonly kind: IncidentRecordKind;
   /** The record's main text now; null when it is no longer in the incident. */
   readonly name: string | null;
-  /** `Update` would change the block's content, and is offered. */
-  readonly update: boolean;
+  /**
+   * The texts `Update` would change, a text block's own or each label's in
+   * the order the block's entries name them. `Update` is offered when there
+   * is one.
+   */
+  readonly updates: readonly UpdateText[];
 }
 
 /** What the open deck shows of its opening check. */
@@ -137,15 +150,20 @@ export const noDeckChanges: DeckChanges = {
 // their event's number, which Update leaves.
 const numberLabel = (label: string) => /^[0-9]+$/.test(label.trim());
 
+interface LabelUpdate {
+  readonly part: DrawingPart;
+  /** The label now. */
+  readonly label: string;
+  /** The label `Update` gives. */
+  readonly text: string;
+}
+
 /** The labels Update gives the parts a record's entries name. */
-function labelUpdates(
-  block: Block,
-  record: IncidentRecord,
-): { readonly part: DrawingPart; readonly text: string }[] {
+function labelUpdates(block: Block, record: IncidentRecord): LabelUpdate[] {
   if (block.kind !== "diagram") return [];
   const chart = readableFlowchart(block.diagram.mermaid);
   if (chart === null) return [];
-  const updates: { readonly part: DrawingPart; readonly text: string }[] = [];
+  const updates: LabelUpdate[] = [];
   const seen = new Set<string>();
   for (const source of block.sources) {
     const { target } = source;
@@ -167,6 +185,7 @@ function labelUpdates(
       part: box
         ? { kind: "box", id: box.id }
         : { kind: "arrow", index: (arrow as { index: number }).index },
+      label,
       text,
     });
   }
@@ -184,6 +203,18 @@ function textUpdate(block: Block, record: IncidentRecord): string | null {
   return markdown === null || markdown === block.text.markdown
     ? null
     : markdown;
+}
+
+/** What `Update` would change in the block, with what it would put. */
+function updateTexts(block: Block, record: IncidentRecord): UpdateText[] {
+  const markdown = textUpdate(block, record);
+  if (markdown !== null && block.kind === "text")
+    return [{ place: "text", now: block.text.markdown, next: markdown }];
+  return labelUpdates(block, record).map(({ label, text }) => ({
+    place: "label",
+    now: label,
+    next: text,
+  }));
 }
 
 const changedMeanwhile: EditResult = {
@@ -218,15 +249,13 @@ export function changedRecords(
             recordId: source.record_id,
             kind: now.kind,
             name: null,
-            update: false,
+            updates: [],
           }
         : {
             recordId: source.record_id,
             kind: now.record.kind,
             name: recordName(now.record),
-            update:
-              textUpdate(block, now.record) !== null ||
-              labelUpdates(block, now.record).length > 0,
+            updates: updateTexts(block, now.record),
           },
     );
   }

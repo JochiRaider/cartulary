@@ -20,17 +20,30 @@ for (let dy = -radius; dy <= radius; dy++) {
 const distance = (x: number, y: number) => Math.max(Math.abs(x), Math.abs(y));
 offsets.sort((a, b) => a.dx ** 2 + a.dy ** 2 - (b.dx ** 2 + b.dy ** 2));
 
-function bestOffset(errors: Float64Array) {
+// The error of one pixel that one picture inks fully and the other leaves
+// blank: the measure counts it from both pictures.
+const wholePixel = 2 * 255 ** 2;
+
+// `evidence` is how much less error a place beyond the tolerance must have
+// than the best place within it.
+function bestOffset(errors: Float64Array, evidence = 0) {
   let best = Infinity;
   let shift = { dx: 0, dy: 0 };
+  let far = Infinity;
+  let farShift = shift;
   for (const [i, { dx, dy }] of offsets.entries()) {
     const error = errors[i] ?? Infinity;
-    if (error < best) {
+    if (distance(dx, dy) > tolerance) {
+      if (error < far) {
+        far = error;
+        farShift = { dx, dy };
+      }
+    } else if (error < best) {
       best = error;
       shift = { dx, dy };
     }
   }
-  return shift;
+  return far < best - evidence ? farShift : shift;
 }
 
 // Compare coverage. Subpixel smoothing on screen can split the channels
@@ -106,7 +119,13 @@ export function measureAlignment(screen: Uint8Array, print: Uint8Array) {
         page[k] = (page[k] ?? 0) + (tile[k] ?? 0);
       if (!content) continue;
       occupied++;
-      const { dx, dy } = bestOffset(tile);
+      // A tile is placed by its ink. Where the edge of a curve crosses a
+      // tile's corner the tile holds a few part-covered pixels, which the
+      // screen and the PDF rasterizer shade differently; sliding one
+      // picture along that edge fits them a little better at any distance.
+      // So a tile lies beyond the tolerance only when that fits it better
+      // than every place within the tolerance by a whole pixel of ink.
+      const { dx, dy } = bestOffset(tile, wholePixel);
       if (distance(dx, dy) > distance(worst.dx, worst.dy))
         worst = { x: left, y: top, dx, dy };
     }

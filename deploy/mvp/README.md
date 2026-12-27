@@ -354,6 +354,18 @@ component/notice association remain explicit review findings. Technical inventor
 completeness does not grant distribution permission or replace security/licensing
 review. A missing/stale inventory fails technical acceptance.
 
+The product carries license texts for the third-party software in three of its
+parts. The web client serves one text at `/assets/third-party-notices.txt`: every
+package its build bundled, with the packages each depends on. The reporting
+runtime under `/opt/cartulary/report-renderer/` in the application image keeps
+each text beside its component, and the `NOTICE` file at its root says where
+they are and names the components published without a text. The application
+image holds the texts of its Go binaries under
+`/usr/local/share/licenses/cartulary/`: the Go distribution's in `go/`, and under
+`modules/` one directory for each Go module, named by its path and version, that
+the server, migrate or operator binary or the reporting runtime's sandbox
+launcher was built from.
+
 Record implementation completion, Windows/WSL2 package acceptance, formal CMVP
 applicability, specification adoption and customer deployment approval separately.
 An enabled cryptographic module and passing engineering tests do not establish

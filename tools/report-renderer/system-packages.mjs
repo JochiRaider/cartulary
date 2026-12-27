@@ -83,12 +83,15 @@ function resolveInside(tree, relative) {
 // destination. A missing or altered archive stops it before anything is
 // extracted. It returns the lookups the build copies through:
 //
-//   file(path)     the file a package holds for an absolute system path;
-//   library(name)  the file a package holds for a shared library's name;
-//   unused()       the packages nothing has been taken from.
+//   file(path)       the file a package holds for an absolute system path;
+//   library(name)    the file a package holds for a shared library's name;
+//   copyright(name)  a pinned package's copyright file;
+//   unused()         the packages nothing has been taken from.
 //
 // A lookup returns the file's path, or null when no package holds it; two
-// packages that hold the same path are an error.
+// packages that hold the same path are an error. A package's own copyright
+// file is not what it is pinned for: taking it leaves the package unused. A
+// package whose file is taken for another is used by that.
 export function prepareSystemRoot(packages, archives, destination) {
   const verified = packages.map((entry) => {
     const file = path.join(archives, entry.file);
@@ -135,6 +138,25 @@ export function prepareSystemRoot(packages, archives, destination) {
     library(name) {
       if (!/^[A-Za-z0-9_.+-]+$/u.test(name)) throw new Error(`invalid library name ${name}`);
       return lookup(libraryDirectories.map((directory) => `${directory}/${name}`), name);
+    },
+    // The distribution keeps a package's copyright file in its documentation
+    // directory. Some packages hold a link to another package's directory
+    // there instead, and heldBy names that package. Its file is this
+    // package's too when it is pinned, and is taken from its own tree: the
+    // link names the package and is not followed. The file is null when the
+    // holder is not pinned.
+    copyright(name) {
+      const tree = trees.find((entry) => entry.name === name)?.tree;
+      if (!tree) throw new Error(`no pinned system package is named ${name}`);
+      const own = resolveInside(tree, `usr/share/doc/${name}/copyright`);
+      if (own) return { file: own, heldBy: null };
+      let heldBy = null;
+      try { heldBy = path.basename(readlinkSync(path.join(tree, "usr/share/doc", name))); }
+      catch (error) { if (!["EINVAL", "ENOENT", "ENOTDIR"].includes(error.code)) throw error; }
+      const holder = trees.find((entry) => entry.name === heldBy);
+      const file = holder ? resolveInside(holder.tree, `usr/share/doc/${heldBy}/copyright`) : null;
+      if (file) used.add(heldBy);
+      return { file, heldBy };
     },
     unused: () => trees.map(({ name }) => name).filter((name) => !used.has(name)),
   };

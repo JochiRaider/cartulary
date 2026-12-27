@@ -812,7 +812,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-covered-table-linux.png",
-      "sha256": "55974b49d6ad6d53acb8c35cc0d1e1e325ad69b1b3a647f66855f939d998edd8"
+      "sha256": "dc9525bd44dd265d910ef77f908ab222aaf5070d14c0990c6b8e70efaed6aa40"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-deck-list-linux.png",
@@ -820,35 +820,35 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-diagram-drawer-linux.png",
-      "sha256": "a2371d3cfb004a8086ea5ec55fdce7cd0b77bd92d6a420dd445275f851f293f3"
+      "sha256": "ccc3be57cba6d7856d2ed462d42980b53485ccdf7882a4412048ae2c01ff406b"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-dimmed-copy-linux.png",
-      "sha256": "3f16eb3bb5073aeddb771e490a7787d69546e95c495567f59cddc048c2e87cff"
+      "sha256": "9d989b3be2f3eb383fb32624698796f773c0e65c22f8363031ea2f5d8aa149a5"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-drafted-map-linux.png",
-      "sha256": "6b03082595aa85ad0184186b3422df766e2c7201af8dcd0d04aec8aa7282a0c4"
+      "sha256": "5d3d9609a46e502fcf4263087b13692ab9c1fe3e70acd49d75631fca1577e0a7"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-drawing-linux.png",
-      "sha256": "9008511ac663f38ff3eb9a3d687c6b87393bc6bc8662f89d3ae62ada52db0a41"
+      "sha256": "d6c68ca8ded9ce07e246304fb37e313f80cd4e2bd1848ace2d5069376bc5ddc7"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-image-marks-linux.png",
-      "sha256": "2824f9528ee3e9d74f9dffb4886cd86b29a979668a9487395192a170a0c7ffd0"
+      "sha256": "81e3cca5a13701bc0149036a2e5a84144ed6d4eb49586db3721d35f3105e5dbd"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-incident-panel-linux.png",
-      "sha256": "3959e00750d032402bb49b8483c04b104c1ac2b8e011587580acc7d913295e0f"
+      "sha256": "964adc3162de568f7cc5509738e7f6b9fa09fce6b97e647a51008171269f9424"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-open-deck-linux.png",
-      "sha256": "e6043b0765b5eb8609a91904e0c0e650f0984a08e729ea3c6ab16d9ffd8b6958"
+      "sha256": "cadebee39547e5b91987727c030e3ce9c55f6acb5c8a18118577c907018eccfb"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-replaced-file-linux.png",
-      "sha256": "1235ebcfb7839843e6fb7d85eae91179f1118e84aa62bbfabba1c804b93043b7"
+      "sha256": "a23937f744dadf1b536727abe09dda6cbd1341b46a4ca77d7a1502bca018f4b3"
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-grid-active-edit-cell-linux.png",

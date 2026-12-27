@@ -111,17 +111,21 @@ of the drawing. The original slide stays as it was.
 
 ## 4. Diagrams
 
-A diagram block holds Mermaid text of one of five types: flowchart, sequence,
-Gantt, timeline and state. The drawer holds the text, and the diagram on the
-slide redraws shortly after you stop typing.
+A diagram block holds Mermaid text of one of these types: flowchart, sequence,
+Gantt, timeline, state, bar and line chart (Mermaid's `xychart`), pie chart,
+quadrant chart, Sankey and fishbone (Mermaid's `ishikawa`). The drawer holds
+the text, and the diagram on the slide redraws shortly after you stop typing.
 
 Text that does not draw is still saved, and the builder says why, at the
 foot of the block on the canvas and in the drawer: a parse error with its
 line, another diagram type, or a construct the builder never draws. Those constructs are configuration directives and front matter, links
-and click actions, a box's image or icon, `url(` in styles, a Gantt chart's
+and click actions, a box's image, an icon outside the deck icon list (see
+*Icons on flowchart boxes*) or on a sequence participant, `url(` in styles, a Gantt chart's
 `excludes` (working days), and diagrams larger than 80 boxes or 160 arrows (24
-participants or 160 messages in a sequence; 160 tasks, events or states
-otherwise). An export of a deck with such a diagram fails and names the slide.
+participants or 160 messages in a sequence; 160 tasks, events or states; 400
+plotted values in a bar and line chart; 160 slices in a pie chart; 160 points
+in a quadrant chart; 160 links in a Sankey; 160 causes in a fishbone). An
+export of a deck with such a diagram fails and names the slide.
 
 While the text does not parse, the slide keeps the last drawing so you can
 finish typing. **Diagram not drawn. The diagram could not be laid out.** means
@@ -137,6 +141,213 @@ an IPv4 address fits, but put a longer host name in a box.
 When a diagram's smallest text would fall below 10 px on the slide, the
 drawer cautions you and offers to move the diagram to a new slide of its own.
 It is a caution only; the deck still saves and exports.
+
+### Typing Mermaid text
+
+The text field in the drawer numbers its lines. When the builder names a
+line, for a parse error or for a statement it never draws, the field marks
+that line with a dot beside its number and an underline. A flowchart line the
+drawing editor cannot read is marked the same way in grey; that diagram is
+still drawn. Click a line's number, or the dot beside it, to put the caret at
+the start of that line.
+
+As you type, the field may offer a short list under the caret:
+
+- For the first word of the text, the words that begin a diagram:
+  `flowchart`, `sequenceDiagram`, `gantt`, `timeline`, `stateDiagram-v2`,
+  `xychart`, `pie`, `quadrantChart`, `sankey` and `ishikawa`.
+- In a flowchart, a sequence or a state diagram, the names of the boxes,
+  participants and states that other lines already hold.
+- After `icon:` in a flowchart box's form, the names of the deck icon list.
+  The chosen name is written in full, as in `icon: "deck:server"`.
+
+The list opens by itself while you type a word that begins one of its
+entries, and when you press Ctrl+Space. Nothing in it is chosen until you
+press the Down or Up Arrow. Enter then inserts the chosen entry; until then
+Enter ends the line as usual, and you can keep typing with the list open.
+Escape closes the list and nothing else. With no list open, Escape closes the
+drawer.
+
+Tab and Shift+Tab move to the next and the previous control and insert
+nothing. A new line starts with the indentation of the line before it. Ctrl+Z
+in the field (Cmd+Z on a Mac) takes back your typing there. The text shows
+each character as you typed it, so `-->` is three characters and not an arrow
+sign.
+
+### Charts
+
+A bar and line chart starts with `xychart`. Each `bar` or `line` statement is
+one series; a name before its values puts it in the legend:
+
+```text
+xychart
+  title "Failures and lockouts"
+  x-axis "Day" ["3 Nov", "4 Nov", "5 Nov"]
+  y-axis "Count" 0 --> 500
+  bar "Failed" [42, 61, 480]
+  line "Locked out" [2, 5, 120]
+```
+
+- Give each statement a value for every category on the x-axis. With fewer,
+  the chart has nothing to place for the rest and the builder shows
+  **Diagram not drawn. The diagram could not be laid out.** Values past the
+  last category are left out.
+- A numeric x-axis (`x-axis "Minute" 0 --> 60`) spreads a statement's values
+  evenly over the range.
+- A chart needs at least one `bar` or `line` statement. Until it has one, the
+  builder shows the same message.
+- `xychart horizontal` draws the bars sideways.
+- Give the y-axis a range that starts at 0 when the chart has bars
+  (`y-axis "Count" 0 --> 500`). Without a range the axis starts at the
+  smallest value, and that bar is drawn with no length. A range that starts
+  above a bar's value leaves the bar no place, and the chart is not drawn,
+  with the same message. A line may run outside the range.
+- Several `bar` statements are drawn one over another, not side by side, in
+  the order typed. Put the largest first, or keep one `bar` and use `line`
+  for the rest.
+- The 400-value limit counts every statement: one value for each category, or
+  each value given when the axis has no categories.
+
+A pie chart starts with `pie`. `showData` adds each value to the legend:
+
+```text
+pie showData
+  title Alerts by source
+  "EDR" : 31
+  "Mail gateway" : 22
+  "Proxy" : 14
+```
+
+Each slice shows its share as a whole percentage. A slice under 1% is left
+out of the circle and stays in the legend. The percentages of thin slices
+that sit side by side can overlap; add small values together into one slice.
+
+Series and slices take six colors in a fixed order, starting with the deck's
+blue and red. A seventh series or slice repeats a color, so keep to six where
+the audience must tell them apart, and name each series so the legend carries
+it. Text and axes are always the slide's own colors.
+
+### Quadrant charts, Sankeys and fishbones
+
+A quadrant chart places named points on two axes over four named fields. Each
+point's place is two numbers from 0 to 1, across and then up:
+
+```text
+quadrantChart
+  title Findings by effort and risk
+  x-axis Low effort --> High effort
+  y-axis Low risk --> High risk
+  quadrant-1 Plan
+  quadrant-2 Fix now
+  quadrant-3 Accept
+  quadrant-4 Watch
+  VPN without MFA: [0.2, 0.9]
+  Flat network: [0.85, 0.8]
+```
+
+- `quadrant-1` is the top right field, `quadrant-2` the top left,
+  `quadrant-3` the bottom left and `quadrant-4` the bottom right.
+- A point with a number below 0 or above 1 does not parse.
+- Put an axis, field or point name that holds brackets, a colon, `@` or `<`
+  in double quotes: `"DC-01 (primary)": [0.4, 0.9]`. Leave the title
+  unquoted; its quotes would be drawn.
+- A point may set its own size and color after its place:
+  `WS-014: [0.9, 0.3] radius: 9, color: #b3261e`. A color is a `#` code. A
+  large point is drawn over its own name, so keep `radius` near its usual 5.
+- A name is drawn under its point and can run over a field's name or the
+  line between two fields. Shorten the name or move the point.
+
+A Sankey shows how much moved from one place to another. After the `sankey`
+line, each row is one link: where it starts, where it ends, and how much:
+
+```text
+sankey
+
+WS-014,FS-02,12
+WS-020,FS-02,7
+FS-02,Staging,18
+Staging,203.0.113.7,14
+```
+
+- Each name is drawn once, with the total that passes through it in brackets.
+- Names take the six chart colors in the order the text first gives them, and
+  a link takes the color of the name it leaves. A seventh name repeats the
+  first color.
+- A name holds unaccented Latin letters, digits and punctuation only; one
+  with `ü` or `é` does not parse. Put a name that holds a comma in double
+  quotes.
+- A value is a plain number, zero or more. `12k` is read as 12. A value below
+  zero, a word in place of a number, or rows whose values are all zero cannot
+  be placed, and the builder shows **Diagram not drawn. The diagram could not
+  be laid out.** Links that run in a circle, from A to B and from B back to
+  A, show the same message.
+- Many names in one column make the drawing taller, so everything in it is
+  drawn smaller on the slide. The drawer's caution about small text tells you
+  when to split it over two slides.
+
+A fishbone sets out the causes of one effect. After the `ishikawa` line, the
+first line is the effect. Every further line is a cause, and a line indented
+under another is a cause of that cause:
+
+```text
+ishikawa
+  Data left the network
+    People
+      Shared admin password
+    Technology
+      Flat network
+      No DLP
+```
+
+The effect and the causes under a first cause wrap onto further lines. A
+first cause is drawn on one line in a box as wide as its words, so keep it
+short. Keep the effect short too: a long one widens the head, which can then
+cover the cause drawn nearest to it.
+
+`<br>` breaks a line in a fishbone. In a Sankey it breaks none and is drawn
+as typed. A quadrant chart draws it as typed too, in the title and in a name
+in double quotes.
+
+### Icons on flowchart boxes
+
+A flowchart box can show one icon from the deck icon list, drawn above the
+box's label in place of its outline. The list holds forty icons:
+
+| Group | Icons |
+| --- | --- |
+| Hosts and devices | `server`, `workstation`, `laptop`, `phone`, `printer`, `camera`, `container`, `controller`, `storage`, `usb` |
+| Networks | `internet`, `cloud`, `firewall`, `router`, `switch`, `wifi`, `vpn` |
+| People and accounts | `user`, `group`, `admin`, `service-account`, `attacker` |
+| Data and services | `mail`, `database`, `file`, `folder`, `backup`, `web`, `api`, `chat` |
+| Security | `key`, `lock`, `certificate`, `shield`, `alert` |
+| Code and tools | `script`, `terminal`, `malware`, `command-and-control` |
+| Places | `building` |
+
+In drawing editing, **Shape** lists each icon by its picture and its name
+after the shapes, and **No icon** takes the icon away. In the text, write
+`deck:` and the icon's name in a form directly after the box, on one line:
+
+```text
+flowchart LR
+  atk@{ icon: "deck:attacker", label: "Attacker" } -->|phish| ws[WS-207]@{ icon: "deck:workstation" }
+  ws --> dc@{ icon: "deck:server", label: "DC-01" }
+```
+
+- The label is the text in the box's brackets, or the form's `label`. A box
+  with neither shows its icon and no text: Mermaid drops the label that would
+  repeat the box's name. The Shape tool keeps the label the box showed.
+- Put a space after each colon and none between the box and `@{`. Mermaid
+  reads `icon:"deck:server"` as no icon, and does not parse `ws @{`.
+- The icon is drawn in the box's line color: grey, or the color you gave the
+  box. Mermaid's `form`, `pos`, `h` and `w` members work as it documents
+  them; the icon is 48 units tall unless `h` says otherwise.
+- Setting a shape on a box with an icon removes the icon, since an icon box
+  has no outline to shape.
+- Every icon ships with the builder and the PDF renderer, so a deck draws the
+  same picture in both and asks nothing of the network. An icon outside the
+  list, an icon of another Mermaid icon pack, or an icon on a sequence
+  participant is not drawn, and the builder says **Diagram not drawn. A box
+  uses an icon outside the deck icon list, or a participant uses an icon.**
 
 ### Editing a flowchart as a drawing
 
@@ -156,7 +367,8 @@ tools:
 - **Double-click**, Enter or F2 edits the focused part's label in place;
   Enter, Escape or clicking elsewhere keeps what you typed.
 - **Add box**, **Add group**, **Shape**, **Color**, **Line** and **Delete**
-  act on the focused part. Deleting a group keeps its boxes. **Line** sets the
+  act on the focused part. **Shape** also gives a box an icon of the deck
+  icon list. Deleting a group keeps its boxes. **Line** sets the
   line and its arrowheads: at the end, at the start, at both ends or none.
   An arrowhead at the start turns the arrow around, since Mermaid draws a
   single arrowhead only at an arrow's end.
@@ -210,6 +422,11 @@ editors only: thumbnails, presenting and exports never show them.
 Activate the mark, or select the block and open **Changed in the incident** in
 the ribbon. The menu names each changed record with its text now:
 
+- **Compare** opens the block's controls in the drawer and changes nothing.
+  For each record that offers **Update**, the drawer shows the whole text on
+  the slide now, with the words **Update** would remove struck through, and
+  the whole text after it, with the added words underlined. **Update** and
+  **Keep mine** are there too.
 - **Update to "…"** puts the text now where the builder put the copy: a text
   block that holds only that record's copy is replaced by the copy as **Add as
   text** would insert it now, and a box or arrow takes the new text as its
@@ -220,9 +437,14 @@ the ribbon. The menu names each changed record with its text now:
   record changes again. For a record that has left the incident, the block
   stops naming it.
 
-Both are ordinary edits that **Undo** reverses. The check covers what the
-deck held when you opened it; text you copy afterwards is current already. If
-the builder cannot read a record, that record is not offered.
+A host name, an address or a path counts as one word, so a changed character
+marks the whole name. A screen reader announces each marked run as
+**Removed** or **Added**.
+
+**Update** and **Keep mine** are ordinary edits that **Undo** reverses. The
+check covers what the deck held when you opened it; text you copy afterwards
+is current already. If the builder cannot read a record, that record is not
+offered.
 
 ### Drafting a map from events
 
@@ -332,6 +554,14 @@ the window is the workbook's own and does not change with the deck.
 - **Two analysts on different slides:** both keep their work.
 - **Two analysts on the same slide:** the slide list marks it, and the canvas
   shows both versions side by side with **Keep mine** and **Keep theirs**.
+  Under them, **What differs** lists the title, the speaker notes and each
+  block that differs. For text it shows both texts and underlines the words
+  one version alone holds; for a diagram it underlines whole Mermaid lines.
+  A block that differs in another way, such as its size or a mark on an
+  image, is named without marks, and so is a block only one version holds.
+  A change of layout alone is not listed; the two drawings show it. When
+  two long texts have very little in common, the builder underlines the
+  whole differing stretch.
 - **Two analysts renaming the deck:** the header shows the saved title, and
   both titles are offered with **Keep my title** and **Keep the saved title**.
   The deck cannot be renamed again until one is picked.
@@ -417,7 +647,9 @@ is unconfirmed, recover that same request.
 ## 11. Sources
 
 - Report Composition NLSpec 2.6.1, §§5 to 7 and 9 to 14 (deck lifecycle,
-  access, document, diagrams, images, exports, builder, limits and fixed rules).
+  access, document, diagrams, images, exports, builder, limits and fixed rules),
+  2.7.0 for the bar and line chart and the pie chart, 2.8.0 for the deck
+  icon list, and 2.9.0 for the quadrant chart, the Sankey and the fishbone.
 - Core 04 REQ-04-046d to REQ-04-046h (deck security rules).
 - Core 01 REQ-01-478b and REQ-01-479, and Reporting REQ-RPT-107b (generated
   report list and files).

@@ -10,6 +10,9 @@ COPY --chown=root:root build/report-renderer/ /opt/cartulary/report-renderer/
 COPY --chown=nonroot:nonroot --chmod=0555 build/bin/server /usr/local/bin/cartulary-server
 COPY --chown=nonroot:nonroot --chmod=0555 build/bin/migrate /usr/local/bin/cartulary-migrate
 COPY --chown=nonroot:nonroot --chmod=0555 build/bin/operator /usr/local/bin/cartulary-operator
+# The license texts of the Go distribution and of each Go module the binaries
+# above and the Reporting runtime's sandbox launcher are built from.
+COPY --chown=root:root build/licenses/ /usr/local/share/licenses/cartulary/
 COPY --chown=nonroot:nonroot deploy/mvp/runtime-roots/ /var/lib/cartulary/
 
 USER nonroot:nonroot

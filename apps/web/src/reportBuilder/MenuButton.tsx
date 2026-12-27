@@ -24,6 +24,7 @@ import {
   MenuItem as MenuItemControl,
   PicturePart,
 } from "../shared/controls/controls";
+import { Icon, type IconId } from "../shared/controls/icons";
 import {
   type RegisteredOverlayNavigation,
   useRegisteredOverlayNavigation,
@@ -41,7 +42,18 @@ export interface MenuOrigin {
 export interface MenuItem {
   readonly key: string;
   readonly label: string;
+  /**
+   * A picture of what the item chooses, drawn before its label. It is
+   * decoration: the label names the item.
+   */
+  readonly glyph?: ReactNode;
   readonly testId?: StableTestId;
+  /**
+   * What choosing the item leads to when its label does not say, as its
+   * accessible description: an item that opens other controls says so
+   * (Design §12.6).
+   */
+  readonly description?: string;
   /** False shows the item as unavailable. */
   readonly enabled?: boolean;
   /**
@@ -137,8 +149,11 @@ function MenuList({
       // focus on the list, and its keys still move and close the menu.
       onKeyDown={navigation.onOverlayKeyDown}
     >
-      {items.map((item) => {
+      {items.map((item, index) => {
+        const descriptionId = `${id}-description-${index}`;
         const shared = {
+          "aria-describedby":
+            item.description === undefined ? undefined : descriptionId,
           disabled: item.enabled === false,
           className: "rb-menu-item",
           "data-testid": item.testId,
@@ -149,6 +164,7 @@ function MenuList({
         } as const;
         return item.checked === undefined ? (
           <MenuItemControl key={item.key} role="menuitem" {...shared}>
+            {item.glyph}
             {item.label}
           </MenuItemControl>
         ) : (
@@ -158,16 +174,26 @@ function MenuList({
             role="menuitemradio"
             {...shared}
           >
+            {item.glyph}
             {item.label}
           </MenuItemControl>
         );
       })}
+      {/* Outside the items, so an item's text is its label alone. */}
+      {items.map((item, index) =>
+        item.description === undefined ? null : (
+          <span hidden id={`${id}-description-${index}`} key={item.key}>
+            {item.description}
+          </span>
+        ),
+      )}
     </div>
   );
 }
 
 /** A ribbon button that opens a menu under itself. */
 export function MenuButton({
+  icon,
   label,
   ariaLabel,
   menuLabel,
@@ -178,6 +204,8 @@ export function MenuButton({
   className,
   markerClassName,
 }: {
+  /** A ribbon button's icon, drawn before its label. A marker has none. */
+  readonly icon?: IconId;
   readonly label: string;
   /** The button's accessible name when its label alone is ambiguous. */
   readonly ariaLabel?: string;
@@ -239,6 +267,7 @@ export function MenuButton({
           }
           {...trigger}
         >
+          {icon === undefined ? null : <Icon id={icon} />}
           {label}
         </Button>
       ) : (

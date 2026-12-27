@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { Agent } from "node:https";
 import path from "node:path";
 
@@ -33,10 +33,9 @@ const diagramFrameFaces = [
   ["BoldItalic", 700, "italic"],
 ] as const;
 
-// The chunks of Mermaid's bundled ESM build that define the deck's five
-// diagram types (REQ-RC-110). The frame refuses every other type before
-// Mermaid loads it, so the frame carries no other type's chunk; Mermaid's
-// Langium-based parser serves only those types. A refused type that reached
+// The chunks of Mermaid's bundled ESM build that define the deck's diagram
+// types (REQ-RC-110). The frame refuses every other type before Mermaid loads
+// it, so the frame carries no other type's chunk. A refused type that reached
 // its loader would fail as unparsable. The build fails unless each name below
 // matched a diagram chunk, so a Mermaid upgrade that renames one stops here.
 const deckDiagramChunks = new Set([
@@ -45,7 +44,18 @@ const deckDiagramChunks = new Set([
   "ganttDiagram",
   "timeline-definition",
   "stateDiagram-v2",
+  "xychartDiagram",
+  "pieDiagram",
+  "quadrantDiagram",
+  "sankeyDiagram",
+  "ishikawaDiagram",
 ]);
+// The pie chart is read by Mermaid's Langium-based parser, whose loader
+// imports one grammar for each type it serves. The frame carries the deck's
+// and refuses the others, on the same terms as the diagram chunks. A grammar
+// is the loader's import named with two build hashes; a layout engine or
+// KaTeX is named with one and is left alone.
+const deckDiagramGrammars = new Set(["pie"]);
 const refusedDiagramChunk = "\0report-builder-frame:refused-diagram";
 function onlyDeckDiagramTypes(): Plugin {
   const kept = new Set<string>();
@@ -53,6 +63,16 @@ function onlyDeckDiagramTypes(): Plugin {
     name: "report-builder-frame-deck-diagram-types",
     enforce: "pre",
     resolveDynamicImport(specifier, importer) {
+      if (importer?.includes("/mermaid/dist/chunks/mermaid.esm/")) {
+        const grammar =
+          typeof specifier === "string"
+            ? /^\.\/(.+)-[A-Z0-9]{8}-[A-Z0-9]{8}\.mjs$/.exec(specifier)?.[1]
+            : undefined;
+        if (grammar === undefined) return null;
+        if (!deckDiagramGrammars.has(grammar)) return refusedDiagramChunk;
+        kept.add(grammar);
+        return null;
+      }
       if (!importer?.endsWith("/mermaid/dist/mermaid.esm.mjs")) return null;
       const chunk =
         typeof specifier === "string"
@@ -74,14 +94,18 @@ function onlyDeckDiagramTypes(): Plugin {
         : null,
     buildEnd(error) {
       if (error) return;
-      const missing = [...deckDiagramChunks].filter((name) => !kept.has(name));
+      const missing = [...deckDiagramChunks, ...deckDiagramGrammars].filter(
+        (name) => !kept.has(name),
+      );
       if (missing.length > 0)
         this.error(`Mermaid has no chunk named ${missing.join(", ")}`);
     },
   };
 }
 
-async function diagramFrameDocument(): Promise<string> {
+type DiagramFrame = { html: string; modules: string[] };
+
+async function diagramFrameDocument(): Promise<DiagramFrame> {
   const built = await viteBuild({
     configFile: false,
     root: __dirname,
@@ -122,29 +146,43 @@ async function diagramFrameDocument(): Promise<string> {
       return `@font-face { font-family: "Liberation Sans"; src: url("data:font/ttf;base64,${file}") format("truetype"); font-weight: ${weight}; font-style: ${style}; font-display: block; }`;
     })
     .join("\n");
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; font-src data:"><meta charset="utf-8"><title>Diagram frame</title>
 <style>
 ${faces}
 </style></head><body><script>${script}</script></body></html>
 `;
+  return { html, modules: Object.keys(chunk.modules) };
 }
 
-function reportBuilderDiagramFrame(): Plugin {
-  let built: Promise<string> | undefined;
-  const frameDocument = () => {
-    built ??= diagramFrameDocument();
-    return built;
+// One frame per build, shared by the plugin that serves it and the one that
+// writes the notices of what it holds.
+type DiagramFrameBuild = {
+  frame: () => Promise<DiagramFrame>;
+  changed: () => void;
+};
+function diagramFrameBuild(): DiagramFrameBuild {
+  let built: Promise<DiagramFrame> | undefined;
+  return {
+    frame() {
+      built ??= diagramFrameDocument();
+      return built;
+    },
+    changed() {
+      built = undefined;
+    },
   };
+}
+
+function reportBuilderDiagramFrame(build: DiagramFrameBuild): Plugin {
+  const frameDocument = async () => (await build.frame()).html;
   const isFrame = (url: string | undefined) =>
     url?.split("?")[0] === `/${diagramFramePath}`;
   return {
     name: "report-builder-diagram-frame",
     configureServer(server) {
       // The next request builds the frame again from the changed sources.
-      server.watcher.on("change", () => {
-        built = undefined;
-      });
+      server.watcher.on("change", build.changed);
       server.middlewares.use((request, response, next) => {
         if (!isFrame(request.url)) return next();
         frameDocument().then((html) => {
@@ -191,6 +229,157 @@ function reportBuilderDiagramFrame(): Plugin {
         type: "asset",
         fileName: diagramFrameHeadersPath,
         source: `${JSON.stringify(diagramFrameHeaders)}\n`,
+      });
+    },
+  };
+}
+
+// The third-party notices of the web client (handoff G-4): one served text
+// that names every package whose code the build holds, with the license text
+// each is published with. A package can be published with its dependencies
+// already merged into its own files, as Mermaid is, and the bundler then
+// sees one package. So each package the bundler names is listed with the
+// packages it depends on, as installed from the frozen lockfile.
+const thirdPartyNoticesPath = "assets/third-party-notices.txt";
+const licenseFileName = /^(?:license|licence|copying|notice)(?:[._-].*)?$/iu;
+
+// The installed package a bundled module belongs to: the directory after its
+// path's last node_modules segment.
+function packageDirectoryOf(moduleId: string): string | null {
+  const file = moduleId.replace(/^\0+/u, "").split("?")[0] ?? "";
+  const marker = "/node_modules/";
+  const at = file.lastIndexOf(marker);
+  if (at < 0) return null;
+  const parts = file.slice(at + marker.length).split("/");
+  const name = parts[0]?.startsWith("@")
+    ? parts.slice(0, 2)
+    : parts.slice(0, 1);
+  if (name.some((part) => !part) || name.length === 0) return null;
+  return path.join(file.slice(0, at + marker.length), ...name);
+}
+
+// Where Node finds a dependency of the package in a directory.
+function installedDependency(from: string, name: string): string | null {
+  for (let directory = from; ; directory = path.dirname(directory)) {
+    const modules =
+      path.basename(directory) === "node_modules"
+        ? directory
+        : path.join(directory, "node_modules");
+    const candidate = path.join(modules, name);
+    if (existsSync(path.join(candidate, "package.json")))
+      return realpathSync(candidate);
+    if (path.dirname(directory) === directory) return null;
+  }
+}
+
+type PackageManifest = {
+  name?: unknown;
+  version?: unknown;
+  license?: unknown;
+  repository?: unknown;
+  dependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+};
+
+// A notice line holds only what a reader can check by eye.
+function noticeLine(value: unknown, label: string): string {
+  if (
+    typeof value !== "string" ||
+    !/^[\x21-\x7e][\x20-\x7e]{0,299}$/u.test(value)
+  )
+    throw new Error(`The third-party notices cannot state ${label}`);
+  return value;
+}
+
+function thirdPartyNoticesText(moduleIds: Iterable<string>): string {
+  const entries = new Map<string, string>();
+  const pending: string[] = [];
+  for (const id of moduleIds) {
+    const directory = packageDirectoryOf(id);
+    if (directory !== null) pending.push(realpathSync(directory));
+  }
+  const seen = new Set<string>();
+  for (let directory = pending.pop(); directory; directory = pending.pop()) {
+    if (seen.has(directory)) continue;
+    seen.add(directory);
+    const manifest = JSON.parse(
+      readFileSync(path.join(directory, "package.json"), "utf8"),
+    ) as PackageManifest;
+    const name = noticeLine(manifest.name, `the name of ${directory}`);
+    const version = noticeLine(manifest.version, `the version of ${name}`);
+    for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+      const installed = installedDependency(directory, dependency);
+      if (installed === null)
+        throw new Error(
+          `${name} depends on ${dependency}, which is not installed`,
+        );
+      pending.push(installed);
+    }
+    // An optional dependency is installed only where its platform is.
+    for (const dependency of Object.keys(manifest.optionalDependencies ?? {})) {
+      const installed = installedDependency(directory, dependency);
+      if (installed !== null) pending.push(installed);
+    }
+    const repository =
+      typeof manifest.repository === "string"
+        ? manifest.repository
+        : (manifest.repository as { url?: unknown } | undefined)?.url;
+    const texts = readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && licenseFileName.test(entry.name))
+      .map((entry) => entry.name)
+      .sort()
+      .map((file) =>
+        readFileSync(path.join(directory, file), "utf8")
+          .replace(/\r\n?/gu, "\n")
+          .trim(),
+      );
+    const rule = "=".repeat(72);
+    entries.set(
+      `${name} ${version}`,
+      [
+        rule,
+        `${name} ${version}`,
+        `License: ${manifest.license === undefined ? "not declared" : noticeLine(manifest.license, `the license of ${name}`)}`,
+        `Source: ${repository === undefined ? "not stated" : noticeLine(repository, `the source of ${name}`)}`,
+        rule,
+        "",
+        texts.length > 0
+          ? texts.join("\n\n")
+          : "This package is published without a license text.",
+        "",
+      ].join("\n"),
+    );
+  }
+  const header = [
+    "Third-party software in the Cartulary web client",
+    "",
+    "This text covers each package the web client's build bundled and the",
+    "packages each of those depends on, because a package can be published",
+    "with its dependencies already merged into its own files. A package",
+    "listed only as a dependency may add no code to the client. Each entry",
+    "gives the version, the license the package declares, where its source",
+    "is published, and the license text it is published with.",
+    "",
+  ].join("\n");
+  return `${header}\n${[...entries.keys()]
+    .sort()
+    .map((key) => entries.get(key))
+    .join("\n")}`;
+}
+
+function thirdPartyNotices(build: DiagramFrameBuild): Plugin {
+  return {
+    name: "third-party-notices",
+    async generateBundle(_options, bundle) {
+      const held = [...(await build.frame()).modules];
+      for (const output of Object.values(bundle))
+        if (output.type === "chunk")
+          for (const [id, module] of Object.entries(output.modules))
+            if (module.renderedLength > 0) held.push(id);
+      this.emitFile({
+        type: "asset",
+        fileName: thirdPartyNoticesPath,
+        source: thirdPartyNoticesText(held),
       });
     },
   };
@@ -260,10 +449,13 @@ const e2eBackendProxy = {
   },
 };
 
+const frame = diagramFrameBuild();
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
-    reportBuilderDiagramFrame(),
+    reportBuilderDiagramFrame(frame),
+    thirdPartyNotices(frame),
     {
       name: "production-fixture-boundary",
       generateBundle() {

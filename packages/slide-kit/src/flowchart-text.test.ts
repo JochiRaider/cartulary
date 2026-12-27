@@ -346,6 +346,111 @@ describe("slide kit flowchart text", () => {
     ).toEqual(["a&quot;b", "Bold zone"]);
   });
 
+  it("reads a box's icon form: the icon, the label the form gives, the label Mermaid clears, and where in an & list Mermaid applies it", () => {
+    const server = 'icon: "deck:server"';
+    const boxes = (body: string) => {
+      const text = `flowchart LR\n  ${body}\n`;
+      const chart = read(text);
+      // Every byte prints back.
+      expect(printFlowchart(chart)).toBe(text);
+      return chart.boxes.map((box) => [box.id, box.label, box.icon]);
+    };
+    // A box that shows its ID shows no label once it has an icon, in
+    // brackets or not; any other label stays.
+    expect(boxes(`a@{ ${server} }`)).toEqual([["a", "", "server"]]);
+    expect(boxes(`a["a"]@{ ${server} }`)).toEqual([["a", "", "server"]]);
+    expect(boxes(`a["Web server"]@{ ${server} }`)).toEqual([
+      ["a", "Web server", "server"],
+    ]);
+    expect(boxes(`a:::red@{ ${server} }\n  classDef red fill:#ffd9d4`)).toEqual(
+      [["a", "", "server"]],
+    );
+    // A form's own label is a markdown string, and may be the box's ID.
+    expect(
+      boxes('a@{ icon: "deck:mail", label: "Mail relay", h: 64 }'),
+    ).toEqual([["a", "Mail relay", "mail"]]);
+    expect(
+      boxes('a@{ icon: "deck:cloud", label: "**Bold** cloud<br/>two lines" }'),
+    ).toEqual([["a", "Bold cloud\ntwo lines", "cloud"]]);
+    expect(boxes('a@{ icon: "deck:workstation", label: "a" }')).toEqual([
+      ["a", "a", "workstation"],
+    ]);
+    // Members in any order, with Mermaid's spacing.
+    expect(
+      boxes('a@{  icon: "deck:command-and-control" ,  w: 40,h: 40  }'),
+    ).toEqual([["a", "", "command-and-control"]]);
+    expect(
+      boxes(`a@{ pos: "t", form: "square", ${server},label: "x" }`),
+    ).toEqual([["a", "x", "server"]]);
+    // The box's last form gives its icon.
+    expect(boxes(`a@{ ${server} }\n  a@{ icon: "deck:user" }`)).toEqual([
+      ["a", "", "user"],
+    ]);
+    // Mermaid applies a form once it has read the next node of an & list:
+    // a label in brackets right after the form loses to the form's, and
+    // one any later wins.
+    expect(boxes(`a@{ ${server}, label: "x" } & a[Y]`)).toEqual([
+      ["a", "x", "server"],
+    ]);
+    expect(boxes(`a@{ ${server}, label: "x" } & b & a[Y]`)).toEqual([
+      ["a", "Y", "server"],
+      ["b", "b", null],
+    ]);
+    expect(boxes(`a@{ ${server}, label: "x" }\n  a[Y]`)).toEqual([
+      ["a", "Y", "server"],
+    ]);
+    expect(boxes(`a@{ ${server} }\n  a["a"]`)).toEqual([["a", "a", "server"]]);
+    // Forms in chains, before every way a link is written, and before `;`.
+    expect(
+      boxes(
+        `a@{ ${server} } --> b@{ icon: "deck:user", form: "circle" } --> c`,
+      ),
+    ).toEqual([
+      ["a", "", "server"],
+      ["b", "", "user"],
+      ["c", "c", null],
+    ]);
+    for (const link of [
+      "-->",
+      " -- text --> ",
+      " -->|text| ",
+      "e1@--> ",
+      " & c ==> ",
+    ])
+      expect(boxes(`a@{ ${server} }${link}b`)[0], link).toEqual([
+        "a",
+        "",
+        "server",
+      ]);
+    expect(boxes(`a@{ ${server} }; b --> c`)).toEqual([
+      ["a", "", "server"],
+      ["b", "b", null],
+      ["c", "c", null],
+    ]);
+    // The form is the mention's own piece, with its members as written.
+    const chart = read(
+      'flowchart LR\n  a[Web]:::hit@{ icon: "deck:server", form: "circle", h: 64 } --> b\n',
+    );
+    const mention = chart.statements.flatMap((st) =>
+      st.kind === "chain" ? st.nodes.flat() : [],
+    )[0];
+    expect(mention).toMatchObject({
+      id: "a",
+      span: { line: 2, from: 2, to: 61 },
+      className: "hit",
+      form: {
+        span: { line: 2, from: 14, to: 61 },
+        icon: "server",
+        label: null,
+        members: [
+          ["icon", '"deck:server"'],
+          ["form", '"circle"'],
+          ["h", "64"],
+        ],
+      },
+    });
+  });
+
   it("refuses each construct it does not read at its line", () => {
     const cases: readonly [
       string,
@@ -360,6 +465,89 @@ describe("slide kit flowchart text", () => {
       ["flowchart TB\n  A --> B\n  call foo()", 3, "unread_statement"],
       ['flowchart TB\n  A --> B\n  href A "x"', 3, "unread_statement"],
       ["flowchart TB\n  A@{ shape: rect }", 2, "unread_statement"],
+      // A form is followed only when it names an icon of the deck icon
+      // list and holds members the reader knows, each once, on one line.
+      ['flowchart TB\n  A@{ icon: "deck:fingerprint" }', 2, "unread_statement"],
+      ['flowchart TB\n  A@{ icon: "fa:fa-user" }', 2, "unread_statement"],
+      ['flowchart TB\n  A@{ label: "x" }', 2, "unread_statement"],
+      ["flowchart TB\n  A@{ icon: deck:server }", 2, "unread_statement"],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server", icon: "deck:user" }',
+        2,
+        "unread_statement",
+      ],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server", shape: "rect" }',
+        2,
+        "unread_statement",
+      ],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server", h: 0 }',
+        2,
+        "unread_statement",
+      ],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server", h: "64" }',
+        2,
+        "unread_statement",
+      ],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server", w: 12345 }',
+        2,
+        "unread_statement",
+      ],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server", label:"x" }',
+        2,
+        "unread_statement",
+      ],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server", label: "say \\"x\\"" }',
+        2,
+        "unread_statement",
+      ],
+      [
+        'flowchart TB\n  A@{\n    icon: "deck:server"\n  }',
+        2,
+        "unread_statement",
+      ],
+      // Where Mermaid's grammar takes no form, or nothing after one.
+      [
+        'flowchart TB\n  A@{ icon: "deck:server" }[Label]',
+        2,
+        "unread_statement",
+      ],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server" } e1@--> B',
+        2,
+        "unread_statement",
+      ],
+      ['flowchart TB\n  A@{ icon: "deck:server" } ;', 2, "unread_statement"],
+      ['flowchart TB\n  A@{ icon: "deck:server" }& B', 2, "unread_statement"],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server" } %% note',
+        2,
+        "unread_statement",
+      ],
+      // A form's label is a markdown string; one Mermaid would show changed,
+      // an empty one, and a markdown label a form would clear are not read.
+      [
+        'flowchart TB\n  A@{ icon: "deck:server", label: "<b>x</b>" }',
+        2,
+        "unread_label",
+      ],
+      [
+        'flowchart TB\n  A@{ icon: "deck:server", label: "" }',
+        2,
+        "unread_label",
+      ],
+      ['flowchart TB\n  A["`A`"]@{ icon: "deck:server" }', 2, "unread_label"],
+      // Mermaid gives a form after a group's ID to the group.
+      [
+        'flowchart TB\n  subgraph g\n    A\n  end\n  g@{ icon: "deck:server" }',
+        5,
+        "unread_id",
+      ],
       ["flowchart TB\n  A e1@--> B\n  e1@{ animate: true }", 3, "unread_id"],
       ["flowchart TB\n  A(-ellipse-)", 2, "unread_statement"],
       ["flowchart TB\n  A --> B %% trailing", 2, "unread_statement"],

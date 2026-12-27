@@ -7,6 +7,7 @@
 // makes the reading fail at its line, so the editor never edits text it
 // did not understand.
 
+import { type DeckIconName, deckIconOf } from "./deck-icons.ts";
 import { type LabelType, shownLabel, storedLabel } from "./flowchart-label.ts";
 import {
   type ArrowColor,
@@ -18,8 +19,9 @@ import {
 export const flowchartUnreads = [
   // The text is not a Mermaid flowchart.
   "not_flowchart",
-  // A statement the editor does not read: links, node or edge metadata,
-  // statements across lines, unknown keywords or text Mermaid refuses.
+  // A statement the editor does not read: links, node or edge metadata
+  // other than a box's icon form, statements across lines, unknown keywords
+  // or text Mermaid refuses.
   "unread_statement",
   // A label the editor cannot show exactly as Mermaid draws it.
   "unread_label",
@@ -61,6 +63,9 @@ export interface FlowModelBox {
   readonly group: string | null;
   readonly color: BoxColor | null;
   readonly classes: readonly string[];
+  // The icon of the deck icon list the box is drawn as (Report Composition
+  // REQ-RC-119), which Mermaid draws in place of the box's shape.
+  readonly icon: DeckIconName | null;
 }
 export interface FlowModelArrow {
   readonly index: number;
@@ -128,8 +133,25 @@ export interface TextSpan {
   readonly to: number;
 }
 
+// The members of an icon form the reader follows, of those Mermaid reads.
+export const flowFormKeys = ["icon", "form", "label", "pos", "h", "w"] as const;
+export type FlowFormKey = (typeof flowFormKeys)[number];
+
+// The form after a node that gives its box an icon: `@{ icon: "deck:name" }`
+// on one line, with any of `form`, `label`, `pos`, `h` and `w` beside the
+// icon.
+export interface FlowIconForm {
+  // From `@{` to `}`.
+  readonly span: TextSpan;
+  readonly icon: DeckIconName;
+  // The label the form gives the box, as Mermaid shows it.
+  readonly label: string | null;
+  // Every member in the form's order: its key and its value as written.
+  readonly members: readonly (readonly [key: FlowFormKey, value: string])[];
+}
+
 // A node as one statement writes it: `id`, an optional shape with a label,
-// and an optional `:::class`.
+// an optional `:::class` and an optional icon form.
 export interface FlowMention {
   readonly id: string;
   readonly span: TextSpan;
@@ -141,6 +163,7 @@ export interface FlowMention {
   readonly closing: TextSpan | null;
   readonly className: string | null;
   readonly classSpan: TextSpan | null;
+  readonly form: FlowIconForm | null;
 }
 
 // One link of a statement, `id@` and label included. It makes an arrow from
@@ -430,6 +453,11 @@ const ruleSources: Readonly<Record<number, string>> = {
   5: "[\\}]",
   6: "[^\\}]*",
   7: "@\\{",
+  8: '["]',
+  9: '["]',
+  10: '[^\\"]+',
+  11: '[^}^"]+',
+  12: "\\}",
   13: "call[\\s]+",
   19: '[^`"]+',
   20: '[`]["]',
@@ -539,8 +567,8 @@ const rules = new Map(
 );
 
 // The lexer states the reader follows and their rules, in Mermaid's order.
-// States for click, call and metadata are never entered: their opening
-// rules stop the reading.
+// States for click and call are never entered: their opening rules stop
+// the reading.
 const sharedRules = [
   21, 24, 79, 82, 84, 86, 90, 92, 96, 97, 110, 112, 114, 116,
 ];
@@ -565,6 +593,8 @@ const conditions: Readonly<Record<string, readonly number[]>> = {
   acc_title: stateRules(1),
   acc_descr: stateRules(3),
   acc_descr_multiline: stateRules(5, 6),
+  shapeData: stateRules(8, 11, 12),
+  shapeDataStr: stateRules(9, 10),
 };
 
 // Each rule's token (null: the lexer reads it without one) and its state
@@ -579,7 +609,12 @@ const ruleActions: Readonly<Record<number, readonly [string | null, string?]>> =
     4: [null, "acc_descr_multiline"],
     5: [null, "pop"],
     6: ["acc_descr_multiline_value"],
-    7: ["UNREAD"],
+    7: ["SHAPE_DATA_OPEN", "shapeData"],
+    8: ["SHAPE_DATA", "shapeDataStr"],
+    9: ["SHAPE_DATA", "pop"],
+    10: ["SHAPE_DATA"],
+    11: ["SHAPE_DATA"],
+    12: [null, "pop"],
     13: ["UNREAD"],
     19: ["MD_STR"],
     20: [null, "pop"],
@@ -686,6 +721,7 @@ const ruleActions: Readonly<Record<number, readonly [string | null, string?]>> =
 const delimiterNames: Readonly<Record<number, string>> = {
   4: "ACC_DESCR_OPEN",
   5: "ACC_DESCR_CLOSE",
+  12: "SHAPE_DATA_CLOSE",
   20: "MD_CLOSE",
   21: "MD_OPEN",
   23: "STR_CLOSE",
@@ -1002,7 +1038,14 @@ interface Vertex {
   readonly classes: string[];
   readonly firstAt: number;
   labelAt: number | null;
+  icon: DeckIconName | null;
 }
+
+// One member of an icon form as Mermaid's YAML reader takes it: a key, a
+// colon, spaces and a double-quoted string without escapes or an integer,
+// then a comma or the form's end.
+const formMember =
+  / *(icon|form|label|pos|h|w): +(?:"([^"\\\p{Cc}\p{Cs}\uFFFE\uFFFF]*)"|([1-9]\d{0,3})) *(,|$)/uy;
 
 interface Edge {
   readonly id: string;
@@ -1043,6 +1086,8 @@ class Reader {
   private readonly tokens: Token[];
   private readonly grammar: Token[];
   private at = 0;
+  // The end offset of the last token read.
+  private lastEnd = 0;
   private direction: FlowDirection = "TB";
   private readonly vertices = new Map<string, Vertex>();
   private readonly edges: Edge[] = [];
@@ -1084,6 +1129,7 @@ class Reader {
     if (name !== undefined && token.name !== name)
       throw new Unread(token.from, "unread_statement");
     this.at += 1;
+    this.lastEnd = token.to;
     return token;
   }
 
@@ -1262,6 +1308,9 @@ class Reader {
     const links: FlowLink[] = [];
     for (;;) {
       const spaced = this.is("SPACE") && this.is("LINK_ID", 1);
+      // Mermaid's grammar takes a space after an icon form only before `&`.
+      if (spaced && nodes.at(-1)?.at(-1)?.form)
+        throw new Unread(this.peek().from, "unread_statement");
       if (
         !spaced &&
         !this.is("LINK") &&
@@ -1289,7 +1338,7 @@ class Reader {
       nodes.push(next);
     }
     const last = this.statementEnd();
-    if (this.is("SPACE")) this.take();
+    if (this.is("SPACE") && !nodes.at(-1)?.at(-1)?.form) this.take();
     const separator = this.separator();
     this.push({
       kind: "chain",
@@ -1306,23 +1355,32 @@ class Reader {
       .map((node) => node.id);
   }
 
-  // The end offset of the last token taken.
+  // The end offset of the last token read.
   private statementEnd(): number {
-    return (this.grammar[this.at - 1] as Token).to;
+    return this.lastEnd;
   }
 
+  // Mermaid gives a node its icon form once it has read the node after
+  // `&`, so a form's label and icon follow what that node says.
   private nodeList(): FlowMention[] {
-    const nodes = [this.mention()];
+    let last = this.mention();
+    const nodes = [last.mention];
     while (this.is("SPACE") && this.is("AMP", 1) && this.is("SPACE", 2)) {
       this.take();
       this.take();
       this.take();
-      nodes.push(this.mention());
+      const next = this.mention();
+      last.form?.();
+      nodes.push(next.mention);
+      last = next;
     }
+    last.form?.();
     return nodes;
   }
 
-  private mention(): FlowMention {
+  // A node as written and, when an icon form follows it, the form's effect
+  // on the box, for the caller to make where Mermaid makes it.
+  private mention(): { mention: FlowMention; form: (() => void) | null } {
     const id = this.id();
     let shape: FlowShape | null = null;
     let label: TextSpan | null = null;
@@ -1363,16 +1421,106 @@ class Reader {
       this.classNames.add(name.text);
       this.setClass(id.text, name.text, separator.from);
     }
+    const form = this.is("SHAPE_DATA_OPEN")
+      ? this.iconForm(id.text, id.from)
+      : null;
     return {
-      id: id.text,
-      span: this.span(id.from, this.statementEnd()),
-      shape,
-      label,
-      labelQuoted: text !== null && text.type !== "text",
-      opening,
-      closing,
-      className,
-      classSpan,
+      mention: {
+        id: id.text,
+        span: this.span(id.from, this.statementEnd()),
+        shape,
+        label,
+        labelQuoted: text !== null && text.type !== "text",
+        opening,
+        closing,
+        className,
+        classSpan,
+        form: form?.form ?? null,
+      },
+      form: form?.apply ?? null,
+    };
+  }
+
+  // The form after a node, which Mermaid reads as a YAML mapping once the
+  // node's own text is in its database. The reader follows a form on one
+  // line that names an icon of the deck icon list and holds only members
+  // written as `formMember` reads them, each once.
+  private iconForm(
+    id: string,
+    at: number,
+  ): { form: FlowIconForm; apply: () => void } {
+    const open = this.take("SHAPE_DATA_OPEN");
+    let written = "";
+    let last = open;
+    while (this.is("SHAPE_DATA")) {
+      last = this.take();
+      written += last.text;
+    }
+    const close = this.tokens[this.tokens.indexOf(last) + 1];
+    if (close?.name !== "SHAPE_DATA_CLOSE")
+      throw new Unread(open.from, "unread_statement");
+    this.lastEnd = close.to;
+    const members: [FlowFormKey, string][] = [];
+    const values = new Map<FlowFormKey, string>();
+    for (let from = 0, ended = false; !ended; ) {
+      formMember.lastIndex = from;
+      const found = formMember.exec(written);
+      if (!found) throw new Unread(open.from, "unread_statement");
+      const key = found[1] as FlowFormKey;
+      const size = key === "h" || key === "w";
+      const value = size ? found[3] : found[2];
+      if (value === undefined || values.has(key))
+        throw new Unread(open.from, "unread_statement");
+      members.push([key, size ? value : `"${value}"`]);
+      values.set(key, value);
+      from = formMember.lastIndex;
+      ended = found[4] === "";
+    }
+    const icon = deckIconOf(values.get("icon"));
+    if (
+      icon === null ||
+      [values.get("form"), values.get("pos")].some(
+        (value) => value !== undefined && !/^[A-Za-z0-9_-]*$/.test(value),
+      )
+    )
+      throw new Unread(open.from, "unread_statement");
+    // A form's label is a markdown string, kept as written.
+    const label = values.get("label");
+    const shown =
+      label === undefined || label === ""
+        ? null
+        : shownLabel(label, "box", "markdown");
+    if (label !== undefined && shown === null)
+      throw new Unread(open.from, "unread_label");
+    const apply = () => {
+      // Mermaid gives a form after a group's ID to the group.
+      if (this.subGraphs.some((group) => group.id === id))
+        throw new Unread(at, "unread_id");
+      const vertex = this.vertices.get(id) as Vertex;
+      if (label !== undefined && shown !== null) {
+        vertex.text = label;
+        vertex.labelType = "markdown";
+        vertex.shown = shown;
+        vertex.labelAt = at;
+      }
+      vertex.icon = icon;
+      // Mermaid shows no label on an icon box whose label is its ID.
+      if (label === undefined && vertex.text === id) {
+        const cleared = shownLabel("", "box", vertex.labelType);
+        if (cleared === null) throw new Unread(open.from, "unread_label");
+        vertex.text = "";
+        vertex.shown = cleared;
+        vertex.labelAt = at;
+      }
+    };
+    return {
+      form: {
+        span: this.span(open.from, close.to),
+        icon,
+        label: shown,
+        members,
+      },
+      apply,
     };
   }
 
@@ -1704,6 +1852,7 @@ class Reader {
         classes: [],
         firstAt: at,
         labelAt: null,
+        icon: null,
       };
       this.vertices.set(id, vertex);
     }
@@ -1879,6 +2028,7 @@ class Reader {
           group: parentOf.get(vertex.id) ?? null,
           color: boxColor(vertex.classes),
           classes: vertex.classes,
+          icon: vertex.icon,
           textLine: line(vertex.labelAt ?? vertex.firstAt),
         }),
       );

@@ -41,6 +41,7 @@ import {
   FieldGroup,
   PicturePart,
 } from "../../shared/controls/controls";
+import { blockPlaceName } from "../blockNames";
 import { useBuilder } from "../builderContext";
 import type { RecordChange } from "../deck/recordChecks";
 import { recordDragType } from "../drawer/recordInsertion";
@@ -258,12 +259,6 @@ type Focus =
   | { readonly kind: "column"; readonly key: string }
   | { readonly kind: "block"; readonly id: string }
   | { readonly kind: "drawing" };
-
-const kindNames: Readonly<Record<Block["kind"], string>> = {
-  text: "Text",
-  diagram: "Diagram",
-  image: "Image",
-};
 
 export function SlideEditor({
   slide,
@@ -643,6 +638,7 @@ export function SlideEditor({
           onChoose={(recordId, choice) =>
             onRecordChoice(ribbonBlock, recordId, choice)
           }
+          onCompare={onEditBlock}
           testId={reportBuilderTestId("changed-menu")}
         />
       </FieldGroup>
@@ -1250,7 +1246,7 @@ export function SlideEditor({
                           ? undefined
                           : `${faultId}-${id}`
                       }
-                      aria-label={`${kindNames[block.kind]} block ${place.index + 1} in column ${place.column + 1} of row ${place.row + 1}${
+                      aria-label={`${blockPlaceName(block.kind, place)}${
                         block.step > 0 ? `, from step ${block.step}` : ""
                       }${block.dimmed ? ", dimmed" : ""}`}
                       aria-pressed={isSelected}
@@ -1277,6 +1273,10 @@ export function SlideEditor({
                           onChoose={(recordId, choice) =>
                             onRecordChoice(id, recordId, choice)
                           }
+                          onCompare={() => {
+                            onSelectBlock(id);
+                            onEditBlock();
+                          }}
                           testId={reportBuilderBlockTestId(id, "changed")}
                         />
                       </span>

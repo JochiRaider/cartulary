@@ -47,7 +47,14 @@ export function textBlock(blockId: string, markdown: string): DeckBlock {
   };
 }
 
-export function diagramBlock(blockId: string, mermaid: string): DeckBlock {
+type DiagramPositions = NonNullable<DeckBlock["diagram"]>["positions"];
+
+/** A diagram block; `positions` places boxes of a flowchart by hand. */
+export function diagramBlock(
+  blockId: string,
+  mermaid: string,
+  positions: DiagramPositions = [],
+): DeckBlock {
   return {
     block_id: blockId,
     kind: "diagram",
@@ -58,7 +65,7 @@ export function diagramBlock(blockId: string, mermaid: string): DeckBlock {
     text: null,
     diagram: {
       mermaid,
-      positions: [],
+      positions,
       reveals: [],
       dimmed_boxes: [],
       marks: [],

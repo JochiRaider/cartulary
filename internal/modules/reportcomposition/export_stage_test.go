@@ -143,6 +143,23 @@ func TestDeckStageResultIsStrict_Unit(t *testing.T) {
 	if want := map[string]any{"reason_code": "diagram_construct_refused", "slide_number": 1, "slide_id": "first", "block_id": "map", "construct": "click"}; !maps.Equal(details, want) {
 		t.Fatalf("details = %#v, want %#v", details, want)
 	}
+	// Every Table 9-A construct the renderer names is one the export reports;
+	// an unknown name would fail the export as render_failed.
+	for _, name := range []string{
+		"directive", "front_matter", "click", "href", "call", "link", "links", "img", "icon", "url", "excludes",
+		"flowchart_boxes", "flowchart_arrows", "sequence_participants", "sequence_messages", "gantt_tasks",
+		"timeline_events", "state_states", "xychart_values", "pie_slices",
+		"quadrant_points", "sankey_links", "fishbone_causes",
+	} {
+		named := map[string]any{"reason_code": "diagram_construct_refused", "slide_id": "first", "block_id": "map", "construct": name}
+		decoded, err := decodeDeckStageResult(encode(refused(named)), document, images, false)
+		if err != nil {
+			t.Fatalf("%s: a well-formed refusal was refused: %v", name, err)
+		}
+		if failure, err := refusalFailure(stageDeck(), *decoded.Refusal); err != nil || failure.details()["construct"] != name {
+			t.Fatalf("%s: refusal = %#v, %v", name, failure.details(), err)
+		}
+	}
 
 	broken := map[string]func() ([]byte, bool){
 		"unknown member": func() ([]byte, bool) { r := rendered(); r["log"] = "x"; return encode(r), true },

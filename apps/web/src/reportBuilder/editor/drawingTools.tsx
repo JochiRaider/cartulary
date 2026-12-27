@@ -1,27 +1,33 @@
 // The ribbon's drawing tools while a flowchart is edited as a drawing (Design
 // §13.2): add box, add group, connect, label, shape, color, line and delete
 // act on the focused box, group or arrow, each as one change; the step and dim
-// tools, given as children, act on the selection. Connect offers an arrow
+// tools, given as children, act on the selection. Shape sets a box's shape or
+// gives it one icon of the deck icon list (Report Composition REQ-RC-119),
+// each listed by its glyph and its name, or takes its icon away. Connect
+// offers an arrow
 // from the first selected box to the second, then lists the other boxes, the
 // keyboard path for dragging from a box's connector.
 // Arrange automatically takes away every hand placement of the block; Done
 // leaves drawing editing. A tool that cannot act on the focused part stays
 // listed and is announced as unavailable.
 
-import type {
-  ArrowColor,
-  BoxColor,
-  FlowArrow,
-  Flowchart,
-  FlowHead,
-  FlowLineStyle,
-  FlowShape,
+import {
+  type ArrowColor,
+  type BoxColor,
+  type DeckIconName,
+  deckIconNames,
+  type FlowArrow,
+  type Flowchart,
+  type FlowHead,
+  type FlowLineStyle,
+  type FlowShape,
 } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 
 import type { ReactNode } from "react";
 import { FieldGroup } from "../../shared/controls/controls";
 import { MenuButton, type MenuItem } from "../MenuButton";
+import { DeckIconGlyph } from "./DeckIconGlyph";
 import type { DrawingAction } from "./drawingEdits";
 import type { DrawingPart } from "./drawingGeometry";
 import { ToolButton } from "./ToolButton";
@@ -41,6 +47,50 @@ const shapeNames: Readonly<Record<FlowShape, string>> = {
   trapezoid: "Trapezoid",
   inv_trapezoid: "Upside-down trapezoid",
   odd: "Flag",
+};
+
+// What each icon of the deck icon list is called in the Shape menu.
+const iconNames: Readonly<Record<DeckIconName, string>> = {
+  server: "Server icon",
+  workstation: "Workstation icon",
+  laptop: "Laptop icon",
+  phone: "Phone icon",
+  printer: "Printer icon",
+  camera: "Camera icon",
+  container: "Container icon",
+  controller: "Controller icon",
+  storage: "Storage icon",
+  usb: "USB icon",
+  internet: "Internet icon",
+  cloud: "Cloud icon",
+  firewall: "Firewall icon",
+  router: "Router icon",
+  switch: "Switch icon",
+  wifi: "Wi-Fi icon",
+  vpn: "VPN icon",
+  user: "User icon",
+  group: "Group icon",
+  admin: "Admin icon",
+  "service-account": "Service account icon",
+  attacker: "Attacker icon",
+  mail: "Mail icon",
+  database: "Database icon",
+  file: "File icon",
+  folder: "Folder icon",
+  backup: "Backup icon",
+  web: "Web icon",
+  api: "API icon",
+  chat: "Chat icon",
+  key: "Key icon",
+  lock: "Lock icon",
+  certificate: "Certificate icon",
+  shield: "Shield icon",
+  alert: "Alert icon",
+  script: "Script icon",
+  terminal: "Terminal icon",
+  malware: "Malware icon",
+  "command-and-control": "Command and control icon",
+  building: "Building icon",
 };
 
 const boxColorNames: Readonly<Record<BoxColor, string>> = {
@@ -185,14 +235,38 @@ export function DrawingTools({
           });
       },
     }));
-  const shapeItems: MenuItem[] = entries(shapeNames).map(([shape, label]) => ({
-    key: shape,
-    label,
-    enabled: box !== null,
-    onSelect: () => {
-      if (box !== null) onAction({ kind: "shape", box, shape });
+  const hasIcon =
+    box !== null &&
+    chart.boxes.some((found) => found.id === box && found.icon !== null);
+  // The shapes, then the deck icon list in its own order, then No icon.
+  const shapeItems: MenuItem[] = [
+    ...entries(shapeNames).map(([shape, label]) => ({
+      key: shape,
+      label,
+      enabled: box !== null,
+      onSelect: () => {
+        if (box !== null) onAction({ kind: "shape", box, shape });
+      },
+    })),
+    ...deckIconNames.map((icon) => ({
+      key: `icon:${icon}`,
+      label: iconNames[icon],
+      glyph: <DeckIconGlyph name={icon} />,
+      enabled: box !== null,
+      onSelect: () => {
+        if (box !== null) onAction({ kind: "icon", box, icon });
+      },
+    })),
+    {
+      key: "icon:none",
+      label: "No icon",
+      enabled: hasIcon,
+      onSelect: () => {
+        if (box !== null && hasIcon)
+          onAction({ kind: "icon", box, icon: null });
+      },
     },
-  }));
+  ];
   const colorItems: MenuItem[] =
     arrow !== undefined
       ? [
@@ -236,6 +310,7 @@ export function DrawingTools({
     <>
       <FieldGroup aria-label="Drawing tools" className="rb-ribbon-group">
         <ToolButton
+          icon="add_box"
           label="Add box"
           onPress={() =>
             onAction({
@@ -250,6 +325,7 @@ export function DrawingTools({
         />
         <ToolButton
           enabled={box !== null}
+          icon="add_group"
           label="Add group"
           onPress={() => {
             if (box !== null) onAction({ kind: "add_group", box });
@@ -261,6 +337,7 @@ export function DrawingTools({
             selectionItems.length > 0 ||
             (box !== null && connectItems.length > 0)
           }
+          icon="connect"
           items={[...selectionItems, ...connectItems]}
           label="Connect"
           menuLabel={
@@ -270,6 +347,7 @@ export function DrawingTools({
         />
         <ToolButton
           enabled={part !== null}
+          icon="label"
           label="Label"
           onPress={() => {
             if (part !== null) onLabel(part);
@@ -278,24 +356,28 @@ export function DrawingTools({
         />
         <MenuButton
           enabled={box !== null}
+          icon="shape"
           items={shapeItems}
           label="Shape"
           testId={reportBuilderTestId("drawing-shape")}
         />
         <MenuButton
           enabled={box !== null || arrow !== undefined}
+          icon="color"
           items={colorItems}
           label="Color"
           testId={reportBuilderTestId("drawing-color")}
         />
         <MenuButton
           enabled={arrow !== undefined}
+          icon="line_style"
           items={lineItems(arrow, onAction)}
           label="Line"
           testId={reportBuilderTestId("drawing-line")}
         />
         <ToolButton
           enabled={part !== null}
+          icon="delete"
           label="Delete"
           onPress={() => {
             if (part !== null) onAction({ kind: "delete", part });
@@ -307,11 +389,13 @@ export function DrawingTools({
       <FieldGroup aria-label="Drawing layout" className="rb-ribbon-group">
         <ToolButton
           enabled={placed}
+          icon="arrange_automatically"
           label="Arrange automatically"
           onPress={onArrange}
           testId={reportBuilderTestId("drawing-arrange")}
         />
         <ToolButton
+          icon="done"
           label="Done"
           onPress={onDone}
           testId={reportBuilderTestId("drawing-done")}

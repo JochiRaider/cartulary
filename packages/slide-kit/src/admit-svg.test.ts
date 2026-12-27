@@ -10,7 +10,7 @@ import type { DiagramResult } from "./diagram.ts";
 import type { Block, DiagramBody, Slide } from "./document.ts";
 
 // Admission runs in the page that shows a slide, so it is tested in Chromium
-// on what the kit's drawer emits there: the five diagram types and a
+// on what the kit's drawer emits there: each diagram type and a
 // hand-placed flowchart with reveals, drawn with the pinned Mermaid and the
 // deck fonts. Every request the page makes is answered here.
 const origin = "http://admit-svg.test";
@@ -115,7 +115,7 @@ const svg = (content: string, root = 'viewBox="0 0 120 40"') =>
   `<svg xmlns="http://www.w3.org/2000/svg" ${root}>${content}</svg>\n`;
 
 describe("deck SVG admission in Chromium", () => {
-  it("returns every drawing the deck converter emits for the five diagram types and a placed flowchart with reveals unchanged", async () => {
+  it("returns every drawing the deck converter emits for each diagram type and a placed flowchart with reveals unchanged", async () => {
     const fixture = JSON.parse(
       await readFile(
         new URL(
@@ -158,6 +158,26 @@ describe("deck SVG admission in Chromium", () => {
       body(
         "stateDiagram-v2\n  [*] --> Open\n  Open --> Contained : isolate\n  Contained --> [*]\n  note right of Open : Under watch",
       ),
+      // Bars beside a line with a legend, bars drawn sideways, and a pie.
+      body(
+        'xychart\n  title "Failures and lockouts"\n  x-axis "Day" ["3 Nov", "4 Nov", "5 Nov"]\n  y-axis "Count" 0 --> 500\n  bar "Failures" [42, 61, 480]\n  line "Lockouts" [2, 5, 120]',
+      ),
+      body(
+        'xychart horizontal\n  title "Hosts by findings"\n  x-axis ["WS-014", "FS-02", "DC-01"]\n  y-axis "Findings"\n  bar [14, 9, 3]',
+      ),
+      body(
+        'pie showData\n  title Initial access by vector\n  "Phishing" : 62\n  "Stolen credentials" : 27\n  "Exposed service" : 11',
+      ),
+      // A quadrant chart, a Sankey and a fishbone.
+      body(
+        "quadrantChart\n  title Findings by effort and risk\n  x-axis Low effort --> High effort\n  y-axis Low risk --> High risk\n  quadrant-1 Plan\n  quadrant-2 Fix now\n  quadrant-3 Accept\n  quadrant-4 Watch\n  VPN without MFA: [0.2, 0.9]\n  Flat network: [0.85, 0.8]\n  Weak log retention: [0.35, 0.3]",
+      ),
+      body(
+        "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nWS-020,FS-02,7\nFS-02,Staging,18\nDC-01,Staging,2\nStaging,203.0.113.7,14\nStaging,198.51.100.9,6",
+      ),
+      body(
+        "ishikawa\n  Data left the network\n    People\n      Shared admin password\n    Technology\n      Flat network\n        Vendor exception\n      No DLP",
+      ),
       placed.diagram,
     ];
     const drawings = await kitPage.evaluate(async (list) => {
@@ -170,7 +190,7 @@ describe("deck SVG admission in Chromium", () => {
       }
       return svgs;
     }, bodies);
-    expect(drawings.length).toBe(5 + placed.diagram.reveals.length + 1);
+    expect(drawings.length).toBe(11 + placed.diagram.reveals.length + 1);
     expect(await admit(drawings)).toEqual(drawings);
     expect(outside).toEqual([]);
   });

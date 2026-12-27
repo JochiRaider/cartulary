@@ -1,8 +1,11 @@
 // Diagram checks of Report Composition §9.1 that run before Mermaid draws:
 // the allowed types (REQ-RC-110) and the refused constructs of Table 9-A.
 // Text checks read the diagram text; model checks read what Mermaid parsed,
-// before anything is drawn, because Mermaid fetches image and icon addresses
-// while drawing (tracker §3.3).
+// before anything is drawn, because Mermaid fetches an image's address while
+// drawing and draws a placeholder, in a font outside the deck's, for an icon
+// it holds no glyph for.
+
+import { deckIconOf } from "./deck-icons.ts";
 
 export const diagramReasons = [
   "diagram_unparsable",
@@ -33,6 +36,11 @@ export const diagramConstructs = [
   "gantt_tasks",
   "timeline_events",
   "state_states",
+  "xychart_values",
+  "pie_slices",
+  "quadrant_points",
+  "sankey_links",
+  "fishbone_causes",
 ] as const;
 export type DiagramConstruct = (typeof diagramConstructs)[number];
 
@@ -41,12 +49,22 @@ export interface DiagramFault {
   readonly construct: DiagramConstruct | null;
 }
 
-export type DiagramType =
-  | "flowchart"
-  | "sequence"
-  | "gantt"
-  | "timeline"
-  | "state";
+// The allowed types (REQ-RC-110), in the NLSpec's order. xychart is the bar
+// and line chart, quadrant the quadrant chart, and fishbone the diagram
+// Mermaid calls ishikawa.
+export const diagramTypes = [
+  "flowchart",
+  "sequence",
+  "gantt",
+  "timeline",
+  "state",
+  "xychart",
+  "pie",
+  "quadrant",
+  "sankey",
+  "fishbone",
+] as const;
+export type DiagramType = (typeof diagramTypes)[number];
 
 // Mermaid's detector names for the allowed types. flowchart-elk is another
 // layout engine, not the flowchart type of REQ-RC-110.
@@ -58,6 +76,11 @@ const detectedTypes: Readonly<Record<string, DiagramType>> = {
   timeline: "timeline",
   stateDiagram: "state",
   state: "state",
+  xychart: "xychart",
+  pie: "pie",
+  quadrantChart: "quadrant",
+  sankey: "sankey",
+  ishikawa: "fishbone",
 };
 
 export function allowedDiagramType(detected: string): DiagramType | null {
@@ -66,19 +89,80 @@ export function allowedDiagramType(detected: string): DiagramType | null {
     : null;
 }
 
+// The words that begin a diagram of each allowed type, the one the analyst
+// guide teaches first. Mermaid's detectors read them at the start of the
+// text; the drawing test holds each against the pinned Mermaid.
+export const diagramHeaders: Readonly<Record<DiagramType, readonly string[]>> =
+  {
+    flowchart: ["flowchart", "graph"],
+    sequence: ["sequenceDiagram"],
+    gantt: ["gantt"],
+    timeline: ["timeline"],
+    state: ["stateDiagram-v2", "stateDiagram"],
+    xychart: ["xychart", "xychart-beta"],
+    pie: ["pie"],
+    quadrant: ["quadrantChart"],
+    sankey: ["sankey", "sankey-beta"],
+    fishbone: ["ishikawa", "ishikawa-beta"],
+  };
+
+// The first word of the text, past blank lines and comment lines, with where
+// it stands; null while the text holds no word there.
+export function diagramHeaderWord(
+  text: string,
+): { readonly word: string; readonly from: number } | null {
+  let from = 0;
+  for (const line of text.split("\n")) {
+    if (line.trim() !== "" && !/^\s*%%/.test(line)) {
+      const found = /^(\s*)([A-Za-z][A-Za-z0-9-]*)/.exec(line);
+      return found?.[2] === undefined
+        ? null
+        : { word: found[2], from: from + (found[1]?.length ?? 0) };
+    }
+    from += line.length + 1;
+  }
+  return null;
+}
+
+/**
+ * The allowed type the text's first word begins, without Mermaid: what a
+ * host that holds no Mermaid, such as the builder's page, reads the type
+ * from. Mermaid's own detection decides what is drawn.
+ */
+export function diagramHeaderType(text: string): DiagramType | null {
+  const word = diagramHeaderWord(text)?.word;
+  if (word === undefined) return null;
+  return (
+    diagramTypes.find((type) => diagramHeaders[type].includes(word)) ?? null
+  );
+}
+
 const refused = (construct: DiagramConstruct): DiagramFault => ({
   reason: "diagram_construct_refused",
   construct,
 });
 
+// What a text check refuses and the line it stands on, counted from 1.
+interface RefusedStatement {
+  readonly construct: DiagramConstruct;
+  readonly line: number;
+}
+
+function refusedPreamble(text: string): RefusedStatement | null {
+  const lines = text.split("\n");
+  const directive = lines.findIndex((line) => line.includes("%%{"));
+  if (directive >= 0) return { construct: "directive", line: directive + 1 };
+  const first = lines.findIndex((line) => line.trim() !== "");
+  if (first >= 0 && /^\s*-{3,}\s*$/.test(lines[first] ?? ""))
+    return { construct: "front_matter", line: first + 1 };
+  return null;
+}
+
 // Directives and front matter come first: they could change the security
 // settings Mermaid uses to detect and parse the rest.
 export function checkDiagramPreamble(text: string): DiagramFault | null {
-  if (text.includes("%%{")) return refused("directive");
-  const first = text.split("\n").find((line) => line.trim() !== "");
-  if (first !== undefined && /^\s*-{3,}\s*$/.test(first))
-    return refused("front_matter");
-  return null;
+  const found = refusedPreamble(text);
+  return found ? refused(found.construct) : null;
 }
 
 // Statement keywords of Table 9-A, by type. Each lexer's own case rule
@@ -130,55 +214,147 @@ const keywordRules: Readonly<Record<DiagramType, KeywordRules>> = {
     styles: ["classDef", "style"],
     refusedStatements: [],
   },
+  // Neither chart has a statement that links, calls or styles.
+  xychart: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: [],
+    refusedStatements: [],
+  },
+  pie: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: [],
+    refusedStatements: [],
+  },
+  // A quadrant chart's classDef styles its points.
+  quadrant: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: ["classDef"],
+    refusedStatements: [],
+  },
+  // A Sankey's text is rows of a source, a target and a value, and a
+  // fishbone's is indented lines of any words: neither has a statement.
+  sankey: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: [],
+    refusedStatements: [],
+  },
+  fishbone: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: [],
+    refusedStatements: [],
+  },
 };
 
-function statements(text: string, semicolonSeparates: boolean): string[] {
+// Each statement with the line it stands on, counted from 1.
+function statements(
+  text: string,
+  semicolonSeparates: boolean,
+): { readonly statement: string; readonly line: number }[] {
   return text
     .split("\n")
-    .filter((line) => !/^\s*%%/.test(line))
-    .flatMap((line) => (semicolonSeparates ? line.split(";") : [line]))
-    .map((statement) => statement.trim())
-    .filter((statement) => statement !== "");
+    .flatMap((line, index) =>
+      /^\s*%%/.test(line)
+        ? []
+        : (semicolonSeparates ? line.split(";") : [line]).map((statement) => ({
+            statement: statement.trim(),
+            line: index + 1,
+          })),
+    )
+    .filter(({ statement }) => statement !== "");
 }
 
-export function checkDiagramKeywords(
+function refusedKeyword(
   text: string,
   type: DiagramType,
-): DiagramFault | null {
+): RefusedStatement | null {
   const rules = keywordRules[type];
   const flags = rules.caseSensitive ? "u" : "iu";
-  for (const statement of statements(text, rules.semicolonSeparates)) {
+  for (const { statement, line } of statements(
+    text,
+    rules.semicolonSeparates,
+  )) {
     for (const keyword of rules.links) {
       if (!new RegExp(`^${keyword}(?![A-Za-z0-9_-])`, flags).test(statement))
         continue;
       // A click statement names its target kind; report what it opens.
       if (keyword === "click") {
         if (new RegExp("\\shref(?![A-Za-z0-9_-])", flags).test(statement))
-          return refused("href");
+          return { construct: "href", line };
         if (new RegExp("\\scall(?![A-Za-z0-9_-])", flags).test(statement))
-          return refused("call");
+          return { construct: "call", line };
       }
-      return refused(keyword);
+      return { construct: keyword, line };
     }
     for (const keyword of rules.styles) {
       if (
         new RegExp(`^${keyword}(?![A-Za-z0-9_-])`, "iu").test(statement) &&
         /url\(/i.test(statement)
       )
-        return refused("url");
+        return { construct: "url", line };
     }
     for (const keyword of rules.refusedStatements)
       if (new RegExp(`^${keyword}(?![A-Za-z0-9_-])`, flags).test(statement))
-        return refused(keyword);
+        return { construct: keyword, line };
   }
   return null;
 }
 
+export function checkDiagramKeywords(
+  text: string,
+  type: DiagramType,
+): DiagramFault | null {
+  const found = refusedKeyword(text, type);
+  return found ? refused(found.construct) : null;
+}
+
+/**
+ * The line of the statement a text check refuses, counted from 1, for a
+ * fault the drawer gave for this text; null for every other fault, since a
+ * model check reads what Mermaid parsed and knows no line. A host shows the
+ * line beside the text (design §13.2).
+ */
+export function refusedStatementLine(
+  text: string,
+  fault: DiagramFault,
+): number | null {
+  if (fault.reason !== "diagram_construct_refused") return null;
+  const type = diagramHeaderType(text);
+  const found =
+    refusedPreamble(text) ??
+    (type === null ? null : refusedKeyword(text, type));
+  // The line is the fault's only when the text check found that construct.
+  return found?.construct === fault.construct ? found.line : null;
+}
+
 // The parts of Mermaid's parsed models the model checks read.
 interface FlowModel {
-  getVertices(): Map<string, { img?: unknown; icon?: unknown }>;
+  getVertices(): Map<
+    string,
+    {
+      img?: unknown;
+      icon?: unknown;
+      // The `h` and `w` members of a box's form, as numbers.
+      assetHeight?: unknown;
+      assetWidth?: unknown;
+    }
+  >;
   getEdges(): readonly unknown[];
 }
+
+// An icon's side as Mermaid can draw it: a length above zero.
+const drawableSide = (side: unknown) =>
+  side === undefined ||
+  (typeof side === "number" && Number.isFinite(side) && side > 0);
 interface SequenceModel {
   getActors(): Map<
     string,
@@ -195,6 +371,33 @@ interface TimelineModel {
 interface StateModel {
   getData(): { nodes: readonly { shape?: unknown }[] };
 }
+interface XYChartModel {
+  getXYChartData(): {
+    // The value axis: where it starts and where it ends.
+    yAxis: { min?: unknown; max?: unknown };
+    // A statement's pairs of a place on the x-axis and a value.
+    plots: readonly {
+      type?: unknown;
+      data: readonly (readonly [unknown, unknown])[];
+    }[];
+  };
+}
+interface PieModel {
+  getSections(): ReadonlyMap<string, unknown>;
+}
+interface QuadrantModel {
+  getQuadrantData(): { points: readonly unknown[] };
+}
+interface SankeyModel {
+  getLinks(): readonly unknown[];
+}
+interface FishboneCause {
+  readonly children: readonly FishboneCause[];
+}
+interface FishboneModel {
+  // The effect, which the first line names; absent while there is no line.
+  getRoot(): FishboneCause | undefined;
+}
 
 // Mermaid's sequence message type for notes.
 const sequenceNote = 2;
@@ -206,6 +409,11 @@ export const diagramSizeLimits = Object.freeze({
   ganttTasks: 160,
   timelineEvents: 160,
   stateStates: 160,
+  xychartValues: 400,
+  pieSlices: 160,
+  quadrantPoints: 160,
+  sankeyLinks: 160,
+  fishboneCauses: 160,
 });
 
 export function checkDiagramModel(
@@ -217,14 +425,32 @@ export function checkDiagramModel(
     case "flowchart": {
       const flow = model as FlowModel;
       const vertices = [...flow.getVertices().values()];
+      // A box may name an icon of the deck icon list (REQ-RC-119) and no
+      // other.
       for (const vertex of vertices) {
         if (vertex.img) return refused("img");
-        if (vertex.icon) return refused("icon");
+        if (vertex.icon && deckIconOf(vertex.icon) === null)
+          return refused("icon");
       }
       if (vertices.length > limits.flowchartBoxes)
         return refused("flowchart_boxes");
       if (flow.getEdges().length > limits.flowchartArrows)
         return refused("flowchart_arrows");
+      // Mermaid writes a size that is no number, or none above zero, into
+      // the drawing as it stands, and no browser draws such a length. The
+      // box fails during layout (REQ-RC-111), and is refused here, before
+      // Mermaid writes anything.
+      if (
+        vertices.some(
+          (vertex) =>
+            vertex.icon &&
+            !(
+              drawableSide(vertex.assetHeight) &&
+              drawableSide(vertex.assetWidth)
+            ),
+        )
+      )
+        return { reason: "diagram_layout_failed", construct: null };
       return null;
     }
     case "sequence": {
@@ -270,6 +496,57 @@ export function checkDiagramModel(
           (node) => node.shape !== "note" && node.shape !== "noteGroup",
         ).length;
       return count > limits.stateStates ? refused("state_states") : null;
+    }
+    case "xychart": {
+      // What each bar and line statement plots: Mermaid holds one value for
+      // each category of a listed axis, and otherwise one for each value
+      // given.
+      const { plots, yAxis } = (model as XYChartModel).getXYChartData();
+      const count = plots.reduce((sum, plot) => sum + plot.data.length, 0);
+      if (count > limits.xychartValues) return refused("xychart_values");
+      // Mermaid cannot place two things, and writes for each a length no
+      // browser draws: a category its statement gives no value, and a bar
+      // whose value lies before the start of the value axis, which a range
+      // can set. Such a chart fails during layout (REQ-RC-111), and is
+      // refused here, before Mermaid writes anything.
+      const start = Number(yAxis.min);
+      const span = Number(yAxis.max) - start;
+      const placed = plots.every((plot) =>
+        plot.data.every(
+          ([, value]) =>
+            typeof value === "number" &&
+            Number.isFinite(value) &&
+            (plot.type !== "bar" || (value - start) * span >= 0),
+        ),
+      );
+      return placed
+        ? null
+        : { reason: "diagram_layout_failed", construct: null };
+    }
+    case "pie":
+      // Every slice counts, drawn or not: Mermaid leaves a slice under 1%
+      // out of the circle and keeps it in the legend.
+      return (model as PieModel).getSections().size > limits.pieSlices
+        ? refused("pie_slices")
+        : null;
+    case "quadrant":
+      return (model as QuadrantModel).getQuadrantData().points.length >
+        limits.quadrantPoints
+        ? refused("quadrant_points")
+        : null;
+    case "sankey":
+      return (model as SankeyModel).getLinks().length > limits.sankeyLinks
+        ? refused("sankey_links")
+        : null;
+    case "fishbone": {
+      // Every line after the first is a cause, at any depth.
+      let count = 0;
+      const open = [...((model as FishboneModel).getRoot()?.children ?? [])];
+      for (let cause = open.pop(); cause; cause = open.pop()) {
+        count += 1;
+        open.push(...cause.children);
+      }
+      return count > limits.fishboneCauses ? refused("fishbone_causes") : null;
     }
   }
 }

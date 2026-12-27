@@ -10,7 +10,9 @@ import path from "node:path";
 import test from "node:test";
 
 import { collect, fileDigest, inventory, publishReceipt, recordKey, reusableInstallation, seal, sha } from "../installation-store.mjs";
-// The pinned system packages' cases (TH-HARNESS-AC-228) run with this file.
+// The pinned system packages' cases (TH-HARNESS-AC-228) and the license
+// texts' cases run with this file.
+import "./test-notices.mjs";
 import "./test-system-packages.mjs";
 
 const key = "a".repeat(64);

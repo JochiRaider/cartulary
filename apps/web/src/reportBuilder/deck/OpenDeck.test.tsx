@@ -343,6 +343,14 @@ const listedTitles = () =>
   within(screen.getByTestId(testId("slide-list")))
     .getAllByRole("button", { name: /^\d/ })
     .map((button) => button.textContent);
+/** A control's accessible name: an icon button's is its label. */
+const nameOf = (button: HTMLElement) =>
+  button.getAttribute("aria-label") ?? button.textContent;
+/** The icon a control draws before its label, or alone: its first node. */
+const iconOf = (button: HTMLElement) =>
+  button.firstChild instanceof Element
+    ? button.firstChild.getAttribute("data-icon")
+    : null;
 const slideIds = () =>
   [...screen.getByTestId(testId("slide-list")).children].map((item) =>
     item.getAttribute("data-testid"),
@@ -577,17 +585,34 @@ describe("open deck header", () => {
   it("gives editors Back, the title, the save state, Undo, Redo, Present and Export PDF", async () => {
     await opened();
     const header = screen.getByTestId(testId("header"));
-    expect(
-      within(header)
-        .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual([
+    expect(within(header).getAllByRole("button").map(nameOf)).toEqual([
       "Back to decks",
       "Deck",
       "Undo",
       "Redo",
       "Present",
       "Export PDF",
+    ]);
+    // Undo and Redo are icon-only: the label is the name and the tooltip.
+    for (const [name, label] of [
+      ["undo", "Undo"],
+      ["redo", "Redo"],
+    ] as const) {
+      const button = screen.getByTestId(testId(name));
+      expect(button.textContent).toBe("");
+      expect(iconOf(button)).toBe(name);
+      expect(button.title).toBe(label);
+    }
+    // The ribbon's own commands each draw an icon before the label.
+    expect(
+      within(screen.getByTestId(testId("ribbon")))
+        .getAllByRole("button")
+        .map((button) => [button.textContent, iconOf(button)]),
+    ).toEqual([
+      ["New slide", "add_slide"],
+      ["Starter slide", "starter_slide"],
+      ["Slide", "slide"],
+      ["Incident", "incident_records"],
     ]);
     expect(screen.getByTestId(testId("save-state")).textContent).toBe("Saved");
     // With nothing to undo or redo, both say unavailable, are no tab stop
@@ -1097,6 +1122,26 @@ describe("open deck conflicts", () => {
         .querySelector("[data-view-slide]")
         ?.getAttribute("data-view-slide"),
     ).toBe("s_b");
+    // Under the two versions, what differs: the title and the block's text,
+    // each with the words one version alone holds marked and named.
+    const differences = within(view).getByTestId(
+      testId("conflict-differences"),
+    );
+    expect(
+      within(differences)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent),
+    ).toEqual(["What differs", "Title", "Text block 1 in column 1 of row 1"]);
+    expect(
+      within(differences)
+        .getAllByRole("group", { name: "Only in your version" })
+        .map((run) => run.textContent),
+    ).toEqual(["My", "mine"]);
+    expect(
+      within(differences)
+        .getAllByRole("group", { name: "Only in the saved version" })
+        .map((run) => run.textContent),
+    ).toEqual(["Saved", "theirs"]);
     fireEvent.click(
       within(mine).getByTestId(reportBuilderSlideTestId("s_b", "keep-mine")),
     );
@@ -1118,6 +1163,10 @@ describe("open deck conflicts", () => {
     expect(
       within(view).getByRole("region", { name: "Your version" }).textContent,
     ).toContain("You deleted this slide.");
+    // A version in which the slide was deleted has no list.
+    expect(
+      within(view).queryByTestId(testId("conflict-differences")),
+    ).toBeNull();
     fireEvent.click(
       within(view).getByTestId(reportBuilderSlideTestId("s_b", "keep-theirs")),
     );
@@ -1137,6 +1186,9 @@ describe("open deck conflicts", () => {
     expect(
       within(view).getByRole("region", { name: "Saved version" }).textContent,
     ).toContain("The saved deck deleted this slide.");
+    expect(
+      within(view).queryByTestId(testId("conflict-differences")),
+    ).toBeNull();
     fireEvent.click(
       within(view).getByTestId(reportBuilderSlideTestId("s_x", "keep-mine")),
     );
@@ -2051,9 +2103,15 @@ describe("open deck change checks", () => {
           }
         ).changes,
       );
+    const hostChange = {
+      recordId: hostId,
+      kind: "host",
+      name: "WS-115",
+      updates: [{ place: "text", now: "WS-114", next: "WS-115" }],
+    };
     expect(changes()).toEqual({
-      b_a: [{ recordId: hostId, kind: "host", name: "WS-115", update: true }],
-      b_c: [{ recordId: noteId, kind: "note", name: null, update: false }],
+      b_a: [hostChange],
+      b_c: [{ recordId: noteId, kind: "note", name: null, updates: [] }],
     });
     const choose = (blockId: string, recordId: string, choice: string) =>
       act(async () => {
@@ -2085,12 +2143,43 @@ describe("open deck change checks", () => {
     );
     expect(marker("s_a")).not.toBeNull();
 
+    // The block's controls hold its changed records for the comparison. A
+    // choice made there removes the control that made it, and the drawer,
+    // which stays open, takes focus at its heading.
+    fireEvent.click(
+      screen.getByTestId(reportBuilderBlockTestId("b_a", "select")),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit block" }));
+    const blockDrawer = () =>
+      regions.blockDrawer as unknown as {
+        changes: readonly unknown[];
+        onRecordChoice: (recordId: string, choice: string) => void;
+      };
+    expect(blockDrawer().changes).toEqual([hostChange]);
+    const inDrawer = screen.getByRole("button", { name: "Replace image" });
+    inDrawer.focus();
+    await act(async () => {
+      blockDrawer().onRecordChoice(hostId, "update");
+      await Promise.resolve();
+    });
+    await vi.waitFor(() => expect(blockDrawer().changes).toEqual([]));
+    expect(editor().slide.rows[0]?.columns[0]?.blocks[0]?.text?.markdown).toBe(
+      "WS-115",
+    );
+    expect(announce).toHaveBeenLastCalledWith("Updated", "polite");
+    const drawer = screen.getByTestId(testId("drawer"));
+    expect(document.activeElement).toBe(within(drawer).getByRole("heading"));
+    fireEvent.click(screen.getByTestId(testId("drawer-close")));
+    fireEvent.click(screen.getByTestId(testId("undo")));
+    expect(blockDrawer().changes).toEqual([]);
+    expect(marker("s_a")).not.toBeNull();
+
     // Keep mine on a note no longer in the incident drops its entries.
     await choose("b_c", noteId, "keep");
     expect(announce).toHaveBeenLastCalledWith("Kept", "polite");
     expect(marker("s_c")).toBeNull();
     expect(changes()).toEqual({
-      b_a: [{ recordId: hostId, kind: "host", name: "WS-115", update: true }],
+      b_a: [hostChange],
     });
     select("s_c");
     expect(editor().slide.rows[0]?.columns[0]?.blocks[0]).toMatchObject({

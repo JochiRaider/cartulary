@@ -18,6 +18,7 @@ import {
   diagramConstructs,
   diagramReasons,
   diagramSizeLimits,
+  diagramTypes,
   type FlowchartPlaces,
   type Position,
   type Reveal,
@@ -39,20 +40,13 @@ export interface DiagramFrameReply {
   readonly request: number;
   readonly result: DiagramResult;
   // The line of the diagram text Mermaid stopped at, for text that does not
-  // parse; null otherwise or when Mermaid names none.
+  // parse, or the line of the statement a text check refuses; null otherwise
+  // or when none is known.
   readonly line: number | null;
 }
 
 // The frame's first message: its listener is in place.
 export const diagramFrameReady = "cartulary.diagram_frame.ready";
-
-const diagramTypes: readonly DiagramType[] = [
-  "flowchart",
-  "sequence",
-  "gantt",
-  "timeline",
-  "state",
-];
 
 type Fields = Readonly<Record<string, unknown>>;
 const fields = (value: unknown): Fields | null =>
@@ -225,7 +219,7 @@ function readResult(value: unknown): DiagramResult | null {
     if (
       (result.places !== null && places === null) ||
       !(misread === null || (places !== null && count(misread, 1))) ||
-      !diagramTypes.includes(type as DiagramType) ||
+      !(diagramTypes as readonly unknown[]).includes(type) ||
       !strings(svgs) ||
       svgs.length < 1 ||
       svgs.length > deckLimits.step + 1 ||
