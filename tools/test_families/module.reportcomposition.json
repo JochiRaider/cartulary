@@ -902,7 +902,8 @@
         "titles": [
           "block drawer gives an editor a text block's text size, leaving its kind to the drawer heading and its place, height and Delete to the canvas",
           "block drawer gives an editor each kind's own controls, and says when the block has left the slide",
-          "block drawer shows a refused edit's message in a polite status line until a change goes through"
+          "block drawer shows a refused edit's message in a polite status line until a change goes through",
+          "block drawer shows above the block's controls what Update would change for each changed record that offers it: the whole text now with removed words struck through and named Removed, the whole text after with added words underlined and named Added, and Update and Keep mine"
         ],
         "project_id": "browser-unit"
       },
@@ -1076,6 +1077,35 @@
           "canvas places works in the first empty column when nothing is selected, else the first column"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.conflict_view_lists_what_differs_with_marks_b0bf4ad66f",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/deck/ConflictView.test.tsx",
+        "project_id": "browser-unit",
+        "titles": [
+          "conflict view lists under the two versions the title, the speaker notes and each differing block in slide order, with both texts and the words or Mermaid lines one version alone holds underlined and named for it",
+          "conflict view names without marks a block that differs in another way or that one version alone holds, says when only the layout differs, and lists nothing when a version deleted the slide"
+        ]
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -2546,6 +2576,35 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.frontend.slide_differences_list_title_notes_and_blocks_5a38680823",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/compare/slideDifferences.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "slide differences lists the title, the notes and each differing block in slide order, with both texts of a text block and of a diagram whose text differs",
+          "slide differences names without texts a block that differs in another way or that one version alone holds, this version's blocks first, and lists nothing for a change of layout alone"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.frontend.slide_image_store_shares_reads_and_withholds_rec_8bc92153bd",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.frontend",
@@ -2697,6 +2756,36 @@
           "stored image grid refuses other formats, JPEG frames the export does not decode, broken structure and empty grids"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.text_difference_marks_words_and_lines_in_a_budget_46a70e1462",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/compare/textDifference.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "text difference marks the lines of each Mermaid text that the other lacks, a changed line on both sides with its indentation, and no blank line",
+          "text difference marks the words of each text that the other lacks, a name or a path as one word and white space never, and gives each text back whole",
+          "text difference marks word by word up to its budget of edits and the differing stretch whole past it, and counts no word the other text lacks"
+        ]
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",

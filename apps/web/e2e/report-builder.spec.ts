@@ -25,6 +25,7 @@ import {
   openIncidentFromLanding,
 } from "./pages/incidentDirectory";
 import { withPresentation } from "./support/accessibility/presentation";
+import { expectLocatorContrast } from "./support/accessibility/records";
 import { csrfHeaders } from "./support/auth/browserSession";
 import { linkEvidenceToTimeline } from "./support/evidence/browser";
 import { createIncident } from "./support/incidents/fixtures";
@@ -529,6 +530,51 @@ test("two analysts editing different slides of one deck both keep their work, an
         .getByRole("region", { name: "Saved version", exact: true })
         .getByText("First slide, first analyst"),
     ).toBeVisible();
+    // Under the two versions, what differs: the title alone, with the one
+    // word each version alone holds underlined in the text's own ink and
+    // named for its version.
+    const differences = conflict.getByTestId(
+      reportBuilderTestId("conflict-differences"),
+    );
+    await expect(differences.getByRole("listitem")).toHaveCount(1);
+    await expect(
+      differences.getByRole("heading", { name: "Title", exact: true }),
+    ).toBeVisible();
+    const onlyMine = differences.getByRole("group", {
+      name: "Only in your version",
+    });
+    const onlySaved = differences.getByRole("group", {
+      name: "Only in the saved version",
+    });
+    await expect(onlyMine).toHaveText(["second"]);
+    await expect(onlySaved).toHaveText(["first"]);
+    await expect(differences.locator(".rb-mark")).toHaveCount(2);
+    for (const mark of [onlyMine, onlySaved]) {
+      await expect(mark).toHaveCSS("text-decoration-line", "underline");
+      await expect(mark).toHaveCSS(
+        "color",
+        await mark
+          .locator("xpath=..")
+          .evaluate((text) => getComputedStyle(text).color),
+      );
+      await expectLocatorContrast(mark, "conflict-mark");
+    }
+    // The list is below both drawings, which keep one scale.
+    const sides = await Promise.all(
+      ["Your version", "Saved version"].map((name) =>
+        conflict
+          .getByRole("region", { name, exact: true })
+          .locator(".rb-conflict-slide")
+          .boundingBox(),
+      ),
+    );
+    expect(sides[0]?.width).toBeGreaterThan(100);
+    expect(sides[0]?.width).toBe(sides[1]?.width);
+    const listTop = (await differences.boundingBox())?.y ?? 0;
+    for (const side of sides)
+      expect(listTop).toBeGreaterThanOrEqual(
+        (side?.y ?? 0) + (side?.height ?? 0),
+      );
     await other
       .getByTestId(reportBuilderSlideTestId(first, "keep-mine"))
       .click();
@@ -914,6 +960,7 @@ test("the preview server and the application server serve one notices text that 
     "react-dom",
     "lucide-react",
     "@codemirror/view",
+    "diff",
     "mermaid",
     "d3",
     "dompurify",
@@ -1803,14 +1850,60 @@ test("text copied from a record that changes is offered when the deck opens, Kee
     "WS-207",
   );
 
-  // Keep mine on both, from the corner marker and from the ribbon.
+  // Keep mine on both: from the comparison the corner marker opens, and
+  // from the ribbon.
   await marker("b_text").click();
   await expect(menu.getByRole("menuitem")).toHaveText([
+    "Compare",
     "Update to “WS-215”",
     "Keep mine, not “WS-215”",
   ]);
-  await menu.getByRole("menuitem", { name: "Keep mine, not “WS-215”" }).click();
+  // Compare, which has focus as the menu opens, says that it opens the
+  // block's controls; there the whole text now and the whole text Update
+  // would put show with the removed word struck through and the added word
+  // underlined, each named, in the text's own ink. Looking changes nothing.
+  const compare = menu.getByRole("menuitem", { name: "Compare" });
+  await expect(compare).toBeFocused();
+  await expect(compare).toHaveAccessibleDescription(
+    "Opens this block's controls in the drawer",
+  );
+  await page.keyboard.press("Enter");
+  const comparison = page.getByTestId(
+    reportBuilderTestId("changed-comparison"),
+  );
+  await expect(comparison).toBeVisible();
+  await expect(
+    comparison.getByRole("heading", { name: "Host “WS-215”" }),
+  ).toBeVisible();
+  const removed = comparison.getByRole("group", { name: "Removed" });
+  const added = comparison.getByRole("group", { name: "Added" });
+  await expect(removed).toHaveText(["WS-207"]);
+  await expect(added).toHaveText(["WS-215"]);
+  await expect(removed).toHaveCSS("text-decoration-line", "line-through");
+  await expect(added).toHaveCSS("text-decoration-line", "underline");
+  for (const mark of [removed, added]) {
+    await expect(mark).toHaveCSS(
+      "color",
+      await mark
+        .locator("xpath=..")
+        .evaluate((text) => getComputedStyle(text).color),
+    );
+    await expectLocatorContrast(mark, "comparison-mark");
+  }
+  await expect(slideOnCanvas(page).getByText("WS-207")).toHaveCount(2);
+  await expect(marker("b_text")).toBeVisible();
+  // Keep mine from the drawer: the comparison leaves, the drawer stays and
+  // takes focus at its heading.
+  await comparison.getByRole("button", { name: "Keep mine" }).click();
+  await expect(comparison).toHaveCount(0);
   await expect(marker("b_text")).toHaveCount(0);
+  await expect(
+    page
+      .getByTestId(reportBuilderTestId("drawer"))
+      .getByRole("heading", { name: "Text block" }),
+  ).toBeFocused();
+  await page.getByTestId(reportBuilderTestId("drawer-close")).click();
+  await expect(slideOnCanvas(page).getByText("WS-207")).toHaveCount(2);
   await page.getByTestId(reportBuilderBlockTestId("b_map", "select")).click();
   await page.getByTestId(reportBuilderTestId("changed-menu")).click();
   await menu.getByRole("menuitem", { name: "Keep mine, not “WS-215”" }).click();
@@ -1834,8 +1927,16 @@ test("text copied from a record that changes is offered when the deck opens, Kee
   await expect(changed("hosts")).toBeVisible();
   await marker("b_text").click();
   await menu.getByRole("menuitem", { name: "Update to “WS-301”" }).click();
+  // The drawing's box, from the comparison: its label now and after.
   await marker("b_map").click();
-  await menu.getByRole("menuitem", { name: "Update to “WS-301”" }).click();
+  await menu.getByRole("menuitem", { name: "Compare" }).click();
+  await expect(comparison.locator(".rb-comparison-text")).toHaveText([
+    "Label nowWS-207",
+    "After UpdateWS-301",
+  ]);
+  await comparison.getByRole("button", { name: "Update" }).click();
+  await expect(comparison).toHaveCount(0);
+  await page.getByTestId(reportBuilderTestId("drawer-close")).click();
   await expect(changed("hosts")).toHaveCount(0);
   await expectSaveState(page, "saved", 30_000);
   let saved = await readDeck(page, incidentId, deckId);

@@ -11,6 +11,8 @@ kit (`@cartulary/slide-kit`) owns the deck document rules and slide drawing.
 | Path | Responsibility |
 | --- | --- |
 | [ReportBuilderWorkspace.tsx](ReportBuilderWorkspace.tsx) | The workspace's entry surface inside the incident's collaboration session. |
+| [blockNames.ts](blockNames.ts) | A block's name by its kind and place, as the canvas and the conflict list say it. |
+| [compare/](compare/README.md) | What differs between two texts and between two versions of a slide, and the marked text that shows it. |
 | [deck/](deck/README.md) | An open deck: its controller, header band and ribbon, slide rail, canvas, drawer, conflict view and presenting. |
 | [drawer/](drawer/README.md) | The drawer's screenshot picker and export panel, and the workspace's export runs. |
 | [editor/](editor/README.md) | The slide canvas and the drawer's block controls. |

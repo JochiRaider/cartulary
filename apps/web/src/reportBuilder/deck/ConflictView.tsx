@@ -1,16 +1,26 @@
 // Both versions of a slide that changed here and in the saved deck, side by
-// side at the same scale, with one action to keep each (Design §13.2), and
-// both titles of a deck renamed here and in the saved deck, the same way
-// (REQ-RC-141: nothing is dropped without the analyst seeing it).
+// side at the same scale, with one action to keep each, and under them the
+// list of what differs: the title, the speaker notes and each differing
+// block, with the words or lines one version alone holds underlined (Design
+// §13.2). Both titles of a deck renamed here and in the saved deck show the
+// same way (REQ-RC-141: nothing is dropped without the analyst seeing it).
 
 import { type Slide, slideStepCount } from "@cartulary/slide-kit";
 import {
   reportBuilderSlideTestId,
   reportBuilderTestId,
 } from "@cartulary/ui-contracts";
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useMemo } from "react";
 import { Button } from "../../shared/controls/controls";
 
+import { blockPlaceName } from "../blockNames";
+import { MarkedText } from "../compare/MarkedText";
+import {
+  type ComparedTexts,
+  type SlideDifference,
+  slideDifferences,
+} from "../compare/slideDifferences";
+import { textDifference } from "../compare/textDifference";
 import { SlideView } from "../view/SlideView";
 import type { SlideViewContext } from "../view/slideViewContext";
 
@@ -55,6 +65,129 @@ function Side({
         )}
       </div>
       {action}
+    </section>
+  );
+}
+
+/** Both texts of one difference, each with what the other lacks underlined. */
+function TextPair({
+  texts,
+  empty,
+}: {
+  readonly texts: ComparedTexts;
+  readonly empty: string;
+}) {
+  const difference = useMemo(
+    () => textDifference(texts.mine, texts.theirs, texts.unit),
+    [texts.mine, texts.theirs, texts.unit],
+  );
+  const mono = texts.unit === "lines";
+  return (
+    <div className="rb-conflict-sides">
+      <div className="rb-conflict-text">
+        <p className="rb-muted">Your version</p>
+        <MarkedText
+          empty={empty}
+          mark="underlined"
+          markName="Only in your version"
+          mono={mono}
+          runs={difference.before}
+        />
+      </div>
+      <div className="rb-conflict-text">
+        <p className="rb-muted">Saved version</p>
+        <MarkedText
+          empty={empty}
+          mark="underlined"
+          markName="Only in the saved version"
+          mono={mono}
+          runs={difference.after}
+        />
+      </div>
+    </div>
+  );
+}
+
+const emptyTexts = {
+  title: "No title",
+  notes: "No notes",
+  text: "No text",
+  diagram: "No Mermaid text",
+  image: "",
+} as const;
+
+function Difference({ difference }: { readonly difference: SlideDifference }) {
+  if (difference.part !== "block")
+    return (
+      <>
+        <h4>{difference.part === "title" ? "Title" : "Speaker notes"}</h4>
+        <TextPair
+          empty={emptyTexts[difference.part]}
+          texts={difference.texts}
+        />
+      </>
+    );
+  const name = blockPlaceName(difference.kind, difference.place);
+  // A block that differs in another way, or that one version alone holds, is
+  // named without marks.
+  if (difference.texts === null)
+    return (
+      <p>
+        {difference.holds === "mine"
+          ? `${name}, only in your version`
+          : difference.holds === "theirs"
+            ? `${name}, only in the saved version`
+            : name}
+      </p>
+    );
+  return (
+    <>
+      <h4>{name}</h4>
+      <TextPair empty={emptyTexts[difference.kind]} texts={difference.texts} />
+    </>
+  );
+}
+
+/** What differs between the two versions, under their drawings. */
+function Differences({
+  mine,
+  theirs,
+}: {
+  readonly mine: Slide;
+  readonly theirs: Slide;
+}) {
+  const headingId = useId();
+  const differences = useMemo(
+    () => slideDifferences(mine, theirs),
+    [mine, theirs],
+  );
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="rb-conflict-differences"
+      data-testid={reportBuilderTestId("conflict-differences")}
+    >
+      <h3 id={headingId}>What differs</h3>
+      {differences.length === 0 ? (
+        <p className="rb-muted">
+          The two versions hold the same title, notes and blocks. Their layout
+          differs.
+        </p>
+      ) : (
+        <ul>
+          {differences.map((difference) => (
+            <li
+              key={
+                difference.part === "block"
+                  ? `block:${difference.blockId}`
+                  : difference.part
+              }
+            >
+              <Difference difference={difference} />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -187,6 +320,10 @@ export function ConflictView({
           slide={theirs}
         />
       </div>
+      {/* A version in which the slide was deleted has no list. */}
+      {mine !== null && theirs !== null ? (
+        <Differences mine={mine} theirs={theirs} />
+      ) : null}
     </section>
   );
 }

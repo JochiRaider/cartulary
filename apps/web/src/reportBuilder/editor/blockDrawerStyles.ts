@@ -17,6 +17,46 @@ ${root} .rb-block-drawer p {
   margin: 0;
 }
 
+/* What Update would change: each record's two texts, then its two actions. */
+${root} .rb-comparison,
+${root} .rb-comparison-record,
+${root} .rb-comparison-text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+${root} .rb-comparison {
+  gap: ${cssToken("--ct-spacing-sm")};
+  padding-block-end: ${cssToken("--ct-spacing-md")};
+  border-block-end: 1px solid ${cssToken("--ct-colors-hairline")};
+}
+
+${root} .rb-comparison-record {
+  gap: ${cssToken("--ct-spacing-sm")};
+}
+
+${root} .rb-comparison-text {
+  gap: ${cssToken("--ct-spacing-xs")};
+}
+
+${root} .rb-comparison h3,
+${root} .rb-comparison h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+${root} .rb-comparison h3 {
+  font-family: ${cssToken("--ct-typography-section-heading-fontFamily")};
+  font-size: ${cssToken("--ct-typography-section-heading-fontSize")};
+  font-weight: ${cssToken("--ct-typography-section-heading-fontWeight")};
+}
+
+${root} .rb-comparison h4 {
+  font: inherit;
+  font-weight: 600;
+}
+
 ${root} .rb-block-section {
   display: flex;
   flex-direction: column;

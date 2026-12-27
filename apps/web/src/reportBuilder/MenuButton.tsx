@@ -47,6 +47,12 @@ export interface MenuItem {
    */
   readonly glyph?: ReactNode;
   readonly testId?: StableTestId;
+  /**
+   * What choosing the item leads to when its label does not say, as its
+   * accessible description: an item that opens other controls says so
+   * (Design §12.6).
+   */
+  readonly description?: string;
   /** False shows the item as unavailable. */
   readonly enabled?: boolean;
   /**
@@ -141,8 +147,11 @@ function MenuList({
       tabIndex={-1}
       onBlur={navigation.onOverlayBlur}
     >
-      {items.map((item) => {
+      {items.map((item, index) => {
+        const descriptionId = `${id}-description-${index}`;
         const shared = {
+          "aria-describedby":
+            item.description === undefined ? undefined : descriptionId,
           "aria-disabled": item.enabled === false ? true : undefined,
           className: "rb-menu-item",
           "data-testid": item.testId,
@@ -170,6 +179,14 @@ function MenuList({
           </MenuItemControl>
         );
       })}
+      {/* Outside the items, so an item's text is its label alone. */}
+      {items.map((item, index) =>
+        item.description === undefined ? null : (
+          <span hidden id={`${id}-description-${index}`} key={item.key}>
+            {item.description}
+          </span>
+        ),
+      )}
     </div>
   );
 }

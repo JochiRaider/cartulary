@@ -97,7 +97,7 @@ import { DeckHeader } from "./DeckHeader";
 import { type SlideEntry, slideEntries, slidePosition } from "./deckNavigation";
 import { OpenDeckStyles } from "./openDeckStyles";
 import { Presenting } from "./Presenting";
-import { keepMine, updateFromRecord } from "./recordChecks";
+import { keepMine, type RecordChange, updateFromRecord } from "./recordChecks";
 import { SlideList, type SlideListActions, slideMenuItems } from "./SlideList";
 import { useRecordChecks } from "./useRecordChecks";
 
@@ -148,6 +148,8 @@ const openingSnapshot = () => opening;
 
 // "New slide" is the blank starter.
 const slideStarters = starterNames.filter((name) => name !== "blank");
+
+const noChanges: readonly RecordChange[] = [];
 
 const blockKinds: Readonly<Record<Block["kind"], string>> = {
   text: "Text block",
@@ -551,6 +553,10 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
           ? null
           : blockById(state.current.deck.document, blockId);
       if (now === undefined || block === null) return;
+      // A choice made in the drawer's comparison removes the button that
+      // made it, and the drawer stays open: its heading takes focus.
+      const inDrawer =
+        drawerRef.current?.contains(document.activeElement) ?? false;
       let edit: DeckEdit | null = null;
       if (choice === "keep") edit = keepMine(blockId, recordId, now);
       else if (now.state === "present") {
@@ -562,6 +568,10 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
       if (edit === null || change(edit) !== null) return;
       // Design §14.2: one word per choice, no record text.
       announce(choice === "keep" ? "Kept" : "Updated", "polite");
+      if (inDrawer) {
+        setDrawerFocus((count) => count + 1);
+        return;
+      }
       // The marker that offered the choice may be gone: the block keeps focus.
       pendingFocus.current = () =>
         document.activeElement === null ||
@@ -1363,6 +1373,12 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
         <BlockDrawer
           blockId={selectedBlock.block_id}
           change={regionChange}
+          changes={
+            recordChanges.blocks.get(selectedBlock.block_id) ?? noChanges
+          }
+          onRecordChoice={(recordId, choice) =>
+            void onRecordChoice(selectedBlock.block_id, recordId, choice)
+          }
           report={
             report !== null && report.slideId === shownSlide.slide_id
               ? report.report

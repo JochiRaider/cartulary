@@ -3,6 +3,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { RecordChange } from "../deck/recordChecks";
 import { deck, slide, text } from "../model/deckModelTestSupport";
 import {
   diagramBlock,
@@ -100,5 +101,146 @@ describe("block drawer", () => {
     );
     await user.type(screen.getByLabelText("Caption"), "Login");
     expect(status().textContent).toBe("");
+  });
+
+  it("shows above the block's controls what Update would change for each changed record that offers it: the whole text now with removed words struck through and named Removed, the whole text after with added words underlined and named Added, and Update and Keep mine", async () => {
+    const user = userEvent.setup();
+    const host = "60000000-0000-4000-8000-0000000000f1";
+    const event = "60000000-0000-4000-8000-0000000000f2";
+    const note = "60000000-0000-4000-8000-0000000000f3";
+    const changes: readonly RecordChange[] = [
+      {
+        recordId: host,
+        kind: "host",
+        name: "WS-215",
+        updates: [
+          {
+            place: "text",
+            now: "Host WS-207 was isolated\nat noon",
+            next: "Host WS-215 was isolated\nat noon by the SOC",
+          },
+        ],
+      },
+      // Two labels of one drawing, and a record that offers no Update.
+      {
+        recordId: event,
+        kind: "event",
+        name: "Password spraying",
+        updates: [
+          {
+            place: "label",
+            now: "Password sprayed",
+            next: "Password spraying",
+          },
+          { place: "label", now: "", next: "Password spraying" },
+        ],
+      },
+      { recordId: note, kind: "note", name: null, updates: [] },
+    ];
+    const onRecordChoice = vi.fn();
+    renderDrawer({
+      document: deck(slide("s_a", [text("b_t", "Host WS-207")])),
+      slideId: "s_a",
+      blockId: "b_t",
+      changes,
+      onRecordChoice,
+    });
+    const comparison = screen.getByTestId(
+      reportBuilderTestId("changed-comparison"),
+    );
+    // Above the block's own controls, under the state's name.
+    expect(
+      comparison.compareDocumentPosition(screen.getByLabelText("Text size")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(comparison)
+        .getAllByRole("heading")
+        .map((heading) => [heading.tagName, heading.textContent]),
+    ).toEqual([
+      ["H3", "Changed in the incident"],
+      ["H4", "Host “WS-215”"],
+      ["H4", "Event “Password spraying”"],
+    ]);
+    const records = within(comparison).getAllByRole("region");
+    expect(
+      records.map((record) => record.getAttribute("aria-labelledby")),
+    ).toEqual(
+      within(comparison)
+        .getAllByRole("heading", { level: 4 })
+        .map((heading) => heading.id),
+    );
+    const [hostRecord, eventRecord] = records as [HTMLElement, HTMLElement];
+    const texts = (record: HTMLElement) =>
+      Array.from(record.querySelectorAll(".rb-comparison-text")).map((side) => [
+        side.firstElementChild?.textContent,
+        side.lastElementChild?.textContent,
+      ]);
+    // Each side is the whole text, as stored.
+    expect(texts(hostRecord)).toEqual([
+      ["On the slide now", "Host WS-207 was isolated\nat noon"],
+      ["After Update", "Host WS-215 was isolated\nat noon by the SOC"],
+    ]);
+    const runs = (record: HTMLElement, name: string) =>
+      within(record)
+        .queryAllByRole("group", { name })
+        .map((run) => [run.textContent, run.className]);
+    expect(runs(hostRecord, "Removed")).toEqual([
+      ["WS-207", "rb-mark rb-mark--struck"],
+    ]);
+    expect(runs(hostRecord, "Added")).toEqual([
+      ["WS-215", "rb-mark rb-mark--underlined"],
+      ["by the SOC", "rb-mark rb-mark--underlined"],
+    ]);
+    // Nothing else of either text is marked.
+    expect(hostRecord.querySelectorAll(".rb-mark")).toHaveLength(3);
+    // A label says it is one, and a label that holds nothing says so.
+    expect(texts(eventRecord)).toEqual([
+      ["Label now", "Password sprayed"],
+      ["After Update", "Password spraying"],
+      ["Label now", "No text"],
+      ["After Update", "Password spraying"],
+    ]);
+    expect(runs(eventRecord, "Removed")).toEqual([
+      ["sprayed", "rb-mark rb-mark--struck"],
+    ]);
+    expect(runs(eventRecord, "Added").map(([run]) => run)).toEqual([
+      "spraying",
+      "Password spraying",
+    ]);
+    // Each record's two actions, described by the record they act on.
+    for (const [record, recordId] of [
+      [hostRecord, host],
+      [eventRecord, event],
+    ] as const) {
+      const buttons = within(record).getAllByRole("button");
+      expect(buttons.map((button) => button.textContent)).toEqual([
+        "Update",
+        "Keep mine",
+      ]);
+      for (const button of buttons)
+        expect(button.getAttribute("aria-describedby")).toBe(
+          record.getAttribute("aria-labelledby"),
+        );
+      await user.click(buttons[0] as HTMLElement);
+      expect(onRecordChoice).toHaveBeenLastCalledWith(recordId, "update");
+      await user.click(buttons[1] as HTMLElement);
+      expect(onRecordChoice).toHaveBeenLastCalledWith(recordId, "keep");
+    }
+    expect(onRecordChoice).toHaveBeenCalledTimes(4);
+    cleanup();
+
+    // Without a record that offers Update there is nothing to compare.
+    renderDrawer({
+      document: deck(slide("s_a", [text("b_t", "Host WS-207")])),
+      slideId: "s_a",
+      blockId: "b_t",
+      changes: changes.slice(2),
+      onRecordChoice,
+    });
+    expect(
+      screen.queryByTestId(reportBuilderTestId("changed-comparison")),
+    ).toBeNull();
+    expect(screen.getByLabelText("Text size")).toBeTruthy();
   });
 });

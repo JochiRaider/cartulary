@@ -1244,20 +1244,25 @@ describe("slide canvas", () => {
       [
         "b_1",
         [
-          { recordId: host, kind: "host", name: "WS-115", update: true },
+          {
+            recordId: host,
+            kind: "host",
+            name: "WS-115",
+            updates: [{ place: "text", now: "WS-107", next: "WS-115" }],
+          },
           // Its new text has no place in the block: Keep mine alone.
           {
             recordId: event,
             kind: "event",
             name: "Login from 10.0.0.9",
-            update: false,
+            updates: [],
           },
-          { recordId: note, kind: "note", name: null, update: false },
+          { recordId: note, kind: "note", name: null, updates: [] },
         ],
       ],
     ]);
     const onRecordChoice = vi.fn();
-    renderEditor(findings(), { changes, onRecordChoice });
+    const editor = renderEditor(findings(), { changes, onRecordChoice });
     await drawn();
     const marker = screen.getByTestId(
       reportBuilderBlockTestId("b_1", "changed"),
@@ -1273,17 +1278,39 @@ describe("slide canvas", () => {
 
     await user.click(marker);
     const items = screen.getAllByRole("menuitem");
+    // A record offers Update, so Compare is first, where the menu opens,
+    // and says where it leads (Design §12.6).
     expect(items.map((item) => item.textContent)).toEqual([
+      "Compare",
       "Update to “WS-115”",
       "Keep mine, not “WS-115”",
       "Keep mine, not “Login from 10.0.0.9”",
       "Keep mine; the note is no longer in the incident",
     ]);
-    expect(items[0]?.getAttribute("data-testid")).toBe(
+    const compare = items[0] as HTMLElement;
+    expect(compare.getAttribute("data-testid")).toBe(
+      reportBuilderTestId("changed-compare"),
+    );
+    expect(
+      document.getElementById(compare.getAttribute("aria-describedby") ?? "")
+        ?.textContent,
+    ).toBe("Opens this block's controls in the drawer");
+    expect(items[1]?.getAttribute("aria-describedby")).toBeNull();
+    expect(items[1]?.getAttribute("data-testid")).toBe(
       reportBuilderRecordTestId(host, "update"),
     );
-    await user.click(items[0] as HTMLElement);
+    await user.click(items[1] as HTMLElement);
     expect(onRecordChoice).toHaveBeenLastCalledWith("b_1", host, "update");
+    // Compare at the marker selects the block and opens its controls, and
+    // chooses nothing.
+    expect(editor.state.edits).toBe(0);
+    await user.click(marker);
+    await user.click(
+      screen.getByTestId(reportBuilderTestId("changed-compare")),
+    );
+    expect(editor.state.selections.at(-1)).toBe("b_1");
+    expect(editor.state.edits).toBe(1);
+    expect(onRecordChoice).toHaveBeenCalledTimes(1);
 
     await user.click(select("b_1"));
     const button = ribbonMenu() as HTMLElement;
@@ -1297,8 +1324,31 @@ describe("slide canvas", () => {
       screen.getByTestId(reportBuilderRecordTestId(note, "keep")),
     );
     expect(onRecordChoice).toHaveBeenLastCalledWith("b_1", note, "keep");
+    // In the ribbon the menu opens on Compare, which opens the controls.
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement?.textContent).toBe("Compare");
+    await user.keyboard("{Enter}");
+    expect(editor.state.edits).toBe(2);
+    expect(onRecordChoice).toHaveBeenCalledTimes(2);
     await user.click(select("b_2"));
     expect(ribbonMenu()).toBeNull();
+    cleanup();
+
+    // No record offers Update: there is nothing to compare.
+    renderEditor(findings(), {
+      changes: new Map([
+        ["b_1", [{ recordId: note, kind: "note", name: null, updates: [] }]],
+      ]),
+      onRecordChoice,
+    });
+    await drawn();
+    await user.click(
+      screen.getByTestId(reportBuilderBlockTestId("b_1", "changed")),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Keep mine; the note is no longer in the incident"]);
     cleanup();
 
     renderEditor(findings(), {

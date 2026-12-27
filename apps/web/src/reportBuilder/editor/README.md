@@ -36,9 +36,10 @@ taken.
 
 | File | Responsibility |
 | --- | --- |
-| [BlockDrawer.tsx](BlockDrawer.tsx) | The selected block's content controls: its kind, the text size or its kind's editor, and the polite status line for refusals. |
+| [BlockDrawer.tsx](BlockDrawer.tsx) | The selected block's content controls: the comparison of its changed records, its kind, the text size or its kind's editor, and the polite status line for refusals. |
+| [ChangedComparison.tsx](ChangedComparison.tsx) | `Changed in the incident` in the drawer: for each changed record that offers `Update`, the whole text now with removed words struck through and the whole text after with added words underlined, with `Update` and `Keep mine`. |
 | [BlockPreview.tsx](BlockPreview.tsx) | An image block alone on a slide at full width, drawn by the live view at its last step, for its controls. |
-| [ChangedMenu.tsx](ChangedMenu.tsx) | `Changed in the incident`: a block's changed records with their text now, as the corner mark's menu and the ribbon's, offering `Update` and `Keep mine`. |
+| [ChangedMenu.tsx](ChangedMenu.tsx) | `Changed in the incident`: a block's changed records with their text now, as the corner mark's menu and the ribbon's, offering `Compare`, which opens the block's controls, then `Update` and `Keep mine`. |
 | [DiagramEditor.tsx](DiagramEditor.tsx) | Mermaid text in its field, a module of its own whose load starts with the builder's (the drawing is the slide's on the canvas), why it is not drawn, the first line that keeps a flowchart from drawing editing (one the editor cannot read, or reads otherwise than Mermaid drew it), the line each message names marked in the field and the message as the field's description, the small-text caution with its move to a new slide, their announcements, and dropping placements of boxes gone from the text when the analyst leaves it or the drawer closes. |
 | [ImageAreaFields.tsx](ImageAreaFields.tsx) | X, Y, width and height of a crop or cover, kept on the image's grid when it is known. |
 | [ImageControls.tsx](ImageControls.tsx) | An image block's record, Replace, Evidence's reason when withheld, `Use the new file` for a replaced file, alt text, caption, badge, crop and covers. |
@@ -81,7 +82,7 @@ taken.
 
 | File | Responsibility |
 | --- | --- |
-| [BlockDrawer.test.tsx](BlockDrawer.test.tsx) | Each kind's content controls, text size, no height or Delete, a block that left the slide, and refused edits' messages. |
+| [BlockDrawer.test.tsx](BlockDrawer.test.tsx) | Each kind's content controls, text size, no height or Delete, a block that left the slide, refused edits' messages, and the comparison of changed records with its marks, names and two actions. |
 | [DiagramEditor.test.tsx](DiagramEditor.test.tsx) | Typing saves through `setDiagramMermaid` with no drawing of the drawer's own, the error's line shown and announced once per new error, the line each message names marked in the field with the message as its description, other reasons, the line keeping a flowchart from drawing editing, placements dropped on leaving the text or closing on Escape, the small-text caution announced once, and the move to a new slide. |
 | [diagramText/DiagramTextField.test.tsx](diagramText/DiagramTextField.test.tsx) | The field's name, description and line numbers outside its text, typing, a refused change, the deck's changes and the field's undo, marks by line, a press in the frame's blank part, the suggestion list's keys with focus in the text, and Tab inserting nothing. |
 | [diagramText/diagramTextTestSupport.ts](diagramText/diagramTextTestSupport.ts) | How a unit test reaches the field: wait for it, place the caret, type, paste, and read its text and marks. |

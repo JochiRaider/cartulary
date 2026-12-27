@@ -1,13 +1,15 @@
 // The drawer's controls for the selected block's content (design §13.2;
-// Report Composition §§7, 9 and 10): the text size, the Mermaid editor, or
-// the image's words, crop and covers. Its place, height and Delete are on the
-// canvas. The drawer opens only for writers (design §13.2 viewers); its frame,
+// Report Composition §§7, 9 and 10): what `Update` would change where a
+// record the block copied from has changed, then the text size, the Mermaid
+// editor, or the image's words, crop and covers. Its place, height and
+// Delete are on the canvas. The drawer opens only for writers (design §13.2 viewers); its frame,
 // heading, close button and Escape belong to the open deck.
 
 import type { Slide } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import { useCallback, useId, useState } from "react";
 
+import type { RecordChange } from "../deck/recordChecks";
 import type { DeckEdit } from "../model/DeckController";
 import {
   type EditRefusal,
@@ -17,6 +19,8 @@ import {
 import type { SlideViewReport } from "../view/slideViewController";
 import { blockDrawerCssText } from "./blockDrawerStyles";
 import { blockOnSlide } from "./blockEdits";
+import { ChangedComparison } from "./ChangedComparison";
+import type { RecordChoice } from "./ChangedMenu";
 import { DiagramEditor } from "./DiagramEditor";
 import { ImageControls } from "./ImageControls";
 
@@ -28,6 +32,9 @@ export interface BlockDrawerProps {
   readonly report: SlideViewReport | null;
   /** Opens the screenshot picker to choose another image for the block. */
   readonly onReplaceImage: (blockId: string) => void;
+  /** The block's changed records; `Update` and `Keep mine` act on one. */
+  readonly changes?: readonly RecordChange[];
+  readonly onRecordChoice?: (recordId: string, choice: RecordChoice) => void;
 }
 
 const textSizes: readonly { readonly size: TextSize; readonly name: string }[] =
@@ -38,7 +45,15 @@ const textSizes: readonly { readonly size: TextSize; readonly name: string }[] =
   ];
 
 export function BlockDrawer(props: BlockDrawerProps) {
-  const { slide, blockId, change, report, onReplaceImage } = props;
+  const {
+    slide,
+    blockId,
+    change,
+    report,
+    onReplaceImage,
+    changes,
+    onRecordChoice,
+  } = props;
   const id = useId();
   const block = blockOnSlide(slide, blockId);
   // A refusal's message, or a field's, until the next change goes through,
@@ -67,6 +82,9 @@ export function BlockDrawer(props: BlockDrawerProps) {
         <p className="rb-muted">This block is no longer on this slide.</p>
       ) : (
         <>
+          {changes !== undefined && onRecordChoice !== undefined ? (
+            <ChangedComparison changes={changes} onChoose={onRecordChoice} />
+          ) : null}
           {block.kind === "diagram" ? (
             <DiagramEditor
               block={block}

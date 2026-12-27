@@ -422,6 +422,11 @@ editors only: thumbnails, presenting and exports never show them.
 Activate the mark, or select the block and open **Changed in the incident** in
 the ribbon. The menu names each changed record with its text now:
 
+- **Compare** opens the block's controls in the drawer and changes nothing.
+  For each record that offers **Update**, the drawer shows the whole text on
+  the slide now, with the words **Update** would remove struck through, and
+  the whole text after it, with the added words underlined. **Update** and
+  **Keep mine** are there too.
 - **Update to "…"** puts the text now where the builder put the copy: a text
   block that holds only that record's copy is replaced by the copy as **Add as
   text** would insert it now, and a box or arrow takes the new text as its
@@ -432,9 +437,14 @@ the ribbon. The menu names each changed record with its text now:
   record changes again. For a record that has left the incident, the block
   stops naming it.
 
-Both are ordinary edits that **Undo** reverses. The check covers what the
-deck held when you opened it; text you copy afterwards is current already. If
-the builder cannot read a record, that record is not offered.
+A host name, an address or a path counts as one word, so a changed character
+marks the whole name. A screen reader announces each marked run as
+**Removed** or **Added**.
+
+**Update** and **Keep mine** are ordinary edits that **Undo** reverses. The
+check covers what the deck held when you opened it; text you copy afterwards
+is current already. If the builder cannot read a record, that record is not
+offered.
 
 ### Drafting a map from events
 
@@ -544,6 +554,14 @@ the window is the workbook's own and does not change with the deck.
 - **Two analysts on different slides:** both keep their work.
 - **Two analysts on the same slide:** the slide list marks it, and the canvas
   shows both versions side by side with **Keep mine** and **Keep theirs**.
+  Under them, **What differs** lists the title, the speaker notes and each
+  block that differs. For text it shows both texts and underlines the words
+  one version alone holds; for a diagram it underlines whole Mermaid lines.
+  A block that differs in another way, such as its size or a mark on an
+  image, is named without marks, and so is a block only one version holds.
+  A change of layout alone is not listed; the two drawings show it. When
+  two long texts have very little in common, the builder underlines the
+  whole differing stretch.
 - **Two analysts renaming the deck:** the header shows the saved title, and
   both titles are offered with **Keep my title** and **Keep the saved title**.
   The deck cannot be renamed again until one is picked.

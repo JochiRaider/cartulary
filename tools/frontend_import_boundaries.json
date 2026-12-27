@@ -214,6 +214,27 @@
       ]
     },
     {
+      "id": "frontend-text-comparison-package-boundary",
+      "level": "error",
+      "message": "Import the diff package only from the report builder's text comparison; other code reads a difference through textDifference.",
+      "applies_to": {
+        "include": [
+          "**"
+        ],
+        "exclude": []
+      },
+      "allowed_importers": [
+        "apps/web/src/reportBuilder/compare/textDifference.ts"
+      ],
+      "restricted_imports": [
+        {
+          "kind": "package",
+          "name": "diff",
+          "include_subpaths": true
+        }
+      ]
+    },
+    {
       "id": "frontend-grid-dom-unit-binding-boundary",
       "level": "error",
       "message": "Import the non-virtualized grid binding only from package-local DOM-unit tests.",

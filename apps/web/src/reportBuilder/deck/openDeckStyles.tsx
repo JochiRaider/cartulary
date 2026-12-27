@@ -340,6 +340,45 @@ ${root} .rb-conflict-side {
   margin: 0;
 }
 
+${root} .rb-conflict-differences {
+  display: flex;
+  flex-direction: column;
+  gap: ${cssToken("--ct-spacing-sm")};
+}
+
+${root} .rb-conflict-differences > ul {
+  display: flex;
+  flex-direction: column;
+  gap: ${cssToken("--ct-spacing-sm")};
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+${root} .rb-conflict-differences > ul > li {
+  display: flex;
+  flex-direction: column;
+  gap: ${cssToken("--ct-spacing-xs")};
+}
+
+${root} .rb-conflict-differences p,
+${root} .rb-conflict-differences h4 {
+  margin: 0;
+}
+
+${root} .rb-conflict-differences h4 {
+  font: inherit;
+  font-weight: 600;
+}
+
+${root} .rb-conflict-text {
+  display: flex;
+  flex-direction: column;
+  gap: ${cssToken("--ct-spacing-xs")};
+  min-inline-size: 0;
+}
+
+${root} .rb-conflict-differences > h3,
 ${root} .rb-conflict-side > h3 {
   margin: 0;
   font-family: ${cssToken("--ct-typography-section-heading-fontFamily")};
