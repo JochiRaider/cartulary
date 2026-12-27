@@ -1487,8 +1487,11 @@ characters typed and never interpreted, as in text blocks; Mermaid's `<br>`
 line break stays a line break. A diagram MUST NOT be drawn, and the builder
 MUST show a reason that names the construct, when its Mermaid text holds a
 configuration directive or front matter; `click`, `href`, `call` or another
-link or callback; or an image, an icon or another outside resource, whether
-named by `img`, `icon`, box metadata or `url(` in a style. Report Composition
+link or callback; or an image, an icon other than a flowchart box's icon of the
+deck icon list (Report Composition REQ-RC-119), or another outside resource,
+whether named by `img`, `icon`, box metadata or `url(` in a style. An icon of
+that list MUST be drawn from glyph data that ships with the builder and the
+render sandbox, and MUST NOT cause a request. Report Composition
 NLSpec 2.0.0 Table 9-A names the exact constructs. The refusal
 applies when a diagram is drawn, not when its deck is saved. The render
 sandbox MUST apply the same refusals to the document it receives before it
@@ -3641,8 +3644,10 @@ guarantees.
 - **AC-681**: For each diagram type Report Composition NLSpec 2.0.0 §9 allows
   and each construct that type accepts, a diagram whose Mermaid text holds a
   `%%{init}%%` directive, front matter, `click`, `href`, `call`, a sequence
-  `link` or `links` line, an `img` or `icon` member or other box metadata naming an image, an
-  icon or an address, or `url(` in `classDef`, `style` or `linkStyle` is
+  `link` or `links` line, an `img` member, a box's `icon` naming an icon outside
+  the deck icon list of Report Composition REQ-RC-119, a participant's `icon`,
+  other box metadata naming an image or an address, or `url(` in `classDef`,
+  `style` or `linkStyle` is
   refused when drawn: the live view and presentation show a reason that names
   the construct and draw nothing from that text, and an export of a deck
   holding it, including a deck saved through the route without the builder,
@@ -3667,8 +3672,10 @@ guarantees.
   - Claim: `snapshot_reporting`
 - **AC-684**: In the builder's live view and in presentation, with the text
   refusals of REQ-04-046d turned off for the test, a flowchart whose box
-  carries `img:` with an address on a test server, and a diagram that names
-  an icon, start no network request from the diagram frame to any origin, the
+  carries `img:` with an address on a test server, a flowchart that names an
+  icon of the deck icon list of Report Composition REQ-RC-119, and a diagram
+  that names any other icon, start no network request from the diagram frame to
+  any origin, the
   application's included; script in the frame cannot read the application's
   cookies, web storage or document; and the application page holds only
   converted SVG, with no element or attribute outside the Report Composition

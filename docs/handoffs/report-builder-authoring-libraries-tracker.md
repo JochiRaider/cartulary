@@ -1,0 +1,4006 @@
+# Report builder authoring libraries tracker
+
+Plan written 2026-12-26 on `main` at `dbc05f8d8`; G-11 to G-14 were added
+the same day with `main` at `e36ebde4d`. WS-0, the baseline, ran the same
+day at `c113eaef6`, and section 3.3 holds its results.
+
+Built in the worktree `.claude/worktrees/rb-authoring-ws0` and on `main`
+since 2026-12-27, through the merge commit `0ce536b91` (section 12):
+
+- WS-1, diagram colors: `0fba5600a` (G-1).
+- WS-2, ribbon icons: `eb6a79c08` (G-2).
+- WS-5, bar, line and pie charts of AL-2: `5cb651729` (G-5).
+- WS-12, the further diagram types of AL-8: `ecfbc60d2` (G-12).
+- WS-4, the notices: `a7926e039` for the reporting runtime and the web
+  client, `b98cc5a7b` for the Go binaries of AL-11, with `gcc-16-base`
+  pinned (G-4).
+- WS-6, the forty diagram icons of AL-3: `baf9fa7de` (G-6).
+- WS-7, the diagram text field of AL-4 and AL-4a on CodeMirror 6:
+  `cd4625356` (G-7).
+- WS-14, the marked changes of AL-10 on `diff` 9.0.0: `bce2e1ee6` (G-14).
+- Q-9, the system package pin at the snapshot of 2026-12-27: `4e8261186`.
+
+With these every build the adopted units open is done. The Mermaid patch
+gained one hunk (D-17).
+
+Specification: AL-2, AL-3, AL-4, AL-4a, AL-8, AL-10 and AL-11 are adopted.
+They are applied as Report Composition 2.7.0 to 2.9.0, Design 0.19.0 and
+0.19.1, three passages of Core 04 and one requirement of the Testing
+Harness NLSpec, with their Appendix J records (sections 7 and 7.10). They
+were committed on `main` on 2026-12-27, in the commit that added this
+tracker to the repository (section 12).
+
+Decided by the maintainer on 2026-12-27: the notices cover everything
+that ships, and the `elkjs` text ships with a legal reading still owed
+(Q-5); the renderer stays on `pdf-lib` 1.17.1, so G-11 is declined (Q-6);
+the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
+pinned (Q-8); the system package pin moved (Q-9).
+
+Open: Q-1 to Q-4 in section 6, which the remaining workstreams wait on.
+
+This tracker plans thirteen improvements to the report builder and one to
+the renderer that prints its decks. Ten come from a library survey of
+2026-12-26, whose report the maintainer passed to this session, and from a
+check of that report against the code and the adopted text. G-11 to G-14
+and the tools named in G-4 come from a second search for libraries on the
+same day, and the maintainer asked for each to be added.
+Section 3 records what was checked. Section 4 holds the findings and
+section 5 one entry per gap. Each entry gives the remediation, the areas it
+changes, the rationale, the long-term benefit, the compatibility and
+migration impact, the risk of leaving it, and the criteria that prove it
+done. Section 6 holds the decisions, section 7 the specification units,
+section 8 the workstreams, and sections 9 to 11 the rules, risks and the
+items considered and not planned. Section 12 is the ledger.
+
+## 1. Scope
+
+In scope, in the order of work:
+
+1. **G-1. Diagram colors.** Uncolored flowchart boxes draw in Mermaid's
+   default lavender.
+2. **G-2. Ribbon icons.** The builder's ribbon is words only, although the
+   client's icon family is installed.
+3. **G-3. Symbols in the deck font.** The survey reports that ✓, ✗ and ⚠
+   print as empty boxes in a PDF.
+4. **G-4. Third-party notices.** No license notice for an npm package or a
+   Go module ships with the product.
+5. **G-5. Charts.** The pinned Mermaid draws bar, line and pie charts; the
+   deck refuses those types.
+6. **G-6. Icons in diagrams.** The deck refuses every icon, so an attack map
+   is boxes of text only.
+7. **G-7. The diagram text editor.** Mermaid text is typed in a plain box
+   with no line numbers, no mark at the failing line and no suggestions.
+8. **G-8. The stored form of slide text.** The text format has no way to
+   hold a literal pair of `*` or of backticks, and text copied from the
+   incident is not protected from it.
+9. **G-9. Colored code.** A code block cannot name its language and prints
+   in one color.
+10. **G-10. Visual text editing.** Slide text is typed as Markdown source,
+    with no format controls.
+11. **G-11. The renderer's PDF library.** The renderer reads and rewrites
+    every exported PDF with `pdf-lib` 1.17.1, whose last release was in
+    November 2021. Declined on 2026-12-27 (Q-6): the renderer stays on it.
+12. **G-12. Further diagram types.** The pinned Mermaid also holds a
+    quadrant chart, a Sankey diagram and a fishbone diagram; the deck
+    refuses all three.
+13. **G-13. Tables in slide text.** Slide text has no table.
+14. **G-14. Marked changes.** Where the analyst picks between two versions
+    of a text, nothing marks what differs.
+
+Six of these add a library: CodeMirror 6 (G-7), Shiki (G-9), ProseMirror
+(G-10), the Noto Sans Symbols 2 font (G-3), `prosemirror-tables` (G-13) and
+`diff` (G-14). G-6 adds icon data as a development dependency, and G-4
+adds one build tool, `go-licenses`; WS-0 ruled out the other it tried
+(D-14). G-11 would have replaced one library with its maintained fork,
+`@cantoo/pdf-lib`; it is declined (Q-6). The others add none.
+
+G-11 to G-14 are numbered as they were added, not in the order of work.
+G-12 follows G-5 and G-6, and G-13 follows G-10. G-14 needs only WS-0, WS-4
+and its unit.
+
+G-11 is not builder work. The renderer also prints Reporting's generated
+reports, and Reporting owns its installation and pins (Composition NLSpec
+§1). It needed none of the others. The maintainer declined it on
+2026-12-27 (Q-6), and WS-11 is not planned.
+
+Out of scope: every item of section 11, fonts for further scripts and
+emoji, and charts that read their numbers from the incident.
+
+## 2. Authority and working rules
+
+- Adopted NLSpecs govern ([Core 00 precedence](../spec/00_document_set_status_and_precedence.md)).
+  Adopted text changes only when the maintainer adopts a unit by name. An
+  adoption is recorded in Appendix J (§J.1 paragraph, §J.2 row) and in
+  section 12.
+- Units are named AL-n and are drafted in this tracker under section 7,
+  each as proposed text. Before a unit is offered, every requirement it
+  cites is read whole with its criteria, and a Design draft is rechecked
+  against Design §2.1 and §12.1.
+- A migration needs the maintainer's explicit authorization. G-8 is the only
+  gap that might need one (Q-2).
+- A dependency is added with an exact version in the package that imports
+  it, and the lockfile is regenerated with `make frontend-lockfile-update`.
+  `pnpm-lock.yaml` is never edited by hand.
+- Never hand-edit generated outputs. Update the authored inputs and run
+  `make generate`.
+- Tests never read `docs/`.
+- Each workstream runs the smallest rows that cover it, found with
+  `make task-guide OWNER=<owner-id>`, and proves each new test with a
+  mutation run. One `make check` closes the effort (WS-V).
+- A workstream that changes how a slide is drawn takes the visual baseline
+  first, including the explicit-only visual rows, and refreshes goldens
+  under the [maintenance guide](../guides/cartulary_visual_golden_maintenance.md).
+- No source edits while a harness run is in flight; Markdown edits are fine.
+- Nothing is committed or pushed unless the maintainer asks.
+- **Update this tracker after completing each workstream and before starting
+  the next.** Record the status (TODO, DOING, BLOCKED, DONE, DROPPED), the
+  checks run and their results, and any decision taken.
+- If the code contradicts this file, trust the code and correct this file.
+
+Identifiers: findings F-n, gaps G-n, decisions Q-n, decisions settled by
+recommendation D-n, specification units AL-n, workstreams WS-n, risks K-n.
+
+## 3. Baseline and method
+
+### 3.1 Method
+
+The baseline was read on 2026-12-26 from the working tree: searches of
+tracked files, the files named below, and the installed packages under
+`node_modules/.pnpm`. Nothing was built, run or exported for it. WS-0 then
+measured what that reading left open. Four kinds of statement are kept
+apart:
+
+- **Read** means the code or the adopted text was read at the place named.
+- **Survey** means the library survey reported it and this session did not
+  measure it again. The survey states that it checked licenses in the npm
+  registry and measured compressed download sizes in a scratch folder.
+- **Registry** means this session read it on 2026-12-26 from the npm
+  registry, from the GitHub advisory database, or from a package's
+  published files, unpacked in a scratch folder and not run.
+- **Measured** means WS-0 ran it on 2026-12-26 at `c113eaef6`. Section 3.3
+  gives each result and how it was taken.
+
+### 3.2 Facts
+
+| Subject | Fact | Kind | Where |
+| --- | --- | --- | --- |
+| Composition NLSpec | Version 2.6.1. Text is §8, diagrams are §9. | Read | `docs/report-composition-nlspec.md` |
+| Slide text | A text block's body is `markdown`, a `block_text` of 0 to 5,000 scalar values, in the deck document `cartulary.report_composition.v2`. | Read | NLSpec Table 7-F1, line 427 |
+| Slide text | One parser and one drawing function serve the builder and the renderer. | Read | `packages/slide-kit/src/text.ts:68`, `:151`, `:273` |
+| Slide text | Any two `*` on a line draw the text between them as emphasis, and any two backticks as code. No character is an escape. | Read | `text.ts:80-100` |
+| Slide text | Text copied from a record is put into the Markdown unchanged apart from control characters. | Read | `apps/web/src/reportBuilder/drawer/recordInsertion.ts:58-93` |
+| Slide text | A text block is edited in a plain text box that holds the Markdown source. | Read | `apps/web/src/reportBuilder/editor/SlideEditor.tsx:1323-1350` |
+| Code blocks | A code block opens only at a line that is exactly three backticks. It is drawn as one `pre` element of text. | Read | `text.ts:42`, `:162`, `:286-289` |
+| Mermaid text | The diagram's text is a plain text box in the drawer. The failing line is already computed and is shown in a sentence under the box. | Read | `editor/DiagramEditor.tsx:143`, `view/diagramErrorLine.ts` |
+| Ribbon | A ribbon button draws its label only. No file under `apps/web/src/reportBuilder` imports the icon module. WS-2 changes this on its branch (G-2). | Read | `editor/ToolButton.tsx:21-30`, `editor/canvasToolbar.tsx:243-304` |
+| Icon family | `lucide-react` 1.18.0, ISC. One module may import it, and a lint rule holds that. | Read | `apps/web/src/shared/controls/icons.tsx`, `tools/frontend_import_boundaries.json:162` |
+| Diagram types | Five types are allowed. The slide kit and the diagram frame both hold the list. | Read | REQ-RC-110, `packages/slide-kit/src/diagram-checks.ts:44-61`, `apps/web/vite.config.ts:42-48` |
+| Mermaid | 12.2.0, MIT, with a local patch. Its build holds `xychartDiagram` and `pieDiagram` chunks. | Read | `pnpm-workspace.yaml:6-7`, `node_modules/.pnpm/mermaid@12.2.0*` |
+| Mermaid icons | An icon is drawn from a pack the host registers: inline data, or a loader the host writes. Mermaid's build holds no icon download address. A name with no pack draws a placeholder. | Read | Mermaid `src/rendering-util/icons.ts` in the installed build |
+| Diagram frame | The builder draws diagrams in a sandboxed frame whose policy allows no network source. The frame holds the five types' chunks and four Liberation Sans faces as inline data. | Read | `apps/web/vite.config.ts:17-34`, `:114-122`, `internal/platform/httpapi/httpapi.go:28-35` |
+| Diagram colors | The deck profile uses Mermaid's `default` theme and sets no box fill or border. It does set sequence participants to `#f4f4f5` on `#52525b`. | Read | `packages/slide-kit/src/mermaid-profile.ts:65-91` |
+| Deck fonts | Liberation Sans and Liberation Mono, six files. The builder loads them by address, the renderer from its runtime, the frame inline. | Read | `packages/slide-kit/src/fonts.ts`, `view/slideViewContext.ts:44`, `packages/report-renderer/src/deck-page.ts:53` |
+| Font pins | The font manifest's digest is pinned in the visual renderer profile, in the Testing Harness NLSpec's sentence on that profile, and in the renderer installation, which checks `runtime/fonts/` against it. | Read | `tools/frontend_visual_renderer_profile.json:9`, `internal/platform/renderprocess/installation_linux.go:223` |
+| Font notice | The font notice says the bundle leaves out Noto script packs on purpose, since no profile declares those scripts. | Read | `apps/web/public/assets/fonts/NOTICE.fonts.md` |
+| Missing symbols | A deck exported through the installed renderer with the product's font configuration prints the missing-glyph box for 37 of 71 symbols tried, ✓, ✗ and ⚠ among them. With the host's fonts in reach the same deck prints none. | Measured | Section 3.3, item 3 |
+| Harness fonts | The harness's browser installation adds further font families, so a page there can fall back to a font the product runtime may not hold. | Read | `tools/harness/browser/playwright-install.sh:16-26` |
+| Shiki | 4.5.0, MIT, is in the lockfile, and no workspace package declares it. It has a synchronous highlighter, a JavaScript regex engine, and grammars for PowerShell, Kusto, Splunk, log files, shell, JSON and SQL. | Read | `node_modules/.pnpm/@shikijs+core@4.5.0`, `@shikijs+langs@4.5.0` |
+| Editor libraries | No ProseMirror or CodeMirror package is in the lockfile. | Read | `pnpm-lock.yaml` |
+| Slide kit imports | A lint rule keeps UI frameworks, Slidev, Node builtins and network packages out of the slide kit; hosts supply Mermaid. | Read | `tools/frontend_import_boundaries.json`, rule `frontend-slide-kit-runtime-dependency-boundary` |
+| Typing measure | The timed criterion AC-693 marks an accepted key in the canvas text box, and its code takes a text box element. | Read | `editor/typingAcknowledgement.ts`, Core 04 `perf.report_builder_typing_ack.v1` |
+| Undo | Ctrl+Z inside a text field is left to the field. Elsewhere it is the deck's undo. | Read | `apps/web/src/reportBuilder/deck/OpenDeck.tsx:1206-1219` |
+| Tests | Seven files name the canvas text box's test ID and six the Mermaid text box's. | Read | `git grep` for `canvas-text-editor` and `diagram-text` |
+| Shell policy | The search found a content security policy only on the diagram frame and on stored downloads. | Read | `git grep` over `internal`, `cmd`, `deploy`, `apps/web` |
+| License inventory | A release producer writes an SBOM and a license report. It flags weak-copyleft licenses and licenses that need a notice. The report written on 2026-12-26 holds 231 Go modules, 9 workspace packages, 8 fonts and 2 container images, and no third-party npm package. | Read, Measured | TH-HARNESS-REQ-817, `tools/release-evidence/generate-sbom-license-evidence.mjs:245-260`, `:418`; section 3.3, item 13 |
+| Notices | The tracked tree holds the project's `LICENSE` and the fonts' notice and license files. It holds no notice file for npm packages or Go modules. | Read | `git ls-files` |
+| Bundled licenses | `elkjs` 0.9.3 is EPL-2.0 and `dompurify` is MPL-2.0 or Apache-2.0. React, Mermaid, KaTeX and Cytoscape are MIT; `d3` and `lucide-react` are ISC. | Read | `package.json` of each installed package |
+| Library sizes | Minified and gzipped, each bundled alone: ProseMirror 68 KB, CodeMirror 6 113 KB, Shiki with seven languages 77 KB. Noto Sans Symbols 2 is 672 KB as a hinted TrueType file and 304 KB gzipped. The survey gave 64 KB, 112 KB, 80 KB and 368 KB. | Measured | Section 3.3, items 3 and 6 |
+| Library licenses | Every ProseMirror, CodeMirror 6 and Shiki package tried is MIT, holds its license file and declares no install script. Noto Sans Symbols 2 is OFL-1.1. | Registry, Measured | Section 3.3, item 6 |
+| PDF library | `pdf-lib` 1.17.1, MIT, is a dependency of the renderer and a development dependency of the web client. Five renderer files and two e2e support files import it. | Read | `packages/report-renderer/package.json:14`, `apps/web/package.json:29`, `git grep` |
+| PDF library use | The renderer rewrites each PDF Chromium prints: it checks the page count, sets or removes the dates, sets the file identifier and saves without object streams. For a deck it loads the saved bytes again and refuses a forbidden name. One function serves decks and one Reporting's generated reports. | Read | `packages/report-renderer/src/pdf.ts:22`, `:89`, `:139` |
+| PDF library name | `pdf-lib` is one of six required package names in the installation manifest contract, in the server's installation check and its test, and in the pin registry. Two release-evidence test fixtures list it. The search found the name in no adopted document. | Read | `contracts/reporting/runtime-installation.v1.schema.json:74-81`, `internal/platform/renderprocess/installation_linux.go:139-146`, `tools/toolchain_pins.json:342-349`, `git grep` |
+| Server's PDF check | The server reads a deck export with a reader of its own, refuses the same names, and refuses object streams and encryption. It does not use the renderer's library. | Read | `internal/modules/reportcomposition/deckpdf/deckpdf.go:1-33` |
+| Toolchain snapshot | Reporting binds the renderer's packages through the lockfile's digest and the package store's digest. Its table names the Slidev, Mermaid and Chromium versions and no PDF library. | Read | Reporting REQ-RPT-097, Table 20-A |
+| Image | The image copies the renderer installation beside the server, so the manifest and the check that reads it ship together. | Read | `deploy/mvp/Containerfile:9` |
+| `pdf-lib` releases | 85 releases from 2017. The last three are 1.16.0 of 2021-01-27, 1.17.0 of 2021-10-16 and 1.17.1 of 2021-11-06. The advisory database lists no advisory for it. | Registry | npm registry, GitHub advisory database |
+| Fork | `@cantoo/pdf-lib` 2.11.1, MIT, published 2026-09-15, with 122 releases from 2021 and its license file in the package. It depends on `culori`, `fflate`, `node-html-better-parser` and `tslib`, each by an open range, and on the peer `html-entities`. The lockfile holds only `tslib` of these. The advisory database lists no advisory for it. | Registry, Read | npm registry, GitHub advisory database, `pnpm-lock.yaml` |
+| Fork interface | Its declarations hold every member the renderer and the e2e support use, and the load and save options the renderer passes. It adds the load options `password`, `forIncrementalUpdate`, `warnOnInvalidObjects` and `preserveXFA`, and the save option `rewrite`. WS-0 ran it: section 3.3, item 11. | Registry | The published package's `cjs/api/PDFDocumentOptions.d.ts` and each member's declaration |
+| Second fork | `@pdfme/pdf-lib` 6.2.8, MIT, published 2026-10-21. Its package was not read. | Registry | npm registry |
+| Further diagram types | The pinned Mermaid's build holds chunks for the quadrant chart, the Sankey diagram and the fishbone diagram, detected as `quadrantChart`, `sankey` and `ishikawa`. Each parses in its own chunk. The chunks are 34 KB, 24 KB and 18 KB minified, or 10 KB, 9 KB and 7 KB gzipped, shared chunks not counted. | Read | `node_modules/.pnpm/mermaid@12.2.0*`, `dist/chunks/mermaid.esm.min/` |
+| Further diagram types | The quadrant drawer appends `g`, `rect`, `line`, `circle` and `text`. The fishbone drawer appends `defs`, `marker`, `g`, `line`, `path`, `text` and `tspan`. The Sankey drawer also appends `linearGradient` and `stop` when its link color is `gradient`, which is Mermaid's default, and gives each link a blend style. | Read | The same chunks and Mermaid's default configuration |
+| Passive SVG | The conversion's element list holds no gradient, and Table 9-B refuses every `url()` value but a reference to a marker in the same SVG. | Read | `packages/slide-kit/src/passive-svg.ts:58-73`, Composition NLSpec Table 9-B |
+| Frame chunks | The frame build keeps a diagram chunk only when its name is in one list, and fails when a listed name matches no chunk. | Read | `apps/web/vite.config.ts:42-83` |
+| Text forms | The text format has paragraphs, bold, italic, code, code blocks, two kinds of list and line breaks. It has no table, and the slide kit draws none. | Read | REQ-RC-100, `packages/slide-kit/src/text.ts`, `slide.ts` |
+| Changed records | The menu names a changed record with its text now, cut to 60 characters. A change holds the record, its kind, that text and whether `Update` is offered. `Update` gives a text block the text the Incident panel would insert for the record now. | Read | `editor/ChangedMenu.tsx:27-30`, `deck/recordChecks.ts:114-121`, REQ-RC-106 |
+| Conflicted slides | The conflict view draws this browser's version and the saved version side by side, each with one action, and marks no difference. Design requires the two versions at one scale and the two actions. | Read | `deck/ConflictView.tsx`, Design §13.2, REQ-RC-141 |
+| Table library | `prosemirror-tables` 1.8.5, MIT, published 2025-12-24, with 78 releases from 2017. Its five dependencies are ProseMirror packages. | Registry | npm registry |
+| Comparison library | `diff` 9.0.0, BSD-3-Clause, published 2026-04-13, with no dependencies. Versions 10.0.0 and 10.0.1 were published on 2026-12-23. | Registry | npm registry |
+| Notice tools | `rollup-plugin-license` 3.8.0, MIT, published 2026-12-19. It declares Rollup as a peer, works through the `renderChunk` and `generateBundle` hooks, and has eight dependencies, `lodash` and `moment` among them. `go-licenses` 2.0.1, Apache-2.0, tagged 2025-09-08. WS-0 ran both: section 3.3, item 13. | Registry | npm registry, the plugin's published `dist/index.js`, the Go module proxy, the GitHub repository record |
+| Bundler | The web build bundles with Rolldown, and no Rollup package is installed. | Read | `apps/web/vite.config.ts:95`, `node_modules/.pnpm` |
+| Go tool pins | Go tools are pinned by module path and version in one object: sqlc, goose, staticcheck, govulncheck, gosec, cyclonedx-gomod and syft. | Read | `tools/toolchain_pins.json:20-28` |
+
+### 3.3 WS-0 results
+
+WS-0 ran on 2026-12-26 with `main` at `c113eaef6`, three commits after the
+facts above were read. One of those commits changed three builder files:
+`view/slideViewController.ts`, its test and `view/README.md`. Rows and the
+web build ran through `make test-slice` in a separate worktree at that
+commit, `.claude/worktrees/rb-authoring-ws0`, so that no run shared files
+with the session working in the main checkout. Everything else ran in a
+scratch folder outside the tree, with the worktree's Node, Vite and pinned
+Chromium and with the renderer installation the baseline run built. No
+tracked file changed. The scratch folder is not kept, so the figures here
+are the record. A KB is 1,000 bytes. Run times were taken beside another
+session's run and are not a timing baseline.
+
+- **Item 1, rows.** `OWNER=module.reportcomposition` selects 98 rows in 32
+  units, and all passed (run `rb-ws0-owner-20261226a`). The owner has 104
+  rows: 17 Go, 61 Vitest and 26 Playwright. Six are explicit-only: five
+  visual rows and one measurement row. The five visual rows and the visual
+  fixture registry row passed (`rb-ws0-visual-20261226a`). Ten
+  `module.reporting` renderer rows, the `package.ui` selector row and two
+  `harness.browser` rows passed in three further runs. No row came from a
+  cache. Two rows were not run. The typing measurement row,
+  `module.reportcomposition.measurement.report_builder_typing_ack`, needs a
+  quiet host, and WS-10 takes it at its start. The Recovery browser row
+  that reopens a deck is left to WS-V.
+- **Item 2, sizes today.** Raw and gzipped: the entry chunk 700,289 and
+  181,757 bytes; the chunk that holds the builder 389,735 and 120,740; the
+  diagram frame document 5,935,721 and 2,155,205. The 18 script files of
+  the build are 6,928,911 and 1,214,404 bytes together, and its 56 font
+  files 5,969,533 bytes.
+- **Item 3, symbols.** A scratch deck with 71 symbols in five groups was
+  exported through the installed deck stage with the product's font
+  configuration. Its PDF embeds Liberation Sans, its bold face and
+  Liberation Mono, and draws the missing-glyph box 43 times: for 37
+  symbols in body text, and for ✓, ✗ and ⚠ again in a bold title and in a
+  code block. The 37 are all fifteen marks tried (✓ ✔ ✗ ✘ ⚠ ☑ ☐ ☒ ★ ☆ ⚑ ⚡
+  ☠ ⛔ ℹ), all twelve emoji, six arrows (⇒ ⇐ ➜ ➔ ↳ ⟶) and four shapes (◆ ◇
+  ▶ ◀). The same deck exported with the host's fonts in reach draws no
+  box: three other families fill in. Noto Sans Symbols 2 v2.008, OFL-1.1,
+  holds 25 of the 37. It lacks ⇒ ⇐ ↳ ⟶, which Noto Sans Math holds
+  (991 KB); ⚑, which Noto Sans Symbols holds (227 KB); and ℹ ✅ ❌ 🔑 🔥 🚩
+  📧, which the monochrome Noto Emoji holds (1,983 KB). Its hinted TrueType
+  file is 672 KB, 304 KB gzipped; the full build is 1,233 KB.
+- **Item 4, charts.** `xychart-beta`, `xychart`, `pie` and `pie showData`
+  are accepted, and each drew under the deck profile with no request and
+  no console error. All convert to passive SVG, to the same bytes in two
+  drawings. The pie chart is admitted. The bar and line chart is refused
+  at admission: its text carries `dominant-baseline="text-before-edge"`,
+  a value the admission's keyword list in `admit-svg.ts` lacks. Reporting
+  Table 24-E already allows the attribute with such a value, so no SVG
+  allowance is needed. Chart text is drawn at Mermaid's 14, 16 and 20 px.
+- **Item 5, icons.** A flowchart with three icons (server, user, mail)
+  from an inline pack built from the client's icon family drew under ELK
+  and under the placed layout, with no request. Both drawings convert, are
+  admitted with their nested `svg` elements, and are byte-identical in two
+  drawings. Printed by the installed browser, the icons are vector paths:
+  184 and 186 curve operators against none in the same chart without
+  icons, and no raster image. The PDF was read by its operators and not
+  looked at, since the host has no PDF rasterizer. A name with no
+  registered pack draws a `?` in Arial.
+- **Item 6, candidates.** Each bundled alone and minified, raw and
+  gzipped: the ProseMirror editor (nine packages and their three
+  dependencies) 220,875 and 67,876 bytes; CodeMirror 6 (six packages and
+  their dependencies) 356,528 and 113,377; Shiki 4.5.0 with seven
+  languages and one theme 275,641 and 76,697. All are MIT, each package
+  holds its license file, and none declares an install script. Together
+  they are 258 KB gzipped, about twice the builder's chunk. The seven
+  grammars of D-5 hold 446 patterns, and all compile under the JavaScript
+  regex engine in its strict mode; a sample of each language tokenizes.
+  The registry's latest Shiki is 4.8.2; the lockfile holds 4.5.0.
+- **Item 7, what ships.** The built browser bundle keeps no license
+  comment of any package and holds no notice file but the fonts'. The
+  renderer installation holds a license file for 640 of its 706 packages
+  and for its browser. It holds none for its Node binary or for the twelve
+  font files in `runtime/fonts`. Sixty-six modules are linked into the
+  three binaries, 64 of them third-party; each has a license file in the
+  module cache, and the image copies none of them.
+- **Item 8, jsdom.** A ProseMirror view, a table in one and a CodeMirror
+  view each mount in jsdom 26.1.0, and the test library's keyboard changes
+  the document at every step tried: text, Enter, Backspace, Ctrl+B, a
+  list from `- `, Ctrl+Z, Tab between cells, and a marked error range.
+  Typed `*a*` stays three characters. Without help the editors throw 25
+  errors from layout calls jsdom lacks; with `Range.getClientRects`,
+  `Range.getBoundingClientRect` and `Document.elementFromPoint` stubbed
+  they throw none. `user.type` clicks first, which puts the caret at the
+  start, so a test sets the caret through the editor and then uses
+  `user.keyboard`.
+- **Item 9, `markdown`.** The builder's areas name it on 238 lines of 60
+  files: 78 lines in 19 product source files, 137 in 32 test and
+  test-support files, 19 in the six fixture decks, two in the OpenAPI
+  document and two in generated code. Some of the product lines are about
+  Reporting's Markdown source and not the deck's field. The server holds
+  the field in `document.go:59`, `document_decode.go:215-220` and
+  `document_limits.go:13` and `:85`; the slide kit in `document.ts` and
+  `slide.ts:241`.
+- **Item 10, font files.** No tool writes the font manifest or the font
+  notice. Both are authored files, and the font bundle check
+  (`tools/harness/static-analysis/font-bundle-check-cli.mjs`) requires of
+  each family an OFL-1.1 license, a license file, a `SOURCE.json` and the
+  size and digest of each file. The deck font reaches the two drawings by
+  two routes. The builder serves six vendored files; the renderer's
+  runtime build copies twelve files from the pinned Ubuntu package
+  `fonts-liberation` (`tools/report-renderer/build-runtime.mjs:200-205`).
+  The five files compared are the same bytes.
+- **Item 11, PDF libraries.** The renderer's five PDF tests and the e2e
+  support's five pass against `@cantoo/pdf-lib` 2.11.1 with only the
+  import name changed, as they do against 1.17.1. Five prints kept before
+  normalization (three fixture decks in steps mode, the symbols deck and
+  a three-page generated report) were normalized by each library. Each
+  pair has the same length and differs in one byte: the fork keeps the
+  header Chromium wrote, `%PDF-1.4`, where 1.17.1 writes `%PDF-1.7`. Page
+  and object counts agree and neither output holds a forbidden name. The
+  server's reader admits every deck output of the fork with the same page
+  count. The fork's added options default to off. No tracked file is a
+  PDF and no test pins a PDF's digest; tests and fixtures write
+  `%PDF-1.7` only in synthetic files of their own. The fork brings
+  `culori` 4.0.2, `fflate` 0.8.4, `node-html-better-parser` 1.5.9 and
+  `html-entities` 2.6.0, all MIT with license files, and `tslib` 2.9.1,
+  0BSD. These runs used Vitest and `go test` directly, not harness rows.
+- **Item 12, further types.** The quadrant chart and the fishbone
+  (`ishikawa-beta` and `ishikawa`) draw, convert, are admitted and are
+  byte-identical in two drawings. The Sankey (`sankey-beta` and `sankey`)
+  fails the conversion under its default link color, on the gradient
+  elements. With `linkColor` set to `source`, `target` or a fixed color it
+  converts and is admitted, and the passive bytes are the same in two
+  drawings although Mermaid's own output differs between them. The
+  conversion drops the links' `mix-blend-mode: multiply`.
+- **Item 13, notice tools.** `rollup-plugin-license` 3.8.0 runs under the
+  web build's bundler. For the application bundle it names the eight
+  packages whose modules the bundle holds, each with its license text, and
+  writes the same 12,921 bytes in two builds. For the diagram frame it
+  names one package, `mermaid` (F-17). `go-licenses` 2.0.1 is not in the
+  project's module cache, so installing it needed the network. Installed,
+  it runs with `GOPROXY=off`: it names all 64 third-party modules in 83
+  rows (Apache-2.0 45, BSD-3-Clause 25, MIT 11, BSD-2-Clause 1, ISC 1),
+  saves 74 license and notice files, and writes the same bytes twice. Its
+  versions agree with the release license report for 64 of 64 modules.
+  The report holds no npm package to compare (F-16).
+- **Item 14, tables and comparison.** `prosemirror-tables` 1.8.5, MIT,
+  adds 27,449 bytes raw and 8,310 gzipped to the ProseMirror editor.
+  `diff` 9.0.0, BSD-3-Clause, is 8,278 and 3,041 bytes. Both hold their
+  license file. Typing into a cell, Tab to the next cell and adding a row
+  work in jsdom, with item 8's stubs.
+
+## 4. Findings
+
+Each finding is classed as a defect (the product does something wrong
+today), a limit (the adopted text forbids something useful) or a usability
+gap.
+
+- **F-1. Uncolored boxes are lavender.** Usability gap. The deck profile
+  leaves box colors to Mermaid's `default` theme. A box the analyst has
+  colored uses the deck palette, so one drawing mixes two color systems.
+  WS-1 found Mermaid's colors in all five allowed types, not only in boxes
+  (G-1).
+- **F-2. The ribbon is words only.** Usability gap. Design §13.2 requires the
+  builder to use the shell's iconography, and Design §3.10 allows an icon
+  beside or in place of a label. The builder draws none.
+- **F-3. Symbols are missing from the deck fonts.** Defect, measured. The
+  deck declares only the Liberation faces, and the renderer draws with the
+  fonts of its own runtime, which holds those faces and no other. Of 71
+  symbols tried, 37 print as the missing-glyph box, ✓, ✗ and ⚠ among them.
+  In the builder the analyst's machine can supply a fallback, so the canvas
+  and the PDF differ, against RC-AC-BUILDER-001: with the host's fonts in
+  reach the same deck printed no box.
+- **F-4. No third-party notice ships.** Defect of packaging, measured. The
+  built browser bundle keeps no license text of any npm package, and the
+  image copies the three binaries with no license file for the 64
+  third-party Go modules linked into them. The renderer installation holds
+  a license file for its browser and for 640 of its 706 packages, and none
+  for its Node binary or its twelve font files. `elkjs` is EPL-2.0, which
+  asks for more than a notice, and REQ-RC-115 requires ELK.
+- **F-5. Charts are refused.** Limit. REQ-RC-110 allows five types and says
+  that adding a type is a revision with a test diagram. The pinned Mermaid
+  already holds the two chart types. WS-0 drew both: each converts to
+  passive SVG, the pie chart is admitted, and the bar and line chart is
+  refused at admission for one attribute value that the adopted table
+  already allows.
+- **F-6. Icons are refused for a reason that does not hold here.** Limit.
+  Table 9-A refuses a box's `icon` because "Mermaid fetches the icon while
+  drawing". As read in its build, the pinned Mermaid fetches nothing: it
+  draws an icon from a pack the host registered, and with inline data no
+  loader runs. WS-0 ran it: a flowchart with three icons from an inline
+  pack drew under both layouts with no request, converted and was
+  admitted.
+- **F-7. The diagram text box gives no help where the analyst types.**
+  Usability gap. The builder knows the failing line, the refused construct
+  and the first line the drawing editor cannot read, and shows each as a
+  sentence under the box.
+- **F-8. The text format cannot hold literal marks.** Defect. `del *.log
+  *.tmp` draws as `del .log .tmp` with `.log` in italics, and both `*` are
+  lost. Text copied from an event's synopsis or a note's title is drawn the
+  same way, so an incident record can change shape on the slide. No escape
+  exists, so the analyst cannot repair it.
+- **F-9. Code prints in one color.** Usability gap. A fence with a language
+  word after it is not a fence today, so the analyst who types one sees the
+  backticks on the slide.
+- **F-10. Slide text is typed as source.** Usability gap. Design §13.2
+  requires text to be edited in place; the place holds the Markdown source,
+  not the text as it prints, and the badge, swatch and strip forms of
+  REQ-RC-102 must be typed from memory.
+- **F-11. An editor library meets four existing contracts.** Constraint. The
+  typing measure of AC-693 reads a text box element. Undo inside a field is
+  the field's own. Unit rows drive the two boxes through jsdom, which has no
+  layout. The selector contract lint and the production dead-code pass bind
+  every new test ID and export. WS-0 found that jsdom drives both editors
+  once three layout calls are stubbed.
+- **F-12. The renderer's PDF library has had no release for five years.**
+  Maintenance risk. The renderer gives `pdf-lib` every PDF Chromium prints
+  and relies on its reading for the page count and, for a deck, for the
+  forbidden names. Nothing is known to be wrong today: no advisory is
+  published against it, its input is Chromium's own output, and the server
+  checks a deck's PDF again with a reader of its own. The exposure is a
+  later Chromium whose output the frozen library refuses or reads wrongly.
+  Exports would then fail, or the renderer's check would pass over an
+  object it did not see, and nobody upstream would fix either. WS-0 ran
+  the maintained fork over the same prints: its output differs from
+  today's in one byte.
+- **F-13. Three more diagram types are held and refused.** Limit. The
+  pinned Mermaid holds a quadrant chart, a Sankey diagram and a fishbone
+  diagram, and REQ-RC-110 allows none. As read in their chunks, the
+  quadrant and fishbone drawers append only elements the passive
+  conversion already takes. The Sankey drawer appends a gradient for each
+  link unless its link color is set otherwise. WS-0 drew all three: the
+  quadrant chart and the fishbone are admitted as they are, and the Sankey
+  under any link color but the default.
+- **F-14. Slide text has no table.** Limit. REQ-RC-100 lists the forms of
+  text and a table is not among them, so lines that look like one are
+  shown as the characters typed.
+- **F-15. A choice between two versions shows no difference.** Usability
+  gap. `Update` replaces a text block's copy with the record's text now,
+  the analyst's own edits to it included, and the menu shows 60 characters
+  of the new text and nothing of what would go. A conflicted slide shows
+  two drawings side by side with no mark on what differs. REQ-RC-141 says
+  nothing is dropped without the analyst seeing it; today they see it only
+  by comparing two pictures.
+- **F-16. The release license report names no npm package.** Defect in the
+  release producer, found by WS-0. It is outside this plan's gaps, and
+  G-4's comparison depends on it. The producer walks the output of `pnpm
+  list --recursive --depth Infinity --json` and skips an entry that has no
+  `name`. Under pnpm 10.33.0 a dependency entry carries `from` and no
+  `name`, so the walk records the nine workspace packages and none of the
+  553 package versions below them. The report and the SBOM written on
+  2026-12-26 hold no React, Mermaid, `elkjs` or `pdf-lib`. The producer's
+  code was read and its listing command was run; the producer itself was
+  not.
+- **F-17. A bundler cannot see what Mermaid holds.** Constraint, found by
+  WS-0. The pinned Mermaid's distributed files import no package by name:
+  its 23 dependencies, `elkjs`, `dompurify` and `d3` among them, are
+  already merged into its own files. A tool that reads the bundler's
+  module list therefore names one package, `mermaid`, for the diagram
+  frame.
+- **F-18. A label is not always drawn as typed.** Looseness in adopted
+  text against the pinned Mermaid, found by WS-S. It is outside this
+  plan's units and is reported, not changed. REQ-RC-112 and Core 04
+  AC-680 say that HTML tags in a label are drawn as the characters typed
+  and that a `<br>` breaks a line, for each allowed type. In scratch
+  drawings under the deck profile, a flowchart or state label that is
+  only a script tag is drawn empty and an image tag loses its handler
+  attribute, and a Gantt chart draws `<br>` as typed. In every type
+  nothing ran, no element was made from a label and no request started,
+  so what the two clauses protect holds; their words are wider than the
+  drawing. The five types of AL-2 and AL-8 fall in the same range, and
+  `<br>` breaks a line in none of them (sections 7.2 and 7.5). The
+  drawings were read by their text and not looked at.
+- **F-19. A failed export names a construct by its raw name.** Usability
+  gap, found by WS-5; it predates this plan and is not changed. The
+  builder's drawer says "The diagram uses xychart_values, which slides do
+  not draw." for a chart past its bound, as it does for the eighteen
+  earlier names (`drawer/exportRuns.ts`). The builder's own sentence for
+  the same construct, "A bar and line chart plots at most 400 values.",
+  is in `editor/diagramFaults.ts`. RC-FIX-125 asks only that the failed
+  export name the construct, which it does.
+- **F-20. Two lists hold the construct names.** Constraint, found by WS-5.
+  The Go export stage keeps its own copy of the slide kit's list, and a
+  name it lacks fails an export as `render_failed`. No contract joins the
+  two. A Go test now holds all twenty names; a name added to the kit alone
+  is not caught by it.
+- **F-21. The pie's parser is a language server library.** Constraint,
+  found by WS-5. The five earlier types and the bar and line chart are
+  read by parsers inside their own chunks. The pie is read by Mermaid's Langium parser, which serves twelve
+  grammars and brings 1.2 MB of source, 684 KB in the built frame. It
+  holds the method name `telemetry/event`, which the telemetry conformance
+  check refuses in a built bundle (D-17). The quadrant chart, the Sankey
+  and the fishbone of G-12 do not use it.
+- **F-22. Mermaid draws some chart text wrongly instead of failing.**
+  Defect in the pinned Mermaid, found by WS-5's browser rows. It writes
+  `NaN` for a category without a value and a negative length for a bar
+  before the start of its axis; the kit refuses both (D-16), and the
+  analyst reads only "The diagram could not be laid out." A sentence that
+  names the cause would need a reason or construct the adopted text does
+  not have. Four more things are drawn as Mermaid draws them, and the
+  guide says so: several `bar` statements lie one over another; without a
+  range the axis starts at the smallest value, whose bar then has no
+  length; a bar past the far end of a range runs out of the plot; and the
+  percentages of thin neighboring slices overlap.
+- **F-23. The affected selection for `check` holds no browser row.**
+  Process, found by WS-5. `AFFECTED=check` chose 1,719 rows for the chart
+  change and none of the builder's 27 browser rows: 21 have the placement
+  `full` and six run only when named. WS-2 ran that selection, the accessibility row and the visual
+  rows, and left one browser row failing: the drafted-map row compares
+  two boxes' edges exactly, and at the slide scale the ribbon's second
+  row produces they differ by a rounding of that scale. WS-5 gave the
+  comparison one layout unit of slack. That WS-2 is the cause is a
+  reading of the figures, since the row was not rerun at WS-2's commit:
+  it passed at WS-0, WS-5 changes no layout, and the entries' right edge
+  equals the body's to two decimals. Section 9 now requires the owner's
+  rows.
+- **F-24. The PDF alignment measure read a curve's edge as a shift.**
+  Defect in test support, found by the first pie in a PDF row. Where a
+  curve's edge crossed a tile's corner, the tile held two part-covered
+  pixels, and sliding one picture two pixels along the edge fitted them
+  better by a few grey levels; the measure reported a 2 px shift for a
+  page that sits at 0, 0. A tile is now placed beyond the tolerance only
+  when that fits it better than every nearer place by a whole pixel of
+  ink. The rows that compare the six shared decks use the same measure
+  and pass.
+- **F-25. Mermaid draws every Sankey at one size.** Defect in the pinned
+  Mermaid, found by WS-12's edge probe. A Sankey is 600 by 400 whatever it
+  holds. With its values shown, each node after a column's first stands
+  27 px below the one before, so a column of sixteen or more leaves its
+  nodes no height. A rounding below zero is then written as a negative
+  height, which a browser reports as an error. The kit sizes each Sankey
+  by its columns (D-18).
+- **F-26. Mermaid writes `NaN` for Sankey values it cannot scale.** Defect
+  in the pinned Mermaid, same probe. A value below zero, a word in place
+  of a number, rows whose values are all zero, and values beyond what its
+  arithmetic holds each end as `translate(0,NaN)`, which a browser reports
+  and does not draw. Mermaid reads a value with `parseFloat`, so `12k` is
+  12. The kit refuses the four before Mermaid draws (D-19), and the
+  analyst reads "The diagram could not be laid out", as for F-22.
+- **F-27. A Sankey's colors go by node name.** Constraint, found by WS-12.
+  Mermaid colors nodes from a ten-color scale of its own unless its
+  settings give each node's name a color, and it draws a link as a
+  gradient unless told otherwise. The names are known only once the text
+  is parsed, so for a Sankey the drawer sets Mermaid's settings a second
+  time, from the parsed text. Those settings keep no member named
+  `__proto__`: a node of that name took the text color and its link was
+  not drawn. The kit refuses that text (D-19). Names that only resemble
+  it, `__x`, `constructor` and `prototype` among them, are colored as any
+  other.
+- **F-28. A fishbone's layout and its text disagree on size.** Defect in
+  the pinned Mermaid, found by looking at the first drawing. The layout
+  spaces lines for 16 px while the text takes the theme's font size,
+  23 px in the deck, so causes ran into each other. The profile sets a
+  fishbone's text to 16 px.
+- **F-29. Two notes on `<br>` in these types were wrong.** Correction to
+  section 7.5 and to G-12's draft note, found by WS-12's probes. In a
+  fishbone `<br>` breaks a line; the notes said it was dropped or broke
+  none. In a quadrant chart it is drawn as typed in the title and in a
+  quoted name, and an unquoted axis, field or point name that holds it
+  does not parse; the note said only that it was drawn as typed. The
+  Sankey draws it as typed, as noted. No adopted sentence rests on the
+  notes: REQ-RC-112 keeps `<br>` a line break where Mermaid makes it one.
+  Both notes are corrected in place, and the guide gives the behaviors.
+- **F-30. What these three types draw as Mermaid draws them.** Recorded by
+  WS-12 for the guide, as F-22 was for charts.
+  - Sankey: a name holds printable ASCII only, so one with an accented
+    letter does not parse. A name passes through Mermaid's sanitizer, so
+    `a<b` is drawn as `a` (F-18). Labels are Mermaid's fixed 14 px.
+  - Quadrant chart: an axis, field or point name with brackets, a colon
+    or `@` parses only in double quotes, and a quoted title shows its
+    quotes. A point's name is drawn under the point and can run over a
+    field's name. A point with a large radius is drawn over its own name.
+  - Fishbone: a first cause is drawn on one line in a box as wide as its
+    words. A long effect widens the head until it covers the cause drawn
+    nearest to it.
+- **F-31. The 66 renderer packages without a license file were two
+  groups of 33.** Found by WS-4. Thirty-three are published with their
+  license in a Markdown file, `LICENSE.md` for 32 and `license.markdown`
+  for one, and the installation build left every Markdown file out.
+  `elkjs`, `pdf-lib` and `vite` are among them. Admission refuses a
+  Markdown name (Core 04 REQ-04-046c), so the text is installed under
+  its plain name. The other 33 are published with no license text at
+  all: 21 `@unocss/*` packages and `unocss`, three `@iconify-json/*`,
+  two `@fix-webm-duration/*`, `@oxc-parser/binding-linux-x64-gnu`,
+  `@rolldown/binding-linux-x64-gnu`, `@polka/url`, `sirv`, `https` and
+  `isarray`. Each declares a license in its manifest and gives no text.
+- **F-32. WS-0 did not count the runtime's system files.** The
+  installation holds files of 40 pinned Ubuntu packages: 50 libraries,
+  the loader, `bwrap` and the fonts. None came with its copyright file.
+  Thirty-seven packages hold their own. `libatomic1`, `libgcc-s1` and
+  `libstdc++6` link theirs to `gcc-16-base`, which was not pinned. It
+  is pinned since 2026-12-27 (Q-8), and all 41 packages have a text.
+- **F-33. The release packager leaves out a notice file over 1 MiB and
+  says nothing.** `tools/release-evidence/package-release.mjs` reads
+  each notice file of an image into a 1 MiB buffer and skips one that
+  overflows it. Chromium's `LICENSE.headless_shell` is 2,257,005 bytes,
+  so it is in the image and not among the release archive's notices. No
+  adopted text was found for the limit. It is older than this plan and
+  not changed by it (K-27).
+- **F-34. The image holds four Go binaries, not three.** The reporting
+  runtime's sandbox launcher, `bin/cartulary-render-sandbox` in the
+  installation, is built from this repository with `golang.org/x/sys`
+  and `golang.org/x/text`. The binaries' own build information names 64
+  third-party modules across the four: 64 in the server and 63 in each
+  of migrate and operator. This was read from the migrate and operator
+  binaries, the harness build of the server and the launcher.
+- **F-35. Neither tool of D-14 fits the Go half.** `go-licenses` names
+  no Go standard library: its WS-0 report has 83 rows and none for the
+  distribution, so it fails D-14's own rule that a tool names every
+  package the build holds. The release license report gives a Go module
+  a version and no license, so G-4's comparison has nothing to compare.
+- **F-36. Adopted text fixes what the image is made from.**
+  TH-HARNESS-REQ-884: "The application image is a function of its
+  inputs: the image file, the three binaries, the reporting-runtime
+  installation and the build's fixed options." License texts of the Go
+  modules, as files in the image, are none of these. The reporting
+  runtime and the web client need no such change: one is the
+  installation and the other is inside the server binary.
+- **F-37. Smaller things WS-4 met.**
+  - The image holds no copy of Cartulary's own `LICENSE`. That is
+    outside this plan, which covers third-party notices.
+  - The web notices list more than the client holds. A dependency of a
+    bundled package is listed whether or not its code is bundled, since
+    nothing says which of Mermaid's merged dependencies a file holds.
+  - `khroma` declares no license in its manifest and is published with
+    a license text; its entry says "not declared" and carries the text.
+  - The preview server answers a missing asset path with the
+    application's page and status 200, so a test of a served file has
+    to check its type or content.
+  - No screen of the product links to the notices text. A link is a
+    Design matter and is not planned here.
+- **F-38. The pinned system packages are behind their updates.** Found
+  while pinning `gcc-16-base` (Q-8). The pin takes every package from
+  one archive snapshot, 2026-12-02. Against the archive's signed index
+  of 2026-12-27, 18 of the 40 packages pinned before this step have a
+  newer build, 11 of them from the security pocket: `libc6` and
+  `libc6-dev`, `libstdc++6`, `libgcc-s1`, `libatomic1`, `libexpat1`,
+  `libdbus-1-3`, `libasound2t64`, `libblkid1`, `libmount1` and `libxi6`.
+  Six were already behind on the snapshot's own day. What the updates
+  fix was not read then; F-53 holds the reading of 2026-12-27. Files of
+  these packages ship in the reporting runtime, where Chromium runs on
+  them. TH-HARNESS-REQ-886: "A newer set of builds is a change of the
+  pin, reviewed like any other." When found, the plan did not move the
+  pin; Q-9 moved it on 2026-12-27 (K-29).
+- **F-39. The renderer row reuses a pass when only the installation's
+  build tool changes.** `module.reporting.integration.renderer_slidev`
+  is the row that reads the installation's files. With one line of
+  `tools/report-renderer/build-runtime.mjs` changed, the build
+  operation made a different installation and the row's unit reported a
+  cache hit. `make test-affected` for that file alone lists 44 units
+  and not this one. Two mutations passed that way and failed with
+  `CARTULARY_HARNESS_CACHE_MODE=off`. The key is harness work outside
+  this plan and is not changed (K-30).
+- **F-40. Smaller things the Go half met.**
+  - `node --test` on the producer tests' file fails two tests where
+    they try a failed cleanup, in the committed code too. The
+    registered row passes. Mutations were therefore judged by comparing
+    a direct run's outcome with a saved one, and one was repeated
+    through the row.
+  - The release package was built twice from one tree, by
+    `make package-release` and by `make package-inspect`. A check run
+    between them rebuilt the migrate binary: the same size and build
+    information, and 4,020 differing bytes. The image's key holds the
+    binaries, so the two images differ. Their license files are the
+    same bytes. Why the two builds differ was not looked into.
+  - The name rule for a Go module's texts leaves out a Go source file,
+    because `license.go` is an ordinary file name (D-24). The
+    installation's rule for an npm package has no such exception and
+    was not changed. One installed package, `cytoscape`, has such a
+    file, `license-update.mjs`, beside its real `LICENSE`, so nothing
+    is miscounted today.
+
+- **F-41. Mermaid applies a box's form late.** In the pinned Mermaid's
+  grammar, a box's `@{ }` form inside an `&` list takes effect only after
+  the next box of the list is read, and the last box's at the list's
+  end. Where one box has two forms, or a form and a bracket label, in
+  one list, the label it shows depends on that order. The flowchart
+  reader follows the order: 300 generated charts with forms read as
+  Mermaid reads them. The writer puts a form on a line of its own when
+  it rewrites a list in a way that would change what the form does.
+  Measured with the parser on the way:
+  - A form without `label` drops a label equal to the box's ID, so
+    `a@{ icon: "deck:server" }` shows the icon and no text.
+  - `icon:"deck:server"`, with no space after the colon, parses and
+    gives no icon.
+  - These do not parse: `a @{`, brackets or a class after a form, two
+    forms in a row, a comment after a form, and a space between a form
+    and an arrow ID.
+  - A box whose icon no registered pack holds draws a `?` in `#087ebf`,
+    which is why an unlisted name is refused before drawing.
+- **F-42. A generator could not reach the icon family.** Generation
+  runs in a scratch tree that receives each declared input and a link to
+  the root `node_modules`. `lucide-react` is installed for `apps/web`
+  only, so a generator needs a second pin of the family at the root and
+  a lockfile change. The slide kit's generated root admits only `.ts`
+  files that carry the generated marker, so a license file cannot sit
+  beside generated glyphs. A first `make generate` with a generator
+  step failed on the missing module and changed nothing (D-26).
+- **F-43. Smaller things the icons met.**
+  - The builder's menus had no height bound. Shape now holds 55 items:
+    14 shapes, 40 icons and `No icon`. `.rb-menu` gets a largest height
+    and scrolls; a menu shorter than that is drawn as before.
+  - A slide's SVG holds no class and no ID after the kit's conversion,
+    so a test finds a drawn icon by its nested `svg` on the icon grid,
+    `viewBox="0 0 24 24"`.
+  - The frame script and the renderer needed no change. Both hand the
+    whole Mermaid engine to the kit's drawer, which registers the icon
+    data before the first drawing.
+  - Mermaid draws an icon box as a group of class `icon-shape`, not
+    `node`, so the drawer's search for a box's element names both.
+- **F-44. A typed arrow lost its shaft.** The mono font joins `-->`
+  into one arrow sign. Typed key by key in Chromium, the sign's shaft
+  was not drawn until the line was laid out again, and a probe showed
+  the same in a plain text box of that font, so the old box had it too.
+  The application's font rules turn the joining off for code text and
+  not for a text box. The old golden shows the joined arrow.
+- **F-45. The library watches its scroller's size only.** CodeMirror
+  6.44 measures its lines again when the scroller's box changes. With a
+  least height on the text, the box of a short text stays the same when
+  a style sheet changes its line height, and the numbers and marks then
+  stand off their lines until the next edit. The browser row found it
+  under 200% zoom and wider text spacing.
+- **F-46. The library takes a press on the text only.** A press in the
+  frame's blank part or on a number is not the library's. Chromium puts
+  the caret in the nearest text for a press in the blank part, so that
+  much worked before the field had a handler of its own. I first read a
+  failed check as a defect there; the check had failed because the test
+  tool refuses a click that another element covers.
+- **F-47. The library takes focus from a view it removes.** That blur
+  reached the drawer as the analyst leaving the text, after the drawer
+  had already dropped the placements of boxes gone from the text, so
+  closing on Escape made two such edits.
+- **F-48. Smaller things the text field met.**
+  - One undo in the field takes back a new line and the line typed
+    after it, since the library joins adjacent typing.
+  - A new line starts with the indentation of the line before it. That
+    is the library's Enter.
+  - jsdom drives the field once three layout calls are stubbed in the
+    DOM test setup, as K-2 expected. A press on a number needs real
+    layout and is held by the browser row.
+  - The browser rows' helper that fills the Mermaid text works on the
+    field unchanged, so the rows that type through it did not change.
+  - The build puts the slide kit in a chunk of its own, named
+    `src-*.js`, once two chunks read it.
+  - Nothing in the application answers a chunk that fails to load. The
+    builder itself is loaded that way, so this is older than the step
+    (K-34).
+  - Two dim pixels show under the field, near its right edge, in
+    pictures taken while the field holds focus. Two probes found no
+    element at that place, and the cause is not known.
+  - The telemetry check refuses, in any built file, the words
+    `opentelemetry`, `otlp`, `telemetry`, `datadog`, `honeycomb`,
+    `newrelic`, `prometheus`, `sentry`, `splunk`, `jaeger` and
+    `zipkin`, and four longer forms (K-33).
+
+- **F-49. The comparison library's search grows with the square of the
+  difference.** Class: a hazard met and designed out (D-38). `diff`
+  9.0.0 compares two lists exactly, and its time rises steeply with the
+  number of units in which they differ. Measured in scratch space with
+  the library alone, on the deck's own limits: two text blocks of 5,000
+  values took up to 371 ms, two speaker notes of 10,000 up to 1,580 ms,
+  two Mermaid texts of 2,700 lines with no line in common 501 ms, and
+  two Mermaid texts of 32,768 one-byte lines 135,559 ms. A text with one
+  changed word took 0.1 ms.
+  A slide in conflict would have held the tab for as long. The library
+  takes a bound on the edits it searches (`maxEditLength`) and returns
+  nothing past it.
+- **F-50. Punctuation belongs to its word.** Class: an accepted limit
+  of D-37. A word is what white space parts, so `benign.` and `benign`
+  are two words: when a sentence gains a clause before its full stop,
+  the word before the stop is marked on both sides with the clause. The
+  mark is wider than the change by one word and never narrower.
+- **F-51. At 1280 × 720 the list of differences starts below the two
+  drawings and is reached by scrolling.** Class: observation. The
+  conflict view there is 577 px high. The two drawings, 530 × 298 px
+  each, their headings and their actions fill it, and with three
+  differing parts the content is 763 px. The view already scrolled
+  (`overflow: auto`); before this step its content fitted. The drawings'
+  size and the two actions are as before.
+- **F-52. Smaller things the comparison met.**
+  - The `del`, `ins` and `mark` roles take no accessible name, so a
+    marked run is a named group (D-41).
+  - A catalog row's last name part holds at most 63 characters; three
+    new rows were renamed after `make generate` refused them.
+  - The functional browser rows write no contrast record; the figures
+    below came from a probe run.
+  - A hidden description inside a menu item would have become part of
+    the item's text, which tests and assistive technology read as its
+    label. The descriptions are rendered beside the items.
+  - A line pattern that tries each blank line from every start would
+    have taken quadratic time on a long run of spaces; lines are split
+    by index.
+
+- **F-53. What the security updates of F-38 fix.** Class: observation,
+  read on 2026-12-27 from the distribution's public changelogs; not a
+  security assessment. The twelve packages from the security pocket
+  come from seven sources, whose entries above the pinned builds name
+  27 CVE ids:
+  - `glibc` (`libc6`, `libc6-dev`), nine: double frees after a failed
+    allocation in `regcomp`, `regexec` and `glob`; a one-byte overflow
+    in wide `scanf`; character-set converters that read past their
+    input; a privilege escalation in set-user-ID programs through
+    `OUTPUT_CHARSET`; a message catalog loaded from a path in `LANG`;
+    an overflow in `wcrtomb` under two code pages; a crash on a crafted
+    DNS answer.
+  - `expat` (`libexpat1`), three: an out-of-bounds write through a DTD
+    shared between parsers, a denial of service, and parser state
+    confusion on suspension.
+  - `dbus` (`libdbus-1-3`), six: three denials of service of the bus,
+    and a privilege escalation and denial of service through forged
+    replies.
+  - `libxi` (`libxi6`), five: out-of-bounds reads of an X server's
+    replies.
+  - `util-linux` (`libblkid1`, `libmount1`), two: a mount helper's exit
+    status, and a descriptor leaked by `nsenter`.
+  - `gcc-16` (`gcc-16-base`, `libstdc++6`, `libgcc-s1`, `libatomic1`),
+    one: a use-after-free in a container of the extension library.
+  - `alsa-lib` (`libasound2t64`), one: an out-of-bounds read in an
+    audio plugin.
+
+  My reading is that deck content reaches none of these in the render
+  sandbox, which has no network, no X server, no bus and no
+  set-user-ID program. The question put to the maintainer summarized
+  the list without the two privilege escalations and the double frees;
+  the note after it corrected that.
+- **F-54. The application image has a second C library, under another
+  pin.** Class: observation, found while checking the built image. The
+  image's base is `gcr.io/distroless/base-debian12:nonroot`, pinned by
+  digest in `deploy/mvp/Containerfile`. Its `libc.so.6` is Debian's
+  2.36-9+deb12u14 and serves the Go binaries' own needs; the reporting
+  runtime's root holds the Ubuntu library this pin governs. Whether the
+  base's digest is behind its own updates was not checked, and Q-9 does
+  not cover it (K-39).
+- **F-55. A release check started beside other sessions' runs timed
+  out, and a smoke cut off by its limit leaves folders the harness
+  cannot remove.** Class: observation, outside this plan. The one
+  release check of Q-9 began while two other sessions' runs were
+  active; I launched it in the same command that listed them. The
+  host's CPU pressure averaged 67% during its smokes, and every stage
+  took about twice as long as in three earlier passing runs, the stage
+  that only unpacks the package included (62 s against 17 to 22 s).
+  The package smoke passed in 576 s; the other two reached their 600 s
+  limit. Their own cleanup was cut short, so six folders that the
+  product's containers made as user 65532 stay in the run's runtime
+  folder under the machine cache. The next run released the failed
+  run's host admission and removed its Docker network and volumes, and
+  printed `[RECOVERY-FAIL]` for the folders, which later runs in the
+  worktree will print again (K-40).
+
+## 5. Gap register
+
+**G-1. Diagram colors (F-1). Needs no decision.**
+
+- Remediation: set the deck profile's box fill, box border and box text for
+  flowcharts and state diagrams to the neutral pair the profile already
+  gives sequence participants (`#f4f4f5` on `#52525b`, slide text color).
+  Read the timeline's and the Gantt chart's remaining default colors and set
+  each one that is still Mermaid's.
+- Area: `packages/slide-kit/src/mermaid-profile.ts`, slide kit tests, visual
+  goldens, the analyst guide's pictures.
+- Rationale: the palette carries the analyst's emphasis only when everything
+  else is neutral.
+- Long-term benefit: every color in a drawing is the deck's.
+- Compatibility and migration: no stored data changes. An open deck redraws
+  with grey boxes; stored PDFs keep their colors.
+- Risk if left: every new chart and icon of G-5 and G-6 is designed against
+  colors that will change.
+- Passes when: no drawn fixture holds `#ECECFF` or `#9370DB`; box text meets
+  4.5:1 and box borders 3:1 on the slide (Design §13.2); two drawings of one
+  text stay byte-identical (REQ-RC-113); the refreshed goldens are reviewed.
+- Result (WS-1, 2026-12-26, commit `0fba5600a` on its branch, not on
+  `main`): the first three criteria hold and the fourth does not, because
+  no golden could be refreshed.
+  - What Mermaid still colored, by a census of one drawing per type with
+    every part the type colors itself. Flowchart: box fill `#ececff`, box
+    border `#9370db`, text `#333333`. State: the same, and transitions
+    `#333333`, the divider fill `#f0f0f0`, and a lavender tint behind
+    transition labels. Sequence: black and `#333333` text, `#333333`
+    message lines, activations `#f4f4f4` on `#666666`, a `#9370db` border on
+    a `box` region, and black stick arrow heads. Gantt: section bands
+    `rgba(102, 102, 255, 0.49)`, black grid lines, a `#000080` marker line.
+    Timeline: every color, from a scale of twelve hues, one per section or
+    per period.
+  - What the profile sets now: 34 named theme variables, three scales of
+    twelve for the timeline, and three style rules.
+    An uncolored box, state, participant, activation, Gantt band and
+    timeline node is `#f4f4f5` with a `#52525b` line and slide text
+    `#18181b`. Arrows, transitions, message lines, every arrow head and
+    grid lines are `#52525b`. Label backgrounds are white, and the Gantt
+    marker is the deck's navy. Notes and Gantt task statuses keep the hues
+    they had. Mermaid fixes several variables before it reads a host's
+    values, so setting its base colors alone left `#333333` and the
+    twelve hues in place; those variables are set one by one. Three
+    paints have no variable (grid lines and five of the seven message
+    arrow heads) and are set by style rules.
+  - Proof. The registered slide kit drawing test draws six samples over
+    the five types and fails on any drawn color outside a closed list of
+    the deck's. Removing any one of the 34 variables fails it (34 of 34),
+    as do fourteen named mutations, the scales and the style rules among
+    them. The same
+    test draws each sample twice to the same bytes. Box text is 16.1:1 on
+    its fill, and the box border 7.7:1 on the slide and 7.0:1 on the fill.
+    The drawings' geometry is unchanged: with paint attributes removed,
+    each of nine drawings is the same before and after, element for
+    element, but for the Gantt's today line, which moves with the clock
+    and which the slide kit removes.
+  - Goldens. Eight of the builder's ten captures change (582 to 31,887
+    pixels each): `report-builder-covered-table`, `-diagram-drawer`,
+    `-drafted-map`, `-drawing`, `-image-marks`, `-incident-panel`,
+    `-open-deck` and `-replaced-file`. All five visual rows still pass
+    against the committed goldens, because the comparison ignores a faint
+    fill change and reads a thin border's change as anti-aliasing. The
+    update target replaces only failing comparisons and the golden guide
+    forbids deleting an active golden, so the eight committed goldens
+    still show lavender (K-18). Fresh captures were taken with a
+    temporary probe and reviewed against them instead: every difference
+    is a diagram's paint, and nothing moved.
+  - Not changed, as outside this gap: lifelines (`#a1a1aa`, 2.6:1 on the
+    slide) and group borders (`#c9c9d1`, 1.7:1) predate it. Design §13.2
+    binds text and mark colors; whether a group border is a mark is the
+    maintainer's reading.
+  - For the maintainer's eye: an uncolored box (`#f4f4f5`, 1 px border)
+    and a box the analyst colored Grey (`#e4e4e7`, 2 px border of the
+    same grey) are close. Side by side they differ; alone they can be
+    mistaken. White is the other fill, and it would sit close to Dashed.
+  - The analyst guide has no picture and no sentence on an uncolored
+    box's color, so it is unchanged.
+  - Later, on the WS-2 branch: its ribbon change failed the comparisons
+    of all eight captures, so its refresh replaced their goldens, and each
+    was reviewed with the grey boxes in it (G-2). The fourth criterion
+    holds on that branch.
+
+**G-2. Ribbon icons (F-2). Needs no decision; D-1 settles the pairing.**
+
+- Remediation: give each ribbon command and menu an icon from the icon
+  module, drawn before its label. Add the meanings to the module's
+  application glyphs, since Design §3.11 registers none of them. Undo, Redo
+  and the text marks of G-10 are icon-only with an accessible name and a
+  tooltip; every other control keeps its label, and Delete controls always
+  do (Design §3.10).
+- Area: `shared/controls/icons.tsx`, `editor/ToolButton.tsx`, the ribbon's
+  tool files, builder styles, unit rows, visual goldens.
+- Rationale: an analyst finds a tool by shape faster than by reading a row
+  of words, and the family is already paid for.
+- Long-term benefit: later tools (G-5, G-6, G-10) arrive with icons.
+- Compatibility and migration: none. Accessible names and test IDs are
+  unchanged.
+- Risk if left: the ribbon grows by words alone and overflows sooner.
+- Passes when: every ribbon control has an icon or is listed as text-only
+  with a reason; the ribbon fits at the narrowest supported width, measured
+  before and after; an icon-only control has an accessible name, a tooltip
+  and a visible focus ring; no site outside the icon module imports the
+  package.
+- Result (WS-2, 2026-12-26, commit `eb6a79c08` on the branch
+  `rb-authoring-ws2-ribbon-icons`, on `main` since 2026-12-27): all four criteria
+  hold. The form is the maintainer's choice, made after its cost was
+  measured.
+  - What changed. The icon module gains 31 meanings under its application
+    glyphs, each with a line that says what it means. `ToolButton` and
+    `ToolToggle` require an icon, so a ribbon command cannot be written
+    without one. `MenuButton` takes one; the changed marker on the slide
+    and the Incident panel's `Insert` menu are not ribbon controls and
+    have none. `New slide` and `Incident` draw theirs in the deck's own
+    ribbon groups. Undo and Redo are icon buttons, named and tipped by
+    their labels. Delete draws the registry's `delete` and keeps its
+    label. No style rule changed, because the control layer already lays
+    an icon out before a label. Accessible names and test IDs are
+    unchanged.
+  - What has no icon, and why. The height choice is a labelled field, and
+    the step status is text. Back to decks, the title, Present and Export
+    PDF are in the header, outside this gap.
+  - The cost. The ribbon wraps, as it did before, and no control is
+    clipped at any of the four supported sizes in any of four states. It
+    takes one more row in seven of those sixteen cases and draws the
+    slide smaller in six of them; with a block selected at 768 wide the
+    slide is bound by width and keeps its size. (WS-S corrected this
+    count from six rows; the commit message of `eb6a79c08` says six.) Its
+    height in
+    pixels, words only and then with icons, at 1440, 1280, 1024 and 768
+    wide: a slide without steps 38 to 38, 38 to 70, 70 to 70 and 70 to
+    70; a diagram block 38 to 70, 38 to 70, 70 to 70 and 70 to 102; a
+    drawing being edited 34 to 66, 38 to 66, 66 to 98 and 98 to 98; an
+    image 70 to 70, 70 to 70, 102 to 102 and 102 to 102. Where the slide
+    is bound by height it is drawn smaller. With a block selected it goes
+    from 1220 to 1163 pixels wide at 1440 x 900 and from 900 to 843 at
+    1280 x 720, which is 4.7 and 6.3 percent. A slide without steps loses
+    the same 6.3 percent at 1280 x 720, a drawing 4.6, 5.6 and 2.3 percent
+    at the three wider sizes, and a slide with steps selected at
+    1440 x 900 goes from 1219 to 1162. With an image selected nothing
+    changes. The words-only figures were measured twice: at the WS-1
+    commit, and on this branch with the icons hidden by a temporary style
+    rule; the ribbon heights agree.
+  - The maintainer's choice. On 2026-12-26 the maintainer was shown these
+    figures and pictures of three forms: words only; an icon before every
+    label; and commands as icons with labels kept on menus and on Delete.
+    The third is never taller than words only and is a row shorter in
+    four of the sixteen cases, but about a dozen commands would then be
+    learned from their icons. The maintainer chose the icon before every
+    label. D-1 stands, with its cost known.
+  - Proof. The editor's unit test reads the exact icon of every command
+    in three ribbon states. It fails when a command has no icon, when the
+    icon is not the button's first node, and when two commands with
+    different labels draw one glyph. Two more of its titles hold the step
+    controls and the changed-records menu. The deck's header test holds
+    the names, tooltips and icons of Undo and Redo and the icons of the
+    four commands in the deck's own groups. Every check is inside a
+    registered title, so the catalog is unchanged and nothing was
+    generated. Sixteen one-line mutations each fail these tests (16 of
+    16). The builder's accessibility row checks in a browser, with a
+    block and with an image selected, that every ribbon control draws its
+    icon whole and before its label. It checks that Undo and Redo have
+    their name, tooltip and focus ring, and that at 768 x 640 no control
+    of the header or the ribbon leaves its band and the workspace does
+    not scroll sideways. Four style mutations each fail it (4 of 4): a
+    ribbon that does not wrap, icons not drawn, icons after the labels,
+    and no focus ring on an icon button.
+  - Goldens: the record the golden guide requires. Trigger: the old
+    goldens were stale relative to behavior that the functional rows
+    above had validated, for this change and for WS-1's colors. Rows:
+    `module.reportcomposition.visual.builder_covered_table`,
+    `.builder_dimmed_copy`, `.builder_drafted_map`,
+    `.builder_replaced_file` and
+    `.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b`.
+    Fixtures: `visual.fixture.report_builder_workspace_states`,
+    `visual.fixture.report_builder_covered_table`,
+    `visual.fixture.report_builder_dimmed_copy`,
+    `visual.fixture.report_builder_drafted_map` and
+    `visual.fixture.report_builder_replaced_file`. Files: nine of the
+    builder's ten, `report-builder-covered-table-linux.png`,
+    `-diagram-drawer`, `-dimmed-copy`, `-drafted-map`, `-drawing`,
+    `-image-marks`, `-incident-panel`, `-open-deck` and `-replaced-file`,
+    with their nine digests in the golden manifest; the deck list's is
+    unchanged. Viewport, zoom, masks, scroll normalization and screenshot
+    scope did not change. Runs: the ordinary baseline
+    `rb-ws2-visual-baseline-20261226a` passed 51 of 56 rows, and the five
+    builder rows failed on nine pixel comparisons and nothing else; the
+    update `rb-ws2-visual-update-20261226a` passed and replaced those
+    nine, found by hash against a copy taken before it; the ordinary
+    passes `rb-ws2-visual-pass1-20261226a` and
+    `rb-ws2-visual-pass2-20261226a` each passed 56 of 56. The five
+    screenshot groups ran fresh in both; two units that take no
+    screenshot, the support rows' group and a unit test, came from the
+    cache. Review: each of the nine was read beside its
+    old golden and a difference image. Every difference is an icon, the
+    icon-only Undo and Redo, the second ribbon row, or WS-1's grey on an
+    uncolored box. Under a second row the drawing and the diagram drawer
+    sit 32 and 34 pixels lower at the same size, and the two slides with
+    steps are drawn smaller, as measured above. Nothing is clipped,
+    overlapped or missing.
+  - Acceptance rows of the UI/UX digest. A004 passes: no style, token or
+    literal was added, and the icons use the family's dense size. A019
+    passes on the accessibility row: names, focus rings, and the labels
+    that stay. A020 passes for wrapping at the four supported sizes; zoom
+    and text spacing on an open deck were not newly tried. A022 passes:
+    the five registered fixtures with unchanged settings, each image
+    reviewed. A023 passes: the tests read test IDs and semantic icon IDs.
+    A024 and A026 pass: no test reads prose, and no interface, data or
+    compatibility behavior changed. A025 passes: the golden manifest
+    changed only through the update target, and the generated-artifact
+    and drift checks passed. A027 is this entry and section 12.
+  - Correction (WS-5). WS-2 did not run the builder's webserver-backed
+    browser rows, and its commit left one failing: the drafted-map row,
+    whose exact comparison of two boxes' edges fails by a rounding at the
+    smaller slide (F-23). WS-5's change set repairs the comparison. The
+    slide is as WS-2 measured it; nothing is clipped.
+  - Merge. The other thread's uncommitted work in the main checkout
+    edits the same two elements of `DeckHeader.tsx`, where it puts
+    `disabled` in place of `aria-disabled` on Undo and Redo, and lines
+    next to these in `ToolButton.tsx` and `MenuButton.tsx`. The header
+    test's lines on `aria-disabled` sit next to the new ones too. A merge
+    keeps its attributes inside the icon buttons. If its work changes
+    what a builder capture shows, the nine goldens are refreshed again
+    after the merge.
+
+**G-3. Symbols in the deck font (F-3). Needs Q-3.**
+
+- Remediation: vendor Noto Sans Symbols 2 with its license and provenance
+  file, add it to the font manifest in the `report-deck` role, and declare
+  it as a face that follows Liberation in the deck's sans and mono families
+  with a `unicode-range` of the blocks it serves. Serve it in all three
+  hosts: the builder page, the diagram frame and the renderer's runtime.
+  Move the manifest digest in the visual renderer profile and in the
+  harness sentence (AL-1), and reword the font notice's sentence on Noto.
+- Area: `apps/web/public/assets/fonts/`, `packages/slide-kit/src/fonts.ts`,
+  `apps/web/vite.config.ts`, the renderer installation, the visual profile,
+  Testing Harness NLSpec (AL-1), one new fixture deck, goldens.
+- Rationale: analysts mark findings with ✓, ✗ and ⚠, and a PDF that prints
+  boxes is wrong in front of the audience.
+- Long-term benefit: the deck's glyph coverage is a stated list that both
+  hosts hold, in place of whatever the analyst's machine falls back to.
+- Compatibility and migration: no stored data changes. The frame document
+  grows by the font's size in base64; WS-0 gives the baseline and WS-3
+  records the growth. No existing golden may change.
+- Risk if left: the builder shows a symbol that the export does not print.
+- Passes when: the PDF of the symbols fixture embeds the new family and
+  shows no missing-glyph box, read from the PDF's font list and its golden;
+  the builder page and the frame report the family loaded for a symbol;
+  every existing golden is unchanged; the renderer installation check
+  passes with the new digest.
+- Trap: the harness browser holds fallback fonts that the product runtime
+  lacks. A test that only looks at pixels in the harness can pass while the
+  product prints boxes. The check reads the font that drew the glyph.
+- Baseline (WS-0, section 3.3, items 3 and 10): the font repairs 25 of the
+  37 symbols found missing. Twelve stay boxes: four arrows, a flag, ℹ and
+  six emoji, which three further fonts hold. The file is 672 KB and adds
+  about 895 KB to the frame document as inline data. The deck font reaches
+  the renderer by a second route, a pinned system package whose files are
+  the same bytes as the vendored ones. WS-3 gives the symbols font one
+  source: the vendored file, which the renderer's runtime build copies.
+  Whether a pinned system package holds this version was not checked.
+
+**G-4. Third-party notices (F-4). Built 2026-12-27 (WS-4): the reporting
+runtime and the web client carry their texts (commit `a7926e039`), and
+the image holds the Go binaries' texts under AL-11 (commit `b98cc5a7b`
+on the branch `rb-authoring-ws4-go-license-texts`). `main` holds
+neither.**
+
+- Decision (Q-5, 2026-12-27): the notices cover everything that ships.
+  That is the browser bundle, the three binaries, and what the renderer
+  installation lacks: a license text for its Node binary, for its twelve
+  font files and for 66 of its 706 packages. For `elkjs` the notices carry
+  its EPL-2.0 text and the address of its source, which its package gives
+  as `https://github.com/kieler/elkjs.git`. Whether that meets the license
+  is a legal reading the maintainer arranges; WS-4 is not held for it
+  (K-9).
+- Remediation: produce the notice text where the product is built, from what
+  each build holds. The browser build emits one notices file for the
+  packages whose modules it bundled. The binary build emits one for the Go
+  modules linked into `server`, `migrate` and `operator`. The image copies
+  both beside the binaries. Since Q-5 the renderer installation also gains
+  a license text for its Node binary, its twelve font files and the 66
+  packages that ship without one. A package without a license file gives
+  only a license name, so WS-4 first records where each of those texts
+  comes from. WS-0 first measures what already ships: license
+  banners the bundle keeps, and license files inside the renderer's package
+  directory and its browser.
+- Means: two tools are tried in WS-0 before a script is written (D-14).
+  `rollup-plugin-license` collects the notices of the packages in a
+  bundle; it expects Rollup, and the web build bundles with Rolldown.
+  `go-licenses` collects the license files of the modules linked into a Go
+  binary, and would be pinned beside the other Go tools.
+- Area: `apps/web/vite.config.ts` or a build tool under `tools/`, the
+  binary build, `deploy/mvp/Containerfile`, the deployment guide; the web
+  client's development dependencies if the plugin is used, and
+  `tools/toolchain_pins.json` if `go-licenses` is. Since Q-5, also the
+  renderer installation's build; WS-4 first reads whether the installation
+  manifest lists the files it would add.
+- Rationale: MIT, ISC, BSD and OFL each require their notice to accompany
+  the software. This is a reading of the licenses, not legal advice.
+- Long-term benefit: each new library of this plan carries its notice
+  without a manual step.
+- Compatibility and migration: one new static file in the browser build and
+  one directory in the image. The release inventory of TH-HARNESS-REQ-817 is
+  unchanged: it stays "exactly those two" files.
+- Risk if left: the product is distributed without notices its licenses
+  require, and each library added here widens that.
+- Passes when: every package with a module in the browser bundle, and every
+  Go module in the three binaries, has an entry with its name, version,
+  license ID and license text in the shipped notices; each entry's version
+  and license ID match the release license report's record of that
+  component; the file is byte-identical across two builds; the renderer
+  installation holds a license text for its Node binary, for each of its
+  font files and for each of its packages; the `elkjs` entry holds the
+  EPL-2.0 text and the address of its source.
+- Not planned here: a blocking check in the harness. A new gate needs a
+  Testing Harness NLSpec revision first, and the comparison above runs as
+  part of this workstream's own validation.
+- Baseline (WS-0, section 3.3, items 7 and 13): `go-licenses` meets D-14's
+  rule once it is pinned and fetched like the other Go tools. The plugin
+  meets it for the application bundle, eight packages, and cannot for the
+  diagram frame, where the module list holds only `mermaid` (F-17). The
+  frame's entries are Mermaid's own dependencies, taken from the lockfile.
+  The release report names no npm package (F-16), so until its producer is
+  repaired the browser half is compared with the lockfile's version and
+  each package's own license field. The renderer installation lacks a
+  license file for its Node binary, its twelve font files and 66 of its
+  packages.
+- Result (WS-4, 2026-12-27), reporting runtime. The installation build
+  keeps a license published as Markdown under its plain name, copies the
+  Node release's `LICENSE` beside the executable, copies each pinned
+  system package's `copyright` file to `usr/share/doc/<package>/`, and
+  writes a `NOTICE` at the installation's root. The notice says where
+  each text is and names each component published without one, with the
+  license its own metadata declares. The installation went from 27,846
+  files to 27,918: 33 package licenses, 37 copyright files, Node's
+  license and the notice. No file was removed or changed. Of its 706
+  packages 673 now hold a license file, where 640 did, and the other 33
+  are published without one (F-31). The twelve font files come from the
+  pinned `fonts-liberation` package, whose copyright file is among the
+  37. Three system packages keep their copyright file in a package that
+  was not pinned, and the notice named them (F-32); the pin of
+  2026-12-27 gives them their text (Q-8, below). No schema,
+  admission rule or key rule changed: the new files are ordinary
+  manifest entries, none has a name admission refuses, and the build's
+  key gained its one new module (D-21).
+- Result (WS-4), web client. The build writes
+  `assets/third-party-notices.txt`, one text of 128 packages and 276,866
+  bytes, 32,708 of them in the server's embedded archive. It lists each
+  package the bundler names in the application bundle and in the diagram
+  frame, with the packages each depends on as installed, because Mermaid
+  is published with its dependencies merged into its own files (F-17).
+  Each entry gives the version, the license the package declares, the
+  address of its source and the license text it is published with, and
+  each of the 128 has a text. The preview server and the application
+  server serve the same bytes. The `elkjs` entry holds EPL-2.0, the
+  address its package gives for its source and the license's text. No
+  package is added (D-22). The deployment README says where both halves
+  are.
+- Result (WS-4), Go binaries. Adopted harness text fixed what the image
+  is made from (F-36), so this half was drafted as AL-11, which the
+  maintainer adopted on 2026-12-27 (section 7.10), and built the same
+  day at the maintainer's word ("Build it"). The image producer stages
+  `build/licenses` in its temporary copy of the tree, and the image file
+  copies it to `/usr/local/share/licenses/cartulary/`. `go/` holds the
+  Go distribution's `LICENSE` and `PATENTS`. `modules/<path>@<version>/`
+  holds each license, copying, notice and patents file at the root of a
+  module that the server, migrate, operator or the sandbox launcher
+  names in its build information (D-24). A module the cache does not
+  hold, or one with no such file, fails the producer by name before
+  anything is built or tagged. The staging is
+  `tools/release-evidence/go-license-texts.mjs`, a module of the
+  producer, and the image's key holds it (D-23). A real image built by
+  `make package-release` holds 76 files of 540,930 bytes: the
+  distribution's two and 74 of 64 modules. An independent reading of
+  the four shipped binaries and the module cache gives the same 76
+  files, byte for byte. The release archive's notice inventory collects
+  69 of them under the packager's own name rule, which leaves out
+  `COPYING` and `PATENTS` files (F-33). The deployment README says
+  where the texts are.
+- Result (WS-4), `gcc-16-base` (Q-8). Pinned at `16-20260322-1ubuntu1`,
+  the build in the pin's snapshot and the one that `libatomic1`,
+  `libgcc-s1` and `libstdc++6` depend on by exact version. Its archive
+  is 38,296 bytes. The digest was taken from the snapshot's package
+  index, whose release file carries a good signature of the Ubuntu
+  archive key, and the downloaded archive has that digest. The package
+  holds no file the runtime runs, so the build counts a package as used
+  when its copyright file is installed for a package that links to it
+  (D-25); a pinned package that gives nothing still fails the build.
+  The installation holds 41 copyright files and went from 27,918 files
+  to 27,922. Its notice names no system package, and still names the 33
+  npm packages published without a text.
+- Criteria after WS-4. The browser bundle's entries, the equal bytes of
+  two builds, the renderer's Node and font texts and the `elkjs` entry
+  pass. Three criteria change with what was found. "A license text for
+  each of its packages" becomes a text for each package published with
+  one and a named entry for each of the others (F-31). "Match the
+  release license report" cannot be run for either half: the report
+  names no npm package (F-16) and gives a Go module no license (F-35),
+  so each entry takes its version and license from the package's own
+  manifest, which the lockfile pins. "Every Go module in the three
+  binaries" passes for four binaries (F-34): the staged files are
+  compared with the modules the binaries name, in the producer's tests
+  and on the real image.
+- Verification (WS-4). Unit tests of the build's two modules catch 24 of
+  24 one-line mutations. Six mutations of the installation build and
+  seven of the web build's notices each fail their row on the new
+  check. Two web builds through Make, one with the cache off, and one
+  direct rendering give the same notices bytes. A rebuild of the
+  installation after a refactor gave the same content identity. Section
+  12 names the runs.
+- Verification (WS-4, Go half and pin). The producer's tests stage the
+  texts from a fixture distribution and module cache and compare what
+  reaches the image build with a fixed list, in every scenario of the
+  image producer. A module without a license file and one the cache
+  does not hold each fail by name with nothing built. Thirty of 30
+  one-line mutations of the staging and of the producer's call fail
+  those tests, six of six of the copyright rule fail its unit test, and
+  three of three of the installation build fail the renderer row, two
+  of them only with the cache off (F-39). The registered row of the
+  producer's tests, the renderer row, the 115 affected rows and the
+  slices of `module.reporting`, `module.reportcomposition` and
+  `module.extensions` pass, with the generated, schema and toolchain
+  source checks and the script and type lints. `make package-release`
+  and `make package-inspect` pass on the real image. Section 12 names
+  the runs.
+
+**G-5. Charts (F-5). AL-2 is adopted (Composition 2.7.0). Built by WS-5,
+commit `5cb651729`.**
+
+- Remediation: allow the bar and line chart type and the pie chart type.
+  Add both to the slide kit's type list with their refused statements and a
+  size bound each, to the frame's chunk list, and to the profile with chart
+  colors taken from the deck's inks. Convert their drawings through the
+  passive SVG step unchanged if WS-0 shows it admits them.
+- Area: Composition NLSpec §9 and §16 (AL-2), `diagram-checks.ts`,
+  `mermaid-profile.ts`, `apps/web/vite.config.ts`, the renderer's Mermaid
+  stage, one test diagram per type, goldens, the analyst guide.
+- Rationale: counts over time and shares of a total are the commonest
+  figures in an incident briefing, and today they are pasted in as images.
+- Long-term benefit: a chart is deck text: it is versioned, merged and
+  printed like the rest.
+- Compatibility and migration: additive. Text of these types that is saved
+  today is kept and not drawn; after the change it is drawn.
+- Risk if left: analysts keep charts outside the deck, where the builder
+  cannot show what prints.
+- Passes when: each new type has a fixture row and a test diagram
+  (REQ-RC-110); each draws to the same bytes twice (REQ-RC-113); the
+  conversion admits both without a new SVG allowance, or AL-2 names the
+  allowance; a chart over its bound is refused with its own construct name;
+  an export of the fixture deck matches the canvas within 1 px.
+- Baseline (WS-0, section 3.3, item 4): both types draw and convert, and
+  the pie chart is admitted. The bar and line chart needs one value,
+  `text-before-edge`, added to the admission's `dominant-baseline`
+  keywords; Reporting Table 24-E already allows it, so AL-2 names no
+  allowance. Chart text is drawn at Mermaid's own sizes, which the profile
+  must set.
+- Draft (WS-S, 2026-12-26, section 7.2): AL-2 is drafted, and was adopted
+  the same day.
+  Neither type has a statement that links, calls or fetches, so Table 9-A
+  gains bounds only: 400 plotted values for the bar and line chart and
+  160 slices for the pie. A `<br>` in a chart label is drawn as typed.
+- Result (WS-5, 2026-12-26, commit `5cb651729` on the branch
+  `rb-authoring-ws5-charts` above WS-2's commit, on `main` since 2026-12-27): all five
+  criteria hold. The first full pass did not show that; three browser rows
+  failed once they were run, and the work below includes their repair.
+  - What changed. 29 files. The slide kit lists seven types, `xychart` and
+    `pie` among them, with the constructs `xychart_values` and `pie_slices`
+    and their bounds of 400 and 160. The profile gives a chart its series
+    colors, slide text for every word, grey axes and the profile's text
+    sizes. The admission's `dominant-baseline` list gains
+    `text-before-edge`, which Reporting Table 24-E already allows; no
+    allowance is new. The builder's frame
+    carries the two types' chunks and the pie's grammar, takes its type
+    list from the kit, and has a sentence for each new construct. The Go
+    export stage knows the two names. One browser row is new,
+    `module.reportcomposition.browser.chart_pages`. The analyst guide has a
+    Charts section.
+  - Colors (D-15). Six series colors: the deck's blue and red, then
+    `#a45b9f`, `#0f825e`, `#8f0272` and `#5e69e8`. The validator passes
+    every pair of the six: the worst is 8.0 under red-green color vision
+    deficiency against a target of 8, and 15.5 in normal vision against a
+    floor of 15. Under the rarer blue-yellow deficiency the worst pair is
+    5.9, which the validator reports and does not fail; the legend and the
+    slice order carry those two. Each color is at least 4.5:1 on the
+    slide, so a white percentage reads on every slice. A seventh series
+    repeats the first color. A pie's
+    seventh to twelfth slices take the colors after the first, so the last
+    slice of twelve is never the color of the first slice it touches. Seven
+    colors that dark do not all separate; eight separate only at 3:1, where
+    white text fails.
+  - Charts Mermaid cannot place (D-16, F-22). Mermaid writes `NaN` for a
+    category its statement gives no value, and a negative length for a bar
+    whose value lies before the start of its value axis. A browser reports
+    each as an error and draws nothing for it, so the chart would show a
+    bar missing with no word to the analyst. The kit's model check refuses
+    both before Mermaid draws, as `diagram_layout_failed`, the reason
+    REQ-RC-111 gives for text that parses and cannot be laid out. The
+    builder and an export therefore answer alike. A first form of this
+    refused after drawing; it is gone, because the browser had by then
+    logged the error.
+  - The pie's parser (D-17, F-21). The pie is read by Mermaid's Langium
+    parser. The frame carries that parser and the pie's grammar and refuses
+    the other eleven grammars; the build fails when a named chunk or
+    grammar is missing. The parser holds a language server library with
+    the method name `telemetry/event`, which the telemetry conformance
+    check refuses anywhere in a built browser bundle. The maintainer chose
+    to extend the Mermaid patch: it removes that one notification type,
+    which nothing sends. The lockfile changed in its seven patch-hash lines
+    and in nothing else.
+  - The frame (K-5). The frame document grows from 5,939,704 to 6,665,096
+    bytes, 12.2 percent, and from 2,157,060 to 2,305,177 gzipped, 6.9
+    percent. The bar and line chart is 43,228 bytes of that and the pie
+    the rest, nearly all of it the parser. In the pinned browser the frame
+    is ready in a median of 381 ms without the two types and, in three
+    sets of nine loads, 428, 444 and 467 ms with them. A first flowchart
+    takes 110 to 117 ms in both, a first chart about 22 ms and a first pie
+    about 30 ms. These were taken beside another session's run and are
+    relative.
+  - Proof. `make test-slice AFFECTED=check` over the 29 files passed, 1,719
+    rows in 216 units, 66 of them fresh
+    (`rb-ws5-affected-final-20261226b`); lint, types, the import boundary
+    and telemetry conformance are among them. That selection holds no
+    browser row (F-23), so `OWNER=module.reportcomposition` ran too: 99 of
+    99, the 21 browser rows among them (`rb-ws5-owner-20261226b`). `make
+    source-check` passed for `generated` and `schema` after the catalog
+    change.
+    The kit's drawing test draws each chart at its bound twice to the same
+    bytes and refuses each one past it by name. It fails on any color
+    outside the deck's list, on a series or slice color out of order, on a
+    text size, on a slice that is not solid, and on any error the browser
+    reports. Thirty-six one-line mutations of the kit each fail it or the
+    checks test (36 of 36). The installed renderer exports the three charts
+    at their bounds twice to the same PDF and refuses one past each bound,
+    a short statement and a bar below its axis; with the kit's placement
+    check removed that row fails (`rb-ws5-mutant-export-20261226b`). Two
+    mutations of the Go list fail its test, five of the builder's fault
+    text and frame protocol fail types or tests, and five of the alignment
+    measure fail its unit test. A frame built without the pie's grammar
+    answers a pie as unparsable, and a build that names the grammar without
+    the pie's chunk fails; both were tried on the built frame in scratch,
+    not on a row. The built frame was asked for 38 chart edge cases and
+    logged no error for any.
+  - The 1 px criterion. The new row draws a bar and line chart and a pie in
+    the builder and in Present, exports the deck and compares each PDF page
+    with its slide. The pie's page failed at first by the measure's count,
+    and the pictures agree: the page as a whole sits at 0, 0. One tile held
+    two part-covered pixels of the pie's edge, and the measure placed that
+    tile two pixels along the edge (F-24). The measure now needs a whole
+    pixel of ink before it places a tile beyond the tolerance; its unit
+    test holds the real edge pixels and still finds a feature moved by two.
+  - Unchanged. Of ten scratch drawings of the five earlier types, nine
+    are the same bytes as before this step. The tenth is a Gantt chart
+    that differs only in its today line, which the clock sets and the kit
+    removes. They were compared before the placement check moved; that
+    move touches charts only. No capture holds a chart, so no golden
+    changed; the visual rows were not run.
+  - Merge. `main` has changed two of the 29 files since the branch point
+    `c113eaef6`: the Report Composition row catalog, which both sides
+    edit by hand, and the generated render index, which `make generate`
+    writes again after the merge. The patch and the lockfile change the
+    keys of most cached units, so the first run on `main` after the merge
+    is a cold one. The branch does not hold the adopted Composition 2.7.0
+    text, which is uncommitted in the main checkout; the guide on the
+    branch already names 2.7.0 for the two chart types.
+  - Not done. `make check` was not run. The PDF
+    pages were compared by the row's measure and two were looked at; no
+    chart was read in a PDF viewer. A chart in a deck that is restored
+    from a backup is left to WS-V with the Recovery row.
+
+**G-6. Icons in diagrams (F-6). AL-3 is adopted (Composition 2.8.0, Core 04,
+Design 0.19.0); D-2 settles the pack.**
+
+- Remediation: define a deck icon list, a closed set of names drawn from
+  the client's icon family, and register it as inline data in both hosts.
+  A flowchart box may name an icon of the list; any other icon name stays
+  refused. Teach the flowchart reader and writer the icon form, so a
+  flowchart with icons is still edited as a drawing, and add the icons to
+  the drawing editor's shape tool. Generate the pack from the family's data
+  into the slide kit's generated folder.
+- Area: Composition NLSpec Table 9-A and a new requirement (AL-3), Design
+  §13.2's drawing tools, `diagram-checks.ts`, `flowchart-text.ts`,
+  `flowchart-model.ts`, `flowchart-edit.ts`, the placed layout, the frame
+  script, the renderer's Mermaid stage, `editor/drawingTools.tsx`, a
+  generator and its policy entry, fixtures and goldens.
+- Rationale: a server, a user and a mailbox are told apart at a glance by
+  shape, and an attack map is read by people who did not write it.
+- Long-term benefit: the refusal names its real ground, a closed list, in
+  place of a behavior the pinned Mermaid does not have.
+- Compatibility and migration: additive for stored text. Text that names an
+  icon of the list is saved and not drawn today; after the change it is
+  drawn.
+- Risk if left: maps stay text-only, or analysts paste pictures of maps.
+- Passes when: a box with a listed icon draws under ELK and under the
+  placed layout, twice to the same bytes; a name outside the list is
+  refused as `icon`; the frame makes no network request while drawing,
+  which its policy already forbids; the drawing editor reads and writes an
+  icon box without changing other lines; an exported PDF shows the icon,
+  which the survey did not test.
+- Baseline (WS-0, section 3.3, item 5): an inline pack built from the
+  client's icon family draws under both layouts with no request, and the
+  drawings are admitted without a new allowance and print as vector
+  paths. A name with no registered pack draws a `?` in a font outside the
+  deck's, so an unlisted name must be refused before drawing.
+- Draft (WS-S, 2026-12-26, section 7.3): AL-3 is drafted, and was adopted
+  the same day. It
+  has a Core 04 part the plan did not list, since REQ-04-046d, AC-681 and
+  AC-684 refuse an icon in their own words. The list is forty names. A
+  sequence participant's `icon` stays refused: it draws an image element.
+  The shape tool holds the icons, so the ribbon gains no control.
+- Result (WS-6, 2026-12-27): built in the worktree and committed as
+  `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b`;
+  35 files. `main` does not hold it.
+  - Built. The slide kit holds the deck icon list: the forty names of
+    Table 9-C, their glyphs as authored data with the family's license
+    text (D-26), and the pack its drawer registers with Mermaid. The
+    model check admits a listed icon and refuses any other as `icon`; an
+    icon size no browser draws is a layout failure. The flowchart reader
+    follows a box's one-line form, with the members `icon`, `label`,
+    `form`, `pos`, `h` and `w`, where Mermaid applies it (F-41). The
+    writer has a new edit that gives, changes and takes away an icon,
+    and its label, shape, color, delete and group edits keep an icon box
+    right (D-27). In the builder, **Shape** lists the forty icons by
+    glyph and name, and `No icon` (D-29); a long menu scrolls (F-43).
+    The reporting runtime's `NOTICE` names the glyph file (D-28). The
+    analyst guide and the kit's README describe the icons.
+  - Not changed: the frame script, the renderer's stage and the Go
+    export stage, which already name the `icon` construct; no
+    specification text. The pack is not generated, against this entry's
+    remediation (D-26).
+  - A listed icon draws under both layouts, twice to the same bytes. The
+    kit's drawing test draws a map with five icon boxes, one in a group
+    and one colored, under ELK and with every box placed by hand, and a
+    flowchart with all forty icons. Each glyph's strokes are in the
+    box's line color.
+  - A name outside the list is refused as `icon`: thirteen values in the
+    kit's checks, the builder's sentence in the frame's browser row, and
+    three decks in the installed renderer's refusals, a participant's
+    icon and an icon of another pack among them.
+  - The frame makes no request. Its browser row records every request
+    the frame makes while it draws three icon boxes and is asked for
+    three refused texts: none.
+  - The drawing editor reads and writes an icon box without changing
+    other lines: exact texts in the kit's edit test; 300 generated
+    charts with forms read as Mermaid reads them, and every edit kind
+    checked in Mermaid's own model; and in a browser row an icon given
+    and taken away through **Shape** leaves the saved text as it was.
+  - An exported PDF shows the icon. In the chart pages browser row two
+    icon flowcharts, one laid out by ELK and one placed by hand, draw
+    five glyphs each on the canvas and in Present, and each PDF page
+    matches Present's picture within 1 px. The installed renderer
+    exports three icon flowcharts twice to the same PDF.
+  - Existing drawings. 110 sample texts of the ten types give the same
+    results with the previous commit's kit and with this one, and the 74
+    that draw are the same bytes. The builder's five visual rows pass on
+    the committed goldens (run `rb-ws6-visual-20261227a`). No golden
+    holds an icon box; none was added.
+  - Frame. The built frame is 6,754,294 bytes, 11,705 (0.17%) over
+    WS-12's, and about 3.8 KB more gzipped. Over three rounds of seven
+    fresh loads each, with another session's run loading the host, it
+    was ready in 561, 563 and 548 ms against 564, 562 and 548 ms for
+    WS-12's frame, and a first flowchart took 140 to 144 ms against 138
+    to 147. A flowchart of three icon boxes took 40 to 47 ms.
+  - Verification. `make test-slice OWNER=module.reportcomposition`: 99
+    of 99 rows, the 21 browser rows among them (run
+    `rb-ws6-owner-20261227a`). `make test-slice AFFECTED=check` over 34
+    files: 225 of 225 rows (run `rb-ws6-affected-final-20261227a`). A
+    first affected run, `rb-ws6-affected-20261227a`, failed two rows of
+    225, both this step's own: the new builder file was not in the
+    frontend source ownership list, and a new renderer test listed hand
+    placements out of the order a deck holds them. `make generate`,
+    `make format`, `make source-check` with `CHECK=generated` and
+    `schema`, and `make lint-markdown` pass.
+  - Mutations. 27 of 27 one-line changes fail a test: 17 in the kit, 9
+    in the builder and 1 in the notice. Three more went through the
+    registered rows (runs `rb-ws6-mut1-20261227a` to `mut3`), and the
+    four rows failed at the intended assertion: `No icon` usable on a
+    box without an icon, the old sentence for `icon`, the pack not
+    registered (no glyph on the canvas), and the license line gone from
+    the glyph file.
+  - Not done: nothing is pushed or merged; `make check` and
+    `make release-check` were not run; the long **Shape** menu was not
+    tried under zoom or text spacing; AL-4a's icon names among the
+    suggestions belong to WS-7.
+  - Merge: `main` has since changed four of these files:
+    `MenuButton.tsx`, the Report Composition row catalog, the frontend
+    source ownership list and the generated render index.
+
+**G-7. The diagram text editor (F-7). AL-4 is adopted (Design 0.19.0); D-3
+and D-4 settle the grammar and undo. Built 2026-12-27 (WS-7): commit
+`cd4625356` on the branch `rb-authoring-ws7-diagram-text-editor`, not on
+`main`.**
+
+- Remediation: replace the plain box with a CodeMirror 6 editor that shows
+  line numbers and marks in place each fault whose line the builder knows:
+  the failing line and the first unread line today, and a refused construct
+  once its check reports the statement. It suggests the type keywords, the
+  box names already in the text, and, after G-6, the icon names. The
+  sentences under the box stay, since they are the accessible description.
+- Area: `editor/DiagramEditor.tsx`, a new editor module, builder styles,
+  the import boundary policy, unit and browser rows, Design §13.2 (AL-4).
+- Rationale: the builder already knows where the text is wrong; the analyst
+  should not have to count lines to find it.
+- Long-term benefit: one text editor component for any later source text.
+- Compatibility and migration: none for stored data. The box's test ID
+  stays; tests that type into it change how they type.
+- Risk if left: analysts write diagrams elsewhere and paste them in.
+- Passes when: a parse error marks its line in the editor and names it in
+  the description; Tab leaves the editor and Escape follows Design §8.5;
+  the drawing still updates within 500 ms of a pause (Design §13.2); the
+  report builder's accessibility rows pass; typing in the editor is covered
+  by a browser row.
+- Draft (WS-S, 2026-12-26, section 7.4): Design §12.1 needs no row. The
+  field is an instance of the Text input/editor family, and a suggestion
+  is a Menu item in a popup the field owns. AL-4 is still needed, in
+  §13.2, for the line numbers, the mark at a line and the suggestion
+  list's keys, where focus stays in the text. It is drafted, and was
+  adopted the same day; the icon names among the suggestions followed as
+  AL-4a (section 7.9), and WS-7 offers them in flowchart text only.
+- Result (WS-7, 2026-12-27, commit `cd4625356` on the branch
+  `rb-authoring-ws7-diagram-text-editor` above `baf9fa7de`, 37 files,
+  on `main` since 2026-12-27): four of the five criteria hold by test. The fifth, the
+  500 ms bound, was not timed. The field reports each change in the task
+  that makes it, as the box did, and the 250 ms pause and the drawing
+  path behind it are unchanged.
+  - Built. The drawer's Mermaid text is a CodeMirror 6 view in a folder
+    of its own, `editor/diagramText/`, the one place that may import the
+    library (D-30). The field numbers its lines beside the text and
+    outside it. It marks the line a message names with a dot beside the
+    number and an underline: in the conflict color for a parse error or
+    a refused statement, in muted ink for the first line the drawing
+    editor cannot read. The message under the field is the field's
+    description. The word that begins the diagram and the words that
+    open a statement of its type are bold, and a comment is in muted ink
+    (D-3). The list offers the ten words that begin a diagram for the
+    text's first word, the boxes, participants and states that other
+    lines name, and the forty icon names after `icon:` in a flowchart,
+    with the keys of AL-4 and AL-4a (D-32). Tab is unbound. A press on a
+    line's number or marker puts the caret at that line's start (D-35).
+  - A refused statement has a line now. The slide kit's text check finds
+    the line of a directive, of front matter and of a statement it
+    refuses, a `click` among them. The frame sends the line with the
+    fault, the field marks it, and the message ends "on line N." A
+    fault that a model check gives, an icon outside the list among
+    them, has no line and no mark (D-33).
+  - The library (D-30). `apps/web/package.json` names four packages at
+    exact versions: `@codemirror/autocomplete` 6.20.4,
+    `@codemirror/commands` 6.11.2, `@codemirror/state` 6.7.6 and
+    `@codemirror/view` 6.44.5. Nine arrive with them:
+    `@codemirror/language` 6.13.1, `@codemirror/streamparser` 6.0.0,
+    `@lezer/common` 1.5.7, `@lezer/highlight` 1.2.5, `@lezer/lr` 1.4.14,
+    `@marijn/find-cluster-break` 1.0.4, `crelt` 1.0.7, `style-mod` 4.1.5
+    and `w3c-keyname` 2.2.8. All thirteen are MIT, hold a license file
+    and run no install script, and none holds a word the telemetry check
+    refuses. The web build's notices text names all thirteen with their
+    license texts, and the notices browser test asks for
+    `@codemirror/view`. The import rule
+    `frontend-diagram-text-editor-package-boundary` admits the four
+    packages in `editor/diagramText/` alone. The lockfile changed
+    through `make frontend-lockfile-update`.
+  - Sizes (K-15, D-31), from the build the last run made, raw and
+    gzipped. Before this step the builder was one chunk of 407,700 and
+    127,167 bytes. Now the builder's chunk is 292,295 and
+    87,016, and the slide kit, which the field also reads, is a
+    shared chunk of 121,237 and 42,109 that the builder loads with
+    its own: 413,532 and 129,125 together, 1,958 bytes more
+    gzipped. The field and the library are a third chunk of 313,261
+    and 99,967, against the 113,377 gzipped that WS-0 item 6
+    measured for six packages. Its load starts with the builder's and
+    the builder does not wait for it.
+  - Proof. The unit rows hold the field (four titles), the words it
+    offers (three) and the words it sets apart (one). The slide kit's
+    drawing test checks each of the fifteen words that begin a diagram
+    against the pinned Mermaid's own reading, so a Mermaid upgrade that
+    renames one fails there. The new browser row types with the
+    keyboard and holds the kept indentation, the mark and its message
+    for a parse error and for a refused statement, the mark on its line
+    at the default presentation, at 200% zoom and under wider text
+    spacing, both lists and their keys with focus in the text, the list
+    inside the window, Tab, Escape, the field's undo and a press on the
+    blank frame and on a marker. Mutations: fifty-six one-line changes
+    by direct tool runs and six more through the browser
+    row each fail a test. One more, the field's handler for a press on the
+    blank frame switched off, passes the browser row, because Chromium
+    puts the caret there by itself (F-46); three unit mutations hold
+    that handler. A first full run of the unit mutations missed four;
+    with one seen while the list was written, the deck's change in the
+    field's undo, that made five weak checks, and each is strengthened.
+  - Goldens: the record the golden guide requires. Trigger: an adopted
+    UI contract changed (AL-4). Row:
+    `module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b`.
+    Fixture: `visual.fixture.report_builder_workspace_states`. Files:
+    two of the builder's ten, `report-builder-diagram-drawer-linux.png`
+    and `report-builder-drawing-linux.png`, with their two digests in
+    the golden manifest. Viewport, zoom, masks, scroll normalization and
+    screenshot scope did not change; the capture of the drawer now
+    waits for the text field. Runs: the ordinary baseline
+    `rb-ws7-visual-base-20261227a` passed 55 of 56 rows, and the one row
+    failed on these two comparisons and nothing else. The update
+    `rb-ws7-visual-update-20261227a` replaced the two. The rule beside
+    the numbers was then taken out (D-35); that change is fainter than
+    the comparison sees, so the two files were put back at their
+    committed bytes and the update `rb-ws7-visual-update-20261227b`
+    replaced them from the field as it is. The ordinary passes
+    `rb-ws7-visual-pass1-20261227a` and `rb-ws7-visual-pass2-20261227a`
+    each passed 56 of 56, with every screenshot group run fresh. Review: each file was read beside its old golden.
+    Inside the field every difference is the numbers, the bold first
+    word, the arrows drawn as their three characters, and the old box's
+    resize grip gone. In the drawer capture nine pixels outside the
+    field differ by two to six levels, on the arrow of the block height
+    choice and on a corner of the notes box, and nineteen more by one
+    level; the drawing capture has none, and a first refresh had twenty
+    others by one level, so they are the browser's drawing and not this
+    change.
+  - For the maintainer's eye, in the pictures sent:
+    - Arrows are drawn as typed. The old box joined `-->` into one
+      arrow sign (D-34, F-44).
+    - No rule stands between the numbers and the text (D-35).
+    - The field cannot be resized by hand, as the old box could. It
+      grows with its text to 24 rem and then scrolls.
+    - A click on the words "Mermaid text" no longer moves focus into
+      the field. A label does that for a native control only, and the
+      lint refuses a click handler on plain text. It is a few lines if
+      wanted.
+  - Not done: nothing is pushed or merged; `make check` and
+    `make release-check` were not run; the 500 ms bound was not timed;
+    no screen reader was run over the list; the field was tried in
+    Chromium only, the one browser the harness runs.
+  - Merge: `main` (at `d799e59d6`) has since changed four of these
+    files: the Report Composition row catalog, the frontend source
+    ownership list, the visual golden manifest and the generated render
+    index. The lockfile is regenerated through its target after a
+    merge.
+
+**G-8. The stored form of slide text (F-8). Needs Q-1, Q-2 and AL-5.**
+
+- Remediation, in the recommended form of Q-1: the text block holds its
+  content as a small tree in place of Markdown: paragraphs, code blocks,
+  lists and strips, with runs of text that carry bold, italic or code, and
+  with badges and swatches as items. Characters are only characters. The
+  slide kit draws the tree and no longer parses stored text. Text copied
+  from the incident enters as plain runs. The deck document becomes
+  `cartulary.report_composition.v3`.
+- Area: Composition NLSpec §7, §8, §13 and §16 (AL-5), the document
+  contract and its generated code, the Composition module's validation,
+  `packages/slide-kit/src/text.ts` and `document.ts`, the builder's edits,
+  record insertion, the event map and the starters, the six shared test
+  decks, the e2e fixtures, the analyst guide.
+- Rationale: incident text is full of `*`, backticks and backslashes. A
+  format that reads them as marks will keep misdrawing it, and an escape
+  rule moves the hazard to every writer.
+- Long-term benefit: no writer of slide text, present or later, can turn
+  typed characters into formatting. G-9 and G-10 then need no parser.
+- Compatibility and migration: a breaking change to the deck document.
+  Existing decks are converted or deleted under Q-2. Exports are PDFs and
+  are unaffected.
+- Risk if left: G-10 cannot be built safely, and F-8 stays a defect with no
+  repair an analyst can make.
+- Passes when: a record whose text holds `*`, backticks, `- ` and `1. ` at
+  line starts is inserted and drawn as its characters; every tree the
+  contract admits draws, and the server refuses every other; the six test
+  decks draw as before within 1 px, apart from text that F-8 misdrew.
+
+**G-9. Colored code (F-9). Needs AL-6; D-5 settles the language list.
+Follows G-8.**
+
+- Remediation: a code block may name a language from a closed list. The
+  slide kit tokenizes it with Shiki's synchronous highlighter and JavaScript
+  regex engine, and draws each token as a text node inside an element whose
+  class comes from a closed set. The slide's style sheet holds the colors.
+  A block with no language, or with one outside the list, draws as today.
+- Area: Composition NLSpec §8 (AL-6), `text.ts`, `slide.ts`, the slide
+  kit's package file and import boundary, goldens.
+- Rationale: a query or a command line is read faster when its strings,
+  keywords and comments differ.
+- Long-term benefit: the token classes are the deck's own, so a later
+  highlighter change cannot change a deck's colors.
+- Compatibility and migration: additive once G-8 is in.
+- Risk if left: analysts paste screenshots of colored code, which cannot be
+  edited or searched.
+- Passes when: each listed language has a fixture block and a golden; every
+  token color meets 4.5:1 on the code background (Design §13.2); the canvas
+  and the PDF agree within 1 px; typing in a text block that holds a code
+  block of the largest allowed size still meets AC-693's budget; the text
+  is drawn only as text nodes (REQ-RC-101).
+
+**G-10. Visual text editing (F-10). Needs AL-7. Follows G-8.**
+
+- Remediation: edit a text block in place with a ProseMirror editor whose
+  document is the tree of G-8 and whose elements and classes are the slide
+  kit's own, so the block looks the same while it is edited. The ribbon
+  gains text tools: bold, italic, code, bulleted list, numbered list, code
+  block with its language, badge and swatch with their color, and strip.
+  Speaker notes and titles stay plain text boxes (REQ-RC-103).
+- Area: `editor/SlideEditor.tsx`, a new editor module and a text tools
+  file, `editor/typingAcknowledgement.ts`, builder styles, the slide kit's
+  drawing vocabulary, Design §13.2 (AL-7), unit and browser rows, the
+  typing measurement row, goldens, the analyst guide.
+- Rationale: the analyst is making a presentation, not writing markup.
+- Long-term benefit: the builder shows what prints while typing as well as
+  after.
+- Compatibility and migration: none for stored data beyond G-8. The canvas
+  text editor's test ID stays; tests change how they type.
+- Risk if left: the badge, swatch and strip forms stay unused because
+  nobody remembers how to type them.
+- Passes when: entering and leaving the editor moves no drawn text by more
+  than 1 px; every text tool has a keyboard path and an accessible name;
+  typing any character leaves that character in the text; AC-693's row
+  passes within its budget; a deck change that arrives from the server
+  while a block is edited leaves the caret where it was; Undo outside the
+  field restores the deck as today.
+- Baseline (WS-0, section 3.3, items 6 and 8): unit rows can drive the
+  editor in jsdom with three layout stubs, kept in a test-support file,
+  and set the caret through the editor before typing. The editor is 68 KB
+  gzipped beside a builder chunk of 121 KB (K-15).
+
+**G-11. The renderer's PDF library (F-12). Declined 2026-12-27 (Q-6).**
+
+- Decision (Q-6, 2026-12-27): not done. The maintainer chose to stay on
+  `pdf-lib` 1.17.1. The entry below stays as the record of what a move
+  would take, and WS-0's comparison (section 3.3, item 11) stays as its
+  evidence. K-25 records the risk accepted.
+- Remediation: replace `pdf-lib` 1.17.1 with `@cantoo/pdf-lib` at one exact
+  version, in the renderer and in the web client's e2e support, imported
+  under its own name. Rename the package in the pin registry, in the
+  installation manifest contract and in the server's installation check.
+  The renderer keeps the options it passes today and turns on none of the
+  fork's additions. WS-0 first runs both libraries over the same exports
+  (section 8.1, item 11).
+- Area: `packages/report-renderer/package.json`, `src/pdf.ts` and four
+  test files; `apps/web/package.json` and `e2e/support/reportBuilder/`;
+  `tools/toolchain_pins.json`; the installation manifest contract and its
+  generated code; `internal/platform/renderprocess/installation_linux.go`
+  and its test; two fixtures under `tools/release-evidence/tests/`; the
+  lockfile; the image's renderer layer.
+- Rationale: the library that reads every exported PDF should have
+  someone who fixes it.
+- Long-term benefit: the renderer can follow Chromium's PDF output as it
+  changes, and a fault found in the library has a place to be fixed.
+- Compatibility and migration: no stored data changes, and stored exports
+  keep their bytes. A new export of an old document may differ in bytes
+  from the earlier one; REQ-RC-133 requires the same pages, text and
+  drawing positions, not the same bytes. The installation manifest's
+  package list changes by one name, so a server built after the change
+  refuses an installation built before it; the image carries both. The
+  toolchain snapshot's lockfile and package store digests change, as for
+  any dependency change. The renderer's package store gains the fork,
+  three of its dependencies and its peer, and loses `pdf-lib` and its two
+  `@pdf-lib` packages.
+- Risk if left: exports stop on a Chromium upgrade for a reason nobody
+  upstream will fix. The risk of moving is K-11.
+- Passes when: every assertion of the renderer's PDF tests holds
+  unchanged, each forbidden name among them; the server's reader admits
+  the export of every fixture deck; a normalized deck PDF holds no object
+  stream; two normalizations of one input are byte-identical; the fixture
+  decks' pages match the baseline within 1 px; Reporting's rows for a
+  rendered PDF pass; the installation check passes with the new name and
+  refuses a manifest that holds the old one; the lockfile holds no
+  `pdf-lib@1.17.1`; the release license report lists the fork and its
+  dependencies.
+- Trap: the fork declares options that open an encrypted file with a
+  password and that load a file for an incremental update. Either would
+  weaken what the renderer checks. The renderer passes neither option,
+  and a test holds that an encrypted file is still refused.
+- Baseline (WS-0, section 3.3, item 11): the ten PDF tests pass against
+  the fork. Over five prints its output equals today's except the
+  header's version byte, `%PDF-1.4` for `%PDF-1.7`, and the server's
+  reader admits it with the same page counts. No fixture pins a PDF's
+  bytes or digest. The added options default to off.
+
+**G-12. Further diagram types (F-13). AL-8 is adopted (Composition 2.9.0);
+D-9 settles the list. Follows G-5.**
+
+- Remediation: allow the quadrant chart, the Sankey diagram and the
+  fishbone diagram, by the mechanism of G-5. Each is added to the slide
+  kit's type list with a size bound and its refused statements, to the
+  frame's chunk list, and to the profile with colors from the deck's inks.
+  The profile sets the Sankey's link color so that its drawing holds no
+  gradient.
+- Area: Composition NLSpec §9 and §16 (AL-8), `diagram-checks.ts`,
+  `mermaid-profile.ts`, `apps/web/vite.config.ts`, the renderer's Mermaid
+  stage, one test diagram per type, goldens, the analyst guide.
+- Rationale: a briefing ranks risks or actions on two axes, shows how much
+  data moved between hosts, and sets out the causes of an effect. Each is
+  a standard figure, and today each is drawn in another tool.
+- Long-term benefit: as for G-5, the figure is deck text.
+- Compatibility and migration: additive. Text of these types that is saved
+  today is kept and not drawn; after the change it is drawn.
+- Risk if left: these figures stay outside the deck, where the builder
+  cannot show what prints.
+- Passes when: G-5's criteria hold for each type; the Sankey's drawing
+  holds no `linearGradient` and no `url()` value; the frame document grows
+  by no more than WS-0 measured for the three chunks.
+- Trap: the Sankey's default link color is a gradient, which Table 9-B
+  refuses. A test diagram drawn without the deck profile would pass the
+  type check and fail in the conversion.
+- Baseline (WS-0, section 3.3, item 12): the quadrant chart and the
+  fishbone are admitted as drawn. The Sankey is admitted with its link
+  color set to `source`, `target` or a fixed color, which meets D-9's
+  condition. The conversion drops the links' blend style, so links that
+  cross print in their plain colors.
+- Draft (WS-S, 2026-12-26, section 7.5): AL-8 is drafted beside AL-2,
+  and was adopted the same day. Each type is bounded at 160 (points, links, causes) and
+  none has a statement to refuse. REQ-RC-112 gains one sentence for the
+  Sankey's plain link color. A `<br>` in a label breaks a line in a
+  fishbone and in neither of the other two (corrected by WS-12, F-29; the
+  draft note said in none).
+- Result (WS-12, 2026-12-27, on the branch
+  `rb-authoring-ws12-diagram-types` above WS-5's commit, since committed
+  as `ecfbc60d2` and on `main` since 2026-12-27): every criterion holds but the last
+  as it is worded. The
+  three chunks add less than the baseline measured, and the kit's own
+  code for the types adds 2,377 bytes more.
+  - What changed. Twenty files. The slide kit lists ten types, with the
+    constructs `quadrant_points`, `sankey_links` and `fishbone_causes`,
+    each bounded at 160. A fishbone's bound counts every line after the
+    first, at any depth. The profile colors and sizes the three types
+    (D-18, D-20). One module is new, `sankey-layout.ts`, the Sankey plan.
+    The frame carries the three chunks, the builder has a sentence for
+    each construct, and the Go export stage knows the three names. No
+    admission rule changed, and nothing was added to the deck's SVG list.
+    The chart pages browser row now holds five slides, one for each chart
+    and further type. The analyst guide has a section for the three. No
+    golden holds one of the three types, as none holds a chart.
+  - The Sankey (D-18, D-19, F-25 to F-27). Mermaid's own drawing failed
+    D-9's condition in three ways that the baseline's one sample did not
+    show: a gradient on every link, node colors from Mermaid's scale, and
+    one fixed size. The profile sets the link color and the label style.
+    The other two depend on the text, so the kit plans each Sankey from
+    its parsed links: the columns d3-sankey will use, the fullest of
+    them, and the node names in order. The drawer then sets Mermaid's
+    size and node colors from the plan. The same plan refuses what
+    Mermaid cannot lay out, before Mermaid draws. A first form colored
+    nodes only and left the size alone; a Sankey of 160 links then made
+    the browser log an error, which is how F-25 was found.
+  - Criteria. Each type draws to the same bytes twice, at its bound and
+    in smaller samples. The admission returns each unchanged. One past
+    each bound is refused by its own construct in the kit, the builder,
+    the built frame and a failed export. No Sankey drawing holds
+    `Gradient` or `url(`. Each PDF page matches its slide within 1 px
+    (the chart pages row of run `rb-ws12-owner-20261227a`).
+  - Frame. The built frame is 6,742,589 bytes, 2,323,367 gzipped: 77,493
+    bytes (1.16%) and 18,190 gzipped (0.79%) over WS-5's. Built once
+    without the three chunks it is 6,667,473 bytes, so the chunks add
+    75,116 bytes, under the 75,771 the baseline measured for them. Over
+    three rounds of seven fresh loads each, with another session's run
+    loading the host, the frame was ready in 595, 489 and 477 ms against
+    WS-5's 489, 498 and 473 ms, and a first flowchart took the same time
+    in the two quiet rounds. A first drawing of each new type took 11 to
+    18 ms.
+  - Earlier types. Nine drawings of the seven earlier types are the same
+    bytes with this change and without it, so no golden moves.
+  - Verification. `make test-slice OWNER=module.reportcomposition`: 99 of
+    99 rows passed, the 21 browser rows among them (run
+    `rb-ws12-owner-20261227a`). `make test-slice AFFECTED=check` over the
+    20 files: 1,718 of 1,719 rows passed (run
+    `rb-ws12-affected-20261227a`). The other row is a Timeline paint
+    timing test this change does not reach. It ran past its time limit
+    while another session's stress run loaded the host, and alone it
+    passed in one second (run `rb-ws12-timeline-row-20261227a`).
+    `make lint` passes for `CHECK=types`, `frontend` and `go`. Each of 67
+    one-line mutations of the kit fails a kit test, and each of nine of
+    the Go construct list and the builder's sentences fails its own
+    test. The built frame gave the kit's answer for each of 86 texts and
+    logged no error.
+  - Not run: `make check`, the visual rows, and the Recovery and
+    extensions rows that open a deck. No mutation was run against the
+    renderer's test or the frame's chunk list.
+
+**G-13. Tables in slide text (F-14). Needs AL-9; D-10 and D-11 settle the
+shape and the keys. Follows G-8 and G-10.**
+
+- Remediation: the text tree of G-8 gains a table: rows of cells, with a
+  first row that may be a header. The slide kit draws it with the deck's
+  own styles. The editor of G-10 edits it with `prosemirror-tables`, which
+  gives the keys that move between cells, the selection of a range of
+  cells, and the actions that add and remove rows and columns; the
+  ribbon's text tools gain those actions. A range copied from a
+  spreadsheet pastes as a table.
+- Area: Composition NLSpec §7, §8 and §13 and Design §13.2 (AL-9), the
+  document contract and its generated code, the Composition module's
+  validation, `packages/slide-kit/src/text.ts`, `slide.ts` and
+  `document.ts`, the editor module and text tools of G-10, builder styles,
+  fixtures, goldens, the analyst guide.
+- Rationale: affected hosts, indicators and sequences of times are tables
+  wherever analysts keep them. A slide that cannot hold one gets a list
+  that loses its columns, or a picture of a table.
+- Long-term benefit: a table is deck data, edited, merged and printed
+  like other text.
+- Compatibility and migration: none beyond G-8 when AL-9 is adopted with
+  AL-5. Adopted later, it changes the document contract a second time.
+- Risk if left: tables stay pictures, and the tree's shape is settled
+  without them.
+- Passes when: every table the contract admits draws, and the server
+  refuses every other; the canvas and the PDF agree within 1 px for a
+  table at each bound; entering and leaving a cell moves no drawn text by
+  more than 1 px; every table action has a keyboard path and an accessible
+  name; a header row is drawn as header cells; a pasted spreadsheet range
+  within the bounds becomes a table, and one beyond them is refused with
+  its reason; AC-693's row passes for typing in a cell.
+- Trap: column widths. A browser's own table layout differs between
+  engines, so widths left to it could break the 1 px agreement between
+  the canvas and the PDF. D-10 keeps them out of the browser's hands.
+
+**G-14. Marked changes (F-15). AL-10 is adopted (Design 0.19.0); D-12 and
+D-13 settle the version and the marks.**
+
+- Remediation: mark what differs in the two places where the builder asks
+  the analyst to pick between two versions. For a changed record that
+  offers `Update`, the block's controls show the text now on the slide and
+  the text `Update` would put, with the removed and added words marked.
+  For a conflicted slide, the conflict view lists under its two drawings
+  the blocks that differ, with the differing words of a text block and the
+  differing lines of Mermaid text marked. `diff` makes the comparison.
+- Area: `deck/ConflictView.tsx`, `editor/ChangedMenu.tsx` and the block
+  drawer, `deck/recordChecks.ts`, a new comparison module in the builder,
+  builder styles, the import boundary policy, Design §13.2 (AL-10), unit
+  rows, the conflict view's goldens.
+- Rationale: `Update` replaces the analyst's edits to copied text, and
+  `Keep mine` or `Keep theirs` drops one side of a slide. The analyst
+  should see what goes before choosing.
+- Long-term benefit: one comparison module for any later choice between
+  two versions.
+- Compatibility and migration: none. No stored data changes, and the
+  three actions do what they do today.
+- Risk if left: a pick is made by comparing two pictures, and work is
+  dropped with the analyst's consent but without their knowledge.
+- Passes when: two versions of a slide that differ in one word of one
+  text block mark that word on both sides and nothing else; a slide
+  deleted on one side shows no marks; a changed record that offers
+  `Update` shows each removed and added word before the choice; every mark
+  has a cue other than color and is announced; marked text meets 4.5:1;
+  the conflict view still shows both versions at the same scale with one
+  action each; the comparison of two text blocks at the 5,000-value limit
+  is timed and recorded.
+- Note: the comparison reads a block's text as it is stored. If WS-14
+  lands before WS-8, WS-8 changes the one function that gives it that
+  text.
+- Draft (WS-S, 2026-12-26, section 7.6): AL-10 is drafted, and was
+  adopted the same day.
+  The comparison sits in the block's controls, opened by a new `Compare`
+  item of the changed-record menu. The conflict list also names the
+  slide's title and its speaker notes, which the two drawings cannot
+  show apart. The draft reads REQ-RC-142 as leaving such marks free, and
+  the adoption confirms that reading.
+- Result (WS-14, 2026-12-27, commit `bce2e1ee6` on the branch
+  `rb-authoring-ws14-marked-changes` above `cd4625356`, 37 files, not
+  on `main`): the seven criteria hold, six by test and the timing by
+  measurement.
+  - Built, changed records. The menu `Changed in the incident` offers
+    `Compare` first when a record offers `Update`, with the description
+    "Opens this block's controls in the drawer" (D-39). The block's
+    controls then begin with `Changed in the incident`: for each such
+    record its name, the whole text on the slide now with the words
+    `Update` would remove struck through, the whole text after with the
+    added words underlined, and `Update` and `Keep mine`. A box's or an
+    arrow's label is compared as `Label now`. After a choice made there
+    the drawer stays open and its heading takes focus. The record check
+    now gives each text `Update` would change beside the text it would
+    put, in place of a yes or no, so the menu's offer and the comparison
+    read one list.
+  - Built, conflicts. Under the two versions the canvas lists `What
+    differs`: `Title`, `Speaker notes`, and each differing block by the
+    name the canvas gives it, in this browser's slide order, then the
+    blocks only the saved version holds. A title, notes or a text block
+    shows both texts with the words one version alone holds underlined;
+    a diagram shows both Mermaid texts with whole lines underlined. A
+    block that differs in another way, or that one version alone holds,
+    is named without marks. A version in which the slide was deleted
+    has no list, and a change of layout alone gets one sentence saying
+    so (D-40).
+  - The comparison (D-37, D-38). A new folder, `compare/`, holds it and
+    is the one place that may import `diff`. Words are what white space
+    parts; Mermaid text is compared by line; white space is never marked
+    alone; each side's runs join to its text exactly. It is bounded at
+    1,000 edits (F-49).
+  - Marks (D-41). A mark is a 2 px underline or strike in the text's own
+    ink, and each marked run is a group named `Removed`, `Added`, `Only
+    in your version` or `Only in the saved version`. Marked text
+    measures 16.7:1 in the drawer and 18.7:1 in the conflict list.
+  - Timing, the criterion's figure: with the builder's own module on
+    this host, the worst of sixteen cases at the limits was 38.2 ms (two
+    Mermaid texts of 64 KiB in one-byte lines, shuffled). Two text
+    blocks of 5,000 values took 0.1 ms with one word changed and at most
+    36.5 ms. The same cases without the bound are in F-49.
+  - The library (D-12). `apps/web/package.json` names `diff` 9.0.0:
+    BSD-3-Clause, no dependency, no install script, with its license
+    file. The import rule `frontend-text-comparison-package-boundary`
+    admits it in `compare/textDifference.ts` alone. The web build's
+    notices text names it, and the notices browser test asks for it.
+    The lockfile changed through `make frontend-lockfile-update`.
+  - Size: the builder's chunk is 310,130 bytes and 92,728 gzipped,
+    against 292,295 and 87,016 before: 17,835 and 5,712 more, for the
+    library (8,278 and 3,041 alone at WS-0 item 14) and the step's own
+    code and styles.
+  - Proof. Three new unit rows hold the comparison (three titles), the
+    slide's differences (two) and the conflict list (two). One new title
+    holds the drawer's comparison. Registered titles of the slide
+    editor, the open deck and the record check were extended for
+    `Compare`, the drawer's choices and focus, and the texts `Update`
+    would change. The two registered browser tests were extended: the
+    conflict test holds the one differing word marked on both sides and
+    nothing else, the underline, the ink, the contrast, the equal width
+    of the two drawings and the list below them; the changed-record test
+    opens `Compare` with the keyboard and holds its description, the
+    struck and underlined words, their ink and contrast, that nothing
+    changed, `Keep mine` and `Update` from the drawer and the focus
+    after. Mutations: twenty-nine one-line changes by direct tool runs
+    and three more through the browser rows each fail a test.
+  - Goldens: none changed. No golden holds a conflicted slide or a
+    changed record, and the builder's five visual rows pass on the
+    committed goldens.
+  - Not done or not verified. `make check` and `make release-check` were
+    not run. The conflict list and the comparison were tried in Chromium
+    only, at the default presentation: not under 200% zoom, wider text
+    spacing or a narrow window, and not with a screen reader. No visual
+    golden holds either. The 500-edit and 2,000-edit bounds were timed
+    only with the library alone.
+
+## 6. Decisions for the maintainer
+
+- **Q-1. How is slide text stored?** Form A keeps the Markdown string and
+  adds an escape character. Form B stores a tree (G-8). Recommendation:
+  form B. Form A is the smaller change, but it must pick an escape
+  character, and a backslash already has a meaning in the text analysts
+  write: `C:\*` and `\\server\share` would draw differently from today.
+  Every writer would then have to escape, and one that forgot would bring
+  F-8 back. Form B costs a new deck document version, with the contract,
+  server validation and fixtures that follow.
+- **Q-2. What happens to existing decks under form B?** Convert them once
+  with the current parser, or delete them as the 00056 cutover did.
+  Recommendation: delete if no deployment holds a deck anyone needs, since
+  it needs no conversion code; otherwise convert. Either is a migration and
+  needs explicit authorization.
+- **Q-3. May the deck fonts gain Noto Sans Symbols 2?** The font notice
+  records a choice to leave Noto packs out. Recommendation: yes, for this
+  one symbols font, 672 KB as measured. It repairs 25 of the 37 symbols
+  found missing, ✓, ✗ and ⚠ among them. The twelve it lacks stay boxes in
+  the PDF; the fonts that hold them are 227 KB to 1,983 KB each and stay
+  out, with the fonts for further scripts, until a profile declares them.
+  WS-0 raises one further choice. A character no deck font holds is drawn
+  from the analyst's machine on the canvas and as a box in the PDF. A
+  closing face in the deck's font list that draws the box for every
+  character would make the canvas show what prints. It is not planned;
+  say if it should be.
+- **Q-4. In what order?** Recommendation: the order of section 8, which
+  puts the work that needs no adoption first and the text form last. The
+  survey ranked the libraries by benefit, ProseMirror first; that order
+  would start with the largest change and its migration.
+- **Q-5. What must the notices cover, and who reviews `elkjs`?**
+  Recommendation: cover the browser bundle and the three binaries now, and
+  the renderer's packages and browser if WS-0 finds their own license files
+  missing. The EPL-2.0 terms of `elkjs` need a reading by someone who can
+  give legal advice; this plan cannot, and ELK cannot be dropped while
+  REQ-RC-115 requires it. WS-0 found the renderer's browser with its
+  license file, 640 of its 706 packages with one, and its Node binary and
+  twelve font files with none. The recommendation therefore covers those
+  two and the 66 packages as well.
+  **Answered 2026-12-27.** Cover everything that ships: the browser
+  bundle, the three binaries, and the renderer's Node binary, twelve font
+  files and 66 packages. For `elkjs`, ship its EPL-2.0 text with the
+  address of its source. The legal reading is still owed; the maintainer
+  arranges it, and WS-4 is not held for it.
+- **Q-6. Does the renderer move to `@cantoo/pdf-lib`?** The choices are to
+  move to it, to move to `@pdfme/pdf-lib`, or to stay on 1.17.1.
+  Recommendation: move to `@cantoo/pdf-lib` at the exact version WS-0
+  tests, and only if WS-0 item 11 finds its output admitted by the
+  server's reader and equal in pages to today's. Staying is defensible,
+  for the reasons F-12 gives, and the fork brings more code and four more
+  packages into the render sandbox. The second fork is published under
+  another project's scope and its package was not read. WS-0 met the
+  condition: the fork's output differs from today's in the header's
+  version byte alone, and the server's reader admits it (section 3.3,
+  item 11).
+  **Answered 2026-12-27.** Stay on 1.17.1. G-11 is declined and WS-11 is
+  not planned. `@pdfme/pdf-lib` was not read.
+- **Q-7. Do the Go binaries' license texts ship as files in the
+  image?** AL-11 (section 7.10) adds them to the inputs
+  TH-HARNESS-REQ-884 names. Recommendation: adopt it. The other way is
+  a generated text committed to the repository and embedded in each
+  binary. That adds about 540 KB of other projects' license texts to
+  the tree, a regeneration on every dependency change, and a command to
+  print the text. Leaving it open leaves 64 modules' texts out of the
+  product (K-26).
+  **Answered 2026-12-27.** Adopt it. AL-11 is applied (section 7.10),
+  and the Go half of WS-4 can be built.
+- **Q-8. Is `gcc-16-base` pinned for three copyright files?**
+  `libatomic1`, `libgcc-s1` and `libstdc++6`, the GCC runtime libraries,
+  keep theirs in that package (F-32). Recommendation: pin it, so the
+  installation holds a text for every pinned system package. It is a
+  pin addition and needs the maintainer's word and network access.
+  Under TH-HARNESS-REQ-886 a pinned package from which nothing is
+  copied is an error, so its copyright file would count as what is
+  copied from it.
+  **Answered 2026-12-27.** "Pin the newest gcc-16-base." It is pinned
+  at `16-20260322-1ubuntu1` (G-4's result). "Newest" was read as the
+  newest build the pin's snapshot holds, which is also the only build
+  the three pinned libraries accept. A newer build, `1ubuntu1.1`, has
+  since been published for it and for those three libraries. Taking it
+  means moving the snapshot date and replacing libraries that ship,
+  which is Q-9.
+- **Q-9. Does the system package pin move to a newer snapshot?**
+  Eighteen of the 40 packages pinned before 2026-12-27 have a newer
+  build, 11 of them security updates, `libc6` among them (F-38).
+  Recommendation: move it, as a change of its own outside this plan's
+  workstreams: one new snapshot date and every package at that date's
+  build, then the renderer's rows and a release check, because the
+  libraries under Chromium change. It needs the maintainer's word and
+  network access. Staying leaves published security updates out of the
+  image (K-29).
+  **Answered 2026-12-27: move it now.** The maintainer chose it over
+  moving after the merge and over leaving the pin, with one release
+  check at the end (it failed under host load, F-55; section 12 says
+  what stands in its place). Done the same day, commit `4e8261186` on
+  the branch `rb-authoring-q9-system-package-snapshot`, above WS-14's:
+  the snapshot is `20261227T000000Z`, and 19 of the 41 packages take a
+  newer build, twelve of them from the security pocket (F-53). The other
+  22 are the same bytes. No package gained or lost a dependency name,
+  and none was added to the pin. Section 12 holds the proof.
+
+### 6.1 Settled by recommendation
+
+These are details the plan settles. Each stands unless the maintainer
+changes it.
+
+- **D-1.** Ribbon controls draw an icon before the label. Icon-only is kept
+  to Undo, Redo and the text marks. The maintainer confirmed this on
+  2026-12-26 over two other forms, with the cost that G-2's result gives.
+- **D-2.** The deck icon list is about 40 meanings chosen for attack maps,
+  each drawn with a glyph of the client's icon family: server, workstation,
+  laptop, user, group, mail, database, cloud, internet, firewall, router,
+  key, lock, file, folder, malware, shield and the like. WS-S fixes the
+  list in AL-3, and drops a meaning the family has no glyph for. Fixed on
+  2026-12-26 at forty names (section 7.3, Table 9-C); a fingerprint was
+  the one meaning dropped.
+- **D-3.** The diagram editor's coloring is a small tokenizer written here
+  for the allowed types. A third-party Mermaid grammar would have to follow
+  the pinned Mermaid. The one found, `codemirror-lang-mermaid`, is MIT and
+  had its last release on 2023-09-14. Design §13.2 forbids a builder-only
+  color scale outside the slide, so the coloring uses the existing ink
+  tokens and weight and no hues of its own (WS-S, section 7.4).
+- **D-4.** Undo inside either new editor stays the editor's own while it
+  has focus, as a text box's is today. The deck's undo is unchanged.
+- **D-5.** The first language list is PowerShell, shell, Kusto, Splunk,
+  log, JSON and SQL, the seven behind the survey's 80 KB figure. Adding one
+  is a minor revision.
+- **D-6.** Charts are the bar and line type and the pie type only.
+- **D-7.** The text editor converts `- ` and `1. ` at a line start into a
+  list, and three backticks into a code block. It converts no inline mark:
+  bold and italic come from the ribbon or from Ctrl+B and Ctrl+I.
+- **D-8.** The fork is imported under its own name. An alias that keeps
+  the name `pdf-lib` would leave the manifest and the pin registry naming
+  a package the installation does not hold. Not in use: Q-6 declined
+  G-11.
+- **D-9.** The further types are the quadrant chart, the Sankey diagram
+  and the fishbone diagram. The Sankey is kept only if it draws without a
+  gradient under the profile's link color; no SVG allowance is added for
+  it. Mermaid's architecture type stays refused, since G-6 gives
+  flowcharts icons and a flowchart is edited as a drawing. Its other types
+  stay refused too: five of them accept only a `-beta` keyword.
+- **D-10.** A table is part of a text block's tree, not a fourth block
+  kind, so it sits between paragraphs and is edited in place like them.
+  It has an optional header row and no merged cells, and a cell holds one
+  line of the tree's runs, badges and swatches. AL-9 sets the bounds on
+  rows and columns from what a slide can show, and sets how column widths
+  are decided without the browser's table layout. AL-9 is drafted and
+  offered beside AL-5, so the tree's shape is settled once. If Q-1 chooses
+  form A, G-13 and this entry are redrafted for Markdown table text.
+- **D-11.** In a table, Tab and Shift+Tab move between cells, as in the
+  other editors analysts use. Escape leaves the block as it does today,
+  and Tab then moves on. WS-S checks this against Design §8.5 and the
+  keyboard paragraph of §13.2 before AL-9 is offered.
+- **D-12.** `diff` is pinned at 9.0.0. Versions 10.0.0 and 10.0.1 were
+  published three days before this entry; WS-14 moves to version 10 only
+  after reading what it changed.
+- **D-13.** A marked difference is never color alone. Removed text is
+  struck through and added text underlined, each with an accessible name,
+  as Design §13.2 already requires a cue other than color of the
+  changed-record marker.
+- **D-14.** A notice tool is used only if it runs offline from pinned
+  inputs, writes the same bytes in two builds, and names every package
+  the build holds, checked against the release license report. Otherwise
+  a script does that half: over the bundle's module list for the browser,
+  and over the modules `go version -m` lists for a binary, with the
+  license files of the module cache. Outcome of WS-0: `go-licenses` meets
+  the rule once pinned. The plugin meets it for the application bundle
+  only, so one script serves both browser outputs, and the plugin with
+  its eight dependencies is not added for one of them. Corrected by
+  WS-4: `go-licenses` names no Go standard library, so it does not meet
+  the rule (F-35), and D-23 settles the Go half.
+- **D-15.** A chart's series and slices take six colors in a fixed order:
+  the deck's blue and red, then `#a45b9f`, `#0f825e`, `#8f0272` and
+  `#5e69e8`. The set was chosen with a palette validator for separation
+  under color vision deficiency and for 4.5:1 on the slide, so that a
+  white percentage reads on any slice. Chart text and axes are the
+  slide's own colors. G-5's result gives the figures.
+- **D-16.** A chart that Mermaid cannot place is not drawn and is a layout
+  failure (`diagram_layout_failed`): a statement with fewer values than
+  the axis lists categories, and a bar whose value lies before the start
+  of its value axis. The kit refuses it before Mermaid draws, so the
+  builder and an export answer alike and the browser is handed nothing it
+  cannot draw.
+- **D-17.** The pie chart keeps Mermaid's parser, and the Mermaid patch
+  removes the one notification type whose method name the telemetry
+  conformance check refuses. The maintainer chose this on 2026-12-26 over
+  holding the pie chart back and over narrowing the telemetry rule. A
+  Mermaid upgrade carries the hunk to the new parser chunk (K-21).
+- **D-18.** A Sankey is sized by its columns and colored by its names.
+  The fullest column gets 40 px a node and each column 120 px of width,
+  and no Sankey is smaller than Mermaid's 600 by 400. Nodes take the
+  series colors of D-15 in the order the text first names them, and a
+  link takes the color of the node it leaves, which meets D-9's
+  condition. A name stands on a halo of the slide's paper with the node's
+  total after it in brackets.
+- **D-19.** A Sankey that Mermaid cannot lay out or color is not drawn and
+  is a layout failure, on D-16's reasoning: a value that is no number, is
+  below zero or lies outside 1e-290 to 1e290; no value above zero; links
+  that run in a circle; and a node named `__proto__`. The kit refuses it
+  before Mermaid draws.
+- **D-20.** A quadrant chart's four fields are the neutral fill behind
+  grey lines, its points the first series color, and its words slide text
+  at a chart's sizes: 20 px for the title, 17 px for axis and field
+  names, 15 px for a point's name. A point's own color is the analyst's.
+  A fishbone takes the deck's base colors and 16 px text (F-28).
+- **D-21.** The reporting runtime keeps each license text beside its
+  component and adds no combined text. A package's text stays in the
+  package's directory, the Node release's beside its executable, and a
+  system package's where the distribution keeps it. A license published
+  as Markdown is installed under its plain name, unless the package
+  already holds that name. A component published without a text is
+  named in the installation's `NOTICE` with what its metadata declares,
+  and no text is written on its behalf (F-31, F-32).
+- **D-22.** The web client's notices are written by the build that
+  bundles it, in `apps/web/vite.config.ts`, and no package is added.
+  One rule serves every package: each package the bundler names is
+  listed with the packages it depends on, as installed. That covers
+  Mermaid's merged dependencies (F-17) without naming Mermaid, and it
+  lists some packages whose code is not in the client (F-37). The text
+  is served with the other assets, as the font notices are.
+- **D-23.** The Go half uses a small first-party tool on the standard
+  library alone, not `go-licenses`. It reads each binary's own build
+  information, takes each module's license files from the module cache,
+  and adds the Go distribution's `LICENSE` and `PATENTS`. Nothing is
+  pinned or fetched for it. It is built only if AL-11 is adopted (Q-7).
+  **As built, 2026-12-27.** The tool is a module of the image producer,
+  written in JavaScript like the producer, on Node's own modules alone.
+  It asks the pinned Go command for each binary's build information
+  (`go version -m -json`) and for the distribution's directory
+  (`go env -json GOROOT`), as the cryptographic receipt's tool asks for
+  the latter; neither command reads the network. A separate Go program
+  would have needed a build operation and a key of its own to read the
+  same things.
+- **D-24.** A file is a module's license text when it is a regular file
+  at the module's root named `LICENSE`, `LICENCE`, `COPYING`, `NOTICE`
+  or `PATENTS`, in any letter case, alone or followed by `.`, `-` or
+  `_` and more. A Go source file is left out, and so is a symbolic
+  link. The staged path keeps the module's path and version, so two
+  versions of one module cannot collide.
+- **D-25.** A pinned system package is used when a file of it is
+  installed for the runtime, or when its copyright file is installed
+  for a package whose documentation directory links to it. A package's
+  own copyright file alone does not make it used. That keeps
+  TH-HARNESS-REQ-886's error for "a pinned package from which nothing
+  is copied" and lets `gcc-16-base` be pinned for the three texts.
+
+- **D-26.** The forty glyphs are authored slide kit source,
+  `packages/slide-kit/src/deck-icon-glyphs.ts`: copied from Lucide
+  1.18.0, each entry named with the glyph it is, and the family's
+  license text in the file's comments. They are not generated (F-42).
+  A deck's picture then does not move when the web client's own icon
+  family moves to another release. This departs from G-6's remediation,
+  which said to generate the pack.
+- **D-27.** A box's label stays in its brackets, as for any box. A
+  form's `label` is written only where Mermaid would otherwise drop the
+  label: when it equals the box's ID. `No icon` moves a label that a
+  form gave into brackets. A shape set on an icon box removes the icon,
+  since an icon box has no outline.
+- **D-28.** The reporting runtime's `NOTICE` names the glyph file as the
+  place of the family's license text, and the renderer row reads the
+  installed file for the license's lines. The web client's notices
+  already hold the family's text, since the client bundles
+  `lucide-react`.
+- **D-29.** Shape lists the icons after the shapes, in Table 9-C's
+  order, each by its glyph and a name that ends in "icon" (`Server
+  icon`, `Service account icon`), and `No icon` last, which a box
+  without an icon cannot use. The builder's sentence for the `icon`
+  construct becomes "A box uses an icon outside the deck icon list, or
+  a participant uses an icon."
+- **D-30.** The field is built on four CodeMirror packages at exact
+  versions: the state, the view, the commands and the autocomplete. The
+  marks and the words set apart are the builder's own code on the
+  view's parts, so the lint package and the language package are not
+  direct dependencies. One folder, `editor/diagramText/`, may import
+  them. The words it offers and the words it sets apart are plain
+  modules with no editor library, tested without a browser.
+- **D-31.** The field and the library are a chunk of their own whose
+  load starts with the builder's and beside it. K-15 recommended a load
+  on first need. That would put a request between a click on a diagram
+  and its text, and the application has no answer for a chunk that
+  fails to load (F-48). Started with the builder, the request goes out
+  while the builder's own chunk is read, the builder does not wait for
+  it, and its own chunk is no larger for the library. WS-9 and WS-10
+  decide for their own libraries.
+- **D-32.** Keys. The field binds the library's history and standard
+  keys and its list keys, and nothing to Tab. Escape is the list's
+  while the list is open and the drawer's otherwise. The list opens
+  while a word that begins an entry is typed and on Ctrl+Space, not
+  while text is deleted, and no entry is chosen when it opens. An entry
+  replaces the whole word at the caret. The list keeps 8 px inside the
+  window. Its name is "Suggestions".
+- **D-33.** A refused statement's line comes from the slide kit's text
+  check and is named in the message. A fault is given a line only when
+  the text check finds the construct the drawer named, so a line is
+  never guessed.
+- **D-34.** The field shows each character as typed: the font's joined
+  signs are off in it, as the application already has them for code
+  text (F-44).
+- **D-35.** The frame keeps the least height, 160 px, and the text
+  keeps its own, so the library still sees its size change (F-45). A
+  press in the frame's blank part puts the caret at the text's end, and
+  a press on a number or marker at that line's start (F-46). No rule
+  stands between the numbers and the text, since it would end at the
+  last line of a short text.
+- **D-36.** The field is named by the words above it through
+  `aria-labelledby`, since a label names a native control only. The
+  library's blur on removal is not reported as the analyst leaving
+  (F-47). The words that begin a diagram are listed once, in the slide
+  kit beside the type list, and the drawing test holds them to the
+  pinned Mermaid.
+- **D-37.** A word is what white space parts, so a host name, an
+  address or a path is one word and is marked whole (F-50). Mermaid
+  text is compared by line, with its indentation, since a fishbone
+  nests by it; a blank line is no line. White space is never marked
+  alone, and marked units that follow one another are one run.
+- **D-38.** The comparison is bounded, so no text an analyst can store
+  holds the tab (F-49). It drops what both texts start and end with,
+  marks every unit the other text holds nowhere, and compares the rest
+  in order within 1,000 edits. Past that it marks the whole stretch
+  between on both sides, which is true of it and is said in the analyst
+  guide. At 1,000 the worst measured case is under 50 ms; at 2,000 it
+  was about 150 ms with the library alone.
+- **D-39.** `Compare` is the menu's first item: the menu opens on its
+  first item, and looking changes nothing. The comparison sits above
+  the block's own controls, since it is why the drawer was opened, and
+  it carries `Update` and `Keep mine` so the choice is made where the
+  difference is read. The menu keeps both actions for an analyst who
+  does not need to look. After a choice in the drawer the drawer's
+  heading takes focus, because the control that made it is gone.
+- **D-40.** The conflict list is one list under both drawings, not a
+  mark on each drawing: the drawings are the slide as it prints, and
+  AL-10 keeps builder marks out of slide content. Layout (rows,
+  columns, sizes and a block's place) is not listed; the two drawings
+  show it, and a list that holds nothing else says so. A block counts
+  as differing when any stored value of it differs, a source entry
+  among them.
+- **D-41.** D-13 in the built form: a mark is a 2 px underline or strike
+  in the text's own ink, never a color, and a marked run is a group
+  with an accessible name, since the roles for inserted and deleted
+  text take none (F-52).
+
+## 7. Specification units
+
+Five units are adopted and applied: AL-2, AL-3, AL-4, AL-8 and AL-10.
+The maintainer adopted them on 2026-12-26, and section 7.1 says how they
+were applied. The sections below keep each unit's words as they were
+adopted: `Now` is the text before adoption and `Proposed` the text now in
+the specification. Five wait on a decision: AL-1 on Q-3, AL-5 on Q-1 and
+Q-2, and AL-6, AL-7 and AL-9 on AL-5. WS-S drafts each of those after its
+decision. A sixth, AL-11, was drafted by WS-4 on 2026-12-27 and adopted
+and applied the same day (section 7.10).
+
+| Unit | Document | Change | Waits on | Serves | State |
+| --- | --- | --- | --- | --- | --- |
+| AL-1 | Testing Harness NLSpec | The font manifest digest in the visual renderer profile sentence. | Q-3 | G-3 | Waiting |
+| AL-2 | Composition NLSpec | REQ-RC-110 gains two types; Table 9-A gains their bounds; Table 16-A gains a scenario. A minor version. | None | G-5 | Adopted 2026-12-26 as Composition 2.7.0; section 7.2 |
+| AL-3 | Composition NLSpec, Core 04, Design §13.2 | Table 9-A's `icon` row becomes two rows with their real grounds; a new REQ-RC-119 holds the deck icon list and the rule that its glyphs ship with the hosts; Core 04 REQ-04-046d, AC-681 and AC-684 stop refusing a listed icon; the shape tool offers icons. A Composition minor and a Design minor. | None | G-6 | Adopted 2026-12-26 as Composition 2.8.0, Core 04, Design 0.19.0; section 7.3 |
+| AL-4 | Design §13.2 | The diagram text field shows line numbers, marks a known line in place and may offer suggestions. §12.1 needs no row. A Design minor. | None | G-7 | Adopted 2026-12-26 as Design 0.19.0; section 7.4 |
+| AL-5 | Composition NLSpec, Core restatements | Table 7-F1, REQ-RC-100 to REQ-RC-103, the limits of §13, the document identifier, and the insertion wording of REQ-RC-105 and REQ-RC-106. A major version. | Q-1, Q-2 | G-8 | Waiting |
+| AL-6 | Composition NLSpec §8 | A code block's language, the closed list, and the rule that token colors carry no meaning. | AL-5 | G-9 | Waiting |
+| AL-7 | Design §13.2 | Text tools in the ribbon, their keyboard paths, and in-place editing that shows the text as it prints. | AL-5 | G-10 | Waiting |
+| AL-8 | Composition NLSpec | REQ-RC-110 gains three types (the plan's fishbone is Mermaid's `ishikawa`); Table 9-A gains their bounds; REQ-RC-112 gains the Sankey's link color; Table 16-A gains a scenario. Offered beside AL-2. A minor version. | None | G-12 | Adopted 2026-12-26 as Composition 2.9.0; section 7.5 |
+| AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. Offered beside AL-5. | AL-5 | G-13 | Waiting |
+| AL-10 | Design §13.2 | The changed-record paragraph gains a comparison in the block's controls, and the conflict sentence a list of what differs, both with marked words. A Design minor. | None | G-14 | Adopted 2026-12-26 as Design 0.19.0; section 7.6 |
+| AL-11 | Testing Harness NLSpec | TH-HARNESS-REQ-884's sentence on the image's inputs gains the license texts of the Go binaries, with a paragraph on how the producer stages them; TH-HARNESS-AC-226 gains their cases. | None | G-4 | Adopted 2026-12-27; section 7.10 |
+
+### 7.1 How the drafts are written and checked
+
+- Form. Each unit quotes the adopted words it replaces under `Now` and its
+  own words under `Proposed`. Words outside those quotes are notes and are
+  not offered.
+- Place. Composition is an adopted subsystem NLSpec, so its proposed text
+  stays in a handoff file. The Core 04 and Design parts stay here too,
+  because another session is editing Design and Appendix J in the main
+  checkout.
+- Adoption. A unit is adopted by name. Applying it means: its replacements,
+  made by matching the quoted words; the Composition `document_version` and
+  one version sentence in its §1; a Design minor version with its version
+  sentence where the unit touches Design; one §J.1 record and one §J.2 row;
+  and the recheck of section 2 before a file is written.
+- Applied. On 2026-12-26 the maintainer was asked "Which of the three
+  drafted Composition units do you adopt?" and "Which of the two drafted
+  Design §13.2 units do you adopt?", named all five, and chose the main
+  checkout over waiting for the other session's commit. The record is
+  "Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10" in
+  Appendix J: paragraphs in §J.1, one row in §J.2, and later-records
+  entries on the rows of SU-1 to SU-11, SU-23 and SU-24.
+  - Composition is 2.9.0, with one version sentence each for 2.7.0
+    (AL-2), 2.8.0 (AL-3) and 2.9.0 (AL-8).
+  - Design is 0.19.0, one minor for AL-3, AL-4 and AL-10. The other
+    session adopted its own unit as 0.18.0 between the question and the
+    apply, so the number is one higher than the question said.
+  - Core 04 REQ-04-046d, AC-681 and AC-684 hold AL-3's words. No trailer
+    changes, and the trace tool's counts are the same before and after.
+  - Not applied then: the clause on icon names among the suggestions,
+    which section 7.3 states in a note. A note is not offered text, so it
+    became AL-4a, which the maintainer adopted next (section 7.9).
+  - Left as they are: statements elsewhere that name Report Composition
+    2.0.0, as earlier minors left them, and the analyst guide, which
+    describes the product as built and names five types and 2.6.1.
+  - Proof. The apply script took the words from this section, staged the
+    four files, and wrote them only after the staged copies were reviewed;
+    the written files equal the staged ones. A word-for-word comparison
+    with the files before shows only the replaced clauses removed. Each
+    adopted passage stands once in the specification and each replaced
+    passage is gone. The added words hold none of Design §2.1's patterns.
+- Numbers. When the units were drafted, Composition was at 2.6.1 and
+  Design at 0.17.0 in the main checkout's working tree. AL-2, AL-3 and
+  AL-8 are Composition minors: each adds a
+  capability, which Extensions Table 14-B makes a document minor. That
+  class is this draft's reading. No schema under `contracts/` names a
+  diagram type, a construct or an icon: the construct names are held by
+  the slide kit, the builder's fault sentences and the export stage's
+  list. Version numbers are given in adoption order from 2.7.0, and
+  scenario labels from `RC-FIX-125`. REQ-RC-110 asks for a test diagram
+  with each added type; the Table 16-A rows below are those.
+
+Checks made for the five units, each run before its line was written:
+
+- Read whole: Composition §1, §2, §9, §12 to §16, REQ-RC-105 to REQ-RC-107
+  and Table 11-B; Reporting Table 24-E and Table 16-A; Core 04 REQ-04-046d
+  and REQ-04-046e with AC-680 to AC-684; Design §2.1, §8.5, §12.1, §12.6,
+  §13.2, the first sentences of §3.10 and §3.11, and the Report builder
+  rows of §14.2.
+- Every `Now` quote below was matched against its file by a script, with
+  white space normalized: each of the ten occurred once, in the document
+  its unit names, when the units were offered and again before they were
+  applied.
+- Restatements were searched with `git grep` over `docs/spec` (the Core
+  and the appendices), Design, `docs/domain.md`, the guides and the
+  Reporting, Testing Harness and Extensions NLSpecs, for the diagram
+  types, Table 9-A, REQ-RC-110, a diagram's icon and the two choices of
+  AL-10. Outside Composition and Design §13.2, Core 04 is the only
+  document that restates them; Appendix J holds history rows, which do
+  not change. `docs/domain.md` has no row for a diagram term, the deck
+  SVG list included, so the deck icon list gets none.
+- The proposed words of all five units, 22 blocks, were scanned for the
+  patterns of Design §2.1, lowercase `may`, `should` and `can` among
+  them (Composition REQ-RC-007 gives the same key words). The scan found
+  none.
+- The pinned Mermaid 12.2.0 was read in the sources its source maps hold:
+  the parser tokens and the data module of each new type, the flowchart's
+  box members, the icon registry, and how a sequence participant's icon is
+  drawn. The pie chart's grammar file is not in the maps; its parser and
+  data module were read.
+- Two scratch runs drew every type in the pinned Chromium (153.0.8010.12)
+  with the deck profile and the passive conversion, on the scratch page
+  WS-0 built. Neither run made a request. Two other sessions' runs shared
+  the host, so times compare within a run and are not a timing baseline.
+
+### 7.2 AL-2, charts (G-5)
+
+Adopted on 2026-12-26 and applied as Report Composition 2.7.0. Part 1
+stands in AL-8's form, since both were adopted.
+
+Part 1, REQ-RC-110, first sentence. Now:
+
+> A diagram's `mermaid` member holds Mermaid text of one of these types:
+> flowchart, sequence, Gantt, timeline and state.
+
+Proposed:
+
+> A diagram's `mermaid` member holds Mermaid text of one of these types:
+> flowchart, sequence, Gantt, timeline, state, bar and line chart
+> (Mermaid's `xychart`) and pie chart.
+
+Part 2, Table 9-A gains two rows after the row for Gantt charts, timelines
+and state diagrams. Proposed:
+
+| Construct | `construct` | Reason |
+| --- | --- | --- |
+| A bar and line chart with more than 400 plotted values: for each `bar` and `line` statement, one per x-axis category when the axis lists categories, and otherwise one per value given | `xychart_values` | As above. |
+| A pie chart with more than 160 slices | `pie_slices` | As above. |
+
+Part 3, Table 16-A gains one row. Proposed:
+
+| Scenario label | Scenario | Pass condition |
+| --- | --- | --- |
+| `RC-FIX-125` | A bar and line chart with categories, one with a numeric axis and a pie chart, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, and two drawings are byte-identical. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
+
+Part 4, §1 gains one sentence. Proposed:
+
+> Version 2.7.0 adds two diagram types, the bar and line chart and the pie
+> chart, with their bounds in Table 9-A; it changes no member, route or
+> error code.
+
+What follows with no change of words:
+
+- REQ-RC-111. Text of these types saved today is of another type: it is
+  kept and not drawn. After adoption it is drawn.
+- REQ-RC-112 to REQ-RC-114 and REQ-RC-118 apply as written. No SVG
+  allowance is named. The chart's text carries
+  `dominant-baseline="text-before-edge"`, which Reporting Table 24-E
+  admits; the slide kit's own admission list lacks that keyword, and WS-5
+  adds it.
+- `positions`, `reveals` and `dimmed_boxes` are ignored for these types,
+  as REQ-RC-107, REQ-RC-115 and REQ-RC-116 say of other diagram types.
+- Core 04 AC-680, AC-681 and AC-682 speak of each diagram type §9 allows
+  and of any count of Table 9-A. They cover the new types and counts with
+  no change of words, and WS-5 owes their tests.
+- Design §13.2 edits every diagram type but the flowchart as text only.
+
+Grounds for the bounds, from the first scratch run. Each drawing was made
+three times; the time is the middle one, and a KB is 1,000 bytes.
+
+| Drawing | Time, ms | Passive SVG, KB | Elements |
+| --- | ---: | ---: | ---: |
+| State diagram, 160 states, the costliest drawing today's bounds admit | 598 | 653 | 1,615 |
+| Flowchart, 80 boxes and 160 arrows | 390 | 446 | 997 |
+| Bar chart, 400 categories | 224 | 516 | 1,241 |
+| Bar chart, 800 categories | 474 | 1,016 | 2,441 |
+| Two lines, 800 values over 400 categories | 206 | 356 | 844 |
+| One line on a numeric axis, 1,600 values | 78 | 50 | 62 |
+| Pie chart, 200 slices | 44 | 223 | 606 |
+
+- 400 values keep the costliest chart, one of bars, under the state
+  diagram in time, size and elements. At 800 its drawing is 1.6 times the
+  state diagram's size. 400 values are hourly counts for sixteen days or
+  daily counts for thirteen months.
+- 160 slices is the count the table's other rows use, and far past what
+  a slide shows. A pie of 200 slices is a third of the state diagram's
+  size; 160 was not drawn.
+- Neither type has a statement that links, calls or fetches. The chart's
+  statements are `title`, `x-axis`, `y-axis`, `bar`, `line`, `accTitle` and
+  `accDescr`; the pie's data module holds `showData`, a title, its slices
+  and the two accessibility texts. Table 9-A therefore gains no refused
+  statement for them.
+- A label holding a script tag, an image tag and a Vue expression ran
+  nothing, made no element and started no request in either type. A `<br>`
+  in a label is drawn as typed, not as a line break (section 7.8).
+
+Not covered: a chart's PDF was not made; G-5's criterion on the export is
+WS-5's. The number 400 is this draft's recommendation; 800 is the figure
+to weigh against it.
+
+### 7.3 AL-3, icons in diagrams (G-6)
+
+Adopted on 2026-12-26 and applied as Report Composition 2.8.0, in Core 04
+and in Design 0.19.0. Composition NLSpec, a minor version; Core 04;
+Design §13.2, a minor version. The plan listed Composition and Design
+only. Core 04 is added because REQ-04-046d and two of its criteria refuse
+an icon in their own words.
+
+Part 1, Table 9-A, the `icon` row. Now:
+
+> | A box's or participant's `icon` | `icon` | Mermaid fetches the icon while drawing. |
+
+Proposed, two rows in its place:
+
+| Construct | `construct` | Reason |
+| --- | --- | --- |
+| A box's `icon` that is not a name of the deck icon list (REQ-RC-119) | `icon` | The builder and the renderer hold glyphs for that list only. For any other name the pinned Mermaid draws a placeholder in a font outside the deck's. |
+| A participant's `icon` | `icon` | It draws an image element from an address or a reference in the text. |
+
+Part 2, a new section 9.5, `Icons`, after §9.4, with one requirement and
+one table. Proposed:
+
+> REQ-RC-119 (proposed)
+> A flowchart box MAY name one icon of the deck icon list, Table 9-C, in
+> its `icon` member, written as `deck:` followed by the name. Omitting it
+> draws the box as its shape. The form's other members, `img` excepted
+> (Table 9-A), are drawn as the pinned Mermaid draws them. The builder's
+> diagram frame and the renderer MUST
+> draw a listed icon from glyph data that ships with the slide kit, the
+> same in both, and MUST NOT take a glyph from an address, a font or a
+> file outside the installation. The glyphs are part of the slide kit's
+> visual design and are pinned with the renderer toolchain (Reporting
+> §20). Adding a name is a revision of this NLSpec.
+
+Proposed Table 9-C, the deck icon list, forty names:
+
+| Group | Names |
+| --- | --- |
+| Hosts and devices | `server`, `workstation`, `laptop`, `phone`, `printer`, `camera`, `container`, `controller` (an industrial controller), `storage`, `usb` (removable media) |
+| Networks | `internet`, `cloud`, `firewall`, `router`, `switch`, `wifi`, `vpn` |
+| People and accounts | `user`, `group`, `admin`, `service-account`, `attacker` |
+| Data and services | `mail`, `database`, `file`, `folder`, `backup`, `web` (a web application), `api`, `chat` |
+| Security | `key`, `lock`, `certificate`, `shield`, `alert` |
+| Code and tools | `script`, `terminal`, `malware`, `command-and-control` |
+| Places | `building` |
+
+Part 3, Table 16-A gains one row. Proposed:
+
+| Scenario label | Scenario | Pass condition |
+| --- | --- | --- |
+| `RC-FIX-126` | A flowchart whose boxes name icons of the deck icon list, laid out by ELK and with hand placement; a box that names an icon outside the list; a sequence participant with an `icon`. | The first two draw their glyphs with no request, export, and are byte-identical in two drawings. The others save and are not drawn, and the builder and a failed export name `icon`. |
+
+Part 4, §1 gains one sentence. Proposed:
+
+> Version 2.8.0 adds the deck icon list (REQ-RC-119, Table 9-C): a
+> flowchart box draws a listed icon from glyphs that ship with the slide
+> kit, and Table 9-A keeps refusing every other icon; it changes no
+> member, route or error code.
+
+Part 5, Core 04 REQ-04-046d, third paragraph. Now:
+
+> or an image, an icon or another outside resource, whether named by
+> `img`, `icon`, box metadata or `url(` in a style.
+
+Proposed:
+
+> or an image, an icon other than a flowchart box's icon of the deck icon
+> list (Report Composition REQ-RC-119), or another outside resource,
+> whether named by `img`, `icon`, box metadata or `url(` in a style. An
+> icon of that list MUST be drawn from glyph data that ships with the
+> builder and the render sandbox, and MUST NOT cause a request.
+
+Part 6, Core 04 AC-681. Now:
+
+> an `img` or `icon` member or other box metadata naming an image, an
+> icon or an address,
+
+Proposed:
+
+> an `img` member, a box's `icon` naming an icon outside the deck icon
+> list of Report Composition REQ-RC-119, a participant's `icon`, other
+> box metadata naming an image or an address,
+
+Part 7, Core 04 AC-684. Now:
+
+> and a diagram that names
+> an icon, start no network request from the diagram frame to any origin,
+
+Proposed:
+
+> a flowchart that names an icon of the deck icon list of Report
+> Composition REQ-RC-119, and a diagram that names any other icon, start
+> no network request from the diagram frame to any origin,
+
+Part 8, Design §13.2, the drawing paragraph, after this sentence. Now:
+
+> The line tool sets an arrow's line and which of its ends have
+> arrowheads: the end, the start, both, or neither.
+
+Proposed, added after it:
+
+> The shape tool sets a box's shape or gives the box one icon of the
+> owner's deck icon list (Report Composition REQ-RC-119); it lists each
+> icon by its glyph and its name and offers `No icon`. The glyphs are
+> deck content drawn by the owner's slide kit, not icons of §3.11.
+
+If AL-4 is adopted too, its suggestion sentence gains the icon names:
+after `the text already holds` it reads `, and after icon: the names of
+the owner's deck icon list`. Both were adopted, and this clause was not
+applied with them: it stands in a note, outside the quoted text. It was
+adopted next as AL-4a (section 7.9).
+
+Grounds, read in the pinned Mermaid and run by WS-0 (section 3.3, item 5):
+
+- A flowchart box's icon is drawn from a pack the host registers as data
+  or as a loader of its own. Mermaid itself fetches nothing for it. A name
+  with no registered pack draws a blue square holding a `?`. The adopted
+  ground, that Mermaid fetches the icon, does not describe this version.
+- A sequence participant's `icon` is another thing: an `image` element
+  with the address typed, or a `use` element with a reference. Reporting
+  Table 24-E forbids both elements, so this refusal stays.
+- An icon name is lowercase letters, digits and single hyphens after its
+  prefix, which every name in Table 9-C meets. `deck` is the prefix WS-0
+  drew with.
+- The client's icon family, as installed, holds a glyph for each of the
+  forty meanings. One candidate, a fingerprint, has none and is left out.
+  The glyphs chosen are WS-6's to confirm by eye: `server`, `monitor`,
+  `laptop`, `smartphone`, `printer`, `cctv`, `container`, `cpu`,
+  `hard-drive`, `usb`; `globe`, `cloud`, `brick-wall-fire`, `router`,
+  `network`, `wifi`, `globe-lock`; `user`, `users`, `user-cog`, `bot`,
+  `skull`; `mail`, `database`, `file`, `folder`, `database-backup`,
+  `app-window`, `webhook`, `message-square`; `key`, `lock`, `file-badge`,
+  `shield`, `triangle-alert`; `file-code`, `square-terminal`, `bug`,
+  `radio-tower`; `building-2`.
+- An icon box is a box: it counts toward `flowchart_boxes`, and dimming,
+  reveals and hand placement treat it as one. Beside `icon` the form reads
+  `form`, `label`, `pos`, `h` and `w`.
+
+Choices this draft makes, each the maintainer's to change:
+
+- The list is in the NLSpec, as D-2 planned, so a refusal names a closed
+  list the analyst can read. The other form leaves the names to the slide
+  kit and keeps only the rule in the NLSpec; adding an icon then needs no
+  revision.
+- The shape tool holds the icons, so the ribbon gains no control (K-19).
+- The Incident panel's boxes and drafted maps keep their shapes. Giving a
+  host or an account an icon there would change REQ-RC-143's maps.
+
+Not covered: no PDF of an icon was looked at (WS-0 read its operators).
+The drawing editor does not read the box form `@{ ... }` today, so until
+WS-6 teaches it, a flowchart with an icon is edited as text only.
+
+### 7.4 AL-4, the diagram text field (G-7)
+
+Adopted on 2026-12-26 and applied in Design 0.19.0. The reading the
+plan asked for is done: §12.1 needs no row.
+
+- Design §12.1 makes a multiline text field in a panel an instance of the
+  Text input/editor family, and the field already takes that family's
+  `invalid` state while a diagram is not drawn. An editor with line
+  numbers stays that instance.
+- A suggestion list is an owned child popup of the field. §8.5 dismisses
+  such a popup before its parent, by its declared dismissal, and §12.1
+  has the Menu item family for its entries. The declaration is what this
+  unit adds.
+
+One new paragraph pair, placed after the paragraph that begins `A diagram
+block's Mermaid text MUST be editable in the drawer`. Proposed:
+
+> Design contract. The drawer's Mermaid text field is a multiline
+> instance of the Text input/editor family of §12.1. It MUST show each
+> line's number beside the line; the numbers are not part of the field's
+> text or of its accessible value. When a fault names a line, the field
+> MUST mark that line where it stands, in `{colors.semantic-conflict}`,
+> the color of the family's `invalid` variant, with a marker beside the
+> line's number as the cue other than color. The first line the drawing
+> editor cannot read is marked the same way in `{colors.ink-muted}`,
+> since that diagram is still drawn. The messages below the field name
+> the line and stay the field's accessible description. Tab and Shift+Tab
+> move focus out of the field and insert nothing.
+>
+> Design contract. The field MAY offer suggestions for the word at the
+> caret: the keywords that begin a diagram of each type the owner allows
+> (Report Composition REQ-RC-110), and the names of the boxes,
+> participants and states the text already holds. Omission behavior:
+> without suggestions the field is the text field above and no key
+> changes meaning. The suggestion list is the field's owned child popup
+> under §8.5, and its entries are Menu items of §12.1, except that
+> keyboard focus stays in the text and Space types a space. The list
+> opens on Ctrl+Space, and by itself while a word that begins an entry is
+> typed; typing narrows it, and it closes when no entry matches. No entry
+> takes the `focused` variant when the list opens. Down Arrow and Up
+> Arrow move that variant through the entries, and Enter then inserts the
+> entry that has it; until an entry has it, Enter ends the line. Escape
+> closes the list and nothing else.
+
+What follows with no change of words:
+
+- The paragraph above it keeps the 500 ms rule, the last good drawing and
+  `the error shows its line next to the text`. Today only a parse fault
+  names a line; a refused construct gains one when its check reports the
+  statement, which G-7 plans.
+- §14.2 keeps its row for diagram text that stops parsing. A suggestion is
+  read through the field's active option, not a live region, so the
+  matrix gains no row.
+- §8.5 needs no row: with the list closed, Escape follows the Report
+  builder rows as today.
+
+Two departures the draft states in its own words, for the maintainer's
+eye. §12.2 gives `menu_item.focused` the focusability `tabbable` inside a
+menu, and §8.4's row for a menu or popover selects with Enter or Space.
+Here focus stays in the text and Space types.
+
+A consequence for D-3. Design §13.2 forbids a builder-only color scale
+outside the slide. The field's coloring of keywords is therefore limited
+to the existing ink tokens and to weight; it gets no hues of its own.
+
+Not covered: undo inside the field (D-4) is not in this unit, and was not
+compared with today's text box in this step.
+
+### 7.5 AL-8, further diagram types (G-12)
+
+Adopted on 2026-12-26 and applied as Report Composition 2.9.0. Offered
+beside AL-2, whose words Part 1 assumes; adopted alone, the list keeps
+today's five types and gains these three.
+
+Part 1, REQ-RC-110, first sentence. Proposed, in place of AL-2's:
+
+> A diagram's `mermaid` member holds Mermaid text of one of these types:
+> flowchart, sequence, Gantt, timeline, state, bar and line chart
+> (Mermaid's `xychart`), pie chart, quadrant chart, Sankey and fishbone
+> (Mermaid's `ishikawa`).
+
+Part 2, Table 9-A gains three rows after AL-2's. Proposed:
+
+| Construct | `construct` | Reason |
+| --- | --- | --- |
+| A quadrant chart with more than 160 points | `quadrant_points` | As above. |
+| A Sankey diagram with more than 160 links | `sankey_links` | As above. |
+| A fishbone diagram with more than 160 causes (every line after the first) | `fishbone_causes` | As above. |
+
+Part 3, REQ-RC-112. Now:
+
+> State diagrams MUST use ELK.
+
+Proposed:
+
+> State diagrams MUST use ELK. A Sankey diagram's links MUST each be
+> drawn in one plain color: the pinned Mermaid's default link color is a
+> gradient, and the deck SVG list refuses the `url()` value a gradient
+> needs.
+
+Part 4, Table 16-A gains one row. Proposed:
+
+| Scenario label | Scenario | Pass condition |
+| --- | --- | --- |
+| `RC-FIX-127` | A quadrant chart, a Sankey diagram and a fishbone diagram, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, two drawings are byte-identical, and the Sankey's drawing holds no gradient. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
+
+Part 5, §1 gains one sentence. Proposed:
+
+> Version 2.9.0 adds three diagram types, the quadrant chart, the Sankey
+> and the fishbone, with their bounds in Table 9-A and the Sankey's link
+> color in REQ-RC-112; it changes no member, route or error code.
+
+Grounds, from the first scratch run, read as the table of section 7.2:
+
+| Drawing | Time, ms | Passive SVG, KB | Elements |
+| --- | ---: | ---: | ---: |
+| Quadrant chart, 160 points | 89 | 196 | 515 |
+| Sankey, 160 links | 142 | 208 | 541 |
+| Fishbone, 160 causes | 108 | 345 | 699 |
+| Fishbone, 320 causes | 233 | 686 | 1,387 |
+
+- 160 is the count the table's other rows use, and each type at 160 is
+  well under the state diagram of section 7.2. At 320 the fishbone passes
+  it in size.
+- No type has a statement that links, calls or fetches. The Sankey's text
+  is rows of source, target and value; the fishbone's is indented lines.
+  The quadrant chart has `classDef` and four point styles, which its data
+  module holds to a whole number, a hex color or a pixel size, and its
+  lexer has no parenthesis, so `url(` does not parse. Table 9-A's `url(`
+  row already names `classDef` for any type.
+- REQ-RC-113 holds on the converted drawing. Mermaid's own output of a
+  Sankey differs between two drawings, and the converted bytes are the
+  same (section 3.3, item 12).
+- The conversion drops the Sankey links' blend style, so links that cross
+  print in their plain colors.
+- A label holding a script tag, an image tag and a Vue expression ran
+  nothing, made no element and started no request in any of the three. A
+  `<br>` is drawn as typed in the Sankey, and in the quadrant chart's
+  title and quoted names; in the fishbone it breaks a line (section 7.8;
+  corrected by WS-12, F-29, from "dropped in the fishbone").
+
+The same consequences follow as for AL-2: REQ-RC-111, the ignored
+members, Core 04 AC-680 to AC-682, and Design's text-only editing.
+
+Not covered: no PDF of these types was made; that criterion is WS-12's.
+
+### 7.6 AL-10, marked changes (G-14)
+
+Adopted on 2026-12-26 and applied in Design 0.19.0, in three places. The
+adoption confirms the reading of REQ-RC-142 given below.
+
+Part 1, the paragraph on a diagram block's text, its last sentence. Now:
+
+> Apart from that message, the reasons a diagram or image is not drawn or
+> shown, and the changed-record markers described below, the builder MUST
+> NOT warn about, refuse, or mark deck content.
+
+Proposed:
+
+> Apart from that message, the reasons a diagram or image is not drawn or
+> shown, and the changed-record markers and marked differences described
+> below, the builder MUST NOT warn about, refuse, or mark deck content.
+
+Part 2, the changed-record paragraph, after this sentence. Now:
+
+> activating the marker opens the same menu.
+
+Proposed, added after it:
+
+> When a record of the block offers `Update`, the menu also offers
+> `Compare`, which opens the block's controls in the drawer and says so
+> in its accessible description. There, for each such record, the builder
+> shows the whole text now in the block or label and the whole text
+> `Update` would put there, with each removed word struck through and
+> each added word underlined, and it offers `Update` and `Keep mine`. A
+> mark is drawn in the text's own ink, and each run of marked words has
+> the accessible name `Removed` or `Added`.
+
+Part 3, the save-state paragraph, after this sentence. Now:
+
+> In a conflict, the canvas MUST show both versions of each such slide
+> side by side at the same scale, with one action to keep each.
+
+Proposed, added after it:
+
+> Under the two versions the canvas MUST list what differs between them:
+> the slide's title, its speaker notes, and each differing block in slide
+> order. For the title, the notes and a text block it shows both texts and
+> underlines in each the words the other lacks; for a diagram block it
+> shows both Mermaid texts and underlines in each the lines the other
+> lacks. Each underlined run has an accessible name that says which
+> version holds it. A block that differs in another way, or that only one
+> version holds, is named without marks, and a version in which the slide
+> was deleted has no list. The comparison, the list and their marks are
+> builder controls, not slide content, and are not drawn in thumbnails,
+> in presenting, or in an export.
+
+What follows with no change of words:
+
+- Composition REQ-RC-106 defines what `Update` puts, so the panel shows
+  that text and invents none. REQ-RC-141 already has the builder show both
+  sides of a slide. REQ-RC-142 limits the notices the builder gives on
+  what content says or cites; a difference mark is part of the two choices
+  those requirements already put to the analyst, and says nothing about
+  the content. That is this draft's reading. If the maintainer reads
+  REQ-RC-142's list as closed over every mark, AL-10 needs one clause
+  there and becomes a Composition patch as well.
+- §8.5 row 14 closes the drawer and returns focus to the control that
+  opened it. §12.6 is the source of the `says so` clause.
+- §14.2 keeps its rows for changed records found and for a completed
+  update or keep. The marks are read in place, so the matrix gains no
+  row.
+- The marks add no color, which the semantic-state paragraph requires of
+  a builder state: a strike or an underline is the cue.
+
+Two things the reading added to G-14:
+
+- Where the comparison sits. G-14 said the block's controls. Those are
+  in the drawer, which stays closed until asked for, and the menu's items
+  show 60 characters of the new text. The draft adds one menu item that
+  opens them.
+- Speaker notes. The conflict view draws each version's slide, and notes
+  are never drawn on a slide. Two versions that differ only in their
+  notes are the same picture twice today, so the list names the notes.
+
+Not covered: where the list sits when the canvas is short, and whether
+the conflict view scrolls today, were not read.
+
+### 7.7 Gaps that need no unit
+
+- G-1, confirmed. REQ-RC-112 fixes the security settings, the IDs, the
+  font, the filters and the layout engines, and leaves `the rest of the
+  profile` to the slide kit's visual design. Colors are that rest. Design
+  §13.2 lets the slide kit choose the colors and binds the choice to
+  4.5:1 for text and 3:1 for marks; G-1's result gives the ratios it met
+  and the two older line colors it left.
+- G-2, confirmed, with two readings left to the maintainer. Design §3.10
+  keeps a label on a destructive action, and Delete has one. An icon-only
+  control needs an accessible name and a focus indicator, and Undo and
+  Redo have both. §3.11 binds an icon drawn for a registered meaning to
+  its registry ID: Delete uses `delete`, and the other 31 meanings are
+  not registered, like the 21 application glyphs before them.
+  - Size. §3.10 gives 16 px for dense inline affordances and 20 px for
+    toolbar controls. The ribbon's icons are the icon module's default,
+    16 px, and no site in the client passes 20. Whether a ribbon command
+    is a toolbar control in that sense is a reading. At 20 px each
+    control is 4 px wider.
+  - Rows. §13.2 gives editors `one ribbon row of slide and canvas
+    tools`. Before WS-2 the ribbon already ran to two lines at 1024 and
+    768 px and with an image selected at every size, so the built product
+    reads the phrase as the band and not as a line count. WS-2 adds a
+    line in seven of the sixteen measured cases (K-19).
+- G-4 and G-11 were not read in this step. G-4's reading, of the Testing
+  Harness NLSpec's tool lists, is the first step of WS-4, which Q-5 no
+  longer holds. G-11's, of Reporting §20 with the contract-change rule, is
+  not needed: Q-6 declined it.
+
+### 7.8 Found on the way
+
+F-18 in section 4 records it: REQ-RC-112 and Core 04 AC-680 say a label is
+drawn as the characters typed and that a `<br>` breaks a line, for every
+allowed type. The pinned Mermaid is looser than those words for the types
+allowed today. It is outside the five units and is reported, not changed.
+### 7.9 Held from the adoption, then adopted
+
+One clause was held from the adoption of the five units. The maintainer
+adopted it on 2026-12-26 with the instruction "adopt AL-4a, the icon names
+among the diagram editor's suggestions", and it is applied, and since
+2026-12-27 committed on `main`, as
+Design 0.19.1. The record is "Report builder authoring libraries AL-4a" in
+Appendix J: one paragraph in §J.1, one row in §J.2, and a later-records
+entry on the row of the five units.
+
+| Unit | Document | Change | State |
+| --- | --- | --- | --- |
+| AL-4a | Design §13.2 | The suggestion sentence of AL-4 gains the icon names. A Design patch. | Adopted 2026-12-26 as Design 0.19.1 |
+
+In the paragraph that begins `Design contract. The field MAY offer
+suggestions`. Now:
+
+> and the names of the boxes, participants and states the text already
+> holds.
+
+Proposed:
+
+> and the names of the boxes, participants and states the text already
+> holds, and after `icon:` the names of the owner's deck icon list
+> (Report Composition REQ-RC-119).
+
+Without it the field's suggestions were the type keywords and the names
+in the text, and WS-7 would have offered no icon names.
+
+- Applied as the five units were: the words were taken from this section
+  by script, staged, reviewed and then written, and the written files
+  equal the staged ones. The adopted clause stands once in Design and the
+  earlier form of the sentence is gone. The added words hold none of
+  Design §2.1's patterns.
+- One reading goes with it, and the record states it. The clause does not
+  say "in a flowchart". The list it names is REQ-RC-119's, which a
+  flowchart box alone draws from, and a participant's `icon` stays refused
+  (Composition Table 9-A). The suggestions are optional, so WS-7 offers
+  the names in flowchart text only.
+
+### 7.10 AL-11, the Go binaries' license texts in the image (G-4)
+
+Drafted on 2026-12-27 by WS-4. The maintainer adopted it the same day
+with the instruction "Yes, commit the two to the work tree branch and
+adopt AL-11", and it is applied, and since 2026-12-27 committed on
+`main`, to the Testing Harness
+NLSpec. The record is "Report builder authoring libraries AL-11" in
+Appendix J: one paragraph in §J.1 and one row in §J.2. Nothing of it is
+built.
+
+- Applied as the earlier units were. The words were taken from this
+  section by script, staged, reviewed and then written, and the written
+  files equal the staged ones. Each adopted passage stands once in the
+  NLSpec and each replaced one is gone. The trace tool's counts are the
+  same before and after.
+- Two marks were added, as that NLSpec marks its changes: the
+  requirement's opening mark gains "amended 2026-12-27, AL-11", and the
+  new paragraph opens "(Added 2026-12-27, AL-11.)" where the draft said
+  "on the day of adoption".
+- The NLSpec carries no document version, so none moved. No ledger row
+  of Appendix J covers TH-HARNESS-REQ-884, so no later-records cell
+  changed.
+- Read before applying: no other adopted sentence restates the image's
+  inputs. Core 04 names the application image and says nothing of the
+  files it holds beyond its three tools.
+- The product follows this unit since the Go half of WS-4 was built on
+  2026-12-27 (G-4's result), as commit `b98cc5a7b` on its branch in the
+  worktree. `main` does not hold it.
+
+The reporting runtime and the web client carry their texts without a
+unit. One is the reporting-runtime installation and the other is inside
+the server binary, and the adopted sentence names both as inputs. The Go
+modules' texts are neither, and the producer would read two places it
+does not read today: the Go module cache and the Go distribution. The
+harness NLSpec owns the image's producer, so the change is offered
+there.
+
+In TH-HARNESS-REQ-884, the first paragraph. Now:
+
+> The application image is a function of its
+> inputs: the image file, the three binaries, the reporting-runtime
+> installation and the build's fixed options.
+
+Proposed:
+
+> The application image is a function of its
+> inputs: the image file, the three binaries, the license texts of the
+> Go binaries it holds, the reporting-runtime installation and the
+> build's fixed options.
+
+One new paragraph, placed after the paragraph that ends `The build tag
+is the one resource it reserves.` Proposed:
+
+> (Added on the day of adoption, AL-11.) The license texts are a
+> directory the image producer stages for the build from the Go binaries
+> the image will hold: the three, and the sandbox launcher in the
+> reporting-runtime installation. It reads each binary's own build
+> information. For every module named there other than this
+> repository's own, it takes each file at the root of that module in
+> the Go module cache whose name marks a license, copying, notice or
+> patents file. It adds the `LICENSE` and `PATENTS` of the pinned Go
+> distribution. A named module that the cache does not hold, or that
+> has no such file, fails the producer and names the module. The
+> directory's bytes follow from the binaries, the module cache and the
+> distribution, and the producer's key covers the code that stages it.
+> The image file copies the directory after the binaries. The directory
+> is temporary producer work under TH-HARNESS-REQ-817 and no release
+> inventory.
+
+In TH-HARNESS-AC-226, the cases. Now:
+
+> the same inputs again, and a changed binary;
+
+Proposed:
+
+> the same inputs again, a changed binary, and a binary that names a
+> module with no license file;
+
+In TH-HARNESS-AC-226, the expected result. Now:
+
+> the same inputs with the image present build nothing, and a changed
+> binary builds again;
+
+Proposed:
+
+> the same inputs with the image present build nothing, a changed
+> binary builds again, the staged texts are those of the modules the
+> binaries name, and a module with no license file fails the producer
+> by name;
+
+Notes for the reader of the draft:
+
+- Measured in scratch space on 2026-12-27 from the binaries' build
+  information (F-34): 64 third-party modules, every one with a license
+  file in the module cache, 538,174 bytes in all. The files are 46
+  `LICENSE`, 17 `LICENSE.txt`, one `COPYING`, five `PATENTS`, and five
+  notice files. The Go distribution adds a `LICENSE` of 1,453 bytes and
+  a `PATENTS` of 1,303.
+- The staging reads files only. It runs no Go command, so the planner's
+  offline Go command is not involved.
+- What adoption would build: a small Go tool on the standard library
+  (D-23), the staging in the image producer with its key, one copy line
+  in `deploy/mvp/Containerfile`, the cases of AC-226, and one sentence
+  of the deployment README. The record goes in Appendix J.
+- The release packager collects a file from the image when its name is
+  a copyright, license or notice name. It would collect these `LICENSE`
+  and notice files and not `COPYING` or `PATENTS`. That rule is the
+  packager's and is not part of this unit (F-33).
+- Not offered: a text embedded in each binary. Q-7 gives the reason.
+- Corrected by the build, 2026-12-27. The staging runs the pinned Go
+  command twice, for each binary's build information and for the
+  distribution's directory; both read and fetch nothing. The tool is a
+  module of the producer and not a Go program (D-23). The built image
+  holds 76 files: the 74 counted above and the distribution's two.
+
+## 8. Workstreams
+
+| Workstream | Gap | Depends on | Status |
+| --- | --- | --- | --- |
+| WS-0 Baseline and pins | All | None | DONE 2026-12-26 at `c113eaef6`; two rows left to WS-10 and WS-V (section 3.3, item 1) |
+| WS-S Specification units | G-3, G-5 to G-10, G-12 to G-14 | The decision each unit waits on | DOING: AL-2, AL-3, AL-4, AL-8 and AL-10 adopted and applied 2026-12-26 (section 7.1), AL-4a after them (section 7.9), and AL-11 on 2026-12-27 (section 7.10); AL-1 waits on Q-3, AL-5 on Q-1 and Q-2, and AL-6, AL-7 and AL-9 on AL-5 |
+| WS-1 Diagram colors | G-1 | WS-0 | DONE 2026-12-26, commit `0fba5600a` on `rb-authoring-ws1-diagram-colors`, on `main` since the merge `0ce536b91`; its goldens were refreshed by WS-2 (K-18) |
+| WS-2 Ribbon icons | G-2 | WS-0 | DONE 2026-12-26, commit `eb6a79c08` on `rb-authoring-ws2-ribbon-icons` above WS-1's commit, on `main` since the merge `0ce536b91`; nine goldens refreshed |
+| WS-3 Symbols font | G-3 | WS-0, Q-3, AL-1 | TODO |
+| WS-4 Third-party notices | G-4 | WS-0; AL-11 for the Go half | DONE 2026-12-27, on `main` since the merge `0ce536b91`: the reporting runtime and the web client carry their texts (commit `a7926e039` on `rb-authoring-ws12-diagram-types`, above WS-12's commit); the image holds the Go binaries' texts and `gcc-16-base` is pinned (commit `b98cc5a7b` on `rb-authoring-ws4-go-license-texts`, above it) |
+| WS-5 Charts | G-5 | WS-1, AL-2 | DONE 2026-12-26, commit `5cb651729` on `rb-authoring-ws5-charts` above WS-2's commit, on `main` since the merge `0ce536b91`; it also repairs a browser row WS-2 left failing (F-23) |
+| WS-6 Diagram icons | G-6 | WS-1, WS-4, AL-3 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b` |
+| WS-7 Diagram text editor | G-7 | WS-4, AL-4 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `cd4625356` on `rb-authoring-ws7-diagram-text-editor`, above `baf9fa7de` |
+| WS-8 Text form | G-8 | Q-1, Q-2, AL-5 | TODO |
+| WS-9 Colored code | G-9 | WS-4, WS-8, AL-6 | TODO |
+| WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8, AL-7 | TODO |
+| WS-11 Renderer PDF library | G-11 | WS-0, Q-6 | NOT PLANNED: Q-6 answered 2026-12-27, the renderer stays on `pdf-lib` 1.17.1 |
+| WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
+| WS-13 Tables in slide text | G-13 | WS-8, WS-10, AL-9 | TODO |
+| WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
+| WS-V Closing validation | All | Every workstream above | TODO |
+
+WS-4 comes before the first workstream that bundles a new package, so each
+library arrives with its notice. Since 2026-12-27 that holds for an npm
+package: the web client's text and the installation's files follow from
+what is bundled and installed. WS-6, WS-7 and WS-14 add npm packages and
+no Go module, so the Go half does not hold them.
+
+WS-11 is not planned: Q-6 kept the renderer on `pdf-lib` 1.17.1.
+
+WS-12 reuses WS-5's way of adding a type. WS-13 is the last of the text
+workstreams. WS-14 waits on WS-4 because it bundles a library, and on no
+other builder workstream.
+
+### 8.1 WS-0, baseline and pins
+
+All scratch work is outside the tree. Exit: each item below is recorded
+with its figure. Section 3.3 holds the figures and section 12 the entry.
+
+1. The owner IDs and rows that cover the builder, the slide kit, the deck
+   export and their visual rows, and a passing baseline of each, with the
+   explicit-only visual rows.
+2. Sizes today, raw and compressed: the entry chunk, the chunk that holds
+   the builder, and the diagram frame document.
+3. A scratch deck with ✓, ✗, ⚠ and the other symbols analysts use, exported
+   through the product's renderer runtime: which print as boxes. The
+   symbols font's coverage of that list, and the font that holds any it
+   lacks.
+4. One bar and line chart and one pie chart drawn with the deck profile and
+   converted: the keywords the pinned Mermaid accepts, anything the
+   conversion refuses, and byte identity across two drawings.
+5. One flowchart box with an icon from an inline pack, under ELK and under
+   the placed layout: the conversion's result, and the icon in a scratch
+   PDF.
+6. For each candidate package: exact version, license field, license file,
+   and size in the bundle. For each language of D-5: that its grammar loads
+   under the JavaScript regex engine.
+7. What already ships: license banners kept in the built bundle, license
+   files in the renderer's package directory and browser, and the Go
+   modules linked into each binary.
+8. Whether a jsdom row can type into a ProseMirror view and a CodeMirror
+   view, tried in a scratch project.
+9. Where the server, the contracts and the fixtures name `markdown`, to
+   size WS-8.
+10. The tool that writes the font manifest and the font notice.
+11. Both PDF libraries over the same inputs, in a scratch project: the
+    renderer's PDF tests run against the fork; one deck export and one
+    generated-report export normalized by each library, compared by bytes
+    and by pages; the server's reader run over the fork's output; the
+    defaults of the fork's added options; and the fixtures that pin a
+    PDF's bytes or digest.
+12. One quadrant chart, one Sankey diagram and one fishbone diagram, as
+    item 4: drawn with the deck profile and converted, twice to the same
+    bytes. For the Sankey, the link colors that draw without a gradient,
+    and what the conversion does with the links' blend style.
+13. Both notice tools, in a scratch copy: whether `rollup-plugin-license`
+    runs under the web build's bundler and names the packages whose
+    modules the bundle holds; whether `go-licenses` runs offline over the
+    three binaries; whether each writes the same bytes twice; and each
+    list beside the release license report.
+14. `prosemirror-tables` and `diff` by the measures of item 6, and a table
+    cell typed into from a jsdom row, with item 8.
+
+### 8.2 Exit criteria of the other workstreams
+
+Each of WS-1 to WS-14 exits when its gap's "Passes when" holds, its targeted
+rows pass, each new test fails under a mutation, and this tracker records
+the result. WS-S exits when every unit is adopted, dropped, or recorded as
+waiting on a named decision. WS-V runs the affected rows over the whole
+diff, the rows outside `make check` that the diff touches, and one
+`make check`. `make release-check` follows only if the maintainer asks, and
+only after every issue has passed in isolation; WS-3 and WS-4 change the
+image's contents, which is the reason to ask.
+
+## 9. Execution rules
+
+- A library enters the tree only inside the workstream that uses it, with
+  its import boundary entry and its notice.
+- The slide kit stays the one drawing path. No editor library draws slide
+  content that the renderer does not draw with the same code.
+- An SVG allowance beyond Reporting Table 24-E and Table 9-B is a security
+  change. If WS-0 shows that charts or icons need one, AL-2 or AL-3 names
+  it and states why it is passive.
+- A test that typed into a text box keeps asserting the same behavior. If
+  jsdom cannot drive the new editor, the assertion moves to a browser row
+  and the catalog lists it; it is not dropped.
+- New test support lives in `*TestSupport` files, and every new test ID is
+  both rendered and read, as the selector contract lint requires.
+- Documentation-only steps run `make lint-markdown` and nothing else.
+- A workstream that changes a builder, slide kit or renderer file runs
+  `make test-slice OWNER=module.reportcomposition` as well as the affected
+  selection, because that selection holds no browser row (F-23).
+
+## 10. Risks
+
+| Risk | Effect | Answer |
+| --- | --- | --- |
+| K-1. The editing view differs from the drawn slide. | The builder stops showing what prints while a block is edited. | The editor uses the slide kit's elements and classes; G-10's 1 px criterion. |
+| K-2. jsdom cannot drive the editors. | Unit rows fail or prove nothing. | WS-0 item 8 found that jsdom drives both once three layout calls are stubbed. An assertion that needs real layout still moves to a browser row. |
+| K-3. The harness has fonts the product lacks. | A symbols test passes while the product prints boxes. | G-3 reads the font that drew the glyph, and the PDF's font list. |
+| K-4. A grammar does not load under the JavaScript regex engine. | A language of D-5 cannot be offered. | WS-0 item 6 found that all seven compile; the list of D-5 stands. |
+| K-5. The diagram frame grows. | Slower first drawing. | WS-0 item 2 gives the baseline; WS-3, WS-5 and WS-6 record the frame's size and first-drawing time. WS-5: 12.2 percent larger, ready 50 to 90 ms later, a first flowchart no slower (G-5's result). The pie's parser is nearly all of it. WS-6: 0.17 percent larger, ready and a first flowchart no slower (G-6's result). |
+| K-6. The passive conversion refuses chart or icon output. | G-5 or G-6 needs a new allowance. | WS-0 items 4 and 5 found none needed: icons and pie charts are admitted, and the bar and line chart needs one keyword the adopted table already allows. |
+| K-7. The deck document change is wide. | WS-8 touches the server, contracts, fixtures and guides at once. | WS-0 item 9 counts 238 lines in 60 files; WS-8 is last so nothing else waits on it. |
+| K-8. Other sessions edit the same documents. | A unit applied by line number lands in the wrong place. | Units are applied by matching quoted text, and files are written last. |
+| K-9. The `elkjs` license needs more than a notice. | A step this plan cannot define. | Since Q-5 (2026-12-27) the notices carry its EPL-2.0 text and the address of its source. The legal reading is still owed and the maintainer arranges it; WS-4 is not held for it. ELK stays as REQ-RC-115 requires. |
+| K-10. A Mermaid upgrade renames a chart chunk. | The frame build fails. | The build already fails closed on a missing chunk name, and since WS-5 on a missing grammar name. |
+| K-11. The fork reads or writes a PDF differently. | The server's reader refuses an export, a pinned digest moves, or an added option weakens a check. | Closed 2026-12-27: Q-6 declined the move. WS-0 item 11 found one byte of difference, the server's reader admitting the fork's output, and no pinned digest. G-11's criteria hold the options and the server's admission. |
+| K-12. The Sankey draws only with gradients. | It needs an SVG allowance or is left out. | WS-0 item 12 found three link colors that draw without one; the profile sets one. |
+| K-13. The table is adopted after the tree. | The document contract changes twice. | AL-9 is drafted and offered beside AL-5 (D-10). |
+| K-14. A notice tool does not fit the build. | The plugin fails under Rolldown, a tool needs the network, or the plugin's eight dependencies are more than the build should take for one file. | WS-0 item 13: `go-licenses` meets D-14's rule once pinned. The plugin cannot for the diagram frame (F-17), so a script serves the browser half. |
+| K-15. The builder's chunk triples. | The three libraries are 258 KB gzipped beside a 121 KB chunk, so the builder opens more slowly for every deck. | Settled for WS-7 (D-31): the diagram text field and its library are a chunk of their own that loads beside the builder's, and the builder's own load grew by 1,958 bytes gzipped (G-7's sizes). Still recommended for the other two: the visual editor loads when a text block is first edited and the highlighter when a deck first draws a code block with a language. WS-9 and WS-10 record their chunks' sizes against WS-0 item 2. |
+| K-16. The release license report names no npm package (F-16). | G-4 has nothing to compare the browser half with, and a release reviewer reads an inventory without any npm package. | WS-4 compares with the lockfile and each package's own license field. The producer's repair is harness work outside this plan and waits on the maintainer. |
+| K-17. Characters outside the deck fonts still differ. | After G-3 the canvas can show a symbol that the PDF prints as a box: twelve of the symbols tried, and any other character no deck font holds. | Not planned. G-3's fixture lists what the fonts hold, and Q-3 raises a closing face that would make the canvas show the box. |
+| K-18. The visual rows cannot see a diagram's colors change. | WS-1 changed eight builder captures and every visual row still passed, so the committed goldens show the old colors, and a later color regression would pass too. | The slide kit drawing test holds the exact colors. The next change that fails those captures' comparison refreshes them, and its reviewer should expect the grey boxes. WS-2 was that change: on 2026-12-26 its refresh replaced all eight on its branch, and `main` keeps the old ones until that branch is merged. The rule stays for later color changes. |
+| K-19. The ribbon has no spare width at the base size. | Before WS-2 a selected block left 23 pixels of the ribbon's row free at 1280 x 720. With icons, every editing state but the image's takes one more row at that size, and a row draws a height-bound slide about 6 percent smaller (G-2). G-5, G-6 and G-10 add ribbon tools. | A workstream that adds a ribbon control measures the ribbon's height and the slide's drawn size at the four supported sizes, before and after, as G-2's result does, and puts any further row to the maintainer before it refreshes a golden. |
+| K-20. A drafted unit goes stale before it is adopted. | Another session is editing Design and Appendix J in the main checkout, and Composition is open to the same. A replacement made from a stale quote fails to apply or lands in the wrong words. | Each unit quotes the adopted words it replaces. The script that matched the quotes is rerun against the files as they stand before a unit is applied, and a unit whose quote no longer occurs once is redrafted (section 7.1). |
+| K-21. The Mermaid patch is not carried across an upgrade. | The parser chunk's name changes with every Mermaid build, so the hunk no longer applies, and the telemetry conformance check fails on the built frame. | The frame's README names the hunk and the check. The failure is loud: `pnpm` refuses a patch that does not apply, and the check names the frame document. |
+| K-23. The Sankey plan and Mermaid's layout drift apart. | The plan repeats d3-sankey's column rule, and the height it leads to allows for the profile's node padding. A Mermaid upgrade that changed either would leave a tall column without room again, or size a drawing for columns it does not have. | The profile names the alignment and the padding, so a changed default does not reach a deck. The drawing test holds the plan's columns and every node's height against what Mermaid draws, for seven shapes (G-12's result). |
+| K-24. Mermaid misdraws text of the three further types that the kit does not check. | A drawing shows something other than its text, or the browser logs an error that fails a browser row. | As for K-22. One hundred and thirty-six texts were drawn with the kit and 86 of them with the built frame (G-12's result); the behaviors of F-30 that draw without an error are in the guide. |
+| K-22. Mermaid misdraws chart text the kit does not check. | A chart shows something other than its numbers, or the browser logs an error that fails a browser row. | The kit's drawing test and every browser row fail on an error the browser reports. Thirty-eight edge cases were tried on the built frame (G-5's result); the four behaviors of F-22 that draw without an error are in the guide. |
+| K-25. The renderer stays on a PDF library nobody maintains (Q-6). | A later Chromium prints a PDF that `pdf-lib` 1.17.1 refuses or misreads: exports fail, or the renderer's check passes over an object it did not see (F-12). | Accepted by the maintainer on 2026-12-27. The renderer's integration tests print with the pinned Chromium, so a pin move whose output the library refuses fails them. A misreading would not show there; the server reads every deck PDF again with its own reader. WS-0 item 11 shows the fork one header byte away if the question reopens. |
+| K-26. The Go binaries' license texts are not in the product. | Sixty-four modules and the Go distribution are distributed without the notices their licenses ask for. | Closed in the worktree on 2026-12-27: the image holds the texts (G-4's result). It stays open on `main` until the branch is merged. A module with no license file fails the image build by name, so a new dependency cannot ship without its text. |
+| K-27. Some components have no text in what ships. | Thirty-three npm packages of the reporting runtime are published without one. Chromium's license is in the image and too large for the release archive's notices, which also leave out the Go modules' `COPYING` and `PATENTS` files (F-33). | The installation's `NOTICE` names the 33 with what their metadata declares. The three GCC runtime packages have their text since `gcc-16-base` was pinned on 2026-12-27 (Q-8). The packager's rules are release tooling outside this plan and wait on the maintainer. |
+| K-28. The web notices are not what a reader expects. | The text lists dependencies whose code may not be in the client, and no screen links to it (F-37). | The text's opening lines say what it lists. The browser row holds seven packages by name, the `elkjs` entry and the order. A link is a Design matter outside this plan. |
+| K-29. The reporting runtime's system libraries are behind their security updates (F-38). | Chromium in the render sandbox runs on `libc6`, `libstdc++6`, `libexpat1` and eight more packages for which a security update is published and not taken. What the updates fix was not read. | Closed by Q-9 on 2026-12-27: the pin is at the snapshot of 2026-12-27, where no pinned package has a newer build. It ages again from that day; the comparison of F-38 is the check to repeat. |
+| K-30. A change to the installation's build tool alone is not retested (F-39). | The renderer row reports a cached pass over an installation it did not read. | After such a change, run `module.reporting.integration.renderer_slidev` with `CARTULARY_HARNESS_CACHE_MODE=off`. The key is harness work outside this plan and waits on the maintainer. |
+| K-31. The deck icon glyphs are a copy of one release of the family (D-26). | A glyph corrected upstream does not arrive, and the copy must keep its license text. | The renderer row checks the license lines in the installed file, and the kit's test holds the glyph table to a digest, so no glyph changes unnoticed. A refresh copies from a chosen release and is reviewed as deck content, since it changes what decks print. |
+| K-32. The Shape menu is long (F-43). | 55 items scroll, and an icon is found by the arrow keys or by scrolling. | The icons keep Table 9-C's group order. AL-4a's suggestions offer the names in the text field since WS-7. A grouped or searchable picker would be a Design change. |
+| K-33. A Shiki grammar or theme holds a word the telemetry check refuses (F-48). | D-5 lists Splunk, and `splunk` is one of the refused words, so WS-9's build would fail the conformance check on a grammar's name. | WS-9 reads its grammars for the listed words before it adds them. A grammar that holds one is renamed in a patch as Mermaid's parser was (WS-5), or the rule is narrowed by a specification unit; the maintainer chooses. |
+| K-34. A chunk that fails to load is not answered (F-48). | If the text field's chunk cannot be fetched, the drawer of a diagram block throws when it opens, as the builder does when its own chunk cannot. | D-31 starts the load with the builder's, so the two fail or arrive together. An answer for a failed chunk is application work outside this plan. |
+| K-35. The field leans on the library's unbound keys, class names and focus habits (D-32, D-36, F-45 to F-47). | An upgrade that binds Tab, renames a class the styles name or changes when it measures would change the field without a type error. | The four packages are exact pins. The unit rows and the browser row hold Tab, Escape, the marks on their lines under zoom and text spacing, and the presses; an upgrade reruns them. |
+| K-36. The bound rests on the library's `maxEditLength` (D-38, F-49). | An upgrade of `diff` that changes what the bound counts, or drops it, would bring back the long comparison without a type error. | `diff` is an exact pin. A unit title holds the bound from both sides, one edit within it and one past it; an upgrade reruns it and the timing script. |
+| K-37. WS-8 changes the text the comparison reads (G-14's note). | The comparison marks Markdown as stored. Once slide text is a tree, a marked word could be a piece of markup, or the comparison would not compile. | WS-8 changes the two functions that give the comparison its texts, `updateTexts` and `slideDifferences`, and the tests of both hold their output. |
+| K-38. The list is below the fold at 1280 × 720 (F-51). | An analyst may pick a version from the two drawings without scrolling to the list. | The heading `What differs` shows at the foot of the view there, and the drawings and actions keep their place. If the maintainer prefers the list first or beside the drawings, it is one component to move; AL-10 says "under". |
+| K-39. The image's base has libraries no plan step has compared with their updates (F-54). | The Go binaries run on the base image's C library, pinned by the image's digest. It may be behind as the system packages were. | Outside this plan. The maintainer decides whether to compare the base's digest with the current one; a move is a pin change like Q-9's. |
+| K-40. A failed run's runtime folder cannot be removed (F-55). | Every later run in the worktree prints `[RECOVERY-FAIL]` for `rb-q9-release-check-20261227a`. It holds no host admission and no Docker resource; six folders owned by user 65532 remain. | Waits on the maintainer: removing them needs that user's rights, through a container or `sudo`. `make test-run-recover` runs as the same user as the failed removal. |
+
+## 11. Considered and not planned
+
+From the survey, with its reasons:
+
+- tldraw needs a paid license for commercial production use. Highcharts and
+  Polotno are not open source. BlockNote's PDF exporter is GPL-3.0 or paid.
+- Excalidraw, React Flow, Konva and Fabric are MIT, but each draws on its
+  own canvas, so the builder would no longer show what prints.
+- Tiptap and Lexical have MIT cores at about twice ProseMirror's size.
+  Base UI would add a second set of controls beside the client's own.
+
+From this plan:
+
+- Fonts for Japanese, Arabic and emoji. They are larger, and no profile
+  declares those scripts.
+- Charts that read their numbers from the incident. The analyst types the
+  numbers; a bound chart is a feature of its own.
+- Slidev's own code coloring. Deck text is not Slidev syntax (REQ-RC-101),
+  so the slide kit colors code itself.
+- A rich editor for speaker notes and titles. REQ-RC-103 keeps them plain.
+- A blocking license gate in the harness. It needs a Testing Harness NLSpec
+  revision first (G-4).
+- A content security policy for the application shell. The search found
+  none. CodeMirror adds its styles to the page at run time: its
+  `style-mod` package puts a `style` element in the document's head. A
+  later policy would allow that element by a nonce, which the view takes
+  through its `EditorView.cspNonce` setting; WS-7 sets none, since no
+  policy exists. Whether the shell needs a policy is a separate question.
+- A PDF writer of the project's own in the renderer. The server has its
+  own reader, but writing a PDF is a larger surface than a maintained
+  library.
+- PDF/A output. The fork declares a conversion to it; no requirement asks
+  for it.
+- A move of the renderer to `@cantoo/pdf-lib` (G-11). The maintainer
+  declined it on 2026-12-27 (Q-6); the renderer stays on `pdf-lib` 1.17.1
+  (K-25). `@pdfme/pdf-lib`, the other maintained fork, was not read.
+
+From the second search, with licenses as the npm registry gives them:
+
+- Libraries for what REQ-RC-006 names as future-only: PptxGenJS (MIT) for
+  PowerPoint output, Yjs with `y-prosemirror` (MIT) for several people
+  typing in one slide, and `docx` (MIT) for written documents.
+  `y-prosemirror` syncs a ProseMirror document, so G-10 keeps that open.
+- Other chart libraries. Vega-Lite (BSD-3-Clause) and ECharts (Apache-2.0)
+  are larger than these charts need, and Chart.js and uPlot draw on a
+  canvas. Observable Plot (ISC) draws SVG on d3, which Mermaid already
+  brings; it is the candidate if charts ever read numbers from the
+  incident.
+- Tabler (MIT) and Material Design Icons (Apache-2.0) as diagram icon
+  data. Either is a second icon family beside the client's, to reconsider
+  only if D-2's list has gaps.
+- `tesseract.js` (Apache-2.0) to find text to cover in a screenshot. A
+  password it missed would look checked.
+- Floating UI and dnd-kit (MIT). The builder's menus and drags already
+  have keyboard paths.
+- `fast-diff` (Apache-2.0) in place of `diff`. It compares characters
+  only, and its last release was in 2023.
+- Mermaid's remaining diagram types (D-9).
+
+Found while planning and left alone: `lucide-react` is the one runtime
+dependency of the web client declared with a range (`^1.18.0`); the
+lockfile holds 1.18.0.
+
+## 12. Execution record
+
+- **2026-12-26.** Plan written. Baseline read as section 3.1 describes; no
+  build, test or export was run, and the tree holds no change beyond this
+  file. The survey's sizes, its license readings for the four libraries and
+  its report of missing symbols are not confirmed here; WS-0 items 3 and 6
+  own them. Two points go beyond the survey: the pinned Mermaid draws icons
+  only from host-registered packs (F-6), and record text is copied into
+  slide text unprotected (F-8). One point corrects its emphasis: the notice
+  gap sits beside an existing release license inventory, and that inventory
+  shows `elkjs` under EPL-2.0 (F-4). Checked with `make lint-markdown`.
+- **2026-12-26, G-11 added.** At the maintainer's request, after a second
+  search for libraries, with `main` at `e36ebde4d`. Read in the tree: where
+  `pdf-lib` is imported, pinned and named. Read from the npm registry and
+  the GitHub advisory database: both libraries' licenses, release dates
+  and advisories. The fork's published package was unpacked in a scratch
+  folder, its archive's digest matched the registry's, and its
+  declarations were read for each member the renderer uses. Nothing of it
+  was installed or run. The same search found four other candidates:
+  further Mermaid diagram types, `prosemirror-tables`, `diff`, and notice
+  tooling. The maintainer has not asked for them and they are not in this
+  plan. Checked with `make lint-markdown`.
+- **2026-12-26, G-12 to G-14 and the tools of G-4 added.** At the
+  maintainer's request: the four candidates the entry above names. Read in
+  the tree: the frame's chunk list, the three types' chunks in the
+  installed Mermaid with the SVG elements each drawer appends, the passive
+  conversion's element list, the changed-record menu, the conflict view,
+  the Design paragraphs on both, and the Go tool pins. Read from the
+  registries: the versions, licenses and dates of `prosemirror-tables`,
+  `diff`, `rollup-plugin-license` and `go-licenses`, and the plugin's hooks
+  from its published file. Nothing was installed, built or run, so no type
+  was drawn and no tool was tried. Checked with `make lint-markdown`.
+- **2026-12-26, WS-0 run.** At the maintainer's word, with `main` at
+  `c113eaef6` and another session at work in the main checkout. All
+  fourteen items of section 8.1 are measured, and section 3.3 holds each
+  figure. Rows ran through `make test-slice` in the worktree
+  `.claude/worktrees/rb-authoring-ws0`: 117 rows in five runs
+  (`rb-ws0-owner`, `-visual`, `-reporting`, `-ui` and `-harnessbrowser`,
+  each ending `-20261226a`), all passing and none from a cache. Everything
+  else ran in a scratch folder by direct tool runs, which are not
+  canonical verification. The candidate packages came from the npm
+  registry with install scripts off, `go-licenses` from the Go module
+  proxy into a scratch module cache, and the fonts from their upstream
+  repositories. No tracked file changed but this one, nothing is
+  committed, and the worktree with its run results is kept.
+  What the run changed here: F-3 is confirmed with its count. F-4 is
+  corrected: the first entry's statement that the release inventory shows
+  `elkjs` under EPL-2.0 was wrong. That license was read from the
+  package's own file, and the inventory names no npm package (F-16).
+  Charts need one keyword and no SVG allowance; icons and the three
+  further types need none, and D-9's condition on the Sankey is met. The
+  fork writes today's PDF but for one byte. `go-licenses` fits; the
+  notice plugin does not fit the diagram frame (F-17). New entries: F-16,
+  F-17, K-15 to K-17, and a choice added to Q-3.
+  Not done: the typing measurement row and the Recovery browser row
+  (section 3.3, item 1). The icons' PDF was read by its operators and not
+  looked at. No system package was checked for the symbols font. Each
+  library's size is its bundle alone, not its growth of the builder's
+  chunk. Checked with `make lint-markdown`.
+- **2026-12-26, WS-1 run.** At the maintainer's word ("do step 1, then
+  stop"), in the worktree `.claude/worktrees/rb-authoring-ws0` on a new
+  branch `rb-authoring-ws1-diagram-colors` cut at `c113eaef6`, which was
+  still `main`'s commit. Changed there and nowhere else:
+  `packages/slide-kit/src/mermaid-profile.ts` (the deck profile only;
+  Reporting's release profile is untouched) and
+  `packages/slide-kit/src/drawing.test.ts` (new checks inside the
+  registered title on the five allowed types, so no catalog change and
+  no generation). Nothing is committed and nothing is on `main`.
+  G-1's result holds the findings. Two things differ from the plan. The
+  gap named boxes, the timeline and the Gantt chart; the census found
+  Mermaid's colors in sequence diagrams and state transitions as well,
+  and all are set. I first set 57 variables; 23 of them changed no byte
+  of any drawing and were removed, so each remaining line is one the
+  test proves.
+  Verification, all in the worktree: `make format` (no change);
+  `make test-slice AFFECTED=check` over the two files, run
+  `rb-ws1-affected-20261226a`, 219 rows passed, none from a cache, lint
+  and type checks among them; the five explicit-only visual rows, run
+  `rb-ws1-visual-before-refresh-20261226a`, passed against the committed
+  goldens. A third run, `rb-ws1-visual-probe-20261226a`, carried a
+  temporary probe in the capture helper to keep each fresh capture; the
+  helper was restored from `HEAD` afterwards. The mutation passes and the
+  census ran by direct tool runs in a scratch folder, which are not
+  canonical verification.
+  Not done: no golden is refreshed, for the reason G-1 gives, so its
+  fourth criterion is open (K-18). `make browser-e2e-visual-update` was
+  not run: every comparison passes, and the target replaces only failing
+  ones. The change is not merged; `main` moves under another session,
+  and a merge waits on the maintainer's word. WS-S and WS-2 were not
+  started. Checked with `make lint-markdown`.
+- **2026-12-26, WS-1 committed.** At the maintainer's word, as `0fba5600a`
+  on `rb-authoring-ws1-diagram-colors`, one commit above `c113eaef6`: the
+  two slide kit files and nothing else. This tracker is not in the
+  commit and stays untracked in the main checkout. The branch is not
+  pushed and not merged. Checked with `make lint-markdown`.
+- **2026-12-26, WS-2 run.** At the maintainer's word, in the worktree on
+  the new branch `rb-authoring-ws2-ribbon-icons`, which starts at WS-1's
+  commit `0fba5600a`. Nothing is committed and nothing is on `main`.
+  The change is 26 files: the icon module, nine builder source files, two
+  builder unit tests, the builder's accessibility spec, three folder
+  READMEs, nine goldens and the golden manifest. G-2's result holds the
+  findings, the measurements, the proof and the golden refresh record.
+  One thing differs from the plan. The plan expected the ribbon to fit
+  and asked for a measurement; the measurement showed one more ribbon row
+  in seven of sixteen cases and a slide up to 6.3 percent smaller in six
+  of them (the row count was first written as six; WS-S corrected it). I
+  stopped and put three forms to the maintainer with figures and
+  pictures, and the maintainer chose the plan's form.
+  Verification, all in the worktree: `make test-slice AFFECTED=check`
+  over the 13 source and test files, run `rb-ws2-affected-20261226a`,
+  274 rows passed; the accessibility row alone, run
+  `rb-ws2-a11y-20261226a`, passed; the four visual runs G-2 names; then
+  `make test-slice AFFECTED=check` over all 26 files, run
+  `rb-ws2-affected-final-20261226a`, 302 rows passed with 9 of 59 units
+  from the cache, the import-boundary, type, lint, JSON-shape, catalog,
+  generated-artifact and visual-registry checks among them; and
+  `make lint-markdown`, which passed. Eight more runs of the
+  accessibility row carried a temporary probe or one style mutation each
+  (`rb-ws2-ribbon-probe-*` and `rb-ws2-mutation-*`); all eight ended in
+  a failure on purpose, and each file was restored afterwards. The
+  sixteen unit mutations ran by direct tool runs, which are not canonical
+  verification.
+  Not done: no commit, no merge and no push, which wait on the
+  maintainer's word. `make check` was not run; the affected rows cover
+  the change. Zoom and text spacing on an open deck were not newly tried
+  with the icons. Rollback is to drop the branch; `main` is untouched.
+  Next: the maintainer's answers in section 6, or WS-S for the four
+  units that wait on no decision. Checked with `make lint-markdown`.
+- **2026-12-26, WS-2 committed.** At the maintainer's word, as `eb6a79c08`
+  on `rb-authoring-ws2-ribbon-icons`, one commit above WS-1's
+  `0fba5600a`: the 26 files and nothing else, with the golden refresh
+  record in the commit message. This tracker is not in the commit and
+  stays untracked in the main checkout. The branch is not pushed and not
+  merged; merging it brings WS-1's commit with it. Checked with
+  `make lint-markdown`.
+- **2026-12-26, WS-S drafts.** At the maintainer's word, for the units
+  that wait on no decision. Section 7 now holds AL-2, AL-3, AL-4, AL-8
+  and AL-10 as proposed text. They are five; the earlier entries said
+  four, counting AL-4 as conditional. No specification file was changed,
+  nothing was adopted, and nothing was committed.
+  What the reading changed: AL-3 gained a Core 04 part; Design §12.1
+  needs no row for the diagram text field, and AL-4 is still needed in
+  §13.2; D-3's coloring is limited to ink tokens; the plan's fishbone is
+  named with Mermaid's `ishikawa`; G-14's comparison opens from a menu
+  item. F-18 and K-20 are new. G-1 and G-2 are confirmed as needing no
+  unit, with two readings of Design §3.10 and §13.2 left to the
+  maintainer (section 7.7). G-2's row count was corrected from six to
+  seven of sixteen cases, from the saved measurement.
+  Checks: the adopted text named in section 7.1 was read whole; ten
+  quoted passages each occur once in their file; 22 proposed blocks hold
+  none of Design §2.1's patterns; the figures come from two scratch runs
+  in the pinned Chromium, made while two other sessions' runs shared the
+  host. Scratch files are under the session scratchpad's `ws0/wss` and
+  `ws0/scripts` (`wss_check_section7.py` is the script K-20 names).
+  Not done: no PDF of a new type or an icon was made; undo in the
+  diagram field and the conflict view's layout when short were not read;
+  G-4's and G-11's readings wait with their workstreams.
+  Next: the maintainer adopts, changes or drops each drafted unit, and
+  answers Q-1 to Q-6. Checked with `make lint-markdown`.
+- **2026-12-26, five units adopted and applied.** The maintainer named
+  AL-2, AL-3, AL-4, AL-8 and AL-10 and chose the main checkout. Applied,
+  uncommitted: Report Composition 2.7.0, 2.8.0 and 2.9.0 (`document_version`
+  2.9.0), Core 04 REQ-04-046d, AC-681 and AC-684, Design 0.19.0 §13.2, and
+  the Appendix J record with its ledger row and three later-records
+  entries. Section 7.1 holds how it was applied and proved.
+  The pre-apply recheck re-read the saved rules for adoption, the cited
+  text and the forms of earlier records. It held one thing: the icon-name
+  clause of the suggestions, which was a note and not offered text
+  (AL-4a, section 7.9). Design's number is 0.19.0, not the 0.18.0 the
+  question gave, because the other session adopted a unit meanwhile; the
+  script reads the number from the file and matches every anchor by its
+  text. The Design and Appendix J changes sit in the same files as that
+  session's uncommitted work, so its next commit of those files carries
+  them, as the maintainer was told when choosing.
+  At adoption the product is not built for any of the five: WS-5, WS-6,
+  WS-7, WS-12 and WS-14 build them. Tests read no specification text, so
+  nothing fails meanwhile. The analyst guide is unchanged.
+  Not done: nothing is committed; no product file changed; `make check`
+  was not run, since the change is documentation.
+  Next: AL-4a, then WS-5 (charts), which AL-2 now opens; WS-4 and WS-11
+  wait on Q-5 and Q-6. Checked with `make lint-markdown`: 164 files, no
+  finding, and the trace counts unchanged at 1643 requirements, 710
+  criteria and 11672 pairs.
+- **2026-12-26, AL-4a adopted and applied.** At the maintainer's
+  instruction "adopt AL-4a, the icon names among the diagram editor's
+  suggestions". Applied, uncommitted: Design 0.19.1, one clause of the
+  suggestion paragraph of §13.2 and one version sentence; Appendix J, one
+  §J.1 paragraph, one §J.2 row and a later-records entry on the five
+  units' row. No other file changed. The other session had adopted
+  nothing more since Design 0.19.0. Section 7.9 holds the proof and the
+  one reading that goes with the clause. Every drafted unit that waits on
+  no decision is now adopted.
+  Not done: nothing is committed, and no product file changed.
+  Next: WS-5 (charts), which AL-2 opens; WS-4 and WS-11 wait on Q-5 and
+  Q-6. Checked with `make lint-markdown`.
+- **2026-12-26, WS-5 run.** At the maintainer's word ("do step 1, then
+  stop: WS-5: build bar, line and pie charts in the separate worktree"),
+  on the branch `rb-authoring-ws5-charts` above WS-2's commit. Bar and
+  line charts and pie charts draw in the builder and print in an export.
+  G-5 holds the result, D-15 to D-17 what was settled, and F-19 to F-24
+  what was found.
+  One decision was the maintainer's. The pie's parser put a refused word
+  into the built frame, and the telemetry conformance check failed. Asked
+  whether to patch Mermaid, hold the pie chart or narrow the rule, the
+  maintainer chose the patch; `make frontend-lockfile-update` then changed
+  the lockfile's seven patch-hash lines.
+  Three things went wrong on the way and are repaired in the same change
+  set. The affected selection passed twice while three browser rows it
+  does not hold would have failed; they were found by running the owner's
+  rows. A chart with too few values made the browser log errors, so its
+  refusal moved to before the drawing, and a bar below its axis joined it.
+  The pie's PDF page failed a measure that was wrong (F-24), and a row
+  from WS-2's commit failed by a rounding (F-23).
+  Runs, all in the worktree: `rb-ws5-affected-final-20261226b` (1,719
+  rows), `rb-ws5-owner-20261226b` (99 rows, 21 in a browser),
+  `rb-ws5-mutant-export-20261226b` (the renderer row failing under a
+  mutation, as intended), and two earlier passes and one earlier owner run
+  that the repairs superseded. Section 9 gains a rule.
+  Not done: nothing is committed or merged; `make check` was not run; the
+  visual rows and the Recovery and extensions rows that open a deck were
+  not run.
+  Next: the maintainer decides whether to commit WS-5 on its branch. WS-4
+  and WS-11 wait on Q-5 and Q-6; WS-6 follows WS-4, and WS-12 can follow
+  this step. Checked with `make lint-markdown`.
+- **2026-12-26, WS-5 committed.** At the maintainer's word, as `5cb651729`
+  on `rb-authoring-ws5-charts`, one commit above WS-2's `eb6a79c08`: the
+  29 files and nothing else. The message records the Mermaid patch as the
+  maintainer's choice, the three repaired browser rows, and the count the
+  WS-2 message has wrong (seven of sixteen cases, not six). This tracker
+  is not in the commit and stays untracked in the main checkout. The
+  branch is not pushed and not merged; merging it brings WS-1's and
+  WS-2's commits with it. Checked with `make lint-markdown`.
+- **2026-12-27, WS-12 run.** At the maintainer's word ("Start WS-12"), on
+  the branch `rb-authoring-ws12-diagram-types` above WS-5's commit. The
+  quadrant chart, the Sankey and the fishbone draw in the builder and
+  print in an export. G-12 holds the result, D-18 to D-20 what was
+  settled, F-25 to F-30 what was found, and K-23 and K-24 the new risks.
+  No decision was put to the maintainer. Three things were settled on
+  the way and are recorded as decisions: the Sankey's size and colors go
+  by a plan made from its text (D-18), a Sankey Mermaid cannot lay out is
+  refused before it is drawn (D-19), and the three types' colors and text
+  sizes (D-20).
+  Two of this tracker's own notes were wrong and are corrected (F-29).
+  A first mutation run caught 61 of 65 one-line changes. One of the four
+  was a setting equal to Mermaid's default, now removed. Three were the
+  setting that makes a drawing state its own size, which no test held
+  for any type; the drawing test now holds it for every type. The final
+  run caught 67 of 67, and nine more of the Go list and the builder's
+  sentences were each caught.
+  Runs, all in the worktree: `rb-ws12-owner-20261227a` (99 rows, 21 in a
+  browser, all passed), `rb-ws12-affected-20261227a` (1,719 rows, one
+  failing on time under another session's load) and
+  `rb-ws12-timeline-row-20261227a` (that row alone, passed). A first
+  start of the owner's rows failed at once on a run name given as a Make
+  argument; the name is an environment variable.
+  Not done: nothing is committed or merged; `make check` was not run; the
+  visual rows and the Recovery and extensions rows that open a deck were
+  not run.
+  Next: the maintainer decides whether to commit WS-12 on its branch.
+  WS-4 and WS-11 wait on Q-5 and Q-6; WS-6 follows WS-4. Checked with
+  `make lint-markdown`.
+- **2026-12-27, Q-5 and Q-6 answered.** The maintainer answered both in
+  this session. Q-5: the notices cover everything that ships, which adds
+  the renderer's Node binary, twelve font files and 66 packages to G-4.
+  For `elkjs` the notices carry its EPL-2.0 text and the address of its
+  source; the legal reading stays owed, the maintainer arranges it, and
+  WS-4 is not held for it (K-9). Q-6: the renderer stays on `pdf-lib`
+  1.17.1, so G-11 is declined, WS-11 is not planned, K-11 is closed and
+  K-25 records the risk accepted. Nothing was built or installed.
+  Next: the maintainer decides whether to commit WS-12 on its branch.
+  WS-4 is open; WS-6, WS-7 and WS-14 follow it. Checked with
+  `make lint-markdown`.
+- **2026-12-27, WS-4 run.** At the maintainer's word ("Start WS-4"), in
+  the worktree on `rb-authoring-ws12-diagram-types`, uncommitted beside
+  WS-12's changes; no branch was made for it. Two of its three halves
+  are built: the reporting runtime's installation and the web client
+  carry their license texts (G-4's results, D-21, D-22). The Go
+  binaries' texts are not built. Adopted harness text fixes the image's
+  inputs (F-36), so that half is drafted as AL-11 (section 7.10) and
+  put to the maintainer as Q-7, with Q-8 on one pin. F-31 to F-37 hold
+  what was found and K-26 to K-28 the new risks. D-14's outcome is
+  corrected (F-35, D-23).
+  Twelve files changed for WS-4. Three of them WS-12 also changed:
+  `apps/web/vite.config.ts`, `apps/web/e2e/report-builder.spec.ts` and
+  the Report Composition row catalog. A patch of WS-12's changes alone
+  was saved before the first WS-4 edit, so the two can be committed
+  apart.
+  Mutations: 24 of 24 on the build's two modules, after two tests were
+  extended for two that passed at first; 6 of 6 on the installation
+  build; 7 of 7 on the web build's notices. Each failed on the new
+  check.
+  Runs, all in the worktree and all passed: `rb-ws4-affected-20261227a`
+  (898 rows), `rb-ws4-owner-20261227a` (99 Report Composition rows, 21
+  in a browser), `rb-ws4-owner-reporting-20261227a` (56 Reporting
+  rows), `rb-ws4-harness-contract-20261227a` (the contract suite, which
+  holds the build's unit tests) and the telemetry conformance
+  operation. Lint for types, scripts and frontend, `make format`,
+  `make generate`, the generated and schema source checks and
+  `make lint-markdown` pass there.
+  Not done: nothing is committed or merged; the Go half; `make check`
+  and `make release-check` were not run, so no image was built from the
+  new installation and no release archive's notices were made from it;
+  the visual rows were not run, since no capture shows a notice.
+  After those runs the text's opening lines were reworded to say that a
+  listed dependency may add no code to the client (F-37). No test reads
+  those lines. The type and frontend lints, the generated source check
+  and the served-notices row passed again
+  (`rb-ws4-notices-row-20261227b`); the larger runs were not repeated.
+  Next: the maintainer answers Q-7 and Q-8 and decides whether to
+  commit WS-12 and WS-4. WS-6, WS-7 and WS-14 are no longer held by
+  WS-4. Checked with `make lint-markdown`.
+- **2026-12-27, WS-12 and WS-4 committed, AL-11 adopted.** At the
+  maintainer's word ("Yes, commit the two to the work tree branch and
+  adopt AL-11"). On `rb-authoring-ws12-diagram-types` in the worktree,
+  WS-12 is commit `ecfbc60d2` (20 files) and WS-4 is commit `a7926e039`
+  above it (12 files). WS-12's commit was staged from the patch saved
+  before the first WS-4 edit, so it holds the tree WS-12's runs passed
+  on; the working tree was not touched, and it is clean after the two.
+  Nothing is pushed or merged.
+  AL-11 is applied, uncommitted, to the Testing Harness NLSpec in the
+  main checkout, with its Appendix J record (section 7.10). Q-7 is
+  answered by it. Q-8, the `gcc-16-base` pin, was put in the same
+  question and not answered, so it stays open and nothing is pinned.
+  Not done: the Go half of WS-4 is not built; the tracker stays
+  untracked in the main checkout.
+  Next: the Go half of WS-4, which AL-11 opens; WS-6, WS-7 and WS-14
+  are open too. Checked with `make lint-markdown`.
+- **2026-12-27, WS-4 Go half built, `gcc-16-base` pinned.** At the
+  maintainer's word ("Build it, pin the newest gcc-16-base"). In the
+  worktree on the new branch `rb-authoring-ws4-go-license-texts`, above
+  `a7926e039`: 12 files changed and one added, not committed.
+  Built: the staging module, its call and key in the image producer,
+  one copy line in `deploy/mvp/Containerfile`, a sentence of the
+  deployment README, the producer's fixture and tests, the pin with the
+  copyright rule that lets it stand (D-25), and the renderer test's
+  check of the four GCC texts. `make generate` moved two generated
+  files: the pin file's digest in the extensions artifact, and the
+  render index.
+  Pin: `gcc-16-base` `16-20260322-1ubuntu1`, 38,296 bytes, its digest
+  read from the snapshot's index under a release file that `gpgv`
+  accepts with the Ubuntu archive keyring. "Newest" was read as the
+  newest build in the pin's snapshot; `1ubuntu1.1` exists since (Q-9).
+  Runs, all passing: `rb-ws4b-slidev-20261227a` and
+  `rb-ws4b-final-rows-20261227a` (the renderer row; the second with
+  the cache off, after the mutations), `rb-ws4b-readiness-20261227a`
+  and `rb-ws4b-final-readiness-20261227a` (the producer's tests' row,
+  which is in no affected set), `rb-ws4b-affected-20261227a` (115 rows
+  in 70 units, over every changed file but the regenerated Go file),
+  `rb-ws4b-owner-extensions-20261227a` (43 rows),
+  `rb-ws4b-owner-reporting-20261227a` (56),
+  `rb-ws4b-owner-reportcomposition-20261227a` (99),
+  `rb-ws4b-package-20261227a` (`make package-release`) and
+  `rb-ws4b-inspect-20261227a` (`make package-inspect`). The
+  regenerated Go file alone re-keys 185 units and 964 rows for one
+  changed digest, which the extensions module reads, so that owner's
+  slice ran in their place. `make source-check` with `CHECK=generated`,
+  `schema` and `toolchain`, `make lint` with `CHECK=scripts` and
+  `types`, and `make format` pass.
+  Image of the package run, `sha256:e88eab34…`: 76 files under
+  `/usr/local/share/licenses/cartulary/`, equal to an independent
+  reading of its four binaries and the module cache.
+  Mutations: 30 of 30 on the staging and its call, two of them after a
+  check was tightened; six of six on the copyright rule, one after a
+  case was added; three of three on the installation build, two only
+  with the cache off (F-39); and one repeated through the registered
+  row.
+  Not done: nothing is committed or merged; `make check` and
+  `make release-check` were not run; the image was built and inspected
+  and not started. New here: F-38 to F-40, D-24, D-25, Q-9, K-29 and
+  K-30. Q-8 is answered and K-26 is closed in the worktree.
+  Next: the maintainer decides on a commit of this step and answers
+  Q-9. WS-6, WS-7 and WS-14 are open. Checked with `make
+  lint-markdown`.
+- **2026-12-27, WS-4 Go half committed.** At the maintainer's word
+  ("commit the Go license texts and the gcc-16-base pin on their branch
+  in the worktree"). Commit `b98cc5a7b` on
+  `rb-authoring-ws4-go-license-texts`, above `a7926e039`: 13 files, the
+  tree the runs of the entry above passed on. The worktree is clean.
+  The message carries the verification, what was not run, and the two
+  things known and left (F-38, F-40).
+  Not done: nothing is pushed or merged, so `main` holds none of the
+  six commits of the stack; the tracker stays untracked in the main
+  checkout; Q-9 is open.
+  Next: WS-6, WS-7 and WS-14 are open. Checked with `make
+  lint-markdown`.
+- **2026-12-27, WS-6 built.** At the maintainer's word ("WS-6: build the
+  forty diagram icons in the separate worktree"). In the worktree on the
+  new branch `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b`: 32
+  files changed and three added, not committed.
+  Built: G-6's result lists it. The glyphs are authored kit source and
+  not generated, which departs from G-6's remediation (D-26, F-42).
+  Runs, all passing: `rb-ws6-owner-20261227a` (99 rows),
+  `rb-ws6-affected-final-20261227a` (225 rows over 34 files; the kit's
+  README changed after it) and `rb-ws6-visual-20261227a` (five visual
+  rows). `rb-ws6-affected-20261227a` failed two rows on this step's own
+  omissions, both repaired before the runs above. `make generate` moved
+  one generated file, the render index, for seven catalog titles.
+  Mutations: 27 of 27 in direct runs and four rows of three mutated
+  trees through the registered rows.
+  Not done: nothing is committed or merged; `make check` and
+  `make release-check` were not run. New here: F-41 to F-43, D-26 to
+  D-29, K-31 and K-32.
+  Next: the maintainer decides on a commit of this step. WS-7 and WS-14
+  are open; Q-9 is open. Checked with `make lint-markdown` in both
+  checkouts.
+- **2026-12-27, WS-6 committed.** At the maintainer's word ("commit the
+  forty diagram icons on their branch in the worktree"). Commit
+  `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b`:
+  35 files, 32 changed and three added. 34 of them are the tree the
+  runs of the entry above passed on; the 35th, the slide kit's README,
+  was written after them and is checked by `make lint-markdown` alone.
+  The worktree is clean. The message carries the verification and what
+  was not done.
+  Not done: nothing is pushed or merged, so `main` holds none of the
+  seven commits of the stack; the tracker stays untracked in the main
+  checkout; Q-9 is open.
+  Next: WS-7 and WS-14 are open. Checked with `make lint-markdown`.
+- **2026-12-27, WS-7 built.** At the maintainer's word ("build the
+  diagram text editor (CodeMirror 6) in the separate worktree"). In
+  `.claude/worktrees/rb-authoring-ws0` on the new branch
+  `rb-authoring-ws7-diagram-text-editor`, above `baf9fa7de`: 29 files
+  changed and eight added, not committed.
+  Built: G-7's result lists it. Three things differ from the plan. The
+  field's chunk loads beside the builder's and not on first need (D-31).
+  The field has no lint package and no language package (D-30). A
+  refused statement has a line, which the plan asked for "once its
+  check reports the statement" (D-33).
+  Runs on the final tree, all passing: `rb-ws7-generated-20261227a` and
+  `rb-ws7-schema-20261227a` (the generated-artifact and JSON-shape
+  checks), `rb-ws7-affected-final-20261227a` (`make test-slice AFFECTED=check` over the 37 files, 899 rows, 12 of 81 units from the cache),
+  `rb-ws7-owner-final-20261227a` (103 rows) and the two ordinary visual
+  passes G-7 names. Earlier runs: `rb-ws7-owner-20261227a` passed 103
+  rows before the last changes; `rb-ws7-browser-20261227a` to `f` are
+  the new browser row alone, of which `a` and `d` failed on the test's
+  own expectations and `e` on the least height that F-45 describes;
+  six `rb-ws7-probe-*` runs ended in a failure on purpose, four to
+  keep pictures and two to look for an element under two stray pixels
+  (F-48); seven `rb-ws7-mutation-*` runs each carried one mutation,
+  six failing as meant and one passing (F-46). Every probe and mutation
+  was taken out again. `make frontend-lockfile-update`,
+  `make bootstrap PART=frontend`, `make generate` and `make format`
+  passed. The unit mutations ran by direct tool runs, which are not
+  canonical verification.
+  Corrected on the way: I told the maintainer that a click in the
+  field's blank part did not reach the text. That was wrong for
+  Chromium (F-46), and I said so in the next note.
+  Not done: nothing is committed, pushed or merged; `make check` and
+  `make release-check` were not run. New here: F-44 to F-48, D-30 to
+  D-36, K-33 to K-35.
+  Next: the maintainer decides on a commit of this step. WS-14 is open;
+  Q-9 is open. Checked with `make lint-markdown` in both checkouts.
+- **2026-12-27, WS-7 committed.** At the maintainer's word ("commit the
+  diagram text editor on its branch in the worktree"). Commit
+  `cd4625356` on `rb-authoring-ws7-diagram-text-editor`, above
+  `baf9fa7de`: 37 files, 29 changed and eight added. They are the tree
+  the final runs of the entry above passed on; a digest of the
+  worktree's changes taken after those runs matched before staging. The
+  worktree is clean. The message carries the golden refresh record, the
+  verification and what was not done.
+  Not done: nothing is pushed or merged, so `main` holds none of the
+  eight commits of the stack; the tracker stays untracked in the main
+  checkout; Q-9 is open.
+  Next: WS-14 is open. Checked with `make lint-markdown`.
+- **2026-12-27, WS-14 built.** At the maintainer's word ("build marked
+  changes (diff 9.0.0) in the separate worktree"). Branch
+  `rb-authoring-ws14-marked-changes` in the worktree, above `cd4625356`:
+  37 files, 28 changed and nine added, not committed.
+  Built: G-14's result lists it. Two things go beyond the plan's words.
+  The comparison is bounded, because the library's own search can hold
+  the tab for minutes on texts the deck can store (F-49, D-38). The
+  record check gives the texts `Update` would change in place of a yes
+  or no, so the menu and the comparison cannot disagree.
+  Runs on the final tree, all passing: `rb-ws14-owner-20261227a` (`make
+  test-slice OWNER=module.reportcomposition`, 106 rows, the browser rows
+  among them; only Markdown changed after it),
+  `rb-ws14-affected-20261227a` (`make test-slice AFFECTED=check` over
+  the 37 files, 902 rows), `rb-ws14-visual-20261227a` (the builder's
+  five visual rows on the committed goldens), `make source-check
+  CHECK=generated` and `CHECK=schema`, and `make lint-markdown` in both
+  checkouts. Other runs: the first `make generate` failed on three row
+  names over 63 characters and passed once they were shortened;
+  `rb-ws14-probe-20261227a` ended in a failure on purpose, to keep
+  pictures and contrast figures; `rb-ws14-mutation-20261227a` to `c`
+  each carried mutations and failed as meant. The probe and every
+  mutation were taken out again, and a digest of the tree matched
+  before and after each. `make frontend-lockfile-update`, `make
+  bootstrap PART=frontend` and `make format` passed. The unit
+  mutations and the timings ran by direct tool runs, which are not
+  canonical verification.
+  Not done: nothing is committed, pushed or merged; `make check` and
+  `make release-check` were not run; G-14's result lists what was not
+  tried. New here: F-49 to F-52, D-37 to D-41, K-36 to K-38.
+  Next: the maintainer decides on a commit of this step. Every build
+  the adopted units open is now done; the rest wait on Q-1 to Q-4 and
+  Q-9. Checked with `make lint-markdown` in both checkouts.
+- **2026-12-27, WS-14 committed.** At the maintainer's word ("commit
+  marked changes on its branch in the worktree"). Commit `bce2e1ee6` on
+  `rb-authoring-ws14-marked-changes`, above `cd4625356`: 37 files, 28
+  changed and nine added. They are the tree the final runs of the entry
+  above passed on; a digest of the worktree's changes taken after those
+  runs matched before staging. The worktree is clean. The message
+  carries the verification and what was not done.
+  Not done: nothing is pushed or merged, so `main` holds none of the
+  nine commits of the stack; the tracker stays untracked in the main
+  checkout; Q-9 is open.
+  Next: no build is open. The rest wait on Q-1 to Q-4 and Q-9, and on
+  the maintainer's word for a merge into `main`. Checked with
+  `make lint-markdown`.
+- **2026-12-27, Q-9 answered and the pin moved.** The maintainer chose
+  "Move it now" when asked. Commit `4e8261186` on
+  `rb-authoring-q9-system-package-snapshot`, above `bce2e1ee6`: three
+  files. Changed: `tools/toolchain_pins.json` (the snapshot date and 19
+  packages' version, path, size and digest), and two generated files
+  that hold its digest,
+  `internal/gen/contractextensions/artifacts_gen.go` and
+  `tools/execution_topology_render_index.json`, through `make generate`.
+  Source of the builds: the three package indexes of the snapshot
+  `20261227T000000Z` (release, updates and security pockets), each
+  matched to its release file, and each release file checked with `gpgv`
+  against the distribution's archive keyring. For every package the pin
+  takes the highest version the three hold. A script compared the old
+  and new builds' dependency names: none changed. Proof, all passing:
+  `make source-check CHECK=toolchain`, `CHECK=generated` and
+  `CHECK=schema`; `rb-q9-renderer-20261227a` (the renderer row with the
+  cache off, which downloaded the 19 archives and built the
+  installation); `rb-q9-affected-20261227a` (the pin file's affected
+  rows, 45); `rb-q9-reporting-20261227a` (56 rows),
+  `rb-q9-composition-20261227a` (106 rows, the browser rows that export
+  a PDF among them) and `rb-q9-extensions-20261227a` (43 rows);
+  `rb-q9-package-20261227a` (`make package-release`) and
+  `rb-q9-inspect-20261227a` (`make package-inspect`). All 41 pinned
+  archives are present with the pinned size and digest. In the
+  installation and in the built image, `libc.so.6`, `libexpat.so.1`,
+  `libstdc++.so.6` and `libgbm.so.1` are byte for byte the files of the
+  new packages, and in the image `libdbus-1.so.3` too. Release check:
+  `rb-q9-release-check-20261227a` (`make release-check`, once) failed.
+  Five of its seven rows passed, the package smoke among them; the
+  reference-pack and operational-recovery smokes timed out under host
+  load (F-55). On a quiet host the two rows passed alone on the same
+  tree and image, `rb-q9-smokes-20261227a` (385 s and 426 s, 14 of 14
+  reference-pack scenarios). In all three smokes the renderer container
+  of the new image qualified with exit code 0. Not done: nothing is
+  pushed or merged; the release check was not rerun, so no single run of
+  it passed on this tree; `make check` was not run. The other libraries
+  of the installation were not compared file by file; the build takes
+  them from the same verified archives. New here: F-53 to F-55, K-39,
+  K-40; K-29 is closed. Asked afterwards whether to rerun the release
+  check on the quiet host, the maintainer answered "Leave it": the
+  stack's full check after its merge stands for it. Next: Q-1 to Q-4
+  are open, and a merge into `main` waits on the maintainer's word.
+  Checked with `make lint-markdown`.
+- **2026-12-27, the stack merged into `main`.** At the maintainer's
+  word, "Merge the ten-commit stack into main, with no run active in
+  that checkout". `main` had gained five commits since the stack's base
+  and stood at `0f365248c`, so the merge is a commit of its own,
+  `0ce536b91`, built on the branch `rb-authoring-merge` in the worktree
+  and then taken by `main` as a fast-forward. No run was active in the
+  main checkout, and its five pending specification files and two
+  untracked trackers are as they were (same status, same patch id).
+  Conflicts, three files of nine changed on both sides: `c0eec4e16` had
+  moved the builder's unavailable commands and menu items to the native
+  disabled state. The merge keeps that convention: Undo and Redo are
+  the stack's icon buttons with it, and a menu item has it beside the
+  stack's description. The render index was regenerated. Four of the
+  stack's assertions followed: three on the unavailable `No icon` item
+  read the native state, and the focus ring of Undo and Redo is checked
+  at the end of the accessibility test, where each can hold focus; on
+  a fresh deck neither can take it now.
+  Proof on the merged tree, before `main` moved:
+  `make source-check CHECK=generated`, `CHECK=schema` and
+  `CHECK=toolchain`; `make lint CHECK=types` and
+  `CHECK=frontend-boundary`; `rb-merge-composition-20261227a` (the
+  owner's rows, 105 of 106, the accessibility row failing on the check
+  above) and `rb-merge-a11y-20261227a` (that row passing after the
+  change); `rb-merge-visual-20261227a` (`make browser-e2e SUITE=visual`,
+  56 rows, on both sides' committed goldens);
+  `rb-merge-check-20261227a` (`make check`, 2,098 rows).
+  Not done: `make ci` and `make release-check` were not run on the
+  merged tree; nothing is pushed; the moved focus ring check was not
+  proved again by a mutation; no Make ran in the main checkout, whose
+  installed packages are those of before the merge until its next run
+  installs them. The eleven branches stay in the worktree.
+  Next: Q-1 to Q-4 are open; the five specification files wait on the
+  maintainer's word to commit. Checked with `make lint-markdown`.
+- **2026-12-27, the adopted specification text and this tracker
+  committed on `main`.** At the maintainer's word, "Commit the adopted
+  specification text: five files pending in the main checkout". Each of
+  the five files was first rebuilt as the committed text plus the edits
+  recorded when AL-2, AL-3, AL-4, AL-8 and AL-10, then AL-4a, then AL-11
+  were applied; all five equal the pending files, so the commit holds
+  the adopted units and nothing of another session. Appendix J's three
+  new records link to this tracker, which was untracked; asked, the
+  maintainer answered "Commit it too", so the commit holds six files.
+  One commit on `main`, above the merge `0ce536b91`, with no run active
+  in the checkout. It cannot name itself here: it is the commit that
+  adds this file.
+  Not done: nothing is pushed. `make lint-markdown` is the only check a
+  documentation change takes, and it passes.
+  Next: Q-1 to Q-4 are open. Checked with `make lint-markdown`.

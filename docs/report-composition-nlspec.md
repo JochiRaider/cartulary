@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.6.1
+document_version: 2.9.0
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -47,6 +47,15 @@ the shared download rules.
 Version 2.6.1 clarifies source availability, map comparison, image
 eligibility and source metadata under FX-S1 in Appendix J. Routes, the
 document schema, limits and error codes stay unchanged.
+
+Version 2.7.0 adds two diagram types, the bar and line chart and the pie chart,
+with their bounds in Table 9-A; it changes no member, route or error code.
+Version 2.8.0 adds the deck icon list (REQ-RC-119, Table 9-C): a flowchart box
+draws a listed icon from glyphs that ship with the slide kit, and Table 9-A
+keeps refusing every other icon; it changes no member, route or error code.
+Version 2.9.0 adds three diagram types, the quadrant chart, the Sankey and the
+fishbone, with their bounds in Table 9-A and the Sankey's link color in
+REQ-RC-112; it changes no member, route or error code.
 
 **REQ-RC-001**
 This NLSpec owns:
@@ -624,8 +633,10 @@ ignored.
 ## 9.1 Diagram text
 
 **REQ-RC-110**
-A diagram's `mermaid` member holds Mermaid text of one of these types: flowchart,
-sequence, Gantt, timeline and state. Adding a type is a revision of this
+A diagram's `mermaid` member holds Mermaid text of one of these types:
+flowchart, sequence, Gantt, timeline, state, bar and line chart (Mermaid's
+`xychart`), pie chart, quadrant chart, Sankey and fishbone (Mermaid's
+`ishikawa`). Adding a type is a revision of this
 NLSpec with a test diagram. Within these types, everything the pinned Mermaid
 draws is allowed except the constructs of Table 9-A.
 
@@ -646,12 +657,18 @@ The builder MUST leave drawing editing whenever the current drawing fails.
 | `click`, `href` and `call` statements | `href` for a statement that opens an address, `call` for one that calls a function, otherwise `click` | They make links or run code. |
 | Sequence `link` and `links` statements, and links a participant gains any other way | `link`, `links` | They make links. |
 | A box's `img` | `img` | Mermaid fetches the address while drawing. |
-| A box's or participant's `icon` | `icon` | Mermaid fetches the icon while drawing. |
+| A box's `icon` that is not a name of the deck icon list (REQ-RC-119) | `icon` | The builder and the renderer hold glyphs for that list only. For any other name the pinned Mermaid draws a placeholder in a font outside the deck's. |
+| A participant's `icon` | `icon` | It draws an image element from an address or a reference in the text. |
 | `url(` anywhere in `classDef`, `style` or `linkStyle` | `url` | It names an outside resource. |
 | A Gantt chart's `excludes` statement | `excludes` | Mermaid walks every day of each task while it reads the chart, with no bound on a task's length. |
 | A flowchart with more than 80 boxes or 160 arrows | `flowchart_boxes`, `flowchart_arrows` | Drawing size, as Reporting Table 16-A bounds generated diagrams. |
 | A sequence with more than 24 participants or 160 messages | `sequence_participants`, `sequence_messages` | As above. |
 | A Gantt chart, timeline or state diagram with more than 160 tasks, events (each period and each of its events) or states (notes not counted) | `gantt_tasks`, `timeline_events`, `state_states` | As above. |
+| A bar and line chart with more than 400 plotted values: for each `bar` and `line` statement, one per x-axis category when the axis lists categories, and otherwise one per value given | `xychart_values` | As above. |
+| A pie chart with more than 160 slices | `pie_slices` | As above. |
+| A quadrant chart with more than 160 points | `quadrant_points` | As above. |
+| A Sankey diagram with more than 160 links | `sankey_links` | As above. |
+| A fishbone diagram with more than 160 causes (every line after the first) | `fishbone_causes` | As above. |
 
 A diagram that uses more than one construct names one of them: directives
 and front matter first, then statements in the order they appear, then box
@@ -666,7 +683,10 @@ fixed seed and a fixed `handDrawnSeed`, use the deck font, and switch off
 drawing filters. HTML tags and Vue expressions in a label are therefore drawn as
 the characters typed; Mermaid's `<br>` remains a line break. The rest of the
 profile is the slide kit's visual design and is pinned with the renderer
-toolchain (Reporting §20). State diagrams MUST use ELK. Flowcharts MUST
+toolchain (Reporting §20). State diagrams MUST use ELK. A Sankey diagram's links
+MUST each be drawn in one plain color: the pinned Mermaid's default link color
+is a gradient, and the deck SVG list refuses the `url()` value a gradient needs.
+Flowcharts MUST
 use the explicit layouts of REQ-RC-115. Neither host may retry a failure
 using a different engine.
 
@@ -722,6 +742,31 @@ Passive SVG MUST satisfy Reporting Table 24-E, with the additions in Table 9-B
 Filters, clip paths, masks, `foreignObject`, scripts, event attributes, links,
 external references and `url()` values other than references to markers in the
 same SVG remain refused.
+
+## 9.5 Icons
+
+**REQ-RC-119**
+A flowchart box MAY name one icon of the deck icon list, Table 9-C, in its
+`icon` member, written as `deck:` followed by the name. Omitting it draws the
+box as its shape. The form's other members, `img` excepted (Table 9-A), are
+drawn as the pinned Mermaid draws them. The builder's diagram frame and the
+renderer MUST draw a listed icon from glyph data that ships with the slide kit,
+the same in both, and MUST NOT take a glyph from an address, a font or a file
+outside the installation. The glyphs are part of the slide kit's visual design
+and are pinned with the renderer toolchain (Reporting §20). Adding a name is a
+revision of this NLSpec.
+
+**Table 9-C. Deck icon list**
+
+| Group | Names |
+| --- | --- |
+| Hosts and devices | `server`, `workstation`, `laptop`, `phone`, `printer`, `camera`, `container`, `controller` (an industrial controller), `storage`, `usb` (removable media) |
+| Networks | `internet`, `cloud`, `firewall`, `router`, `switch`, `wifi`, `vpn` |
+| People and accounts | `user`, `group`, `admin`, `service-account`, `attacker` |
+| Data and services | `mail`, `database`, `file`, `folder`, `backup`, `web` (a web application), `api`, `chat` |
+| Security | `key`, `lock`, `certificate`, `shield`, `alert` |
+| Code and tools | `script`, `terminal`, `malware`, `command-and-control` |
+| Places | `building` |
 
 # 10. Images
 
@@ -1149,6 +1194,9 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-122` | A slide with stepped blocks, a stepped mark, and stepped boxes whose arrows have no step. | Present and the one-page-per-step PDF show the same parts at each step, and no arrow shows before both of its ends. |
 | `RC-FIX-123` | `Copy slide and dim the rest` with a flowchart box selected in drawing editing. | The copy dims the other blocks, the other boxes and their arrows; the original slide is unchanged. |
 | `RC-FIX-124` | An incident whose stored exports hold 5 GiB of PDF, then the same incident after one export is deleted. | The first refuses a new export with `composition_export_storage_exceeded` and admits no Job; the second admits it. |
+| `RC-FIX-125` | A bar and line chart with categories, one with a numeric axis and a pie chart, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, and two drawings are byte-identical. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
+| `RC-FIX-126` | A flowchart whose boxes name icons of the deck icon list, laid out by ELK and with hand placement; a box that names an icon outside the list; a sequence participant with an `icon`. | The first two draw their glyphs with no request, export, and are byte-identical in two drawings. The others save and are not drawn, and the builder and a failed export name `icon`. |
+| `RC-FIX-127` | A quadrant chart, a Sankey diagram and a fishbone diagram, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, two drawings are byte-identical, and the Sankey's drawing holds no gradient. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
 
 **Table 16-B. Acceptance Criteria**
 

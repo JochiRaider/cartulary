@@ -3803,6 +3803,113 @@ sources moves focus to the first added row when its command leaves, two
 indicator lists remove the command while a read runs, and three Report
 builder lists relabel it while it loads (gap G-42 of the tracker).
 
+The maintainer's 2026-12-26 answers "AL-2 Charts, AL-3 Diagram icons, AL-8
+Further types" and "AL-4 Diagram text field, AL-10 Marked changes", given to
+the questions "Which of the three drafted Composition units do you adopt?"
+and "Which of the two drafted Design §13.2 units do you adopt?", adopt five
+units of the report builder authoring libraries plan, in section 7 of the
+[report builder authoring libraries
+tracker](../handoffs/report-builder-authoring-libraries-tracker.md).
+
+Report Composition 2.7.0 (AL-2) adds the bar and line chart and the pie
+chart to the diagram types of REQ-RC-110, and 2.9.0 (AL-8) the quadrant
+chart, the Sankey and the fishbone. Table 9-A gains five size rows: 400
+plotted values for a bar and line chart (`xychart_values`), and 160 pie
+slices, quadrant points, Sankey links and fishbone causes (`pie_slices`,
+`quadrant_points`, `sankey_links`, `fishbone_causes`). None of the five
+types has a statement that links, calls or fetches, so no statement row is
+added. REQ-RC-112 gains one sentence: each link of a Sankey is drawn in one
+plain color, because the pinned Mermaid's default link color is a gradient
+and the deck SVG list refuses the `url()` value a gradient needs. Table 16-A
+gains `RC-FIX-125` and `RC-FIX-127`. The bounds rest on scratch drawings in
+the pinned browser, which the tracker records: at its bound each type costs
+less than a state diagram of 160 states, the costliest drawing the earlier
+bounds admit.
+
+Report Composition 2.8.0 (AL-3) adds §9.5 with REQ-RC-119 and Table 9-C, the
+deck icon list of forty names. A flowchart box names one listed icon as
+`deck:` and the name, and the builder's diagram frame and the renderer draw
+it from glyph data that ships with the slide kit. Table 9-A's `icon` row
+becomes two rows, a box's `icon` outside the list and a participant's
+`icon`, and Table 16-A gains `RC-FIX-126`. The replaced row gave the reason
+"Mermaid fetches the icon while drawing." The pinned Mermaid draws a box's
+icon only from a pack its host registers and fetches nothing for it; a
+participant's `icon` draws an image element from the text, so that refusal
+stays. Core 04 REQ-04-046d, AC-681 and AC-684 follow: they refuse an icon
+other than a flowchart box's icon of the list, and REQ-04-046d requires a
+listed icon to be drawn from glyph data that ships with the builder and the
+render sandbox, with no request. No trailer changes.
+
+Design 0.19.0 changes §13.2. For AL-3, the drawing editing paragraph gains
+two sentences: the shape tool sets a box's shape or gives it one icon of the
+list, and the glyphs are deck content, not icons of §3.11. For AL-4, two
+paragraphs follow the diagram paragraph: the drawer's Mermaid text field is
+an instance of the Text input/editor family, shows each line's number, and
+marks in place a line that a fault names and the first line the drawing
+editor cannot read; its optional suggestion list is the field's owned child
+popup, with Menu item entries, focus kept in the text and Space typing a
+space. §8.5 and §12.1 gain no row. For AL-10, the diagram paragraph's last
+sentence names marked differences beside the changed-record markers; the
+changed-record paragraph gains `Compare`, which opens the block's controls,
+where each record that offers `Update` shows the text now in the block and
+the text `Update` would put, with removed words struck through and added
+words underlined; and the save-state paragraph gains a list, under the two
+versions of a conflicted slide, of what differs between them. No token,
+fixture, §14.2 row or acceptance criterion is added, and no member of
+`contracts/design/presentation.v2.json` changes.
+
+No route, member of the deck document, limit, error code or contract major
+changes. No schema under `contracts/` lists a deck's diagram types,
+constructs or icons; the deck fixtures there hold Mermaid text as content.
+Statements in Core 01, Core 03, Core 04, Design, Domain and the
+other NLSpecs that name Report Composition 2.0.0 are left as earlier minors
+left them. The maintainer's adoption of AL-10 confirms the reading put with
+it: REQ-RC-142 limits the notices the builder gives on what content says or
+cites, and a mark of how two versions differ is not one. One clause in
+AL-3's notes, icon names among the text field's suggestions when both units
+are adopted, stood outside the quoted text and is not adopted. At adoption
+the product is not built for the five units: it draws the five earlier types
+and refuses every icon, the Mermaid text field is a plain box, and neither
+choice shows a mark (gaps G-5, G-6, G-7, G-12 and G-14 of the tracker). The
+analyst guide describes the product as built and is unchanged.
+
+The maintainer's 2026-12-26 instruction "adopt AL-4a, the icon names among
+the diagram editor's suggestions", given as the next step of the report
+builder authoring libraries plan, adopts unit AL-4a, in section 7.9 of the
+[report builder authoring libraries
+tracker](../handoffs/report-builder-authoring-libraries-tracker.md). Design
+0.19.1 adds one clause to the suggestion paragraph of §13.2: after `icon:`
+the drawer's Mermaid text field offers the names of the owner's deck icon
+list (Report Composition REQ-RC-119). The clause was first written as a note
+of AL-3 for the case that AL-4 was adopted with it, and the adoption of
+those units held it, because a note is not offered text. The suggestions
+stay optional. The list is REQ-RC-119's, which a flowchart box alone draws
+from; a participant's `icon` stays refused under Report Composition Table
+9-A. No other sentence, token, fixture, criterion or typed contract changes.
+At adoption the product has no suggestion list (gap G-7 of the tracker).
+
+The maintainer's 2026-12-27 instruction "Yes, commit the two to the work tree
+branch and adopt AL-11", given to the question on the next steps of the
+report builder authoring libraries plan, adopts unit AL-11, in section 7.10
+of the [report builder authoring libraries
+tracker](../handoffs/report-builder-authoring-libraries-tracker.md). The
+Testing Harness NLSpec carries no document version, and its two changed
+passages are marked with the date and the unit. TH-HARNESS-REQ-884 names the
+license texts of the Go binaries the application image holds among the
+image's inputs, and gains one paragraph on how the image producer stages
+them: from each binary's own build information it takes, for every module
+named there other than this repository's own, the license, copying, notice
+and patents files at that module's root in the Go module cache, and it adds
+the `LICENSE` and `PATENTS` of the pinned Go distribution. A module without
+such a file fails the producer by name. TH-HARNESS-AC-226 gains one case and
+one result for them. The unit serves gap G-4 of the tracker: the reporting
+runtime and the web client carry their third-party license texts under text
+already adopted, and the Go modules' texts were none of the inputs the
+requirement named. No other requirement, criterion, identifier, trailer,
+schema or typed contract changes, and the release inventory of
+TH-HARNESS-REQ-817 stays the two files it names. At adoption the image
+producer stages no license text and the image holds none for a Go module.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3958,7 +4065,7 @@ records are in §J.1 or in the document the row names.
 | Report Composition 1.5.0 | 2026-12-15 | "SP-4 metadata list (Recommended)", "SP-9 outcome rows (Recommended)", "SP-11 no item defaults (Recommended)", "Adopt proposed values (Recommended)" for SP-10 and "Adopt all four (Recommended)" for SP-5 to SP-8; on 2026-12-16 "SP-14 into 1.5.0 (Recommended)" | Report Composition 1.5.0: §1 (SP-8), Table 4-B, the Table 6-A list row and REQ-RC-034a (SP-4), REQ-RC-019b, REQ-RC-049 and Tables 10-A, 10-D, 10-E, 10-G and 11-A (SP-11), REQ-RC-027 and Table 12-E (SP-5), REQ-RC-032 and Table 12-E (SP-6), REQ-RC-073c and `RC-FIX-020` (SP-7), Table 6-A2 (SP-9), REQ-RC-034b, Table 6-G1 and Table 12-E (SP-10), REQ-RC-019d (SP-14); §15 and §16 removed (SP-8). The record is the 2026-12-15 paragraph of §J.1 that names SP-4 to SP-11 and SP-14. | Report Composition 1.6.0, for REQ-RC-019b, REQ-RC-027, REQ-RC-034b and Tables 6-G1 and 12-E; Report builder units SU-1 to SU-11 and SU-13, which replace Report Composition 1.x whole |
 | Report Composition 1.6.0 | 2026-12-16 | "SP-17 retirement", "SP-15/16/18 output bound", "SP-19 client_txn_id" and "SP-20/21/22 text cleanup" | Report Composition 1.6.0: REQ-RC-026, REQ-RC-027, Tables 6-A, 6-A1 and 12-E and `RC-FIX-005` (SP-17); Table 6-G1 (SP-15); REQ-RC-034b (SP-16, SP-20); Tables 4-B, 6-A and 12-C, REQ-RC-072, REQ-RC-074, §13 and `RC-AC-VALID-003` (SP-18); Tables 4-C and 6-B to 6-F (SP-19); Table 4-C, REQ-RC-023, Tables 6-A, 6-A1, 6-A2, 6-I, 11-C, 12-A and 12-F and `RC-FIX-002` (SP-21); REQ-RC-019b (SP-22). The record is the 2026-12-16 paragraph of §J.1 that names SP-15 to SP-22. | Report builder units SU-1 to SU-11 and SU-13, which replace Report Composition 1.x whole |
 | Reporting 1.6.0 | 2026-12-16 | "Adopt as Reporting 1.6.0 (Recommended)" for SP-23 | Reporting 1.6.0: §1, the paragraph after REQ-RPT-027f and Table 23-F; Core 01: the `invalid_release_request` reason registry. The record is the 2026-12-16 paragraph of §J.1 that names SP-23. | Report builder units SU-1 to SU-11 and SU-13, for REQ-RPT-027f, Table 23-F's composition rows and Core 01's composition reason codes, all removed |
-| Report builder units SU-1 to SU-11 and SU-13 | 2026-12-16 | "All units (Recommended)" and "Adopt all six (Recommended)" | Report Composition 2.0.0 (the whole document); Reporting 2.0.0; Core 00 §4.2 and REQ-00-065; Core 01 REQ-01-033, REQ-01-234, REQ-01-238, REQ-01-247 to REQ-01-249, REQ-01-252A, REQ-01-267A, REQ-01-328a, REQ-01-369, REQ-01-378, REQ-01-386, REQ-01-395, REQ-01-465a, REQ-01-476 to REQ-01-479a, REQ-01-544, REQ-01-634, REQ-01-647, REQ-01-661, REQ-01-716, Tables 3.3.5-A, 17.1-A, 17.3-A and 17.3-B; Core 02 REQ-02-143a and the paragraph after REQ-02-143b; Core 03 REQ-03-287a and REQ-03-287b; Core 04 REQ-04-028, REQ-04-031, REQ-04-032, REQ-04-046a, REQ-04-046b, REQ-04-046d to REQ-04-046h, REQ-04-158, AC-056, AC-104, AC-106, AC-267 to AC-269, AC-542 and AC-678 to AC-692; Extensions 0.14.12 and 0.14.13; OpenTelemetry OTEL-REQ-142; Reference Pack 0.7.1; Domain; Design 0.8.0. The record is the 2026-12-16 paragraph of §J.1 that names SU-1 to SU-11. | Report builder unit SU-21, for the open-deck and drag keyboard-path paragraphs of Design §13.2; Report builder unit SU-12, for the diagram and screenshot picker paragraphs of Design §13.2, §8.5 rows 11 and 12, and REQ-RC-141; Other surfaces OS-1 and OS-6, second drafts, for the save-state sentence of Design §13.2 |
+| Report builder units SU-1 to SU-11 and SU-13 | 2026-12-16 | "All units (Recommended)" and "Adopt all six (Recommended)" | Report Composition 2.0.0 (the whole document); Reporting 2.0.0; Core 00 §4.2 and REQ-00-065; Core 01 REQ-01-033, REQ-01-234, REQ-01-238, REQ-01-247 to REQ-01-249, REQ-01-252A, REQ-01-267A, REQ-01-328a, REQ-01-369, REQ-01-378, REQ-01-386, REQ-01-395, REQ-01-465a, REQ-01-476 to REQ-01-479a, REQ-01-544, REQ-01-634, REQ-01-647, REQ-01-661, REQ-01-716, Tables 3.3.5-A, 17.1-A, 17.3-A and 17.3-B; Core 02 REQ-02-143a and the paragraph after REQ-02-143b; Core 03 REQ-03-287a and REQ-03-287b; Core 04 REQ-04-028, REQ-04-031, REQ-04-032, REQ-04-046a, REQ-04-046b, REQ-04-046d to REQ-04-046h, REQ-04-158, AC-056, AC-104, AC-106, AC-267 to AC-269, AC-542 and AC-678 to AC-692; Extensions 0.14.12 and 0.14.13; OpenTelemetry OTEL-REQ-142; Reference Pack 0.7.1; Domain; Design 0.8.0. The record is the 2026-12-16 paragraph of §J.1 that names SU-1 to SU-11. | Report builder unit SU-21, for the open-deck and drag keyboard-path paragraphs of Design §13.2; Report builder unit SU-12, for the diagram and screenshot picker paragraphs of Design §13.2, §8.5 rows 11 and 12, and REQ-RC-141; Other surfaces OS-1 and OS-6, second drafts, for the save-state sentence of Design §13.2; Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10, for Core 04 REQ-04-046d, AC-681 and AC-684 and the save-state paragraph of Design §13.2 |
 | Report builder unit SU-14 | 2026-12-16 | "Adopt SU-14 (Recommended)" | Core 01 REQ-01-478b, REQ-01-479, the `release_state_conflict` registry in §3.3.6.2 and the §17.3 tables; Reporting REQ-RPT-107b; Core 04 AC-679 |
 | Report builder unit SU-15 | 2026-12-17 | "Adopt all seven (Recommended)" | Report Composition Table 4-B, Table 7-F3, REQ-RC-123, §10.3 (REQ-RC-126), REQ-RC-131 and Table 9-A; Core 01 §17.3 (incident release list row); Core 04 AC-269 |
 | Report builder unit SU-16 | 2026-12-17 | "Adopt SU-16 (Recommended)" | Core 04 REQ-04-046e and AC-684 |
@@ -3970,8 +4077,8 @@ records are in §J.1 or in the document the row names.
 | Report builder unit SU-21 | 2026-12-17 | "Adopt SU-21" | Design 0.8.1: §13.2 open-deck paragraph and drag keyboard-path paragraph |
 | Report builder unit SU-12 | 2026-12-17 | "Adopt SU-12 (Recommended)" | Design 0.9.0: §13.2 diagram, drawing editing, Incident panel, screenshot picker and drag keyboard-path paragraphs, §8.5 rows 11 to 13, three §14.2 rows; Report Composition 2.2.0 REQ-RC-141; Core 04 REQ-04-046e |
 | Report builder unit SU-22 | 2026-12-17 | "Adopt SU-22 (Recommended)" | Core 01 REQ-01-719, REQ-01-720 and the synthetic predicate lines of the Timeline, Hosts, Identities, Evidence, Notes and Findings schema sections; Core 04 AC-694 and AC-695 |
-| Report builder unit SU-23 | 2026-12-18 | "Adopt SU-23 (Recommended)"; migration "Approve 00056 (Recommended)" | Design 0.10.0: §13.2 contrast, diagram, drawing editing, steps and dimming, Incident panel, image, changed-record, keyboard-path and semantic-state paragraphs, §8.5 row 11, three §14.2 rows; Report Composition 2.3.0: §1, Tables 7-E, 7-F2, 7-F3, 7-H and 13-A, REQ-RC-106, REQ-RC-107, REQ-RC-116, REQ-RC-120, REQ-RC-123, REQ-RC-142, REQ-RC-143, Tables 16-A and 16-B | Report builder unit SU-24, for REQ-RC-106 and the changed-record paragraph of Design §13.2 |
-| Report builder unit SU-24 | 2026-12-18 | "Adopt SU-24" | Design 0.10.1: §13.2 changed-record paragraph and version history; Report Composition 2.3.1: §1 and REQ-RC-106 |
+| Report builder unit SU-23 | 2026-12-18 | "Adopt SU-23 (Recommended)"; migration "Approve 00056 (Recommended)" | Design 0.10.0: §13.2 contrast, diagram, drawing editing, steps and dimming, Incident panel, image, changed-record, keyboard-path and semantic-state paragraphs, §8.5 row 11, three §14.2 rows; Report Composition 2.3.0: §1, Tables 7-E, 7-F2, 7-F3, 7-H and 13-A, REQ-RC-106, REQ-RC-107, REQ-RC-116, REQ-RC-120, REQ-RC-123, REQ-RC-142, REQ-RC-143, Tables 16-A and 16-B | Report builder unit SU-24, for REQ-RC-106 and the changed-record paragraph of Design §13.2; Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10, for the diagram and drawing editing paragraphs of Design §13.2 |
+| Report builder unit SU-24 | 2026-12-18 | "Adopt SU-24" | Design 0.10.1: §13.2 changed-record paragraph and version history; Report Composition 2.3.1: §1 and REQ-RC-106 | Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10, for the changed-record paragraph of Design §13.2 |
 | Report builder unit SU-25 | 2026-12-18 | "Adopt SU-25 (Recommended)" | Core 01: REQ-01-478b, REQ-01-479; Core 04: AC-682; Design 0.10.2: §13.2 and version history; Report Composition 2.3.2: §1, Table 4-C, REQ-RC-022a, REQ-RC-027, Table 9-A, REQ-RC-114, REQ-RC-120, REQ-RC-121, Table 13-A, REQ-RC-135, REQ-RC-143 |
 | Report builder unit SU-26 | 2026-12-18 | "Yes, adopt SU-26, including the one-export-per-process change, and then build it" | Extensions 0.14.15: §1, EXT-AC-159; Report Composition 2.4.0: §1, REQ-RC-123, REQ-RC-130, REQ-RC-131, Table 13-A, Table 15-A, Table 16-A (RC-FIX-109, RC-FIX-124) |
 | Report builder unit SU-27 | 2026-12-18 | "Adopt SU-27" | Report Composition 2.5.0: §1, REQ-RC-123, Table 13-A, Table 16-A (RC-FIX-109) |
@@ -3996,6 +4103,9 @@ records are in §J.1 or in the document the row names.
 | Other surfaces OS-29 and OS-30 | 2026-12-26 | Maintainer answer "Adopt both", given to the question naming OS-29 and OS-30 | Design 0.16.0 front matter; §8.4, one sentence; §12.1, one paragraph; §18.4 and §18.5, one criterion each. The View bar's `Clear contents` is unavailable while the grid declares `read_only`, with that state's owner label as its reason; a single-line text field, a multiline text field and a native select that stand as controls of their own are instances of the Text input/editor family, and a grid-mode cell editor and an editor on the slide canvas are not. No Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the 2026-12-26 "Adopt both" paragraphs of §J.1 that name OS-29 and OS-30. | None |
 | Other surfaces OS-31 | 2026-12-26 | Maintainer answer "Adopt OS-31" | Design 0.17.0 front matter; §12.2, one paragraph before the component-state matrix; §18.4, one criterion. A control that enters `disabled` while it holds keyboard focus stays focusable, shows the focus ring, exposes `aria-disabled=true` and blocks activation until focus departs, and the `not_focusable` and `none` of its row hold from then; a control in `loading` is outside the rule. No row of the matrix, Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the "Adopt OS-31" paragraphs of §J.1. | None |
 | Other surfaces OS-32 | 2026-12-26 | Maintainer answer "Adopt OS-32" | Design 0.18.0 front matter; §12.8, one paragraph after the paragraph on lists read in pages; §18.5, one criterion. A list that appends keeps keyboard focus on the command that reads its next page while that page is read, rows that arrive never take focus, the command stays unavailable after the last page until focus departs, and a failed read keeps the loaded rows and offers Retry. No adopted sentence, Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the "Adopt OS-32" paragraphs of §J.1. | None |
+| Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10 | 2026-12-26 | Maintainer answers "AL-2 Charts, AL-3 Diagram icons, AL-8 Further types" and "AL-4 Diagram text field, AL-10 Marked changes", given to the questions naming the three Composition units and the two Design units | Report Composition 2.7.0: §1, REQ-RC-110, Table 9-A and Table 16-A (`RC-FIX-125`); 2.8.0: §1, Table 9-A, §9.5 (REQ-RC-119 and Table 9-C) and Table 16-A (`RC-FIX-126`); 2.9.0: §1, REQ-RC-110, Table 9-A, REQ-RC-112 and Table 16-A (`RC-FIX-127`). Core 04 REQ-04-046d, one clause and one sentence; AC-681 and AC-684, one clause each. Design 0.19.0 front matter and version paragraph; §13.2: one sentence of the diagram paragraph, two paragraphs after it, two sentences in the drawing editing paragraph, three in the changed-record paragraph and five in the save-state paragraph. Five diagram types join the five earlier ones, each with a size bound; a flowchart box draws one of forty listed icons from glyphs that ship with the slide kit, and every other icon stays refused; the drawer's Mermaid text field shows line numbers, marks a named line and offers optional suggestions; the changed-record menu offers `Compare`, and a conflict lists what differs, both with marked words. No route, deck document member, limit, error code, token, fixture, trailer or Appendix F row changes. The record is the "report builder authoring libraries" paragraphs of §J.1. | Report builder authoring libraries AL-4a, for the suggestion paragraph of Design §13.2 |
+| Report builder authoring libraries AL-4a | 2026-12-26 | Maintainer instruction "adopt AL-4a, the icon names among the diagram editor's suggestions" | Design 0.19.1 front matter and version paragraph; §13.2, one clause of the suggestion paragraph: after `icon:` the Mermaid text field's optional suggestions offer the names of the owner's deck icon list. No other sentence, token, fixture, criterion, trailer or Appendix F row changes. The record is the "adopts unit AL-4a" paragraph of §J.1. | None |
+| Report builder authoring libraries AL-11 | 2026-12-27 | Maintainer instruction "Yes, commit the two to the work tree branch and adopt AL-11" | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-884, one clause of the first paragraph and one new paragraph, both marked with the date and AL-11; TH-HARNESS-AC-226, one case and one result. The application image's inputs gain the license texts of the Go binaries it holds, staged by the image producer from each binary's build information, the Go module cache and the pinned Go distribution. No other requirement, criterion, identifier, trailer or typed contract changes. The record is the "adopts unit AL-11" paragraph of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
