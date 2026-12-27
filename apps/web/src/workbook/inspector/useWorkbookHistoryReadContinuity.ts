@@ -140,26 +140,25 @@ export function useWorkbookHistoryReadContinuity(
       retire();
       return;
     }
-    if (saved.kind === "continuation") {
-      if (!olderButton.current) {
-        retire();
-        return;
-      }
-      // The reading position holds the older-page control in place.
+    if (saved.kind === "continuation")
+      // The reading position holds the pressed command in place.
       reading?.settle();
-    } else if (
-      saved.kind === "refresh" &&
-      !browsing.pending &&
-      !browsing.failure
-    )
+    else if (saved.kind === "refresh" && !browsing.pending && !browsing.failure)
       reading?.place(saved.panel);
     if (!browsing.pending) {
-      if (!browsing.failure || !saved.recovery)
-        (saved.kind === "continuation"
+      const target =
+        saved.kind === "continuation"
           ? olderButton.current
-          : refreshButton.current
-        )?.focus({ preventScroll: true });
-      retire();
+          : refreshButton.current;
+      if (browsing.failure && saved.recovery) retire();
+      else if (target && !target.disabled) {
+        target.focus({ preventScroll: true });
+        retire();
+      }
+      // With nothing left to read the command cannot take focus (Design
+      // §12.2). Focus stays on the pressed command, and a recovery command
+      // is kept until focus departs.
+      else clear();
     }
   }, [
     state.browsing,
@@ -171,6 +170,7 @@ export function useWorkbookHistoryReadContinuity(
     reading,
     retainedRecovery,
     retire,
+    clear,
   ]);
 
   const captureRead = (
@@ -192,7 +192,9 @@ export function useWorkbookHistoryReadContinuity(
         (kind !== "refresh" || browsing.pending.kind === "refresh"))
     )
       return;
-    if (kind === "continuation") reading?.hold(target);
+    // The pressed command keeps its place while older entries arrive above
+    // it: Load older entries, or the recovery command that reads for it.
+    if (kind === "continuation") reading?.hold(trigger);
     const request: HistoryPageProvenance = {
       scope: browsing.scope,
       recordId: browsing.recordId,

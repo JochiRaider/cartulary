@@ -314,6 +314,7 @@ export class WorkbookNoteAssociationOwner {
       noteId,
       kind,
       state: page ? "refreshing" : "initial_loading",
+      appending: more,
       page,
       message: null,
     });
@@ -367,6 +368,7 @@ export class WorkbookNoteAssociationOwner {
         noteId,
         kind,
         state: "ready",
+        appending: false,
         page: { ...result.page, items },
         message: null,
       });
@@ -378,6 +380,7 @@ export class WorkbookNoteAssociationOwner {
           noteId,
           kind,
           state: page ? "stale_failure" : "unavailable",
+          appending: false,
           page,
           message:
             error instanceof Error

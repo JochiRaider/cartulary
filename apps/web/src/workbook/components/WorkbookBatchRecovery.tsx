@@ -313,8 +313,8 @@ export function WorkbookBatchRecovery({
                 {entry.phase === "uncertain" || replayRetry ? (
                   <Button
                     tone="secondary"
-                    aria-busy={replayPending}
-                    aria-disabled={
+                    pending={replayPending}
+                    disabled={
                       !owner.canWrite() ||
                       replayPending ||
                       entry.phase !== "uncertain"
@@ -333,8 +333,8 @@ export function WorkbookBatchRecovery({
                 (entry.reconciliation === "required" || refreshRetry) ? (
                   <Button
                     tone="secondary"
-                    aria-busy={refreshPending}
-                    aria-disabled={
+                    pending={refreshPending}
+                    disabled={
                       refreshPending || entry.reconciliation !== "required"
                     }
                     aria-describedby={

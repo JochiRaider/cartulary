@@ -546,13 +546,14 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
     },
   );
   expect(reviewed.ok()).toBe(true);
-  await expect(
-    page.getByTestId(timelineRowMarkReviewedButtonTestId(id)),
-  ).toBeDisabled();
+  // The command became unavailable while it held focus, so it keeps focus
+  // until focus departs (Design §12.2).
+  const reviewedCommand = page.getByTestId(
+    timelineRowMarkReviewedButtonTestId(id),
+  );
+  await expect(reviewedCommand).toHaveAttribute("aria-disabled", "true");
   await expect(menu).toBeVisible();
-  await expect(
-    page.getByTestId(timelineRowSupersedeButtonTestId(id)),
-  ).toBeFocused();
+  await expect(reviewedCommand).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(cell(page, id)).toBeFocused();
   await createTimelineFillers(page, incidentId, "Row menu virtualization", 55);

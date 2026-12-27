@@ -491,7 +491,7 @@ it("reaches later records and returns by keyboard while preserving continuation 
     await user.keyboard("{Enter}");
     await waitFor(() =>
       expect(more.getAttribute("aria-disabled")).toBe(
-        page === 3 ? "true" : "false",
+        page === 3 ? "true" : null,
       ),
     );
   }
@@ -589,7 +589,7 @@ it("keeps keyboard Retry focused through held reads, repeated failure and succes
     }),
   );
   expect(document.activeElement).toBe(retry);
-  expect(retry.getAttribute("aria-disabled")).toBe("false");
+  expect(retry.getAttribute("aria-disabled")).toBeNull();
 
   const success = deferred<WorkbookViewQueryResult>();
   const source = queryPort();

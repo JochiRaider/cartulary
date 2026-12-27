@@ -159,17 +159,17 @@ export function DeckHeader(props: DeckHeaderProps) {
           <>
             <Button
               tone="secondary"
-              aria-disabled={props.canUndo ? undefined : true}
+              disabled={!props.canUndo}
               data-testid={reportBuilderTestId("undo")}
-              onClick={props.canUndo ? props.onUndo : undefined}
+              onClick={props.onUndo}
             >
               Undo
             </Button>
             <Button
               tone="secondary"
-              aria-disabled={props.canRedo ? undefined : true}
+              disabled={!props.canRedo}
               data-testid={reportBuilderTestId("redo")}
-              onClick={props.canRedo ? props.onRedo : undefined}
+              onClick={props.onRedo}
             >
               Redo
             </Button>
@@ -178,9 +178,9 @@ export function DeckHeader(props: DeckHeaderProps) {
         <Button
           tone="secondary"
           ref={props.presentRef}
-          aria-disabled={props.canPresent ? undefined : true}
+          disabled={!props.canPresent}
           data-testid={reportBuilderTestId("present")}
-          onClick={props.canPresent ? props.onPresent : undefined}
+          onClick={props.onPresent}
         >
           Present
         </Button>

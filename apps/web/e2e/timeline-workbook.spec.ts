@@ -852,7 +852,7 @@ test("Timeline supersession Review stays reachable and late preparation respects
     const place = await readingPlace(scrollBody);
     gate = null;
     release();
-    await expect(review).toHaveAttribute("aria-busy", "false");
+    await expect(review).not.toHaveAttribute("aria-busy", "true");
     await expect(confirm).toHaveCount(0);
     await expect(reason).toBeAttached();
     await expect(reason).toBeFocused();

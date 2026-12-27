@@ -450,9 +450,8 @@ export function TimelineSupersessionEditor({
           <Button
             tone="secondary"
             ref={reviewButton}
-            disabled={!preparing && !eligible}
-            aria-busy={preparing}
-            aria-disabled={preparing || undefined}
+            disabled={!eligible}
+            pending={preparing}
             onClick={() => void prepare()}
             data-testid={timelineCaptureActionTestId("review", target.recordId)}
           >

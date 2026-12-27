@@ -1,5 +1,11 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Button,
   ButtonLink,
@@ -160,6 +166,181 @@ describe("control layer components", () => {
     const button = screen.getByRole("button", { name: "Columns" });
     expect(button.getAttribute("data-ct-control")).toBe("button");
     expect(button.getAttribute("data-ct-tone")).toBe("quiet");
+  });
+
+  it("hold a pending command in place: busy, unavailable, a tab stop and deaf to activation", () => {
+    const pressed: string[] = [];
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          pressed.push("form");
+        }}
+      >
+        {/* Its own request outranks any other reason to be unavailable. */}
+        <Button
+          tone="primary"
+          type="submit"
+          pending
+          disabled
+          onClick={() => pressed.push("save")}
+        >
+          Save
+        </Button>
+        <IconButton label="Refresh" pending onClick={() => pressed.push("r")}>
+          r
+        </IconButton>
+        <Button tone="secondary" onClick={() => pressed.push("idle")}>
+          Idle
+        </Button>
+        <Button tone="secondary" disabled pending={false}>
+          Unavailable
+        </Button>
+        {/* @ts-expect-error A caller says `pending`; only the layer writes the busy state. */}
+        <Button tone="quiet" aria-busy={true}>
+          Stray
+        </Button>
+        {/* @ts-expect-error Design gives a menu item no loading state. */}
+        <MenuItem role="menuitem" pending>
+          Rename
+        </MenuItem>
+      </form>,
+    );
+    const save = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Save",
+    });
+    const held = [
+      save,
+      screen.getByRole<HTMLButtonElement>("button", { name: "Refresh" }),
+    ];
+    for (const command of held) {
+      expect([
+        command.disabled,
+        command.getAttribute("aria-busy"),
+        command.getAttribute("aria-disabled"),
+        command.hasAttribute("pending"),
+      ]).toEqual([false, "true", "true", false]);
+      command.focus();
+      expect(document.activeElement).toBe(command);
+      fireEvent.click(command);
+    }
+    // Neither its handler ran nor, for the submit button, its form's.
+    expect(pressed).toEqual([]);
+    const idle = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Idle",
+    });
+    expect([
+      idle.disabled,
+      idle.hasAttribute("aria-busy"),
+      idle.hasAttribute("aria-disabled"),
+    ]).toEqual([false, false, false]);
+    fireEvent.click(idle);
+    expect(pressed).toEqual(["idle"]);
+    const unavailable = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Unavailable",
+    });
+    expect([
+      unavailable.disabled,
+      unavailable.hasAttribute("aria-busy"),
+    ]).toEqual([true, false]);
+  });
+
+  it("hold a control that becomes unavailable while focused until focus departs", () => {
+    const pressed: string[] = [];
+    function Probe({ off }: { readonly off: boolean }) {
+      return (
+        <>
+          <Button
+            tone="primary"
+            disabled={off}
+            onClick={() => pressed.push("Save")}
+          >
+            Save
+          </Button>
+          <IconButton
+            label="Refresh"
+            disabled={off}
+            onClick={() => pressed.push("Refresh")}
+          >
+            r
+          </IconButton>
+          <Tab role="tab" disabled={off} onClick={() => pressed.push("Hosts")}>
+            Hosts
+          </Tab>
+          <MenuItem
+            role="menuitem"
+            disabled={off}
+            onClick={() => pressed.push("Rename")}
+          >
+            Rename
+          </MenuItem>
+          <Chip disabled={off} onClick={() => pressed.push("Tag")}>
+            Tag
+          </Chip>
+          <Button tone="secondary">Elsewhere</Button>
+          {/* @ts-expect-error A caller says `disabled`; only the layer writes the unavailable state. */}
+          <Button tone="quiet" aria-disabled={true}>
+            Stray
+          </Button>
+        </>
+      );
+    }
+    const { container, rerender } = render(<Probe off={false} />);
+    const controls = [
+      screen.getByRole<HTMLButtonElement>("button", { name: "Save" }),
+      screen.getByRole<HTMLButtonElement>("button", { name: "Refresh" }),
+      screen.getByRole<HTMLButtonElement>("tab", { name: "Hosts" }),
+      screen.getByRole<HTMLButtonElement>("menuitem", { name: "Rename" }),
+      screen.getByRole<HTMLButtonElement>("button", { name: "Tag" }),
+    ];
+    const elsewhere = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Elsewhere",
+    });
+    const state = (control: HTMLButtonElement) => [
+      control.disabled,
+      control.getAttribute("aria-disabled"),
+    ];
+    for (const control of controls) {
+      // Available: a tab stop that says nothing about being unavailable.
+      expect(state(control)).toEqual([false, null]);
+      act(() => control.focus());
+      rerender(<Probe off />);
+      // It holds focus, so it stays focusable, says unavailable and acts on nothing.
+      expect(document.activeElement).toBe(control);
+      expect(state(control)).toEqual([false, "true"]);
+      fireEvent.click(control);
+      // The others do not hold focus: their row applies in full.
+      for (const other of controls) {
+        if (other !== control) expect(state(other)).toEqual([true, "true"]);
+      }
+      // A window that loses focus sends a blur and leaves the active element.
+      fireEvent.focusOut(control);
+      expect(state(control)).toEqual([false, "true"]);
+      // Focus departs: from then the control is no tab stop.
+      act(() => elsewhere.focus());
+      expect(state(control)).toEqual([true, "true"]);
+      rerender(<Probe off={false} />);
+    }
+    // Focus also departs with no blur event, when the document moves the
+    // control. The hold ends at the next commit.
+    const moved = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Save",
+    });
+    act(() => moved.focus());
+    rerender(<Probe off />);
+    expect(state(moved)).toEqual([false, "true"]);
+    const blurred = vi.fn();
+    moved.addEventListener("blur", blurred);
+    container.parentElement?.append(container);
+    expect(document.activeElement).toBe(document.body);
+    expect(blurred).not.toHaveBeenCalled();
+    rerender(<Probe off />);
+    expect(state(moved)).toEqual([true, "true"]);
+    rerender(<Probe off={false} />);
+    expect(pressed).toEqual([]);
+    // Available again, each acts.
+    for (const control of controls) fireEvent.click(control);
+    expect(pressed).toEqual(["Save", "Refresh", "Hosts", "Rename", "Tag"]);
   });
 
   it("draw a field group as a named fieldset with its frame and a label with its row's type", () => {

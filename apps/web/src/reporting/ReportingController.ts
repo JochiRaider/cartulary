@@ -70,7 +70,8 @@ export type ReportingReleaseItem = ReportingRelease & {
 type ReportingState = {
   readonly releases: readonly ReportingReleaseItem[] | null;
   readonly releasesNext: string | null;
-  readonly releasesBusy: boolean;
+  /** The read of the list that is running: its first page, or the next. */
+  readonly releasesRead: "first" | "more" | null;
   readonly releasesProblem: string | null;
   readonly opening: string | null;
   readonly openProblem: string | null;
@@ -100,7 +101,7 @@ type ReportingState = {
 const initial = (): ReportingState => ({
   releases: null,
   releasesNext: null,
-  releasesBusy: false,
+  releasesRead: null,
   releasesProblem: null,
   opening: null,
   openProblem: null,
@@ -231,7 +232,7 @@ export class ReportingController {
     this.update({
       releases: null,
       releasesNext: null,
-      releasesBusy: false,
+      releasesRead: null,
       releasesProblem: null,
       opening: null,
       openProblem: null,
@@ -343,7 +344,7 @@ export class ReportingController {
       this.state.presented &&
       this.state.available &&
       this.state.releases === null &&
-      !this.state.releasesBusy &&
+      this.state.releasesRead === null &&
       !this.state.releasesProblem
     )
       void this.loadReleases();
@@ -352,9 +353,13 @@ export class ReportingController {
   loadReleases = async (more = false) => {
     const b = this.authority(false);
     const cursor = more ? this.state.releasesNext : null;
-    if (!b || this.state.releasesBusy || (more && cursor === null)) return;
+    if (!b || this.state.releasesRead !== null || (more && cursor === null))
+      return;
     const epoch = ++this.releasesEpoch;
-    this.update({ releasesBusy: true, releasesProblem: null });
+    this.update({
+      releasesRead: more ? "more" : "first",
+      releasesProblem: null,
+    });
     const observation = observeAsyncOperation(
       (signal) => b.client.releases(b.incidentId, cursor, signal),
       this.clock,
@@ -392,7 +397,7 @@ export class ReportingController {
           : paging.next_cursor === null)
       ) {
         this.update({
-          releasesBusy: false,
+          releasesRead: null,
           releases: [
             ...earlier,
             ...page.data.releases.map((release) =>
@@ -405,7 +410,7 @@ export class ReportingController {
       }
     }
     this.update({
-      releasesBusy: false,
+      releasesRead: null,
       releasesProblem:
         result.kind === "completed" &&
         !result.value.ok &&

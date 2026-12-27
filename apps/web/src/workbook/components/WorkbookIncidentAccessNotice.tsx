@@ -137,12 +137,12 @@ export function WorkbookIncidentAccessNotice({
               : "Access could not be confirmed. Protected content stays hidden and unsaved work is kept. Checking continues automatically."}
           </p>
           <Button
-            aria-busy={episode.checking}
-            aria-disabled={episode.checking}
+            pending={episode.checking}
+            disabled={episode.checking}
             tone="secondary"
             type="button"
             onClick={() => {
-              if (!episode.checking) void authority.retry();
+              void authority.retry();
             }}
           >
             Retry

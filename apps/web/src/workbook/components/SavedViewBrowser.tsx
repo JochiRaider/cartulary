@@ -165,7 +165,6 @@ export function SavedViewBrowser({
     activate: () => void,
   ) => {
     const busy = page.pendingAction === action;
-    const unavailable = !busy && (page.pending || !available);
     return (
       <Button
         tone="quiet"
@@ -174,16 +173,12 @@ export function SavedViewBrowser({
           else actions.current.delete(action);
         }}
         data-discovery-action={action}
-        disabled={unavailable}
-        aria-disabled={unavailable || undefined}
-        aria-busy={busy || undefined}
+        disabled={page.pending || !available}
+        pending={busy}
         aria-describedby={busy ? statusId : undefined}
-        onClick={() => {
-          if (!page.pending && available) activate();
-        }}
+        onClick={activate}
       >
         {label}
-        {busy ? <span aria-hidden="true">…</span> : null}
       </Button>
     );
   };

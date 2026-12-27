@@ -214,7 +214,7 @@ function PreferenceRow({
         <Button
           tone="secondary"
           aria-label={`Set current surface as ${kind === "home" ? "my home" : "incident default"}`}
-          aria-disabled={!controller.canSetCurrent(kind)}
+          disabled={!controller.canSetCurrent(kind)}
           aria-describedby={`${prefix}-help`}
           data-testid={workbookPreferenceTestId(kind, "set")}
           onClick={() => controller.setCurrent(kind)}
@@ -223,7 +223,7 @@ function PreferenceRow({
         </Button>
         <Button
           tone="secondary"
-          aria-disabled={!controller.canWrite(kind)}
+          disabled={!controller.canWrite(kind)}
           aria-describedby={`${prefix}-help`}
           data-testid={workbookPreferenceTestId(kind, "clear")}
           onClick={() => controller.clear(kind)}
@@ -233,19 +233,11 @@ function PreferenceRow({
         <Button
           tone="secondary"
           ref={refreshButton}
-          aria-disabled={
-            slot.read === "loading" ||
-            slot.read === "refreshing" ||
-            op.kind === "pending"
-          }
+          disabled={op.kind === "pending"}
+          pending={slot.read === "loading" || slot.read === "refreshing"}
           data-testid={workbookPreferenceTestId(kind, "refresh")}
           onClick={() => {
-            if (
-              slot.read !== "loading" &&
-              slot.read !== "refreshing" &&
-              op.kind !== "pending"
-            )
-              controller.refresh(kind);
+            controller.refresh(kind);
           }}
         >
           Refresh {kind === "home" ? "my home" : "incident default"}
@@ -304,42 +296,35 @@ function PreferenceRow({
           <div style={actions}>
             <Button
               tone="secondary"
-              aria-disabled={
+              disabled={
                 !canResolve ||
                 (kind === "default" && state.authority?.role !== "admin")
               }
               data-testid={workbookPreferenceTestId(kind, "write-captured")}
               onClick={() => {
-                if (
-                  canResolve &&
-                  (kind === "home" || state.authority?.role === "admin")
-                ) {
-                  refreshButton.current?.focus();
-                  controller.resolve(
-                    kind,
-                    op.attempt.id,
-                    slot.observation,
-                    "write",
-                  );
-                }
+                refreshButton.current?.focus();
+                controller.resolve(
+                  kind,
+                  op.attempt.id,
+                  slot.observation,
+                  "write",
+                );
               }}
             >
               Set this value again
             </Button>
             <Button
               tone="secondary"
-              aria-disabled={!canResolve}
+              disabled={!canResolve}
               data-testid={workbookPreferenceTestId(kind, "keep-observed")}
               onClick={() => {
-                if (canResolve) {
-                  refreshButton.current?.focus();
-                  controller.resolve(
-                    kind,
-                    op.attempt.id,
-                    slot.observation,
-                    "keep",
-                  );
-                }
+                refreshButton.current?.focus();
+                controller.resolve(
+                  kind,
+                  op.attempt.id,
+                  slot.observation,
+                  "keep",
+                );
               }}
             >
               Keep current value

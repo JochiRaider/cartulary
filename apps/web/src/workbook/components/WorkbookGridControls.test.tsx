@@ -1611,8 +1611,11 @@ describe("WorkbookGridControls", () => {
     });
     moveEarlier.focus();
     fireEvent.click(moveEarlier);
-    expect(document.activeElement).toBe(secondDirection);
-    expect((moveEarlier as HTMLButtonElement).disabled).toBe(true);
+    // The move leaves its own command unavailable. It held focus, so it keeps
+    // it (Design §12.2).
+    expect(document.activeElement).toBe(moveEarlier);
+    expect(moveEarlier.getAttribute("aria-disabled")).toBe("true");
+    expect((moveEarlier as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("keeps the roving Sort item aligned with pointer focus and removes toward a neighbor", () => {
@@ -2236,9 +2239,9 @@ describe("WorkbookGridControls", () => {
     });
     freeze.focus();
     fireEvent.click(freeze);
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: `Width for ${first}` }),
-    );
+    // Freezing leaves its command unavailable; it keeps the focus it held.
+    expect(document.activeElement).toBe(freeze);
+    expect(freeze.getAttribute("aria-disabled")).toBe("true");
     panel.scrollTop = 1300;
     const unfreeze = screen.getByRole("button", { name: "Unfreeze columns" });
     unfreeze.focus();
@@ -2445,8 +2448,11 @@ describe("WorkbookGridControls", () => {
     expect(document.activeElement).toBe(later);
     earlier.focus();
     fireEvent.click(earlier);
-    expect((earlier as HTMLButtonElement).disabled).toBe(true);
-    expect(document.activeElement).toBe(later);
+    // A command that becomes unavailable while it holds focus keeps it, says
+    // unavailable and stays focusable until focus departs (Design §12.2).
+    expect(earlier.getAttribute("aria-disabled")).toBe("true");
+    expect((earlier as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(earlier);
     const lastEarlier = screen.getByRole("button", {
       name: `Move ${last} earlier`,
     });
@@ -2457,17 +2463,16 @@ describe("WorkbookGridControls", () => {
     fireEvent.click(lastEarlier);
     lastLater.focus();
     fireEvent.click(lastLater);
-    expect((lastLater as HTMLButtonElement).disabled).toBe(true);
-    expect(document.activeElement).toBe(lastEarlier);
+    expect((earlier as HTMLButtonElement).disabled).toBe(true);
+    expect(lastLater.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(lastLater);
     const freeze = screen.getByRole("button", {
       name: `Freeze through ${first}`,
     });
     freeze.focus();
     fireEvent.click(freeze);
-    expect((freeze as HTMLButtonElement).disabled).toBe(true);
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: `Width for ${first}` }),
-    );
+    expect(freeze.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(freeze);
     const unfreeze = screen.getByRole("button", { name: "Unfreeze columns" });
     unfreeze.focus();
     fireEvent.click(unfreeze);

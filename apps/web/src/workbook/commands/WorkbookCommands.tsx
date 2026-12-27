@@ -328,7 +328,7 @@ export function WorkbookCommandsControl() {
                 <li key={command.id}>
                   <Button
                     tone="quiet"
-                    aria-disabled={!!availability(command)}
+                    disabled={!!availability(command)}
                     onClick={() => {
                       const target = targetFor(command);
                       if (!target || !context.readable) return;

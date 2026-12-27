@@ -440,6 +440,11 @@ test("a11y Network Analysis temporal navigation keeps focus and announces select
   });
   expect(focusStyle.outline).not.toBe("none");
   expect(focusStyle.width).not.toBe("0px");
+  // The command became unavailable while it held focus, so it stayed
+  // focusable. Once focus departs it is no tab stop.
+  await expect(next).toHaveJSProperty("disabled", false);
+  await page.getByRole("button", { name: "Previous bucket" }).focus();
+  await expect(next).toHaveJSProperty("disabled", true);
   await test.info().attach("exploration-accessibility.txt", {
     contentType: "text/plain",
     body: await page

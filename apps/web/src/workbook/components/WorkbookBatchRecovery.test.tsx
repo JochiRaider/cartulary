@@ -351,7 +351,7 @@ it("Batch recovery leaves Retry usable after repeated uncertainty and refresh fa
   );
   expect(document.activeElement).toBe(retry);
   expect(retry.isConnected).toBe(true);
-  expect(retry.getAttribute("aria-busy")).toBe("false");
+  expect(retry.getAttribute("aria-busy")).toBeNull();
   t.send.mockResolvedValueOnce({
     kind: "acknowledged",
     receipt: { ...scenario.receipt, viewSchemaId: timeline },
@@ -376,7 +376,7 @@ it("Batch recovery leaves Retry usable after repeated uncertainty and refresh fa
   );
   expect(document.activeElement).toBe(refresh);
   expect(refresh.isConnected).toBe(true);
-  expect(refresh.getAttribute("aria-busy")).toBe("false");
+  expect(refresh.getAttribute("aria-busy")).toBeNull();
   t.read.mockResolvedValueOnce(undefined);
   await user.click(refresh);
   await waitFor(() =>

@@ -625,9 +625,8 @@ export function WorkbookSameFieldConflictResolver({
               data-testid={workbookConflictControlTestId(
                 "use-server-suggestion",
               )}
-              aria-disabled={submitting || !!conflict.compoundOperationId}
+              disabled={submitting || !!conflict.compoundOperationId}
               onClick={() => {
-                if (submitting || conflict.compoundOperationId) return;
                 mutationRuntime.updateConflictDraft(
                   conflict.key,
                   displayConflictValue(suggestion),
@@ -684,8 +683,8 @@ export function WorkbookSameFieldConflictResolver({
         <Button
           tone="danger"
           data-testid={workbookConflictControlTestId("keep-saved")}
-          aria-busy={submitting}
-          aria-disabled={submitting}
+          pending={submitting}
+          disabled={submitting}
           onClick={() => submit("keep_saved")}
           style={buttonLayoutStyle}
         >
@@ -694,10 +693,10 @@ export function WorkbookSameFieldConflictResolver({
         {isCollection ? (
           <Button
             tone="secondary"
-            aria-busy={submitting}
-            aria-disabled={submitting || !!conflict.compoundOperationId}
+            pending={submitting}
+            disabled={submitting || !!conflict.compoundOperationId}
             onClick={() => {
-              if (!conflict.compoundOperationId) submit("merged_value");
+              submit("merged_value");
             }}
             style={buttonLayoutStyle}
           >
@@ -708,10 +707,10 @@ export function WorkbookSameFieldConflictResolver({
             <Button
               tone="secondary"
               data-testid={workbookConflictControlTestId("use-unsaved")}
-              aria-busy={submitting}
-              aria-disabled={submitting || !!conflict.compoundOperationId}
+              pending={submitting}
+              disabled={submitting || !!conflict.compoundOperationId}
               onClick={() => {
-                if (!conflict.compoundOperationId) submit("use_unsaved");
+                submit("use_unsaved");
               }}
               style={buttonLayoutStyle}
             >
@@ -720,10 +719,10 @@ export function WorkbookSameFieldConflictResolver({
             <Button
               tone="secondary"
               data-testid={workbookConflictControlTestId("use-merged")}
-              aria-busy={submitting}
-              aria-disabled={submitting || !!conflict.compoundOperationId}
+              pending={submitting}
+              disabled={submitting || !!conflict.compoundOperationId}
               onClick={() => {
-                if (!conflict.compoundOperationId) submit("merged_value");
+                submit("merged_value");
               }}
               style={buttonLayoutStyle}
             >
@@ -734,10 +733,10 @@ export function WorkbookSameFieldConflictResolver({
           <Button
             tone="secondary"
             data-testid={workbookConflictControlTestId("use-unsaved")}
-            aria-busy={submitting}
-            aria-disabled={submitting || !!conflict.compoundOperationId}
+            pending={submitting}
+            disabled={submitting || !!conflict.compoundOperationId}
             onClick={() => {
-              if (!conflict.compoundOperationId) submit("use_unsaved");
+              submit("use_unsaved");
             }}
             style={buttonLayoutStyle}
           >

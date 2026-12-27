@@ -62,7 +62,7 @@ async function actPreference(
   action: "set" | "clear",
 ) {
   const button = page.getByTestId(workbookPreferenceTestId(kind, action));
-  await expect(button).toHaveAttribute("aria-disabled", "false");
+  await expect(button).toBeEnabled();
   await button.click();
   await expect(
     page.getByTestId(workbookPreferenceTestId(kind, "outcome")),
@@ -71,7 +71,7 @@ async function actPreference(
   );
   await expect(
     page.getByTestId(workbookPreferenceTestId(kind, "refresh")),
-  ).toHaveAttribute("aria-disabled", "false");
+  ).toBeEnabled();
 }
 async function close(page: Page) {
   await page
@@ -244,7 +244,7 @@ test("preferences retain uncertain committed writes until explicit observed-valu
   await expect(recovery).toContainText("Value you sent: View: Timeline");
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "keep-observed")),
-  ).toHaveAttribute("aria-disabled", "false");
+  ).toBeEnabled();
   expect(writes).toBe(1);
   expect((await read(page, id, "home")).home_sheet_ref).toEqual(timeline);
   await close(page);
@@ -275,7 +275,7 @@ test("preferences retain uncertain committed writes until explicit observed-valu
   await page.getByTestId(workbookPreferenceTestId("home", "set")).click();
   await expect(
     page.getByTestId(workbookPreferenceTestId("home", "write-captured")),
-  ).toHaveAttribute("aria-disabled", "false");
+  ).toBeEnabled();
   lose = false;
   await page
     .getByTestId(workbookPreferenceTestId("home", "write-captured"))

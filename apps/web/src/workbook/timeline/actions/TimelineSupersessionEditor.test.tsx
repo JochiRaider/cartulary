@@ -243,7 +243,7 @@ it("Timeline supersession keeps Review reachable and respects newer focus during
   const reason = screen.getByLabelText("Reason for supersession");
   reason.focus();
   pending.resolve(true);
-  await waitFor(() => expect(review.getAttribute("aria-busy")).toBe("false"));
+  await waitFor(() => expect(review.getAttribute("aria-busy")).toBeNull());
   expect(
     screen.queryByRole("button", { name: "Confirm supersede" }),
   ).toBeNull();
@@ -283,7 +283,7 @@ it("Timeline supersession retires late review after keyboard pointer or scroll n
       );
     const destination = document.activeElement;
     pending.resolve(true);
-    await waitFor(() => expect(review.getAttribute("aria-busy")).toBe("false"));
+    await waitFor(() => expect(review.getAttribute("aria-busy")).toBeNull());
     expect(
       screen.queryByRole("button", { name: "Confirm supersede" }),
     ).toBeNull();
@@ -500,7 +500,7 @@ it("Timeline replacement pagination finds duplicate labels beyond the current pa
     screen
       .getByRole("button", { name: "Previous" })
       .getAttribute("aria-disabled"),
-  ).toBe("false");
+  ).toBeNull();
   view.rerender(<TimelineSupersessionEditor {...input} generation={2} />);
   await waitFor(() =>
     expect(input.port.page).toHaveBeenLastCalledWith(

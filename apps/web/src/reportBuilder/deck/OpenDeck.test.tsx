@@ -590,14 +590,12 @@ describe("open deck header", () => {
       "Export PDF",
     ]);
     expect(screen.getByTestId(testId("save-state")).textContent).toBe("Saved");
-    // With nothing to undo or redo, both stay in the Tab order, announced as
-    // unavailable, and do nothing.
+    // With nothing to undo or redo, both say unavailable, are no tab stop
+    // and do nothing.
     for (const name of ["undo", "redo"] as const) {
       const button = screen.getByTestId(testId(name)) as HTMLButtonElement;
-      expect(button.disabled).toBe(false);
+      expect(button.disabled).toBe(true);
       expect(button.getAttribute("aria-disabled")).toBe("true");
-      button.focus();
-      expect(document.activeElement).toBe(button);
       fireEvent.click(button);
     }
     expect(screen.getByTestId(testId("refusal")).textContent).toBe("");
@@ -1512,16 +1510,21 @@ describe("open deck Incident panel", () => {
       "Add as arrow with its text in the drawing",
     ]);
     expect(document.activeElement).toBe(choices[0]);
-    // An insertion that cannot apply now stays listed: the arrows reach it,
-    // it is announced as unavailable, and choosing it does nothing.
+    // An insertion that cannot apply now stays listed and says unavailable:
+    // the arrows pass over it, and choosing it does nothing.
+    expect(choices.map((item) => item.getAttribute("aria-disabled"))).toEqual([
+      null,
+      "true",
+      "true",
+      "true",
+    ]);
     fireEvent.keyDown(choices[0] as HTMLElement, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(choices[1]);
-    expect(choices[1]?.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(choices[0]);
     fireEvent.click(choices[1] as HTMLElement);
     expect(screen.getByTestId(testId("insert-menu"))).toBe(menu);
     expect(added()).toHaveLength(2);
-    fireEvent.keyDown(choices[1] as HTMLElement, { key: "End" });
-    expect(document.activeElement).toBe(choices[3]);
+    fireEvent.keyDown(choices[0] as HTMLElement, { key: "End" });
+    expect(document.activeElement).toBe(choices[0]);
     await act(async () => {
       fireEvent.click(choices[0] as HTMLElement);
       await new Promise((resolve) => setTimeout(resolve, 0));

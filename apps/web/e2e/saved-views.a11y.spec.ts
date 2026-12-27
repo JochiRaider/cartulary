@@ -651,7 +651,7 @@ test("a11y.preferences independent clear and recovery controls preserve keyboard
   const keep = page.getByTestId(
     workbookPreferenceTestId("home", "keep-observed"),
   );
-  await expect(keep).toHaveAttribute("aria-disabled", "false");
+  await expect(keep).toBeEnabled();
   await expect(home).toBeFocused();
   await expectVisibleFocus(keep);
   await page.keyboard.press("Enter");

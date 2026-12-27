@@ -475,7 +475,7 @@ describe("NetworkAnalysisWorkspace", () => {
     releaseContributors();
     const nextPage = await pages.findByRole("button", { name: "Next" });
     expect(pages.getByText("Page 1")).toBeTruthy();
-    expect(nextPage.getAttribute("aria-disabled")).toBe("false");
+    expect(nextPage.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(nextPage);
     await waitFor(() => {
       expect(contributorRequestBodies(fetchSpy).at(-1)).toEqual({
@@ -487,7 +487,7 @@ describe("NetworkAnalysisWorkspace", () => {
     const previousPage = pages.getByRole("button", { name: "Previous" });
     await waitFor(() => {
       expect(pages.getByText("Page 2")).toBeTruthy();
-      expect(previousPage.getAttribute("aria-disabled")).toBe("false");
+      expect(previousPage.getAttribute("aria-disabled")).toBeNull();
     });
     fireEvent.click(previousPage);
     await waitFor(() => {

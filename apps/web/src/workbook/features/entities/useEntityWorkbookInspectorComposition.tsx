@@ -1401,7 +1401,7 @@ function EntityMergePresentation({
               candidates.failure !== "unusable_continuation" ? (
                 <Button
                   tone="quiet"
-                  aria-disabled={candidates.pendingAction !== null || undefined}
+                  disabled={candidates.pendingAction !== null}
                   onClick={() => void candidates.retry()}
                 >
                   Retry duplicate read
@@ -1409,10 +1409,9 @@ function EntityMergePresentation({
               ) : null}
               <Button
                 tone="quiet"
-                aria-disabled={
+                disabled={
                   candidates.pendingAction !== null ||
-                  candidates.failure === "authority" ||
-                  undefined
+                  candidates.failure === "authority"
                 }
                 onClick={() => void candidates.restart()}
               >

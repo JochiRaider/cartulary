@@ -1,5 +1,5 @@
 ---
-version: 0.16.0
+version: 0.18.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -411,6 +411,21 @@ input/editor family; a grid-mode cell editor and an editor on the slide canvas
 are not (§12.1). Two acceptance criteria are added (§18.4, §18.5). It changes
 no token or fixture, and no member of `contracts/design/presentation.v2.json`
 changes with it.
+Version 0.17.0 adopts other-surfaces unit OS-31 under the Appendix J record
+"Other surfaces OS-31". A control that enters `disabled` while it holds
+keyboard focus stays focusable, shows the focus ring, exposes
+`aria-disabled=true` and blocks activation until focus departs; the
+`not_focusable` and `none` of its row hold from then (§12.2). One acceptance
+criterion is added (§18.4). It changes no row of the component-state matrix,
+no token and no fixture, and no member of
+`contracts/design/presentation.v2.json` changes with it.
+Version 0.18.0 adopts other-surfaces unit OS-32 under the Appendix J record
+"Other surfaces OS-32". A list that appends keeps keyboard focus on the
+command that reads its next page, through the read and after the last page
+until focus departs, and rows that arrive never take focus (§12.8). One
+acceptance criterion is added (§18.5). It changes no adopted sentence, no
+token and no fixture, and no member of
+`contracts/design/presentation.v2.json` changes with it.
 
 ## 2. Normative language and statement classes
 
@@ -2328,6 +2343,15 @@ Design contract. The focusability value `conditional_action_focus` means the com
 
 Design contract. An activation value of `Optional action` means the component instance MAY render no action. Omission behavior: if no action is rendered, the component MUST present information only, MUST NOT enter the tab order except through `conditional_action_focus`, and MUST NOT expose a no-op action.
 
+Design contract. The focusability value `not_focusable` and the
+focus-indicator value `none` of a `disabled` row hold while the control
+does not hold keyboard focus. A control that enters `disabled` while it
+holds keyboard focus MUST remain focusable, MUST show
+`{components.focus-ring.border}`, MUST expose `aria-disabled=true` and
+MUST block activation until focus departs; from then its row applies in
+full. A control in `loading` is outside this rule: its row keeps it
+`tabbable` for as long as it loads.
+
 | Component state | Background | Foreground | Border | Focus indicator | Non-color cue | ARIA or accessible state | Activation rule | Focusability | Motion | Precedence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |
 | `button.primary` | `{components.button-primary.backgroundColor}` | `{components.button-primary.textColor}` | `none` | `{components.focus-ring.border}` | Label text | Accessible name from label | Activates primary action | `tabbable` | `{motion.duration-fast}` | 50 |
@@ -3006,6 +3030,16 @@ Refresh, do not depend on paging. Commands follows this rule under §8.3A. The
 saved-view popover of §8.3 keeps its own controls, whose First also refreshes
 discovery. Lists that append with Load more are not read in pages.
 
+Design contract. A list that appends has a command, labelled by its owner, that
+reads its next page. The command is drawn while a later page exists. While its
+page is read it is `loading` under §12.2: the rows already loaded stay, the
+command keeps keyboard focus, and rows that arrive never take focus. When the
+last page has arrived the command is no longer drawn, unless it holds keyboard
+focus; then it stays, `disabled` under §12.2, until focus departs. A read that
+fails keeps the loaded rows, states the failure beside the command and offers
+Retry for that read. The browsing footer of §8.3 follows this rule for each of
+its two commands, and the incident directory of §4.6 follows it.
+
 ## 13. Per-surface design contracts
 
 Design contract. The table below defines surface design posture only. It MUST NOT define Core-owned field membership, write rules, route behavior, or lifecycle behavior.
@@ -3535,6 +3569,7 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-101` | §8.2 | Pending-cell test | With the write withheld, a cell shows the submitted value under its pending marker after an editor commit, an inspector submission and Clear contents, and the saved value after a paste, a fill and a tag assignment. | A saved value shown where the client holds the submitted one. |
 | `D-AC-103` | §12.7 | Attached-editor layout test | `Update` shows below the control with the unsaved change once the draft differs, and not before; `Close editor` stays in the control's row group. | `Update` in the control's line, or shown with no draft. |
 | `D-AC-105` | §8.4 | Read-only command test | On a Timeline whose grid declares `read_only`, Clear contents is unavailable and exposes that state's owner label as its reason; on an editable Timeline it is available. | A Clear contents command that is available where nothing is writable and answers only with a refusal. |
+| `D-AC-107` | §12.2 | Focus-retention test | A button that enters `loading` or `disabled` while it holds keyboard focus is still the active element afterwards, and a disabled one is no tab stop once focus has left it. | The document body as the active element after a command disables itself. |
 
 ### 18.5 Component and surface criteria
 
@@ -3553,6 +3588,7 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-092` | §12.5 | Form interaction test | With no file chosen the command is available; activating it sends nothing, marks the chooser invalid, shows the message as the chooser's accessible description and moves focus to the chooser; choosing a file clears the message. | A command unavailable only because no file is chosen, a submission without a file, or a live region that repeats the message. |
 | `D-AC-093` | §13.2 | Header state test | The Report builder's header shows `Deck` followed by `Syncing`, `Conflict` or `Saved` in one accessible text, and the status strip's primary label does not change with the deck's state. | A save label without `Deck`, or a strip label that follows the deck. |
 | `D-AC-106` | §12.1 | Field paint review | A single-line text field, a multiline text field and a native select that stand as controls of their own take the `text_input` rows in each state they enter. | A field that keeps the browser's default border or a paint of its own. |
+| `D-AC-108` | §12.8 | Appending-list interaction test | On a list that appends, the command that reads the next page keeps keyboard focus through its read and no added row takes focus; after the last page the command stays, unavailable, while it holds focus and is not drawn once focus has left; a failed read keeps the loaded rows and offers Retry. | Focus on the document body or on an added row after an append, or a failed read that removes loaded rows. |
 
 ### 18.6 Accessibility criteria
 

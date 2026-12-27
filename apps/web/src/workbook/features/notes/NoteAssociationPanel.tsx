@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "../../../shared/controls/controls";
+import { ListAppend } from "../../../shared/ListAppend";
 import type { SheetRef } from "../../../shared/sheetRef";
 import { WorkbookAuthoringReferencePicker } from "../../components/WorkbookAuthoringReferencePicker";
 import {
@@ -233,15 +234,13 @@ export function NoteAssociationPanel({
               >
                 Refresh {kindLabels[kind].toLowerCase()}
               </Button>
-              {page?.next_cursor_token ? (
-                <Button
-                  tone="secondary"
-                  disabled={list?.state !== "ready"}
-                  onClick={() => void owner.read(row.record_id, kind, true)}
-                >
-                  Load more {kindLabels[kind].toLowerCase()}
-                </Button>
-              ) : null}
+              <ListAppend
+                label={<>Load more {kindLabels[kind].toLowerCase()}</>}
+                more={Boolean(page?.next_cursor_token)}
+                pending={list?.state === "refreshing" && list.appending}
+                disabled={list?.state !== "ready"}
+                onAppend={() => void owner.read(row.record_id, kind, true)}
+              />
               <Button
                 tone="primary"
                 data-testid={workbookInspectorFeatureActionTestId(

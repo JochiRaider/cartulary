@@ -175,10 +175,8 @@ export function TimelineMentionActionControls({
                   {retryVisible ? (
                     <Button
                       tone="quiet"
-                      aria-busy={candidates.pendingAction === "retry"}
-                      aria-disabled={
-                        candidates.pendingAction !== null || undefined
-                      }
+                      pending={candidates.pendingAction === "retry"}
+                      disabled={candidates.pendingAction !== null}
                       onClick={() => void candidates.retry()}
                     >
                       Retry target read
@@ -186,11 +184,10 @@ export function TimelineMentionActionControls({
                   ) : null}
                   <Button
                     tone="quiet"
-                    aria-busy={candidates.pendingAction === "restart"}
-                    aria-disabled={
+                    pending={candidates.pendingAction === "restart"}
+                    disabled={
                       candidates.pendingAction !== null ||
-                      candidates.failure === "authority" ||
-                      undefined
+                      candidates.failure === "authority"
                     }
                     onClick={() => void candidates.restart()}
                   >

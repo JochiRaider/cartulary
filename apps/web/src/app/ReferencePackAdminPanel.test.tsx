@@ -292,7 +292,7 @@ describe("ReferencePackAdminPanel", () => {
     );
     const requests = fetchMock.mock.calls.length;
     const start = screen.getByTestId(referencePackImportButtonTestId());
-    expect(start.getAttribute("aria-disabled")).toBe("false");
+    expect(start.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(start);
     expect(document.activeElement).toBe(chooser);
     expect(chooser.getAttribute("aria-invalid")).toBe("true");

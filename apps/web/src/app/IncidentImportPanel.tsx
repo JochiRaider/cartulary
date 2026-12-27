@@ -112,7 +112,7 @@ export function IncidentImportPanel({
             tone="primary"
             type="submit"
             disabled={uploadLocked}
-            aria-busy={admission.kind === "pending"}
+            pending={admission.kind === "pending"}
           >
             Start import
           </Button>
@@ -369,14 +369,14 @@ export function IncidentImportPanel({
             {target ? (
               <Button
                 tone="primary"
-                aria-disabled={
+                disabled={
                   opening ||
                   checking ||
                   state.access !== "ready" ||
                   !entry ||
                   !openableImport(entry)
                 }
-                aria-busy={
+                pending={
                   opening ||
                   (state.action.kind === "checking" &&
                     state.action.action === "open")
@@ -397,12 +397,12 @@ export function IncidentImportPanel({
             job.cancelable ? (
               <Button
                 tone="secondary"
-                aria-disabled={
+                disabled={
                   checking ||
                   state.access !== "ready" ||
                   !cancelableImport(entry)
                 }
-                aria-busy={
+                pending={
                   entry.cancellation.kind === "pending" ||
                   (state.action.kind === "checking" &&
                     state.action.action === "cancel")

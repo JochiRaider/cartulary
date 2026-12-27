@@ -206,8 +206,7 @@ export function AnchoredEvidenceForm({
           <Button
             type="button"
             tone="secondary"
-            disabled={!owner.canSubmit()}
-            aria-disabled={owner.busy || !owner.canSubmit()}
+            disabled={owner.busy || !owner.canSubmit()}
             onClick={onReview}
           >
             Review Evidence draft
@@ -217,8 +216,7 @@ export function AnchoredEvidenceForm({
           type="button"
           tone="primary"
           data-testid={genericCreateSubmitTestId(draft.target.viewSchemaId)}
-          disabled={!owner.canSubmit() || state.needsReview}
-          aria-disabled={owner.busy || !owner.canSubmit() || state.needsReview}
+          disabled={owner.busy || !owner.canSubmit() || state.needsReview}
           onClick={onSubmit}
         >
           {anchor ? `${commit} and link` : commit}

@@ -95,7 +95,7 @@ describe("WorkbookIncidentAccessNotice", () => {
     const announced = alert();
     expect(notice()?.textContent).toContain("Access could not be confirmed.");
     const retry = screen.getByRole("button", { name: "Retry" });
-    expect(retry.getAttribute("aria-disabled")).toBe("false");
+    expect(retry.getAttribute("aria-disabled")).toBeNull();
 
     // An automatic retry that fails again is the same failed check.
     await runRetry();

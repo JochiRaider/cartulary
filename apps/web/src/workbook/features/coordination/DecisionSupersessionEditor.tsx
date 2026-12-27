@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "../../../shared/controls/controls";
+import { ListAppend } from "../../../shared/ListAppend";
 import {
   workbookFormInputStyle as inputStyle,
   workbookFormFieldsStyle as sectionStyle,
@@ -257,15 +258,13 @@ export function DecisionSupersessionEditor({
           Retry candidates
         </Button>
       ) : null}
-      {candidates.hasMore && candidates.nextCursor ? (
-        <Button
-          tone="secondary"
-          disabled={candidates.state === "loading"}
-          onClick={() => void candidates.more()}
-        >
-          Load more Decisions
-        </Button>
-      ) : null}
+      <ListAppend
+        label="Load more Decisions"
+        more={candidates.hasMore && candidates.nextCursor !== null}
+        pending={candidates.appending}
+        disabled={candidates.state === "loading"}
+        onAppend={() => void candidates.more()}
+      />
       <Button
         tone="secondary"
         disabled={candidates.state === "loading"}

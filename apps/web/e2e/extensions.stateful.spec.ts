@@ -446,7 +446,7 @@ test("preferences store and clear the claimed authorized extension workspace wit
   for (const kind of ["home", "default"] as const) {
     await expect(
       page.getByTestId(workbookPreferenceTestId(kind, "set")),
-    ).toHaveAttribute("aria-disabled", "false");
+    ).toBeEnabled();
     await page.getByTestId(workbookPreferenceTestId(kind, "set")).click();
     await expect(
       page.getByTestId(workbookPreferenceTestId(kind, "outcome")),
@@ -460,7 +460,7 @@ test("preferences store and clear the claimed authorized extension workspace wit
     ).toContainText("network_flow_activity/network_analysis");
     await expect(
       page.getByTestId(workbookPreferenceTestId(kind, "clear")),
-    ).toHaveAttribute("aria-disabled", "false");
+    ).toBeEnabled();
     await page.getByTestId(workbookPreferenceTestId(kind, "clear")).click();
     await expect(
       page.getByTestId(workbookPreferenceTestId(kind, "outcome")),

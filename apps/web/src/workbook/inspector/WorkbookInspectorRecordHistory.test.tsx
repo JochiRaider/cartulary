@@ -186,7 +186,7 @@ describe("WorkbookInspectorRecordHistory", () => {
         view.rerender(renderPanel(browsing));
         expect(button.isConnected).toBe(true);
         expect(document.activeElement).toBe(button);
-        expect(button.getAttribute("aria-disabled")).toBe("false");
+        expect(button.getAttribute("aria-disabled")).toBeNull();
         fireEvent.click(button);
         browsing = beginHistoryRead(
           browsing,
@@ -205,22 +205,23 @@ describe("WorkbookInspectorRecordHistory", () => {
           { rowVersion: 5, deleted: false },
         );
         view.rerender(renderPanel(browsing));
-        expect(button.isConnected).toBe(false);
-        expect(document.activeElement).toBe(
-          screen.getByRole("button", {
-            name:
-              mode === "continuation"
-                ? "Load older entries"
-                : "Refresh history",
-          }),
-        );
         if (mode === "continuation") {
+          // The read took the last page, so Load older entries is no longer
+          // drawn (Design §12.8). The recovery command held focus and keeps
+          // it, unavailable, until focus departs.
+          expect(button.isConnected).toBe(true);
+          expect(document.activeElement).toBe(button);
+          expect(button.textContent).toBe("Older entries loaded");
+          expect(button.getAttribute("aria-disabled")).toBe("true");
           expect(browsing.accepted?.data.items).toHaveLength(1);
           expect(
-            screen
-              .getByRole("button", { name: "Load older entries" })
-              .getAttribute("aria-disabled"),
-          ).toBe("true");
+            screen.queryByRole("button", { name: "Load older entries" }),
+          ).toBeNull();
+        } else {
+          expect(button.isConnected).toBe(false);
+          expect(document.activeElement).toBe(
+            screen.getByRole("button", { name: "Refresh history" }),
+          );
         }
       } finally {
         view.unmount();
@@ -264,9 +265,14 @@ describe("WorkbookInspectorRecordHistory", () => {
       scroller.append(panel, elsewhere);
       document.body.append(scroller);
       let shift = 0;
-      Object.defineProperty(older, "getBoundingClientRect", {
-        value: () => ({ top: 120 + shift - scroller.scrollTop }) as DOMRect,
-      });
+      const standsAt = (control: HTMLElement, top: number) =>
+        Object.defineProperty(control, "getBoundingClientRect", {
+          value: () => ({ top: top + shift - scroller.scrollTop }) as DOMRect,
+        });
+      standsAt(older, 120);
+      // The recovery command stands above Load older entries in one flow, so
+      // entries that arrive move both: the pressed one is held in place.
+      standsAt(retry, 96);
       const subject = historySubject(recordId, 5);
       const page = {
         ...historyData(),

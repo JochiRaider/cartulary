@@ -1227,7 +1227,7 @@
           "deck list retire retires through confirmation with Cancel first and returns focus to the read-only row",
           "deck list retire shows that the deck changed after a version conflict and retires its current version on a second confirmation",
           "deck list rows and paging lists retired decks after active decks across pages with only Open",
-          "deck list rows and paging offers Show more while there is a next page, appends that page and focuses its first row",
+          "deck list rows and paging offers Show more while there is a next page, appends that page and keeps focus on its command",
           "deck list states reads again at once when the shell drops a refused read's report as obsolete",
           "deck list states reads the list once announced changes pause, keeping the rows and showing Refreshing only when a read takes a moment",
           "deck list states reports a refused read to the shell, shows a restrained message with no action, and reads again once access is confirmed",
@@ -2290,7 +2290,7 @@
         "titles": [
           "Report builder screenshot picker keeps attached order but uses the newest evidence eligibility regardless of arrival order",
           "Report builder screenshot picker lists image evidence with titles, shows Evidence's reason for ineligible items and inserts only eligible images",
-          "Report builder screenshot picker pages with Show more, reads pages without images on its own up to five and keeps focus in the list",
+          "Report builder screenshot picker pages with Show more, reads pages without images on its own up to five and keeps focus on its command",
           "Report builder screenshot picker reads a preview only once its item scrolls into view and shows it in the stored grid or Evidence's reason",
           "Report builder screenshot picker retries a temporarily unavailable preview independently of the list",
           "Report builder screenshot picker shows loading, a failure with Retry, an empty incident and a refusal that asks the workspace to confirm access"

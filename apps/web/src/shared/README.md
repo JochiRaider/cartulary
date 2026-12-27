@@ -15,6 +15,7 @@ navigation uses semantic element refs without timers.
 | --- | --- |
 | [auditReadValues.ts](auditReadValues.ts) | Shared audit filter fields, timestamp normalization, validation, and JSON display formatting. |
 | [listTimestamp.tsx](listTimestamp.tsx) | The one form of a timestamp in a list: UTC to the second, with the complete value as the element's time and tooltip. The directory, the audit tables, Reporting and the Report builder use it; History uses the `utc_offset` form, which adds the numeric offset Design requires there. An inspected record shows the complete value through `RecordTimestamp`. The boundary lint fails on a stored timestamp rendered as text. |
+| [ListAppend.tsx](ListAppend.tsx) | The one command of a list that appends (Design §12.8): the owner names it (`Load more`, `Show more`, `Load older entries`) and says whether a later page exists and whether its page is being read. The command is drawn while a later page exists, is marked busy and keeps keyboard focus while its page is read, and after the last page stays, unavailable, only while it holds focus. No row that arrives takes focus. A failed read the owner passes in is stated before the command, and the same command becomes its `Retry`, so a failure moves no focus either; an owner with a wider recovery command keeps that command and passes no failure. |
 | [ListPaging.tsx](ListPaging.tsx) | The one paging control of a list read in pages (Design §12.8): `Previous`, the page position and `Next`, drawn only while the result has another page, with the list's own commands beside them. A command with no page in its direction stays, unavailable, and a command whose read is in flight is marked busy and does nothing. When a focused command of the navigation is no longer drawn, focus moves to the list; that holds for the list's own commands too, such as a Retry that leaves once its read succeeds. `indexPaging` derives the same from a page index and a page count. |
 | [menuRoom.ts](menuRoom.ts) | What a menu that scrolls shares (workbook `More views`, the account menu): the room above a trigger measured from the clipping ancestors and the visual viewport, the marks and inner band of an edge that cuts content, and keeping the focused entry in view by scrolling the menu alone. |
 | [countNoun.ts](countNoun.ts) | A count with its noun in the right number (`1 table`, `2 tables`), from a singular and a plural. |
@@ -42,6 +43,7 @@ navigation uses semantic element refs without timers.
 | [controls/icons.test.tsx](controls/icons.test.tsx) | Tests that every meaning draws as hidden decoration naming its meaning, and that two registered meanings of one context have different glyphs. |
 | [publicError.node.test.ts](publicError.node.test.ts) | Direct tests for allowlisted public detail projection, unsafe-message sanitization, and client code disjointness from registered server codes. |
 | [publicErrorPresentation.node.test.ts](publicErrorPresentation.node.test.ts) | Tests structured error presentation by operation context without inspecting human messages. |
+| [ListAppend.test.tsx](ListAppend.test.tsx) | Tests that the command is drawn while a later page exists, is busy, inert and focused while its page is read, stays unavailable after the last page only while it holds focus, becomes the retry of a failed read beside the owner's statement, and is unavailable for the owner's other reason. |
 | [ListPaging.test.tsx](ListPaging.test.tsx) | Tests that paging is drawn only while the result has another page, that an unavailable or busy command stays and does nothing, and that focus moves to the list when a focused paging command or one of the list's own commands is no longer drawn. |
 | [FileSubmission.test.tsx](FileSubmission.test.tsx) | Tests that a submission with no file sends nothing, marks the chooser, describes it with the message and moves focus to it; that a choice clears the message; that the name beside the chooser is the owner's file; and that the input is emptied when the owner drops the file. |
 | [PanelHeader.test.tsx](PanelHeader.test.tsx) | Tests that the header titles the panel and closes it by one icon button that is named and tipped by its label. |
@@ -76,6 +78,27 @@ application mounts that stylesheet once, beside the theme's variables.
   layer paints it; a component adds no selected style of its own. A chosen
   control that is disabled takes the disabled fill and ink and keeps the cue
   that does not depend on colour: a tab its indicator, a menu item its weight.
+- **A command that waits:** a `Button` or an `IconButton` whose own request
+  is running says `pending`. The layer marks it busy and unavailable, ignores
+  a press and keeps it a tab stop. A browser takes keyboard focus from a
+  button that is natively disabled, so `pending` never disables one, whatever
+  `disabled` says.
+- **A command that is unavailable:** `disabled` means unavailable for any
+  other reason. The layer disables the command natively, so it is no tab
+  stop, with one exception from Design §12.2: a command that becomes
+  unavailable while it holds keyboard focus keeps it, marked
+  `aria-disabled` with a press ignored, until focus departs. A pressed
+  command therefore keeps focus, and no caller hands focus to a neighbour
+  because the pressed command became unavailable. Code that returns focus
+  to a command first reads its `disabled` property, which is true only
+  when the command cannot take focus. No caller writes `aria-busy` or
+  `aria-disabled` on a button of the layer; the components' types reject
+  both.
+- **A command drawn only while it is of use:** a part that stops drawing a
+  command once it has nothing to do reads `useHoldsFocus` from the layer,
+  the same focus tracking the hold uses, and keeps the command drawn while
+  it holds keyboard focus. [ListAppend.tsx](ListAppend.tsx) is that part
+  for a list that appends; a site draws no `Load more` of its own.
 - **Field groups and labels:** a group of fields is a `FieldGroup`, a
   `fieldset` with none of the browser's frame. `frame="bounded"` gives it the
   hairline boundary; its `legend` takes the label type. A field's label is a

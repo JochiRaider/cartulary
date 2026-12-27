@@ -114,16 +114,15 @@ export function EvidenceHandleButtons({
                 ? evidencePreviewButtonTestId(recordId, context)
                 : evidenceDownloadButtonTestId(recordId, context)
             }
-            disabled={!canRead}
-            aria-disabled={!allowed}
-            aria-busy={busyKind === kind ? true : undefined}
+            disabled={!canRead || !allowed}
+            pending={busyKind === kind}
             aria-describedby={descriptionId}
             aria-label={labelSuffix ? `${label} ${labelSuffix}` : undefined}
             style={
               context === "row" ? workbookGridActionLayoutStyle : undefined
             }
             onClick={(event) => {
-              if (canRead && allowed) onIssue(kind, event.currentTarget);
+              onIssue(kind, event.currentTarget);
             }}
           >
             {label}

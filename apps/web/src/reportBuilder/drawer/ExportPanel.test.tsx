@@ -628,13 +628,18 @@ describe("Report builder export panel", () => {
     expect(screen.getByText(/temporarily unavailable.*Retry/)).toBeTruthy();
     fireEvent.click(screen.getByText("Retry"));
     await flush();
-    fireEvent.click(screen.getByText("Show more"));
+    // A next page that fails is stated beside its command, which becomes the
+    // retry of that read.
+    const more = screen.getByText("Show more");
+    fireEvent.click(more);
     await flush();
-    expect(screen.getByText(/temporarily unavailable.*Show more/)).toBeTruthy();
-    fireEvent.click(screen.getByText("Show more"));
+    expect(screen.getByText(/temporarily unavailable.*Retry/)).toBeTruthy();
+    expect(screen.queryByText("Show more")).toBeNull();
+    expect(screen.getByText("Retry")).toBe(more);
+    fireEvent.click(more);
     await flush();
     expect(screen.getByText("More exports could not be loaded.")).toBeTruthy();
-    fireEvent.click(screen.getByText("Show more"));
+    fireEvent.click(screen.getByText("Retry"));
     await flush();
     expect(pages.mock.calls.slice(2).map((call) => call[2])).toEqual([
       "more",

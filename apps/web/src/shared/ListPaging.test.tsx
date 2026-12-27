@@ -96,8 +96,9 @@ describe("ListPaging", () => {
     const previous = screen.getByRole("button", { name: "Previous" });
     const next = screen.getByRole("button", { name: "Next" });
     expect(previous.getAttribute("aria-disabled")).toBe("true");
-    expect(previous.hasAttribute("disabled")).toBe(false);
-    expect(next.getAttribute("aria-disabled")).toBe("false");
+    // It does not hold focus, so it is no tab stop.
+    expect(previous.hasAttribute("disabled")).toBe(true);
+    expect(next.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(previous);
     expect(turn).not.toHaveBeenCalled();
     fireEvent.click(next);

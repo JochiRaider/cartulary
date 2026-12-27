@@ -220,8 +220,10 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
     />,
   );
   expect(
-    screen.getByRole("button", { name: "Clear party link" }),
-  ).toHaveProperty("disabled", true);
+    screen
+      .getByRole("button", { name: "Clear party link" })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
   view.rerender(
     <RemountHarness
       text="Wording"
@@ -444,15 +446,13 @@ it("Party Link existing and Save Party and link return focus after their accepte
 
   // Link existing stays offered but has no staged target after the link, so
   // focus waits for the reloaded candidates and reaches the first of them.
-  // jsdom keeps focus on a control the pending patch disables, but a browser
-  // may drop it to the document; only the submission then carries focus.
-  const dropDisabledFocus = (control: HTMLButtonElement) => {
+  // The pending patch leaves the pressed control unavailable and holding
+  // focus. The accepted revision remounts the controls, so only the
+  // submission then carries focus.
+  const holdsFocus = (control: HTMLButtonElement) => {
     expect(document.activeElement).toBe(control);
-    expect(control.disabled).toBe(true);
-    control.disabled = false;
-    control.blur();
-    control.disabled = true;
-    expect(document.activeElement).toBe(document.body);
+    expect(control.disabled).toBe(false);
+    expect(control.getAttribute("aria-disabled")).toBe("true");
   };
   await user.click(partyRadio("Response team (party-2)"));
   const link = screen.getByRole("button", {
@@ -461,7 +461,7 @@ it("Party Link existing and Save Party and link return focus after their accepte
   await user.click(link);
   expect(patch).toHaveBeenLastCalledWith("link", "party-2");
   view.rerender(revision(1, "", true));
-  dropDisabledFocus(link);
+  holdsFocus(link);
   view.rerender(revision(2, "party-2", true));
   expect(document.activeElement).toBe(document.body);
   view.rerender(revision(2, "party-2"));
@@ -488,7 +488,7 @@ it("Party Link existing and Save Party and link return focus after their accepte
   await user.click(save);
   expect(create).toHaveBeenCalledTimes(1);
   view.rerender(revision(2, "party-2", true));
-  dropDisabledFocus(save);
+  holdsFocus(save);
   view.rerender(revision(3, "party-3", true));
   expect(document.activeElement).toBe(document.body);
   view.rerender(revision(3, "party-3"));

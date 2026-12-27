@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "../../shared/controls/controls";
+import { ListAppend } from "../../shared/ListAppend";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import {
   workbookFormFieldsStyle,
@@ -153,10 +154,10 @@ function ReferencedByRegion({
         style={inspectorCommandRowStyle}
         aria-expanded={open}
         aria-controls={open ? regionId : undefined}
-        aria-disabled={reason === null ? undefined : true}
+        disabled={reason !== null}
         data-record-references-disclosure="true"
         onClick={() => {
-          if (reason === null) runtime.expansion.set(!expanded);
+          runtime.expansion.set(!expanded);
         }}
       >
         {feature.label}
@@ -172,6 +173,7 @@ function ReferencedByRegion({
             config={config}
             listing={listing}
             onRetry={keepFocus(() => controller.retry())}
+            onRetryMore={() => controller.retry()}
             onRefresh={keepFocus(() => controller.refresh())}
             onShowMore={() => controller.showMore()}
           />
@@ -185,12 +187,15 @@ function ListingContent({
   config,
   listing,
   onRetry,
+  onRetryMore,
   onRefresh,
   onShowMore,
 }: {
   readonly config: InspectorConfig;
   readonly listing: WorkbookRecordReferenceListing | null;
   readonly onRetry: () => void;
+  /** Reads a failed next page again; its command stays, so focus does too. */
+  readonly onRetryMore: () => void;
   readonly onRefresh: () => void;
   readonly onShowMore: () => void;
 }) {
@@ -250,24 +255,24 @@ function ListingContent({
           />
         </>
       )}
-      {listing.more === "failed" ? (
-        <>
-          <p style={workbookFormMessageStyle}>
-            {failureText(listing.failure?.publicCode)}
-          </p>
-          <Button tone="secondary" onClick={onRetry}>
-            Retry
-          </Button>
-        </>
-      ) : listing.nextCursor === null ? null : (
-        <Button
-          tone="secondary"
-          aria-disabled={listing.more === "loading" ? true : undefined}
-          onClick={onShowMore}
-        >
-          Show more
-        </Button>
-      )}
+      <ListAppend
+        label="Show more"
+        more={listing.nextCursor !== null}
+        pending={listing.more === "loading"}
+        failure={
+          listing.more === "failed"
+            ? {
+                text: (
+                  <p style={workbookFormMessageStyle}>
+                    {failureText(listing.failure?.publicCode)}
+                  </p>
+                ),
+                retry: onRetryMore,
+              }
+            : null
+        }
+        onAppend={onShowMore}
+      />
       {scope}
     </>
   );

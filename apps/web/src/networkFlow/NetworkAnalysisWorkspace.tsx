@@ -1112,7 +1112,7 @@ function EmptyNetworkAnalysisState({
       {canImport ? (
         <Button
           tone="primary"
-          aria-busy={importing || undefined}
+          pending={importing}
           disabled={importing}
           onClick={onImport}
         >

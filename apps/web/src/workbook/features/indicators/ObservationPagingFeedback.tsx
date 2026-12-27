@@ -1,4 +1,5 @@
 import { Button } from "../../../shared/controls/controls";
+import { ListAppend } from "../../../shared/ListAppend";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { workbookInspectorErrorPresentation } from "../../inspector/workbookInspectorErrorModel";
 import type { ObservationCollection } from "./ObservationCollection";
@@ -50,11 +51,15 @@ export function ObservationPagingFeedback<T>({
           </Button>
         </div>
       ) : null}
-      {state.hasMore && state.phase === "ready" ? (
-        <Button tone="secondary" onClick={() => void pages.more()}>
-          Load more {label}
-        </Button>
-      ) : null}
+      <ListAppend
+        label={<>Load more {label}</>}
+        more={
+          state.hasMore &&
+          (state.phase === "ready" || state.phase === "loading_more")
+        }
+        pending={state.phase === "loading_more"}
+        onAppend={() => void pages.more()}
+      />
     </>
   );
 }

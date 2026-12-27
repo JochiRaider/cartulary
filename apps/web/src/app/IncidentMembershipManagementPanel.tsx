@@ -181,9 +181,9 @@ export function IncidentMembershipManagementPanel({
       {page && page.position.number > 1 ? (
         <Button
           tone="secondary"
-          aria-disabled={!allowed || busy}
+          disabled={!allowed || busy}
           onClick={() => {
-            if (allowed && !busy) controller.refresh();
+            controller.refresh();
           }}
         >
           First page
@@ -215,9 +215,10 @@ export function IncidentMembershipManagementPanel({
         </h3>
         <Button
           tone="secondary"
-          aria-disabled={!state.authority || busy}
+          disabled={!state.authority}
+          pending={busy}
           onClick={() => {
-            if (state.authority && !busy) controller.refresh();
+            controller.refresh();
           }}
         >
           Refresh
@@ -291,9 +292,9 @@ export function IncidentMembershipManagementPanel({
             <div style={actions}>
               <Button
                 tone="primary"
-                aria-disabled={editBlocked}
+                disabled={editBlocked}
                 onClick={() => {
-                  if (!editBlocked) controller.openAdd();
+                  controller.openAdd();
                 }}
               >
                 Add existing account
@@ -427,7 +428,7 @@ export function IncidentMembershipManagementPanel({
                   </Button>
                   <Button
                     tone="secondary"
-                    aria-disabled={
+                    disabled={
                       !page?.rows.some(
                         (r) => r.user_id === editor.base?.user_id,
                       )
@@ -442,7 +443,7 @@ export function IncidentMembershipManagementPanel({
                 <Button
                   tone={editor.kind === "remove" ? "danger" : "primary"}
                   type="submit"
-                  aria-disabled={!controller.canSubmit()}
+                  disabled={!controller.canSubmit()}
                   data-testid={
                     editor.kind === "add"
                       ? incidentMembershipCreateButtonTestId()
@@ -461,7 +462,7 @@ export function IncidentMembershipManagementPanel({
                 </Button>
                 <Button
                   tone="secondary"
-                  aria-disabled={
+                  disabled={
                     operation.kind === "pending" ||
                     operation.kind === "uncertain" ||
                     operation.kind === "conflicted"
@@ -514,9 +515,9 @@ export function IncidentMembershipManagementPanel({
                     <Button
                       tone="secondary"
                       aria-label={`Change role for ${member.display_name}`}
-                      aria-disabled={editBlocked}
+                      disabled={editBlocked}
                       onClick={() => {
-                        if (!editBlocked) controller.openMember(member, "role");
+                        controller.openMember(member, "role");
                       }}
                     >
                       Change role
@@ -527,10 +528,9 @@ export function IncidentMembershipManagementPanel({
                         member.user_id,
                       )}
                       aria-label={`Remove incident access for ${member.display_name}`}
-                      aria-disabled={editBlocked}
+                      disabled={editBlocked}
                       onClick={() => {
-                        if (!editBlocked)
-                          controller.openMember(member, "remove");
+                        controller.openMember(member, "remove");
                       }}
                     >
                       Remove incident access
@@ -677,9 +677,9 @@ function MembershipOperationFeedback({
             {op.kind === "uncertain" && op.attempt.input.kind === "add" ? (
               <Button
                 tone="secondary"
-                aria-disabled={!canRecover}
+                disabled={!canRecover}
                 onClick={() => {
-                  if (canRecover) controller.replay();
+                  controller.replay();
                 }}
               >
                 Send again
@@ -691,7 +691,7 @@ function MembershipOperationFeedback({
                 </Button>
                 <Button
                   tone="secondary"
-                  aria-disabled={!canRecover || !op.observed}
+                  disabled={!canRecover || !op.observed}
                   onClick={controller.reviewObserved}
                 >
                   Review current membership
@@ -700,9 +700,9 @@ function MembershipOperationFeedback({
             )}
             <Button
               tone="secondary"
-              aria-disabled={!canRecover}
+              disabled={!canRecover}
               onClick={() => {
-                if (canRecover) controller.forgetRecovery();
+                controller.forgetRecovery();
               }}
             >
               Discard draft and dismiss recovery

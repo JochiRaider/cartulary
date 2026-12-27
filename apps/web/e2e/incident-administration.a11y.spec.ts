@@ -311,7 +311,9 @@ test("a11y.metadata native inputs inline review discard and drawer focus remain 
   await expectVisibleFocus(useVersion);
   await page.keyboard.press("Enter");
   expect(fixture.writes).toHaveLength(1);
-  await expect(save).toHaveAttribute("aria-disabled", "false");
+  await expect(save).toBeEnabled();
+  // The reviewed draft can be saved, and Save takes the focus.
+  await expect(save).toBeFocused();
   await expectAllInteractiveControlsNamed(page);
   await testInfo.attach("metadata-accessibility-tree", {
     body: await panel.ariaSnapshot(),

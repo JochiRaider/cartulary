@@ -632,7 +632,7 @@ function ColumnWidthPanel({
           tone="quiet"
           ref={fitButton}
           disabled={!fitting && descriptor.unavailableReason !== null}
-          aria-busy={fitting || undefined}
+          pending={fitting}
           aria-describedby={
             fitting
               ? `${id}-fit-pending`

@@ -6,6 +6,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Button } from "../../shared/controls/controls";
+import { ListAppend } from "../../shared/ListAppend";
 import type { RecordHistoryItem } from "../adapters/workbookHistoryResponse";
 import { HistoryLookupFeedback } from "../history/HistoryLookupFeedback";
 import {
@@ -322,10 +323,9 @@ export function WorkbookRecordHistoryPanel({
                   }
                   ref={refreshButton}
                   tone="secondary"
-                  aria-disabled={refreshBlocked}
-                  aria-busy={browsing?.pending?.kind === "refresh"}
+                  disabled={refreshBlocked}
+                  pending={browsing?.pending?.kind === "refresh"}
                   onClick={(event) => {
-                    if (refreshBlocked) return;
                     if (state.phase !== "idle")
                       captureRead(event.currentTarget, "refresh");
                     browsingControls.open();
@@ -333,36 +333,25 @@ export function WorkbookRecordHistoryPanel({
                 >
                   {state.phase === "idle" ? refreshLabel : "Refresh history"}
                 </Button>
-                {browsing?.accepted &&
-                (browsing.accepted.data.paging.has_more ||
-                  browsing.accepted.pages.length > 1) ? (
-                  <Button
-                    tone="secondary"
+                {browsing?.accepted ? (
+                  <ListAppend
                     data-testid={rowHistoryReadControlTestId("load-older")}
                     ref={olderButton}
-                    aria-disabled={
+                    label="Load older entries"
+                    more={browsing.accepted.data.paging.has_more}
+                    pending={browsing.pending?.kind === "continuation"}
+                    disabled={
                       reading ||
                       readBlocked ||
                       !browsing.chainValid ||
-                      Boolean(browsing.failure) ||
-                      !browsing.accepted.data.paging.has_more
+                      Boolean(browsing.failure)
                     }
-                    aria-busy={browsing.pending?.kind === "continuation"}
-                    onClick={(event) => {
-                      if (
-                        !reading &&
-                        !readBlocked &&
-                        browsing.chainValid &&
-                        !browsing.failure &&
-                        browsing.accepted?.data.paging.has_more
-                      ) {
-                        captureRead(event.currentTarget, "continuation");
-                        browsingControls.loadOlder();
-                      }
+                    onAppend={() => {
+                      if (olderButton.current)
+                        captureRead(olderButton.current, "continuation");
+                      browsingControls.loadOlder();
                     }}
-                  >
-                    Load older entries
-                  </Button>
+                  />
                 ) : null}
                 {browsing?.accepted &&
                 !browsing.accepted.data.paging.has_more ? (
@@ -374,8 +363,8 @@ export function WorkbookRecordHistoryPanel({
                     data-testid={rowHistoryReadControlTestId(
                       recovery.restart ? "start-fresh" : "retry",
                     )}
-                    aria-disabled={reading || readBlocked || !browsing?.failure}
-                    aria-busy={reading}
+                    disabled={reading || readBlocked || !browsing?.failure}
+                    pending={reading}
                     onBlur={releaseRecovery}
                     onClick={(event) => {
                       const failure = browsing?.failure;

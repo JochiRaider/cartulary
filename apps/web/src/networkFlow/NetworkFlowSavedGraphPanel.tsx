@@ -182,7 +182,7 @@ export function NetworkFlowSavedGraphPanel({
             tone="primary"
             data-testid={networkAnalysisTestId("saved-graph-create")}
             disabled={currentGraph === null || controller.mutationPending}
-            aria-busy={controller.mutationPending || undefined}
+            pending={controller.mutationPending}
             onClick={() =>
               controller.openAction(
                 "create",
@@ -202,11 +202,10 @@ export function NetworkFlowSavedGraphPanel({
             <Button
               tone="secondary"
               ref={reloadRef}
-              aria-disabled={controller.listState === "loading"}
-              aria-busy={controller.listState === "loading" || undefined}
+              disabled={controller.listState === "loading"}
+              pending={controller.listState === "loading"}
               onClick={() => {
-                if (controller.listState !== "loading")
-                  void controller.loadGraphs();
+                void controller.loadGraphs();
               }}
             >
               Reload
@@ -1008,7 +1007,7 @@ function SavedGraphDialog({
                 tone={kind === "retire" ? "danger" : "primary"}
                 type="submit"
                 disabled={locked}
-                aria-busy={operation.phase === "submitting" || undefined}
+                pending={operation.phase === "submitting"}
               >
                 {action}
               </Button>

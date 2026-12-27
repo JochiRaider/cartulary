@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -162,12 +163,16 @@ it("appends later pages, keeps the list while a source is open and keeps loaded 
   expect(screen.queryByRole("button", { name: "Next sources" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Back to sources" })).toBeNull();
 
-  // A later page that fails keeps the rows already loaded and its command.
-  more.focus();
+  // A later page that fails keeps the rows already loaded, and its command
+  // becomes the retry of that read.
+  act(() => more.focus());
   fireEvent.click(more);
   await screen.findByRole("alert");
   expect(screen.getByRole("button", { name: "first.csv" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Load more sources" })).toBe(more);
+  expect(screen.getByRole("button", { name: "Retry" })).toBe(more);
+  expect(
+    screen.queryByRole("button", { name: "Load more sources" }),
+  ).toBeNull();
   expect(document.activeElement).toBe(more);
 
   // While the page is read the command stays in place and holds focus.
@@ -175,14 +180,16 @@ it("appends later pages, keeps the list while a source is open and keeps loaded 
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
   expect(String(fetch.mock.calls[2]?.[0])).toContain("cursor_token=cursor-2");
   expect(more.isConnected).toBe(true);
+  expect(more.textContent).toBe("Load more sources");
+  expect(more.getAttribute("aria-busy")).toBe("true");
   expect(more.getAttribute("aria-disabled")).toBe("true");
   expect(more.hasAttribute("disabled")).toBe(false);
   fireEvent.click(more);
   expect(fetch).toHaveBeenCalledTimes(3);
   settleSecond(page([named(ids.secondUnit, "second.csv")], null));
 
-  // The last page goes under the first; the command leaves and focus goes to
-  // the first row it added.
+  // The last page goes under the first. No row takes focus: the command
+  // keeps it, unavailable, until focus departs.
   const second = await screen.findByRole("button", { name: "second.csv" });
   expect(
     screen
@@ -190,10 +197,13 @@ it("appends later pages, keeps the list while a source is open and keeps loaded 
       .map((item) => item.querySelector("button")?.textContent),
   ).toEqual(["first.csv", "second.csv"]);
   expect(screen.queryByRole("alert")).toBeNull();
+  expect(document.activeElement).toBe(more);
+  expect(more.hasAttribute("aria-busy")).toBe(false);
+  expect(more.getAttribute("aria-disabled")).toBe("true");
+  act(() => second.focus());
   expect(
     screen.queryByRole("button", { name: "Load more sources" }),
   ).toBeNull();
-  expect(document.activeElement).toBe(second);
 
   // Opening a source keeps the list: Back to sources reads nothing again and
   // returns to the row that was opened.

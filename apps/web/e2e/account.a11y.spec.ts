@@ -192,6 +192,37 @@ test("a11y.account-settings native forms radios validation and recovery", async 
   await expectVisibleFocus(field);
   await expect(dialog.getByRole("alert")).toHaveCount(1);
   await expectAllInteractiveControlsNamed(page);
+  // A command keeps keyboard focus while its own request runs. A browser
+  // takes focus from a button that disables itself, so the command is busy
+  // and unavailable without being natively disabled.
+  await field.fill("Held draft");
+  const save = dialog.getByRole("button", {
+    name: "Save profile",
+    exact: true,
+  });
+  const held = fixture.hold("profile");
+  const sent = fixture.requests.profile.length;
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await held.received;
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  await expect(save).toHaveAttribute("aria-disabled", "true");
+  await expect(save).toBeFocused();
+  // A second press while the request runs sends nothing.
+  await page.keyboard.press("Enter");
+  held.release();
+  await expect(dialog.getByRole("status")).toContainText("Profile saved.");
+  expect(fixture.requests.profile).toHaveLength(sent + 1);
+  // The saved form has nothing to save, so the command is unavailable. It
+  // holds focus, so it stays focusable until focus departs; from then it is
+  // no tab stop.
+  await expect(save).not.toHaveAttribute("aria-busy", "true");
+  await expect(save).toHaveAttribute("aria-disabled", "true");
+  await expect(save).toBeFocused();
+  await expectVisibleFocus(save);
+  await expect(save).toHaveJSProperty("disabled", false);
+  await field.focus();
+  await expect(save).toHaveJSProperty("disabled", true);
   await field.fill("Accessible draft");
   await expect(
     dialog.getByRole("button", { name: "Save profile", exact: true }),

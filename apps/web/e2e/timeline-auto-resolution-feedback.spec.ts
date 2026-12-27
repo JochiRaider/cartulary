@@ -142,7 +142,9 @@ test("Timeline Review read cannot interrupt newer scalar editing", async ({
     await review.click();
     await held.waitForHit;
     await expect(review).toHaveAttribute("aria-busy", "true");
-    await expect(review).toBeEnabled();
+    // A pending command is unavailable, keeps keyboard focus and hears no
+    // second press.
+    await expect(review).toBeFocused();
     await review.press("Enter");
     const cell = page.getByTestId(
       rowCellTestId(editing.record_id, "timeline.activity_synopsis_text"),

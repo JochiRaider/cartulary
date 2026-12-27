@@ -150,10 +150,10 @@ function PagingCommand({
   return (
     <Button
       tone={tone}
-      aria-busy={command.busy === true || undefined}
-      aria-disabled={inert}
+      pending={command.busy === true}
+      disabled={inert}
       onClick={() => {
-        if (!inert) command.go();
+        command.go();
       }}
     >
       {children}

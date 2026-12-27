@@ -287,6 +287,9 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
       cancelRemovalFocus();
       return;
     }
+    // The record's other tags cannot take focus until its change has settled
+    // (Design §12.2).
+    if (patchState.blocked) return;
     const index = intent.order.indexOf(intent.itemRef);
     const surviving = new Set(tagItems.map((item) => item.itemRef));
     const next = intent.order
@@ -311,6 +314,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
     canRemoveTags,
     row.recordId,
     tagItems,
+    patchState.blocked,
     patchState.canSubmit,
     cancelRemovalFocus,
   ]);
@@ -517,7 +521,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
                     {canRemoveTags && row.recordId !== null ? (
                       <Chip
                         aria-label={`Remove tag: ${item.displayText}`}
-                        aria-disabled={patchState.blocked || undefined}
+                        disabled={patchState.blocked}
                         style={tagRemoveButtonStyle}
                         ref={(element) => {
                           if (element)

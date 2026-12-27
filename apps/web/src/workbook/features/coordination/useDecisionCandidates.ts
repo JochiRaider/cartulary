@@ -7,6 +7,8 @@ import type { DecisionSupersessionOwnerPort } from "./decisionSupersessionOperat
 type Candidates = {
   rows: readonly WorkbookQueryRow[];
   state: "loading" | "ready" | "failed" | "access_lost";
+  /** While loading: whether the read adds the page after the loaded rows. */
+  appending: boolean;
   hasMore: boolean;
   nextCursor: string | null;
   error: string | null;
@@ -14,6 +16,7 @@ type Candidates = {
 const initial: Candidates = {
   rows: [],
   state: "loading",
+  appending: false,
   hasMore: true,
   nextCursor: null,
   error: null,
@@ -35,7 +38,12 @@ export function useDecisionCandidates(
       const controller = new AbortController();
       request.current = controller;
       lastCursor.current = cursor;
-      setValue((state) => ({ ...state, state: "loading", error: null }));
+      setValue((state) => ({
+        ...state,
+        state: "loading",
+        appending: cursor !== null,
+        error: null,
+      }));
       try {
         const result = await boundedRead(
           (signal) => owner.page(cursor, signal),
@@ -83,6 +91,7 @@ export function useDecisionCandidates(
             ).values(),
           ],
           state: "ready",
+          appending: false,
           error: null,
           hasMore: result.value.hasMore,
           nextCursor: result.value.nextCursor,
@@ -112,6 +121,7 @@ export function useDecisionCandidates(
   }, [lifecycleKey, load]);
   return {
     ...value,
+    appending: value.state === "loading" && value.appending,
     retry: () => load(lastCursor.current),
     refresh: () => load(null),
     more: () =>

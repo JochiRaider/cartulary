@@ -137,8 +137,8 @@ export function TimelineWorkbookNotices({
                     tone="secondary"
                     size="compact"
                     data-testid={autoResolutionUndoButtonTestId(notice.itemRef)}
-                    aria-disabled={!undoAvailable}
-                    aria-busy={undoPending && !retryPending}
+                    disabled={!undoAvailable}
+                    pending={undoPending && !retryPending}
                     onClick={() => {
                       if (owner.canUndoDisclosure(notice))
                         onUndoAutoResolution(notice);
@@ -154,7 +154,7 @@ export function TimelineWorkbookNotices({
                   size="compact"
                   data-testid={autoResolutionReviewButtonTestId(notice.itemRef)}
                   data-disclosure-review-key={reviewKey}
-                  aria-busy={localReview?.phase === "pending"}
+                  pending={localReview?.phase === "pending"}
                   onClick={() => onReviewAutoResolution(notice)}
                 >
                   Review
@@ -163,17 +163,13 @@ export function TimelineWorkbookNotices({
                   <Button
                     tone="secondary"
                     size="compact"
-                    aria-disabled={
+                    disabled={
                       entry.phase !== "uncertain" ||
                       !owner.canSubmit("revert_to_unresolved")
                     }
-                    aria-busy={retryPending}
+                    pending={retryPending}
                     onClick={() => {
-                      if (
-                        entry.phase === "uncertain" &&
-                        owner.canSubmit("revert_to_unresolved")
-                      )
-                        onRetryUndoAutoResolution(notice, entry.key);
+                      onRetryUndoAutoResolution(notice, entry.key);
                     }}
                   >
                     Retry Undo

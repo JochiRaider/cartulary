@@ -24,7 +24,7 @@ import {
   hostsViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page, Route, TestInfo } from "@playwright/test";
 import { admitIRCorpus } from "../../../tools/harness/fixtures/ir-incident.mjs";
 import { expect, test } from "./fixtures";
 import { csrfHeaders } from "./support/auth/browserSession";
@@ -551,6 +551,16 @@ test("IR corpus Cisco Network Flow imports retain the table list, exact source d
   const sourceTrigger = page.getByRole("button", {
     name: "Inspect original source",
   });
+  // The server lists one source a page from here on.
+  await installOwnedRoute(
+    page,
+    new RegExp(`/api/v1/incidents/${incidentId}/committed-sources(\\?.*)?$`),
+    async (route: Route) => {
+      const url = new URL(route.request().url());
+      url.searchParams.set("limit", "1");
+      await route.fulfill({ response: await route.fetch({ url: url.href }) });
+    },
+  );
   await sourceTrigger.click();
   await expect(
     page.getByRole("heading", { name: "Source history" }),
@@ -577,6 +587,23 @@ test("IR corpus Cisco Network Flow imports retain the table list, exact source d
   await page.getByRole("button", { name: "Back to sources" }).click();
   const sourceHistory = page.getByRole("region", { name: "Source history" });
   const listed = sourceHistory.getByRole("listitem").getByRole("button");
+  // The list appends: Load more sources keeps keyboard focus when its page
+  // arrives, by pointer and from the keyboard, no source takes focus, and
+  // after the last page it stays, unavailable, until focus leaves it (Design
+  // §12.8).
+  const more = sourceHistory.getByRole("button", {
+    name: "Load more sources",
+  });
+  for (let loaded = 1; loaded < names.length; loaded += 1) {
+    await expect(listed).toHaveCount(loaded);
+    if (loaded % 2 === 1) await more.click();
+    else await page.keyboard.press("Enter");
+    await expect(listed).toHaveCount(loaded + 1);
+    await expect(more).toBeFocused();
+  }
+  await expect(more).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Shift+Tab");
+  await expect(more).toHaveCount(0);
   await expect(listed).toHaveCount(names.length);
   expect((await listed.allTextContents()).sort()).toEqual(
     names.map((name) => `${name}.csv`),

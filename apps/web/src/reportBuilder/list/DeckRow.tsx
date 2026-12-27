@@ -81,13 +81,13 @@ export function DeckRow(props: DeckRowProps) {
                 </Button>
                 <Button
                   tone="quiet"
-                  aria-busy={props.copying || undefined}
-                  aria-disabled={props.copying || undefined}
+                  pending={props.copying}
+                  disabled={props.copying}
                   aria-label={`Copy ${shown}`}
                   data-testid={reportBuilderDeckTestId(id, "copy")}
                   {...focusTarget(focusKey.deck(id, "copy"))}
                   onClick={() => {
-                    if (!props.copying) props.onCopy();
+                    props.onCopy();
                   }}
                 >
                   Copy
@@ -163,7 +163,7 @@ function RenameEditor(props: {
       />
       <Button
         tone="primary"
-        aria-disabled={rename.busy || undefined}
+        disabled={rename.busy}
         data-testid={reportBuilderDeckTestId(deckId, "rename-submit")}
         type="submit"
       >
@@ -171,10 +171,10 @@ function RenameEditor(props: {
       </Button>
       <Button
         tone="secondary"
-        aria-disabled={rename.busy || undefined}
+        disabled={rename.busy}
         data-testid={reportBuilderDeckTestId(deckId, "rename-cancel")}
         onClick={() => {
-          if (!rename.busy) props.onCancel();
+          props.onCancel();
         }}
       >
         Cancel

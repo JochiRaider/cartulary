@@ -16,7 +16,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/account-menu-deployment-root-linux.png",
-      "sha256": "3ae321990bf4c21c462dda048b70df62c647bb3196ca94d7f3bd01d92f796107"
+      "sha256": "789352dfb1102ac8a6d6a4b0282348fce1155ab9662d3f9591d24081d2b0145a"
     },
     {
       "path": "apps/web/e2e/visual-goldens/account-menu-directory-root-linux.png",
@@ -36,7 +36,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/account-settings-appearance-conflict-linux.png",
-      "sha256": "c8e191c2c5b5a1361f21c5e0b3b0a4edc43929f43f1bc26f0f6ccf71fe7654bb"
+      "sha256": "a0d8757f14ee8a8bae86807594667780362fae69a2f154751751adab9820edf4"
     },
     {
       "path": "apps/web/e2e/visual-goldens/account-settings-appearance-dirty-linux.png",
@@ -44,11 +44,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/account-settings-appearance-pending-linux.png",
-      "sha256": "944584cba08778031c6726c5cf76167de4b9362bba61543fee4f1b12d27c976e"
+      "sha256": "353580d12b72d8f6d9b3fcc9d0d245c5ba6ea9c4fa07ca8ade13f24d4e7bdcc6"
     },
     {
       "path": "apps/web/e2e/visual-goldens/account-settings-appearance-recovery-linux.png",
-      "sha256": "37052ca98cbbcfdf6525986989efce4b92874bd9c7c1115ba25970777152b0a8"
+      "sha256": "9623e8bac386453483f510635b56ede9f39da5cb750163da1289c4d9fb1b3586"
     },
     {
       "path": "apps/web/e2e/visual-goldens/account-settings-appearance-short-linux.png",
@@ -152,7 +152,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/auth-invalid-credentials-linux.png",
-      "sha256": "0495622a1a3390a49a29d2779c6795d3c9464f650972edae92d6c0a01d5eaccb"
+      "sha256": "ebbd8aafee618c92be40717fd13771eea519d7ddc80dca096d405a5110d8f111"
     },
     {
       "path": "apps/web/e2e/visual-goldens/auth-invalid-mfa-linux.png",
@@ -180,11 +180,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/auth-service-unavailable-linux.png",
-      "sha256": "96ba5a8ed5ec2fcf4b27f9ae8c48961942aac5a203054b896964afacf9ab2861"
+      "sha256": "0c6dc122210bfc3098fc95443580ff0626c122ef65cd7c44f302b2b52192af06"
     },
     {
       "path": "apps/web/e2e/visual-goldens/auth-submitting-linux.png",
-      "sha256": "d11acbb3378721d10581400155945828b18bf80619e6c91f51bc4ef5bf503eeb"
+      "sha256": "dc4901a32493e0dbd78df2e7b74c263e91600e5f37a49b57c43f5f49b35449a5"
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-conflict-resolver-linux.png",
@@ -424,7 +424,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/incident-import-admission-pending-linux.png",
-      "sha256": "d9e65147bfd65755d342d86f55aed03b89bca2dee0828fad970ab3b8cfd5aa2d"
+      "sha256": "5e3daa0a9f761775223a4a3b1b1ad9b52f2c64fa9f04b458732aed3173eec537"
     },
     {
       "path": "apps/web/e2e/visual-goldens/incident-import-cancel-requested-linux.png",
@@ -440,7 +440,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/incident-import-failed-linux.png",
-      "sha256": "0d4e23119e8edeb3d9dd7f0cc9e92f8a78a4ce0913651b33506ca17909a914ed"
+      "sha256": "94f14209f161d54f8e568e30d6a33162259a92f66a11bee1048ff36ef936721d"
     },
     {
       "path": "apps/web/e2e/visual-goldens/incident-import-handoff-unavailable-linux.png",
@@ -476,7 +476,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/incident-import-succeeded-linux.png",
-      "sha256": "516b966adb771a1be121170825156c0ec9414be170b5b344c8af84f1f648ebeb"
+      "sha256": "88cd5c6e2ea235688e8d436ddd076a25f89336c0c797ca51655bcdf8dfb606ea"
     },
     {
       "path": "apps/web/e2e/visual-goldens/indicator-lifecycle-authoring-linux.png",
@@ -592,7 +592,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-audit-loading-linux.png",
-      "sha256": "4fd9ca4794e20d4f383282658000177c78a8e945b04cae56bc1bc8446f14777f"
+      "sha256": "a3f5f67ad9706b764ca45e8a457912f75960c0d7890cae5168acbd38a23d522f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-audit-stale-linux.png",
@@ -612,7 +612,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-management-loading-linux.png",
-      "sha256": "833a779a177e0d290d752d27eb2ac9451ec5c29421c93bd3bbc3874c0915e4a2"
+      "sha256": "ddbbcdaa1d4892ddcb3f9bfeddaa7d63d3f4f70c61e09bb266c66fb67c6d9c52"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-management-pending-linux.png",
@@ -664,7 +664,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/metadata-loading-linux.png",
-      "sha256": "e132869b4d8a72647b2263ede3fb35132cfc00f943ee1830db5d85fcc61dfa27"
+      "sha256": "05851a6cbc2ef248b7d42f9fc3f1bfdf3be3225884e1f438fdc60d7f4f95735c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/metadata-review-narrow-linux.png",

@@ -29,6 +29,7 @@ import { Button } from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import { dataTableClassName } from "../shared/dataTable";
 import { FileChooser, useFileSubmission } from "../shared/FileSubmission";
+import { ListAppend } from "../shared/ListAppend";
 import { ListTimestamp } from "../shared/listTimestamp";
 import type { ReferencePackAdminController } from "./referencePackAdminController";
 import {
@@ -133,9 +134,9 @@ function ValidationDetails({
       <Button
         tone="secondary"
         data-rp-recovery
-        aria-disabled={!available || reading || ready}
+        disabled={!available || reading || ready}
         onClick={(event) => {
-          if (available && !reading && !ready) inspect(event.currentTarget);
+          inspect(event.currentTarget);
         }}
       >
         {diagnostic?.phase === "failed" || diagnostic?.phase === "paused"
@@ -354,7 +355,7 @@ export function ReferencePackAdminPanel({
                 tone="primary"
                 type="submit"
                 data-testid={referencePackImportButtonTestId()}
-                aria-disabled={!canStart}
+                disabled={!canStart}
               >
                 Import
               </Button>
@@ -374,23 +375,21 @@ export function ReferencePackAdminPanel({
               <Button
                 tone="secondary"
                 data-testid={referencePackRefreshAllButtonTestId()}
-                aria-disabled={!canStart}
+                disabled={!canStart}
                 onClick={(event) => {
-                  if (canStart)
-                    run(event.currentTarget, { kind: "refresh_all" });
+                  run(event.currentTarget, { kind: "refresh_all" });
                 }}
               >
                 Refresh all
               </Button>
               <Button
                 tone="secondary"
-                aria-disabled={!canStart || !state.selectedKeys.length}
+                disabled={!canStart || !state.selectedKeys.length}
                 onClick={(event) => {
-                  if (canStart && state.selectedKeys.length)
-                    run(event.currentTarget, {
-                      kind: "refresh_selected",
-                      packKeys: state.selectedKeys,
-                    });
+                  run(event.currentTarget, {
+                    kind: "refresh_selected",
+                    packKeys: state.selectedKeys,
+                  });
                 }}
               >
                 Refresh selected
@@ -466,9 +465,7 @@ export function ReferencePackAdminPanel({
                     onClick={(event) =>
                       binding.run(event.currentTarget, controller.retryAttempt)
                     }
-                    aria-disabled={
-                      !available || operation.phase === "replaying"
-                    }
+                    disabled={!available || operation.phase === "replaying"}
                   >
                     Send again
                   </Button>
@@ -571,9 +568,7 @@ export function ReferencePackAdminPanel({
                         <Button
                           tone="secondary"
                           data-rp-recovery
-                          aria-disabled={
-                            !available || job.observation === "reading"
-                          }
+                          disabled={!available || job.observation === "reading"}
                           onClick={(event) =>
                             binding.run(event.currentTarget, () =>
                               controller.retryObservation(id),
@@ -589,17 +584,16 @@ export function ReferencePackAdminPanel({
                           tone="secondary"
                           data-testid={referencePackCancelButtonTestId()}
                           data-job-cancel="true"
-                          aria-disabled={
+                          disabled={
                             !available ||
                             ["checking", "submitting", "uncertain"].includes(
                               job.cancellation?.phase ?? "",
                             )
                           }
                           onClick={(event) => {
-                            if (available)
-                              binding.run(event.currentTarget, () =>
-                                controller.cancelJob(id),
-                              );
+                            binding.run(event.currentTarget, () =>
+                              controller.cancelJob(id),
+                            );
                           }}
                         >
                           Cancel operation
@@ -757,17 +751,18 @@ export function ReferencePackAdminPanel({
                             <Button
                               tone="secondary"
                               key={action}
-                              disabled={!referencePackEligible(pack, action)}
-                              aria-disabled={!canStart}
+                              disabled={
+                                !referencePackEligible(pack, action) ||
+                                !canStart
+                              }
                               onClick={(event) => {
-                                if (canStart)
-                                  run(event.currentTarget, {
-                                    kind: action,
-                                    target: {
-                                      pack_key: pack.pack_key,
-                                      pack_version: pack.pack_version,
-                                    },
-                                  });
+                                run(event.currentTarget, {
+                                  kind: action,
+                                  target: {
+                                    pack_key: pack.pack_key,
+                                    pack_version: pack.pack_version,
+                                  },
+                                });
                               }}
                             >
                               {actionLabels[action]}
@@ -800,15 +795,13 @@ export function ReferencePackAdminPanel({
             snapshot or report keeps the details of the pack set it was made
             with.
           </p>
-          {state.catalog.paging.has_more ? (
-            <Button
-              tone="secondary"
-              disabled={state.catalog.pending !== null || state.catalog.dirty}
-              onClick={() => void controller.loadMore()}
-            >
-              Load more
-            </Button>
-          ) : null}
+          <ListAppend
+            label="Load more"
+            more={state.catalog.paging.has_more}
+            pending={state.catalog.pending?.append === true}
+            disabled={state.catalog.pending !== null || state.catalog.dirty}
+            onAppend={() => void controller.loadMore()}
+          />
         </>
       )}
       <span

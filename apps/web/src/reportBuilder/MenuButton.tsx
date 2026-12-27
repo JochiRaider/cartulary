@@ -2,8 +2,9 @@
 // same items as a context menu at the pointer or under a focused element.
 // Keyboard behavior comes from the shell's overlay navigation: arrows, Home
 // and End move, Escape closes and returns focus (Design §8.5), Tab leaves.
-// An item that cannot act now stays listed, the arrows reach it, and it is
-// announced as unavailable; choosing it does nothing (Design §13.2).
+// An item that cannot act now stays listed and is announced as unavailable
+// (Design §13.2); the arrows pass over it, as over any unavailable control
+// that does not hold focus (Design §12.2).
 
 import type { StableTestId } from "@cartulary/ui-contracts";
 import {
@@ -70,7 +71,6 @@ function useMenuNavigation(
     isOpen,
     itemKeys: items.map((item) => item.key),
     onRequestClose: onClose,
-    reachUnavailableItems: true,
     subjectKey: id,
     triggerRef,
   });
@@ -113,7 +113,6 @@ function MenuList({
     });
   }, [place]);
   const choose = (item: MenuItem) => {
-    if (item.enabled === false) return;
     const box = listRef.current?.getBoundingClientRect();
     const origin: MenuOrigin = {
       at: { x: box?.left ?? 0, y: box?.top ?? 0 },
@@ -134,17 +133,18 @@ function MenuList({
       style={style}
       tabIndex={-1}
       onBlur={navigation.onOverlayBlur}
+      // On the list, not on each item: a press on an unavailable item leaves
+      // focus on the list, and its keys still move and close the menu.
+      onKeyDown={navigation.onOverlayKeyDown}
     >
       {items.map((item) => {
         const shared = {
-          "aria-disabled": item.enabled === false ? true : undefined,
+          disabled: item.enabled === false,
           className: "rb-menu-item",
           "data-testid": item.testId,
           ref: navigation.registerItem(item.key),
           tabIndex: navigation.tabIndexFor(item.key),
           onClick: () => choose(item),
-          onKeyDown: (event: KeyboardEvent<HTMLElement>) =>
-            navigation.onItemKeyDown(event, item.key),
           onMouseDown: (event: MouseEvent) => event.preventDefault(),
         } as const;
         return item.checked === undefined ? (
@@ -213,14 +213,13 @@ export function MenuButton({
   };
   const trigger = {
     "aria-controls": shown ? id : undefined,
-    "aria-disabled": usable ? undefined : true,
+    disabled: !usable,
     "aria-expanded": shown,
     "aria-haspopup": "menu",
     "aria-label": ariaLabel,
     "data-testid": testId,
     ref: triggerRef,
     onClick: () => {
-      if (!usable) return;
       if (shown) navigation.close({ restoreTriggerFocus: false });
       else show();
     },

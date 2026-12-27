@@ -626,7 +626,7 @@ test("Capture workbook preferences inspection uncertainty confirmation responsiv
   const keep = page.getByTestId(
     workbookPreferenceTestId("home", "keep-observed"),
   );
-  await expect(keep).toHaveAttribute("aria-disabled", "false");
+  await expect(keep).toBeEnabled();
   await keep.scrollIntoViewIfNeeded();
   await captureCurrent("workbook-preferences-uncertain", keep);
   await page.setViewportSize({ width: 390, height: 480 });

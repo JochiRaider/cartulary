@@ -27,6 +27,7 @@ import type {
 import { TabFileURLs } from "../../services/storedFileContent";
 import { Button, ButtonLink, FieldGroup } from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
+import { ListAppend } from "../../shared/ListAppend";
 import { ListTimestamp, listTimestamp } from "../../shared/listTimestamp";
 import {
   isTemporaryUnavailability,
@@ -595,22 +596,28 @@ export function ExportPanel({
           })}
         </ul>
       )}
-      {history.kind === "listed" && history.more === "temporary" ? (
-        <p className="rb-error">{temporaryUnavailabilityText("Show more")}</p>
-      ) : null}
-      {history.kind === "listed" && history.more === "failed" ? (
-        <p className="rb-error">More exports could not be loaded.</p>
-      ) : null}
-      {history.kind === "listed" && history.nextCursor !== null ? (
-        <div className="rb-toolbar">
-          <Button
-            tone="secondary"
-            disabled={history.more === "loading"}
-            onClick={showMore}
-          >
-            {history.more === "loading" ? "Loading…" : "Show more"}
-          </Button>
-        </div>
+      {history.kind === "listed" ? (
+        <ListAppend
+          box={{ className: "rb-toolbar" }}
+          label="Show more"
+          more={history.nextCursor !== null}
+          pending={history.more === "loading"}
+          failure={
+            history.more === "temporary" || history.more === "failed"
+              ? {
+                  text: (
+                    <p className="rb-error">
+                      {history.more === "temporary"
+                        ? temporaryUnavailabilityText("Retry")
+                        : "More exports could not be loaded."}
+                    </p>
+                  ),
+                  retry: showMore,
+                }
+              : null
+          }
+          onAppend={showMore}
+        />
       ) : null}
     </div>
   );

@@ -1,5 +1,6 @@
 import { Button, FieldLabel } from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
+import { ListAppend } from "../../shared/ListAppend";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // The Incident panel (Design §13.2): finds the incident's events, hosts,
 // accounts, findings, notes and screenshots by search, one kind at a time.
@@ -435,7 +436,7 @@ function RecordResults({
           </Button>
           <Button
             tone="secondary"
-            aria-disabled={draftable ? undefined : true}
+            disabled={!draftable}
             data-testid={reportBuilderTestId("incident-draft-map")}
             onClick={selection.draft}
           >
@@ -471,27 +472,30 @@ function RecordResults({
           ))}
         </ul>
       )}
-      {listing.more === "failed" || listing.more === "temporary" ? (
-        <p className="rb-error">
-          {listing.more === "temporary" ? (
-            temporaryUnavailabilityText()
-          ) : (
-            <>More {name} could not be loaded.</>
-          )}
-        </p>
-      ) : null}
-      {listing.nextCursor !== null ? (
-        <div className="rb-toolbar">
-          <Button
-            tone="secondary"
-            data-testid={reportBuilderTestId("incident-more")}
-            disabled={listing.more === "loading"}
-            onClick={showMore}
-          >
-            {listing.more === "loading" ? "Loading…" : "Show more"}
-          </Button>
-        </div>
-      ) : null}
+      <ListAppend
+        box={{ className: "rb-toolbar" }}
+        data-testid={reportBuilderTestId("incident-more")}
+        label="Show more"
+        more={listing.nextCursor !== null}
+        pending={listing.more === "loading"}
+        failure={
+          listing.more === "failed" || listing.more === "temporary"
+            ? {
+                text: (
+                  <p className="rb-error">
+                    {listing.more === "temporary" ? (
+                      temporaryUnavailabilityText()
+                    ) : (
+                      <>More {name} could not be loaded.</>
+                    )}
+                  </p>
+                ),
+                retry: showMore,
+              }
+            : null
+        }
+        onAppend={showMore}
+      />
     </>
   );
 }

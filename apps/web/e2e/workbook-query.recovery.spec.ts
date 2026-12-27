@@ -339,7 +339,7 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     expect(reads.length).toBe(firstRetry + 1);
     release();
     await expectVisibleKeyboardFocus(retry);
-    await expect(retry).toHaveAttribute("aria-disabled", "false");
+    await expect(retry).toBeEnabled();
     await expect(controls).toContainText("Query changes are unapplied.");
 
     hold("hold_success");
@@ -373,10 +373,22 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     await expectVisibleKeyboardFocus(retry);
     await expectBrowsingStatus(controls, { pending: "retry" });
     await page.keyboard.press("Shift+Tab");
-    await expect(refresh).toBeFocused();
+    // Refresh is unavailable while a read runs, and so no tab stop (Design
+    // §12.2): focus goes on to the stop before the footer and stays there
+    // when the read ends.
+    await expect(refresh).toHaveJSProperty("disabled", true);
+    await expect(retry).not.toBeFocused();
+    const destination = await page.evaluateHandle(() => document.activeElement);
+    expect(
+      await destination.evaluate((element) => element !== document.body),
+    ).toBe(true);
     release();
     await expectBrowsingStatus(controls, { rows: 105, continuation: "end" });
-    await expect(refresh).toBeFocused();
+    expect(
+      await destination.evaluate(
+        (element) => element === document.activeElement,
+      ),
+    ).toBe(true);
     await expect(retry).toHaveCount(0);
 
     next = "fail";

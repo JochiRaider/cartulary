@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useId, useState } from "react";
 import { Button } from "../../shared/controls/controls";
+import { ListAppend } from "../../shared/ListAppend";
 import { workbookTypography } from "../components/workbookFormStyles";
 import type {
   WorkbookBrowseAction,
@@ -85,14 +86,14 @@ export function WorkbookQueryBrowsingControls({
       data-grid-editor-external-action="true"
       onFocus={() => onFocus(action)}
       onBlur={() => onBlur(action)}
-      aria-busy={state.pendingAction === action || undefined}
+      pending={state.pendingAction === action}
       aria-describedby={state.pendingAction === action ? statusId : undefined}
-      aria-disabled={pending || unavailable}
+      disabled={pending || unavailable}
       onPointerDown={() => {
         if (!pending && !unavailable) registry.prepareBrowse(viewSchemaId);
       }}
       onClick={() => {
-        if (!pending && !unavailable) activate(action);
+        activate(action);
       }}
     >
       {label}
@@ -106,9 +107,24 @@ export function WorkbookQueryBrowsingControls({
         focused("earlier")
           ? button("Earlier rows", "earlier", !state.hasEarlier || unapplied)
           : null}
-        {state.canLoadMore || state.pendingAction === "more" || focused("more")
-          ? button("Load more", "more", !state.canLoadMore || unapplied)
-          : null}
+        <ListAppend
+          tone="quiet"
+          data-grid-editor-external-action="true"
+          label="Load more"
+          more={state.canLoadMore}
+          pending={state.pendingAction === "more"}
+          aria-describedby={
+            state.pendingAction === "more" ? statusId : undefined
+          }
+          disabled={pending || unapplied}
+          onPointerDown={() => {
+            if (!pending && state.canLoadMore && !unapplied)
+              registry.prepareBrowse(viewSchemaId);
+          }}
+          onAppend={() => {
+            activate("more");
+          }}
+        />
         {button("Refresh", "restart")}
         <span
           id={statusId}
@@ -136,12 +152,11 @@ export function WorkbookQueryBrowsingControls({
           <Button
             tone="quiet"
             data-grid-editor-external-action="true"
-            aria-disabled={pending || !state.failure || !unapplied}
+            disabled={pending || !state.failure || !unapplied}
             onFocus={() => onFocus("revert")}
             onBlur={() => onBlur("revert")}
             onClick={() => {
-              if (!pending && state.failure && unapplied)
-                registry.revert(viewSchemaId);
+              registry.revert(viewSchemaId);
             }}
           >
             Revert

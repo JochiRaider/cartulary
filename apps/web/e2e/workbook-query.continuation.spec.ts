@@ -56,10 +56,9 @@ test("Workbook browsing retains off-window drafts and sheet anchors through four
     const previous = reads.length;
     await more.click();
     await expect.poll(() => reads.length).toBe(previous + 1);
-    await expect(more).toHaveAttribute(
-      "aria-disabled",
-      index === 2 ? "true" : "false",
-    );
+    if (index === 2)
+      await expect(more).toHaveAttribute("aria-disabled", "true");
+    else await expect(more).toBeEnabled();
     const loaded = await browsingRowCount(controls);
     expect(loaded).toBeLessThanOrEqual(300);
   }
@@ -69,7 +68,7 @@ test("Workbook browsing retains off-window drafts and sheet anchors through four
   ).toHaveCount(0);
   await expect(
     controls.getByRole("button", { name: "Earlier rows" }),
-  ).toHaveAttribute("aria-disabled", "false");
+  ).toBeEnabled();
   await controls.getByRole("button", { name: "Earlier rows" }).click();
   await expectBrowsingStatus(controls, { rows: 100, continuation: "more" });
   await expect(

@@ -868,13 +868,14 @@ describe("authoring candidate presentation", () => {
       expect(document.activeElement).toBe(button);
       expect(button.hasAttribute("aria-busy")).toBe(false);
       if (name === "Next" || name === "Previous") {
-        // An exhausted paging command stays in place and unavailable, and is
-        // never disabled natively, whether or not it holds focus.
+        // An exhausted paging command stays in place and unavailable. It
+        // stays focusable while it holds focus, and is no tab stop once focus
+        // has left it.
         expect(button.getAttribute("aria-disabled")).toBe("true");
         expect(button.hasAttribute("disabled")).toBe(false);
         await user.tab();
         expect(button.isConnected).toBe(true);
-        expect(button.hasAttribute("disabled")).toBe(false);
+        expect(button.hasAttribute("disabled")).toBe(true);
       }
     }
     // Beyond the first page First is drawn. It stays through its read, then
@@ -953,7 +954,7 @@ describe("authoring candidate presentation", () => {
     expect(reader.page).toHaveBeenCalledTimes(3);
     await act(async () => repeatedFailure.resolve(rejected));
     expect(document.activeElement).toBe(retry);
-    expect(retry.getAttribute("aria-disabled")).toBe("false");
+    expect(retry.getAttribute("aria-disabled")).toBeNull();
 
     await user.keyboard("{Enter}");
     expect(reader.page).toHaveBeenCalledTimes(4);
@@ -969,7 +970,7 @@ describe("authoring candidate presentation", () => {
     expect(onApply).toHaveBeenCalledTimes(1);
     const exhausted = screen.getByRole("button", { name: "Next" });
     expect(exhausted.getAttribute("aria-disabled")).toBe("true");
-    expect(exhausted.hasAttribute("disabled")).toBe(false);
+    expect(exhausted.hasAttribute("disabled")).toBe(true);
 
     click("First candidates");
     await screen.findByRole("checkbox", { name: candidateName("Party 1-0") });

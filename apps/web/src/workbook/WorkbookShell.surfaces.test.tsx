@@ -4875,7 +4875,9 @@ describe("WorkbookShell surface selection", () => {
       });
     });
     expect(screen.getByTestId(saveStateTestId()).textContent).toBe("Syncing");
-    expect((clearButton as HTMLButtonElement).disabled).toBe(true);
+    // Unavailable while its patch runs, and still holding focus.
+    expect(clearButton.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(clearButton);
 
     patchAccepted = true;
     scenario.genericRowsByView[taskRequestsViewSchemaId] = [clearedTask];
@@ -4893,7 +4895,7 @@ describe("WorkbookShell surface selection", () => {
       expect(refreshStarted).toBe(true);
     });
     expect(screen.getByTestId(saveStateTestId()).textContent).toBe("Saved");
-    expect((clearButton as HTMLButtonElement).disabled).toBe(true);
+    expect(clearButton.getAttribute("aria-disabled")).toBe("true");
 
     refreshResponse.resolve(
       successEnvelope({
@@ -5012,7 +5014,8 @@ describe("WorkbookShell surface selection", () => {
         ],
       });
     });
-    expect(link.disabled).toBe(true);
+    expect(link.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(link);
 
     patchAccepted = true;
     scenario.genericRowsByView[taskRequestsViewSchemaId] = [linkedTask];

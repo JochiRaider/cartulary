@@ -1264,7 +1264,7 @@ test("Timeline contextual Party candidate reads keep keyboard focus through pend
   failedRetry.release();
   await expect(picker.getByRole("alert")).toBeVisible();
   await expect(failedRetry.control).toBeFocused();
-  await expect(failedRetry.control).toHaveAttribute("aria-disabled", "false");
+  await expect(failedRetry.control).toBeEnabled();
 
   const successfulRetry = await admit("Retry candidates");
   successfulRetry.release();
@@ -1273,10 +1273,11 @@ test("Timeline contextual Party candidate reads keep keyboard focus through pend
   await expect(successfulRetry.control).toHaveCount(0);
   await expect(candidates.getByRole("radio").first()).toBeFocused();
   await expect(pages).toContainText("Page 2");
-  // On the last page Next stays in place and unavailable.
+  // On the last page Next stays in place and unavailable. It does not hold
+  // focus, so it is no tab stop (Design §12.2).
   await expect(button(picker, "Next")).toBeVisible();
   await expect(button(picker, "Next")).toHaveAttribute("aria-disabled", "true");
-  await expect(button(picker, "Next")).not.toHaveAttribute("disabled");
+  await expect(button(picker, "Next")).toHaveJSProperty("disabled", true);
   await expect(
     picker.getByRole("button", { name: /^Remove selected Requester Party / }),
   ).toHaveCount(1);

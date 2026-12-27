@@ -548,8 +548,15 @@ test("a11y.incident-selection.row-01 incident empty, list, selected, stale-selec
     "aria-live",
     "polite",
   );
+  // Nothing has changed, so Save is unavailable and no tab stop (Design
+  // §12.2). The panel's Refresh takes focus and shows it.
+  const savePromotedFields = page.getByTestId(
+    incidentAdministrationTestId("patch-button"),
+  );
+  await expect(savePromotedFields).toHaveAttribute("aria-disabled", "true");
+  await expect(savePromotedFields).toHaveJSProperty("disabled", true);
   await expectVisibleFocus(
-    page.getByTestId(incidentAdministrationTestId("patch-button")),
+    metadataPanel.getByRole("button", { name: "Refresh", exact: true }),
   );
   await expectIncidentSelectionSurfaceA11y(page, {
     focusTestId: appRouteTestId("workbook-current-user"),

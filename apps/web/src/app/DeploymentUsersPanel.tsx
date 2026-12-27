@@ -12,6 +12,7 @@ import {
   MenuItem,
 } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
+import { ListAppend } from "../shared/ListAppend";
 import { ListTimestamp } from "../shared/listTimestamp";
 import { DeploymentUserActionDialog } from "./DeploymentUserActionDialog";
 import { DeploymentUserLeaveDialog } from "./DeploymentUserLeaveDialog";
@@ -284,16 +285,16 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
               <p style={bodyStyle}>No users to show.</p>
             ) : null}
           </div>
-          <Button
-            tone="secondary"
+          <ListAppend
             data-testid={deploymentAdminTestId("load-more-users")}
+            label="Load more users"
+            more={snapshot.paging.hasMore}
+            pending={snapshot.pagePending}
             disabled={!canPage}
-            onClick={() => {
+            onAppend={() => {
               void commands.loadMore();
             }}
-          >
-            Load more users
-          </Button>
+          />
         </section>
 
         <div style={userInspectorPaneStyle}>

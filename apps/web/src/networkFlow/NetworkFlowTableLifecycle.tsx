@@ -293,7 +293,7 @@ function TableDialog({
               data-testid={networkAnalysisTestId(
                 rename ? "rename-submit" : "delete-confirm",
               )}
-              aria-busy={(pending && sameAttempt) || undefined}
+              pending={pending && sameAttempt}
               disabled={
                 !permitted ||
                 unresolved ||

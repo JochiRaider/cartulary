@@ -346,7 +346,7 @@ describe("Report builder screenshot picker", () => {
     revoked.mockRestore();
   });
 
-  it("pages with Show more, reads pages without images on its own up to five and keeps focus in the list", async () => {
+  it("pages with Show more, reads pages without images on its own up to five and keeps focus on its command", async () => {
     const pages: Record<string, EvidenceCatalogPage> = {
       start: page([image(1)], "a"),
       a: page([image(2, { previewKind: "text_inline" })], "b"),
@@ -385,12 +385,18 @@ describe("Report builder screenshot picker", () => {
     ).toBe(false);
     expect(screen.queryByText("Screenshot 9")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    const more = screen.getByRole("button", { name: "Show more" });
+    act(() => more.focus());
+    fireEvent.click(more);
     const last = await screen.findByRole("button", {
       name: "Insert Screenshot 9",
     });
+    // The last page arrived. No item takes focus: the command keeps it,
+    // unavailable, until focus departs.
+    expect(document.activeElement).toBe(more);
+    expect(more.getAttribute("aria-disabled")).toBe("true");
+    act(() => last.focus());
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(last));
   });
 
   it("shows loading, a failure with Retry, an empty incident and a refusal that asks the workspace to confirm access", async () => {

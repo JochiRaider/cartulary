@@ -1,4 +1,5 @@
 import { Button, MenuItem } from "../../shared/controls/controls";
+import { ListAppend } from "../../shared/ListAppend";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // The screenshot picker (Design §13.2), which is also the Incident panel's
 // Screenshots view: the incident's evidence that Evidence previews as an
@@ -116,20 +117,6 @@ export function ScreenshotPicker({
   const [showHidden, setShowHidden] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const pending = useRef<AbortController | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  // Show more disappears with the last page: focus moves to its first item.
-  const [focusRecord, setFocusRecord] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (focusRecord === null) return;
-    listRef.current
-      ?.querySelector<HTMLElement>(
-        `[data-picker-item="${CSS.escape(focusRecord)}"]`,
-      )
-      ?.focus();
-    setFocusRecord(null);
-  }, [focusRecord]);
-
   // Reads pages from `cursor` until one adds an image, the evidence ends or
   // the quiet-page limit is reached.
   const read = useCallback(
@@ -209,11 +196,6 @@ export function ScreenshotPicker({
                 more: "idle",
               },
       );
-      if (result.kind === "page" && result.nextCursor === null)
-        setFocusRecord(
-          result.items.find((item) => showHidden || isImage(item))?.recordId ??
-            null,
-        );
     });
   };
 
@@ -314,7 +296,7 @@ export function ScreenshotPicker({
                     : "This incident has no screenshots in its evidence."}
             </p>
           ) : (
-            <ul className="rb-list" ref={listRef}>
+            <ul className="rb-list">
               {shown.map((item) => (
                 <li key={item.recordId}>
                   <PickerItem
@@ -327,26 +309,27 @@ export function ScreenshotPicker({
               ))}
             </ul>
           )}
-          {listing.more === "failed" || listing.more === "temporary" ? (
-            <p className="rb-error">
-              {listing.more === "temporary" ? (
-                temporaryUnavailabilityText()
-              ) : (
-                <>More evidence could not be loaded.</>
-              )}
-            </p>
-          ) : null}
-          {listing.nextCursor !== null ? (
-            <div className="rb-toolbar">
-              <Button
-                tone="secondary"
-                disabled={listing.more === "loading"}
-                onClick={showMore}
-              >
-                {listing.more === "loading" ? "Loading…" : "Show more"}
-              </Button>
-            </div>
-          ) : null}
+          <ListAppend
+            box={{ className: "rb-toolbar" }}
+            label="Show more"
+            more={listing.nextCursor !== null}
+            pending={listing.more === "loading"}
+            failure={
+              listing.more === "failed" || listing.more === "temporary"
+                ? {
+                    text: (
+                      <p className="rb-error">
+                        {listing.more === "temporary"
+                          ? temporaryUnavailabilityText()
+                          : "More evidence could not be loaded."}
+                      </p>
+                    ),
+                    retry: showMore,
+                  }
+                : null
+            }
+            onAppend={showMore}
+          />
         </>
       )}
     </div>
@@ -368,11 +351,7 @@ function PickerItem({
   const testId = reportBuilderEvidenceTestId(item.recordId);
   if (!isImage(item))
     return (
-      <div
-        className="rb-picker-item"
-        data-picker-item={item.recordId}
-        tabIndex={-1}
-      >
+      <div className="rb-picker-item">
         <span className="rb-picker-preview rb-muted">
           {withheldImageMessages.unsupported_preview}
         </span>
@@ -383,11 +362,7 @@ function PickerItem({
     );
   if (item.ineligible !== null)
     return (
-      <div
-        className="rb-picker-item"
-        data-picker-item={item.recordId}
-        tabIndex={-1}
-      >
+      <div className="rb-picker-item">
         <span className="rb-picker-preview rb-muted">
           {withheldImageMessages[item.ineligible]}
         </span>
@@ -400,7 +375,6 @@ function PickerItem({
     <>
       <MenuItem
         className="rb-picker-item"
-        data-picker-item={item.recordId}
         aria-label={`Insert ${title}`}
         onClick={() => onPick(item.recordId)}
         data-testid={testId}

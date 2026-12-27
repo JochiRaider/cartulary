@@ -3733,6 +3733,76 @@ of the tracker). Each site paints its own fields, and one select keeps the
 browser's border (OS-30; G-72; findings F-65 and F-73). How many fields differ
 from the `text_input` rows was not measured.
 
+The maintainer's 2026-12-26 answer "Adopt OS-31", given to the question
+"Adopt unit OS-31 into Design so a focused command that becomes unavailable
+keeps focus?", adopts that unit of the other-surfaces second iteration, in
+§10.11 of the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The same
+answer settles decision D-25 (§10.4 of the tracker) as recommended.
+
+In Design, OS-31 adds one paragraph to §12.2, after the paragraph on the
+`Optional action` activation value and before the component-state matrix.
+The focusability value `not_focusable` and the focus-indicator value `none`
+of a `disabled` row hold while the control does not hold keyboard focus. A
+control that enters `disabled` while it holds keyboard focus remains
+focusable, shows `{components.focus-ring.border}`, exposes
+`aria-disabled=true` and blocks activation until focus departs, and its row
+applies in full from then. A control in `loading` is outside the rule,
+because its row keeps it `tabbable`. No row of the matrix changes: the six
+`disabled` rows (`button`, `icon_button`, `text_input`, `chip`, `menu_item`
+and `tab`) keep their values. The sentence of §8.3 on an exhausted browsing
+control, which has stated this rule for those controls alone, is an instance
+of it and is unchanged. Criterion `D-AC-107` (§18.4) is added. Design is
+0.17.0. No token, fixture or member of
+`contracts/design/presentation.v2.json` changes, and no Core requirement,
+criterion, identifier or trailer changes.
+
+The unit rests on one trace in Chrome: `Save profile` in Account settings,
+pressed from the keyboard with its request held, lost keyboard focus when it
+disabled itself and stayed disabled and unfocused after the request ended. A
+menu item, a tab and a chip that become unavailable while focused were not
+traced. At adoption the product does not meet the unit. A control-layer
+command whose own request runs keeps focus at the 42 commands that declare a
+busy state, built the same day and not committed; a command that becomes
+unavailable for another reason is natively disabled and loses focus (gap
+G-41 of the tracker). Fields are not built for it (G-72), and a natively
+disabled `fieldset` does not meet it for the fields inside it.
+
+The maintainer's 2026-12-26 answer "Adopt OS-32", given to the question
+"Adopt unit OS-32 into Design so a list that appends keeps focus on its
+command?", adopts that unit of the other-surfaces second iteration, in
+§10.11 of the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The same
+answer settles decision D-26 (§10.4 of the tracker) as recommended.
+
+In Design, OS-32 adds one paragraph to §12.8, after the paragraph on lists
+read in pages. A list that appends has a command, labelled by its owner,
+that reads its next page. The command is drawn while a later page exists.
+While its page is read it is `loading` under §12.2, the rows already loaded
+stay, the command keeps keyboard focus and rows that arrive never take
+focus. After the last page the command is no longer drawn unless it holds
+keyboard focus, and then it stays `disabled` under §12.2 until focus
+departs. A failed read keeps the loaded rows, states the failure beside the
+command and offers Retry for that read. The paragraph names the browsing
+footer of §8.3, for each of its two commands, and the incident directory of
+§4.6 as following the rule. No adopted sentence changes. The sentence "Lists
+that append with Load more are not read in pages", adopted with OS-3, stays.
+The passages that state the rule for one list each are unchanged: §4.6 on
+the incident directory, §8.3 on the browsing footer, §12.7A on the
+connections list and Core 03 §14.9. The connections list is not named in
+the paragraph, because its sentence goes on to say where focus stays and
+the unit does not settle how that is read. Criterion `D-AC-108` (§18.5) is
+added. Design is 0.18.0. No token, fixture or member of
+`contracts/design/presentation.v2.json` changes, and no Core requirement,
+criterion, identifier or trailer changes.
+
+The unit rests on a reading of adopted text and of the seventeen production
+sites that append; nothing was rendered or run for it. At adoption the
+product does not meet the unit. Each site builds its own command. Committed
+sources moves focus to the first added row when its command leaves, two
+indicator lists remove the command while a read runs, and three Report
+builder lists relabel it while it loads (gap G-42 of the tracker).
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3924,6 +3994,8 @@ records are in §J.1 or in the document the row names.
 | Other surfaces OS-10 | 2026-12-24 | Maintainer answer "Adopt and build" | Testing Harness TH-HARNESS-REQ-070, two passages, and the Fallow item of the raw-output retention list. The dead-code profile has five report invocations; a bounded production-web policy rejects unused files, exports and types under `apps/web/src` that only tests or test support reach, with test support named by durable path patterns and no per-file exception; the policy is projected by `production_web_surface` in the reachability owner, whose schema gains that block in place. Report execution stays out of local `check`. No identifier or trailer changes. The record is the "Adopt and build" paragraph of §J.1. | None |
 | Other surfaces iteration 2, twelve units | 2026-12-26 | Maintainer answer "Adopt the twelve"; the `chip.conflict` row of OS-17 and criteria `D-AC-100`, `D-AC-102` and `D-AC-104` withheld by the pre-adoption recheck | Core 01 REQ-01-150 and REQ-01-151, two sentences each; Core 03 REQ-03-220, one list item; Core 04 AC-153, two clauses; Appendix C, one informative comment; Design 0.15.0 front matter, §7.1, §8.2, §8.4, §9.4, §12.2, §12.3, §12.5, §12.7 and §18.3 to §18.5; Testing Harness TH-HARNESS-REQ-417, v5 action paragraph, and TH-HARNESS-AC-230, one phrase. Units OS-11 to OS-19, OS-21, OS-25 and OS-26: disabled text names the subtle ink; closing the inspector returns focus to its invoker; a focus return leaves the grid in place and the disclosure region moves no row; an editor of exact-sequence text changes only the edited span; a pressed inspector element keeps its place; the View bar's parts give way in a stated order; a chosen control that is disabled keeps its cue and a menu paints its surface; four readings of the review hold and pointer; a pending cell shows the submitted value where the client holds it; `Update` shows with the unsaved change; fourteen Design criteria; the preference routes never create an object and a missing one is a server fault. OS-20, OS-22 and OS-23 are drafted and not adopted. The record is the "Adopt the twelve" paragraphs of §J.1. | None |
 | Other surfaces OS-29 and OS-30 | 2026-12-26 | Maintainer answer "Adopt both", given to the question naming OS-29 and OS-30 | Design 0.16.0 front matter; §8.4, one sentence; §12.1, one paragraph; §18.4 and §18.5, one criterion each. The View bar's `Clear contents` is unavailable while the grid declares `read_only`, with that state's owner label as its reason; a single-line text field, a multiline text field and a native select that stand as controls of their own are instances of the Text input/editor family, and a grid-mode cell editor and an editor on the slide canvas are not. No Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the 2026-12-26 "Adopt both" paragraphs of §J.1 that name OS-29 and OS-30. | None |
+| Other surfaces OS-31 | 2026-12-26 | Maintainer answer "Adopt OS-31" | Design 0.17.0 front matter; §12.2, one paragraph before the component-state matrix; §18.4, one criterion. A control that enters `disabled` while it holds keyboard focus stays focusable, shows the focus ring, exposes `aria-disabled=true` and blocks activation until focus departs, and the `not_focusable` and `none` of its row hold from then; a control in `loading` is outside the rule. No row of the matrix, Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the "Adopt OS-31" paragraphs of §J.1. | None |
+| Other surfaces OS-32 | 2026-12-26 | Maintainer answer "Adopt OS-32" | Design 0.18.0 front matter; §12.8, one paragraph after the paragraph on lists read in pages; §18.5, one criterion. A list that appends keeps keyboard focus on the command that reads its next page while that page is read, rows that arrive never take focus, the command stays unavailable after the last page until focus departs, and a failed read keeps the loaded rows and offers Retry. No adopted sentence, Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the "Adopt OS-32" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

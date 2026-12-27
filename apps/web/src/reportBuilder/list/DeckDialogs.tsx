@@ -232,17 +232,17 @@ export function CreateDeckDialog({
           <div className="rb-toolbar rb-deck-dialog__actions">
             <Button
               tone="secondary"
-              aria-disabled={busy || undefined}
+              disabled={busy}
               data-testid={reportBuilderTestId("deck-create-cancel")}
               onClick={() => {
-                if (!busy) onCancel();
+                onCancel();
               }}
             >
               Cancel
             </Button>
             <Button
               tone="primary"
-              aria-disabled={busy || undefined}
+              disabled={busy}
               data-testid={reportBuilderTestId("deck-create-submit")}
               type="submit"
             >
@@ -313,10 +313,10 @@ export function RetireDeckDialog(props: RetireDeckDialogProps) {
         <div className="rb-toolbar rb-deck-dialog__actions">
           <Button
             tone="secondary"
-            aria-disabled={props.busy || undefined}
+            disabled={props.busy}
             data-testid={reportBuilderTestId("deck-retire-cancel")}
             onClick={() => {
-              if (!props.busy) props.onCancel();
+              props.onCancel();
             }}
             ref={cancel}
           >
@@ -324,10 +324,10 @@ export function RetireDeckDialog(props: RetireDeckDialogProps) {
           </Button>
           <Button
             tone="danger"
-            aria-disabled={props.busy || undefined}
+            disabled={props.busy}
             data-testid={reportBuilderTestId("deck-retire-confirm")}
             onClick={() => {
-              if (!props.busy) props.onConfirm();
+              props.onConfirm();
             }}
           >
             Retire

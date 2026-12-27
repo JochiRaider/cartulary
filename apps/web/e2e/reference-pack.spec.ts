@@ -396,6 +396,14 @@ test("shows Reference Pack progress and cancel controls without blocking landing
       const requestURL = new URL(route.request().url());
       const search = requestURL.searchParams.get("search");
       const cursor = requestURL.searchParams.get("cursor_token");
+      if (cursor === "cursor-first") {
+        await fulfillPackList(route, [packResource("type_registry.second")], {
+          limit: 100,
+          has_more: true,
+          next_cursor: "cursor-a",
+        });
+        return;
+      }
       if (cursor === "cursor-a") {
         if (!(await awaitResponseBarrier(route, appendGate.promise))) return;
         await fulfillPackList(route, [packResource("type_registry.appended")]);
@@ -441,7 +449,7 @@ test("shows Reference Pack progress and cancel controls without blocking landing
       await fulfillPackList(route, [packResource("type_registry.host")], {
         limit: 100,
         has_more: true,
-        next_cursor: "cursor-a",
+        next_cursor: "cursor-first",
       });
     },
   );
@@ -516,7 +524,19 @@ test("shows Reference Pack progress and cancel controls without blocking landing
   await expect(
     page.getByTestId(referencePackRowTestId("type_registry.host", "1")),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Load more" }).click();
+  // The list appends: Load more keeps keyboard focus when its page arrives,
+  // from the keyboard, and through a held read, by pointer (Design §12.8).
+  const loadMore = page.getByRole("button", { name: "Load more" });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByTestId(referencePackRowTestId("type_registry.second", "1")),
+  ).toBeVisible();
+  await expect(loadMore).toBeFocused();
+  await expect(loadMore).toBeEnabled();
+  await loadMore.click();
+  await expect(loadMore).toHaveAttribute("aria-busy", "true");
+  await expect(loadMore).toBeFocused();
   const appendDelivered = settledRequestMatching(
     page,
     (url) => url.searchParams.get("cursor_token") === "cursor-a",

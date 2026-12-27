@@ -2582,7 +2582,9 @@ describe("Workbook Inspector presentation", () => {
     );
     const leave = () => {
       const control = screen.getByRole("button", { name: "Leave authoring" });
-      control.focus();
+      // Focus departs from the command before the press, as it does in a
+      // browser: a command that held focus is no tab stop from then.
+      act(() => control.focus());
       fireEvent.click(control);
     };
     view.rerender(withContent("editor"));

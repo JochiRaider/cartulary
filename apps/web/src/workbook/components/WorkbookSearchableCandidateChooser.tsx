@@ -141,10 +141,9 @@ export function WorkbookSearchableCandidateChooser({
                 data-candidate-record-id={candidate.recordId}
                 role="option"
                 aria-selected={active === candidate.recordId}
-                aria-disabled={reason === undefined ? undefined : true}
+                disabled={reason !== undefined}
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => {
-                  if (reason !== undefined) return;
                   onSelect(candidate.recordId);
                   setActive(candidate.recordId);
                   setOpen(false);

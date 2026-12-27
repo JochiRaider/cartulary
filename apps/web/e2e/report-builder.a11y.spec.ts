@@ -5,7 +5,7 @@ import {
   reportBuilderSlideTestId,
   reportBuilderTestId,
 } from "@cartulary/ui-contracts";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { openIncidentFromLanding } from "./pages/incidentDirectory";
 import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
@@ -35,6 +35,10 @@ import {
   uploadScreenshot,
 } from "./support/reportBuilder/screenshots";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import {
+  installOwnedRoute,
+  removeOwnedRoute,
+} from "./support/transport/requestInterception";
 import { expectFieldGroupBoundariesFromTokens } from "./support/workbook/presentationGeometry";
 import { expectStatusStripIntact } from "./support/workbook/responsiveControls";
 
@@ -148,9 +152,50 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
     },
   });
   const saved = () => readDeck(page, incidentId, deckId);
+  for (const title of ["Second briefing", "Third briefing"])
+    await seedDeck(page, incidentId, {
+      title,
+      document: {
+        schema_id: deckSchemaId,
+        slides: [
+          oneRowSlide("only", title, [
+            { width: 12, blocks: [textBlock("only_text", title)] },
+          ]),
+        ],
+      },
+    });
+  // The server lists one deck a page while this route stands.
+  const deckPages = new RegExp(
+    `/api/v1/incidents/${incidentId}/report-compositions(\\?.*)?$`,
+  );
+  const oneDeckAPage = async (route: Route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const url = new URL(route.request().url());
+    url.searchParams.set("limit", "1");
+    await route.fulfill({ response: await route.fetch({ url: url.href }) });
+  };
+  await installOwnedRoute(page, deckPages, oneDeckAPage);
   await openIncidentFromLanding(page, incidentId);
   await openReportBuilder(page);
   const live = page.getByTestId(id("live-region"));
+
+  // The deck list appends: Show more keeps keyboard focus when its page
+  // arrives, by pointer and from the keyboard, no deck takes focus, and after
+  // the last page it stays, unavailable, until focus leaves it (Design §12.8).
+  const decks = page.getByTestId(id("deck-list")).getByRole("listitem");
+  const more = page.getByTestId(id("deck-list-more"));
+  await expect(decks).toHaveCount(1);
+  await more.click();
+  await expect(decks).toHaveCount(2);
+  await expect(more).toBeFocused();
+  await expect(more).toBeEnabled();
+  await page.keyboard.press("Enter");
+  await expect(decks).toHaveCount(3);
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Shift+Tab");
+  await expect(more).toHaveCount(0);
+  await removeOwnedRoute(page, deckPages, oneDeckAPage);
 
   // The deck list: named controls, one Tab order, contrast and reflow.
   const open = page.getByTestId(reportBuilderDeckTestId(deckId, "open"));
@@ -252,6 +297,18 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
     expect.soft(await typeOf(label), await label.innerText()).toBe(commandType);
   expect(await expectRibbonIsOneFamily(page)).toContain("Dim");
   await expectFieldGroupBoundariesFromTokens(page);
+  await press(page.getByTestId(id("block-menu")));
+  // An item that cannot apply stays listed and says unavailable. A pointer
+  // press on it changes nothing, and the menu's keys still answer.
+  const noPreviousColumn = page.getByTestId(
+    reportBuilderBlockTestId("second_diagram", "move-previous-column"),
+  );
+  await expect(noPreviousColumn).toHaveAttribute("aria-disabled", "true");
+  await noPreviousColumn.click({ force: true });
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByTestId(id("block-menu"))).toBeFocused();
   await press(page.getByTestId(id("block-menu")));
   await press(
     page.getByTestId(
@@ -381,4 +438,22 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
   await page.keyboard.press("Escape");
   await expect(presenting).toHaveCount(0);
   await expect(present).toBeFocused();
+
+  // A command that becomes unavailable while it holds focus keeps it (Design
+  // §12.2): Undo from the keyboard until nothing is left to undo.
+  const undo = page.getByTestId(id("undo"));
+  await expect(undo).not.toHaveAttribute("aria-disabled", "true");
+  await undo.focus();
+  await expect(async () => {
+    await page.keyboard.press("Enter");
+    await expect(undo).toHaveAttribute("aria-disabled", "true", {
+      timeout: 500,
+    });
+  }).toPass({ timeout: 60_000 });
+  await expect(undo).toBeFocused();
+  await expectVisibleFocus(undo);
+  await expect(undo).toHaveJSProperty("disabled", false);
+  // Focus departs: from then Undo is no tab stop.
+  await page.getByTestId(id("redo")).focus();
+  await expect(undo).toHaveJSProperty("disabled", true);
 });

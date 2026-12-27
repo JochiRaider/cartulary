@@ -80,6 +80,8 @@ export type NoteAssociationList = Readonly<{
     | "refreshing"
     | "stale_failure"
     | "unavailable";
+  /** While refreshing: whether the read adds the page after the loaded one. */
+  appending: boolean;
   page: NoteAssociationPage | null;
   message: string | null;
 }>;

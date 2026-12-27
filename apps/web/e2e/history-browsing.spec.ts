@@ -228,7 +228,6 @@ async function browse(page: Page, surface: Surface) {
     },
   );
   await older.focus();
-  const anchor = await older.boundingBox();
   await older.press("Enter");
   await expect(panel).toContainText("History could not be read");
   await expect(
@@ -238,6 +237,7 @@ async function browse(page: Page, surface: Surface) {
   await expect(older).toBeFocused();
   const retry = panel.getByTestId(rowHistoryReadControlTestId("retry"));
   await retry.focus();
+  const anchor = required(await retry.boundingBox());
   await retry.press("Enter");
   if (surface === "Timeline") {
     try {
@@ -260,9 +260,15 @@ async function browse(page: Page, surface: Surface) {
   expect(observed).toHaveLength(2);
   expect(observed[0]).not.toBe("");
   expect(observed[1]).toBe(observed[0]);
-  await expect(older).toBeFocused();
+  // No older page is left, so Load older entries is no longer drawn (Design
+  // §12.8). Retry held focus and keeps it and its place, unavailable, under
+  // its settled name, until focus departs.
+  await expect(older).toHaveCount(0);
+  await expect(retry).toBeFocused();
+  await expect(retry).toHaveText("Older entries loaded");
+  await expect(retry).toHaveAttribute("aria-disabled", "true");
   expect(
-    Math.abs(required(await older.boundingBox()).y - required(anchor).y),
+    Math.abs(required(await retry.boundingBox()).y - anchor.y),
   ).toBeLessThan(2);
   for (const item of complete.items)
     await expect(
@@ -372,13 +378,16 @@ async function browse(page: Page, surface: Surface) {
     await older.focus();
     await older.press("Enter");
     await expect.poll(() => heldOlder).toBe(true);
+    // The command keeps focus for as long as its read runs (Design §12.2).
+    await expect(older).toHaveAttribute("aria-busy", "true");
+    await expect(older).toBeFocused();
     const refresh = panel.getByRole("button", {
       name: "Refresh history",
       exact: true,
     });
     await refresh.focus();
     await refresh.press("Enter");
-    await expect(refresh).toHaveAttribute("aria-disabled", "false");
+    await expect(refresh).toBeEnabled();
     await expect(firstItem).toBeAttached();
     const refreshedAnchor = required(await refresh.boundingBox());
     releaseOlder();
@@ -392,7 +401,7 @@ async function browse(page: Page, surface: Surface) {
         rowHistoryItemTestId({ historyItemRef: last.history_item_ref }),
       ),
     ).toHaveCount(0);
-    await expect(older).toHaveAttribute("aria-disabled", "false");
+    await expect(older).toBeEnabled();
 
     releaseOlder();
 
@@ -445,6 +454,12 @@ async function browse(page: Page, surface: Surface) {
   await removeOwnedRoute(page, freshPattern, holdFresh);
   await older.click();
   await expect(panel).toContainText("No older entries.");
+  // The last page arrived: the command keeps keyboard focus, unavailable,
+  // and is no longer drawn once focus has left it (Design §12.8).
+  await expect(older).toBeFocused();
+  await expect(older).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Shift+Tab");
+  await expect(older).toHaveCount(0);
   const target = required(
     complete.items.find(
       (item) =>

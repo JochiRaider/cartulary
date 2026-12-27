@@ -351,7 +351,7 @@ export function IncidentCreationForm({
             ref={actionRef}
             data-testid={incidentLandingTestId("create-submit-button")}
             disabled={busy}
-            aria-busy={busy}
+            pending={busy}
             type="submit"
           >
             Create and open

@@ -1311,11 +1311,15 @@ test("Timeline Sort editor keeps focus through a continuous keyboard session", a
   await page.keyboard.press("Enter");
   await expect(direction(second, "ascending")).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(
-    page.getByRole("menuitem", { name: `Move ${label(second)} earlier` }),
-  ).toBeFocused();
+  const moveEarlier = page.getByRole("menuitem", {
+    name: `Move ${label(second)} earlier`,
+  });
+  await expect(moveEarlier).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(direction(second, "ascending")).toBeFocused();
+  // The move leaves its own item unavailable. It held focus, so it keeps it
+  // (Design §12.2), and the arrows go on from its place.
+  await expect(moveEarlier).toHaveAttribute("aria-disabled", "true");
+  await expect(moveEarlier).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(

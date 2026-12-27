@@ -376,13 +376,10 @@ test("Columns reveals semantic Width returns and relocated actions inside its cl
     });
     await freeze.focus();
     await page.keyboard.press("Enter");
-    await expect(freeze).toBeDisabled();
-    await expectColumnsFocus(
-      columns(page).getByRole("button", {
-        name: `Width for ${label(early)}`,
-        exact: true,
-      }),
-    );
+    // Freezing leaves its command unavailable. The command held focus, so it
+    // keeps it until focus departs (Design §12.2).
+    await expect(freeze).toHaveAttribute("aria-disabled", "true");
+    await expectColumnsFocus(freeze);
     await columns(page).evaluate((node) => {
       node.scrollTop = node.scrollHeight;
     });
@@ -408,17 +405,22 @@ test("Columns reveals semantic Width returns and relocated actions inside its cl
     );
     expect(position).toBeGreaterThan(0);
     await earlier.focus();
-    for (const [invoker, fallback, moves] of [
-      [earlier, later, position],
-      [later, earlier, length - 1],
+    for (const [invoker, moves] of [
+      [earlier, position],
+      [later, length - 1],
     ] as const) {
       for (let move = 1; move <= moves; move += 1) {
         await page.keyboard.press("Enter");
-        // A move that reaches the edge disables its invoker and hands focus
-        // to the opposite move.
-        await expectColumnsFocus(move < moves ? invoker : fallback);
+        // A move that reaches the edge leaves its command unavailable. The
+        // command held focus, so it keeps it (Design §12.2).
+        await expectColumnsFocus(invoker);
       }
-      await expect(invoker).toBeDisabled();
+      await expect(invoker).toHaveAttribute("aria-disabled", "true");
+      if (invoker === earlier) {
+        // The opposite move is the next stop.
+        await page.keyboard.press("Tab");
+        await expectColumnsFocus(later);
+      }
     }
     await info.attach(`columns-move-${viewport.width}`, {
       body: await page.screenshot(),
@@ -539,9 +541,12 @@ test("Columns keeps one production keyboard session through Fit movement and fre
   await page.keyboard.press("Shift+Tab");
   await expect(firstEarlier).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(firstEarlier).toBeDisabled();
-  await expect(firstLater).toBeFocused();
-  await expect(firstLater).toHaveCSS("outline-style", "solid");
+  // The move leaves its own command unavailable. It held focus, so it keeps
+  // it and stays focusable until focus departs (Design §12.2).
+  await expect(firstEarlier).toHaveAttribute("aria-disabled", "true");
+  await expect(firstEarlier).toBeFocused();
+  await expect(firstEarlier).toHaveCSS("outline-style", "solid");
+  await expect(firstEarlier).toHaveJSProperty("disabled", false);
   const lastEarlier = columns(page).getByRole("button", {
     name: `Move ${lastLabel} earlier`,
   });
@@ -549,13 +554,15 @@ test("Columns keeps one production keyboard session through Fit movement and fre
     name: `Move ${lastLabel} later`,
   });
   await tabTo(page, lastEarlier);
+  // Focus has left the first column's command: it is no tab stop now.
+  await expect(firstEarlier).toHaveJSProperty("disabled", true);
   await page.keyboard.press("Enter");
   await expect(lastEarlier).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(lastLater).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(lastLater).toBeDisabled();
-  await expect(lastEarlier).toBeFocused();
+  await expect(lastLater).toHaveAttribute("aria-disabled", "true");
+  await expect(lastLater).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -567,8 +574,8 @@ test("Columns keeps one production keyboard session through Fit movement and fre
   });
   await tabTo(page, freeze);
   await page.keyboard.press("Enter");
-  await expect(freeze).toBeDisabled();
-  await expect(widthAction).toBeFocused();
+  await expect(freeze).toHaveAttribute("aria-disabled", "true");
+  await expect(freeze).toBeFocused();
   const unfreeze = columns(page).getByRole("button", {
     name: "Unfreeze columns",
   });

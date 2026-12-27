@@ -282,7 +282,7 @@ describe("IncidentAdminPanel", () => {
         screen
           .getByTestId(incidentAdministrationTestId("close-button"))
           .getAttribute("aria-disabled"),
-      ).toBe("false"),
+      ).toBeNull(),
     );
     fireEvent.click(
       screen.getByTestId(incidentAdministrationTestId("close-button")),
@@ -313,7 +313,7 @@ describe("IncidentAdminPanel", () => {
         screen
           .getByTestId(incidentAdministrationTestId("reopen-button"))
           .getAttribute("aria-disabled"),
-      ).toBe("false"),
+      ).toBeNull(),
     );
     fireEvent.click(
       screen.getByTestId(incidentAdministrationTestId("reopen-button")),

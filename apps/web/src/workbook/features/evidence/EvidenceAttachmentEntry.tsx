@@ -67,7 +67,7 @@ export function EvidenceAttachmentEntry({
         aria-label={`Attach file to ${title}`}
         aria-describedby={compact ? undefined : description}
         disabled={disabled}
-        aria-busy={busy || undefined}
+        pending={busy}
         style={compact ? workbookGridActionLayoutStyle : undefined}
         title={disabledReason ?? undefined}
         onMouseDown={(event) => {

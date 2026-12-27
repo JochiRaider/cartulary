@@ -312,7 +312,7 @@ it("retains the focused import result control through refresh failure and recove
   });
   await settle();
   expect(document.activeElement).toBe(open);
-  expect(open.getAttribute("aria-disabled")).toBe("false");
+  expect(open.getAttribute("aria-disabled")).toBeNull();
 });
 
 it("does not restore import action focus while the document is hidden", async () => {

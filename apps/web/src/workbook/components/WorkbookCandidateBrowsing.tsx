@@ -58,9 +58,9 @@ export function WorkbookCandidateBrowsing<T extends WorkbookCandidate>({
     if (canRead && ready) void controller[action]();
   };
   const own = (action: ReadAction, available: boolean) => ({
-    "aria-busy": pendingRead === action || undefined,
-    "aria-disabled": !available || !ready,
-    onClick: available ? read(action) : undefined,
+    pending: pendingRead === action,
+    disabled: !available || !ready,
+    onClick: read(action),
   });
   return (
     <div style={{ display: "grid", gap: "var(--ct-spacing-xs)", minWidth: 0 }}>

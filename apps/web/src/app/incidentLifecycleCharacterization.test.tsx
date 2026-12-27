@@ -91,7 +91,7 @@ async function reason(value = "Initial reason") {
   );
   if (id("lifecycle-outcome").textContent === "")
     await waitFor(() =>
-      expect(id("close-button").getAttribute("aria-disabled")).toBe("false"),
+      expect(id("close-button").getAttribute("aria-disabled")).toBeNull(),
     );
   fireEvent.change(id("lifecycle-reason"), { target: { value } });
 }

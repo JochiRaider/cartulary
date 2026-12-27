@@ -133,7 +133,7 @@ it("renders bounded linked Evidence metadata and distinct preview download eligi
     screen
       .getByRole("button", { name: "Download Current evidence-0" })
       .getAttribute("aria-disabled"),
-  ).toBe("false");
+  ).toBeNull();
   expect(
     screen
       .getByRole("button", { name: "Download Current evidence-1" })
@@ -143,7 +143,7 @@ it("renders bounded linked Evidence metadata and distinct preview download eligi
     screen
       .getByRole("button", { name: "Preview Current evidence-2" })
       .getAttribute("aria-disabled"),
-  ).toBe("false");
+  ).toBeNull();
   const next = screen.getByRole("button", { name: "Next" });
   next.focus();
   fireEvent.click(next);

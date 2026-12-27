@@ -696,7 +696,7 @@ test("Timeline ranges survive explicit paging appends and invalidate on source e
   }
   await more.click();
   const earlier = controls.getByRole("button", { name: "Earlier rows" });
-  await expect(earlier).toHaveAttribute("aria-disabled", "false");
+  await expect(earlier).toBeEnabled();
   await expect(selected(page)).toHaveCount(0);
   await expect(rangeStatus).toHaveCount(0);
   await earlier.click();

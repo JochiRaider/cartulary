@@ -1,5 +1,6 @@
-// A ribbon button (Design §13.2). One that cannot act now stays focusable and
-// is announced as unavailable, so focus is not lost. A toggle is a ribbon
+// A ribbon button (Design §13.2). One that cannot act now is unavailable; the
+// control layer keeps it focusable while it holds focus, so pressing a
+// command until it has nothing left to do does not lose focus. A toggle is a ribbon
 // button that is pressed while its tool is armed or its property is on
 // (Design §12.2): it is of the same family as the ribbon's commands.
 
@@ -21,9 +22,9 @@ export function ToolButton({
   return (
     <Button
       tone="quiet"
-      aria-disabled={enabled ? undefined : true}
+      disabled={!enabled}
       data-testid={testId}
-      onClick={enabled ? onPress : undefined}
+      onClick={onPress}
     >
       {label}
     </Button>
@@ -48,10 +49,10 @@ export function ToolToggle({
   return (
     <Button
       tone="quiet"
-      aria-disabled={enabled ? undefined : true}
+      disabled={!enabled}
       aria-pressed={pressed}
       data-testid={testId}
-      onClick={enabled ? onClick : undefined}
+      onClick={onClick}
       onKeyDown={onKeyDown}
     >
       {label}

@@ -1,4 +1,5 @@
 import { Button } from "../../shared/controls/controls";
+import { ListAppend } from "../../shared/ListAppend";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // The deck list (Design §13.2, tracker BW-6.4): one dense row per
 // deck, in the server's order, with Create, Rename, Copy and Retire for
@@ -698,7 +699,6 @@ export function DeckList({ onOpen }: DeckListProps) {
       });
       return;
     }
-    const page = withPage(listing.decks, answer.value);
     setListing((current) =>
       current.kind === "ready"
         ? {
@@ -709,11 +709,6 @@ export function DeckList({ onOpen }: DeckListProps) {
         : current,
     );
     setMore("idle");
-    focusLater(
-      openFocusKey(page.decks[listing.decks.length]),
-      openFocusKey(page.decks.at(-1)),
-      focusKey.deckList,
-    );
   };
 
   const retry = (mode: "initial" | "refresh") => {
@@ -843,19 +838,14 @@ export function DeckList({ onOpen }: DeckListProps) {
                 />
               ))}
             </ul>
-            {listing.next === null ? null : (
-              <div className="rb-deck-list__more">
-                <Button
-                  tone="secondary"
-                  aria-busy={more === "loading" || undefined}
-                  aria-disabled={more === "loading" || undefined}
-                  data-testid={reportBuilderTestId("deck-list-more")}
-                  onClick={() => void showMore()}
-                >
-                  Show more
-                </Button>
-              </div>
-            )}
+            <ListAppend
+              box={{ className: "rb-deck-list__more" }}
+              data-testid={reportBuilderTestId("deck-list-more")}
+              label="Show more"
+              more={listing.next !== null}
+              pending={more === "loading"}
+              onAppend={() => void showMore()}
+            />
           </>
         )}
       </div>

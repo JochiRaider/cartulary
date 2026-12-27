@@ -1591,6 +1591,8 @@
         "titles": [
           "control layer components do not let a caller's attributes replace the family or tone",
           "control layer components draw a field group as a named fieldset with its frame and a label with its row's type",
+          "control layer components hold a control that becomes unavailable while focused until focus departs",
+          "control layer components hold a pending command in place: busy, unavailable, a tab stop and deaf to activation",
           "control layer components name their family and tone, default to a plain button and keep the caller's layout"
         ],
         "project_id": "browser-unit"
@@ -2443,6 +2445,37 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.application.regression.list_append_keeps_its_command_through_the_read",
+      "owner_id": "web.application",
+      "family_id": "web.application.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/shared/ListAppend.test.tsx",
+        "titles": [
+          "ListAppend draws its command while a later page exists and reads the next page on activation",
+          "ListAppend keeps a focused command, unavailable, after the last page and stops drawing it once focus has left",
+          "ListAppend keeps a pending command that does not hold focus drawn until its page arrives",
+          "ListAppend keeps the command unavailable for the owner's other reason",
+          "ListAppend marks the command busy and inert while its page is read and keeps its focus",
+          "ListAppend states a failed read beside the command and makes the same command the retry"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.application.regression.list_paging_draws_holds_and_returns_focus",
       "owner_id": "web.application",
       "family_id": "web.application.regression",
@@ -2867,8 +2900,8 @@
           "registered overlay navigation focuses on open, wraps, skips disabled items, and restores on Escape",
           "registered overlay navigation keeps a programmatically focused overlay root inside the focus boundary",
           "registered overlay navigation keeps form control keys native, wraps only boundary Tab, and reconciles disabled focus",
+          "registered overlay navigation passes over an unavailable item by arrow keys, natively disabled or marked aria-disabled",
           "registered overlay navigation preserves aria-disabled focus and ordinary navigation through asynchronous settlement",
-          "registered overlay navigation reaches aria-disabled items by arrow keys only when asked, and never natively disabled ones",
           "registered overlay navigation reconciles a removed focused item without using its detached element",
           "registered overlay navigation restores through the fallback when closing unmounts the navigation owner",
           "registered overlay navigation retains a form through native disabled blur without swallowing deliberate focus departure",

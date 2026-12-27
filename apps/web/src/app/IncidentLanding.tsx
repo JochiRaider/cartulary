@@ -10,6 +10,7 @@ import { publicErrorView } from "../services/browserApi";
 import { Button } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { dataTableClassName } from "../shared/dataTable";
+import { ListAppend } from "../shared/ListAppend";
 import { ListTimestamp } from "../shared/listTimestamp";
 import { IncidentCreationForm } from "./IncidentCreationForm";
 import {
@@ -303,17 +304,15 @@ export function IncidentLanding({
             </div>
           ) : null}
 
-          {hasMoreIncidents ? (
-            <Button
-              tone="secondary"
-              disabled={!directoryCanLoadMore(state)}
-              onClick={() => {
-                controller.loadMore();
-              }}
-            >
-              Load more incidents
-            </Button>
-          ) : null}
+          <ListAppend
+            label="Load more incidents"
+            more={hasMoreIncidents}
+            pending={state.phase === "paging"}
+            disabled={!directoryCanLoadMore(state)}
+            onAppend={() => {
+              controller.loadMore();
+            }}
+          />
         </section>
       </div>
 

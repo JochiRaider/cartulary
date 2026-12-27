@@ -274,10 +274,9 @@ export function NetworkFlowMappingPanel({
                 state.cancellationChecking ||
                 state.cancellation?.disposition === "pending"
               }
-              aria-busy={
+              pending={
                 state.cancellationChecking ||
-                state.cancellation?.disposition === "pending" ||
-                undefined
+                state.cancellation?.disposition === "pending"
               }
               onClick={() => {
                 void controller.cancel();
@@ -361,7 +360,7 @@ export function NetworkFlowMappingPanel({
                   disabled={
                     !controller.canPreview() || state.stage === "previewing"
                   }
-                  aria-busy={state.stage === "previewing" || undefined}
+                  pending={state.stage === "previewing"}
                   onClick={() => {
                     void controller.requestPreview();
                   }}
@@ -375,9 +374,7 @@ export function NetworkFlowMappingPanel({
                     !controller.canContinue() ||
                     (pending && write?.request.kind !== "upload")
                   }
-                  aria-busy={
-                    (pending && write?.request.kind !== "upload") || undefined
-                  }
+                  pending={pending && write?.request.kind !== "upload"}
                   onClick={() => {
                     void controller.continueApply();
                   }}

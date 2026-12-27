@@ -112,16 +112,16 @@ export function NetworkFlowQueryPagination({
       </span>
       <Button
         tone="secondary"
-        aria-disabled={!page.canRefresh || pending !== null}
+        disabled={!page.canRefresh || pending !== null}
         onClick={page.refresh}
       >
         Refresh page
       </Button>
       <Button
         tone="secondary"
-        aria-disabled={recoveryDisabled}
+        disabled={recoveryDisabled}
         onClick={() => {
-          if (!recoveryDisabled) recovery.invoke();
+          recovery.invoke();
         }}
       >
         {recovery.label}

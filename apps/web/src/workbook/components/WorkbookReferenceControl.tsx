@@ -570,10 +570,10 @@ function ReferencePicker(
           <Button
             type="button"
             tone="secondary"
-            aria-busy={snapshot.pendingRead === "first" || undefined}
-            aria-disabled={snapshot.loading}
+            pending={snapshot.pendingRead === "first"}
+            disabled={snapshot.loading}
             onClick={() => {
-              if (!snapshot.loading) void controller.first();
+              void controller.first();
             }}
           >
             First
@@ -583,10 +583,10 @@ function ReferencePicker(
           <Button
             type="button"
             tone="secondary"
-            aria-busy={snapshot.pendingRead === "retry" || undefined}
-            aria-disabled={snapshot.loading}
+            pending={snapshot.pendingRead === "retry"}
+            disabled={snapshot.loading}
             onClick={() => {
-              if (!snapshot.loading) void controller.retry();
+              void controller.retry();
             }}
           >
             Retry references

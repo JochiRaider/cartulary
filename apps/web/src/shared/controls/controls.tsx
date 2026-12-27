@@ -11,7 +11,15 @@ import {
   cartularyInformationChipAttributes,
   cartularyPicturePartAttributes,
 } from "@cartulary/ui-contracts";
-import type { ComponentProps, CSSProperties } from "react";
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type FocusEvent,
+  type MouseEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 /** The properties the layer's stylesheet owns on a control. */
 type ControlPaintProperty =
@@ -53,24 +61,118 @@ type LayerProps<
   readonly style?: ControlLayoutStyle | undefined;
 };
 
-type NativeButtonProps = LayerProps<"button">;
+/**
+ * A button of the layer takes no `aria-busy` and no `aria-disabled` from its
+ * caller: a control says `pending` or `disabled`, and the layer writes each
+ * state in its one form.
+ */
+type NativeButtonProps = Omit<
+  LayerProps<"button">,
+  "aria-busy" | "aria-disabled"
+> & {
+  readonly "aria-busy"?: never;
+  readonly "aria-disabled"?: never;
+};
+
+/**
+ * What a command adds to a native button. `pending` says that the command's
+ * own request is running. `disabled` says that it is unavailable for any
+ * other reason. Design gives a loading state to the button and the icon
+ * button only, so only they take `pending`.
+ */
+type CommandProps = NativeButtonProps & {
+  readonly pending?: boolean | undefined;
+};
+
+/** An unavailable control hears no activation: neither its handler nor its form. */
+function ignoreActivation(event: MouseEvent<HTMLButtonElement>) {
+  event.preventDefault();
+}
+
+/**
+ * Whether a control holds keyboard focus, with the two handlers that follow
+ * it. Only the document says where focus is: a window that loses focus sends
+ * a blur and leaves the control the active element, and focus also departs
+ * with no blur event when the control is moved in the document or hidden. So
+ * a blur counts only once the control is no longer the active element, and
+ * every commit checks again.
+ */
+export function useHoldsFocus<Control extends HTMLElement>() {
+  const [focused, setFocused] = useState(false);
+  const focusedControl = useRef<Control | null>(null);
+  useLayoutEffect(() => {
+    const control = focusedControl.current;
+    if (focused && control?.ownerDocument.activeElement !== control)
+      setFocused(false);
+  });
+  return [
+    focused,
+    {
+      onBlur(event: FocusEvent<Control>) {
+        const control = event.currentTarget;
+        if (control.ownerDocument.activeElement !== control) setFocused(false);
+      },
+      onFocus(event: FocusEvent<Control>) {
+        focusedControl.current = event.currentTarget;
+        setFocused(true);
+      },
+    },
+  ] as const;
+}
 
 /**
  * A native button on the control layer. The layer's stylesheet paints it, so
  * `style` is for layout only: a background, text colour or border set here
  * would hide the hover, pressed, selected, loading and disabled rules.
+ *
+ * An unavailable control says `aria-disabled="true"`, and a pending one
+ * `aria-busy="true"` as well. A browser takes focus from a button that is
+ * natively disabled, so the layer disables a control natively only while it
+ * does not hold focus:
+ *
+ * - a pending command stays a tab stop for as long as its request runs;
+ * - a control that becomes unavailable while it holds focus stays focusable
+ *   until focus departs, and from then it is no tab stop.
+ *
+ * A control held this way acts on nothing. A place that returns focus to a
+ * control reads `:disabled` to learn whether it can take focus.
  */
-function control<Family extends CartularyControlFamily>(
-  family: Family,
-  tone: CartularyControlTone<Family>,
-  { type = "button", ...props }: NativeButtonProps,
-  size?: CartularyControlSize,
-) {
+function ControlButton<Family extends CartularyControlFamily>({
+  disabled = false,
+  family,
+  onBlur,
+  onClick,
+  onFocus,
+  pending = false,
+  size,
+  tone,
+  type = "button",
+  ...props
+}: CommandProps & {
+  readonly family: Family;
+  readonly size?: CartularyControlSize | undefined;
+  readonly tone: CartularyControlTone<Family>;
+}) {
+  const [focused, focus] = useHoldsFocus<HTMLButtonElement>();
+  const unavailable = disabled || pending;
+  const held = unavailable && (pending || focused);
   return (
     <button
       {...props}
       {...cartularyControlAttributes(family, tone, size)}
       type={type}
+      aria-busy={pending || undefined}
+      aria-disabled={unavailable || undefined}
+      disabled={unavailable && !held}
+      onBlur={(event) => {
+        focus.onBlur(event);
+        onBlur?.(event);
+      }}
+      onClick={held ? ignoreActivation : onClick}
+      onFocus={(event) => {
+        focus.onFocus(event);
+        onFocus?.(event);
+      }}
     />
   );
 }
@@ -83,11 +185,11 @@ export function Button({
   size,
   tone,
   ...props
-}: NativeButtonProps & {
+}: CommandProps & {
   readonly size?: CartularyControlSize | undefined;
   readonly tone: CartularyControlTone<"button">;
 }) {
-  return control("button", tone, props, size);
+  return <ControlButton {...props} family="button" size={size} tone={tone} />;
 }
 
 /** An icon-only control. Its label is its accessible name and its tooltip. */
@@ -95,15 +197,19 @@ export function IconButton({
   label,
   tone = "default",
   ...props
-}: Omit<NativeButtonProps, "aria-label" | "title"> & {
+}: Omit<CommandProps, "aria-label" | "title"> & {
   readonly label: string;
   readonly tone?: CartularyControlTone<"icon_button"> | undefined;
 }) {
-  return control("icon_button", tone, {
-    ...props,
-    "aria-label": label,
-    title: label,
-  });
+  return (
+    <ControlButton
+      {...props}
+      aria-label={label}
+      family="icon_button"
+      title={label}
+      tone={tone}
+    />
+  );
 }
 
 /**
@@ -124,7 +230,7 @@ export function PicturePart({
 
 /** A tab in a tablist, or a location button that names the current place. */
 export function Tab(props: NativeButtonProps) {
-  return control("tab", "default", props);
+  return <ControlButton {...props} family="tab" tone="default" />;
 }
 
 /** An item of a menu or a listbox. */
@@ -134,7 +240,7 @@ export function MenuItem({
 }: NativeButtonProps & {
   readonly tone?: CartularyControlTone<"menu_item"> | undefined;
 }) {
-  return control("menu_item", tone, props);
+  return <ControlButton {...props} family="menu_item" tone={tone} />;
 }
 
 /** A chip that acts when activated. A mention chip's tone is its state. */
@@ -144,7 +250,7 @@ export function Chip({
 }: NativeButtonProps & {
   readonly tone?: CartularyControlTone<"chip"> | undefined;
 }) {
-  return control("chip", tone, props);
+  return <ControlButton {...props} family="chip" tone={tone} />;
 }
 
 /**

@@ -454,20 +454,21 @@ function EnrollmentSetup({
   useLayoutEffect(() => {
     const element = block.current;
     if (!element) return;
-    // Whether the block holds focus. Its command is unavailable while its
-    // request is pending, and a browser then takes focus from it with a blur
-    // that names no destination; that is not the analyst leaving the block.
+    // Whether the block holds focus. Its command keeps focus while its
+    // request is pending, so a blur is the analyst leaving the block unless
+    // it names a destination inside it.
     let heldFocus = false;
     const entered = () => {
       heldFocus = true;
     };
     const left = (event: FocusEvent) => {
-      const stays =
-        event.relatedTarget instanceof Node
-          ? element.contains(event.relatedTarget)
-          : event.target instanceof Element &&
-            event.target.matches(":disabled");
-      if (!stays) heldFocus = false;
+      if (
+        !(
+          event.relatedTarget instanceof Node &&
+          element.contains(event.relatedTarget)
+        )
+      )
+        heldFocus = false;
     };
     element.addEventListener("focusin", entered);
     element.addEventListener("focusout", left);

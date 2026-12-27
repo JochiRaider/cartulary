@@ -9,6 +9,7 @@ import type {
   CommittedImportSourcesPage,
 } from "../services/importContractAdapter";
 import { Button, ButtonLink } from "../shared/controls/controls";
+import { ListAppend } from "../shared/ListAppend";
 import { ListTimestamp } from "../shared/listTimestamp";
 import {
   workbookFormFieldsStyle,
@@ -34,8 +35,6 @@ type SourceList =
         | { readonly kind: "idle" }
         | { readonly kind: "loading" }
         | { readonly kind: "failed"; readonly message: string };
-      /** The first row of the page added last, where focus goes after it. */
-      readonly added: string | null;
     };
 
 type SourceDetail =
@@ -50,8 +49,9 @@ const unread = "Source details could not be loaded. Try again.";
  * data.
  *
  * The list appends: Load more sources adds the next page under the rows
- * already shown. The loaded rows are kept while one source is open, so Back
- * to sources returns to the same list at the row that was opened.
+ * already shown, and keeps focus while it does. The loaded rows are kept
+ * while one source is open, so Back to sources returns to the same list at
+ * the row that was opened.
  */
 export function CommittedSourcesPanel({
   client,
@@ -78,7 +78,6 @@ export function CommittedSourcesPanel({
   const listed = useRef(initialSourceId === null);
   const heading = useRef<HTMLHeadingElement>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
-  const loadMore = useRef<HTMLButtonElement | null>(null);
   // Where focus goes once the next render has drawn it.
   const focusNext = useRef<"heading" | { readonly row: string } | null>(
     "heading",
@@ -132,7 +131,6 @@ export function CommittedSourcesPanel({
           sources: before ? [...before.sources, ...sources] : sources,
           next: result.page.meta.paging?.next_cursor ?? null,
           more: { kind: "idle" },
-          added: before ? (sources[0]?.committed_source_id ?? null) : null,
         };
       });
     };
@@ -159,19 +157,6 @@ export function CommittedSourcesPanel({
   // After paint, so the heading takes focus after the panel that holds this
   // one has placed its own opening focus.
   useEffect(() => {
-    // The command that asked for a page leaves when the last page arrives.
-    // If it held focus, focus goes to the first row that page added.
-    const command = loadMore.current;
-    if (
-      command !== null &&
-      !command.isConnected &&
-      list.kind === "loaded" &&
-      list.added !== null &&
-      (document.activeElement === document.body ||
-        document.activeElement === null)
-    )
-      focusNext.current = { row: list.added };
-    if (command !== null && !command.isConnected) loadMore.current = null;
     const target = focusNext.current;
     if (target === null) return;
     const element =
@@ -269,7 +254,6 @@ export function CommittedSourcesPanel({
       {opened === null && list.kind === "loaded" ? (
         <SourceRows
           list={list}
-          loadMore={loadMore}
           rows={rows.current}
           onOpen={open}
           onReadMore={readMore}
@@ -284,13 +268,11 @@ export function CommittedSourcesPanel({
 
 function SourceRows({
   list,
-  loadMore,
   onOpen,
   onReadMore,
   rows,
 }: {
   readonly list: Extract<SourceList, { readonly kind: "loaded" }>;
-  readonly loadMore: { current: HTMLButtonElement | null };
   readonly onOpen: (sourceId: string) => void;
   readonly onReadMore: (next: string) => void;
   readonly rows: Map<string, HTMLButtonElement>;
@@ -332,24 +314,23 @@ function SourceRows({
       {more.kind === "loading" ? (
         <p role="status">Loading more sources…</p>
       ) : null}
-      {more.kind === "failed" ? <p role="alert">{more.message}</p> : null}
-      {next !== null ? (
-        // Never disabled natively: the command keeps focus while its page is
-        // read, and a second press during the read does nothing.
-        <Button
-          ref={(element) => {
-            if (element) loadMore.current = element;
-          }}
-          tone="secondary"
-          style={{ justifySelf: "start" }}
-          aria-disabled={more.kind === "loading"}
-          onClick={() => {
-            if (more.kind !== "loading") onReadMore(next);
-          }}
-        >
-          Load more sources
-        </Button>
-      ) : null}
+      <ListAppend
+        label="Load more sources"
+        style={{ justifySelf: "start" }}
+        more={next !== null}
+        pending={more.kind === "loading"}
+        failure={
+          more.kind === "failed" && next !== null
+            ? {
+                text: <p role="alert">{more.message}</p>,
+                retry: () => onReadMore(next),
+              }
+            : null
+        }
+        onAppend={() => {
+          if (next !== null) onReadMore(next);
+        }}
+      />
     </>
   );
 }

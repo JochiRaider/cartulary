@@ -1,6 +1,7 @@
 import { type CSSProperties, useSyncExternalStore } from "react";
 import { terminalCommonJob } from "../services/commonJobContract";
 import { Button, type ControlLayoutStyle } from "../shared/controls/controls";
+import { ListAppend } from "../shared/ListAppend";
 import { ListTimestamp, listTimestamp } from "../shared/listTimestamp";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type { WorkbookIncidentControlsRendererProps } from "../shared/workbookShellContracts";
@@ -223,12 +224,12 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
           <Button
             tone="secondary"
             style={actionLayoutStyle}
-            disabled={state.releasesBusy}
+            disabled={state.releasesRead !== null}
             onClick={() => void controller.loadReleases()}
           >
             Refresh reports
           </Button>
-          {state.releasesBusy && <p role="status">Loading reports…</p>}
+          {state.releasesRead !== null && <p role="status">Loading reports…</p>}
           {state.releasesProblem && <p role="alert">{state.releasesProblem}</p>}
           {state.openProblem && <p role="alert">{state.openProblem}</p>}
           {state.releases?.length === 0 && (
@@ -282,16 +283,14 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
               })}
             </ul>
           )}
-          {state.releasesNext && (
-            <Button
-              tone="secondary"
-              style={actionLayoutStyle}
-              disabled={state.releasesBusy}
-              onClick={() => void controller.loadReleases(true)}
-            >
-              Load more reports
-            </Button>
-          )}
+          <ListAppend
+            label="Load more reports"
+            style={actionLayoutStyle}
+            more={state.releasesNext !== null}
+            pending={state.releasesRead === "more"}
+            disabled={state.releasesRead !== null}
+            onAppend={() => void controller.loadReleases(true)}
+          />
           {state.imageView && (
             <figure
               style={stack}

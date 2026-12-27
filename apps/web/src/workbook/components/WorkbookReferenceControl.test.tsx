@@ -784,7 +784,7 @@ it("does not reclaim focus when a pending reference read completes after departu
     screen.getByRole("button", { name: "Choose linked records" }),
   );
   const next = await screen.findByRole("button", { name: "Next" });
-  expect(next.getAttribute("aria-disabled")).toBe("false");
+  expect(next.getAttribute("aria-disabled")).toBeNull();
   next.focus();
   fireEvent.click(next);
   const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
@@ -830,7 +830,7 @@ it("retires pending read focus on source replacement and popup closure", async (
     screen.getByRole("button", { name: "Choose linked records" }),
   );
   const next = await screen.findByRole("button", { name: "Next" });
-  expect(next.getAttribute("aria-disabled")).toBe("false");
+  expect(next.getAttribute("aria-disabled")).toBeNull();
   next.focus();
   fireEvent.click(next);
   const surface = screen.getByLabelText("Reference surface");
@@ -890,7 +890,7 @@ it("retires a pending read when the ordinary filter is applied", async () => {
     target: { value: "cartulary.view.timeline.v2" },
   });
   const next = await screen.findByRole("button", { name: "Next" });
-  expect(next.getAttribute("aria-disabled")).toBe("false");
+  expect(next.getAttribute("aria-disabled")).toBeNull();
   next.focus();
   fireEvent.click(next);
   fireEvent.click(screen.getByText("Linked Records ordering and filters"));
@@ -948,7 +948,7 @@ it("retires a pending read when the parent record is replaced", async () => {
     screen.getByRole("button", { name: "Choose linked records" }),
   );
   const next = await screen.findByRole("button", { name: "Next" });
-  expect(next.getAttribute("aria-disabled")).toBe("false");
+  expect(next.getAttribute("aria-disabled")).toBeNull();
   next.focus();
   fireEvent.click(next);
   const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
@@ -992,7 +992,7 @@ it("conceals a pending picker without restoring obsolete focus on authority loss
     screen.getByRole("button", { name: "Choose linked records" }),
   );
   const next = await screen.findByRole("button", { name: "Next" });
-  expect(next.getAttribute("aria-disabled")).toBe("false");
+  expect(next.getAttribute("aria-disabled")).toBeNull();
   next.focus();
   fireEvent.click(next);
   const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
@@ -1060,7 +1060,7 @@ it("keeps keyboard Retry present during a held read and permits repeated failure
     }),
   );
   expect(document.activeElement).toBe(retry);
-  expect(retry.getAttribute("aria-disabled")).toBe("false");
+  expect(retry.getAttribute("aria-disabled")).toBeNull();
   fireEvent.click(retry);
   await screen.findByRole("option", { name: `Candidate 1 (${id(1)})` });
   expect(page).toHaveBeenCalledTimes(3);

@@ -293,11 +293,17 @@ test("Saved-view discovery publishes bounded pages and preserves addressed selec
   ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(choices.getByRole("option")).toHaveCount(51);
-  await expect(choices.getByRole("option").nth(1)).toBeFocused();
-  await page.keyboard.press("End");
-  await page.keyboard.press("Tab");
+  // Previous has no page left. It held focus, so it keeps it, unavailable,
+  // until focus departs (Design §12.2); from then it is no tab stop.
+  const previous = browser.getByRole("button", {
+    name: "Previous",
+    exact: true,
+  });
+  await expect(previous).toHaveAttribute("aria-disabled", "true");
+  await expect(previous).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(next).toBeFocused();
+  await expect(previous).toHaveJSProperty("disabled", true);
   await page.keyboard.press("Enter");
   await expect(choices.getByRole("option")).toHaveCount(4);
   expect(browsingQueries).toHaveLength(0);
@@ -313,7 +319,11 @@ test("Saved-view discovery publishes bounded pages and preserves addressed selec
       request.method() === "POST" &&
       request.url().includes(`/views/${timelineViewSchemaId}/query`),
   );
-  await expect(candidate).toBeFocused();
+  // Next has no page left. It held focus, so it keeps it, unavailable
+  // (Design §12.2); the candidate is reached from there.
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  await expect(next).toBeFocused();
+  await candidate.focus();
   await page.keyboard.press("Enter");
   expect((await query).postDataJSON().group_by).toBe("timeline.capture_state");
   await expect(trigger).toHaveAttribute("data-selected-saved-view-id", id);

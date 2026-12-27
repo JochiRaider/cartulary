@@ -66,9 +66,10 @@ it("keeps Review keyboard accessible while source-local progress is busy", () =>
   );
   button.focus();
   expect(document.activeElement).toBe(button);
+  // A pending command hears no second press. The owner ignores one as well.
+  expect(button.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(button);
-  expect(review).toHaveBeenCalledOnce();
-  expect(review).toHaveBeenCalledWith(notice);
+  expect(review).not.toHaveBeenCalled();
 });
 
 it("shows a retryable Review read failure beside its disclosure", () => {
@@ -141,9 +142,10 @@ it("keeps pending Undo and Retry Undo keyboard focusable while guarding duplicat
   );
   const undoButton = screen.getByRole("button", { name: "Undo" });
   const retryButton = screen.getByRole("button", { name: "Retry Undo" });
-  undoButton.focus();
-  expect(document.activeElement).toBe(undoButton);
+  // Undo is unavailable while its retry runs and is no tab stop; the retry
+  // is pending and stays one.
   expect(undoButton.getAttribute("aria-disabled")).toBe("true");
+  expect((undoButton as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(undoButton);
   retryButton.focus();
   expect(document.activeElement).toBe(retryButton);

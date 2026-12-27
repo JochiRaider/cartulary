@@ -245,7 +245,7 @@ function AccountEditActions({
         )}
         type="submit"
         disabled={!canSave}
-        aria-busy={operation.kind === "saving"}
+        pending={operation.kind === "saving"}
       >
         Save {kind}
       </Button>

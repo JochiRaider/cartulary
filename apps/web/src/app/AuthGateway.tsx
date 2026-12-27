@@ -146,7 +146,6 @@ export function AuthGateway(props: AuthGatewayProps) {
                 <Button
                   tone="primary"
                   ref={bootstrapBeginRef}
-                  aria-disabled={!canSubmit}
                   className="cartulary-auth-action"
                   data-testid={authTestId("bootstrap-begin")}
                   disabled={!canSubmit}
@@ -206,10 +205,6 @@ export function AuthGateway(props: AuthGatewayProps) {
                   ) : null}
                   <Button
                     tone="primary"
-                    aria-disabled={
-                      state.operation.kind === "pending" ||
-                      state.transportPending
-                    }
                     className="cartulary-auth-action"
                     data-testid={authTestId("bootstrap-complete")}
                     disabled={
@@ -384,13 +379,10 @@ export function AuthGateway(props: AuthGatewayProps) {
 
               <Button
                 tone="primary"
-                aria-busy={
+                pending={
                   state.operation.kind === "pending" &&
                   state.operation.action === "login"
-                    ? true
-                    : undefined
                 }
-                aria-disabled={!canSubmit}
                 className="cartulary-auth-action"
                 data-testid={authTestId("login-submit")}
                 disabled={!canSubmit}

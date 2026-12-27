@@ -243,7 +243,7 @@ export function IncidentLifecyclePanel({
         <Button
           tone="secondary"
           data-testid={incidentAdministrationTestId("close-button")}
-          aria-disabled={!controller.canPropose("close")}
+          disabled={!controller.canPropose("close")}
           aria-describedby={`${prefix}-disabled`}
           onClick={() => controller.propose("close")}
         >
@@ -252,7 +252,7 @@ export function IncidentLifecyclePanel({
         <Button
           tone="secondary"
           data-testid={incidentAdministrationTestId("reopen-button")}
-          aria-disabled={!controller.canPropose("reopen")}
+          disabled={!controller.canPropose("reopen")}
           aria-describedby={`${prefix}-disabled`}
           onClick={() => controller.propose("reopen")}
         >
@@ -260,9 +260,9 @@ export function IncidentLifecyclePanel({
         </Button>
         <Button
           tone="secondary"
-          aria-disabled={draft.reason === ""}
+          disabled={draft.reason === ""}
           onClick={() => {
-            if (draft.reason !== "") controller.discardReason();
+            controller.discardReason();
           }}
         >
           Discard reason
@@ -314,7 +314,7 @@ export function IncidentLifecyclePanel({
             <Button
               tone="primary"
               data-testid={incidentAdministrationTestId("lifecycle-confirm")}
-              aria-disabled={!controller.canConfirm()}
+              disabled={!controller.canConfirm()}
               aria-describedby={`${prefix}-disabled`}
               onClick={controller.confirm}
             >
@@ -332,7 +332,7 @@ export function IncidentLifecyclePanel({
       ) : draft.action && !pending && operation.kind !== "uncertain" ? (
         <Button
           tone="secondary"
-          aria-disabled={!controller.canPropose(draft.action)}
+          disabled={!controller.canPropose(draft.action)}
           onClick={controller.review}
         >
           Review current incident
@@ -380,7 +380,7 @@ export function IncidentLifecyclePanel({
           <Button
             tone="primary"
             data-testid={incidentAdministrationTestId("lifecycle-replay")}
-            aria-disabled={!controller.canReplay()}
+            disabled={!controller.canReplay()}
             aria-describedby={`${prefix}-disabled`}
             onClick={controller.replay}
           >
@@ -397,7 +397,7 @@ export function IncidentLifecyclePanel({
           </p>
           <Button
             tone="secondary"
-            aria-disabled={!controller.canForget()}
+            disabled={!controller.canForget()}
             onClick={controller.forgetRecovery}
           >
             Forget recovery
@@ -408,7 +408,7 @@ export function IncidentLifecyclePanel({
       <Button
         tone="secondary"
         ref={refresh}
-        aria-disabled={pending}
+        disabled={pending}
         onClick={controller.refresh}
       >
         Refresh current incident

@@ -18,7 +18,6 @@ function OverlayHarness({
   ariaDisabled = false,
   hideTrigger = false,
   keys = itemKeys,
-  reachUnavailableItems = false,
   restoreFocusOnSubjectChange = true,
   onRestoreFocus,
   reconcileItemKey,
@@ -28,7 +27,6 @@ function OverlayHarness({
   readonly ariaDisabled?: boolean;
   readonly hideTrigger?: boolean;
   readonly keys?: readonly string[];
-  readonly reachUnavailableItems?: boolean;
   readonly restoreFocusOnSubjectChange?: boolean;
   readonly onRestoreFocus?: () => void;
   readonly reconcileItemKey?: (
@@ -51,7 +49,6 @@ function OverlayHarness({
     reconcileItemKey,
     subjectKey,
     restoreFocusOnSubjectChange,
-    reachUnavailableItems,
     triggerRef,
     ...(onRestoreFocus ? { onRestoreFocus } : {}),
   });
@@ -437,11 +434,8 @@ describe("registered overlay navigation", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("reaches aria-disabled items by arrow keys only when asked, and never natively disabled ones", () => {
-    const opened = (props: {
-      readonly ariaDisabled?: boolean;
-      readonly reachUnavailableItems?: boolean;
-    }) => {
+  it("passes over an unavailable item by arrow keys, natively disabled or marked aria-disabled", () => {
+    const opened = (props: { readonly ariaDisabled?: boolean }) => {
       cleanup();
       render(<OverlayHarness subjectKey="surface-a" {...props} />);
       fireEvent.click(screen.getByRole("button", { name: "Open" }));
@@ -449,16 +443,10 @@ describe("registered overlay navigation", () => {
       fireEvent.keyDown(first, { key: "ArrowDown" });
       return document.activeElement?.textContent;
     };
+    expect(opened({})).toBe("last");
     expect(opened({ ariaDisabled: true })).toBe("last");
-    expect(opened({ reachUnavailableItems: true })).toBe("last");
-    expect(opened({ ariaDisabled: true, reachUnavailableItems: true })).toBe(
-      "disabled",
-    );
-    const unavailable = screen.getByRole("menuitem", { name: "disabled" });
-    fireEvent.keyDown(unavailable, { key: "ArrowDown" });
-    expect(document.activeElement?.textContent).toBe("last");
     fireEvent.keyDown(document.activeElement as Element, { key: "ArrowUp" });
-    expect(document.activeElement).toBe(unavailable);
+    expect(document.activeElement?.textContent).toBe("first");
   });
 
   it("closes without restoring when focus leaves the registered surface", () => {

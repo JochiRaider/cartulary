@@ -88,7 +88,7 @@ test("a11y.reference-packs keyboard selection upload observation and cancellatio
         .poll(() => fixture.admissions.length)
         .toBe(admissionsBeforeRetry + 1);
       failedRetry.release();
-      await expect(retry).toHaveAttribute("aria-disabled", "false");
+      await expect(retry).toBeEnabled();
       await expect(retry).toBeFocused();
       fixture.gateAdmission(null);
       fixture.failAdmission(false);

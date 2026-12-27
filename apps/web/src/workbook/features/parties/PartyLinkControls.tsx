@@ -5,6 +5,7 @@ import {
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/controls/controls";
+import { ListAppend } from "../../../shared/ListAppend";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
 import { WorkbookRecordCandidatePicker } from "../../components/WorkbookRecordCandidatePicker";
@@ -376,16 +377,14 @@ export function PartyLinkControls({
           Retry Party read
         </Button>
       ) : null}
-      {candidates.hasMore ? (
-        <Button
-          ref={controlFocus.ref("load_more")}
-          tone="secondary"
-          disabled={candidates.phase !== "ready"}
-          onClick={() => void candidates.loadMore()}
-        >
-          Load more Parties
-        </Button>
-      ) : null}
+      <ListAppend
+        ref={controlFocus.ref("load_more")}
+        label="Load more Parties"
+        more={candidates.hasMore}
+        pending={candidates.appending}
+        disabled={candidates.phase !== "ready"}
+        onAppend={() => void candidates.loadMore()}
+      />
       <Button
         ref={controlFocus.ref("reload")}
         tone="secondary"

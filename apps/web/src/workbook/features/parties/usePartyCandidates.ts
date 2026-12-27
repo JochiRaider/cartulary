@@ -6,6 +6,8 @@ type State = PartyPage & {
   key: string;
   revision: number;
   phase: "loading" | "ready" | "failed";
+  /** While loading: whether the read adds the page after the loaded rows. */
+  appending: boolean;
   error: string | null;
 };
 const empty = { rows: [], nextCursor: null, hasMore: false } as const;
@@ -19,6 +21,7 @@ export function usePartyCandidates(
     key,
     revision,
     phase: "loading",
+    appending: false,
     error: null,
   });
   const active = useRef<AbortController | null>(null);
@@ -36,6 +39,7 @@ export function usePartyCandidates(
         ...(previous.key === key ? previous : { ...empty, key }),
         revision,
         phase: "loading",
+        appending: cursor !== null && previous.key === key,
         error: null,
       }));
       try {
@@ -70,6 +74,7 @@ export function usePartyCandidates(
             key,
             revision,
             phase: "ready",
+            appending: false,
             error: null,
           };
         });
@@ -104,9 +109,15 @@ export function usePartyCandidates(
   return {
     ...(state.key === key
       ? state.revision === revision
-        ? state
-        : { ...state, phase: "loading" as const, error: null }
-      : { ...empty, key, phase: "loading" as const, error: null }),
+        ? { ...state, appending: state.phase === "loading" && state.appending }
+        : { ...state, phase: "loading" as const, appending: false, error: null }
+      : {
+          ...empty,
+          key,
+          phase: "loading" as const,
+          appending: false,
+          error: null,
+        }),
     loadMore: () => load(state.nextCursor),
     retry: () => load(failedCursor.current),
     reload: () => {

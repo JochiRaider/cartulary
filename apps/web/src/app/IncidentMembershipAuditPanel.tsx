@@ -144,9 +144,9 @@ export function IncidentMembershipAuditPanel({
       (page !== null && page.position.number > 1) ? (
         <Button
           tone="secondary"
-          aria-disabled={!allowed || busy}
+          disabled={!allowed || busy}
           onClick={() => {
-            if (allowed && !busy) controller.refresh();
+            controller.refresh();
           }}
         >
           {read.kind === "cursor_rejected" ? "Reload first page" : "First page"}
@@ -188,9 +188,8 @@ export function IncidentMembershipAuditPanel({
         <Button
           tone="secondary"
           ref={refresh}
-          aria-disabled={
-            !allowed || (busy && read.intent.position.cursor === null)
-          }
+          disabled={!allowed}
+          pending={busy && read.intent.position.cursor === null}
           onClick={controller.refresh}
         >
           Refresh

@@ -119,7 +119,25 @@ before it reselects, the inspector row names the presentation its size
 shows, and every browser row rejects runtime errors. The three rows pass 20
 of 20 stress runs and the five browser suites pass. On "Commit it" WS-22
 is one commit on `main`, the commit that holds this sentence; it is not
-pushed. No other gap of the plan is built.
+pushed. On "Start WS-23" the first part of G-41 is built (§10.14): a
+command says `pending` for its own request and keeps focus while it runs,
+at the 42 commands that declared a busy state. The trace showed that focus
+is also lost when a request ends on a command that is then unavailable, so
+the gap has a second part, which needed decision D-25 and unit OS-31. On
+"Adopt OS-31" the unit is adopted and applied: Design is 0.17.0, under the
+Appendix J record "Other surfaces OS-31", and the rest of G-41 is built on
+it (§10.15): a command that becomes unavailable while it holds focus keeps
+it until focus departs, and no call site writes `aria-disabled` on a
+command of the layer. G-42 is rewritten from adopted text. On "Adopt
+OS-32" its unit is adopted and applied: Design is 0.18.0, under the
+Appendix J record "Other surfaces OS-32", and G-42 is built on it (§10.16):
+one shared part appends at the seventeen lists, its command keeps keyboard
+focus through each read, and no added row takes focus. Thirteen goldens
+were refreshed once for the workstream. On "Commit WS-23" the workstream
+is one commit on `main`, the commit that holds this sentence; it is not
+pushed. It takes this workstream's passages of Design and Appendix J and
+leaves another session's specification edits uncommitted in the checkout
+(§10.16). No other gap of the plan is built.
 
 ## 1. How the walk was done
 
@@ -6720,6 +6738,8 @@ three come from the reads of §10.1.
 | F-74 | **The view bar does not draw three states that Design's control table gives its commands.** | Found while drafting unit OS-29, 2026-12-26, by reading. Design §8.3's table gives the create action "Visible only when owner behavior permits creation", `Inspect value` "Disabled with an explanation when no active cell exists" and `Inspect` "Disabled with an explanation when no inspectable context exists". `WorkbookViewBar.tsx` draws `Add row` disabled for a member who cannot create, and gives the other two no disabled state. Not run. | A difference between adopted text and the product; which side is right is not examined. | Possible specification or implementation gap. Not planned. |
 | F-75 | **A size change returns before the shell has laid out for it.** | Found in WS-22 while repairing G-40. `page.setViewportSize` resolves before the page has handled the resize, so a read made at once is answered for the old size. With the shell made to learn its size 400 ms late, the old inspector row failed at its first box read at 320 px, a step that never failed in a recorded run (`ws22-g40-delay-old-20261226a`). Since WS-22 the 8 steps that may meet either responsive presentation and the 120 temporary presentations wait for the stated band, and the 5 size changes of the repaired test go through `viewportSettlesAt`. The other 526 calls of `setViewportSize`, in 97 files, do not. Most are followed by an assertion that retries; which of them read at once was not examined. Two helpers wait two animation frames instead of a stated state: `settleResizedLayout` in `workbook-inspector-edit.spec.ts`, and the reading-position check of the inspector accessibility spec after a change of height alone, which the band cannot state. | A row can pass or fail by timing for a reason that is not the product's, as F-35 did. | Test defect class. Not planned. Recommended: every size change goes through `viewportSettlesAt`, and the boundary lint refuses `setViewportSize` anywhere else. |
 | F-76 | **The Host envelope rollback takes more than twice its budget.** | Found in WS-22 when the measurement rows ran with the gate. `module.revisions.measurement.host_paste_envelope_rollback` asserts that a whole-change-set rollback of a pasted Host envelope completes within 2,000 ms (AC-668). It took 4,432 ms in the slice (`ws22-measure-revisions-20261226a`), 4,638 ms alone on a quiet host (`ws22-measure-rollback-20261226b`) and 4,685 ms with this workstream's grid change reverted and the gate observing nothing (`ws22-measure-rollback-20261226c`), so WS-22 is not its cause. The gate reported nothing in any of the three. The row's last recorded run before today passed on 2026-12-14, and both efforts' commits lie between. Which target holds the row was not read. The other five rows of the slice pass. The cause is not established: neither which commit, nor whether the time is the server's or the client's. | A stated performance criterion is not met, and nothing that runs daily shows it. | Performance defect or stale budget. Not planned. |
+| F-77 | **A pending command is painted as disabled, never as loading.** | Found in WS-23, from the layer's stylesheet and the pending captures of the sign-in, account and import rows. The stylesheet puts the disabled rule last, for `:disabled` and `aria-disabled="true"` alike, and a pending command carries `aria-disabled="true"`: 40 of the 41 sites wrote it or native `disabled` beside `aria-busy` before WS-23 (whether each was true while busy was not read), and the layer's `pending` writes it now. So a pending command shows the pending marker with the disabled row's `ink-subtle` and the not-allowed cursor; the `ink-muted` and the progress cursor of Design's `button.loading` and `icon_button.loading` rows never show. Design ranks `disabled` (10) before `loading` (20), so the stylesheet follows its precedence; whether a command that is only waiting for its own request counts as disabled for that ranking is not stated. Not examined: whether any capture shows the loading ink. Not planned. |
+| F-78 | **Code that restores a dropped focus has no case left for a command of the layer.** | Found in WS-23, by reading. Since G-41 the layer never natively disables a command that holds focus, so a browser no longer drops focus from one. Five places still react to that drop: the saved-view browser sends focus to the first candidate when its paging command is natively disabled (`SavedViewBrowser.tsx`); the recovery panel treats a blur from a `:disabled` target as an action that disabled itself (`WorkbookRecoveryPanel.tsx`); the reference pack panel moves focus when its origin matches `:disabled` (`useReferencePackAdmin.ts`); the Columns panel chooses another target when a move button is disabled (`WorkbookColumnsControl.tsx`); and the overlay navigation retires a focused item that is natively disabled (`useRegisteredOverlayNavigation.ts`). Each also handles a control that leaves the document, which still happens, and the overlay hook also serves native checkboxes, so none is removable whole. Read, and not proved unreachable case by case. Not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -6933,75 +6953,189 @@ only.**
 
 #### Commands that wait (WS-23)
 
-**G-41. A command has one pending state, and it keeps focus (F-32, F-59,
-F-63). Visible. Trace first.**
+**G-41. A command has one pending state and one unavailable state, and
+neither drops focus (F-32, F-59, F-63). Visible. Traced and rewritten
+2026-12-26.**
 
-- Remediation: sort the 108 lines into commands and form fields, with the
-  compiler and not the text search. The layer's `Button`, `IconButton` and
-  `MenuItem` take one property that means "my own request is running". It
-  sets `aria-busy="true"` and `aria-disabled="true"`, ignores activation
-  and leaves the element focusable; the layer's loading paint already keys
-  on `aria-busy`. Call sites stop writing `aria-busy` on a control and stop
-  feeding a pending expression into native `disabled`, which keeps the
-  meaning "unavailable for a reason other than its own request". A rule in
-  `make lint CHECK=frontend-boundary` rejects `aria-busy` written on a
-  layer control outside the layer. The rule in the authenticator setup
-  block that counts a blur from a control that has just become unavailable
-  as focus still held (§9.24) is deleted. A form field that holds focus
-  when its form submits has the same hazard; what a field does then is
-  settled in this gap's first step, and by a unit if Design must say it.
+- Trace, 2026-12-26 (run `ws23-trace-shell-20261226a`; a temporary probe in
+  the account accessibility row, restored afterwards): `Save profile` holds
+  focus and is pressed with Enter while its request is held. 6 ms after the
+  press the command is natively disabled and carries `aria-busy="true"`.
+  At 12 ms it receives a blur with no related target and the document's
+  active element is `body`; that holds for as long as the request is held.
+  When the request ends, `aria-busy` returns to `false` and the command
+  stays natively disabled, because the saved form has nothing to save. Tab
+  then goes to `Refresh profile`: Chrome continues from the command's
+  place. The ring seen on the disabled command in the baseline's capture
+  fits the 6 ms between the two events; that is an inference, not observed.
+- What the trace changes: the loss has two moments. The remediation written
+  before the trace kept the command focusable while its request runs and
+  left native `disabled` to every other reason. On this command that moves
+  the loss from the start of the request to its end.
+- Scan, 2026-12-26 (TypeScript parser over the production `.tsx` files of
+  the client and its three packages): 381 commands of the layer take
+  `disabled`, `aria-disabled` or `aria-busy`. 289 take native `disabled`,
+  143 of them from an expression that names a pending state by a wide
+  vocabulary, which also catches a command that waits for data. 100 write
+  `aria-disabled` by hand; 91 of those take no native `disabled`, so they
+  stay tab stops while unavailable, and 60 of the 100 name a pending state.
+  41 write `aria-busy`, 22 as a value that leaves `aria-busy="false"` on an
+  idle command. The client therefore holds two hand-made forms of
+  "unavailable", and the hand-written one is the form that keeps focus.
+  Design §12.2 gives `not_focusable` to every `disabled` row and `tabbable`
+  to every `loading` row.
+- Remediation: the layer owns both states, and a call site says only which
+  one holds.
+  1. `pending` means "my own request is running". The layer sets
+     `aria-busy="true"` and `aria-disabled="true"`, ignores activation and
+     keeps the command a tab stop, as the `loading` rows say. It outranks
+     `disabled` for focusability, so a site does not take the pending term
+     out of its `disabled` expression. `Button` and `IconButton` take it:
+     Design has a `loading` row for those two families and none for a menu
+     item, a tab or a chip. This part needs no decision.
+  2. `disabled` means unavailable for any other reason. The layer sets
+     native `disabled`, except that a command which becomes unavailable
+     while it holds focus stays focusable, with `aria-disabled="true"` and
+     activation ignored, until focus departs. Decision D-25 accepted it and
+     unit OS-31, adopted 2026-12-26, states it in Design §12.2; before that
+     Design gave the rule to the browsing controls only (§8.3, "An
+     exhausted control remains focusable but unavailable until focus
+     departs").
+  3. Call sites stop writing `aria-busy` and `aria-disabled` on a layer
+     command. The layer's own property types forbid both, as they forbid
+     an inline paint, so `make lint CHECK=types` rejects a site and no new
+     lint pass is needed; the compiler also sees an attribute that arrives
+     through a spread, which a syntax pass does not. The 91 commands that
+     are tab stops while unavailable become `disabled` or `pending`. Their
+     conversion follows part 2: without it they would lose focus where
+     they do not today.
+     With part 2 a site needs no reading to keep focus: any command that
+     becomes unavailable while focused is held by the layer, and `pending`
+     only adds the busy state. Without part 2 each of the 143 sites must be
+     read to tell its own request from another reason.
+  4. The rule in the authenticator setup block that counts a blur from a
+     control that has just become unavailable as focus still held (§9.24)
+     is deleted once its commands are converted.
+  5. Fields. A focused field that its form disables has the same loss. 22
+     field sites take a pending state, six of them through a disabled
+     `fieldset`. The answer is the same rule, and it is built with the
+     field parts of G-72, which do not exist yet. In the six fieldset forms
+     the submitting command sits outside the fieldset, so parts 1 and 2
+     reach it.
 - Area: implementation, tests, documentation (the control layer's guide).
-  Specification: none expected. Design §12.2 lists `button.loading` as
-  `tabbable` with `aria-busy=true`; WS-21 confirms that no sentence needs
-  to change.
+  Specification: one paragraph of Design §12.2 by unit OS-31, adopted. No
+  harness tool changes.
 - Rationale: Chrome drops focus from a button that disables itself and
-  jsdom does not, so unit tests cannot see it. One property makes the right
-  behaviour the only way to say "pending".
-- Long-term benefit: Enter on any command keeps the analyst's place, and
-  tests read one form of the busy state.
+  jsdom does not, so unit tests cannot see it. Two properties with one
+  meaning each make the right behaviour the only way to say "pending" or
+  "unavailable".
+- Long-term benefit: Enter on any command keeps the analyst's place, a
+  command that is unavailable is skipped by Tab as Design says, and tests
+  read one form of each state.
 - Compatibility and migration: an idle command no longer carries
   `aria-busy="false"`. Tests that assert `disabled` on a pending command
-  assert `aria-disabled`. No text changes. The loading paint is unchanged
-  by design, so a golden that differs is a finding.
+  assert `aria-disabled`. With part 3, a command that is unavailable and
+  not focused leaves the tab order at 91 sites. No text changes. The
+  loading paint is unchanged by design, so a golden that differs is a
+  finding.
 - Risk if left: after Enter on such a command the next Tab starts from the
-  top of the document or the dialog.
+  command's place with no element focused, and a key meant for the dialog
+  or panel goes to the document.
 - Passes when: a browser check on one command of the shell, the workbook,
   Network Analysis and the Report builder finds focus on the command while
-  its request is held, and fails before the change; the lint rule fails on
-  a seeded site; the setup block's row passes without its blur rule.
+  its request is held and after it ends, and fails before the change; the
+  type lint fails on a seeded `aria-busy` and `aria-disabled`; the setup
+  block's row passes without its blur rule.
 - Baseline, 2026-12-26: seen in the seeded walk on three more commands.
   After `Save profile` in Account settings is pressed from the keyboard
   and disables itself, the document's active element is not the command;
   Tab then goes to `Refresh profile`. The same holds after
   `Create snapshot` and `Save promoted fields`. In the capture of the
   last, a focus ring is still painted on the disabled command although it
-  is not the active element; the trace settles what the browser does with
-  focus there.
+  is not the active element.
 - Site added, 2026-12-26 (F-66): the saved-view browser's `pagingButton`
   is one of the hand-made pending states. Its set of commands is adopted
   text (Design §8.3 and §12.8) and stays.
+- Built, 2026-12-26 (§10.14, §10.15): parts 1 to 4. Part 5, the fields,
+  waits for G-72. Three things came out differently from the text above.
+  A pressed command keeps focus where a site used to hand focus to a
+  neighbour, because criterion `D-AC-107` says it "is still the active
+  element afterwards". Five panels' Refresh commands say `pending` for
+  their own read, because a focus return targets them and a natively
+  disabled command cannot take it; so some of the 91 were read after all.
+  The Report builder's unavailable menu items and ribbon commands were
+  reachable by key on purpose, and are not now. The criterion's
+  held-request check exists for the shell and the workbook and not for
+  Network Analysis or the Report builder (§10.15, limits).
 
-**G-42. One part appends to a list (F-54). Structure, visible at five
-sites. Depends on G-41.**
+**G-42. One part appends to a list (F-54). Structure, visible. Depends on
+G-41. Rewritten 2026-12-26 from adopted text. Decision D-26 accepted and
+unit OS-32 adopted, 2026-12-26.**
 
-- Remediation: a shared part beside `ListPaging` for lists that append. It
-  owns the command with the owner's label, its pending state through G-41,
-  the focus on the first added row, and a failed continuation that keeps
-  the loaded rows and offers `Retry`. The sixteen sites of F-54 and
-  Committed sources (G-36) use it.
-- Area: implementation, tests.
-- Rationale: G-36 built this behaviour once, for one list. Sixteen sites
-  each build their own command, and five disable it natively.
-- Long-term benefit: a list added later appends the same way, and one
-  selector function names the command.
-- Compatibility and migration: the five natively disabled commands take the
-  loading paint. Labels do not change.
-- Risk if left: seventeen ways to append, five of them with the focus loss
-  of F-32.
+- What the reading changed, 2026-12-26: the remediation written with the
+  plan gave the part "the focus on the first added row", which is what
+  G-36 built for Committed sources. Adopted text says otherwise for three
+  of the seventeen lists. The browsing footer: "Controls retain focus
+  through explicit loading" and "An exhausted control remains focusable
+  but unavailable until focus departs" (Design §8.3, and Core 03 §14.9 in
+  the same words). The incident directory: "Directory activity MUST NOT
+  replace a creation draft or move focus away from its current control"
+  (Design §4.6). The connections list: "Results never take focus" (Design
+  §12.7A). Unit OS-31 now gives every command the footer's second
+  sentence. No adopted sentence says where focus goes at the other
+  fourteen lists, so one part with one behaviour needs a rule for them.
+- Read at the seventeen sites, 2026-12-26 (the sixteen of F-54 and
+  Committed sources): each builds its own command.
+  The browsing footer follows §8.3 with focus tracking of its own.
+  Committed sources moves focus to the first added row when its command
+  leaves. The two indicator lists draw the command only while no read
+  runs, so a pressed command leaves at the press. The Report builder's
+  three drawer lists change the command's label to "Loading…" while it
+  loads. Most disable the command while it loads, which the layer now
+  holds when the command is focused (G-41).
+- Remediation: a shared part beside `ListPaging` for lists that append,
+  with the footer's rule, which unit OS-32 states for every such list:
+  1. The command, with the owner's label, is drawn while a later page
+     exists, or while it is pending or holds focus.
+  2. While its page is read it says `pending` (G-41) and keeps focus. Rows
+     that arrive never take focus.
+  3. After the last page the command stays, unavailable, while it holds
+     focus, and is not drawn once focus has left.
+  4. A failed read keeps the loaded rows, shows the owner's failure text
+     beside the command and offers `Retry` for that read.
+  The seventeen sites use it, and Committed sources stops moving focus to
+  the first added row.
+- Area: implementation, tests. Specification: one paragraph of Design
+  §12.8 and one criterion, by unit OS-32.
+- Rationale: seventeen sites each build their own command, and adopted
+  text already gives three of them one rule. A second rule for the other
+  fourteen would give the part a parameter that chooses where focus goes.
+- Long-term benefit: a list added later appends the same way, Enter
+  pressed again reads the next page, and one selector function names the
+  command.
+- Compatibility and migration: after the last page of Committed sources,
+  focus stays on `Load more sources`, unavailable, in place of the first
+  added row. The two indicator lists keep their command through its read.
+  The Report builder's three drawer lists keep the label `Show more`
+  while loading and show the pending marker in place of "Loading…". No
+  other label changes.
+- Risk if left: seventeen ways to append, among them commands that leave
+  at the press.
 - Passes when: no production file outside the part renders a `Load more`,
-  `Load older` or `Show more` command; the part's unit row covers focus,
-  failure and the pending state; a browser row appends on one list of each
-  area by pointer and by key.
+  `Load older` or `Show more` command; the part's unit row covers the
+  pending state, the last page with and without focus, and a failed read;
+  a browser row appends on one list of each area by pointer and by key
+  and finds the command focused after each read.
+- Built, 2026-12-26 (§10.16). Four things came out differently from the
+  text above. The label does change at four lists: after a failed read
+  the command of Committed sources and of the Report builder's three
+  drawer lists reads `Retry`, as the unit's "offers Retry for that read"
+  says, where it kept its own name before. Two more lists moved focus to
+  an added row and no longer do: the deck list and the screenshot picker.
+  Two lists drew their command, disabled, with no later page, and no
+  longer draw it: the users list and record history. Twelve lists pass
+  the part no failure and keep the statement and the recovery they had.
+  The browser criterion is met in part (§10.16, limits).
 
 #### Workbook focus and keys (WS-24)
 
@@ -7788,6 +7922,14 @@ stale cell to speak of. D-22 needs none now. D-23 and D-24 have the units
 OS-29 and OS-30 of §10.11, adopted and applied the same day on the
 maintainer's "Adopt both"; G-71 and G-72 wait for no unit.
 
+**Accepted, 2026-12-26.** D-25 comes from the trace G-41 begins with
+(§10.14). The maintainer accepted it as recommended by adopting its unit
+("Adopt OS-31"); parts 2 and 3 of G-41 wait for no decision.
+
+**Accepted, 2026-12-26.** D-26 comes from the reading G-42 begins with
+(§10.3). The maintainer accepted it as recommended by adopting its unit
+("Adopt OS-32"); G-42 waits for no decision.
+
 | ID | Question | Recommendation | If declined |
 | --- | --- | --- | --- |
 | D-14 | Do the rules of the units get criteria in Design §18 (G-66)? | Yes, one unit. | The rules stay outside a design-conformance claim, and G-66 is dropped. |
@@ -7801,6 +7943,8 @@ maintainer's "Adopt both"; G-71 and G-72 wait for no unit.
 | D-22 | How is a member edited in Memberships (G-70)? | In the member's own card. `Save role` waits for a change. A finished change is confirmed for five seconds in the panel's status, and focus returns to the member. `Add existing account` becomes a secondary command, so an open form's commit is the panel's only primary. The states that carry recovery keep their card. Design has no contract for this panel; one can be drafted as a unit once the build shows it. | Only the focus return of F-70 (e) is built. |
 | D-23 | Is the view bar's `Clear contents` unavailable while editing is withheld (G-71)? | Yes, as `Add row` is, by unit OS-29 in Design §8.4. The grid's `Delete` keeps its local explanation. | `Clear contents` keeps answering a viewer with an alert. The two Controls repairs of G-71 go ahead without it. |
 | D-24 | Do text fields and selects become layer parts (G-72)? | Yes, painted from Design's `text_input` rows, with the lint rule restricting the native elements afterwards. About 145 sites, converted after G-56. | F-65 and F-73 are repaired at their three sites, and every other field keeps its local paint. |
+| D-25 | Does a command that becomes unavailable while it holds focus keep it (G-41)? | Yes: it stays focusable and unavailable until focus departs, by unit OS-31 in Design §12.2. The 91 commands that are tab stops while unavailable then take Design's `not_focusable`. | G-41 is built for the pending state only. A command that is unavailable once its request ends, as `Save profile` on a saved form, drops focus then; the 91 commands keep their hand-written `aria-disabled`, and the lint rule covers `aria-busy` alone. |
+| D-26 | Does every list that appends keep focus on its command, as the browsing footer does (G-42)? | Yes, by unit OS-32 in Design §12.8: the command keeps focus through its read, rows that arrive never take focus, and after the last page it stays unavailable until focus departs. Committed sources stops moving focus to the first added row. | The part keeps two behaviours and a parameter that chooses between them: the footer's rule at the three lists where adopted text gives it, and at the other fourteen the rule G-36 built, focus on the first added row when the command leaves. |
 
 ### 10.5 Workstreams
 
@@ -7927,6 +8071,12 @@ OS-18).
 | 2026-12-26 | "Commit it". | The adoption of OS-29 and OS-30, the gaps G-67 to G-72 and the decisions D-21 to D-24 are one commit on `main`, the commit that holds this row: Design, Appendix J and this tracker, and no product file. The two untracked trackers of other sessions are left out. `make lint-markdown` passes on the committed text. Not pushed; `main` is three commits ahead of `origin/main`. |
 | 2026-12-26 | "Start WS-22". | G-37 to G-40 built (§10.13). G-37 was rewritten from its trace before it was built: the slide view withdrew the picture, so the fix is in the view and not in the controls. G-38's cause is made exact. G-39 removes the option instead of defaulting it. G-40 gives every responsive either-presentation step and every temporary presentation one wait. The three rows pass 20 of 20 stress runs under CPU load, the five browser suites pass with the gate on every row (657 rows, no golden changed), and 30 of the 31 measurement rows the gate newly covers pass. Two findings are recorded and not planned: F-75 and F-76. Nothing is committed. |
 | 2026-12-26 | "Commit it". | WS-22 is one commit on `main`, the commit that holds this row: the two product fixes with their unit checks, the browser-test support and 57 spec files, three catalog files with the regenerated render index, two source guides and this tracker. The two untracked trackers of other sessions are left out. `make lint-markdown` passes on the committed text. Not pushed; `main` is four commits ahead of `origin/main`. |
+| 2026-12-26 | "Start WS-23". | G-41 traced and rewritten from its trace (§10.3, §10.14): focus is lost when the command disables itself and stays lost when the request ends, so the gap has a second part that needs decision D-25 and unit OS-31, both proposed and not answered. The first part is built: the layer's `pending` on `Button` and `IconButton`, a type rule against a hand-written `aria-busy`, 42 commands converted, one browser check on `Save profile`. Seven captures show the focus ring the pressed command now keeps and are not refreshed. F-77 recorded. G-42 is not started. Nothing is committed. |
+| 2026-12-26 | "Adopt OS-31". | Unit OS-31 adopted and applied by quoted text: one paragraph in Design §12.2 before the matrix, criterion `D-AC-107` in §18.4, Design 0.17.0 with its version sentence, and the Appendix J record and ledger row "Other surfaces OS-31". The staged files were reviewed and the applied files equal them. D-25 is accepted by it. No matrix row, Core text or typed projection changes. |
+| 2026-12-26 | "Adopt OS-31", the build. | Parts 2 to 4 of G-41 built on the unit (§10.15): the layer holds a command that becomes unavailable while focused and disables every other one natively; 99 hand-written `aria-disabled` attributes in 37 files say `disabled`, with 49 click guards removed; the `Refresh` commands of five panels say `pending` for their own read; focus returns that met an unavailable target repaired in four places; the overlay option `reachUnavailableItems` and the blur rule of the authenticator setup block removed. 24 unit test files and 21 browser spec files changed. The affected rows (664) and four browser suites pass; six visual rows fail on twelve captures, each read, and the goldens wait for the one refresh of the workstream. G-42 rewritten from adopted text: it waits for decision D-26 and unit OS-32, drafted and not adopted. F-78 recorded. Nothing is committed. |
+| 2026-12-26 | "Adopt OS-32". | Unit OS-32 adopted and applied by quoted text: one paragraph in Design §12.8 after the paragraph on lists read in pages, criterion `D-AC-108` in §18.5, Design 0.18.0 with its version sentence, and the Appendix J record and ledger row "Other surfaces OS-32". The applied paragraph and criterion equal the draft. D-26 is accepted by it. No adopted sentence, Core text or typed projection changes. |
+| 2026-12-26 | "Adopt OS-32", the build. | G-42 built on the unit (§10.16): the shared part `ListAppend` draws the command of the seventeen lists that append; the command keeps keyboard focus through its read, no added row takes focus, and after the last page it stays, unavailable, only while it holds focus. Three lists stop moving focus to an added row, two stop drawing an exhausted command, and at five a failed read makes the same command the retry. Record history holds the pressed command in place. Affected rows 666 pass; the five browser suites pass after one golden refresh of thirteen reviewed captures, with two ordinary visual passes. Nothing committed. Another session's uncommitted specification edits are in the checkout and are left alone. |
+| 2026-12-26 | "Commit WS-23". | WS-23 is one commit on `main`, the commit that holds this row: 141 files, among them 67 product files, 28 unit test files, 23 browser-test files, thirteen goldens with the golden manifest, two catalog files and the ownership manifest with the regenerated render index, two source guides, Design, Appendix J and this tracker. Design and Appendix J are committed with this workstream's passages only (OS-31 and OS-32; Design 0.18.0). The other session's edits to those two files, to the Report Composition specification and to Core 04 stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is five commits ahead of `origin/main`. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -7938,7 +8088,12 @@ one open point: OS-20, OS-22 and OS-23. Three are not drafted, because each
 waits for the trace its gap begins with. Two more, OS-29 and OS-30, were
 drafted on the maintainer's "Accept all four" of 2026-12-26. On "Adopt
 both" of that day they are adopted and applied, under the Appendix J record
-"Other surfaces OS-29 and OS-30".
+"Other surfaces OS-29 and OS-30". One more, OS-31, was drafted on
+2026-12-26 from the trace of G-41. On "Adopt OS-31" of 2026-12-26 it is adopted
+and applied, under the Appendix J record "Other surfaces OS-31". One more,
+OS-32, was drafted on 2026-12-26 from the reading G-42 begins with. On
+"Adopt OS-32" of 2026-12-26 it is adopted and applied, under the Appendix J
+record "Other surfaces OS-32".
 
 | Unit | Source | Target | State |
 | --- | --- | --- | --- |
@@ -7962,6 +8117,8 @@ both" of that day they are adopted and applied, under the Appendix J record
 | OS-28 | D-19 | Harness specification, the review context | Not drafted. Waits for the trace of G-65 and the read of the review-context clause. |
 | OS-29 | D-23 | Design §8.4, the paragraph on the view bar's `Clear contents`; §18.4 | Adopted 2026-12-26. One sentence, and criterion `D-AC-105`. |
 | OS-30 | D-24 | Design §12.1; §18.5 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-106`. |
+| OS-31 | D-25 | Design §12.2, the paragraphs before the matrix; §18.4 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-107`. |
+| OS-32 | D-26 | Design §12.8; §18.5 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-108`. |
 
 Checks common to every drafted unit: each passage it changes was read
 whole; Core 01, Core 03, Core 04, Design and the harness specification were
@@ -8793,6 +8950,139 @@ What the checks found:
   sentence that names a text field, a select or a text input. None gives
   a field a paint of its own.
 
+#### OS-31. Design §12.2: a control that becomes unavailable while focused keeps focus
+
+Adopted and applied on 2026-12-26, on the maintainer's "Adopt OS-31". The
+product does not meet it until parts 2 and 3 of G-41 are built, and G-72 for
+fields. Decision D-25. Gap G-41, and G-72 for fields.
+
+After the paragraph that begins "Design contract. An activation value of
+`Optional action` means the component instance MAY render no action.",
+and before the matrix, insert:
+
+> Design contract. The focusability value `not_focusable` and the
+> focus-indicator value `none` of a `disabled` row hold while the control
+> does not hold keyboard focus. A control that enters `disabled` while it
+> holds keyboard focus MUST remain focusable, MUST show
+> `{components.focus-ring.border}`, MUST expose `aria-disabled=true` and
+> MUST block activation until focus departs; from then its row applies in
+> full. A control in `loading` is outside this rule: its row keeps it
+> `tabbable` for as long as it loads.
+
+Add to §18.4:
+
+```text
+| `D-AC-107` | §12.2 | Focus-retention test | A button that enters `loading` or `disabled` while it holds keyboard focus is still the active element afterwards, and a disabled one is no tab stop once focus has left it. | The document body as the active element after a command disables itself. |
+```
+
+Design is 0.17.0 with this unit, under the Appendix J record "Other surfaces
+OS-31".
+
+What the checks found:
+
+- The paragraph defines a value of the matrix, as the paragraph before it
+  defines `conditional_action_focus`. No row changes: the six `disabled`
+  rows (`button`, `icon_button`, `text_input`, `chip`, `menu_item`, `tab`)
+  keep `aria-disabled=true`, "Blocked" or "No mutation", and
+  `not_focusable`.
+- Design has the rule in one place today, for the browsing controls of
+  §8.3: "An exhausted control remains focusable but unavailable until
+  focus departs." The unit makes that sentence an instance and does not
+  change it. Two more sentences agree and stay: "Controls retain focus
+  through explicit loading" (§8.3) and, for the incident import in §4.5,
+  "Cancel and Open expose their checking/busy state and preserve keyboard
+  focus".
+- Core 01, 03 and 04, the appendices and the domain document were searched
+  for `aria-disabled`, "disabled control" and "not focusable"; only
+  Appendix J's records name them, and none restates the rule.
+- The typed projection under `contracts/design` and the contract package
+  hold no focusability value (searched for `not_focusable`), so neither
+  changes.
+- The new paragraph was scanned for the excluded words of Design §2.1, and
+  none occurs.
+- The six `disabled` rows give `none` as their focus indicator, which fits
+  a control that cannot hold focus. A held control does hold it, so the
+  paragraph gives it the ring; the layer's stylesheet already draws the
+  ring on any focused control.
+- For a field the rule is met by a field that keeps its text and takes no
+  edit; G-72 builds that with the field parts. A natively disabled
+  `fieldset` cannot meet it for the fields inside it.
+- Traced on one command, `Save profile`, in Chrome (§10.14). Not traced:
+  a menu item, a tab or a chip that becomes unavailable while focused.
+- The recheck before applying, 2026-12-26, read the six `disabled` rows again:
+  each gives `none` as its focus indicator and `not_focusable`, so the
+  paragraph's two values are the rows' own. No ledger row gains a
+  later-records entry, because no adopted sentence changes. No other file
+  states Design's version as current.
+
+#### OS-32. Design §12.8: a list that appends keeps focus on its command
+
+Drafted 2026-12-26 from the reading G-42 begins with. **Adopted and
+applied 2026-12-26** on the maintainer's "Adopt OS-32", as drafted: the
+paragraph is in Design §12.8, criterion `D-AC-108` in §18.5, and Design is
+0.18.0, under the Appendix J record "Other surfaces OS-32". Decision D-26.
+Gap G-42.
+
+After the paragraph that begins "Design contract. A list read in pages
+renders its Previous and Next commands", insert:
+
+> Design contract. A list that appends has a command, labelled by its
+> owner, that reads its next page. The command is drawn while a later page
+> exists. While its page is read it is `loading` under §12.2: the rows
+> already loaded stay, the command keeps keyboard focus, and rows that
+> arrive never take focus. When the last page has arrived the command is
+> no longer drawn, unless it holds keyboard focus; then it stays,
+> `disabled` under §12.2, until focus departs. A read that fails keeps
+> the loaded rows, states the failure beside the command and offers Retry
+> for that read. The browsing footer of §8.3 follows this rule for each of
+> its two commands, and the incident directory of §4.6 follows it.
+
+Add to §18.5:
+
+```text
+| `D-AC-108` | §12.8 | Appending-list interaction test | On a list that appends, the command that reads the next page keeps keyboard focus through its read and no added row takes focus; after the last page the command stays, unavailable, while it holds focus and is not drawn once focus has left; a failed read keeps the loaded rows and offers Retry. | Focus on the document body or on an added row after an append, or a failed read that removes loaded rows. |
+```
+
+What the checks found:
+
+- No adopted sentence changes. The paragraph before it ends "Lists that
+  append with Load more are not read in pages", adopted with OS-3; that
+  sentence stays, and the unit says what such a list does.
+- Three adopted passages already say the rule for one list each, and none
+  changes: the browsing footer ("Earlier rows and Load more render when
+  the corresponding continuation exists, or while that control is pending
+  or focused following explicit activation. An exhausted control remains
+  focusable but unavailable until focus departs", and "Controls retain
+  focus through explicit loading", §8.3); the incident directory
+  ("Directory activity MUST NOT replace a creation draft or move focus
+  away from its current control", §4.6); and the connections list
+  ("Results never take focus", §12.7A). The connections list is not named
+  in the new paragraph: its sentence goes on "and focus stays on the
+  disclosure row", which the product reads as handing focus to that row
+  when a control of the list leaves, and the unit does not settle that
+  reading.
+- Unit OS-31 (§12.2) gives the command its two states: `loading` keeps it
+  a tab stop, and a command that becomes `disabled` while focused stays
+  focusable until focus departs.
+- The failure sentence agrees with §8.3 ("Continuation failure retains
+  authorized rows and offers Retry for that read"), §4.6 ("pagination
+  failures MUST offer local recovery without presenting a successful empty
+  result") and §12.7A ("Failure offers `Retry`").
+- Core 03 §14.9 says the same for the workbook's browsing commands and
+  does not change: "an explicitly activated control remains present while
+  pending or focused", and "An exhausted focused control remains focusable
+  but unavailable until focus departs".
+- Design, every Core document and appendix, the domain document and the
+  harness specification were searched for "Load more", "Show more",
+  "Load older" and "older entries". Beyond the passages quoted here only
+  Appendix J names such a list, in the OS-3 record, and it restates no
+  rule.
+- The paragraph was scanned for the excluded words of Design §2.1, and
+  none occurs.
+- Not rendered or run. The product does not meet it until G-42 is built:
+  Committed sources moves focus to the first added row when its command
+  leaves, and other lists remove or relabel the command while it loads.
+
 ### 10.12 WS-20: the baseline, 2026-12-26
 
 On the maintainer's "Start WS-20". Everything ran on `main@e36ebde4d`, whose
@@ -9091,3 +9381,566 @@ twice its budget.
   `make ci` outside the affected set, and a seeded review session.
 - **Source guides:** the slide view's and the grid adapter's guides each
   gained the new rule. No other guide was read for this workstream.
+
+### 10.14 WS-23: commands that wait, first part, 2026-12-26
+
+On the maintainer's "Start WS-23". G-41 was traced, rewritten from its trace
+(§10.3) and built as far as it needs no decision. Its second and third
+parts wait for decision D-25 and unit OS-31 (§10.11), and G-42 waits for
+G-41. Nothing is committed, and seven goldens are not refreshed yet.
+
+#### The trace
+
+- **Run.** `ws23-trace-shell-20261226a`: a temporary probe in the account
+  accessibility row, restored afterwards. `Save profile` held focus and was
+  pressed with Enter while its request was held.
+- **At the start of the request.** 6 ms after the press the command was
+  natively disabled with `aria-busy="true"`. At 12 ms it received a blur
+  with no related target, and the document's active element was `body`
+  for as long as the request was held.
+- **At its end.** `aria-busy` went back to `false` and the command stayed
+  natively disabled, because the saved form had nothing to save. Tab then
+  went to `Refresh profile`.
+- **What it changed.** The gap kept a command focusable while its request
+  runs and left native `disabled` to every other reason. On this command
+  that only moves the loss to the end of the request, so G-41 now has a
+  second part: a command that becomes unavailable while it holds focus
+  stays focusable until focus departs. Design gives that rule to the
+  browsing controls only, so the part needs D-25 and OS-31.
+- **The scan.** A TypeScript-parser scan of the production `.tsx` files
+  found 381 commands of the layer that take `disabled`, `aria-disabled` or
+  `aria-busy`: 289 with native `disabled` (143 from an expression naming a
+  pending state), 100 with a hand-written `aria-disabled` (91 of them with
+  no native `disabled`, so tab stops while unavailable), and 41 with
+  `aria-busy`.
+
+#### What is built
+
+- **The layer's `pending`** (`apps/web/src/shared/controls/controls.tsx`).
+  `Button` and `IconButton` take it. A pending command carries
+  `aria-busy="true"` and `aria-disabled="true"`, is never natively
+  disabled whatever `disabled` says, and hears no activation: neither its
+  handler nor, for a submit button, its form.
+- **A type rule in place of a lint pass.** The layer's property types
+  reject `aria-busy` on any of its buttons and `pending` on a menu item,
+  as they already reject an inline paint. `make lint CHECK=types` is the
+  check, and two `@ts-expect-error` lines in the layer's test hold it.
+- **42 commands converted.** 41 hand-written `aria-busy` attributes in 24
+  files became `pending` by a parser script. The compiler then found one
+  more, in `WorkbookCandidateBrowsing.tsx`, where the attribute arrived
+  through a spread that the scan could not see. An idle command no longer
+  carries `aria-busy="false"`.
+- **The saved-view browser's paging button** says `pending` and
+  `disabled` and nothing else: its own ellipsis, its second
+  `aria-disabled` and its click guard are gone. Its commands are
+  unchanged.
+- **Source guide.** The shared guide's control-layer section gained the
+  rule.
+
+#### Tests
+
+- **New.** One unit check in the layer's file, with its title in the
+  catalog. One browser check in the account accessibility row: with the
+  request of `Save profile` held, the command is busy, unavailable and
+  focused, and a second Enter sends nothing.
+- **An idle command carries no `aria-busy`.** Seven assertions that
+  expected `aria-busy="false"` now expect no attribute or no `true`: three
+  unit files and `timeline-workbook.spec.ts`.
+- **`Review` on an auto-resolution notice.** It was the one command that
+  stayed activatable while busy: it carried `aria-busy` and nothing else,
+  and its owner ignored a repeated press. A pending command is now
+  unavailable at the layer, as the `loading` row's "Blocked until loading
+  clears" says. Its unit test expects the press not to reach the owner,
+  and its browser test expects the command focused where it expected it
+  enabled.
+
+#### What changed from the plan
+
+- **`MenuItem` does not take `pending`.** Design has a `loading` row for
+  the button and the icon button only, and no site needs one on a menu
+  item.
+- **No rule in the boundary lint.** The gap planned one. The type rule
+  does the same with no harness change, and it sees spreads.
+- **Only the sites that already declared a busy state are converted.**
+  The other 143 commands that take native `disabled` from a pending state
+  are not: with the second part the layer holds focus on any of them and
+  no site needs reading, and without it each must be read to tell its own
+  request from another reason. That is the choice D-25 makes.
+- **Goldens differ, by the focus ring.** The gap expected none to differ
+  because the paint of a pending command is unchanged. The command now
+  keeps focus, so its ring shows.
+
+#### What ran
+
+| Check | Result |
+| --- | --- |
+| The layer's unit row before the property (`ws23-layer-before-20261226a`) | Failed on the new check |
+| The same row after (`ws23-layer-after-20261226a`) | Passed |
+| The account row with the layer disabling a pending command again (`ws23-shell-mutated-20261226a`) | Failed at the focus assertion: `Save profile` inactive |
+| The account row on the built layer (`ws23-shell-built-20261226a`) | Passed |
+| `make format`; `make generate`; `make source-check CHECK=generated` and `CHECK=catalog` | Passed |
+| `make lint CHECK=types` and `CHECK=frontend`, rerun on the final files; `CHECK=frontend-boundary` | Passed |
+| `make test-slice AFFECTED=check` over the change (`ws23-affected-20261226a`): 304 unit, 38 Go and 8 shell rows, no browser row | 349 passed; the `Review` notice unit row failed, and passes after its change (`ws23-notice-row-20261226a`) |
+| `make browser-e2e SUITE=accessibility` and `SUITE=stateful` (`ws23-suite-…-20261226a`) | 60 and 59 rows passed |
+| `make browser-e2e SUITE=functional` | 465 of 466 passed; the `Review` read row failed, and passes after its change (`ws23-review-row-20261226a`) |
+| `make browser-e2e SUITE=visual` | 53 of 56 passed; three rows differ in seven captures |
+
+The browser suites ran because the affected set held no browser row and
+the change alters how 42 commands report busy and unavailable in four
+areas, which a unit row cannot see in a browser. They ran before the
+`Review` browser test changed; only its own row ran after.
+
+#### The seven captures
+
+`auth-submitting`, `auth-service-unavailable`, `auth-invalid-credentials`,
+`account-settings-appearance-pending`, `incident-import-admission-pending`,
+`incident-import-succeeded` and `incident-import-failed`. In each the only
+difference is the focus ring on the command that was pressed: while its
+request runs in three of them, and after it ended in four, where the
+golden shows a command that had lost focus at the press. Six were compared
+as before-and-after crops; the seventh, `incident-import-failed`, differs
+in the same box as `incident-import-succeeded` and was not opened. They
+are not refreshed: the second part of G-41 changes the same kind of
+capture, and goldens are refreshed once per workstream. Until then three
+visual rows fail on this tree.
+
+#### Limits
+
+- **Focus is still lost when the request ends** wherever the command is
+  natively disabled afterwards. On `Save profile` that is every saved
+  form. The browser check covers the held request only. The second part
+  is what repairs it.
+- **One area of four has a browser check.** The workbook's and the Report
+  builder's converted commands already kept focus by a hand-written
+  `aria-disabled`, so a check there cannot fail before the change.
+  Network Analysis has commands that could; none is checked yet.
+- **Not converted:** the 143 commands above, the 91 that are tab stops
+  while unavailable, and the blur rule of the authenticator setup block,
+  whose three commands are among the 143.
+- **Five conflict commands share one busy flag** and all show the pending
+  marker while one of them submits
+  (`WorkbookSameFieldConflictResolver.tsx`). They did so before; the
+  conversion keeps it.
+- **A press that starts on another event.** The layer ignores a click on
+  a pending command. A site that acts on pointer-down or key-down of its
+  own would still act; none of the 42 was read for that.
+- **Fields** are not touched. G-72 builds their half.
+- **Not run:** `make check`, `make ci`, `make release-check`, a seeded
+  review session, and the browser suites after the last test change.
+- **G-42** is not started.
+
+#### Findings outside the slice
+
+- F-77: a pending command is painted with the disabled row, never with
+  Design's loading row. Recorded in §9.2, not planned.
+
+### 10.15 WS-23: commands that wait, second part, 2026-12-26
+
+On the maintainer's "Adopt OS-31". Parts 2 to 4 of G-41 are built on the
+adopted unit. G-42 is not built: reading the adopted text for it changed
+its remediation, which now waits for decision D-26 and unit OS-32
+(§10.11). Nothing is committed, and twelve goldens are not refreshed yet.
+
+#### What is built
+
+- **The layer's unavailable state.** `disabled` on a `Button`,
+  `IconButton`, `Tab`, `MenuItem` or `Chip` disables the control natively,
+  so it is no tab stop, unless it holds keyboard focus; then it stays
+  focusable with `aria-disabled="true"` and a press ignored until focus
+  departs ([controls.tsx](../../apps/web/src/shared/controls/controls.tsx)).
+  The control tracks focus from its own focus and blur events. A blur that
+  leaves the document's active element on the control (the window lost
+  focus) does not end the hold. Focus that departs with no blur event, as
+  when the control is moved in the document, ends it after the next
+  commit.
+- **The type rule.** The layer's property types forbid `aria-disabled` as
+  they forbid `aria-busy`, so `make lint CHECK=types` rejects a
+  hand-written one.
+- **The conversion.** 99 commands in 37 production files that wrote
+  `aria-disabled` by hand now say `disabled`; a TypeScript-parser script
+  made the edit, and 49 click guards that only repeated the unavailable
+  condition were removed with it. Four guards that test more than that
+  condition stay.
+- **A panel's Refresh says `pending` for its own read.** In the
+  deployment audit, the membership audit, Memberships, Promoted fields and
+  the workbook preferences panel the conversion had written the read into
+  `disabled`. In four of the five (not Memberships) that command is where
+  the panel sends focus, and a natively disabled command cannot take it;
+  `pending` keeps the command focusable while it loads, as Design's
+  `loading` rows say.
+- **Focus returns that met an unavailable target.** Four places handed
+  focus to a command that the old form kept focusable while unavailable:
+  - Promoted fields: `Use this version` moved focus to
+    `Save promoted fields` before the reviewed draft made it available.
+    The review is now committed first (`flushSync`), then focus moves.
+  - Record history: after a recovery `Retry` read the last page, focus
+    moved to `Load older entries`, which has nothing left to read. Focus
+    now stays on the recovery command, which was already built to stay
+    under the name `Older entries loaded` until focus departs.
+  - Timeline tag cell: the focus owed to a neighbouring chip after a
+    removal waits until the record's change has settled, because the
+    chips are unavailable until then.
+  - Deployment audit: covered by `pending` above.
+- **Overlay navigation.** The option `reachUnavailableItems` of
+  [useRegisteredOverlayNavigation.ts](../../apps/web/src/shared/useRegisteredOverlayNavigation.ts)
+  is removed with its only user, the Report builder's menus. That menu now
+  takes its keys on the list through the hook's existing
+  `onOverlayKeyDown`, so Escape and the arrows still answer after a
+  pointer press on an unavailable item leaves focus on the list.
+- **The authenticator setup block's blur rule is deleted** (part 4): a
+  blur from its block now always means the analyst left it.
+- **The guide.** The control layer's entry in
+  [the shared guide](../../apps/web/src/shared/README.md) states both
+  states and the hold.
+
+#### What changed for the analyst
+
+These follow from the adopted text and are stated here because each is
+visible:
+
+- **A pressed command keeps focus where focus used to move on.**
+  Criterion `D-AC-107` says the command "is still the active element
+  afterwards". Five places sent focus to a neighbour when the pressed
+  command became unavailable, and no longer do: a column's `Move earlier`
+  or `Move later` at an end of the order, a sort's move at an end,
+  `Freeze through this column`, `Mark reviewed` in the row menu when
+  another session reviews the record, and `Previous` or `Next` of the
+  saved-view browser at an end. In each the command stays focused and
+  unavailable, and Tab or the arrows go on from its place. A destination
+  a site chooses for its own reason stays, such as `Unfreeze columns`
+  handing focus to `Freeze through this column`.
+- **About 91 commands leave the tab order while unavailable**, as Design's
+  `not_focusable` says. They were tab stops before. Among them: the
+  browsing footer's `Refresh` and `Load more` while another read runs,
+  `Save promoted fields` on an unchanged form, and `Next` on a last page.
+- **`Refresh` shows the pending marker while its list is read**, the
+  first read included, in Memberships, the membership audit, Promoted
+  fields and the workbook preferences panel. It was unavailable and
+  unmarked there before. The deployment audit's `Refresh` shows it only
+  for a read of the refresh kind and stays available during the first
+  read, as before; the five panels are not made uniform.
+- **The Report builder's menus and ribbon.** The arrow keys pass over an
+  item that cannot apply, and an unavailable ribbon command such as `Undo`
+  with nothing to undo is no tab stop. Both were reachable before, by a
+  comment that cited Design §13.2 ("An action that cannot apply at the
+  moment stays listed and is announced as unavailable"). The items stay
+  listed and announced; Design's `menu_item.disabled` row gives
+  `not_focusable`. Keeping them reachable needs a Design unit.
+
+#### Tests
+
+- **Unit:** the layer's row gained the hold, the release on blur, the
+  release with no blur event and the type rule. 24 unit test files
+  changed: the assertions that expected `aria-disabled="false"` now
+  expect no attribute (32 lines across the unit and browser tests), and
+  the passages that focused or reached an unavailable command were
+  restated to the rule.
+- **Browser:** 21 spec files changed. New checks:
+  - shell: `Save profile` keeps focus while its request is held and after
+    it ends, and is no tab stop once focus has left
+    (`account.a11y.spec.ts`);
+  - shell: after `Use this version`, `Save promoted fields` has focus
+    (`incident-administration.a11y.spec.ts`);
+  - workbook: `Load older entries` is busy and focused while its read is
+    held; a column move at an end keeps focus and is natively disabled
+    once focus has left; a sort move at an end keeps focus and the arrow
+    keys go on from it; the row menu's `Mark reviewed` keeps focus when it
+    becomes unavailable;
+  - Network Analysis: `Next bucket` at the last bucket keeps focus and is
+    natively disabled once focus has left;
+  - Report builder: `Undo` pressed until nothing is left keeps focus and
+    is no tab stop afterwards; a pointer press on an unavailable menu
+    item changes nothing and Escape still closes the menu.
+- **Proved by switching the change off or by a run before it:** the hold
+  (unit row and `Save profile`, before OS-31's build); the release with
+  no blur event (layer row fails with the healing switched off, run
+  `ws23-heal-off-20261226a`); `Save promoted fields` after
+  `Use this version` (run `ws23-before-meta-20261226a` fails); the
+  recovery command after the last page (run
+  `ws23-before-histunit-20261226a` fails).
+- **Read one by one:** twelve browser rows failed in the first pass of
+  the suites, and each was read against Design. Seven were tests written
+  to the old form. Five showed a focus return that met an unavailable
+  target: the deployment audit row and the four record history rows.
+
+#### What ran
+
+The suites ran because the change alters what `disabled` means on every
+command of the layer, which no targeted row covers.
+
+| Check | Run | Result |
+| --- | --- | --- |
+| Affected rows of the whole change | `ws23-affected-20261226d` | 664 pass |
+| Accessibility suite | `ws23-g41-accessibility-20261226b` | 60 pass |
+| Stateful suite | `ws23-g41-stateful-20261226b` | 59 pass |
+| Support suite | `ws23-g41-support-20261226b` | 16 pass |
+| Functional suite | `ws23-g41-functional-20261226b` | 466 pass |
+| Visual suite | `ws23-g41-visual-20261226b` | 50 pass; 6 fail on the twelve captures below |
+| `make format`; `make lint CHECK=types`, `frontend`, `frontend-boundary` | | Pass |
+| `make source-check CHECK=generated`, `CHECK=catalog` | | Pass, after the last catalog change |
+| `make lint-markdown` | | Pass |
+
+The first pass of the five suites, before the repairs, failed twelve rows
+outside the visual suite (runs `ws23-g41-<suite>-20261226a`); the second
+pass above is on the repaired tree.
+
+#### The twelve captures
+
+Six visual rows fail on twelve captures. Each was measured, and its
+difference lies in one command's box and nowhere else:
+
+- **Seven of the first part** (`auth-submitting`,
+  `auth-service-unavailable`, `auth-invalid-credentials`,
+  `account-settings-appearance-pending`,
+  `incident-import-admission-pending`, `incident-import-succeeded`,
+  `incident-import-failed`): the pressed command keeps its focus ring.
+- **Two of the same kind:** `account-settings-appearance-conflict` and
+  `account-settings-appearance-recovery`, where `Save appearance` shows
+  the ring it keeps after the press.
+- **Three loading captures:** `membership-management-loading`,
+  `membership-audit-loading` and `metadata-loading`, where `Refresh`
+  shows the pending marker during the panel's first read.
+
+A thirteenth, `administrative-audit-empty`, differed in the first pass
+because focus no longer reached `Refresh`; it passes again with the
+repair. The goldens are not refreshed: G-42 changes captures of the same
+kind, and goldens are refreshed once per workstream. Until then the six
+rows fail on this tree. (Refreshed with G-42, §10.16.)
+
+#### Limits
+
+- **G-41's criterion is met in part.** It asks for a browser check with a
+  held request in each of four areas that fails before the change. The
+  shell has one (`Save profile`). The workbook's held-request check
+  (`Load older entries`) passes before the change too, because that
+  command kept focus by a hand-written `aria-disabled`. Network Analysis
+  and the Report builder have no check with a held request: their
+  checks cover the unavailable state, which does fail before the change.
+  The Report builder's commands that lost focus on their own request are
+  the drawer's `Load more` commands, which G-42 converts. Network
+  Analysis has several, among them `Import NetFlow CSV` and the mapping
+  dialog's `Preview`; a check on one needs a file import in the row.
+- **A shared busy flag stays `disabled`.** Where one flag covers several
+  commands, such as a dialog's `busy`, the site cannot tell whose request
+  runs, so no command there says `pending`. The pressed one keeps focus by
+  the hold; it carries no `aria-busy`.
+- **Read, not proved:** the code named in F-78.
+- **Not checked in a browser:** the candidate chooser's unavailable
+  option, which is natively disabled under an input that keeps focus; a
+  tab or a chip that becomes unavailable while focused.
+- **F-77 stands:** a pending command is still painted as disabled.
+- **Fields** are not touched. G-72 builds their half.
+- **Not run:** `make check`, `make ci`, `make release-check`, a seeded
+  review session.
+
+#### Findings outside the slice
+
+- F-78: code that restores a focus the browser dropped from a natively
+  disabled command can no longer be reached for a command of the layer.
+  Recorded in §9.2, not planned.
+
+### 10.16 WS-23: one part appends, 2026-12-26
+
+On the maintainer's "Adopt OS-32". G-42 is built on the adopted unit, and
+the workstream's goldens are refreshed once. On "Commit WS-23" the whole
+workstream (§10.14 to this section) is one commit on `main`, the commit
+that holds this section.
+
+#### What is built
+
+- **The part.** `ListAppend`
+  ([ListAppend.tsx](../../apps/web/src/shared/ListAppend.tsx)) draws the
+  one command of a list that appends. The owner gives its label, whether a
+  later page exists, whether its page is being read and, where it has one,
+  another reason the command is unavailable. The command is one element
+  for its whole life. It is drawn while a later page exists and says
+  `pending` while its page is read. After the last page it is drawn only
+  while it holds keyboard focus, and is then unavailable. Nothing in the
+  part moves focus.
+- **A failed read.** An owner that passes the failure has its statement
+  drawn before the command, and the same command becomes the retry of
+  that read under the name `Retry`. A failure therefore moves no focus
+  either.
+- **One meaning of "holds keyboard focus".** The hold of G-41 tracked
+  focus inside the layer's button. That tracking is now the layer's hook
+  `useHoldsFocus`, and the part reads it too.
+- **The seventeen sites use the part**, and no production file outside it
+  draws an appending command:
+  - shell: the incident directory, reference packs, reports and the users
+    list;
+  - imports: Committed sources;
+  - Report builder: the deck list, past exports, the Incident panel and
+    the screenshot picker;
+  - workbook: the browsing footer's `Load more`, record history,
+    Referenced by, a Note's associations, the two indicator lists, the
+    Decision chooser and the Party chooser.
+- **State that tells an appending read from another read.** Four owners
+  had one flag for every read of the list, so the command could not say
+  `pending` for its own: the reports controller now names the read
+  (`releasesRead` in place of `releasesBusy`), and the Decision
+  candidates, the Party candidates and a Note's association list carry
+  `appending`.
+- **Focus moves to an added row are removed** at Committed sources, the
+  deck list and the screenshot picker, with the tab stop and the
+  attribute that only the picker's move used.
+- **Record history holds the pressed command in place.** The panel kept
+  `Load older entries` where it was while older entries arrived above it.
+  That command can now leave with the last page, so the panel keeps the
+  pressed command instead: `Load older entries`, or the recovery command
+  that reads for it
+  ([useWorkbookHistoryReadContinuity.ts](../../apps/web/src/workbook/inspector/useWorkbookHistoryReadContinuity.ts)).
+- **The guides.** The shared guide names the part, its test and the hook;
+  the imports guide says Committed sources appends through the part.
+
+#### What changed for the analyst
+
+Each follows from the adopted paragraph and is visible:
+
+- **No added row takes focus.** After a page arrives, focus is on the
+  command at every list. Committed sources and the screenshot picker
+  moved it to the first added row at the last page, and the deck list
+  after every page.
+- **After the last page the command stays, unavailable, while it holds
+  focus,** and is not drawn once focus has left. Most lists removed it
+  with the last page while it held focus.
+- **An exhausted command is no longer drawn at rest.** The users list
+  drew `Load more users`, disabled, with no later page, and record
+  history drew `Load older entries`, disabled, once a second page had
+  been read. Neither is drawn now unless it holds focus.
+- **The two indicator lists keep their command through its read.** It
+  left at the press before.
+- **The command shows the pending marker for its own read** at every
+  list. The Report builder's three drawer lists keep the label
+  `Show more` in place of "Loading…".
+- **After a failed read the command reads `Retry`** at Committed sources,
+  past exports, the Incident panel, the screenshot picker and Referenced
+  by. At the first four it kept its own name before, and the drawer
+  lists' outage sentence now names `Retry` where it named `Show more`. At
+  Referenced by `Retry` was a second command, and pressing it handed focus
+  to the disclosure row; it is now the same element and keeps focus.
+
+#### Tests
+
+- **Unit:** the new row
+  `web.application.regression.list_append_keeps_its_command_through_the_read`
+  holds six checks of the part: drawn while a later page exists; busy,
+  inert and focused during its read; kept after the last page only while
+  focused; kept while pending without focus; the retry of a failed read
+  beside the owner's statement; unavailable for the owner's other reason.
+  Five test files were restated to the rule: Committed sources, the deck
+  list, the screenshot picker, past exports and record history. Two
+  catalog titles changed with them.
+- **Browser, one list in each area:**
+  - Report builder, the deck list (`report-builder.a11y.spec.ts`): with
+    three decks read one a page, a pointer press and then Enter each add
+    a deck and leave focus on `Show more`; after the last page it is
+    unavailable, and it is not drawn after Shift+Tab.
+  - imports, Committed sources (`import-assistant.spec.ts`): the same
+    with three sources.
+  - shell, reference packs (`reference-pack.spec.ts`): Enter adds a page
+    and leaves `Load more` focused and available; a pointer press whose
+    read is held leaves it focused and busy.
+  - workbook, record history (`history-browsing.spec.ts`, four surfaces):
+    a pointer press that reads the last page leaves `Load older entries`
+    focused and unavailable, and it is not drawn after Shift+Tab; after a
+    recovery `Retry` reads the last page the command is not drawn and
+    `Retry` keeps focus and its place. The footer's existing rows already
+    find `Load more` focused after a read and gone once focus has left;
+    they now run through the part.
+- **Real pages, not made-up ones:** in the Report builder and imports
+  rows an owned route adds `limit=1` to the list request, so the server
+  pages its own rows.
+- **Proved by switching the change off or by a run before it:**
+  - the part's row fails before the part exists
+    (`ws23-g42-before-part-20261226a`) and with its focus hold off
+    (`ws23-g42-hold-off-20261226a`);
+  - the four area rows fail with the part's hold and busy mark off (runs
+    `ws23-g42-m-rev`, `-m-ref`, `-m-rc` and `-m-imp`, each
+    `-20261226a`), each at an assertion this gap added or, for record
+    history, at the busy mark of G-41;
+  - three of the five record history rows fail before the panel holds the
+    pressed command: `Retry` moved 48 px
+    (`ws23-g42-b-rev-20261226a`);
+  - the five restated unit tests held the opposite assertion and failed
+    on the built tree (`ws23-g42-affected-20261226a`: 660 pass, 5 fail).
+
+#### What ran
+
+The suites ran because the change converts seventeen lists in every area
+and moves the layer's focus tracking, which every command uses, into a
+hook; targeted rows cover that only where a test appends.
+
+| Check | Run | Result |
+| --- | --- | --- |
+| Affected rows of the whole change | `ws23-g42-affected-20261226b` | 666 pass |
+| Accessibility suite | `ws23-g42-accessibility-20261226a` | 60 pass |
+| Stateful suite | `ws23-g42-stateful-20261226a` | 59 pass |
+| Support suite | `ws23-g42-support-20261226a` | 16 pass |
+| Functional suite | `ws23-g42-functional-20261226a` | 466 pass |
+| Visual suite before the refresh | `ws23-g42-visual-20261226a` | 49 pass; 7 fail on the thirteen captures below |
+| Golden refresh | `ws23-g42-visual-update-20261226a` | Thirteen goldens replaced, no other |
+| Visual suite, two ordinary passes | `ws23-g42-visual-pass1-20261226a`, `-pass2-` | 56 pass, twice |
+| Visual fixture registry row | `ws23-g42-registry-20261226a` | Pass |
+| `make format`; `make lint CHECK=types`, `frontend`, `frontend-boundary`; `make frontend-fallow-static` | | Pass |
+| `make source-check CHECK=catalog`, `generated`, `schema` | | Pass, after the refresh |
+| `make lint-markdown` | | Pass |
+
+#### The thirteen captures
+
+- **Twelve are those of §10.15.** Each was compared with the image that
+  section reviewed: ten are identical, `auth-service-unavailable` differs
+  from it in one pixel by 3 levels of 255, and `metadata-loading` in 50
+  pixels by at most 2.
+- **`account-menu-deployment-root` is new.** The users list behind the
+  menu no longer draws the disabled `Load more users`, and its panel is
+  shorter by that row. Nothing else differs.
+
+The goldens were copied first, the refresh replaced those thirteen files
+and no other, with their entries in the golden manifest, and both ordinary
+passes after it pass.
+
+#### Limits
+
+- **G-42's browser criterion is met in part.** It asks that a row append
+  by pointer and by key in each area and find the command focused after
+  each read. The Report builder and imports rows do all of it, with the
+  last page and the departure. The shell row covers a page arriving by
+  key and a held read by pointer, not the last page. The record history
+  row covers a held read by key and the last page by pointer; the footer
+  rows cover the rest for the workbook.
+- **One list in each area has a browser check.** The others rest on the
+  part's unit row and on the tests that already press their command. No
+  test presses a Note's `Load more`, so its `appending` state is read and
+  not run.
+- **Twelve lists pass no failure.** The four shell lists, the deck list,
+  the footer, record history, a Note's associations, the two indicator
+  lists and the two choosers state a failed read in their own place and
+  keep the recovery they had. Their command does not become `Retry`.
+- **The footer's other commands** (`Earlier rows`, `Refresh`, `Retry`)
+  keep the footer's own focus retention. Its retention for `Load more`
+  ended when the browser's focus epoch changed; the part's ends when
+  focus leaves. No row was written for that difference.
+- **Referenced by** follows the paragraph, which names only the footer
+  and the directory beside "a list that appends".
+- **Not examined:** why `metadata-loading` differs by up to 2 levels in
+  50 edge pixels between two runs of the same tree.
+- **F-77 and F-78 stand.**
+- **Not run:** `make check`, `make ci`, `make release-check`, a seeded
+  review session.
+
+#### The checkout
+
+Since about 21:14 on 2026-12-26 this checkout also holds uncommitted
+specification edits of another session's effort, the Report builder
+authoring libraries: `docs/report-composition-nlspec.md`, Core 04, and
+passages of Design and Appendix J that sit beside this workstream's OS-31
+and OS-32 text. Design's front matter reads 0.19.1 by them; this
+workstream's adoption ends at 0.18.0. They were not changed and are no
+part of WS-23. A commit of WS-23 takes this workstream's passages of
+Design and Appendix J and leaves theirs. The commit that holds this
+section does so: its Design reads 0.18.0, and each of the two files in it
+equals the copy taken before OS-32 plus that unit's text.
+
+#### Findings outside the slice
+
+None.

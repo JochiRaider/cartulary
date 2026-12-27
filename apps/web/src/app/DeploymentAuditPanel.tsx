@@ -199,7 +199,8 @@ export function AdministrativeAuditPanel({
         <Button
           tone="secondary"
           ref={refresh}
-          aria-disabled={state.activity === "refresh" || !state.authority}
+          disabled={!state.authority}
+          pending={state.activity === "refresh"}
           onClick={controller.refresh}
         >
           <Icon id="refresh" size={15} />

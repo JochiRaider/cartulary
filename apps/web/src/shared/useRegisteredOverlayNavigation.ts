@@ -36,7 +36,6 @@ export function useRegisteredOverlayNavigation<Key extends string>({
   keyboardMode = "menu",
   onRequestClose,
   preferredReturnFocusRef,
-  reachUnavailableItems = false,
   reconcileItemKey,
   reconcileItems = false,
   restoreFocusOnSubjectChange = true,
@@ -53,12 +52,6 @@ export function useRegisteredOverlayNavigation<Key extends string>({
   readonly keyboardMode?: "form" | "menu";
   readonly onRequestClose: () => void;
   readonly preferredReturnFocusRef?: RefObject<HTMLElement | null> | undefined;
-  /**
-   * Arrow keys, Home and End also reach `aria-disabled` items, which stay
-   * focusable and are announced as unavailable; natively disabled items are
-   * always passed over.
-   */
-  readonly reachUnavailableItems?: boolean;
   /** A consumer may choose a semantic successor when its focused item retires. */
   readonly reconcileItemKey?:
     | ((
@@ -85,12 +78,15 @@ export function useRegisteredOverlayNavigation<Key extends string>({
   const previousSubjectKeyRef = useRef(subjectKey);
   const previousEligibleKeysRef = useRef<readonly Key[]>([]);
 
+  // Arrow keys, Home and End pass over an unavailable item: one that is
+  // natively disabled, and one the control layer holds focusable because it
+  // became unavailable while it held focus.
   const reachable = useCallback(
     (item: OverlayItem | undefined): item is OverlayItem =>
       item?.isConnected === true &&
       item.disabled !== true &&
-      (reachUnavailableItems || item.getAttribute("aria-disabled") !== "true"),
-    [reachUnavailableItems],
+      item.getAttribute("aria-disabled") !== "true",
+    [],
   );
 
   const eligibleKeys = useCallback(() => {

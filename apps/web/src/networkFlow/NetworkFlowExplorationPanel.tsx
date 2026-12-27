@@ -226,7 +226,7 @@ export function NetworkFlowExplorationPanel({
           >
             <Button
               tone="secondary"
-              aria-disabled={bucketIndex === 0}
+              disabled={bucketIndex === 0}
               onClick={() =>
                 onNavigate({ type: "bucket", index: bucketIndex - 1 })
               }
@@ -248,7 +248,7 @@ export function NetworkFlowExplorationPanel({
             </span>
             <Button
               tone="secondary"
-              aria-disabled={bucketIndex + 1 >= timeBuckets.length}
+              disabled={bucketIndex + 1 >= timeBuckets.length}
               onClick={() =>
                 onNavigate({ type: "bucket", index: bucketIndex + 1 })
               }

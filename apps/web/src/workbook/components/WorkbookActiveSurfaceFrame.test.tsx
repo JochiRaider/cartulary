@@ -295,7 +295,7 @@ it.each([
         screen
           .getByTestId(workbookConflictControlTestId("use-merged"))
           .getAttribute("aria-busy"),
-      ).toBe("false");
+      ).toBeNull();
       fireEvent.click(
         screen.getByTestId(workbookConflictControlTestId("use-merged")),
       );
@@ -349,7 +349,7 @@ it.each([
         screen
           .getByTestId(workbookConflictControlTestId("use-merged"))
           .getAttribute("aria-busy"),
-      ).toBe("false");
+      ).toBeNull();
       expect(fetchMock).toHaveBeenCalledTimes(1);
       blocked.mockRestore();
     }

@@ -372,12 +372,10 @@ export function SavedViewActionPanel({
                   tone="quiet"
                   ref={registerControl("set_home")}
                   data-testid={savedViewSetHomeButtonTestId(activeViewSchemaId)}
-                  aria-disabled={!preferenceController?.canSetCurrent("home")}
+                  disabled={!preferenceController?.canSetCurrent("home")}
                   style={panelActionStyle}
                   onClick={() => {
-                    if (preferenceController?.canSetCurrent("home")) {
-                      preferenceController.setCurrent("home");
-                    }
+                    preferenceController?.setCurrent("home");
                   }}
                 >
                   Set as my home
@@ -388,14 +386,10 @@ export function SavedViewActionPanel({
                   data-testid={savedViewSetDefaultButtonTestId(
                     activeViewSchemaId,
                   )}
-                  aria-disabled={
-                    !preferenceController?.canSetCurrent("default")
-                  }
+                  disabled={!preferenceController?.canSetCurrent("default")}
                   style={panelActionStyle}
                   onClick={() => {
-                    if (preferenceController?.canSetCurrent("default")) {
-                      preferenceController.setCurrent("default");
-                    }
+                    preferenceController?.setCurrent("default");
                   }}
                 >
                   Set as incident default

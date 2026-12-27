@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "../shared/controls/controls";
 import { notAppliedText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
@@ -201,11 +202,10 @@ export function IncidentMetadataPanel({
         <Button
           tone="secondary"
           ref={refreshFocus}
-          aria-disabled={
-            busy || operation.kind === "pending" || !state.authority
-          }
+          disabled={operation.kind === "pending" || !state.authority}
+          pending={busy}
           onClick={() => {
-            if (!busy && operation.kind !== "pending") controller.refresh();
+            controller.refresh();
           }}
         >
           Refresh
@@ -335,15 +335,15 @@ export function IncidentMetadataPanel({
                   type="submit"
                   ref={saveFocus}
                   data-testid={incidentAdministrationTestId("patch-button")}
-                  aria-disabled={!controller.canSave()}
+                  disabled={!controller.canSave()}
                 >
                   Save promoted fields
                 </Button>
                 <Button
                   tone="secondary"
-                  aria-disabled={!metadataDirty(draft)}
+                  disabled={!metadataDirty(draft)}
                   onClick={() => {
-                    if (metadataDirty(draft)) controller.discard();
+                    controller.discard();
                   }}
                 >
                   Discard changes
@@ -424,19 +424,19 @@ export function IncidentMetadataPanel({
                 <Button
                   tone="secondary"
                   onClick={controller.refresh}
-                  aria-disabled={busy || operation.kind === "pending"}
+                  disabled={busy || operation.kind === "pending"}
                 >
                   Check current values
                 </Button>
                 <Button
                   tone="secondary"
                   onClick={() => {
-                    if (controller.canReview()) {
-                      controller.review();
-                      saveFocus.current?.focus();
-                    }
+                    // Save becomes available with the reviewed draft, and
+                    // only an available command takes focus: commit first.
+                    flushSync(() => controller.review());
+                    saveFocus.current?.focus();
                   }}
-                  aria-disabled={!controller.canReview()}
+                  disabled={!controller.canReview()}
                 >
                   Use this version
                 </Button>

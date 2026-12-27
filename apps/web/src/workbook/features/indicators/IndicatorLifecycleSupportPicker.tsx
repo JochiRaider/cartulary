@@ -2,6 +2,7 @@ import { indicatorLifecycleTestId } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "../../../shared/controls/controls";
+import { ListAppend } from "../../../shared/ListAppend";
 import {
   workbookFormFieldStackStyle as lifecycleField,
   workbookFormInputStyle as lifecycleInput,
@@ -245,11 +246,15 @@ export function LifecyclePagingFeedback<T>({
           </Button>
         </div>
       ) : null}
-      {state.hasMore && state.phase === "ready" ? (
-        <Button tone="secondary" onClick={() => void pages.more()}>
-          Load more {label}
-        </Button>
-      ) : null}
+      <ListAppend
+        label={<>Load more {label}</>}
+        more={
+          state.hasMore &&
+          (state.phase === "ready" || state.phase === "loading_more")
+        }
+        pending={state.phase === "loading_more"}
+        onAppend={() => void pages.more()}
+      />
     </>
   );
 }

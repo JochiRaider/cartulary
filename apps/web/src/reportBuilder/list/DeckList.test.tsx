@@ -233,13 +233,20 @@ describe("deck list rows and paging", () => {
     expect(within(deckControl("deck-old")).getAllByRole("button")).toEqual([
       deckControl("deck-old", "open"),
     ]);
-    await user.click(byId(reportBuilderTestId("deck-list-more")));
-    await focused(reportBuilderDeckTestId("deck-older", "open"));
-    expect(rowTitles()).toEqual(["Bravo", "Alpha", "Old", "Older"]);
+    const more = byId(reportBuilderTestId("deck-list-more"));
+    await user.click(more);
+    await waitFor(() =>
+      expect(rowTitles()).toEqual(["Bravo", "Alpha", "Old", "Older"]),
+    );
+    // The last page arrived. No row takes focus: the command keeps it,
+    // unavailable, until focus departs.
+    expect(document.activeElement).toBe(more);
+    expect(more.getAttribute("aria-disabled")).toBe("true");
+    await user.tab({ shift: true });
     expect(queryById(reportBuilderTestId("deck-list-more"))).toBeNull();
   });
 
-  it("offers Show more while there is a next page, appends that page and focuses its first row", async () => {
+  it("offers Show more while there is a next page, appends that page and keeps focus on its command", async () => {
     const client = fakeClient();
     client.list
       .mockResolvedValueOnce(page([alpha, bravo], "cursor-2"))
@@ -253,12 +260,20 @@ describe("deck list rows and paging", () => {
       expect(rowTitles()).toEqual(["Alpha", "Bravo", "Charlie"]),
     );
     expect(lastCall(client.list)?.[1]).toBe("cursor-2");
-    await focused(reportBuilderDeckTestId("deck-c", "open"));
-    await user.click(byId(reportBuilderTestId("deck-list-more")));
+    await focused(reportBuilderTestId("deck-list-more"));
+    expect(
+      byId(reportBuilderTestId("deck-list-more")).hasAttribute("aria-disabled"),
+    ).toBe(false);
+    await user.keyboard("{Enter}");
     await waitFor(() =>
       expect(rowTitles()).toEqual(["Alpha", "Bravo", "Charlie", "Delta"]),
     );
     expect(lastCall(client.list)?.[1]).toBe("cursor-3");
+    await focused(reportBuilderTestId("deck-list-more"));
+    expect(
+      byId(reportBuilderTestId("deck-list-more")).getAttribute("aria-disabled"),
+    ).toBe("true");
+    await user.tab({ shift: true });
     expect(queryById(reportBuilderTestId("deck-list-more"))).toBeNull();
   });
 });
