@@ -1,5 +1,15 @@
+import { createHash } from "node:crypto";
+
 import { describe, expect, it } from "vitest";
 
+import {
+  deckIconGlyphs,
+  deckIconGroups,
+  deckIconNames,
+  deckIconOf,
+  deckIconPack,
+  deckIconText,
+} from "./deck-icons.ts";
 import {
   allowedDiagramType,
   checkDiagramKeywords,
@@ -213,9 +223,59 @@ describe("slide kit diagram checks", () => {
         flow([{}, { img: "https://example.invalid/x.png" }]),
       ),
     ).toEqual(refused("img"));
+    // A box may name an icon of the deck icon list (REQ-RC-119), written
+    // exactly as `deck:` and the name, and no other icon.
+    for (const name of deckIconNames)
+      expect(
+        checkDiagramModel("flowchart", flow([{}, { icon: `deck:${name}` }])),
+        name,
+      ).toBeNull();
+    for (const icon of [
+      "fa:fa-user",
+      "deck:fingerprint",
+      "deck:Server",
+      "deck:server ",
+      "deck: server",
+      "deck:",
+      "server",
+      "lucide:server",
+      "deck:deck:server",
+      "https://example.invalid/i.svg",
+      7,
+      ["deck:server"],
+      { name: "deck:server" },
+    ])
+      expect(
+        checkDiagramModel("flowchart", flow([{ icon }])),
+        JSON.stringify(icon),
+      ).toEqual(refused("icon"));
+    // An icon's `h` and `w` are lengths above zero or left out: Mermaid
+    // writes any other into the drawing, which no browser then draws.
+    const sized = (sides: object) =>
+      checkDiagramModel("flowchart", flow([{ icon: "deck:server", ...sides }]));
+    for (const sides of [
+      { assetHeight: 96 },
+      { assetWidth: 0.5 },
+      { assetHeight: 64, assetWidth: 64 },
+    ])
+      expect(sized(sides), JSON.stringify(sides)).toBeNull();
+    for (const sides of [
+      { assetHeight: Number.NaN },
+      { assetWidth: Number.NaN },
+      { assetHeight: -20 },
+      { assetWidth: 0 },
+      { assetHeight: Number.POSITIVE_INFINITY },
+      { assetHeight: 64, assetWidth: Number.NEGATIVE_INFINITY },
+      { assetHeight: "64" },
+    ])
+      expect(sized(sides), JSON.stringify(sides)).toEqual({
+        reason: "diagram_layout_failed",
+        construct: null,
+      });
+    // A size on a box without an icon draws nothing and is left alone.
     expect(
-      checkDiagramModel("flowchart", flow([{ icon: "fa:fa-user" }])),
-    ).toEqual(refused("icon"));
+      checkDiagramModel("flowchart", flow([{ assetHeight: Number.NaN }])),
+    ).toBeNull();
     const sequence = (actors: object[], messages = 0) => ({
       getActors: () =>
         new Map(actors.map((actor, index) => [`a${index}`, actor])),
@@ -441,6 +501,137 @@ describe("slide kit diagram checks", () => {
 
   // The columns and the refusals are d3-sankey's under the alignment the
   // profile names; the drawing test holds them against what Mermaid draws.
+  it("hold the deck icon list of Table 9-C as forty names in seven groups, each with a glyph of plain strokes", () => {
+    // Report Composition Table 9-C, in its order.
+    expect(deckIconGroups).toEqual([
+      {
+        group: "Hosts and devices",
+        names: [
+          "server",
+          "workstation",
+          "laptop",
+          "phone",
+          "printer",
+          "camera",
+          "container",
+          "controller",
+          "storage",
+          "usb",
+        ],
+      },
+      {
+        group: "Networks",
+        names: [
+          "internet",
+          "cloud",
+          "firewall",
+          "router",
+          "switch",
+          "wifi",
+          "vpn",
+        ],
+      },
+      {
+        group: "People and accounts",
+        names: ["user", "group", "admin", "service-account", "attacker"],
+      },
+      {
+        group: "Data and services",
+        names: [
+          "mail",
+          "database",
+          "file",
+          "folder",
+          "backup",
+          "web",
+          "api",
+          "chat",
+        ],
+      },
+      {
+        group: "Security",
+        names: ["key", "lock", "certificate", "shield", "alert"],
+      },
+      {
+        group: "Code and tools",
+        names: ["script", "terminal", "malware", "command-and-control"],
+      },
+      { group: "Places", names: ["building"] },
+    ]);
+    expect(deckIconNames).toHaveLength(40);
+    expect(new Set(deckIconNames).size).toBe(40);
+    expect(Object.keys(deckIconGlyphs).sort()).toEqual(
+      [...deckIconNames].sort(),
+    );
+    for (const name of deckIconNames) {
+      expect(deckIconOf(deckIconText(name)), name).toBe(name);
+      expect(deckIconText(name)).toBe(`deck:${name}`);
+      // A name diagram text holds without quoting trouble.
+      expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    }
+    // A glyph is shapes the deck's SVG list admits (Table 9-B), each with
+    // its own geometry and nothing else: no text, image, reference, style
+    // or address.
+    const geometry: Record<string, readonly string[]> = {
+      circle: ["cx", "cy", "r"],
+      ellipse: ["cx", "cy", "rx", "ry"],
+      line: ["x1", "x2", "y1", "y2"],
+      path: ["d"],
+      polygon: ["points"],
+      polyline: ["points"],
+      rect: ["height", "rx", "ry", "width", "x", "y"],
+    };
+    for (const [name, shapes] of Object.entries(deckIconGlyphs)) {
+      expect(shapes.length, name).toBeGreaterThan(0);
+      for (const [tag, attributes] of shapes) {
+        expect(Object.keys(geometry), `${name} ${tag}`).toContain(tag);
+        for (const [attribute, value] of Object.entries(attributes)) {
+          expect(geometry[tag], `${name} ${tag} ${attribute}`).toContain(
+            attribute,
+          );
+          expect(value, `${name} ${tag} ${attribute}`).toMatch(
+            tag === "path" ? /^[A-Za-z0-9 .,-]+$/ : /^[0-9 .,-]+$/,
+          );
+        }
+      }
+    }
+    // The glyphs are deck content: a change to one changes what decks
+    // print. The table is held to the bytes that were reviewed, 171
+    // shapes in all.
+    expect(Object.values(deckIconGlyphs).flat()).toHaveLength(171);
+    expect(
+      createHash("sha256").update(JSON.stringify(deckIconGlyphs)).digest("hex"),
+    ).toBe("2df0052fafa4f853197980498b560cd9a30b6c61b072011fc7a7596d2a33b623");
+    // The pack Mermaid draws from: inline data under the list's prefix, on
+    // a 24 by 24 grid, as strokes of the box's line color and no fill.
+    const pack = deckIconPack() as {
+      name: string;
+      icons: {
+        prefix: string;
+        width: number;
+        height: number;
+        icons: Record<string, { body: string }>;
+      };
+    };
+    expect(pack.name).toBe("deck");
+    expect(Object.keys(pack)).toEqual(["name", "icons"]);
+    expect([pack.icons.prefix, pack.icons.width, pack.icons.height]).toEqual([
+      "deck",
+      24,
+      24,
+    ]);
+    expect(Object.keys(pack.icons.icons)).toEqual([...deckIconNames]);
+    expect(pack.icons.icons.user?.body).toBe(
+      '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">' +
+        '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>' +
+        '<circle cx="12" cy="7" r="4"/></g>',
+    );
+    for (const { body } of Object.values(pack.icons.icons))
+      expect(body).toMatch(
+        /^<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">(?:<(?:circle|ellipse|line|path|polygon|polyline|rect)(?: [a-z0-9]+="[A-Za-z0-9 .,-]+")+\/>)+<\/g>$/,
+      );
+  });
+
   it("plan a Sankey in the columns Mermaid lays out and refuse values and circles it cannot", () => {
     const graph = (
       ...rows: readonly (readonly [string, string, unknown])[]

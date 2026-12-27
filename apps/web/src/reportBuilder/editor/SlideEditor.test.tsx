@@ -4,6 +4,8 @@ import {
   type DeckDocument,
   type DiagramBody,
   type DiagramResult,
+  deckIconGlyphs,
+  deckIconNames,
   deckSchemaID,
   type FlowchartPlaces,
   type ImageBody,
@@ -1916,6 +1918,91 @@ describe("slide canvas drawing tools", () => {
     await user.click(tool("drawing-shape"));
     await user.click(screen.getByRole("menuitem", { name: "Cylinder" }));
     expect(chartNow(slide()).boxes[0]?.shape).toBe("cylinder");
+    // Shape also lists each icon of the deck icon list by its glyph and its
+    // name, after the shapes, and No icon last, which a box without an icon
+    // cannot use.
+    await user.click(tool("drawing-shape"));
+    const shapeItems = screen.getAllByRole("menuitem");
+    expect(shapeItems.map((item) => item.textContent)).toEqual([
+      "Rounded rectangle",
+      "Rectangle",
+      "Pill",
+      "Rectangle with side bars",
+      "Cylinder",
+      "Circle",
+      "Double circle",
+      "Diamond",
+      "Hexagon",
+      "Parallelogram",
+      "Parallelogram leaning left",
+      "Trapezoid",
+      "Upside-down trapezoid",
+      "Flag",
+      ...deckIconNames.map((name) =>
+        name === "usb"
+          ? "USB icon"
+          : name === "wifi"
+            ? "Wi-Fi icon"
+            : name === "vpn"
+              ? "VPN icon"
+              : name === "api"
+                ? "API icon"
+                : `${name.charAt(0).toUpperCase()}${name.slice(1).replaceAll("-", " ")} icon`,
+      ),
+      "No icon",
+    ]);
+    // Each icon's glyph is the slide kit's, drawn as decoration.
+    expect(
+      shapeItems.map((item) => {
+        const glyph = item.querySelector("svg.rb-deck-icon");
+        return glyph === null
+          ? null
+          : [
+              glyph.getAttribute("aria-hidden"),
+              glyph.getAttribute("viewBox"),
+              glyph.getAttribute("stroke"),
+              glyph.getAttribute("fill"),
+              glyph.getAttribute("stroke-width"),
+              glyph.children.length,
+            ];
+      }),
+    ).toEqual([
+      ...Array.from({ length: 14 }, () => null),
+      ...deckIconNames.map((name) => [
+        "true",
+        "0 0 24 24",
+        "currentColor",
+        "none",
+        "2",
+        deckIconGlyphs[name].length,
+      ]),
+      null,
+    ]);
+    expect(
+      screen.getByRole("menuitem", { name: "User icon" }).innerHTML,
+    ).toContain('<circle cx="12" cy="7" r="4"></circle>');
+    const noIcon = () => screen.getByRole("menuitem", { name: "No icon" });
+    expect(noIcon().getAttribute("aria-disabled")).toBe("true");
+    await user.click(screen.getByRole("menuitem", { name: "Server icon" }));
+    // The box showed its ID, and shows it still under its icon.
+    expect(chartNow(slide()).boxes[0]).toMatchObject({
+      label: "a",
+      icon: "server",
+    });
+    expect(announce).toHaveBeenLastCalledWith("Icon changed", "polite");
+    await drawn();
+    part("box", "a").focus();
+    await user.click(tool("drawing-shape"));
+    expect(noIcon().getAttribute("aria-disabled")).toBe(null);
+    await user.click(noIcon());
+    expect(chartNow(slide()).boxes[0]).toMatchObject({
+      label: "a",
+      shape: "cylinder",
+      icon: null,
+    });
+    expect(announce).toHaveBeenLastCalledWith("Icon removed", "polite");
+    await drawn();
+    part("box", "a").focus();
     await user.click(tool("drawing-color"));
     await user.click(screen.getByRole("menuitem", { name: "Red" }));
     expect(chartNow(slide()).boxes[0]?.color).toBe("red");

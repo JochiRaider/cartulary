@@ -109,6 +109,7 @@ test("the notice names where each text is and what has none", () => {
     "  Chromium headless shell: runtime/browser/LICENSE.headless_shell",
     "  npm packages: runtime/renderer/node_modules/<package>/",
     "  system packages: usr/share/doc/<package>/copyright",
+    "  deck icon glyphs, from the Lucide icon family: runtime/slide-kit/src/deck-icon-glyphs.ts",
     "",
   ].join("\n"));
   const text = noticeText({

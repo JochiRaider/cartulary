@@ -5,12 +5,14 @@
 // and what each edit should change in the model. Pure, so the Node and
 // Chromium tests draw the same charts from the same seeds.
 
+import { deckIconNames } from "../src/deck-icons.ts";
 import {
   type FlowchartEdit,
   newArrowId,
   newBoxId,
   newGroupId,
 } from "../src/flowchart-edit.ts";
+import { shownLabel } from "../src/flowchart-label.ts";
 import { arrowColors, boxColors } from "../src/flowchart-palette.ts";
 import {
   type Flowchart,
@@ -194,6 +196,22 @@ const paletteClasses = [
   "classDef red_line stroke:#b3261e,fill:none",
 ];
 const classNames = ["hit", "failed", "attacker", "red", "blue"];
+// Icon forms as analysts write them: the icon alone, with Mermaid's other
+// members in any order, with and without spaces, and with a label.
+const iconForms = [
+  '@{ icon: "deck:server" }',
+  '@{ icon: "deck:user", form: "circle" }',
+  '@{ icon: "deck:firewall", form: "square", pos: "t" }',
+  '@{ icon: "deck:database", label: "Customer DB" }',
+  '@{ icon: "deck:mail", label: "Mail relay", h: 64 }',
+  '@{icon: "deck:attacker"}',
+  '@{  icon: "deck:command-and-control" ,  w: 40,h: 40  }',
+  '@{ icon: "deck:cloud", label: "**Bold** cloud<br/>two lines" }',
+  '@{ pos: "b", icon: "deck:key" }',
+];
+
+// A box ID an icon form can hold as the box's label.
+const formLabel = (id: string) => shownLabel(id, "box", "markdown") === id;
 
 interface Lines {
   readonly lines: { readonly depth: number; readonly text: string }[];
@@ -210,6 +228,7 @@ export function sampleFlowchart(seed: number): string {
   const userArrows: string[] = [];
   const groups: string[] = [];
   const box = () => random.pick(ids);
+  const labelled = new Set<string>();
   const mention = () => {
     const id = box();
     let text = id;
@@ -229,6 +248,17 @@ export function sampleFlowchart(seed: number): string {
           : `${open}${label}${close}`;
     }
     if (random.chance(0.12)) text += `:::${random.pick(classNames)}`;
+    if (random.chance(0.12)) {
+      const form =
+        formLabel(id) && random.chance(0.2)
+          ? `@{ icon: "deck:workstation", label: "${id}" }`
+          : random.pick(iconForms);
+      // After a form whose label is the box's ID, a form without a label
+      // would leave an empty markdown label, which the reader does not
+      // follow.
+      if (form.includes("label:")) labelled.add(id);
+      if (form.includes("label:") || !labelled.has(id)) text += form;
+    }
     return text;
   };
   const nodes = () => {
@@ -264,7 +294,10 @@ export function sampleFlowchart(seed: number): string {
     for (let index = 0; index < length; index += 1) {
       const right = nodes();
       const count = right.split(" & ").length;
-      text += link(left * count) + right;
+      const linked = link(left * count);
+      // Mermaid takes no space between an icon form and a link's ID.
+      if (/^ e\d+@/.test(linked)) text = text.replace(/@\{[^}]*\}$/, "");
+      text += linked + right;
       left = count;
     }
     return text;
@@ -451,6 +484,7 @@ export const editKinds = [
   "add_box",
   "set_box_label",
   "set_box_shape",
+  "set_box_icon",
   "set_box_color",
   "delete_box",
   "add_arrow",
@@ -490,11 +524,23 @@ export function sampleEdit(
         group: hasGroups && random.chance(0.5) ? group() : null,
         color: random.chance(0.5) ? random.pick(boxColors) : null,
       };
-    case "set_box_label":
-      return hasBoxes ? { kind, box: box(), label: label() } : null;
+    case "set_box_label": {
+      if (!hasBoxes) return null;
+      const id = box();
+      // A box's own ID is a label too, which an icon box needs said.
+      return { kind, box: id, label: random.chance(0.15) ? id : label() };
+    }
     case "set_box_shape":
       return hasBoxes
         ? { kind, box: box(), shape: random.pick(flowShapes) }
+        : null;
+    case "set_box_icon":
+      return hasBoxes
+        ? {
+            kind,
+            box: box(),
+            icon: random.chance(0.75) ? random.pick(deckIconNames) : null,
+          }
         : null;
     case "set_box_color":
       return hasBoxes
@@ -590,6 +636,7 @@ const boxView = (box: FlowModelBox, palette: ReadonlySet<string>) => ({
   group: box.group,
   color: box.color,
   classes: box.classes.filter((name) => !palette.has(name)),
+  icon: box.icon,
 });
 const arrowView = (
   arrow: FlowModelArrow,
@@ -669,6 +716,17 @@ export function editProblems(
   };
   const loose: string[] = [];
   const misnamed: string[] = [];
+  const was = (id: string) => before.boxes.find((box) => box.id === id);
+  const now = (id: string) => after.boxes.find((box) => box.id === id);
+  // The label a box shows once its icon is gone: the one it showed, or for
+  // an icon box that showed none, its ID where its text gives no other.
+  const labelOf = (id: string) => was(id)?.label ?? null;
+  const withoutIcon = (id: string) => {
+    const box = was(id);
+    return box?.icon && box.label === "" && now(id)?.label === id
+      ? id
+      : labelOf(id);
+  };
   switch (edit.kind) {
     case "add_box":
       boxes.push({
@@ -679,15 +737,41 @@ export function editProblems(
         group: edit.group ?? null,
         color: edit.color ?? null,
         classes: [],
+        icon: null,
       });
       if (edit.group) inGroup(edit.id, edit.group);
       loose.push(edit.id);
       break;
     case "set_box_label":
-      setBox(edit.box, { label: edit.label, labelWritten: true });
+      // An icon box draws no shape, and a label that is its ID is its
+      // form's, written without brackets.
+      setBox(edit.box, {
+        label: edit.label,
+        labelWritten:
+          (was(edit.box)?.icon ? now(edit.box)?.labelWritten : null) ?? true,
+      });
       break;
     case "set_box_shape":
-      setBox(edit.box, { shape: edit.shape, labelWritten: true });
+      setBox(edit.box, {
+        shape: edit.shape,
+        labelWritten: true,
+        icon: null,
+        label: withoutIcon(edit.box),
+      });
+      break;
+    case "set_box_icon":
+      // The box keeps the label it shows. Brackets say nothing of a box
+      // that has or had an icon.
+      setBox(edit.box, {
+        icon: edit.icon,
+        label: edit.icon === null ? withoutIcon(edit.box) : labelOf(edit.box),
+        labelWritten:
+          (was(edit.box)?.icon || edit.icon
+            ? now(edit.box)?.labelWritten
+            : null) ??
+          was(edit.box)?.labelWritten ??
+          false,
+      });
       break;
     case "set_box_color":
       setBox(edit.box, { color: edit.color });

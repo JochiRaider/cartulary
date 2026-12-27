@@ -1,8 +1,11 @@
 // Diagram checks of Report Composition §9.1 that run before Mermaid draws:
 // the allowed types (REQ-RC-110) and the refused constructs of Table 9-A.
 // Text checks read the diagram text; model checks read what Mermaid parsed,
-// before anything is drawn, because Mermaid fetches image and icon addresses
-// while drawing (tracker §3.3).
+// before anything is drawn, because Mermaid fetches an image's address while
+// drawing and draws a placeholder, in a font outside the deck's, for an icon
+// it holds no glyph for.
+
+import { deckIconOf } from "./deck-icons.ts";
 
 export const diagramReasons = [
   "diagram_unparsable",
@@ -235,9 +238,23 @@ export function checkDiagramKeywords(
 
 // The parts of Mermaid's parsed models the model checks read.
 interface FlowModel {
-  getVertices(): Map<string, { img?: unknown; icon?: unknown }>;
+  getVertices(): Map<
+    string,
+    {
+      img?: unknown;
+      icon?: unknown;
+      // The `h` and `w` members of a box's form, as numbers.
+      assetHeight?: unknown;
+      assetWidth?: unknown;
+    }
+  >;
   getEdges(): readonly unknown[];
 }
+
+// An icon's side as Mermaid can draw it: a length above zero.
+const drawableSide = (side: unknown) =>
+  side === undefined ||
+  (typeof side === "number" && Number.isFinite(side) && side > 0);
 interface SequenceModel {
   getActors(): Map<
     string,
@@ -308,14 +325,32 @@ export function checkDiagramModel(
     case "flowchart": {
       const flow = model as FlowModel;
       const vertices = [...flow.getVertices().values()];
+      // A box may name an icon of the deck icon list (REQ-RC-119) and no
+      // other.
       for (const vertex of vertices) {
         if (vertex.img) return refused("img");
-        if (vertex.icon) return refused("icon");
+        if (vertex.icon && deckIconOf(vertex.icon) === null)
+          return refused("icon");
       }
       if (vertices.length > limits.flowchartBoxes)
         return refused("flowchart_boxes");
       if (flow.getEdges().length > limits.flowchartArrows)
         return refused("flowchart_arrows");
+      // Mermaid writes a size that is no number, or none above zero, into
+      // the drawing as it stands, and no browser draws such a length. The
+      // box fails during layout (REQ-RC-111), and is refused here, before
+      // Mermaid writes anything.
+      if (
+        vertices.some(
+          (vertex) =>
+            vertex.icon &&
+            !(
+              drawableSide(vertex.assetHeight) &&
+              drawableSide(vertex.assetWidth)
+            ),
+        )
+      )
+        return { reason: "diagram_layout_failed", construct: null };
       return null;
     }
     case "sequence": {

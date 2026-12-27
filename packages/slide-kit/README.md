@@ -49,3 +49,20 @@ The plan's columns are those of d3-sankey's `justify` alignment and its
 height allows for the node padding, both of which the profile names. Change
 either there and in the plan together; the drawing test holds the plan's
 columns and every node's height against what Mermaid draws.
+
+A flowchart box may name one icon of the [deck icon list](src/deck-icons.ts):
+forty names, written `deck:<name>`. The drawer registers the list with
+Mermaid as inline data, so both hosts draw the same glyph and fetch nothing;
+the model check refuses any other icon before Mermaid draws, since Mermaid
+draws an unknown icon as a `?` in a font the deck does not ship. The
+[glyphs](src/deck-icon-glyphs.ts) are deck content copied from one release
+of the Lucide icon family, with the family's license text in the file. Keep
+the text with the glyphs; the reporting runtime's notice points to it. A
+glyph changes what decks print, so the checks test holds the table to a
+digest: change a glyph and the digest together, and look at the drawing.
+
+Mermaid applies a box's `@{ }` form late inside an `&` list: after it has read
+the next box, and the last box's at the list's end. The reader applies each
+form at that point, and the writer puts a form on a line of its own when
+rewriting a list would move it. The flowchart comparison test reads generated
+charts with forms as Mermaid reads them; run it before changing either.

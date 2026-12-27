@@ -18,7 +18,7 @@ import {
   notesViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
-import type { Frame, Page } from "@playwright/test";
+import type { Frame, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   openIncidentAsTrackedUser,
@@ -645,6 +645,37 @@ test("an analyst draws a flowchart without typing Mermaid: renames boxes in plac
   await byBuilderId("drawing-color").click();
   await menuItem("Red").click();
   await expectSaveState(page, "saved", 30_000);
+  // Shape also gives a box one icon of the deck icon list (REQ-RC-119),
+  // drawn on the slide as its glyph above the box's label; No icon, which a
+  // box without an icon cannot use, takes it away and leaves the text as it
+  // was.
+  const styled = (await diagramOf()).diagram.mermaid;
+  const glyphs = slideOnCanvas(page).locator(
+    'svg.drawing svg[viewBox="0 0 24 24"]',
+  );
+  await box("B").focus();
+  await byBuilderId("drawing-shape").click();
+  await expect(menuItem("No icon")).toHaveAttribute("aria-disabled", "true");
+  await menuItem("Workstation icon").click();
+  await expect(byBuilderId("live-region")).toHaveText("Icon changed");
+  await expect(glyphs).toHaveCount(1);
+  await expect(glyphs).toBeVisible();
+  await expectDiagramDrawn(page, ["Mailbox", "Workstation", "Fileserver"]);
+  await expectSaveState(page, "saved", 30_000);
+  expect((await diagramOf()).diagram.mermaid).toBe(
+    styled.replace(
+      'B["Workstation"]',
+      'B["Workstation"]@{ icon: "deck:workstation" }',
+    ),
+  );
+  await box("B").focus();
+  await byBuilderId("drawing-shape").click();
+  await menuItem("No icon").click();
+  await expect(byBuilderId("live-region")).toHaveText("Icon removed");
+  await expect(glyphs).toHaveCount(0);
+  await expectDiagramDrawn(page, ["Mailbox", "Workstation", "Fileserver"]);
+  await expectSaveState(page, "saved", 30_000);
+  expect((await diagramOf()).diagram.mermaid).toBe(styled);
   expect((await diagramOf()).diagram).toMatchObject({
     mermaid:
       'flowchart LR\n  A["Mailbox"]:::red --> B["Workstation"]\n  n1[("Fileserver")]\n  B e1@--> n1\n  A e2@--> n1\n  classDef red fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b\n',
@@ -1013,6 +1044,44 @@ test("the diagram frame makes no network request, and a frame that reloads is di
   await expectDiagramDrawn(page, ["Mailbox", "Workstation", "Fileserver"]);
   expect(frame.isDetached()).toBe(false);
 
+  // Report Composition REQ-RC-119 and RC-FIX-126: boxes that name icons of
+  // the deck icon list draw from glyph data the frame already holds, so the
+  // frame asks nothing of the network while it draws them. An icon outside
+  // the list, an icon of another pack and a participant's icon are named
+  // and not drawn.
+  const asked: string[] = [];
+  const record = (request: Request) => {
+    if (request.frame() === frame) asked.push(request.url());
+  };
+  page.on("request", record);
+  await typeMermaid(
+    page,
+    'flowchart LR\n  A@{ icon: "deck:attacker", label: "Attacker" } --> M[Mail relay]@{ icon: "deck:mail" }\n  M --> F@{ icon: "deck:server", label: "Fileserver" }\n',
+  );
+  await expectDiagramDrawn(page, ["Attacker", "Mail relay", "Fileserver"]);
+  await expect(
+    slideOnCanvas(page).locator('svg.drawing svg[viewBox="0 0 24 24"]'),
+  ).toHaveCount(3);
+  const error = page.getByTestId(reportBuilderTestId("diagram-error"));
+  for (const refused of [
+    'flowchart LR\n  A@{ icon: "deck:skull", label: "Attacker" } --> B\n',
+    'flowchart LR\n  A@{ icon: "fa:fa-server", label: "Server" } --> B\n',
+    'sequenceDiagram\n  participant A\n  properties A: {"icon": "deck:server"}\n  A->>A: hi\n',
+  ]) {
+    await typeMermaid(page, refused);
+    await expect(error).toHaveText(
+      "Diagram not drawn. A box uses an icon outside the deck icon list, or a participant uses an icon.",
+    );
+  }
+  await typeMermaid(
+    page,
+    "flowchart LR\n  Mailbox --> Workstation\n  Workstation --> Fileserver\n",
+  );
+  await expectDiagramDrawn(page, ["Mailbox", "Workstation", "Fileserver"]);
+  page.off("request", record);
+  expect(asked).toEqual([]);
+  expect(frame.isDetached()).toBe(false);
+
   // The frame reloads itself when asked to draw this one text; other
   // diagrams pass through. It may still answer before the new document
   // loads, as a document that starts a navigation while drawing can.
@@ -1032,7 +1101,6 @@ test("the diagram frame makes no network request, and a frame that reloads is di
   });
   const reloading = "flowchart LR\n  Reloaded --> Frame\n";
   await typeMermaid(page, reloading);
-  const error = page.getByTestId(reportBuilderTestId("diagram-error"));
   await expect(error).toHaveText(
     "Diagram not drawn. The drawing holds content a slide cannot show.",
   );

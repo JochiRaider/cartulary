@@ -2,10 +2,11 @@
 // changes only the statements holding what it concerns, the class, style
 // and linkStyle statements naming it, and new lines for what it adds; every
 // other byte stays as the analyst wrote it. Text the editor writes is
-// canonical: quoted labels, an `id@` on every new arrow and palette
-// classes for colors.
+// canonical: quoted labels, an `id@` on every new arrow, palette classes
+// for colors and an icon form after the node for an icon.
 
-import { writtenLabel } from "./flowchart-label.ts";
+import { type DeckIconName, deckIconText } from "./deck-icons.ts";
+import { shownLabel, writtenLabel } from "./flowchart-label.ts";
 import {
   type ArrowColor,
   type BoxColor,
@@ -15,8 +16,10 @@ import {
 import {
   type FlowArrow,
   type Flowchart,
+  type FlowFormKey,
   type FlowGroup,
   type FlowHead,
+  type FlowIconForm,
   type FlowLineStyle,
   type FlowLink,
   type FlowMention,
@@ -41,10 +44,21 @@ export type FlowchartEdit =
       readonly box: string;
       readonly label: string;
     }
+  // A box is drawn as its shape or as an icon: giving it a shape takes its
+  // icon away.
   | {
       readonly kind: "set_box_shape";
       readonly box: string;
       readonly shape: FlowShape;
+    }
+  // Gives the box an icon of the deck icon list (Report Composition
+  // REQ-RC-119) or, with null, takes its icon away. The box keeps the label
+  // it shows, except that an icon box without a label shows its ID once its
+  // icon is gone, where its text gives it no other label.
+  | {
+      readonly kind: "set_box_icon";
+      readonly box: string;
+      readonly icon: DeckIconName | null;
     }
   | {
       readonly kind: "set_box_color";
@@ -469,6 +483,57 @@ function keepDeadClasses(
   }
 }
 
+// Mentions as statements that say what each says, in the order Mermaid
+// makes it so. Mermaid gives a node its icon form once it has read the next
+// node of its `&` list, so a form whose neighbours change goes on a line of
+// its own, where Mermaid applies it at once. `kept` tells the boxes that
+// stay; `said` tells whether a mention's ID, brackets and class say
+// anything.
+function mentionLines(
+  draft: Draft,
+  lists: readonly (readonly FlowMention[])[],
+  kept: (mention: FlowMention) => boolean,
+  said: (mention: FlowMention) => boolean,
+): string[] {
+  const effects: { mention: FlowMention; form: FlowIconForm | null }[] = [];
+  for (const list of lists) {
+    list.forEach((mention, index) => {
+      effects.push({ mention, form: null });
+      const before = list[index - 1];
+      if (before?.form) effects.push({ mention: before, form: before.form });
+    });
+    const last = list.at(-1);
+    if (last?.form) effects.push({ mention: last, form: last.form });
+  }
+  const live = effects.filter(({ mention }) => kept(mention));
+  const lines: string[] = [];
+  let line: string[] = [];
+  const end = () => {
+    if (line.length > 0) lines.push(line.join(" & "));
+    line = [];
+  };
+  live.forEach(({ mention, form }, index) => {
+    if (form) {
+      // A form right after its own mention stayed with it.
+      if (live[index - 1]?.mention === mention && !live[index - 1]?.form)
+        return;
+      end();
+      lines.push(mention.id + draft.slice(form.span));
+    } else if (live[index + 1]?.mention === mention && live[index + 1]?.form) {
+      line.push(draft.slice(mention.span));
+      end();
+    } else if (said(mention))
+      line.push(
+        draft.slice({
+          ...mention.span,
+          to: mention.form?.span.from ?? mention.span.to,
+        }),
+      );
+  });
+  end();
+  return lines;
+}
+
 interface ChainPlan {
   readonly dropBoxes: ReadonlySet<string>;
   readonly dropArrows: ReadonlySet<number>;
@@ -507,17 +572,17 @@ function rewrittenChain(
   )
     return null;
   // A bare mention outside groups that does not create its box says nothing.
-  const said = (mention: FlowMention) =>
-    st.parent !== null ||
-    mention.shape !== null ||
-    mention.className !== null ||
-    plan.creating.has(mention);
-  const mentions = (list: readonly FlowMention[]) => {
-    const kept = list.filter(said);
-    return kept.length === 0
-      ? []
-      : [kept.map((mention) => draft.slice(mention.span)).join(" & ")];
-  };
+  const mentions = (lists: readonly (readonly FlowMention[])[]) =>
+    mentionLines(
+      draft,
+      lists,
+      (mention) => !plan.dropBoxes.has(mention.id),
+      (mention) =>
+        st.parent !== null ||
+        mention.shape !== null ||
+        mention.className !== null ||
+        plan.creating.has(mention),
+    );
   if (states.includes("partial")) {
     const arrows = st.links.flatMap((link) =>
       link.arrows
@@ -533,7 +598,7 @@ function rewrittenChain(
             : arrowStatement(arrow.from, write, arrow.to);
         }),
     );
-    return [...mentions(groups.flat()), ...arrows];
+    return [...mentions(st.nodes), ...arrows];
   }
   const texts: string[] = [];
   let first = 0;
@@ -543,7 +608,7 @@ function rewrittenChain(
     const end = st.nodes[index]?.at(-1)?.span as TextSpan;
     if (index > first)
       texts.push(draft.text(start.line).slice(start.from, end.to));
-    else texts.push(...mentions(groups[first] ?? []));
+    else texts.push(...mentions([st.nodes[first] ?? []]));
     first = index + 1;
   }
   return texts;
@@ -831,11 +896,11 @@ function setBoxColor(
     const suffix = mention === target && name !== null ? `:::${name}` : "";
     if (mention.classSpan && isPalette(chart, mention.className, "box"))
       draft.replace(mention.classSpan, suffix);
-    else if (suffix)
-      draft.replace(
-        { line: mention.span.line, from: mention.span.to, to: mention.span.to },
-        suffix,
-      );
+    else if (suffix) {
+      // A class goes before the mention's icon form.
+      const at = mention.form?.span.from ?? mention.span.to;
+      draft.replace({ line: mention.span.line, from: at, to: at }, suffix);
+    }
   }
   for (const st of chart.statements)
     if (st.kind === "class" && isPalette(chart, st.className, "box"))
@@ -844,6 +909,166 @@ function setBoxColor(
     draft.insertAfter(lastLine(chart), [
       `${topIndent(draft, chart)}class ${box} ${name}`,
     ]);
+}
+
+// --- Icons -------------------------------------------------------------------
+
+type FormMention = FlowMention & { readonly form: FlowIconForm };
+
+// The box's mentions that carry an icon form, in the text's order. Mermaid
+// draws the icon of the last.
+const formMentions = (chart: Flowchart, box: string) =>
+  mentionsOf(chart, box).filter(
+    (mention): mention is FormMention => mention.form !== null,
+  );
+
+const formText = (members: readonly (readonly [FlowFormKey, string])[]) =>
+  `@{ ${members.map(([key, value]) => `${key}: ${value}`).join(", ")} }`;
+
+// A label an icon form can hold so that Mermaid shows exactly that text.
+// Mermaid reads a form's label as a markdown string.
+const formLabelWritable = (label: string) =>
+  label !== "" &&
+  !label.includes("\n") &&
+  shownLabel(label, "box", "markdown") === label;
+
+// The chart of text the editor wrote from a chart it read.
+function reread(text: string): Flowchart {
+  const reading = readFlowchart(text);
+  if (!reading.ok)
+    throw new Error(
+      `flowchart_edit_unread: ${reading.reason} at line ${reading.line}`,
+    );
+  return reading.chart;
+}
+
+function edited(chart: Flowchart, change: (draft: Draft) => void): string {
+  const draft = new Draft(chart);
+  change(draft);
+  return draft.print();
+}
+
+// A label for a box that has an icon. It goes in brackets as any box's
+// does, and the forms' own labels go. Mermaid shows no bracket label that
+// is the box's ID once a form gives the box an icon: the last form then
+// says that label too or, where no form can hold it, a mention on a line
+// after the last form does.
+function setIconBoxLabel(chart: Flowchart, box: string, label: string) {
+  const bare = reread(
+    edited(chart, (draft) => {
+      for (const mention of formMentions(chart, box))
+        if (mention.form.label !== null)
+          draft.replace(
+            mention.form.span,
+            formText(mention.form.members.filter(([key]) => key !== "label")),
+          );
+    }),
+  );
+  const bracketed = edited(bare, (draft) =>
+    setBoxLabel(draft, bare, box, label),
+  );
+  if (knownBox(reread(bracketed), box).label === label) return bracketed;
+  // Brackets the box has keep its shape and take the label; a box without
+  // brackets gets none.
+  const base = labelMention(bare, box) ? reread(bracketed) : bare;
+  const last = formMentions(base, box).at(-1) as FormMention;
+  if (formLabelWritable(label))
+    return edited(base, (draft) =>
+      draft.replace(
+        last.form.span,
+        formText([...last.form.members, ["label", `"${label}"`]]),
+      ),
+    );
+  const st = chains(base).find((chain) =>
+    chain.nodes.flat().includes(last),
+  ) as Chain;
+  return edited(base, (draft) =>
+    draft.insertAfter(st.lastLine, [
+      `${draft.indent(st.span.line)}${box}${shaped(knownBox(base, box).shape, label)}`,
+    ]),
+  );
+}
+
+function setBoxIcon(
+  chart: Flowchart,
+  box: string,
+  icon: DeckIconName | null,
+): string {
+  const found = knownBox(chart, box);
+  const forms = formMentions(chart, box);
+  if (icon === null) {
+    const plain = edited(chart, (draft) => {
+      for (const mention of forms) draft.replace(mention.form.span, "");
+    });
+    // A label a form gave moves into brackets.
+    const shown = knownBox(reread(plain), box).label;
+    return shown === found.label || found.label === ""
+      ? plain
+      : editFlowchart(reread(plain), {
+          kind: "set_box_label",
+          box,
+          label: found.label,
+        });
+  }
+  const written = `"${deckIconText(icon)}"`;
+  const last = forms.at(-1);
+  if (last)
+    return edited(chart, (draft) =>
+      draft.replace(
+        last.form.span,
+        formText(
+          last.form.members.map(([key, value]) =>
+            key === "icon" ? [key, written] : [key, value],
+          ),
+        ),
+      ),
+    );
+  // The form goes after the mention Mermaid takes the box's label from, or
+  // the box's first. Where Mermaid reads no form there (before a space and
+  // a link's ID or a `;`), and for a box only a style statement names, a
+  // mention on a line of its own holds it.
+  const target = labelMention(chart, box) ?? mentionsOf(chart, box)[0];
+  const formed = (members: readonly (readonly [FlowFormKey, string])[]) => {
+    if (target) {
+      const inline = edited(chart, (draft) =>
+        draft.replace(
+          { line: target.span.line, from: target.span.to, to: target.span.to },
+          formText(members),
+        ),
+      );
+      if (readFlowchart(inline).ok) return inline;
+    }
+    const index = target
+      ? chains(chart).findIndex((st) => st.nodes.flat().includes(target))
+      : -1;
+    const styled = chart.statements.findIndex(
+      (st) => st.kind === "style" && st.id === box,
+    );
+    const st = (
+      target
+        ? chains(chart)[index]
+        : chart.statements[outermost(chart, styled) ?? styled]
+    ) as FlowStatement;
+    return edited(chart, (draft) =>
+      draft.insertAfter(st.lastLine, [
+        `${draft.indent(st.span.line)}${box}${formText(members)}`,
+      ]),
+    );
+  };
+  const text = formed([["icon", written]]);
+  // Where the box showed its ID, the form says that label, or a mention
+  // after it does.
+  if (knownBox(reread(text), box).label === found.label) return text;
+  return formLabelWritable(found.label)
+    ? formed([
+        ["icon", written],
+        ["label", `"${found.label}"`],
+      ])
+    : editFlowchart(reread(text), {
+        kind: "set_box_label",
+        box,
+        label: found.label,
+      });
 }
 
 // Rewrites one arrow's link: in place when the link draws only that arrow,
@@ -867,12 +1092,17 @@ function rewriteArrow(
     return replaceStatement(draft, st, texts ?? []);
   }
   const line = draft.text(link.span.line);
-  const before = /\s/.test(line[link.span.from - 1] ?? " ") ? "" : " ";
   const after = /\s/.test(line[link.span.to] ?? " ") ? "" : " ";
-  draft.replace(
-    link.span,
-    `${before}${write.id === null ? "" : `${write.id}@`}${write.link}${after}`,
-  );
+  const written = `${write.id === null ? "" : `${write.id}@`}${write.link}${after}`;
+  // Mermaid takes no space between an icon form and a link's ID.
+  const node = st.nodes[st.links.indexOf(link)]?.at(-1);
+  if (node?.form && write.id !== null)
+    return draft.replace(
+      { line: link.span.line, from: node.span.to, to: link.span.to },
+      written,
+    );
+  const before = /\s/.test(line[link.span.from - 1] ?? " ") ? "" : " ";
+  draft.replace(link.span, `${before}${written}`);
 }
 
 // The arrow's label as written, for a link written anew.
@@ -1025,16 +1255,17 @@ function moveOut(
       replaceStatement(draft, st, texts ?? []);
       for (const mention of mentions)
         if (creating.has(mention)) created.set(mention.id, top);
-      const kept = mentions.filter(
-        (mention) =>
-          mention.shape !== null ||
-          mention.className !== null ||
-          creating.has(mention),
+      block.push(
+        ...mentionLines(
+          draft,
+          st.nodes,
+          (mention) => boxes.has(mention.id),
+          (mention) =>
+            mention.shape !== null ||
+            mention.className !== null ||
+            creating.has(mention),
+        ),
       );
-      if (kept.length > 0)
-        block.push(
-          kept.map((mention) => draft.slice(mention.span)).join(" & "),
-        );
       for (const arrow of arrows) {
         const found = chart.arrows[arrow] as FlowArrow;
         if (found.id !== null) arrowIds.set(found.id, top);
@@ -1141,11 +1372,17 @@ export function editFlowchart(chart: Flowchart, edit: FlowchartEdit): string {
       break;
     }
     case "set_box_label":
+      if (knownBox(chart, edit.box).icon !== null)
+        return setIconBoxLabel(chart, edit.box, edit.label);
       setBoxLabel(draft, chart, edit.box, edit.label);
       break;
     case "set_box_shape":
+      if (knownBox(chart, edit.box).icon !== null)
+        return editFlowchart(reread(setBoxIcon(chart, edit.box, null)), edit);
       setBoxShape(draft, chart, edit.box, edit.shape);
       break;
+    case "set_box_icon":
+      return setBoxIcon(chart, edit.box, edit.icon);
     case "set_box_color":
       setBoxColor(draft, chart, edit.box, edit.color);
       break;

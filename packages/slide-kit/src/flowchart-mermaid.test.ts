@@ -53,10 +53,14 @@ import mermaid from "/mermaid/mermaid.esm.mjs";
 import { purify } from "/mermaid/chunks/mermaid.esm/chunk-DLUCIBNR.mjs";
 import * as common from "/mermaid/chunks/mermaid.esm/chunk-WA6RL3DZ.mjs";
 import * as dagre from "/mermaid/chunks/mermaid.esm/dagre-WMVPSHVI.mjs";
+import * as deckIcons from "/kit/deck-icons.ts";
 import * as diagram from "/kit/diagram.ts";
 import * as flowModel from "/kit/flowchart-model.ts";
 import * as profile from "/kit/mermaid-profile.ts";
 import * as fonts from "/kit/fonts.ts";
+// The drawer registers the deck icon list; the helpers that draw with
+// Mermaid alone need it too.
+mermaid.registerIconPacks([deckIcons.deckIconPack()]);
 globalThis.kit = {
   purify,
   mermaid,
@@ -232,7 +236,9 @@ function drawnLabels(
         boxes: Object.fromEntries(
           [...db.getVertices()].map(([id, vertex]) => [
             id,
-            rows(find("g.node", "id", `${renderID}-${vertex.domId}`)),
+            rows(
+              find("g.node, g.icon-shape", "id", `${renderID}-${vertex.domId}`),
+            ),
           ]),
         ),
         arrows: db

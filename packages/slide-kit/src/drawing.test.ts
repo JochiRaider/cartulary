@@ -13,6 +13,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { ink, paper, slideText } from "./colors.ts";
+import { deckIconGlyphs, deckIconNames } from "./deck-icons.ts";
 import type { DiagramResult, MermaidEngine } from "./diagram.ts";
 import type {
   Block,
@@ -1162,6 +1163,236 @@ describe("slide kit drawing in Chromium", () => {
         refusedBy("sankey_links"),
         refusedBy("fishbone_causes"),
       ]);
+      expect(outside).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Report Composition RC-FIX-126, as far as the kit draws: boxes that name
+  // icons of the deck icon list under ELK and with hand placement, a name
+  // outside the list, and a participant's icon.
+  it("draws flowchart boxes with listed icons under ELK and with hand placement to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws", async () => {
+    const { page, context, outside, errors } = await openKit();
+    try {
+      const map = [
+        "flowchart LR",
+        '  ATT@{ icon: "deck:attacker", label: "Attacker" } -->|1 phish| WS[WS-207]@{ icon: "deck:workstation" }',
+        '  WS -->|2 token| DC@{ icon: "deck:server", label: "DC-01", form: "square" }',
+        "  DC --> DB[(Customer DB)]",
+        "  subgraph tenant[Tenant]",
+        '    M@{ icon: "deck:mail", label: "Mail", pos: "t", h: 64 }',
+        '    K[Key vault]:::red@{ icon: "deck:key" }',
+        "  end",
+        "  DC --> M",
+        "  M --> K",
+        "  classDef red fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b",
+      ].join("\n");
+      const used = [
+        "attacker",
+        "workstation",
+        "server",
+        "mail",
+        "key",
+      ] as const;
+      const positions = [
+        { box: "ATT", x: 80, y: 120 },
+        { box: "WS", x: 280, y: 120 },
+        { box: "DC", x: 480, y: 120 },
+        { box: "DB", x: 480, y: 300 },
+        { box: "M", x: 700, y: 100 },
+        { box: "K", x: 700, y: 280 },
+      ];
+      // Every icon of the list, each on a box of its own.
+      const every = [
+        "flowchart TB",
+        ...deckIconNames.map(
+          (name, at) => `  n${at}@{ icon: "deck:${name}", label: "${name}" }`,
+        ),
+      ].join("\n");
+      const items = [
+        { id: "icons-elk", body: diagram(map) },
+        { id: "icons-placed", body: diagram(map, { positions }) },
+        { id: "icons-every", body: diagram(every) },
+      ];
+      const first = await drawDiagrams(page, items);
+      expect(
+        first.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual(["flowchart", "flowchart", "flowchart"]);
+      // REQ-RC-113: a second drawing of each is the same bytes.
+      expect(await drawDiagrams(page, items)).toEqual(first);
+      const [elk = "", placed = "", all = ""] = first.map((result) =>
+        result.ok ? (result.svgs[0] ?? "") : "",
+      );
+      expect(placed).not.toBe(elk);
+      // Each glyph is the kit's own data, drawn as shapes: every element of
+      // every named icon is in the drawing as the kit holds it.
+      const drawn = (svg: string, name: (typeof deckIconNames)[number]) =>
+        deckIconGlyphs[name].every(([tag, attributes]) =>
+          new RegExp(
+            `<${tag}(?= )(?=[^>]* ${Object.entries(attributes)
+              .map(([attribute, value]) => `${attribute}="${value}"`)
+              .join("[^>]*>)(?=[^>]* ")}[^>]*>)`,
+          ).test(svg),
+        );
+      for (const name of used) {
+        expect(drawn(elk, name), name).toBe(true);
+        expect(drawn(placed, name), name).toBe(true);
+      }
+      for (const name of deckIconNames)
+        expect(drawn(all, name), name).toBe(true);
+      // The cylinder is a shape; no glyph is drawn that no box names.
+      expect(drawn(elk, "database")).toBe(false);
+      // A hand-placed icon box is drawn with its centre at the given point.
+      for (const position of positions)
+        expect(placed, position.box).toContain(
+          `transform="translate(${position.x}, ${position.y})"`,
+        );
+      // Nothing in an icon box is drawn from an address, a font glyph or an
+      // image, and Mermaid's placeholder for an unknown icon is not drawn.
+      for (const svg of [elk, placed, all]) {
+        for (const active of [
+          "<foreignObject",
+          "href",
+          "<script",
+          "<image",
+          "<a ",
+          "<use",
+          "filter",
+          "url(",
+          "Gradient",
+          "#087ebf",
+        ])
+          expect(svg).not.toContain(active);
+      }
+      // The deck's colors and no other. A glyph takes its box's line color:
+      // grey on a box the analyst has not colored, and the color's own
+      // line on a colored one.
+      const paints = await drawnPaints(page, [elk, placed, all]);
+      expect(
+        paints.map((paint) =>
+          [
+            ...new Set(
+              paint
+                .flatMap((found) => [found.fill, found.stroke])
+                .filter(
+                  (color): color is string =>
+                    color !== null && !deckDiagramColors.has(color),
+                ),
+            ),
+          ].sort(),
+        ),
+      ).toEqual([[], [], []]);
+      const glyphStrokes = await page.evaluate(
+        (svg) =>
+          Object.fromEntries(
+            [
+              ...new DOMParser()
+                .parseFromString(svg, "image/svg+xml")
+                .querySelectorAll("svg svg"),
+            ].map((glyph) => {
+              // The box's group: the nearest that holds its label too.
+              let box = glyph.parentElement;
+              while (box && !box.querySelector("text")) box = box.parentElement;
+              const strokes = new Set(
+                [...glyph.querySelectorAll("path, rect, circle, line")].map(
+                  (shape) =>
+                    `${shape.getAttribute("stroke")} ${shape.getAttribute("fill")} ${shape.getAttribute("stroke-width")}`,
+                ),
+              );
+              return [
+                box?.querySelector("text")?.textContent?.trim() ?? "",
+                [...strokes].sort(),
+              ];
+            }),
+          ),
+        elk,
+      );
+      expect(glyphStrokes).toEqual({
+        Attacker: [`${ink.grey} none 2px`],
+        "WS-207": [`${ink.grey} none 2px`],
+        "DC-01": [`${ink.grey} none 2px`],
+        Mail: [`${ink.grey} none 2px`],
+        "Key vault": [`${ink.red} none 2px`],
+      });
+      // Reveals and dimmed boxes treat an icon box as any box (REQ-RC-107).
+      const [revealed, dimmed] = await drawDiagrams(page, [
+        {
+          id: "icons-revealed",
+          body: diagram(map, {
+            reveals: [{ step: 1, boxes: ["DC"], arrows: [] }],
+          }),
+        },
+        { id: "icons-dimmed", body: diagram(map, { dimmed_boxes: ["ATT"] }) },
+      ]);
+      if (!revealed?.ok || !dimmed?.ok) throw new Error("refused");
+      const [before = "", after = ""] = revealed.svgs;
+      expect(revealed.svgs).toHaveLength(2);
+      expect(drawn(before, "server")).toBe(false);
+      expect(before).not.toContain("DC-01");
+      expect(drawn(before, "attacker")).toBe(true);
+      expect(drawn(after, "server")).toBe(true);
+      expect(after).toContain("DC-01");
+      const opacities = await page.evaluate((svg) => {
+        const opacity = (element: Element | null): number =>
+          element
+            ? Number(element.getAttribute("opacity") ?? "1") *
+              opacity(element.parentElement)
+            : 1;
+        const root = new DOMParser().parseFromString(
+          svg,
+          "image/svg+xml",
+        ).documentElement;
+        return {
+          texts: Object.fromEntries(
+            [...root.querySelectorAll("text")].map((text) => [
+              text.textContent?.trim() ?? "",
+              opacity(text),
+            ]),
+          ),
+          glyphs: [...root.querySelectorAll("svg svg")].map(opacity).sort(),
+        };
+      }, dimmed.svgs[0] ?? "");
+      expect(opacities.texts).toMatchObject({
+        Attacker: 0.4,
+        "WS-207": 1,
+        "DC-01": 1,
+        Mail: 1,
+      });
+      // One glyph of the five is faded with its box.
+      expect(opacities.glyphs).toEqual([0.4, 1, 1, 1, 1]);
+      // What is refused is refused before Mermaid draws: an icon outside
+      // the list, an icon of another pack, a participant's icon, and a
+      // size Mermaid would write into the drawing as no length.
+      const refusals = await drawDiagrams(
+        page,
+        [
+          'flowchart LR\n  A@{ icon: "deck:fingerprint", label: "Print" } --> B',
+          'flowchart LR\n  A@{ icon: "deck:server" } --> B@{ icon: "mdi:server" }',
+          'flowchart LR\n  A@{ icon: "server" } --> B',
+          'sequenceDiagram\n  participant A\n  properties A: {"icon": "deck:server"}\n  A->>A: hi',
+          'flowchart LR\n  A@{ icon: "deck:server", h: "abc" } --> B',
+          'flowchart LR\n  A@{ icon: "deck:server", h: -20 } --> B',
+          'flowchart LR\n  A@{ icon: "deck:server", w: .inf } --> B',
+        ].map((text, index) => ({
+          id: `icons-refused-${index}`,
+          body: diagram(text),
+        })),
+      );
+      expect(
+        refusals.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual([
+        { reason: "diagram_construct_refused", construct: "icon" },
+        { reason: "diagram_construct_refused", construct: "icon" },
+        { reason: "diagram_construct_refused", construct: "icon" },
+        { reason: "diagram_construct_refused", construct: "icon" },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+      ]);
+      // No glyph came from outside the page, and the browser was handed
+      // nothing it could not draw.
       expect(outside).toEqual([]);
       expect(errors).toEqual([]);
     } finally {

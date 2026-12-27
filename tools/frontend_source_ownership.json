@@ -344,6 +344,7 @@
         "apps/web/src/reportBuilder/editor/BlockDrawer.tsx",
         "apps/web/src/reportBuilder/editor/BlockPreview.tsx",
         "apps/web/src/reportBuilder/editor/ChangedMenu.tsx",
+        "apps/web/src/reportBuilder/editor/DeckIconGlyph.tsx",
         "apps/web/src/reportBuilder/editor/DiagramEditor.test.tsx",
         "apps/web/src/reportBuilder/editor/DiagramEditor.tsx",
         "apps/web/src/reportBuilder/editor/DrawingOverlay.tsx",

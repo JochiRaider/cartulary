@@ -4,6 +4,7 @@
 // the page that shows the slide, so text is measured with the page's fonts.
 // The host supplies the pinned Mermaid; the kit imports nothing at run time.
 
+import { deckIconPack } from "./deck-icons.ts";
 import {
   allowedDiagramType,
   checkDiagramKeywords,
@@ -27,6 +28,7 @@ export interface MermaidEngine {
   initialize(config: unknown): void;
   detectType(text: string, config?: unknown): string;
   registerLayoutLoaders(loaders: unknown[]): void;
+  registerIconPacks(packs: unknown[]): void;
   render(id: string, text: string): Promise<{ svg: string }>;
   mermaidAPI: {
     getDiagramFromText(text: string): Promise<{ type: string; db: unknown }>;
@@ -76,8 +78,9 @@ const fault = (reason: DiagramFault["reason"]): DiagramResult => ({
   fault: { reason, construct: null },
 });
 
-// One drawer per page: it registers the placed layout once and draws one
-// diagram at a time, because Mermaid's configuration is global.
+// One drawer per page: it registers the placed layout and the deck icon
+// list once and draws one diagram at a time, because Mermaid's configuration
+// is global.
 export function createDiagramDrawer(
   document: Document,
   mermaid: MermaidEngine,
@@ -87,6 +90,9 @@ export function createDiagramDrawer(
   mermaid.registerLayoutLoaders([
     placedLayoutLoader(placedLayoutName, layoutParts, () => positions),
   ]);
+  // The list's glyphs are inline data (REQ-RC-119). A pack with a loader
+  // would fetch while drawing, and none is registered.
+  mermaid.registerIconPacks([deckIconPack()]);
   let queue: Promise<unknown> = Promise.resolve();
   const drawOne = async (
     body: DiagramBody,
@@ -244,7 +250,8 @@ function flowParts(root: SVGSVGElement, db: unknown, renderID: string) {
     const element = vertex.domId
       ? byID.get(`${renderID}-${vertex.domId}`)
       : undefined;
-    if (element?.matches("g.node")) boxes.set(name, element);
+    // Mermaid draws an icon box as a group of its own class.
+    if (element?.matches("g.node, g.icon-shape")) boxes.set(name, element);
   }
   // An arrow's path and its label carry its edge ID; the label is drawn in
   // its own group beside the path.

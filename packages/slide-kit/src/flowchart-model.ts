@@ -3,6 +3,7 @@
 // text (`misreadLine`): where they disagree, the drawing editor's reading is
 // not what Mermaid draws, and the editor refuses the text from that line.
 
+import { deckIconOf } from "./deck-icons.ts";
 import { type LabelType, shownLabel } from "./flowchart-label.ts";
 import { type PaletteClass, paletteClass } from "./flowchart-palette.ts";
 import {
@@ -27,7 +28,13 @@ interface FlowDB {
   getDirection(): string | undefined;
   getVertices(): Map<
     string,
-    { text?: string; type?: string; labelType?: string; classes: string[] }
+    {
+      text?: string;
+      type?: string;
+      labelType?: string;
+      classes: string[];
+      icon?: unknown;
+    }
   >;
   getEdges(): readonly {
     id?: string;
@@ -90,6 +97,7 @@ export function flowchartModelFromDB(db: unknown): FlowchartModel {
         group: parentOf.get(id) ?? null,
         color: boxColor(vertex.classes),
         classes: [...vertex.classes],
+        icon: deckIconOf(vertex.icon),
       }),
     );
   const arrows = flow.getEdges().map((edge, index): FlowModelArrow => {
@@ -138,6 +146,7 @@ const boxFacts = (box: FlowModelBox | undefined) =>
     box.group,
     box.color,
     box.classes,
+    box.icon,
   ];
 const arrowFacts = (arrow: FlowModelArrow | undefined) =>
   arrow && [

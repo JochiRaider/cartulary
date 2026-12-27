@@ -218,6 +218,54 @@ const fishboneCauses = (count: number) => {
   return lines.join("\n");
 };
 
+// Texts for Report Composition RC-FIX-126: a map whose boxes name icons of
+// the deck icon list, the hand placement of its boxes, and a flowchart with
+// every icon of Table 9-C on a box of its own.
+const iconMap = (icons: boolean) =>
+  [
+    "flowchart LR",
+    icons
+      ? '  ATT@{ icon: "deck:attacker", label: "Attacker" } -->|1 phish| WS[WS-207]@{ icon: "deck:workstation" }'
+      : "  ATT[Attacker] -->|1 phish| WS[WS-207]",
+    icons
+      ? '  WS -->|2 token| DC@{ icon: "deck:server", label: "DC-01" }'
+      : "  WS -->|2 token| DC[DC-01]",
+    "  DC --> DB[(Customer DB)]",
+    "  subgraph tenant[Tenant]",
+    icons ? '    M@{ icon: "deck:mail", label: "Mail" }' : "    M[Mail]",
+    icons
+      ? '    K[Key vault]:::red@{ icon: "deck:key" }'
+      : "    K[Key vault]:::red",
+    "  end",
+    "  DC --> M",
+    "  M --> K",
+    "  classDef red fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b",
+  ].join("\n");
+// A deck holds its hand placements in the order of their boxes' names.
+const iconMapPositions = [
+  { box: "ATT", x: 80, y: 120 },
+  { box: "DB", x: 480, y: 300 },
+  { box: "DC", x: 480, y: 120 },
+  { box: "K", x: 700, y: 280 },
+  { box: "M", x: 700, y: 100 },
+  { box: "WS", x: 280, y: 120 },
+];
+const deckIconList = [
+  "server workstation laptop phone printer camera container controller storage usb",
+  "internet cloud firewall router switch wifi vpn",
+  "user group admin service-account attacker",
+  "mail database file folder backup web api chat",
+  "key lock certificate shield alert",
+  "script terminal malware command-and-control",
+  "building",
+].flatMap((group) => group.split(" "));
+const everyIcon = [
+  "flowchart TB",
+  ...deckIconList.map(
+    (name, at) => `  n${at}@{ icon: "deck:${name}", label: "${name}" }`,
+  ),
+].join("\n");
+
 // A deck of one slide for each diagram text, the diagram filling the slide.
 const diagramDeck = (texts: readonly string[]) => ({
   schema_id: "cartulary.report_composition.v2",
@@ -470,6 +518,35 @@ describe("deck stage in the installed renderer", () => {
     expect(again.result.pdf_sha256).toBe(result.pdf_sha256);
   }, 300_000);
 
+  // RC-FIX-126 through the installed renderer. A diagram that is not drawn
+  // refuses the whole export, so a rendered outcome says each flowchart
+  // drew its icons from the glyph data the installation holds; an icon
+  // outside the list is among the refusals below.
+  it("exports flowcharts whose boxes name deck icons, laid out by ELK, placed by hand and with every icon of the list, twice to the same PDF, which is not the PDF of the same boxes without icons", async () => {
+    const kit = await installed();
+    expect(deckIconList).toHaveLength(40);
+    const deckOf = (icons: boolean) => {
+      const deck = diagramDeck([iconMap(icons), iconMap(icons), everyIcon]);
+      const placed = deck.slides[1]?.rows[0]?.columns[0]?.blocks[0]?.diagram;
+      if (!placed) throw new Error("the deck holds no second diagram");
+      Object.assign(placed, { positions: iconMapPositions });
+      return deck;
+    };
+    const deck = deckOf(true);
+    const { result, pdf } = await runStage(kit, request(kit, deck, "slides"));
+    if (result.outcome !== "rendered" || !pdf)
+      throw new Error(JSON.stringify(result.refusal));
+    expect(result.page_count).toBe(3);
+    const loaded = await PDFDocument.load(pdf, { updateMetadata: false });
+    expect(loaded.getPageCount()).toBe(3);
+    expect(kit.pdf.pdfHoldsForbiddenName(loaded)).toBe(false);
+    const again = await runStage(kit, request(kit, deck, "slides"));
+    expect(again.result.pdf_sha256).toBe(result.pdf_sha256);
+    const plain = await runStage(kit, request(kit, deckOf(false), "slides"));
+    expect(plain.result.outcome).toBe("rendered");
+    expect(plain.result.pdf_sha256).not.toBe(result.pdf_sha256);
+  }, 300_000);
+
   it("refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF", async () => {
     const kit = await installed();
     type Diagram = { mermaid: string };
@@ -577,6 +654,26 @@ describe("deck stage in the installed renderer", () => {
       [diagramDeck([sankeyLinks(161)]), chartAt("sankey_links")],
       [diagramDeck([fishboneCauses(161)]), chartAt("fishbone_causes")],
       [diagramDeck(["sankey\n\nA,B,-5\nA,C,10"]), chartAt(null)],
+      // RC-FIX-126: an icon outside the deck icon list, an icon of another
+      // pack, and a sequence participant's icon.
+      [
+        diagramDeck([
+          'flowchart LR\n  A@{ icon: "deck:skull", label: "Attacker" } --> B',
+        ]),
+        chartAt("icon"),
+      ],
+      [
+        diagramDeck([
+          'flowchart LR\n  A@{ icon: "fa:fa-server", label: "Server" } --> B',
+        ]),
+        chartAt("icon"),
+      ],
+      [
+        diagramDeck([
+          'sequenceDiagram\n  participant A\n  properties A: {"icon": "deck:server"}\n  A->>A: hi',
+        ]),
+        chartAt("icon"),
+      ],
     ];
     for (const [name, changes, refusal] of cases)
       refusals.push([await broken(name, changes), refusal]);

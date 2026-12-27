@@ -365,7 +365,7 @@
           "scenario_report_builder_chart_pages"
         ],
         "titles": [
-          "A bar and line chart, a pie chart, a quadrant chart, a Sankey and a fishbone draw in the builder and in Present, and each PDF page matches its slide within 1 px"
+          "A bar and line chart, a pie chart, a quadrant chart, a Sankey, a fishbone and flowcharts with deck icons draw in the builder and in Present, and each PDF page matches its slide within 1 px"
         ]
       },
       "evidence_class": "browser",
@@ -1627,6 +1627,7 @@
         "titles": [
           "drawing changes add a box or an arrow as new lines only, place a dropped box by hand, and target the copied sources at the new part",
           "drawing changes delete a box with its placement, its arrows and the sources naming them, and focus the first box left",
+          "drawing changes give a box an icon of the deck icon list, change it and take it away on the box's own line, keeping its label, placement and sources",
           "drawing changes number a new arrow after the arrows labelled with whole numbers",
           "drawing changes relabel in place with spaces cleaned, refuse a label no drawing can show, and refuse text the editor cannot read"
         ]
@@ -2871,6 +2872,7 @@
           "deck stage in the installed renderer draws every page's slide text into the print page and never the speaker notes",
           "deck stage in the installed renderer exports a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds, twice to the same PDF",
           "deck stage in the installed renderer exports a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds, twice to the same PDF",
+          "deck stage in the installed renderer exports flowcharts whose boxes name deck icons, laid out by ELK, placed by hand and with every icon of the list, twice to the same PDF, which is not the PDF of the same boxes without icons",
           "deck stage in the installed renderer refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF",
           "deck stage in the installed renderer renders the six shared decks in both page modes with the expected pages, repeatably and with nothing unsafe"
         ],
@@ -2964,6 +2966,7 @@
           "slide kit drawing in Chromium draws a hand-placed flowchart to the same SVG bytes twice and keeps every box in place while reveals are hidden",
           "slide kit drawing in Chromium draws a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds to the same bytes twice, the Sankey without a gradient and with room for every node, and refuses each one past its bound by name",
           "slide kit drawing in Chromium draws each allowed diagram type and refuses other types and Table 9-A constructs before any request leaves the page",
+          "slide kit drawing in Chromium draws flowchart boxes with listed icons under ELK and with hand placement to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws",
           "slide kit drawing in Chromium draws slide text as characters so markup, template syntax and scripts run nothing",
           "slide kit drawing in Chromium fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole",
           "slide kit drawing in Chromium fades dimmed boxes with every arrow they touch and every group they fill, and hides an arrow while either of its ends is hidden",
@@ -3319,6 +3322,7 @@
         "file": "packages/slide-kit/src/diagram-checks.test.ts",
         "titles": [
           "slide kit diagram checks allow the types REQ-RC-110 builds and no other Mermaid type",
+          "slide kit diagram checks hold the deck icon list of Table 9-C as forty names in seven groups, each with a glyph of plain strokes",
           "slide kit diagram checks plan a Sankey in the columns Mermaid lays out and refuse values and circles it cannot",
           "slide kit diagram checks refuse drawings over each Table 9-A size limit",
           "slide kit diagram checks refuse each Table 9-A construct by name before Mermaid draws",
@@ -3351,6 +3355,7 @@
           "slide kit flowchart edits change only the lines naming what they edit and make exactly their change, for every edit kind on 300 generated charts",
           "slide kit flowchart edits color boxes and arrows with palette classes defined once after the last statement and leave an analyst's classes alone",
           "slide kit flowchart edits draw palette box text at a contrast ratio of at least 4.5:1 on its fill",
+          "slide kit flowchart edits give a box an icon, change it and take it away in the box's own text, keeping the label the box shows",
           "slide kit flowchart edits give new box, arrow and group IDs no box, arrow, group, class or generated arrow ID uses",
           "slide kit flowchart edits keep linkStyle indexes on their arrows and drop the indexes and lines of deleted arrows",
           "slide kit flowchart edits refuse unknown boxes, arrows and groups, used or unreadable IDs and unwritable arrows with a clear error",
@@ -3384,6 +3389,7 @@
           "slide kit flowchart text follows Mermaid's membership, edge order and arrow IDs for chains, & and nodes named in several groups",
           "slide kit flowchart text keeps every byte in one piece of one line, so edits print from the same lines",
           "slide kit flowchart text reads 1,000 generated flowcharts and prints each back byte for byte",
+          "slide kit flowchart text reads a box's icon form: the icon, the label the form gives, the label Mermaid clears, and where in an & list Mermaid applies it",
           "slide kit flowchart text reads every bracket shape, edge type and length of classic syntax",
           "slide kit flowchart text reads the incident map's groups, shapes, labels, arrows and lines",
           "slide kit flowchart text refuses each construct it does not read at its line"

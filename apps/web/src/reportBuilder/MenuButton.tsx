@@ -41,6 +41,11 @@ export interface MenuOrigin {
 export interface MenuItem {
   readonly key: string;
   readonly label: string;
+  /**
+   * A picture of what the item chooses, drawn before its label. It is
+   * decoration: the label names the item.
+   */
+  readonly glyph?: ReactNode;
   readonly testId?: StableTestId;
   /** False shows the item as unavailable. */
   readonly enabled?: boolean;
@@ -150,6 +155,7 @@ function MenuList({
         } as const;
         return item.checked === undefined ? (
           <MenuItemControl key={item.key} role="menuitem" {...shared}>
+            {item.glyph}
             {item.label}
           </MenuItemControl>
         ) : (
@@ -159,6 +165,7 @@ function MenuList({
             role="menuitemradio"
             {...shared}
           >
+            {item.glyph}
             {item.label}
           </MenuItemControl>
         );

@@ -119,7 +119,8 @@ the text, and the diagram on the slide redraws shortly after you stop typing.
 Text that does not draw is still saved, and the builder says why, at the
 foot of the block on the canvas and in the drawer: a parse error with its
 line, another diagram type, or a construct the builder never draws. Those constructs are configuration directives and front matter, links
-and click actions, a box's image or icon, `url(` in styles, a Gantt chart's
+and click actions, a box's image, an icon outside the deck icon list (see
+*Icons on flowchart boxes*) or on a sequence participant, `url(` in styles, a Gantt chart's
 `excludes` (working days), and diagrams larger than 80 boxes or 160 arrows (24
 participants or 160 messages in a sequence; 160 tasks, events or states; 400
 plotted values in a bar and line chart; 160 slices in a pie chart; 160 points
@@ -275,6 +276,47 @@ cover the cause drawn nearest to it.
 as typed. A quadrant chart draws it as typed too, in the title and in a name
 in double quotes.
 
+### Icons on flowchart boxes
+
+A flowchart box can show one icon from the deck icon list, drawn above the
+box's label in place of its outline. The list holds forty icons:
+
+| Group | Icons |
+| --- | --- |
+| Hosts and devices | `server`, `workstation`, `laptop`, `phone`, `printer`, `camera`, `container`, `controller`, `storage`, `usb` |
+| Networks | `internet`, `cloud`, `firewall`, `router`, `switch`, `wifi`, `vpn` |
+| People and accounts | `user`, `group`, `admin`, `service-account`, `attacker` |
+| Data and services | `mail`, `database`, `file`, `folder`, `backup`, `web`, `api`, `chat` |
+| Security | `key`, `lock`, `certificate`, `shield`, `alert` |
+| Code and tools | `script`, `terminal`, `malware`, `command-and-control` |
+| Places | `building` |
+
+In drawing editing, **Shape** lists each icon by its picture and its name
+after the shapes, and **No icon** takes the icon away. In the text, write
+`deck:` and the icon's name in a form directly after the box, on one line:
+
+```text
+flowchart LR
+  atk@{ icon: "deck:attacker", label: "Attacker" } -->|phish| ws[WS-207]@{ icon: "deck:workstation" }
+  ws --> dc@{ icon: "deck:server", label: "DC-01" }
+```
+
+- The label is the text in the box's brackets, or the form's `label`. A box
+  with neither shows its icon and no text: Mermaid drops the label that would
+  repeat the box's name. The Shape tool keeps the label the box showed.
+- Put a space after each colon and none between the box and `@{`. Mermaid
+  reads `icon:"deck:server"` as no icon, and does not parse `ws @{`.
+- The icon is drawn in the box's line color: grey, or the color you gave the
+  box. Mermaid's `form`, `pos`, `h` and `w` members work as it documents
+  them; the icon is 48 units tall unless `h` says otherwise.
+- Setting a shape on a box with an icon removes the icon, since an icon box
+  has no outline to shape.
+- Every icon ships with the builder and the PDF renderer, so a deck draws the
+  same picture in both and asks nothing of the network. An icon outside the
+  list, an icon of another Mermaid icon pack, or an icon on a sequence
+  participant is not drawn, and the builder says **Diagram not drawn. A box
+  uses an icon outside the deck icon list, or a participant uses an icon.**
+
 ### Editing a flowchart as a drawing
 
 Click a selected flowchart again, or choose **Edit drawing** in the ribbon, to
@@ -293,7 +335,8 @@ tools:
 - **Double-click**, Enter or F2 edits the focused part's label in place;
   Enter, Escape or clicking elsewhere keeps what you typed.
 - **Add box**, **Add group**, **Shape**, **Color**, **Line** and **Delete**
-  act on the focused part. Deleting a group keeps its boxes. **Line** sets the
+  act on the focused part. **Shape** also gives a box an icon of the deck
+  icon list. Deleting a group keeps its boxes. **Line** sets the
   line and its arrowheads: at the end, at the start, at both ends or none.
   An arrowhead at the start turns the arrow around, since Mermaid draws a
   single arrowhead only at an arrow's end.
@@ -555,8 +598,8 @@ is unconfirmed, recover that same request.
 
 - Report Composition NLSpec 2.6.1, §§5 to 7 and 9 to 14 (deck lifecycle,
   access, document, diagrams, images, exports, builder, limits and fixed rules),
-  2.7.0 for the bar and line chart and the pie chart, and 2.9.0 for the
-  quadrant chart, the Sankey and the fishbone.
+  2.7.0 for the bar and line chart and the pie chart, 2.8.0 for the deck
+  icon list, and 2.9.0 for the quadrant chart, the Sankey and the fishbone.
 - Core 04 REQ-04-046d to REQ-04-046h (deck security rules).
 - Core 01 REQ-01-478b and REQ-01-479, and Reporting REQ-RPT-107b (generated
   report list and files).

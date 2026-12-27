@@ -18,7 +18,7 @@ const constructs: Readonly<Record<DiagramConstruct, string>> = {
   link: "It uses a link statement.",
   links: "It uses a links statement.",
   img: "A box uses an image (img).",
-  icon: "A box or participant uses an icon.",
+  icon: "A box uses an icon outside the deck icon list, or a participant uses an icon.",
   url: "A style uses url().",
   excludes: "A Gantt chart uses excludes.",
   flowchart_boxes: "A flowchart holds at most 80 boxes.",

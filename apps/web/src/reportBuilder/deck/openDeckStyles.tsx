@@ -100,6 +100,10 @@ ${root} .rb-menu {
   border: 1px solid ${cssToken("--ct-colors-hairline-strong")};
   border-radius: ${cssToken("--ct-component-button-secondary-rounded")};
   box-shadow: ${cssToken("--ct-elevation-popover")};
+  /* A long menu, such as the shapes and deck icons, scrolls inside the
+     window; the focused item is scrolled into view. */
+  max-block-size: calc(100vh - 14rem);
+  overflow-y: auto;
 }
 
 ${root} .rb-menu--point {
@@ -111,6 +115,14 @@ ${root} .rb-menu-item {
   min-block-size: 32px;
   padding: ${cssToken("--ct-spacing-xxs")} ${cssToken("--ct-spacing-sm")};
   white-space: nowrap;
+}
+
+/* A deck icon's glyph before its name, in the item's text color. */
+${root} .rb-menu-item .rb-deck-icon {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-inline-end: ${cssToken("--ct-spacing-xs")};
 }
 
 /* The ring sits inside the item, where the menu does not clip it. */

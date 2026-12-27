@@ -118,6 +118,19 @@ async function expectInstalledLicenses(root: URL) {
   ])
     expect((await stat(new URL(license, root))).size).toBeGreaterThan(1024);
   const notice = await readFile(new URL("NOTICE", root), "utf8");
+  // The deck icon glyphs are copied from an icon family, whose license text
+  // the file that holds them carries.
+  const glyphs = "runtime/slide-kit/src/deck-icon-glyphs.ts";
+  expect(notice).toContain(
+    `\n  deck icon glyphs, from the Lucide icon family: ${glyphs}\n`,
+  );
+  const glyphSource = await readFile(new URL(glyphs, root), "utf8");
+  for (const line of [
+    "//   ISC License",
+    "//   Permission to use, copy, modify, and/or distribute this software for any",
+    "//   The MIT License (MIT) (for the icons listed above)",
+  ])
+    expect(glyphSource.split("\n")).toContain(line);
   const named = (kind: string) =>
     [...notice.matchAll(new RegExp(`^  ${kind} (\\S+) (\\S+): `, "gmu"))]
       .map((match) => `${match[1]} ${match[2]}`)
