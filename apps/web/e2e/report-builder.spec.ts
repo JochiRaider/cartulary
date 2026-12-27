@@ -1023,10 +1023,11 @@ test("the diagram frame makes no network request, and a frame that reloads is di
   expect(fresh.isDetached()).toBe(false);
 });
 
-// REQ-RC-110: the frame carries Mermaid's chunks for the five deck diagram
-// types and no other type's (vite.config.ts), so each of the five draws in
-// the built frame, and another type is named as one a slide does not draw.
-test("the diagram frame draws a flowchart, a sequence, a Gantt chart, a timeline and a state diagram, and names a pie chart as a type a slide does not draw", async ({
+// REQ-RC-110: the frame carries Mermaid's chunks for the deck's diagram
+// types and no other type's (vite.config.ts), so each type draws in the
+// built frame, and another type is named as one a slide does not draw. A
+// chart past its Table 9-A bound is named by its construct (RC-FIX-125).
+test("the diagram frame draws each allowed diagram type, names a chart past its bound, and names a class diagram as a type a slide does not draw", async ({
   testActorPage: page,
 }) => {
   test.setTimeout(180_000);
@@ -1059,16 +1060,60 @@ test("the diagram frame draws a flowchart, a sequence, a Gantt chart, a timeline
       "stateDiagram-v2\n  [*] --> Open\n  Open --> Contained\n",
       ["Open", "Contained"],
     ],
+    [
+      'xychart\n  title "Sign-in failures"\n  x-axis "Day" ["3 Nov", "4 Nov"]\n  y-axis "Count" 0 --> 100\n  bar "Failed" [42, 61]\n  line "Locked out" [2, 5]\n',
+      ["Sign-in failures", "Day", "3 Nov", "Count", "Failed", "Locked out"],
+    ],
+    // The pie chart is the type Mermaid's Langium-based parser reads.
+    [
+      'pie showData\n  title Access by vector\n  "Phishing" : 3\n  "Stolen credentials" : 1\n',
+      ["Access by vector", "Phishing [3]", "Stolen credentials [1]", "75%"],
+    ],
   ];
   for (const [text, labels] of drawn) {
     await typeMermaid(page, text);
     await expectDiagramDrawn(page, labels);
   }
-  await typeMermaid(page, 'pie\n  "Phishing" : 3\n');
-  await expect(
-    page.getByTestId(reportBuilderTestId("diagram-error")),
-  ).toHaveText(
-    "Diagram not drawn. Only flowchart, sequence, Gantt, timeline and state diagrams are drawn.",
+  const error = page.getByTestId(reportBuilderTestId("diagram-error"));
+  const ones = (count: number) => Array.from({ length: count }, () => 1);
+  await typeMermaid(page, `xychart\n  line [${ones(401).join(", ")}]\n`);
+  await expect(error).toHaveText(
+    "Diagram not drawn. A bar and line chart plots at most 400 values.",
+  );
+  await typeMermaid(
+    page,
+    `pie\n${ones(161)
+      .map((value, slice) => `  "s${slice}" : ${value}`)
+      .join("\n")}\n`,
+  );
+  await expect(error).toHaveText(
+    "Diagram not drawn. A pie chart holds at most 160 slices.",
+  );
+  // A chart Mermaid cannot lay out is not handed to it: a statement with
+  // fewer values than the axis has categories, and a bar below the start of
+  // its axis. This row fails on any error the browser logs.
+  for (const [unplaced, placed, label] of [
+    [
+      'xychart\n  x-axis ["a", "b", "c"]\n  bar [5]\n',
+      'xychart\n  title "Given"\n  x-axis ["a", "b", "c"]\n  bar [5, 6, 7]\n',
+      "Given",
+    ],
+    [
+      'xychart\n  x-axis ["a", "b"]\n  y-axis "n" 100 --> 500\n  bar [42, 300]\n',
+      'xychart\n  title "Within"\n  x-axis ["a", "b"]\n  y-axis "n" 0 --> 500\n  bar [42, 300]\n',
+      "Within",
+    ],
+  ] as const) {
+    await typeMermaid(page, unplaced);
+    await expect(error).toHaveText(
+      "Diagram not drawn. The diagram could not be laid out.",
+    );
+    await typeMermaid(page, placed);
+    await expectDiagramDrawn(page, [label]);
+  }
+  await typeMermaid(page, "classDiagram\n  class Host\n");
+  await expect(error).toHaveText(
+    "Diagram not drawn. Only flowcharts, sequences, Gantt charts, timelines, state diagrams, bar and line charts and pie charts are drawn.",
   );
 });
 

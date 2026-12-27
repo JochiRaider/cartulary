@@ -6,6 +6,7 @@ import {
   checkDiagramModel,
   checkDiagramPreamble,
   type DiagramType,
+  diagramTypes,
 } from "./diagram-checks.ts";
 import {
   deckMermaidProfile,
@@ -21,7 +22,7 @@ const many = <T>(count: number, item: (index: number) => T) =>
   Array.from({ length: count }, (_, index) => item(index));
 
 describe("slide kit diagram checks", () => {
-  it("allow flowchart, sequence, gantt, timeline and state and no other Mermaid type", () => {
+  it("allow the types REQ-RC-110 builds and no other Mermaid type", () => {
     expect(deckMermaidProfile().layout).toBe("elk");
     expect(deckMermaidProfile({ placed: true }).layout).toBe(
       "cartulary-placed",
@@ -33,12 +34,22 @@ describe("slide kit diagram checks", () => {
     expect(allowedDiagramType("gantt")).toBe("gantt");
     expect(allowedDiagramType("timeline")).toBe("timeline");
     expect(allowedDiagramType("stateDiagram")).toBe("state");
+    expect(allowedDiagramType("xychart")).toBe("xychart");
+    expect(allowedDiagramType("pie")).toBe("pie");
+    expect(diagramTypes).toEqual([
+      "flowchart",
+      "sequence",
+      "gantt",
+      "timeline",
+      "state",
+      "xychart",
+      "pie",
+    ]);
     for (const other of [
       "flowchart-elk",
       "classDiagram",
       "class",
       "er",
-      "pie",
       "mindmap",
       "journey",
       "gitGraph",
@@ -46,7 +57,7 @@ describe("slide kit diagram checks", () => {
       "quadrantChart",
       "requirement",
       "sankey",
-      "xychart",
+      "ishikawa",
       "block",
       "packet",
       "architecture",
@@ -209,7 +220,7 @@ describe("slide kit diagram checks", () => {
     ).toBeNull();
   });
 
-  it("refuse drawings over the box, arrow, participant, message, task, event and state limits", () => {
+  it("refuse drawings over each Table 9-A size limit", () => {
     const flow = (vertices: number, edges: number) => ({
       getVertices: () => new Map(many(vertices, (index) => [`v${index}`, {}])),
       getEdges: () => many(edges, () => ({})),
@@ -271,5 +282,86 @@ describe("slide kit diagram checks", () => {
     expect(checkDiagramModel("state", state(161, 0))).toEqual(
       refused("state_states"),
     );
+
+    // Every bar and line statement counts what it plots.
+    const xychart = (...plots: number[]) => ({
+      getXYChartData: () => ({
+        yAxis: { min: 1, max: 1 },
+        plots: plots.map((values) => ({
+          type: "line",
+          data: many(values, () => ["x", 1]),
+        })),
+      }),
+    });
+    expect(checkDiagramModel("xychart", xychart(400))).toBeNull();
+    expect(
+      checkDiagramModel("xychart", xychart(100, 100, 100, 100)),
+    ).toBeNull();
+    expect(checkDiagramModel("xychart", xychart())).toBeNull();
+    expect(checkDiagramModel("xychart", xychart(401))).toEqual(
+      refused("xychart_values"),
+    );
+    expect(checkDiagramModel("xychart", xychart(200, 200, 1))).toEqual(
+      refused("xychart_values"),
+    );
+
+    // A chart Mermaid cannot place fails layout before it is drawn: a
+    // category without a value, and a bar before the start of its axis.
+    const placed = (
+      axis: readonly [number, number],
+      ...plots: readonly (readonly [string, ...(number | undefined)[]])[]
+    ) =>
+      checkDiagramModel("xychart", {
+        getXYChartData: () => ({
+          yAxis: { min: axis[0], max: axis[1] },
+          plots: plots.map(([type, ...values]) => ({
+            type,
+            data: values.map((value, at) => [`c${at}`, value]),
+          })),
+        }),
+      });
+    const unplaced = { reason: "diagram_layout_failed", construct: null };
+    expect(placed([0, 10], ["bar", 0, 5, 10], ["line", 3, 4, 5])).toBeNull();
+    expect(placed([0, 10], ["bar", 5, undefined, undefined])).toEqual(unplaced);
+    expect(placed([0, 10], ["line", 5, 6, undefined])).toEqual(unplaced);
+    expect(placed([0, 10], ["line", 5, Number.NaN])).toEqual(unplaced);
+    // A range sets where the axis starts. A bar starts there; a line and a
+    // bar past the far end are drawn where Mermaid puts them.
+    expect(placed([100, 500], ["bar", 300, 99.5])).toEqual(unplaced);
+    expect(placed([100, 500], ["bar", 100, 900])).toBeNull();
+    expect(placed([100, 500], ["line", 42, 300])).toBeNull();
+    expect(placed([10, 0], ["bar", 5, 10, -3])).toBeNull();
+    expect(placed([10, 0], ["bar", 5, 12])).toEqual(unplaced);
+    expect(placed([5, 5], ["bar", 1, 5, 9])).toBeNull();
+    // The bound is named first: a chart past it is not looked at further.
+    expect(
+      checkDiagramModel("xychart", {
+        getXYChartData: () => ({
+          yAxis: { min: 0, max: 1 },
+          plots: [{ type: "bar", data: many(401, () => ["x", undefined]) }],
+        }),
+      }),
+    ).toEqual(refused("xychart_values"));
+
+    const pie = (slices: number) => ({
+      getSections: () => new Map(many(slices, (index) => [`s${index}`, 1])),
+    });
+    expect(checkDiagramModel("pie", pie(160))).toBeNull();
+    expect(checkDiagramModel("pie", pie(161))).toEqual(refused("pie_slices"));
+
+    // Neither chart has a statement that links or styles, so a label that
+    // begins with such a word is a label.
+    expect(
+      checkDiagramKeywords(
+        'pie\n  title click href style\n  "click here" : 4\n  "style" : 6',
+        "pie",
+      ),
+    ).toBeNull();
+    expect(
+      checkDiagramKeywords(
+        'xychart\n  title "click href"\n  x-axis [click, style]\n  bar [1, 2]',
+        "xychart",
+      ),
+    ).toBeNull();
   });
 });

@@ -33,6 +33,8 @@ export const diagramConstructs = [
   "gantt_tasks",
   "timeline_events",
   "state_states",
+  "xychart_values",
+  "pie_slices",
 ] as const;
 export type DiagramConstruct = (typeof diagramConstructs)[number];
 
@@ -41,12 +43,18 @@ export interface DiagramFault {
   readonly construct: DiagramConstruct | null;
 }
 
-export type DiagramType =
-  | "flowchart"
-  | "sequence"
-  | "gantt"
-  | "timeline"
-  | "state";
+// The allowed types (REQ-RC-110), in the NLSpec's order. xychart is the bar
+// and line chart.
+export const diagramTypes = [
+  "flowchart",
+  "sequence",
+  "gantt",
+  "timeline",
+  "state",
+  "xychart",
+  "pie",
+] as const;
+export type DiagramType = (typeof diagramTypes)[number];
 
 // Mermaid's detector names for the allowed types. flowchart-elk is another
 // layout engine, not the flowchart type of REQ-RC-110.
@@ -58,6 +66,8 @@ const detectedTypes: Readonly<Record<string, DiagramType>> = {
   timeline: "timeline",
   stateDiagram: "state",
   state: "state",
+  xychart: "xychart",
+  pie: "pie",
 };
 
 export function allowedDiagramType(detected: string): DiagramType | null {
@@ -130,6 +140,21 @@ const keywordRules: Readonly<Record<DiagramType, KeywordRules>> = {
     styles: ["classDef", "style"],
     refusedStatements: [],
   },
+  // Neither chart has a statement that links, calls or styles.
+  xychart: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: [],
+    refusedStatements: [],
+  },
+  pie: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: [],
+    refusedStatements: [],
+  },
 };
 
 function statements(text: string, semicolonSeparates: boolean): string[] {
@@ -195,6 +220,20 @@ interface TimelineModel {
 interface StateModel {
   getData(): { nodes: readonly { shape?: unknown }[] };
 }
+interface XYChartModel {
+  getXYChartData(): {
+    // The value axis: where it starts and where it ends.
+    yAxis: { min?: unknown; max?: unknown };
+    // A statement's pairs of a place on the x-axis and a value.
+    plots: readonly {
+      type?: unknown;
+      data: readonly (readonly [unknown, unknown])[];
+    }[];
+  };
+}
+interface PieModel {
+  getSections(): ReadonlyMap<string, unknown>;
+}
 
 // Mermaid's sequence message type for notes.
 const sequenceNote = 2;
@@ -206,6 +245,8 @@ export const diagramSizeLimits = Object.freeze({
   ganttTasks: 160,
   timelineEvents: 160,
   stateStates: 160,
+  xychartValues: 400,
+  pieSlices: 160,
 });
 
 export function checkDiagramModel(
@@ -271,5 +312,37 @@ export function checkDiagramModel(
         ).length;
       return count > limits.stateStates ? refused("state_states") : null;
     }
+    case "xychart": {
+      // What each bar and line statement plots: Mermaid holds one value for
+      // each category of a listed axis, and otherwise one for each value
+      // given.
+      const { plots, yAxis } = (model as XYChartModel).getXYChartData();
+      const count = plots.reduce((sum, plot) => sum + plot.data.length, 0);
+      if (count > limits.xychartValues) return refused("xychart_values");
+      // Mermaid cannot place two things, and writes for each a length no
+      // browser draws: a category its statement gives no value, and a bar
+      // whose value lies before the start of the value axis, which a range
+      // can set. Such a chart fails during layout (REQ-RC-111), and is
+      // refused here, before Mermaid writes anything.
+      const start = Number(yAxis.min);
+      const span = Number(yAxis.max) - start;
+      const placed = plots.every((plot) =>
+        plot.data.every(
+          ([, value]) =>
+            typeof value === "number" &&
+            Number.isFinite(value) &&
+            (plot.type !== "bar" || (value - start) * span >= 0),
+        ),
+      );
+      return placed
+        ? null
+        : { reason: "diagram_layout_failed", construct: null };
+    }
+    case "pie":
+      // Every slice counts, drawn or not: Mermaid leaves a slice under 1%
+      // out of the circle and keeps it in the legend.
+      return (model as PieModel).getSections().size > limits.pieSlices
+        ? refused("pie_slices")
+        : null;
   }
 }

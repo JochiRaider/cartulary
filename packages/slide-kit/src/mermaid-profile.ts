@@ -61,6 +61,30 @@ const everyStep = (name: string, color: string) =>
     ]),
   );
 
+// What tells one chart series or pie slice from the next, in order: the
+// deck's blue and red inks, then four hues chosen so that any two of the six
+// stay apart for a reader with or without a color vision deficiency. Each is
+// at least 4.5:1 on the slide, so a line or a bar passes Design's 3:1 for a
+// mark, and a pie's white percentage passes 4.5:1 on every slice. A seventh
+// series takes the first color again.
+const chartSeries = [
+  ink.blue,
+  ink.red,
+  "#a45b9f",
+  "#0f825e",
+  "#8f0272",
+  "#5e69e8",
+] as const;
+
+// Mermaid colors a pie from twelve variables and starts again after them.
+// The last slice touches the first, so the second six leave the first color
+// out: no pie of up to twelve slices ends on the color it began with.
+const pieSliceColors = Object.fromEntries(
+  [...chartSeries, ...chartSeries.slice(1), chartSeries[1]].map(
+    (color, slice) => [`pie${slice + 1}`, color],
+  ),
+);
+
 // Three paints no theme variable reaches. A Gantt grid line names its own
 // stroke. Mermaid styles a sequence message's arrow and cross heads with the
 // message color, but leaves its filled and half heads to the text color and
@@ -74,7 +98,7 @@ const paintNoVariableReaches = [
 // The deck's drawing colors. Mermaid's default theme derives its variables
 // from a lavender primary color, and fixes several of them before it reads a
 // host's values, so a variable left to Mermaid can draw Mermaid's color.
-// Each line here changes what one of the five allowed types draws; a
+// Each line here changes what one of the allowed types draws; a
 // variable that is absent draws nothing in them or already has the deck's
 // value. The slide kit's drawing test holds that no other color is drawn.
 const deckThemeColors = {
@@ -122,6 +146,30 @@ const deckThemeColors = {
   ...everyStep("cScale", neutralFill),
   ...everyStep("cScaleInv", neutralLine),
   ...everyStep("cScaleLabel", slideText),
+  // Bar and line chart: a color for each series, slide text, grey axes.
+  xyChart: {
+    plotColorPalette: chartSeries.join(","),
+    titleColor: slideText,
+    legendTextColor: slideText,
+    xAxisLabelColor: slideText,
+    xAxisTitleColor: slideText,
+    xAxisTickColor: neutralLine,
+    xAxisLineColor: neutralLine,
+    yAxisLabelColor: slideText,
+    yAxisTitleColor: slideText,
+    yAxisTickColor: neutralLine,
+    yAxisLineColor: neutralLine,
+  },
+  // Pie chart: slices at full strength with the slide showing between
+  // them, a white percentage on each, and no ring around the circle.
+  ...pieSliceColors,
+  pieOpacity: "1",
+  pieStrokeColor: paper,
+  pieOuterStrokeWidth: "0px",
+  pieOuterStrokeColor: paper,
+  pieSectionTextColor: paper,
+  pieTitleTextColor: slideText,
+  pieLegendTextColor: slideText,
 };
 
 // Report Composition REQ-RC-112: one profile for the builder and the
@@ -157,6 +205,7 @@ export function deckMermaidProfile(
     themeVariables: {
       fontFamily: deckFontFamily,
       fontSize: "23px",
+      pieTitleTextSize: "20px",
       ...deckThemeColors,
     },
     flowchart: {
@@ -194,5 +243,15 @@ export function deckMermaidProfile(
     },
     timeline: { useMaxWidth: false },
     state: { useMaxWidth: false, wrappingWidth: labelsBreakOnlyWhereTyped },
+    // A chart's own size is Mermaid's: 700 by 500 for bars and lines, 450
+    // high for a pie. Tick labels match a Gantt chart's. Mermaid sizes a bar
+    // and line chart to its container whatever `useMaxWidth` says, and a
+    // slide places a drawing by its view box, so the setting is left out.
+    xyChart: {
+      legendFontSize: 15,
+      xAxis: { labelFontSize: 15, titleFontSize: 17 },
+      yAxis: { labelFontSize: 15, titleFontSize: 17 },
+    },
+    pie: { useMaxWidth: false },
   };
 }

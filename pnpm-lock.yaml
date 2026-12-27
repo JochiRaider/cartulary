@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   mermaid@12.2.0:
-    hash: 7c5529b58f34cb96a9942355589c382080ac7b7b1e92090de293c8e599971384
+    hash: 90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f
     path: packages/report-renderer/patches/mermaid@12.2.0.patch
 
 importers:
@@ -75,7 +75,7 @@ importers:
         version: 1.18.0(react@19.2.5)
       mermaid:
         specifier: 12.2.0
-        version: 12.2.0(patch_hash=7c5529b58f34cb96a9942355589c382080ac7b7b1e92090de293c8e599971384)
+        version: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -186,7 +186,7 @@ importers:
         version: 14.3.2
       mermaid:
         specifier: 12.2.0
-        version: 12.2.0(patch_hash=7c5529b58f34cb96a9942355589c382080ac7b7b1e92090de293c8e599971384)
+        version: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
@@ -214,7 +214,7 @@ importers:
         version: 24.10.0
       mermaid:
         specifier: 12.2.0
-        version: 12.2.0(patch_hash=7c5529b58f34cb96a9942355589c382080ac7b7b1e92090de293c8e599971384)
+        version: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
       playwright-chromium:
         specifier: 1.63.0
         version: 1.63.0
@@ -6170,7 +6170,7 @@ snapshots:
       katex: 0.18.10
       lz-string: 1.5.0
       markdown-it-github-alerts: 1.0.1(markdown-it@14.3.2)
-      mermaid: 12.2.0(patch_hash=7c5529b58f34cb96a9942355589c382080ac7b7b1e92090de293c8e599971384)
+      mermaid: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
       monaco-editor: 0.56.0
       nanotar: 0.3.0
       pptxgenjs: 4.0.1
@@ -6277,7 +6277,7 @@ snapshots:
       '@vitejs/plugin-vue': 6.0.10(vite@8.3.4(@types/node@24.10.0)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.44(typescript@6.0.3))
       '@vitejs/plugin-vue-jsx': 5.1.6(vite@8.3.4(@types/node@24.10.0)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.44(typescript@6.0.3))
       katex: 0.18.10
-      mermaid: 12.2.0(patch_hash=7c5529b58f34cb96a9942355589c382080ac7b7b1e92090de293c8e599971384)
+      mermaid: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
       monaco-editor: 0.56.0
       shiki: 4.5.0
       unocss: 66.11.0(@oxc-project/types@0.154.0)(cac@7.1.0)(rolldown@1.2.14)(srvx@1.0.5)(vite@8.3.4(@types/node@24.10.0)(jiti@2.7.0)(yaml@2.9.1))
@@ -8546,7 +8546,7 @@ snapshots:
 
   merge2@1.4.1: {}
 
-  mermaid@12.2.0(patch_hash=7c5529b58f34cb96a9942355589c382080ac7b7b1e92090de293c8e599971384):
+  mermaid@12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f):
     dependencies:
       '@braintree/sanitize-url': 7.1.2
       '@iconify/utils': 3.1.7

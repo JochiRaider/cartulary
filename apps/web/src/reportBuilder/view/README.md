@@ -30,7 +30,15 @@ the application's bundle. The page posts `{ request, blockID, body }` and takes
 `{ request, result, line }` back only from that frame's window with the opaque
 origin `null`; the frame takes requests only from its parent and draws one
 diagram at a time. Every drawing passes the kit's deck SVG admission
-(`admitDeckSVG`) before the page shows it.
+(`admitDeckSVG`) before the page shows it. The frame carries Mermaid's chunk
+for each deck diagram type and the one parser grammar a deck type reads, the
+pie chart's; `vite.config.ts` lists both and fails the build when Mermaid no
+longer has one of them. That parser is built on a language server library.
+The [Mermaid patch](../../../../../packages/report-renderer/patches/mermaid@12.2.0.patch)
+removes one notification type from it, which nothing here sends and whose
+method name the telemetry boundary refuses in a built browser bundle
+(`make test-slice OPERATION=harness.otel_conformance`). A Mermaid upgrade
+carries that hunk to the new parser chunk.
 
 The page keeps the last 256 drawings the frame made, by block, Mermaid text,
 positions and reveals (a drawing is deterministic for those, REQ-RC-113, and

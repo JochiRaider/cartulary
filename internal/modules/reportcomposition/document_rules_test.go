@@ -2,6 +2,7 @@ package reportcomposition
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -177,9 +178,16 @@ func TestCompositionDocumentRules_Unit(t *testing.T) {
 	expectRejection(t, "first failure", err, CodeSchemaInvalid, fieldOf("slides.0", "notes"))
 
 	// REQ-RC-111 and BR-3.3: diagram text is saved as typed, whether it
-	// parses, is another type or uses a construct that is never drawn.
+	// parses, is another type or uses a construct that is never drawn. A
+	// chart one past its Table 9-A bound is such a text (RC-FIX-125).
+	slices161 := "pie"
+	for slice := range 161 {
+		slices161 += fmt.Sprintf("\n  \"s%d\" : 1", slice)
+	}
 	for _, mermaid := range []string{
-		"", "not a diagram", "flowchart LR\n  A -->", "pie\n  \"a\" : 1",
+		"", "not a diagram", "flowchart LR\n  A -->", "classDiagram\n  class A",
+		"xychart\n  x-axis \"Minute\" 0 --> 400\n  line [" + strings.TrimSuffix(strings.Repeat("1, ", 401), ", ") + "]",
+		slices161,
 		"%%{init: {\"securityLevel\": \"loose\"}}%%\nflowchart LR\n  A --> B\n  click A href \"javascript:alert(1)\"",
 		"flowchart LR\n  A@{ img: \"https://example.invalid/a.png\" }\n  classDef x fill:url(#p)",
 	} {

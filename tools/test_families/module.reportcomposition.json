@@ -61,7 +61,7 @@
           "scenario_report_builder_diagram_frame_types"
         ],
         "titles": [
-          "the diagram frame draws a flowchart, a sequence, a Gantt chart, a timeline and a state diagram, and names a pie chart as a type a slide does not draw"
+          "the diagram frame draws each allowed diagram type, names a chart past its bound, and names a class diagram as a type a slide does not draw"
         ]
       },
       "evidence_class": "browser",
@@ -342,6 +342,46 @@
       ],
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.chart_pages",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_chart_pages"
+        ],
+        "titles": [
+          "A bar and line chart and a pie chart draw in the builder and in Present, and each PDF page matches its slide within 1 px"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
     },
     {
       "row_id": "module.reportcomposition.browser.identity_briefing",
@@ -2064,6 +2104,7 @@
           "accepts one CSS pixel on either axis and reports the direction",
           "detects local movement with stationary anchors and subpixel edge shading",
           "detects missing and extra detail inside an otherwise aligned region",
+          "places a tile by a whole pixel of ink and not by the shading of an edge",
           "refuses empty or truncated comparisons",
           "rejects two pixels of page drift and larger shifts outside the search window"
         ],
@@ -2734,7 +2775,7 @@
           "deck SVG admission in Chromium refuses a document type, a comment, a processing instruction, character data, a parse error and a root other than svg",
           "deck SVG admission in Chromium refuses scripts, links, foreign content, images, styles, markers, identifiers and event attributes anywhere in the drawing",
           "deck SVG admission in Chromium refuses values the converter never writes: other paints, url() references, units, non-finite numbers and unknown keywords",
-          "deck SVG admission in Chromium returns every drawing the deck converter emits for the five diagram types and a placed flowchart with reveals unchanged"
+          "deck SVG admission in Chromium returns every drawing the deck converter emits for each diagram type and a placed flowchart with reveals unchanged"
         ],
         "project_id": "renderer-node"
       },
@@ -2826,6 +2867,7 @@
         "file": "packages/report-renderer/src/deck-stage.integration.test.ts",
         "titles": [
           "deck stage in the installed renderer draws every page's slide text into the print page and never the speaker notes",
+          "deck stage in the installed renderer exports a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds, twice to the same PDF",
           "deck stage in the installed renderer refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF",
           "deck stage in the installed renderer renders the six shared decks in both page modes with the expected pages, repeatably and with nothing unsafe"
         ],
@@ -2915,9 +2957,10 @@
         "file": "packages/slide-kit/src/drawing.test.ts",
         "titles": [
           "slide kit drawing in Chromium breaks a box label only where the analyst typed <br> and keeps an address on an arrow whole, so addresses and host names print whole",
+          "slide kit drawing in Chromium draws a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds to the same bytes twice, and refuses each one past its bound by name",
           "slide kit drawing in Chromium draws a hand-placed flowchart to the same SVG bytes twice and keeps every box in place while reveals are hidden",
+          "slide kit drawing in Chromium draws each allowed diagram type and refuses other types and Table 9-A constructs before any request leaves the page",
           "slide kit drawing in Chromium draws slide text as characters so markup, template syntax and scripts run nothing",
-          "slide kit drawing in Chromium draws the five allowed diagram types and refuses other types and Table 9-A constructs before any request leaves the page",
           "slide kit drawing in Chromium fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole",
           "slide kit drawing in Chromium fades dimmed boxes with every arrow they touch and every group they fill, and hides an arrow while either of its ends is hidden",
           "slide kit drawing in Chromium fits small text to the slide body across reveals without resizing short columns",
@@ -3271,8 +3314,8 @@
       "selector": {
         "file": "packages/slide-kit/src/diagram-checks.test.ts",
         "titles": [
-          "slide kit diagram checks allow flowchart, sequence, gantt, timeline and state and no other Mermaid type",
-          "slide kit diagram checks refuse drawings over the box, arrow, participant, message, task, event and state limits",
+          "slide kit diagram checks allow the types REQ-RC-110 builds and no other Mermaid type",
+          "slide kit diagram checks refuse drawings over each Table 9-A size limit",
           "slide kit diagram checks refuse each Table 9-A construct by name before Mermaid draws"
         ],
         "project_id": "renderer-node"

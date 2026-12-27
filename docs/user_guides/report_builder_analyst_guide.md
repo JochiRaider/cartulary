@@ -111,17 +111,19 @@ of the drawing. The original slide stays as it was.
 
 ## 4. Diagrams
 
-A diagram block holds Mermaid text of one of five types: flowchart, sequence,
-Gantt, timeline and state. The drawer holds the text, and the diagram on the
-slide redraws shortly after you stop typing.
+A diagram block holds Mermaid text of one of these types: flowchart, sequence,
+Gantt, timeline, state, bar and line chart (Mermaid's `xychart`) and pie
+chart. The drawer holds the text, and the diagram on the slide redraws shortly
+after you stop typing.
 
 Text that does not draw is still saved, and the builder says why, at the
 foot of the block on the canvas and in the drawer: a parse error with its
 line, another diagram type, or a construct the builder never draws. Those constructs are configuration directives and front matter, links
 and click actions, a box's image or icon, `url(` in styles, a Gantt chart's
 `excludes` (working days), and diagrams larger than 80 boxes or 160 arrows (24
-participants or 160 messages in a sequence; 160 tasks, events or states
-otherwise). An export of a deck with such a diagram fails and names the slide.
+participants or 160 messages in a sequence; 160 tasks, events or states; 400
+plotted values in a bar and line chart; 160 slices in a pie chart). An export
+of a deck with such a diagram fails and names the slide.
 
 While the text does not parse, the slide keeps the last drawing so you can
 finish typing. **Diagram not drawn. The diagram could not be laid out.** means
@@ -137,6 +139,59 @@ an IPv4 address fits, but put a longer host name in a box.
 When a diagram's smallest text would fall below 10 px on the slide, the
 drawer cautions you and offers to move the diagram to a new slide of its own.
 It is a caution only; the deck still saves and exports.
+
+### Charts
+
+A bar and line chart starts with `xychart`. Each `bar` or `line` statement is
+one series; a name before its values puts it in the legend:
+
+```text
+xychart
+  title "Failures and lockouts"
+  x-axis "Day" ["3 Nov", "4 Nov", "5 Nov"]
+  y-axis "Count" 0 --> 500
+  bar "Failed" [42, 61, 480]
+  line "Locked out" [2, 5, 120]
+```
+
+- Give each statement a value for every category on the x-axis. With fewer,
+  the chart has nothing to place for the rest and the builder shows
+  **Diagram not drawn. The diagram could not be laid out.** Values past the
+  last category are left out.
+- A numeric x-axis (`x-axis "Minute" 0 --> 60`) spreads a statement's values
+  evenly over the range.
+- A chart needs at least one `bar` or `line` statement. Until it has one, the
+  builder shows the same message.
+- `xychart horizontal` draws the bars sideways.
+- Give the y-axis a range that starts at 0 when the chart has bars
+  (`y-axis "Count" 0 --> 500`). Without a range the axis starts at the
+  smallest value, and that bar is drawn with no length. A range that starts
+  above a bar's value leaves the bar no place, and the chart is not drawn,
+  with the same message. A line may run outside the range.
+- Several `bar` statements are drawn one over another, not side by side, in
+  the order typed. Put the largest first, or keep one `bar` and use `line`
+  for the rest.
+- The 400-value limit counts every statement: one value for each category, or
+  each value given when the axis has no categories.
+
+A pie chart starts with `pie`. `showData` adds each value to the legend:
+
+```text
+pie showData
+  title Alerts by source
+  "EDR" : 31
+  "Mail gateway" : 22
+  "Proxy" : 14
+```
+
+Each slice shows its share as a whole percentage. A slice under 1% is left
+out of the circle and stays in the legend. The percentages of thin slices
+that sit side by side can overlap; add small values together into one slice.
+
+Series and slices take six colors in a fixed order, starting with the deck's
+blue and red. A seventh series or slice repeats a color, so keep to six where
+the audience must tell them apart, and name each series so the legend carries
+it. Text and axes are always the slide's own colors.
 
 ### Editing a flowchart as a drawing
 
@@ -417,7 +472,8 @@ is unconfirmed, recover that same request.
 ## 11. Sources
 
 - Report Composition NLSpec 2.6.1, §§5 to 7 and 9 to 14 (deck lifecycle,
-  access, document, diagrams, images, exports, builder, limits and fixed rules).
+  access, document, diagrams, images, exports, builder, limits and fixed rules),
+  and 2.7.0 for the bar and line chart and the pie chart.
 - Core 04 REQ-04-046d to REQ-04-046h (deck security rules).
 - Core 01 REQ-01-478b and REQ-01-479, and Reporting REQ-RPT-107b (generated
   report list and files).

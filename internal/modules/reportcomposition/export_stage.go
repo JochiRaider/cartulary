@@ -84,7 +84,7 @@ var rendererRefusals = []string{
 var diagramConstructs = []string{
 	"directive", "front_matter", "click", "href", "call", "link", "links", "img", "icon", "url",
 	"excludes", "flowchart_boxes", "flowchart_arrows", "sequence_participants", "sequence_messages",
-	"gantt_tasks", "timeline_events", "state_states",
+	"gantt_tasks", "timeline_events", "state_states", "xychart_values", "pie_slices",
 }
 
 // errDeckStageProtocol is a renderer answer that breaks the protocol; the

@@ -119,7 +119,7 @@ describe("diagram frame messages", () => {
       fault: { reason: "diagram_unparsable", construct: null },
     };
     for (const bad of [
-      { request: 1, line: null, result: { ...ok, type: "pie" } },
+      { request: 1, line: null, result: { ...ok, type: "mindmap" } },
       { request: 1, line: null, result: { ...ok, svgs: [] } },
       {
         request: 1,

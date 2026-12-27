@@ -145,8 +145,16 @@ describe("diagram editor", () => {
         "Diagram not drawn. A flowchart holds at most 80 boxes.",
       ],
       [
+        { reason: "diagram_construct_refused", construct: "xychart_values" },
+        "Diagram not drawn. A bar and line chart plots at most 400 values.",
+      ],
+      [
+        { reason: "diagram_construct_refused", construct: "pie_slices" },
+        "Diagram not drawn. A pie chart holds at most 160 slices.",
+      ],
+      [
         { reason: "diagram_type_unsupported", construct: null },
-        "Diagram not drawn. Only flowchart, sequence, Gantt, timeline and state diagrams are drawn.",
+        "Diagram not drawn. Only flowcharts, sequences, Gantt charts, timelines, state diagrams, bar and line charts and pie charts are drawn.",
       ],
       [
         { reason: "diagram_conversion_refused", construct: null },

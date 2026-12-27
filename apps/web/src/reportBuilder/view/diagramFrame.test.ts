@@ -164,7 +164,7 @@ describe("diagram frame on the builder page", () => {
       ...reply,
       result: {
         ok: true,
-        type: "pie",
+        type: "mindmap",
         svgs: [passive],
         revealSteps: [],
         places: null,

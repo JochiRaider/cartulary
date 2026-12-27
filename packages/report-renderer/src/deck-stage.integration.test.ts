@@ -156,6 +156,73 @@ function request(kit: Installed, document: unknown, pages: "slides" | "steps") {
   return kit.stage.decodeDeckStageRequest(Buffer.from(JSON.stringify(body)));
 }
 
+// Chart texts for Report Composition RC-FIX-125: a bar and line chart over
+// categories, one over a numeric axis, and a pie chart, each with the given
+// count of what its Table 9-A row bounds.
+const chartValues = (count: number) =>
+  Array.from({ length: count }, (_, at) => (at % 17) + 1).join(", ");
+const chartByCategory = (count: number, statements: number) =>
+  [
+    "xychart",
+    '  title "Events by host"',
+    `  x-axis [${Array.from({ length: count }, (_, at) => `"h${at}"`).join(", ")}]`,
+    ...Array.from(
+      { length: statements },
+      (_, at) => `  ${at % 2 === 0 ? "bar" : "line"} [${chartValues(count)}]`,
+    ),
+  ].join("\n");
+const chartByNumber = (count: number) =>
+  `xychart\n  title "Requests"\n  x-axis "Minute" 0 --> ${count - 1}\n  line [${chartValues(count)}]`;
+const pieSlices = (count: number) =>
+  [
+    "pie showData",
+    "  title Alerts by source",
+    '  "first" : 500',
+    ...Array.from(
+      { length: count - 1 },
+      (_, at) => `  "s${at}" : ${(at % 9) + 1}`,
+    ),
+  ].join("\n");
+
+// A deck of one slide for each diagram text, the diagram filling the slide.
+const diagramDeck = (texts: readonly string[]) => ({
+  schema_id: "cartulary.report_composition.v2",
+  slides: texts.map((mermaid, index) => ({
+    notes: "",
+    rows: [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                block_id: `b_chart${index}`,
+                diagram: {
+                  dimmed_boxes: [],
+                  marks: [],
+                  mermaid,
+                  positions: [],
+                  reveals: [],
+                },
+                dimmed: false,
+                height: 1,
+                image: null,
+                kind: "diagram",
+                sources: [],
+                step: 0,
+                text: null,
+              },
+            ],
+            width: 12,
+          },
+        ],
+        height: 1,
+      },
+    ],
+    slide_id: `s_chart${index}`,
+    title: `Chart ${index + 1}`,
+  })),
+});
+
 async function loopbackPort(): Promise<number> {
   const listener = createServer();
   await new Promise<void>((resolve, reject) => {
@@ -326,6 +393,28 @@ describe("deck stage in the installed renderer", () => {
     }
   }, 300_000);
 
+  // RC-FIX-125 at the bounds. A diagram that is not drawn refuses the whole
+  // export, so a rendered outcome says each chart drew; one past each bound
+  // is among the refusals below.
+  it("exports a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds, twice to the same PDF", async () => {
+    const kit = await installed();
+    const deck = diagramDeck([
+      chartByCategory(100, 4),
+      chartByNumber(400),
+      pieSlices(160),
+    ]);
+    const input = request(kit, deck, "slides");
+    const { result, pdf } = await runStage(kit, input);
+    if (result.outcome !== "rendered" || !pdf)
+      throw new Error(JSON.stringify(result.refusal));
+    expect(result.page_count).toBe(3);
+    const loaded = await PDFDocument.load(pdf, { updateMetadata: false });
+    expect(loaded.getPageCount()).toBe(3);
+    expect(kit.pdf.pdfHoldsForbiddenName(loaded)).toBe(false);
+    const again = await runStage(kit, request(kit, deck, "slides"));
+    expect(again.result.pdf_sha256).toBe(result.pdf_sha256);
+  }, 300_000);
+
   it("refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF", async () => {
     const kit = await installed();
     type Diagram = { mermaid: string };
@@ -381,7 +470,7 @@ describe("deck stage in the installed renderer", () => {
       ],
       [
         "before-after",
-        { 0: "flowchart LR\n  A -->|", 1: 'pie\n  "A" : 1' },
+        { 0: "flowchart LR\n  A -->|", 1: "classDiagram\n  class A" },
         {
           reason_code: "diagram_unparsable",
           slide_id: "s_saw",
@@ -391,7 +480,7 @@ describe("deck stage in the installed renderer", () => {
       ],
       [
         "overlap",
-        { 0: 'pie\n  "A" : 1' },
+        { 0: "classDiagram\n  class A" },
         {
           reason_code: "diagram_type_unsupported",
           slide_id: "s_gantt",
@@ -400,8 +489,38 @@ describe("deck stage in the installed renderer", () => {
         },
       ],
     ];
-    for (const [name, changes, refusal] of cases) {
-      const input = request(kit, await broken(name, changes), "slides");
+    // RC-FIX-125 one past each bound. The last two are charts Mermaid
+    // cannot lay out (REQ-RC-111): a statement with fewer values than the
+    // axis has categories, and a bar below the start of its axis. The
+    // builder does not draw them, so an export does not print them.
+    const chartAt = (construct: string | null) => ({
+      reason_code:
+        construct === null
+          ? "diagram_layout_failed"
+          : "diagram_construct_refused",
+      slide_id: "s_chart0",
+      block_id: "b_chart0",
+      construct,
+    });
+    const refusals: [unknown, Record<string, string | null>][] = [
+      [diagramDeck([chartByCategory(401, 1)]), chartAt("xychart_values")],
+      [diagramDeck([chartByNumber(401)]), chartAt("xychart_values")],
+      [diagramDeck([pieSlices(161)]), chartAt("pie_slices")],
+      [
+        diagramDeck(['xychart\n  x-axis ["a", "b", "c"]\n  bar [5]']),
+        chartAt(null),
+      ],
+      [
+        diagramDeck([
+          'xychart\n  x-axis ["a", "b"]\n  y-axis "n" 100 --> 500\n  bar [42, 300]',
+        ]),
+        chartAt(null),
+      ],
+    ];
+    for (const [name, changes, refusal] of cases)
+      refusals.push([await broken(name, changes), refusal]);
+    for (const [document, refusal] of refusals) {
+      const input = request(kit, document, "slides");
       const { result, pdf } = await runStage(kit, input);
       expect(result).toEqual({
         schema_id: "cartulary.report_composition_deck_stage_result.v1",

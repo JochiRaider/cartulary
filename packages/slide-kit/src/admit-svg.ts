@@ -108,6 +108,8 @@ const attributes: Readonly<Record<string, (value: string) => boolean>> = {
     "mathematical",
     "hanging",
     "text-top",
+    // A bar and line chart sets its top labels by this older keyword.
+    "text-before-edge",
   ),
   opacity: finite,
   "fill-opacity": finite,

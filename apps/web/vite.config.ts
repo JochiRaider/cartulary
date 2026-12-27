@@ -33,10 +33,9 @@ const diagramFrameFaces = [
   ["BoldItalic", 700, "italic"],
 ] as const;
 
-// The chunks of Mermaid's bundled ESM build that define the deck's five
-// diagram types (REQ-RC-110). The frame refuses every other type before
-// Mermaid loads it, so the frame carries no other type's chunk; Mermaid's
-// Langium-based parser serves only those types. A refused type that reached
+// The chunks of Mermaid's bundled ESM build that define the deck's diagram
+// types (REQ-RC-110). The frame refuses every other type before Mermaid loads
+// it, so the frame carries no other type's chunk. A refused type that reached
 // its loader would fail as unparsable. The build fails unless each name below
 // matched a diagram chunk, so a Mermaid upgrade that renames one stops here.
 const deckDiagramChunks = new Set([
@@ -45,7 +44,15 @@ const deckDiagramChunks = new Set([
   "ganttDiagram",
   "timeline-definition",
   "stateDiagram-v2",
+  "xychartDiagram",
+  "pieDiagram",
 ]);
+// The pie chart is read by Mermaid's Langium-based parser, whose loader
+// imports one grammar for each type it serves. The frame carries the deck's
+// and refuses the others, on the same terms as the diagram chunks. A grammar
+// is the loader's import named with two build hashes; a layout engine or
+// KaTeX is named with one and is left alone.
+const deckDiagramGrammars = new Set(["pie"]);
 const refusedDiagramChunk = "\0report-builder-frame:refused-diagram";
 function onlyDeckDiagramTypes(): Plugin {
   const kept = new Set<string>();
@@ -53,6 +60,16 @@ function onlyDeckDiagramTypes(): Plugin {
     name: "report-builder-frame-deck-diagram-types",
     enforce: "pre",
     resolveDynamicImport(specifier, importer) {
+      if (importer?.includes("/mermaid/dist/chunks/mermaid.esm/")) {
+        const grammar =
+          typeof specifier === "string"
+            ? /^\.\/(.+)-[A-Z0-9]{8}-[A-Z0-9]{8}\.mjs$/.exec(specifier)?.[1]
+            : undefined;
+        if (grammar === undefined) return null;
+        if (!deckDiagramGrammars.has(grammar)) return refusedDiagramChunk;
+        kept.add(grammar);
+        return null;
+      }
       if (!importer?.endsWith("/mermaid/dist/mermaid.esm.mjs")) return null;
       const chunk =
         typeof specifier === "string"
@@ -74,7 +91,9 @@ function onlyDeckDiagramTypes(): Plugin {
         : null,
     buildEnd(error) {
       if (error) return;
-      const missing = [...deckDiagramChunks].filter((name) => !kept.has(name));
+      const missing = [...deckDiagramChunks, ...deckDiagramGrammars].filter(
+        (name) => !kept.has(name),
+      );
       if (missing.length > 0)
         this.error(`Mermaid has no chunk named ${missing.join(", ")}`);
     },
