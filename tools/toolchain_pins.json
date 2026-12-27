@@ -72,6 +72,13 @@
         "sha256": "47f156bc945cfc69cf2f2a0c19b8c82b67a685738d3846673462de6a73266e1b"
       },
       {
+        "package": "gcc-16-base",
+        "version": "16-20260322-1ubuntu1",
+        "path": "pool/main/g/gcc-16/gcc-16-base_16-20260322-1ubuntu1_amd64.deb",
+        "bytes": 38296,
+        "sha256": "281b3188840a7abdca85a02eb2609b0efad852e8994b3804a0e4227ec4ec3f90"
+      },
+      {
         "package": "libasound2t64",
         "version": "1.2.15.3-1ubuntu1.2",
         "path": "pool/main/a/alsa-lib/libasound2t64_1.2.15.3-1ubuntu1.2_amd64.deb",

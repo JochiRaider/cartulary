@@ -7,8 +7,9 @@ import { createScratch } from "../../harness/test-support/scratch.mjs";
 import { buildReaderEvidence, writeEvidenceFile } from "../../harness/observability/tests/retained-fixture.mjs";
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
 import { collectPackageArchives } from "../package-archive.mjs";
+import { binaryModules, stageGoLicenseTexts } from "../go-license-texts.mjs";
 import { recentImages } from "../package-release.mjs";
-import { createPackageProducerFixture, imageIDs, borrowedContainer, borrowedTags, packageWorkerScript } from "./package-producer-fixture.mjs";
+import { createPackageProducerFixture, imageIDs, borrowedContainer, borrowedTags, packageWorkerScript, stagedLicenseTexts, tree } from "./package-producer-fixture.mjs";
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const immutableTag = `cartulary/local:sha256-${imageIDs[0].slice(7)}`;
 const receiptPath = ".cartulary/release-artifacts/application-image.json";
@@ -83,6 +84,7 @@ test("the image producer builds reproducibly, reuses the image its inputs gave, 
    assert.equal(reached.stages.length, 1, `${scenario}: producer reached the build`);
    assert.ok(reached.stages[0].startsWith(run.identity.root + path.sep), "stage belongs to the existing private runtime");
    assert.equal(fs.existsSync(reached.stages[0]), death, "ordinary finalization removes staging even when Docker cleanup fails");
+   assert.deepEqual(reached.licenses, stagedLicenseTexts, "the context holds the license texts of the modules the four binaries name, and of the distribution");
    if (!death) {
     assert.equal(run.result().failed, scenario !== "success");
     assert.deepEqual(run.result().cleanup, scenario === "all_cleanup_fail" ? ["build_tag"] : []);
@@ -110,6 +112,47 @@ test("the image producer builds reproducibly, reuses the image its inputs gave, 
    assert.equal(changed.invocation.status, 0, changed.invocation.stderr);
    assert.equal(calls(fixture).slice(before + 1).filter(call => call[1] === "buildx").length, 1, "a changed binary builds the image again");
    assert.notEqual(JSON.parse(fs.readFileSync(receiptFile)).input_key, receipt.input_key);
+  } finally { settleAnyway(fixture, run); }
+ }
+});
+
+test("the license texts are those of the modules the binaries' build information names, readable under a private umask", t => {
+ const directory = createScratch(t, "cartulary-go-license-texts-");
+ const fixture = createPackageProducerFixture(directory, "success"), environment = { ...process.env, ...fixture.environment };
+ const installation = JSON.parse(fs.readFileSync(path.join(fixture.source, "build/report-renderer/installation.json"), "utf8")).root;
+ const binaries = [...["server", "migrate", "operator"].map(name => path.join(fixture.source, "build/bin", name)), path.join(fixture.source, "build/report-renderer", installation, "bin/cartulary-render-sandbox")];
+ // Each module once, by path and version: the repository's own is left out,
+ // and a replaced module is the one that replaced it.
+ assert.deepEqual(binaryModules(fixture.environment.GO, binaries, environment).map(module => `${module.path} ${module.version}`),
+  ["example.test/Fixture/lib v1.2.3", "example.test/second v0.1.0", "example.test/third v2.0.0+incompatible", "example.test/x/sys v0.50.0"]);
+ assert.deepEqual(binaryModules(fixture.environment.GO, binaries.slice(0, 1), environment).map(module => module.path), ["example.test/Fixture/lib"], "a binary gives the modules it names and no other's");
+ const destination = path.join(directory, "licenses"), umask = process.umask(0o077);
+ let staged;
+ try { staged = stageGoLicenseTexts({ go: fixture.environment.GO, moduleCache: fixture.environment.GO_MOD_CACHE_DIR, binaries, destination, env: environment }); }
+ finally { process.umask(umask); }
+ assert.deepEqual(staged, Object.keys(stagedLicenseTexts).sort());
+ // tree fails on a directory or file the image's users could not read.
+ assert.deepEqual(tree(destination), stagedLicenseTexts);
+ assert.equal(fs.statSync(destination).mode & 0o777, 0o755);
+ const empty = path.join(directory, "empty"); fs.mkdirSync(empty);
+ assert.throws(() => stageGoLicenseTexts({ go: fixture.environment.GO, moduleCache: fixture.environment.GO_MOD_CACHE_DIR, binaries, destination: empty, env: environment }), /EEXIST/u, "an existing directory is never added to");
+ assert.deepEqual(fs.readdirSync(empty), []);
+ assert.throws(() => stageGoLicenseTexts({ go: fixture.environment.GO, moduleCache: "relative/cache", binaries, destination: path.join(directory, "other"), env: environment }), /Make must supply the Go module cache/u);
+});
+
+test("the image producer names a module that has no license file, or that the module cache does not hold, and builds nothing", t => {
+ const scratch = createScratch(t, "cartulary-image-license-texts-");
+ for (const [scenario, module] of [["module_without_license", "example.test/bare v1.0.0"], ["module_not_cached", "example.test/absent v3.0.0"]]) {
+  const directory = path.join(scratch, scenario); fs.mkdirSync(directory, { mode: 0o700 });
+  const fixture = createPackageProducerFixture(directory, scenario);
+  const run = operate(directory, fixture, "image", scenario);
+  try {
+   assert.equal(run.invocation.status, 1, `${scenario}: ${run.invocation.stderr}`);
+   assert.deepEqual(run.result(), { failed: true, reason: "artifact_error", module, cleanup: [] }, `${scenario}: the failure names the module`);
+   assert.deepEqual(calls(fixture), [], "nothing is observed, reserved or built for an image whose texts are incomplete");
+   assert.equal(fs.existsSync(path.join(fixture.source, receiptPath)), false);
+   assert.equal(fs.existsSync(run.identity.root), false, "the staged context is removed with the producer's private detail");
+   run.unchangedManifest();
   } finally { settleAnyway(fixture, run); }
  }
 });

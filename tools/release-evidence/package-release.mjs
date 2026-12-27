@@ -13,6 +13,7 @@ import { CommandFailure, reportCommandFailure } from "../harness/runtime/command
 import { borrowRuntime } from "../harness/runtime/session-client.mjs";
 import { containerRoles, imageRoles, reservePackageResources } from "./package-resources.mjs";
 import { stageRendererInstallation } from "../report-renderer/stage-installation.mjs";
+import { stageGoLicenseTexts } from "./go-license-texts.mjs";
 import { packageReceiptRoot, packageRunContext, publishPackageEvidence, readPackageJSON, readPackageReceipt } from "./package-identity.mjs";
 import { collectPackageArchives, hashPackageFile as hashFile, preparePackageArchiveDirectory, publishPackageArchive, withVerifiedPackageArchive } from "./package-archive.mjs";
 import validateApplicationImageReceipt from "../harness/contract/generated/schema-validators/validateCartularyApplicationImageReceipt.cjs";
@@ -70,7 +71,10 @@ export function finalizePackageResources({ allocation, stage, runtime }, primary
 
 // The application image has its own producer (TH-HARNESS-REQ-884, G156, G157).
 // It is a function of its inputs: the Containerfile, the three binaries, the
-// reporting-runtime installation and the build's fixed options. The build
+// license texts of the Go binaries it holds, the reporting-runtime
+// installation and the build's fixed options. The texts follow from the
+// binaries, the Go module cache and the Go distribution, so the key holds the
+// code that stages them (go-license-texts.mjs) and not the texts. The build
 // attaches no attestation and rewrites every timestamp to one epoch, so two
 // builds of one context give one image ID whether or not a layer was cached.
 // The receipt names the image those inputs gave; the package producer reads
@@ -85,6 +89,7 @@ function applicationImageKey(sourceRoot) {
     platform: "linux/amd64", epoch: imageBuildEpoch, attestations: false,
     containerfile: hashFile(path.join(sourceRoot, "deploy/mvp/Containerfile")),
     binaries: ["server", "migrate", "operator"].map((binary) => [binary, hashFile(path.join(sourceRoot, "build/bin", binary))]),
+    license_texts: hashFile(path.join(import.meta.dirname, "go-license-texts.mjs")),
     reporting_runtime: runtime.manifest_sha256, runtime_roots: imageRuntimeRoots,
   }));
 }
@@ -135,7 +140,13 @@ export function produceImage({ sourceRoot = root } = {}) {
     for (const binary of ["server", "migrate", "operator"]) copy(path.join(sourceRoot, "build/bin", binary), path.join(context, "build/bin", binary));
     copy(path.join(sourceRoot, "deploy/mvp/Containerfile"), path.join(context, "Containerfile"));
     for (const directory of imageRuntimeRoots) mkdirSync(path.join(context, "deploy/mvp/runtime-roots", directory), { recursive: true });
-    stageRendererInstallation(path.join(sourceRoot, "build/report-renderer"), path.join(context, "build/report-renderer"));
+    const installation = stageRendererInstallation(path.join(sourceRoot, "build/report-renderer"), path.join(context, "build/report-renderer"));
+    // The texts are those of the bytes the image will hold: the staged
+    // binaries, and the sandbox launcher of the staged installation.
+    stageGoLicenseTexts({
+      go: process.env.GO || "go", moduleCache: process.env.GO_MOD_CACHE_DIR, destination: path.join(context, "build/licenses"),
+      binaries: [...["server", "migrate", "operator"].map((binary) => path.join(context, "build/bin", binary)), path.join(context, "build/report-renderer", `${installation}.root`, "bin/cartulary-render-sandbox")],
+    });
     allocation = reservePackageResources(runtime, imageRoles);
     const appTag = allocation.identity("build_tag").name;
     endStage();
@@ -339,6 +350,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
   } catch (error) {
     const failure = reportCommandFailure(root, error, { failure_class: "artifact", failure_reason: "artifact_error" });
     console.error(`Package release failed: ${failure.failure_class}/${failure.failure_reason}`);
+    if (error.license_module) console.error(`No license text for Go module ${error.license_module}`);
     if (error.cleanupFailures?.length) console.error(`Package producer cleanup failed: ${error.cleanupFailures.length} steps`);
     process.exitCode = publicExitCodeForFailure(failure);
   }

@@ -232,17 +232,19 @@ try {
       await copyRegular(source, path.join(root, "lib/x86_64-linux-gnu", library));
     }
   }
-  // The pin is exactly what the installation is made from.
-  const unused = system.unused();
-  if (unused.length > 0) throw new Error(`pinned system packages provide nothing to the renderer installation: ${unused.join(", ")}`);
-  // Every system package keeps its copyright file where the distribution
-  // puts it. A package that holds none is named in the notice.
+  // Every system package has its copyright file at the path the distribution
+  // gives it, taken from the pinned package that holds it. A package with
+  // none is named in the notice.
   const systemWithoutText = [];
   for (const entry of systemPins) {
     const copyright = system.copyright(entry.package);
     if (copyright.file) await copyRegular(copyright.file, path.join(root, systemCopyrightPath(entry.package)));
     else systemWithoutText.push({ name: entry.package, version: entry.version, heldBy: copyright.heldBy });
   }
+  // The pin is exactly what the installation is made from: a file it runs,
+  // or the copyright file of a package that provides one.
+  const unused = system.unused();
+  if (unused.length > 0) throw new Error(`pinned system packages provide nothing to the renderer installation: ${unused.join(", ")}`);
   if (!(await lstat(path.join(root, browserLicensePath)).catch(() => null))?.isFile()) throw new Error("the pinned Chromium distribution holds no license file");
   await writeFile(path.join(root, noticePath), noticeText({
     nodeVersion: pins.node_version, packages: packagesWithoutLicense(path.join(root, "runtime/renderer/node_modules")), systemPackages: systemWithoutText,

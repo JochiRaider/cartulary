@@ -177,11 +177,21 @@ async function expectInstalledLicenses(root: URL) {
     expect(
       (await stat(new URL(`usr/share/doc/${name}/copyright`, root))).size,
     ).toBeGreaterThan(0);
-  expect(
-    named("system").filter((entry) =>
-      copyrights.includes(entry.split(" ")[0] ?? ""),
-    ),
-  ).toEqual([]);
+  // Every pinned system package has its text, so the notice names none.
+  expect(named("system")).toEqual([]);
+  // The GCC runtime libraries keep theirs in the package their documentation
+  // links to, which is pinned for it.
+  const held = await readFile(
+    new URL("usr/share/doc/gcc-16-base/copyright", root),
+  );
+  expect(held.toString("utf8")).toContain("GCC RUNTIME LIBRARY EXCEPTION");
+  for (const name of ["libatomic1", "libgcc-s1", "libstdc++6"])
+    expect(
+      (await readFile(new URL(`usr/share/doc/${name}/copyright`, root))).equals(
+        held,
+      ),
+      name,
+    ).toBe(true);
 }
 
 it("Slidev renders packaged slides assets and diagrams with repeatable admitted metadata", async () => {

@@ -112,24 +112,35 @@ test("files are taken from the packages' own trees", (t) => {
   assert.throws(() => system.file("/usr/bin/../bin/tool"), /invalid system path/u);
 });
 
-test("a copyright file is its package's own, and taking it leaves the package unused", (t) => {
+test("a copyright file is its package's own, or that of the pinned package its documentation links to", (t) => {
   const { scratch, pins, archives } = fixture(t);
   pins.reporting_runtime_system.packages.push(
     buildPackage(scratch, "zz-bare", "1.0-1", { "usr/bin/bare": { content: "#!/bin/sh\n", mode: 0o755 } }),
+    // Its documentation links to a pinned package that holds no copyright file.
+    buildPackage(scratch, "zz-held", "1.0-1", { "usr/share/doc/zz-held": { link: "zz-bare" } }),
     buildPackage(scratch, "zz-leaving", "1.0-1", { "usr/share/doc/zz-leaving/copyright": { link: "../../../../../etc/hostname" } }),
+    // Its documentation links to a package the pin does not hold.
+    buildPackage(scratch, "zz-orphan", "1.0-1", { "usr/share/doc/zz-orphan": { link: "unpinned-base" } }),
   );
   const system = prepareSystemRoot(systemPackages(pins), archives, path.join(scratch, "system"));
   const own = system.copyright("libfixture1");
   assert.equal(readFileSync(own.file, "utf8"), "fixture copyright");
   assert.ok(own.file.startsWith(path.join(scratch, "system", "libfixture1") + path.sep));
   assert.equal(own.heldBy, null);
-  // The other package's file is not this one's: the link is named, not followed into another tree.
-  assert.deepEqual(system.copyright("tool-fixture"), { file: null, heldBy: "libfixture1" });
+  // A package is pinned for what the installation runs: its own copyright file is none of that.
+  assert.deepEqual(system.unused(), ["libfixture1", "tool-fixture", "zz-bare", "zz-held", "zz-leaving", "zz-orphan"]);
+  // A documentation link names the package that holds the file. The file is
+  // taken from that package's own tree, and taking it uses the holder.
+  assert.deepEqual(system.copyright("tool-fixture"), { file: own.file, heldBy: "libfixture1" });
+  assert.deepEqual(system.unused(), ["tool-fixture", "zz-bare", "zz-held", "zz-leaving", "zz-orphan"]);
+  // A holder with no file, or one the pin does not have, gives none and is
+  // named. Nothing was taken from it.
+  assert.deepEqual(system.copyright("zz-held"), { file: null, heldBy: "zz-bare" });
+  assert.deepEqual(system.copyright("zz-orphan"), { file: null, heldBy: "unpinned-base" });
   assert.deepEqual(system.copyright("zz-bare"), { file: null, heldBy: null });
   assert.throws(() => system.copyright("zz-leaving"), /leaves its package/u);
   assert.throws(() => system.copyright("absent"), /no pinned system package is named absent/u);
-  // A package is pinned for what the installation runs, and none of that was taken.
-  assert.deepEqual(system.unused(), ["libfixture1", "tool-fixture", "zz-bare", "zz-leaving"]);
+  assert.deepEqual(system.unused(), ["tool-fixture", "zz-bare", "zz-held", "zz-leaving", "zz-orphan"]);
 });
 
 test("an archive is verified before anything is extracted", (t) => {

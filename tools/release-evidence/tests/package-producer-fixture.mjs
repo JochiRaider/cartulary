@@ -26,12 +26,14 @@ export function createPackageProducerFixture(directory, scenario) {
    binary_sha256: hash(bytes), toolchain: "go1.27.3", selector: "v1.0.0-c2097c7c", service_version: "v1.0.0", archive_sha256: "a".repeat(64),
    build_info: { GoVersion: "go1.27.3", Path: `example.test/${name}`, Main: { Path: "example.test/module", Version: "(devel)" }, Settings: [{ Key: "GOFIPS140", Value: "v1.0.0-c2097c7c" }] } }));
  }
- const renderer = path.join(source, "build/report-renderer"), bytes = Buffer.from("renderer fixture");
+ const renderer = path.join(source, "build/report-renderer"), bytes = Buffer.from("renderer fixture"), launcher = Buffer.from("sandbox launcher fixture");
  const manifest = { schema_id: "cartulary.reporting_runtime_installation.v1", platform: "linux/amd64", node_version: "1.0.0", package_manager: "pnpm@1.0.0", chromium_version: "synthetic", bubblewrap_version: "1.0.0",
   lockfile_sha256: hash(bytes), package_store_digest: hash(bytes), font_manifest_sha256: hash(bytes), chromium_executable_sha256: hash(bytes), chromium_executable_path: "runtime/browser/chrome-headless-shell",
-  packages: Object.fromEntries(["@slidev/cli", "@slidev/theme-default", "markdown-it", "mermaid", "pdf-lib", "playwright-chromium"].map(name => [name, "1.0.0"])), files: [{ path: "runtime/executable", sha256: hash(bytes) }] };
+  packages: Object.fromEntries(["@slidev/cli", "@slidev/theme-default", "markdown-it", "mermaid", "pdf-lib", "playwright-chromium"].map(name => [name, "1.0.0"])),
+  files: [{ path: "bin/cartulary-render-sandbox", sha256: hash(launcher) }, { path: "runtime/executable", sha256: hash(bytes) }] };
  const encoded = Buffer.from(JSON.stringify(manifest)), digest = hash(encoded);
  write(path.join(renderer, `${digest}.json`), encoded);
+ write(path.join(renderer, `${digest}.root/bin/cartulary-render-sandbox`), launcher, 0o555);
  write(path.join(renderer, `${digest}.root/runtime/executable`), bytes, 0o555);
  write(path.join(renderer, "installation.json"), { schema_id: "cartulary.reporting_runtime_receipt.v1", manifest_sha256: digest, root: `${digest}.root`, manifest: `${digest}.json` });
  const deploy = path.join(source, "deploy/mvp");
@@ -55,15 +57,75 @@ export function createPackageProducerFixture(directory, scenario) {
  write(path.join(data, "filesystem/LICENSE"), "fixture copyright and permission\n");
  tar(path.join(data, "filesystem"), path.join(data, "filesystem.tar"), ["LICENSE"]);
  const state = path.join(directory, "state.json"), control = path.join(directory, "control.json"), log = path.join(directory, "calls.jsonl");
- write(state, { tags: { ...borrowedTags }, containers: { [borrowedContainer]: { Id: borrowedContainer, Name: "/borrowed", Config: { Labels: {} } } }, source, data, configs, stages: [] });
+ // The Go command's side of the fixture: a distribution, a module cache and
+ // each binary's build information. Each binary names one module that no
+ // other names. An upper-case letter of a module's path is written in the
+ // cache as "!" and its lower-case form. The module under the main module's
+ // path is the fixture repository's own, and a replaced module is the one
+ // that replaced it: neither is in the cache under its own name.
+ const goroot = path.join(data, "goroot"), moduleCache = path.join(data, "modcache");
+ for (const [file, text] of Object.entries({
+  "LICENSE": "distribution license\n", "PATENTS": "distribution patents\n", "VERSION": "go1.27.3\n",
+ })) write(path.join(goroot, file), text, 0o444);
+ for (const [file, text] of Object.entries({
+  "example.test/!fixture/lib@v1.2.3/LICENSE": "lib license\n", "example.test/!fixture/lib@v1.2.3/NOTICE.txt": "lib notice\n",
+  "example.test/!fixture/lib@v1.2.3/lib.go": "package lib\n", "example.test/!fixture/lib@v1.2.3/license.go": "package lib\n",
+  "example.test/!fixture/lib@v1.2.3/internal/LICENSE": "a nested file is not the module's\n",
+  "example.test/second@v0.1.0/COPYING": "second copying\n", "example.test/second@v0.1.0/PATENTS": "second patents\n",
+  "example.test/second@v0.2.0/LICENSE-MIT": "another version's license\n",
+  "example.test/third@v2.0.0+incompatible/LICENCE-APACHE": "third licence\n", "example.test/third@v2.0.0+incompatible/AUTHORS": "third authors\n",
+  "example.test/x/sys@v0.50.0/LICENSE": "sys license\n",
+  "example.test/bare@v1.0.0/bare.go": "package bare\n",
+ })) write(path.join(moduleCache, file), text, 0o444);
+ fs.symlinkSync("bare.go", path.join(moduleCache, "example.test/bare@v1.0.0/LICENSE"));
+ const dependency = (modulePath, version) => ({ Path: modulePath, Version: version, Sum: "h1:fixture" });
+ const lib = dependency("example.test/Fixture/lib", "v1.2.3"), own = dependency("example.test/module/inner", "v0.0.1");
+ const replaced = { ...dependency("example.test/replaced", "v9.9.9"), Replace: dependency("example.test/second", "v0.1.0") };
+ const builds = { server: [lib, own], migrate: [lib, replaced], operator: [own, dependency("example.test/third", "v2.0.0+incompatible")], "cartulary-render-sandbox": [dependency("example.test/x/sys", "v0.50.0")] };
+ write(state, { tags: { ...borrowedTags }, containers: { [borrowedContainer]: { Id: borrowedContainer, Name: "/borrowed", Config: { Labels: {} } } }, source, data, configs, stages: [], goroot, builds, licenses: null });
  write(control, { scenario }); write(log, "");
  const program = fileURLToPath(import.meta.url);
- for (const name of ["docker", "syft"]) write(path.join(bin, name), `#!${process.execPath}\nimport { runPackageFixtureTool } from ${JSON.stringify(`file://${program}`)};\nrunPackageFixtureTool(${JSON.stringify(name)});\n`, 0o700);
- write(path.join(bin, "go"), "#!/bin/sh\nprintf 'mod github.com/anchore/syft v1.44.0 fixture\\n'\n", 0o700);
- return { source, state, control, log, archiveRoot: path.join(directory, "archives"), environment: { PATH: `${bin}:${process.env.PATH}`, GO: path.join(bin, "go"), SYFT_BIN: path.join(bin, "syft"), PACKAGE_FIXTURE_STATE: state, PACKAGE_FIXTURE_CONTROL: control, PACKAGE_FIXTURE_LOG: log } };
+ for (const name of ["docker", "syft", "go"]) write(path.join(bin, name), `#!${process.execPath}\nimport { runPackageFixtureTool } from ${JSON.stringify(`file://${program}`)};\nrunPackageFixtureTool(${JSON.stringify(name)});\n`, 0o700);
+ return { source, state, control, log, archiveRoot: path.join(directory, "archives"), environment: { PATH: `${bin}:${process.env.PATH}`, GO: path.join(bin, "go"), GO_MOD_CACHE_DIR: moduleCache, SYFT_BIN: path.join(bin, "syft"), PACKAGE_FIXTURE_STATE: state, PACKAGE_FIXTURE_CONTROL: control, PACKAGE_FIXTURE_LOG: log } };
+}
+// What the image producer stages for the fixture's binaries: the
+// distribution's two texts, and each license file at the root of a module a
+// binary names. A Go source file, a nested file, a file of another name,
+// another version of a module and the fixture repository's own module give
+// nothing.
+export const stagedLicenseTexts = Object.freeze({
+ "go/LICENSE": "distribution license\n", "go/PATENTS": "distribution patents\n",
+ "modules/example.test/Fixture/lib@v1.2.3/LICENSE": "lib license\n", "modules/example.test/Fixture/lib@v1.2.3/NOTICE.txt": "lib notice\n",
+ "modules/example.test/second@v0.1.0/COPYING": "second copying\n", "modules/example.test/second@v0.1.0/PATENTS": "second patents\n",
+ "modules/example.test/third@v2.0.0+incompatible/LICENCE-APACHE": "third licence\n",
+ "modules/example.test/x/sys@v0.50.0/LICENSE": "sys license\n",
+});
+// Every file under directory, by its path, with its content and mode.
+export function tree(directory, prefix = "") {
+ return Object.fromEntries(fs.readdirSync(directory, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap(entry => {
+  const relative = prefix ? `${prefix}/${entry.name}` : entry.name, file = path.join(directory, entry.name);
+  assert.equal(fs.statSync(file).mode & 0o777, entry.isDirectory() ? 0o755 : 0o644, `${relative} is readable by the image's users`);
+  return entry.isDirectory() ? Object.entries(tree(file, relative)) : [[relative, fs.readFileSync(file, "utf8")]];
+ }));
 }
 export function runPackageFixtureTool(tool) {
  const args = process.argv.slice(2), state = JSON.parse(fs.readFileSync(process.env.PACKAGE_FIXTURE_STATE)), { scenario } = JSON.parse(fs.readFileSync(process.env.PACKAGE_FIXTURE_CONTROL));
+ if (tool === "go") {
+  // The Go command reads a binary's build information and names its own
+  // distribution. Its calls are not the engine's and are not logged.
+  if (args.join(" ") === "env -json GOROOT") { process.stdout.write(JSON.stringify({ GOROOT: state.goroot }) + "\n"); return; }
+  if (args[0] === "version" && args[1] === "-m" && args[2] === "-json" && args.length === 4) {
+   const name = path.basename(args[3]), dependencies = [...state.builds[name]];
+   // A binary built from a module that holds no license file, and from one
+   // the module cache does not hold.
+   if (name === "server" && scenario === "module_without_license") dependencies.push({ Path: "example.test/bare", Version: "v1.0.0", Sum: "h1:fixture" });
+   if (name === "cartulary-render-sandbox" && scenario === "module_not_cached") dependencies.push({ Path: "example.test/absent", Version: "v3.0.0", Sum: "h1:fixture" });
+   process.stdout.write(JSON.stringify({ GoVersion: "go1.27.3", Path: `example.test/module/cmd/${name}`, Main: { Path: "example.test/module", Version: "(devel)" }, Deps: dependencies, Settings: [{ Key: "GOFIPS140", Value: "v1.0.0-c2097c7c" }] }) + "\n");
+   return;
+  }
+  if (args[0] === "version" && args[1] === "-m" && args.length === 3) { process.stdout.write("mod github.com/anchore/syft v1.44.0 fixture\n"); return; }
+  throw new Error("unhandled fixture Go command");
+ }
  fs.appendFileSync(process.env.PACKAGE_FIXTURE_LOG, JSON.stringify([tool, ...args]) + "\n");
  const save = () => write(process.env.PACKAGE_FIXTURE_STATE, state);
  const output = value => process.stdout.write(typeof value === "string" ? value + "\n" : JSON.stringify(value) + "\n");
@@ -87,7 +149,8 @@ export function runPackageFixtureTool(tool) {
   const output = args[args.indexOf("--output") + 1];
   assert.deepEqual(args.slice(2, 8), ["--platform", "linux/amd64", "--provenance=false", "--sbom=false", "--build-arg", "SOURCE_DATE_EPOCH=0"]);
   assert.match(output, /^type=docker,name=cartulary\/package-build:[a-f0-9-]{36},rewrite-timestamp=true$/u);
-  state.stages.push(path.dirname(args.at(-1))); save();
+  // What the context holds for the image file to copy as license texts.
+  state.stages.push(path.dirname(args.at(-1))); state.licenses = tree(path.join(args.at(-1), "build/licenses")); save();
   if (scenario === "death_pending") die();
   state.tags[output.slice("type=docker,name=".length, -",rewrite-timestamp=true".length)] = imageIDs[0]; save();
   if (scenario === "death_build") die();
@@ -150,7 +213,7 @@ try {
 }
 catch(error) { failure = error; }
 try { runtime.close(); } catch(error) { if(!failure) failure=error; }
-fs.writeFileSync(options.result, JSON.stringify({failed:!!failure,reason:failure?.failure_reason??null,
+fs.writeFileSync(options.result, JSON.stringify({failed:!!failure,reason:failure?.failure_reason??null,module:failure?.license_module??null,
  cleanup:failure?.cleanupFailures?.map(value=>value.cleanup_step)??[]}));
 process.exitCode=failure?1:0;
 `;
