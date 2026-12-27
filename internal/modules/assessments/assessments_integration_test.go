@@ -3,7 +3,6 @@ package assessments_test
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"reflect"
@@ -127,6 +126,16 @@ SELECT COUNT(*)
 		t.Fatalf("assessment create publication intents = %d, want %d", got, intentsBeforeCreate+1)
 	}
 	revisionsupport.RequireOneRecordChangeIntentPerRevisionSQL(t, harness.DB, data["change_set_id"].(string))
+	// A created row changes every public field of its view, so the event names
+	// all ten and carries each served cell, the null score included. The record
+	// mutation is the first of its change set, so the event is ordinal zero.
+	collaborationsupport.RequireRecordChangedIntent(t, harness.DB, collaborationsupport.RecordChangedWant{
+		IncidentID: incidentID, RecordID: recordID,
+		ChangeSetID: storesupport.MustUUID(t, data["change_set_id"].(string)),
+		ActorUserID: adminUserID, RowVersion: 1, ClientTxnID: "txn-assessments-create",
+		MutationOrdinal: 0, ChangedFieldKeys: assessmentPublicFieldKeys(),
+		ViewSchemaID: assessments.AssessmentsViewSchemaID, PatchCells: cells,
+	})
 	// No Assessment field is patchable, so a create stores no conflict facts.
 	revisionsupport.RequireRecordConflictFacts(t, harness.DB, data["change_set_id"].(string), recordID.String(), []string{})
 	var committedAt time.Time
@@ -216,29 +225,22 @@ SELECT COUNT(*)
 		}
 	})
 
-	t.Run("legacy receipt retains exact comparison without rewrite", func(t *testing.T) {
-		body := validAssessmentBody("txn-legacy-assessment-replay", hostID, "host", "confirmed")
-		created := httptestx.RequireSuccessData(t, postAssessment(t, harness, adminLogin, incidentID, body), http.StatusCreated)
-		// Independently construct the historical admitted-request preimage. The
-		// fixture represents a receipt written before normalized comparison.
-		preimage, err := json.Marshal(map[string]any{
-			"client_txn_id":               "txn-legacy-assessment-replay",
-			"view_schema_id":              "cartulary.view.assessments.v1",
-			"assessment.subject_ref":      hostID.String(),
-			"assessment.subject_type":     "host",
-			"assessment.assessment_state": "confirmed",
-			"assessment.rationale":        "Valid rationale.",
-		})
+	t.Run("a receipt of the retired schema fails closed", func(t *testing.T) {
+		body := validAssessmentBody("txn-retired-assessment-receipt", hostID, "host", "confirmed")
+		httptestx.RequireSuccessData(t, postAssessment(t, harness, adminLogin, incidentID, body), http.StatusCreated)
+		// Rewrite the stored receipt into the first receipt schema, which held
+		// no default assessment time. An Assessment receipt has one comparison
+		// (Core 01 REQ-01-061), so this one cannot be compared: the replay is
+		// refused as a server fault, never answered as a replay or a conflict.
+		scope := incidentID.String() + ":" + assessments.AssessmentsViewSchemaID
+		updated, err := harness.DB.ExecContext(t.Context(), `UPDATE route_idempotency
+SET response_json = (response_json - 'default_assessed_at') || '{"schema_id":"cartulary.assessments.create_result.v1"}'::jsonb
+WHERE route_key = 'assessments.rows.create' AND actor_user_id = $1 AND scope_key = $2 AND client_txn_id = $3`, adminUserID, scope, body["client_txn_id"])
 		if err != nil {
 			t.Fatal(err)
 		}
-		hash := sha256.Sum256(preimage)
-		scope := incidentID.String() + ":" + assessments.AssessmentsViewSchemaID
-		if _, err := harness.DB.ExecContext(t.Context(), `UPDATE route_idempotency
-SET request_hash = $1,
-    response_json = (response_json - 'default_assessed_at') || '{"schema_id":"cartulary.assessments.create_result.v1"}'::jsonb
-WHERE route_key = 'assessments.rows.create' AND actor_user_id = $2 AND scope_key = $3 AND client_txn_id = $4`, hash[:], adminUserID, scope, body["client_txn_id"]); err != nil {
-			t.Fatal(err)
+		if count, err := updated.RowsAffected(); err != nil || count != 1 {
+			t.Fatalf("rewrote %d receipts (%v), want 1", count, err)
 		}
 		readReceipt := func() ([]byte, []byte) {
 			t.Helper()
@@ -250,18 +252,15 @@ WHERE route_key = 'assessments.rows.create' AND actor_user_id = $2 AND scope_key
 		}
 		beforeHash, beforeResponse := readReceipt()
 		before := loadAssessmentDurableState(t, harness, incidentID)
-		replayed := httptestx.RequireSuccessData(t, postAssessment(t, harness, adminLogin, incidentID, body), http.StatusOK)
-		if !reflect.DeepEqual(replayed, created) {
-			t.Fatalf("legacy replay changed original result: %#v", replayed)
-		}
+		httptestx.RequireErrorEnvelope(t, postAssessment(t, harness, adminLogin, incidentID, body), http.StatusInternalServerError, "internal_error")
 		body["assessment.assessor"] = adminUserID.String()
-		httptestx.RequireErrorEnvelope(t, postAssessment(t, harness, adminLogin, incidentID, body), http.StatusConflict, "client_txn_conflict")
+		httptestx.RequireErrorEnvelope(t, postAssessment(t, harness, adminLogin, incidentID, body), http.StatusInternalServerError, "internal_error")
 		afterHash, afterResponse := readReceipt()
 		if !bytes.Equal(beforeHash, afterHash) || !bytes.Equal(beforeResponse, afterResponse) {
-			t.Fatal("legacy replay rewrote its retained receipt")
+			t.Fatal("a refused replay rewrote its receipt")
 		}
 		if after := loadAssessmentDurableState(t, harness, incidentID); after != before {
-			t.Fatalf("legacy replay changed durable effects: %#v -> %#v", before, after)
+			t.Fatalf("a refused replay changed durable effects: %#v -> %#v", before, after)
 		}
 	})
 	for _, divergent := range []bool{false, true} {
@@ -554,6 +553,186 @@ func TestAssessmentsAppendOnlyFiltersAndValidation(t *testing.T) {
 			t.Fatalf("%s left partial assessment rows: before=%d after=%d", tc.name, before, after)
 		}
 	}
+
+	requireExistingAssessmentRowsRejectMutation(t, harness, adminLogin, adminUserID, incidentID, hostID, created)
+}
+
+// requireExistingAssessmentRowsRejectMutation verifies AC-518 and Core 01
+// REQ-01-310 and REQ-01-335 through the public routes: no mutation form
+// changes an existing assessment row. A patch names the first requested field
+// as unsupported, conflict resolution has no token to admit, and the view
+// admits no bulk command. Every rejection leaves every durable effect as it
+// was.
+func requireExistingAssessmentRowsRejectMutation(t *testing.T, harness *appsupport.ServerHarness, adminLogin authcookietest.AuthCookies, adminUserID, incidentID, hostID uuid.UUID, created map[string]string) {
+	t.Helper()
+	baseURL := harness.Server.HTTP.URL
+	recordID := storesupport.MustUUID(t, created["confirmed"])
+	send := func(login authcookietest.AuthCookies, method, path string, body map[string]any) *http.Response {
+		t.Helper()
+		return httptestx.DoJSON(t, http.DefaultClient, method, baseURL+path, body,
+			httptestx.WithCookies(login.Session, login.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value))
+	}
+	patchBody := func(txn string, changes ...map[string]any) map[string]any {
+		return map[string]any{
+			"view_schema_id": assessments.AssessmentsViewSchemaID, "base_row_version": 1,
+			"client_txn_id": txn, "changes": changes,
+		}
+	}
+	without := func(body map[string]any, member string) map[string]any {
+		delete(body, member)
+		return body
+	}
+	with := func(body map[string]any, member string, value any) map[string]any {
+		body[member] = value
+		return body
+	}
+	value := func(fieldKey string) map[string]any {
+		return map[string]any{"field_key": fieldKey, "value": "Rejected"}
+	}
+	supportAction := func(op string) map[string]any {
+		return map[string]any{"field_key": "assessment.support_refs", "action_payload": map[string]any{
+			"kind": "collection_actions_v1", "actions": []map[string]any{{"op": op, "linked_record_id": hostID.String()}},
+		}}
+	}
+	type effects struct {
+		durable                          assessmentDurableState
+		changeSets, receipts, rowVersion int
+		rows                             []map[string]any
+	}
+	snapshot := func(target uuid.UUID) effects {
+		t.Helper()
+		return effects{
+			durable:    loadAssessmentDurableState(t, harness, incidentID),
+			changeSets: storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID),
+			receipts:   storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM route_idempotency`),
+			rowVersion: storesupport.QueryCount(t, harness.DB, `SELECT COALESCE(max(row_version), 0) FROM records WHERE record_id = $1`, target),
+			rows:       workbookscenariotest.QueryViewRows(t, baseURL, incidentID.String(), assessments.AssessmentsViewSchemaID, adminLogin),
+		}
+	}
+	// requireRejected requires the error envelope, its details and no effect.
+	requireRejected := func(t *testing.T, target uuid.UUID, status int, code string, details map[string]any, request func() *http.Response) {
+		t.Helper()
+		before := snapshot(target)
+		response := request()
+		if response.StatusCode != status {
+			t.Fatalf("status = %d, want %d %s; body=%#v", response.StatusCode, status, code, httptestx.ReadJSONBody(t, response))
+		}
+		got := httptestx.RequireErrorEnvelope(t, response, status, code)["error"].(map[string]any)["details"].(map[string]any)
+		for key, want := range details {
+			if !reflect.DeepEqual(got[key], want) {
+				t.Fatalf("error.details.%s = %#v, want %#v; details=%#v", key, got[key], want, got)
+			}
+		}
+		if after := snapshot(target); !reflect.DeepEqual(after, before) {
+			t.Fatalf("a rejected request left effects:\nbefore=%+v\n after=%+v", before, after)
+		}
+	}
+	unsupported := func(field string) map[string]any {
+		return map[string]any{"field": field, "reason_code": "unsupported_field_key"}
+	}
+	invalid := func(field, reason string) map[string]any {
+		return map[string]any{"field": field, "reason_code": reason}
+	}
+	patchPath := "/api/v1/records/" + recordID.String()
+
+	t.Run("patch names each declared field as unsupported", func(t *testing.T) {
+		for _, fieldKey := range assessmentPublicFieldKeys() {
+			requireRejected(t, recordID, http.StatusBadRequest, "invalid_mutation_payload", unsupported(fieldKey), func() *http.Response {
+				return send(adminLogin, http.MethodPatch, patchPath, patchBody("txn-assessments-patch-"+fieldKey, value(fieldKey)))
+			})
+		}
+		for _, op := range []string{"add_record_ref", "remove_record_ref"} {
+			requireRejected(t, recordID, http.StatusBadRequest, "invalid_mutation_payload", unsupported("assessment.support_refs"), func() *http.Response {
+				return send(adminLogin, http.MethodPatch, patchPath, patchBody("txn-assessments-patch-"+op, supportAction(op)))
+			})
+		}
+		// The first requested field decides, and the base version is never reached.
+		requireRejected(t, recordID, http.StatusBadRequest, "invalid_mutation_payload", unsupported("assessment.rationale"), func() *http.Response {
+			return send(adminLogin, http.MethodPatch, patchPath, with(patchBody("txn-assessments-patch-order", value("assessment.rationale"), value("assessment.unknown")), "base_row_version", 7))
+		})
+	})
+	t.Run("patch reports an undeclared name generically", func(t *testing.T) {
+		requireRejected(t, recordID, http.StatusBadRequest, "invalid_mutation_payload", unsupported("field_key"), func() *http.Response {
+			return send(adminLogin, http.MethodPatch, patchPath, patchBody("txn-assessments-patch-unknown", value("assessment.unknown")))
+		})
+		requireRejected(t, recordID, http.StatusBadRequest, "invalid_mutation_payload", unsupported("field_key"), func() *http.Response {
+			return send(adminLogin, http.MethodPatch, patchPath, patchBody("txn-assessments-patch-foreign", value("host.display_name")))
+		})
+	})
+	t.Run("patch admits the request envelope first", func(t *testing.T) {
+		manyChanges := make([]map[string]any, 33)
+		for index := range manyChanges {
+			manyChanges[index] = value("assessment.rationale")
+		}
+		for _, tc := range []struct {
+			name    string
+			body    map[string]any
+			details map[string]any
+		}{
+			{"unknown member", with(patchBody("txn-assessments-patch-member", value("assessment.rationale")), "record_id", recordID.String()), invalid("record_id", "unknown_field")},
+			{"missing view", without(patchBody("txn-assessments-patch-no-view", value("assessment.rationale")), "view_schema_id"), invalid("view_schema_id", "missing_required_field")},
+			{"another view", with(patchBody("txn-assessments-patch-other-view", value("assessment.rationale")), "view_schema_id", "cartulary.view.hosts.v1"), invalid("view_schema_id", "invalid_view_schema_id")},
+			{"missing base version", without(patchBody("txn-assessments-patch-no-base", value("assessment.rationale")), "base_row_version"), invalid("base_row_version", "missing_required_field")},
+			{"zero base version", with(patchBody("txn-assessments-patch-zero-base", value("assessment.rationale")), "base_row_version", 0), invalid("base_row_version", "invalid_base_row_version")},
+			{"missing client transaction", without(patchBody("txn-assessments-patch-no-txn", value("assessment.rationale")), "client_txn_id"), invalid("client_txn_id", "missing_required_field")},
+			{"missing changes", without(patchBody("txn-assessments-patch-no-changes"), "changes"), invalid("changes", "missing_required_field")},
+			{"empty changes", patchBody("txn-assessments-patch-empty"), invalid("changes", "empty_changes")},
+			{"too many changes", patchBody("txn-assessments-patch-many", manyChanges...), map[string]any{"field": "changes", "reason_code": "change_count_exceeded", "requested_count": float64(33), "max_count": float64(32)}},
+			{"change without a field key", patchBody("txn-assessments-patch-keyless", map[string]any{"value": "Rejected"}), invalid("changes", "missing_field_key")},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				requireRejected(t, recordID, http.StatusBadRequest, "invalid_mutation_payload", tc.details, func() *http.Response {
+					return send(adminLogin, http.MethodPatch, patchPath, tc.body)
+				})
+			})
+		}
+	})
+	t.Run("patch keeps the visibility and role gates", func(t *testing.T) {
+		login := func(name, role string) authcookietest.AuthCookies {
+			password := "AssessPatch" + name + "1!"
+			user := flowtest.SeedLocalUserRecord(t, harness.DB, "assessment-patch-"+name+"@example.test", "Assessment patch "+name, password, false, false, true)
+			if role != "" {
+				storesupport.SeedMembershipSQL(t, harness.DB, incidentID, user.ID, role, adminUserID)
+			}
+			return flowtest.LoginLocalUser(t, http.DefaultClient, baseURL, user.Email, password, nil)
+		}
+		viewer, outsider := login("viewer", "viewer"), login("outsider", "")
+		requireRejected(t, recordID, http.StatusForbidden, "authorization_denied", map[string]any{"required_role": "editor|reviewer|admin"}, func() *http.Response {
+			return send(viewer, http.MethodPatch, patchPath, patchBody("txn-assessments-patch-viewer", value("assessment.rationale")))
+		})
+		requireRejected(t, recordID, http.StatusNotFound, "incident_not_found", nil, func() *http.Response {
+			return send(outsider, http.MethodPatch, patchPath, patchBody("txn-assessments-patch-outsider", value("assessment.rationale")))
+		})
+	})
+	t.Run("conflict resolution has no token to admit", func(t *testing.T) {
+		for _, kind := range []string{"keep_saved", "use_unsaved"} {
+			body := map[string]any{"conflict_token": "assessment-token", "resolution_kind": kind, "client_txn_id": "txn-assessments-conflict-" + kind}
+			if kind != "keep_saved" {
+				body["resolved_value"] = map[string]any{"kind": "collection_actions_v1", "actions": []map[string]any{{"op": "add_record_ref", "linked_record_id": hostID.String()}}}
+			}
+			requireRejected(t, recordID, http.StatusBadRequest, "invalid_mutation_payload", invalid("conflict_token", "invalid_value"), func() *http.Response {
+				return send(adminLogin, http.MethodPost, patchPath+"/conflicts/assessment-token/resolve", body)
+			})
+		}
+	})
+	t.Run("the view admits no bulk command", func(t *testing.T) {
+		requireRejected(t, recordID, http.StatusBadRequest, "invalid_mutation_payload", invalid("view_schema_id", "unsupported_view_schema"), func() *http.Response {
+			return send(adminLogin, http.MethodPost, "/api/v1/incidents/"+incidentID.String()+"/views/"+assessments.AssessmentsViewSchemaID+"/bulk-mutations", map[string]any{
+				"client_txn_id": "txn-assessments-bulk", "target_record_ids": []string{recordID.String()},
+				"changes": []map[string]any{supportAction("add_record_ref")},
+			})
+		})
+	})
+	// The deleted state is classified before the record's type (REQ-01-705).
+	t.Run("a deleted row must be restored first", func(t *testing.T) {
+		deletedID := storesupport.MustUUID(t, created["unknown"])
+		httptestx.RequireSuccessEnvelope(t, send(adminLogin, http.MethodDelete, "/api/v1/records/"+deletedID.String(), map[string]any{
+			"base_row_version": 1, "client_txn_id": "txn-assessments-patch-delete",
+		}), http.StatusOK)
+		requireRejected(t, deletedID, http.StatusConflict, "record_deleted_use_restore", nil, func() *http.Response {
+			return send(adminLogin, http.MethodPatch, "/api/v1/records/"+deletedID.String(), with(patchBody("txn-assessments-patch-deleted", value("assessment.rationale")), "base_row_version", 2))
+		})
+	})
 }
 
 func postAssessment(t testing.TB, harness *appsupport.ServerHarness, login authcookietest.AuthCookies, incidentID uuid.UUID, body map[string]any) *http.Response {
@@ -619,6 +798,23 @@ func eqFilter(fieldKey string, value any) map[string]any {
 	return map[string]any{"field_key": fieldKey, "op": "eq", "arg": map[string]any{"value": value}}
 }
 
+// assessmentPublicFieldKeys lists the public fields of the Assessments view in
+// the sorted order a record_changed event carries them.
+func assessmentPublicFieldKeys() []string {
+	return []string{
+		"assessment.assessed_at",
+		"assessment.assessment_state",
+		"assessment.assessor",
+		"assessment.confidence_band",
+		"assessment.confidence_score",
+		"assessment.rationale",
+		"assessment.subject_ref",
+		"assessment.subject_type",
+		"assessment.support_refs",
+		"assessment.supporting_link_count",
+	}
+}
+
 type assessmentDurableState struct {
 	records      int
 	sourceRows   int
@@ -633,6 +829,14 @@ type assessmentDurableState struct {
 
 func loadAssessmentDurableState(t testing.TB, harness *appsupport.ServerHarness, incidentID uuid.UUID) assessmentDurableState {
 	t.Helper()
+	return assessmentDurableStateOf(t, harness.DB, incidentID)
+}
+
+// assessmentDurableStateOf counts every durable effect of assessment creation
+// in one incident. db is a *sql.DB or a dbport.DB.
+func assessmentDurableStateOf(t testing.TB, db any, incidentID uuid.UUID) assessmentDurableState {
+	t.Helper()
+	harness := struct{ DB any }{DB: db}
 	return assessmentDurableState{
 		records:      storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM records WHERE incident_id = $1 AND record_type = 'assessment'`, incidentID),
 		sourceRows:   storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incidentID),

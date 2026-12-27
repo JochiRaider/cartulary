@@ -1264,7 +1264,6 @@
       ],
       "allowed_paths": [
         "internal/modules/assessments/incident_bundle_subtype_presence.go",
-        "internal/modules/assessments/import_create.go",
         "internal/modules/assessments/internal/providers/incidentbundle/subtype_presence.go",
         "internal/modules/assessments/workbookprojection/**"
       ],
@@ -1950,6 +1949,7 @@
       "production_only": true,
       "allowed_prefixes": [],
       "allowed_imports": [
+        "github.com/JochiRaider/cartulary/internal/app/assessmentassembly",
         "github.com/JochiRaider/cartulary/internal/app/tasksdecisionassembly",
         "github.com/JochiRaider/cartulary/internal/modules/artifacts",
         "github.com/JochiRaider/cartulary/internal/modules/assessments",
@@ -2717,7 +2717,6 @@
         "internal/modules/assessments/internal/providers/deleterestore/*.go",
         "internal/modules/assessments/internal/providers/incidentbundle/*.go",
         "internal/modules/assessments/internal/providers/projection/*.go",
-        "internal/modules/assessments/internal/providers/rollback/*.go",
         "internal/modules/entities/candidates/*.go",
         "internal/modules/entities/mentions/*.go",
         "internal/modules/entities/mentions/reportingprovider/*.go",
@@ -2987,6 +2986,37 @@
       ],
       "lock_allowed_paths": [
         "internal/modules/timeline/sourcelocking/*.go",
+        "internal/platform/maintenancequery/*.go"
+      ]
+    },
+    {
+      "id": "assessments-source-owner-access",
+      "table": "assessments",
+      "scan_paths": [
+        "cmd/**",
+        "db/queries/**",
+        "internal/app/**",
+        "internal/modules/**",
+        "internal/platform/**",
+        "internal/gen/**"
+      ],
+      "read_allowed_paths": [
+        "internal/modules/assessments/*.go",
+        "internal/modules/assessments/internal/providers/deleterestore/*.go",
+        "internal/modules/assessments/internal/providers/incidentbundle/*.go",
+        "internal/modules/assessments/internal/providers/projection/*.go",
+        "internal/modules/assessments/internal/providers/rollback/*.go",
+        "internal/platform/maintenancequery/*.go"
+      ],
+      "write_allowed_paths": [
+        "internal/modules/assessments/*.go",
+        "internal/modules/assessments/internal/providers/deleterestore/*.go",
+        "internal/modules/assessments/internal/providers/incidentbundle/*.go",
+        "internal/modules/assessments/internal/providers/rollback/*.go",
+        "internal/platform/maintenancequery/*.go"
+      ],
+      "lock_allowed_paths": [
+        "internal/modules/assessments/*.go",
         "internal/platform/maintenancequery/*.go"
       ]
     },
@@ -3823,47 +3853,6 @@
         "cmd/**",
         "internal/app/**",
         "internal/platform/**"
-      ],
-      "allowed_paths": [],
-      "production_only": false,
-      "match_kind": "source_text"
-    },
-    {
-      "id": "retired-assessments-store-definition",
-      "tokens": [
-        "type Store struct",
-        "func NewStore("
-      ],
-      "scan_paths": [
-        "internal/modules/assessments/**"
-      ],
-      "allowed_paths": [],
-      "production_only": true,
-      "match_kind": "source_text"
-    },
-    {
-      "id": "retired-assessments-store-consumers",
-      "tokens": [
-        "assessments.Store",
-        "assessments.NewStore"
-      ],
-      "scan_paths": [
-        "internal/app/**",
-        "internal/modules/**",
-        "internal/testutil/**"
-      ],
-      "allowed_paths": [],
-      "production_only": true,
-      "match_kind": "source_text"
-    },
-    {
-      "id": "assessments-retired-incident-bundle-helpers",
-      "tokens": [
-        "func ExportIncidentBundleFiles(",
-        "func ImportIncidentBundleFilesTx("
-      ],
-      "scan_paths": [
-        "internal/modules/assessments/*.go"
       ],
       "allowed_paths": [],
       "production_only": false,

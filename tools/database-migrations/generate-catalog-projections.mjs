@@ -417,6 +417,7 @@ function toManifestEntry(object) {
     "report_composition_export_chunks",
   ]);
   const runtimeReadInsertUpdateTables = new Set([
+    "assessments",
     "record_links",
     "record_tags",
     "reference_pack_attempts",

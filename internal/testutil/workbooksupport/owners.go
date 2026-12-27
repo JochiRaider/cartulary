@@ -289,7 +289,13 @@ func NewWorkbookCatalog(pool dbport.DB, conflictTokens conflicttokens.ConflictTo
 // NewAssessmentOwner composes the Assessment owner for tests that exercise
 // source semantics through its owner facade.
 func NewAssessmentOwner(pool dbport.DB) *assessments.Facade {
-	intents := collaborationsupport.NewRecordChangedAppender()
+	return NewAssessmentOwnerPublishingTo(pool, collaborationsupport.NewRecordChangedAppender())
+}
+
+// NewAssessmentOwnerPublishingTo composes the Assessment owner over the given
+// record-changed appender, for tests that fail or observe its publication
+// after the real history writes.
+func NewAssessmentOwnerPublishingTo(pool dbport.DB, intents collaboration.RecordChangedAppender) *assessments.Facade {
 	contributions, err := revisionassembly.CurrentProviderContributions(referencefixture.IndicatorRegistry{})
 	if err != nil {
 		panic(err)

@@ -320,6 +320,28 @@ func TestTargetSemanticsCatalogCompilesGenericRowAndOwnerNonRowEntries(t *testin
 		t.Fatalf("non-row target admitted as row: %v", err)
 	}
 
+	// Whole-row restore is legal unless the owner declares otherwise, and a
+	// record type no owner contributes has none.
+	if !catalog.wholeRowRestoreLegal("catalog_admission") || catalog.wholeRowRestoreLegal("uncontributed") || (*TargetSemanticsCatalog)(nil).wholeRowRestoreLegal("catalog_admission") {
+		t.Fatalf("default whole-row restore = %v, uncontributed %v", catalog.wholeRowRestoreLegal("catalog_admission"), catalog.wholeRowRestoreLegal("uncontributed"))
+	}
+	withheld := catalogAdmissionTargetContributions(provider)
+	withheld[0].Records[0].WholeRowRestore = WholeRowRestoreNotLegal
+	withheldCatalog, err := compileTargetSemanticsCatalog(catalogAdmissionTargetRequirements(), withheld)
+	if err != nil || withheldCatalog.wholeRowRestoreLegal("catalog_admission") {
+		t.Fatalf("declared whole-row restore was not withheld: %v", err)
+	}
+	// The declaration withholds one target kind. The row provider still
+	// resolves for the scopes that apply an inverse.
+	if _, err := withheldCatalog.rowProvider("record", "catalog_admission"); err != nil {
+		t.Fatalf("withheld whole-row restore removed the row provider: %v", err)
+	}
+	undeclared := catalogAdmissionTargetContributions(provider)
+	undeclared[0].Records[0].WholeRowRestore = WholeRowRestoreNotLegal + 1
+	if _, err := compileTargetSemanticsCatalog(catalogAdmissionTargetRequirements(), undeclared); !errors.Is(err, ErrInvalidTargetSemantics) {
+		t.Fatalf("unknown whole-row restore declaration compiled: %v", err)
+	}
+
 	first := uuid.MustParse("11111111-1111-4111-8111-111111111111")
 	second := uuid.MustParse("22222222-2222-4222-8222-222222222222")
 	description, err := catalog.describeMutation(StoredMutation{

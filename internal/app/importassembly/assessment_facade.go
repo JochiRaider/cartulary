@@ -23,33 +23,13 @@ func newAssessmentImportCreateFacade(
 	publications collaboration.RecordChangedAppender,
 	conflictFields conflicts.FieldResolver,
 ) (ownerfacade.ImportOwnerCreateFacade, error) {
-	references, err := assessmentassembly.NewReferenceAdmission(pool, hostidentity.NewSourceFacts())
+	history, err := assessmentassembly.NewRevisionHistory(appender, conflictFields)
 	if err != nil {
 		return nil, fmt.Errorf("compose assessment import facade: %w", err)
 	}
-	assessors, err := assessmentassembly.NewAssessorValidator(pool)
+	create, err := assessmentassembly.NewCreateDependencies(pool, hostidentity.NewSourceFacts(), projectionRows, history, publications)
 	if err != nil {
 		return nil, fmt.Errorf("compose assessment import facade: %w", err)
 	}
-	records, err := assessmentassembly.NewRecordEnvelopeCreator(pool)
-	if err != nil {
-		return nil, fmt.Errorf("compose assessment import facade: %w", err)
-	}
-	projections, err := assessmentassembly.NewProjectionPort(projectionRows)
-	if err != nil {
-		return nil, fmt.Errorf("compose assessment import facade: %w", err)
-	}
-	return assessments.NewImportCreateFacade(
-		targetViewSchemaID,
-		facadeID,
-		assessments.ImportCreateDependencies{
-			References:     references,
-			Assessors:      assessors,
-			Records:        records,
-			Revisions:      appender,
-			Projections:    projections,
-			Collaboration:  publications,
-			ConflictFields: conflictFields,
-		},
-	)
+	return assessments.NewImportCreateFacade(targetViewSchemaID, facadeID, create)
 }

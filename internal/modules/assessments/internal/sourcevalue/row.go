@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/assessments/internal/policy"
-	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/google/uuid"
 )
 
@@ -123,8 +122,7 @@ func (r Row) SubjectLegal(incidentID uuid.UUID) bool {
 }
 func (r Row) JudgmentLegal() bool {
 	_, valid := policy.ConfidenceBand(r.ConfidenceScore)
-	rationale, canonical := fieldnorm.NormalizeNote(r.Rationale)
-	return valid && policy.ValidState(r.AssessmentState) && canonical && rationale == r.Rationale
+	return valid && policy.ValidState(r.AssessmentState) && policy.CanonicalRationale(r.Rationale)
 }
 func (r Row) LifecycleLegal() bool {
 	if r.UpdatedAt.Before(r.CreatedAt) || (r.DeletedAt == nil) != (r.DeletedByUserID == nil) {

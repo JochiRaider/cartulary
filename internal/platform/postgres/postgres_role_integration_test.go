@@ -754,6 +754,8 @@ func assertRuntimePrivilegeMatrix(t testing.TB, db *sql.DB) {
 		{`SELECT pg_catalog.pg_has_role(current_user, 'cartulary_schema_owner', 'MEMBER')`, false},
 	})
 	assertOperationDenied(t, db, `TRUNCATE TABLE public.collaboration_event_intents`)
+	// The serving role tombstones an assessment and never deletes one.
+	assertOperationDenied(t, db, `DELETE FROM public.assessments`)
 	assertOperationDenied(t, db, `SELECT pg_catalog.setval('public.record_revisions_revision_id_seq', 1, false)`)
 	assertOperationDenied(t, db, `SET session_replication_role = replica`)
 	assertOperationDenied(t, db, `CREATE TABLE public.s18_runtime_ddl_probe (id bigint)`)

@@ -287,6 +287,12 @@ SELECT change_set_id, after_json
 		}
 		return rollbackPlan{}, err
 	}
+	// The revision exists, so the selector resolves. Whether its record type
+	// has a whole-row restore at all is the source owner's declaration; history
+	// reads the same answer here and offers neither the action nor the number.
+	if !r.store.targetSemantics.wholeRowRestoreLegal(record.RecordType) {
+		return rollbackPlan{}, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+	}
 	snapshot, err := decodeRollbackValue(afterRaw)
 	if err != nil {
 		return rollbackPlan{}, err

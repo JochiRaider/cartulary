@@ -3910,6 +3910,342 @@ schema or typed contract changes, and the release inventory of
 TH-HARNESS-REQ-817 stays the two files it names. At adoption the image
 producer stages no license text and the image holds none for a Go module.
 
+The maintainer's 2026-12-26 answers "Adopt AS-1 (Recommended)", "Adopt AS-2
+(Recommended)", "Adopt AS-3 (Recommended)" and "Adopt AS-4 (Recommended)",
+each given to the question naming that unit, adopt units AS-1 to AS-4 of the
+Assessments remediation, in §13.3 of the [assessments module refactor
+tracker](../handoffs/assessments-module-refactor-tracker.md).
+
+In Core 01, AS-4 adds `string_contract_id=multiline_body_v1` to the
+`assessment.rationale` entry of REQ-01-332, in the form the
+`decision.rationale` entry has. REQ-01-487 and REQ-01-310 require every
+human-authored writable string field entry to declare a string contract, and
+this entry declared none; the typed view schema already declared this one. The
+bound of REQ-01-491, 16,384 Unicode scalar values after normalization, is
+thereby the rationale's bound. AS-1 replaces the `rationale` row of the
+version 8 table in REQ-01-691. The row now states that bound, forbids CR and
+every other C0 or C1 control character, and admits Unicode format characters
+as source data. The earlier row forbade "all other Unicode control/format
+characters", which no other sentence of the Core did, so a rationale that
+create admits could be exported and then refused, and REQ-01-691 forbids
+import from repairing a value. The bundle version stays 8: no member, encoding
+or other row changes.
+
+AS-2 restates the third bullet of REQ-01-335 by route. A patch that targets
+`assessment.support_refs`, which is also the request an inspector or a
+generated client sends, keeps the field rejection of REQ-01-310. A
+conflict-resolution request for an assessment row fails at token admission
+with `error.details.field='conflict_token'` (Core 03 REQ-03-075), because no
+conflict token exists for such a row. A bulk request against the view fails
+with `400 invalid_mutation_payload` before any target is evaluated, because
+the view admits no bulk command (Core 03 §13.3); the unit names no reason code
+for it. Each rejection keeps the no-effect clause. The unit also adds two
+sentences to the paragraph of REQ-01-705 that begins "This order governs": the
+record patch route handles every record type that a public view serves, and
+for a type whose view declares no patch-writable field a request that passes
+steps 1 and 2 fails request-body validation with `400`
+`invalid_mutation_payload`, a well-formed patch receiving the field rejection
+of REQ-01-310 and never the not-found response of step 3. Step 2 stays first,
+so a soft-deleted record of such a type still answers `409`
+`record_deleted_use_restore`. In Core 04 the first two sentences of AC-518
+become four that state the same three answers; its last sentence and its
+`Claim` line are unchanged.
+
+AS-3 limits the first sentence of REQ-01-061 to Indicator receipts written
+with legacy admitted-request digests and adds a sentence at the end of that
+paragraph: Assessment row-create receipts have one comparison, the normalized
+comparison, whose Assessment rules the next paragraph states. That paragraph
+already requires a receipt with an unsupported comparison version to fail
+closed. The Indicator rule is unchanged.
+
+The replaced wordings are quoted after this record; AS-4 and the REQ-01-705
+part of AS-2 are additive and replace none. No requirement or
+acceptance-criterion identifier, heading, trailer, typed contract, document
+version or Appendix F row changes.
+
+At adoption the main line at commit `c113eaef6` answers a patch to an
+assessment or indicator record as not found, applies no length bound to a
+rationale and keeps the Assessment legacy comparison. The uncommitted work of
+the tracker's workstreams AW-1 to AW-8 meets AS-1, AS-2 and AS-4, by the runs
+its §13.6 names. Workstream AW-10 of the tracker removes the Assessment legacy
+comparison after this adoption.
+
+Replaced in Core 01 by AS-1, the second cell of the `rationale` row of
+REQ-01-691; by AS-2, the third bullet of REQ-01-335; by AS-3, the first
+sentence of REQ-01-061. Replaced in Core 04 by AS-2, the first two sentences
+of AC-518:
+
+> Non-empty, trimmed NFC note text; interior LF and TAB are permitted, CR and
+> all other Unicode control/format characters are forbidden.
+
+> every existing-row patch, bulk, conflict-resolution, inspector,
+> generated-client, or direct mutation path targeting
+> `assessment.support_refs` MUST fail with `400 invalid_mutation_payload`,
+> `error.details.field='assessment.support_refs'`, and
+> `error.details.reason_code='unsupported_field_key'`; the rejection MUST
+> create no source, link, row-version, change-set, revision, projection,
+> idempotency-success, or collaboration effect.
+
+> Indicator and Assessment row-create receipts written with legacy
+> admitted-request digests MUST retain their original comparison, including
+> the transaction key and, for Indicators, the submitted identity
+> representation.
+
+> Existing-row add and remove attempts for `assessment.support_refs`, whether
+> submitted through direct patch, inspector, bulk, generated-client, or
+> conflict-resolution form, both fail with `400`,
+> `error.code='invalid_mutation_payload'`,
+> `error.details.field='assessment.support_refs'`, and
+> `error.details.reason_code='unsupported_field_key'`. An unknown field name
+> retains `error.details.field='field_key'`.
+
+The maintainer's 2026-12-27 answer "Adopt AS-5" adopts unit AS-5 of the second
+Assessments refactoring iteration, in §14.3 of the [assessments module
+refactor tracker](../handoffs/assessments-module-refactor-tracker.md). The
+pre-adoption recheck found two phrases of the drafted paragraph less exact
+than Core 01 REQ-01-691 and the implementation. The maintainer's answer
+"Corrected text (Recommended)", given to the question that showed the drafted
+and the corrected paragraph, chose the corrected one, and that text is
+adopted.
+
+In Core 02, AS-5 adds one paragraph to REQ-02-265, after the paragraph on
+Indicator rows. It states the complete `source` object of an Assessment row
+snapshot: exactly the 13 members that Core 01 REQ-01-691 lists for the version
+8 member `data/compromise_assessments.ndjson`, in the forms and under the
+relations among members of that requirement, without its rules on the import
+context, on stream order and on the bundle actor catalog. `record_id` and
+`incident_id` equal those of the snapshot's `record`, and only
+`confidence_score`, `deleted_at` and `deleted_by_user_id` may be null.
+Assessment rollback validates this complete source through the validator of
+snapshot admission and restores seven named members from it; it overlays no
+sparse object onto current source state and infers no omitted member. Until
+this record the requirement stated a complete source and a rollback rule for
+Indicator rows and none for Assessment rows, whose rollback stood on its
+general sentences.
+
+The first correction adds the import context to the rules that do not carry
+over. REQ-01-691 binds `incident_id` to the immutable import context; a
+snapshot has none, and its rule is the equality with the snapshot's `record`
+that the next sentence states. The second correction names the restored
+members, `subject_record_id`, `subject_type`, `assessment_state`,
+`confidence_score`, `rationale`, `assessor_user_id` and `assessed_at`, where
+the draft said "every retained subject, judgment and attribution member".
+REQ-01-691 uses attribution for both actor members, and rollback does not
+restore `deleted_by_user_id`.
+
+The unit is additive and replaces no wording. No requirement or
+acceptance-criterion identifier, heading, trailer, typed contract, document
+version or Appendix F row changes. The paragraph does not state the checks
+that rollback makes in its transaction, which are that the stored row belongs
+to the retained incident and that the subject is a same-incident record of its
+declared type, and it does not state what rollback does with the creation,
+edit and deletion members.
+
+At adoption the uncommitted work of the tracker's workstreams A2-3 and A2-4
+meets the paragraph, by the runs its §14.7 names: snapshot admission and
+rollback call one admission function, and rollback refuses a retained value
+that lacks a member. The main line at commit `9f7c428b5` does not hold that
+work.
+
+The maintainer's 2026-12-27 answer "Both units", given to the question which
+of the two drafted units to apply to Core 02 REQ-02-265, adopts units AS-6 and
+AS-7 of the second Assessments refactoring iteration, in §14.3 of the
+[assessments module refactor
+tracker](../handoffs/assessments-module-refactor-tracker.md). The pre-adoption
+recheck withheld one clause of AS-6, and the rest is adopted as drafted.
+
+Both units add to the paragraph of REQ-02-265 on Assessment rows, which the
+AS-5 record of the same date added. AS-6 adds three sentences. Inverse
+application, including whole-row restore, establishes against the current
+Records envelope, in the applying transaction, that the retained subject is a
+record of the Assessment's incident whose record type is the retained
+`subject_type`. A retained subject that is absent, of another record type or
+of another incident rejects the inverse with `target_not_reversible` and no
+partial mutation. A deleted subject remains admissible. The first two
+sentences follow the wording of REQ-02-233 for the Decision reference of a
+Task. AS-7 adds one sentence: restoration keeps `created_at`, applies ordinary
+edit-clock advancement to `updated_at`, and changes neither `deleted_at` nor
+`deleted_by_user_id`.
+
+The withheld clause ended the third sentence of AS-6: "and the subject's typed
+source state is not evaluated". REQ-02-066 has a merge repoint every active
+assessment of the losing entity to the survivor. The clause would have made it
+a rule that an inverse other than the merge's own, such as a whole-row restore
+to a revision from before the merge, may leave an active assessment on the
+merged record. The implementation admits that today, by reading; it was not
+run. Whether such an inverse is refused, repointed or admitted is an open
+question, RB-013 of the tracker, and the adopted sentences leave it open.
+
+The units are additive and replace no wording. No requirement or
+acceptance-criterion identifier, heading, trailer, typed contract, document
+version or Appendix F row changes. Two matters stay unstated on purpose. The
+provider also compares the stored row's incident with the retained one; no
+client can reach that comparison, because Revisions binds every retained value
+to its record's envelope first and a foreign key binds the row to that
+envelope. And history offers whole-row restore for a revision captured while
+its record was deleted, which the route applies without deleting the record;
+that holds for every record type and is not an Assessments rule.
+
+At adoption the uncommitted work of the tracker meets both units, by the runs
+its §14.7 names. The rollback provider made the subject check before this
+record. For AS-7 its restore statement lost two assignments that set the
+deletion pair to null; by reading, no deleted row reached that statement, so
+no caller sees a difference. The main line at commit `9f7c428b5` holds none of
+that work.
+
+The maintainer's 2026-12-27 instruction "Do step 1, then stop: A3-1: adopt
+AS-8; an Assessment offers no whole-row restore", given to the question "Adopt
+unit AS-8 and start A3-1, removing whole-row restore for assessments?", adopts
+unit AS-8 of the draft plan on an Assessment's subject after a merge, in §15.5
+of the [assessments module refactor
+tracker](../handoffs/assessments-module-refactor-tracker.md). The message that
+asked the question showed the unit's words, and they are adopted as shown.
+
+AS-8 changes the paragraph of REQ-02-265 on Assessment rows in two places. It
+removes the words "including whole-row restore," from the sentence that the
+AS-6 record of the same date added, so that the sentence speaks of inverse
+application alone. And it adds three sentences at the end of the paragraph.
+Whole-row restore is not legal for an Assessment: its semantic members are
+append-only under Core 01 REQ-01-335, and a merge's repoint of its subject
+reverses only with the merge's whole change set. `GET
+/api/v1/records/{record_id}/history` offers neither `row_restore` nor
+`revision_no` on an item of an Assessment. A rollback request with
+`target.kind='row_restore'` that names a retained revision of a live
+Assessment fails with `rollback_precondition_failed` and
+`reason_code=target_not_reversible`, and no mutation. "Legal" is the word of
+Core 01 REQ-01-047 for the presence of `revision_no`. The replaced wording is
+quoted after this record.
+
+The unit settles one of the two routes of question RB-013 of the tracker,
+which the AS-6 record left open. A temporary probe showed that a whole-row
+restore of an assessment to a revision from before a merge answered 200 and
+left an active assessment on the merged record. The unit closes that route by
+withholding the action from the record type. It adds no refusal to the
+rollback provider, which also applies the merge's own inverse and cannot tell
+the two requests apart. The other route is a restore from deletion of an
+assessment that was soft-deleted before the merge; it is question RB-014 of
+the tracker and stays open, as does RB-015 on bundle import.
+
+Before adoption the baseline workstream of the plan corrected one phrase of
+the draft, and the question showed the corrected words. The draft had the
+request fail "whatever revision it names". Core 01 Table 3.3.5.0-C answers a
+selector that resolves to no history target with `404
+rollback_target_not_found`, and the unit keeps that answer for every record
+type, so the adopted sentence speaks of a request "that names a retained
+revision". The word "live" stands because Core 01 REQ-01-101 answers a
+rollback addressed to a soft-deleted record with `record_deleted_use_restore`.
+For a retained revision the answer is the 409 of Core 01 REQ-01-106 and not
+the 404 of REQ-01-105: the revision's history item is visible, and §3.3.6.2
+defines `target_not_reversible` as an item that exists but is not reversible
+through the requested rollback scope. Core 04 AC-218 puts a history item that
+is not individually reversible in the same family.
+
+No requirement or acceptance-criterion identifier, heading, trailer, typed
+contract, document version or Appendix F row changes. Core 03 REQ-03-142 and
+Core 04 AC-012 have the interface expose whole-row restore as a secondary
+action and name no record type, and Core 04 AC-215 has `revision_no` only when
+whole-row restore is legal; the unit leaves all three as they are.
+
+At adoption the uncommitted work of the tracker meets the unit, by the runs
+its §15.9 names. The Assessments owner declares that its record type has no
+whole-row restore. Revisions compiles the declaration into its target catalog
+and reads it in the one place that plans a whole-row restore, after the
+revision is found, so history and the route give the same answer. A caller who
+could restore an Assessment to a retained revision now gets the refusal, and
+history shows no revision number for one. The main line at commit `d799e59d6`
+holds none of that work.
+
+Replaced in Core 02 by AS-8, the opening of the sentence of REQ-02-265 on the
+retained subject of an Assessment:
+
+> Inverse application, including whole-row restore, MUST establish against the
+> current Records envelope in the applying transaction that the retained
+> subject
+
+The maintainer's 2026-12-27 instruction "Do step 2, then stop: A3-2: adopt
+AS-9; a merge carries every assessment of the loser", given to the question
+"Adopt unit AS-9 and start A3-2, so a merge also repoints the loser's
+soft-deleted assessments?", adopts unit AS-9 of the draft plan on an
+Assessment's subject after a merge, in §15.5 of the [assessments module
+refactor tracker](../handoffs/assessments-module-refactor-tracker.md). The
+message that asked the question showed the unit's words, and they are adopted
+as shown. The same message named the alternative, unit AS-9b, which would
+block the restore of an Assessment while its subject is merged; it is not
+adopted.
+
+AS-9 has four parts, adopted together. In the third bullet of Core 02
+REQ-02-066 and in the third bullet of Core 01 REQ-01-191, "active assessments"
+becomes "assessments whether or not soft-deleted". Core 04 AC-186 takes
+assessments out of its list of active dependents and names them "whether or
+not soft-deleted". And REQ-02-066 gains one paragraph after its paragraph on a
+link that is tombstoned and recreated. A soft-deleted Assessment that a merge
+repoints stays soft-deleted, and restoring it makes it active on the survivor.
+After the merge `change_set` commits, no Assessment of the incident names the
+losing entity as its subject. The merge's whole-`change_set` rollback returns
+each repointed Assessment to the losing entity and leaves its deletion state
+unchanged. The replaced wordings are quoted after this record.
+
+The unit settles the second route of question RB-013 of the tracker, which the
+AS-8 record of the same date left open as question RB-014. An Assessment that
+was soft-deleted before a merge stayed on the losing entity, and a temporary
+probe showed that restoring it afterwards answered 200 and left an active
+Assessment on the merged record. The unit closes that route in the merge and
+adds no rule to the restore: the merge selects every Assessment whose subject
+is the losing entity, so a later restore finds none there. Links unit SP-2 of
+2026-12-21 settled the like case of a link whose other endpoint record is
+soft-deleted in the same way. Question RB-015 of the tracker, on a bundle
+import that brings a live Assessment whose subject is merged, stays open.
+
+Four passages were read beside the unit before it was applied, and none
+changes. Core 01 Table 3.3.5.0-A defines the merge's protected set as the
+survivor, the loser and every additional first-class record that repointing
+mutates directly, so a soft-deleted Assessment that the merge repoints is in
+that set by the table's own words. Core 02 REQ-02-219 and REQ-02-220 speak of
+the graphs that a merge's change set reconstructs and of live mention
+resolutions and links; neither names an Assessment. Core 01 REQ-01-691 has the
+times of an Assessment source row satisfy `created_at <= deleted_at <=
+updated_at`; the repoint advances `updated_at` to the time of the merge and
+leaves `deleted_at`, so the relation holds. Core 04 AC-412 already lists
+assessments among what a merge's rollback restores, and has that rollback fail
+closed when a dependent target has a later change.
+
+Two effects reach a caller. `merge_summary.repointed_assessment_count` of the
+merge response counts a repointed soft-deleted Assessment; the Core has no
+sentence on that count. And restoring a repointed Assessment after the merge
+is a later change to a target of the merge's change set, so the merge's
+rollback then fails with `rollback_precondition_failed` and
+`reason_code=dependent_later_changes`.
+
+The unit adds no migration and no backfill. An Assessment that an earlier
+merge left on its losing entity is not moved, and it still becomes active on a
+merged record when it is restored. No requirement or acceptance-criterion
+identifier, heading, trailer, typed contract, document version or Appendix F
+row changes.
+
+At adoption the uncommitted work of the tracker meets the unit, by the runs
+its §15.9 names. The two statements of the Assessments owner that load the
+merge's protected set and repoint it no longer leave out soft-deleted rows;
+nothing else in the merge and nothing in Revisions changes. The main line at
+commit `0f365248c` holds none of that work.
+
+Replaced in Core 02 by AS-9, the third bullet of REQ-02-066:
+
+> active `entity_mentions.resolved_record_id`, active `record_links`, active
+> assessments, and active tags pointing at the losing entity MUST be repointed
+> to the survivor in the same `change_set`, or otherwise tombstoned and
+> recreated deterministically,
+
+Replaced in Core 01 by AS-9, the third bullet of REQ-01-191:
+
+> repoint active `entity_mentions.resolved_record_id`, active `record_links`,
+> active assessments, and active tags from loser to survivor in the same
+> `change_set`, or otherwise tombstone and recreate them deterministically,
+
+Replaced in Core 04 by AS-9, one clause of AC-186:
+
+> active mentions, links, assessments, and tags are repointed or
+> deterministically recreated in the same `change_set`;
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -4106,6 +4442,11 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10 | 2026-12-26 | Maintainer answers "AL-2 Charts, AL-3 Diagram icons, AL-8 Further types" and "AL-4 Diagram text field, AL-10 Marked changes", given to the questions naming the three Composition units and the two Design units | Report Composition 2.7.0: §1, REQ-RC-110, Table 9-A and Table 16-A (`RC-FIX-125`); 2.8.0: §1, Table 9-A, §9.5 (REQ-RC-119 and Table 9-C) and Table 16-A (`RC-FIX-126`); 2.9.0: §1, REQ-RC-110, Table 9-A, REQ-RC-112 and Table 16-A (`RC-FIX-127`). Core 04 REQ-04-046d, one clause and one sentence; AC-681 and AC-684, one clause each. Design 0.19.0 front matter and version paragraph; §13.2: one sentence of the diagram paragraph, two paragraphs after it, two sentences in the drawing editing paragraph, three in the changed-record paragraph and five in the save-state paragraph. Five diagram types join the five earlier ones, each with a size bound; a flowchart box draws one of forty listed icons from glyphs that ship with the slide kit, and every other icon stays refused; the drawer's Mermaid text field shows line numbers, marks a named line and offers optional suggestions; the changed-record menu offers `Compare`, and a conflict lists what differs, both with marked words. No route, deck document member, limit, error code, token, fixture, trailer or Appendix F row changes. The record is the "report builder authoring libraries" paragraphs of §J.1. | Report builder authoring libraries AL-4a, for the suggestion paragraph of Design §13.2 |
 | Report builder authoring libraries AL-4a | 2026-12-26 | Maintainer instruction "adopt AL-4a, the icon names among the diagram editor's suggestions" | Design 0.19.1 front matter and version paragraph; §13.2, one clause of the suggestion paragraph: after `icon:` the Mermaid text field's optional suggestions offer the names of the owner's deck icon list. No other sentence, token, fixture, criterion, trailer or Appendix F row changes. The record is the "adopts unit AL-4a" paragraph of §J.1. | None |
 | Report builder authoring libraries AL-11 | 2026-12-27 | Maintainer instruction "Yes, commit the two to the work tree branch and adopt AL-11" | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-884, one clause of the first paragraph and one new paragraph, both marked with the date and AL-11; TH-HARNESS-AC-226, one case and one result. The application image's inputs gain the license texts of the Go binaries it holds, staged by the image producer from each binary's build information, the Go module cache and the pinned Go distribution. No other requirement, criterion, identifier, trailer or typed contract changes. The record is the "adopts unit AL-11" paragraph of §J.1. | None |
+| Assessments remediation AS-1 to AS-4 | 2026-12-26 | Maintainer answers "Adopt AS-1 (Recommended)", "Adopt AS-2 (Recommended)", "Adopt AS-3 (Recommended)" and "Adopt AS-4 (Recommended)", each given to the question naming that unit | Core 01. AS-4: the `assessment.rationale` entry of REQ-01-332 declares `string_contract_id=multiline_body_v1`. AS-1: the `rationale` row of the version 8 table in REQ-01-691 states the bound of 16,384 Unicode scalar values, forbids CR and every other C0 or C1 control character, and admits Unicode format characters. AS-2: the third bullet of REQ-01-335 states the patch, conflict-resolution and bulk answers separately, and REQ-01-705 gains two sentences on a record type whose view declares no patch-writable field. AS-3: the first paragraph of REQ-01-061 keeps the legacy comparison for Indicator receipts only and gives Assessment receipts one comparison. Core 04. AS-2: the first two sentences of AC-518 become four. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-26 paragraphs of §J.1 that name AS-1 to AS-4. | None |
+| Assessments iteration 2 AS-5 | 2026-12-27 | Maintainer answer "Adopt AS-5", and "Corrected text (Recommended)" given to the question that showed the drafted and the corrected paragraph | Core 02 REQ-02-265, one paragraph after the paragraph on Indicator rows. The complete source of an Assessment row snapshot is exactly the 13 members of Core 01 REQ-01-691, in that requirement's forms and relations among members, without its rules on the import context, on stream order and on the bundle actor catalog; `record_id` and `incident_id` equal those of the snapshot's `record`; three members may be null. Assessment rollback validates the complete source through the validator of snapshot admission, restores seven named members from it, overlays no sparse object and infers no member. The pre-adoption recheck corrected two phrases of the draft. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-5. | Assessments iteration 2 AS-6 and AS-7, for four sentences added to the paragraph |
+| Assessments iteration 2 AS-6 and AS-7 | 2026-12-27 | Maintainer answer "Both units", given to the question naming the two drafted units; one clause of AS-6 withheld by the pre-adoption recheck | Core 02 REQ-02-265, four sentences added to the paragraph on Assessment rows. AS-6: inverse application, including whole-row restore, establishes in its transaction that the retained subject is a record of the Assessment's incident of the retained `subject_type`; a subject that is absent, of another record type or of another incident rejects the inverse with `target_not_reversible`; a deleted subject remains admissible. AS-7: restoration keeps `created_at`, advances `updated_at` and changes neither `deleted_at` nor `deleted_by_user_id`. Withheld: the clause that the subject's typed source state is not evaluated. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-6 and AS-7. | Assessments subject after a merge AS-8, for the words removed from the first sentence of AS-6 and three sentences added to the paragraph |
+| Assessments subject after a merge AS-8 | 2026-12-27 | Maintainer instruction "Do step 1, then stop: A3-1: adopt AS-8; an Assessment offers no whole-row restore", given to the question whether to adopt unit AS-8 and start workstream A3-1 | Core 02 REQ-02-265, the paragraph on Assessment rows: the words "including whole-row restore," removed from the sentence on the retained subject, and three sentences added. Whole-row restore is not legal for an Assessment; history offers neither `row_restore` nor `revision_no` on an item of an Assessment; a `row_restore` request that names a retained revision of a live Assessment fails with `rollback_precondition_failed` and `reason_code=target_not_reversible`, and no mutation. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-8. | None |
+| Assessments subject after a merge AS-9 | 2026-12-27 | Maintainer instruction "Do step 2, then stop: A3-2: adopt AS-9; a merge carries every assessment of the loser", given to the question whether to adopt unit AS-9 and start workstream A3-2 | Core 02 REQ-02-066 and Core 01 REQ-01-191, third bullet of each, and Core 04 AC-186, one clause: "active assessments" becomes "assessments whether or not soft-deleted". Core 02 REQ-02-066, one paragraph added: a soft-deleted Assessment that a merge repoints stays soft-deleted and is active on the survivor once restored; after the merge commits no Assessment of the incident names the losing entity; the merge's whole-`change_set` rollback returns each repointed Assessment to the losing entity with its deletion state unchanged. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-9. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

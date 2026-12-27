@@ -11,11 +11,15 @@ type contributionCatalogIndexes struct {
 	supersedes  map[string]SupersedeProvider
 }
 
+// newWorkbookContributionCatalog indexes the validated contributions. The
+// read-only patch surfaces come from the schema registry and need none.
+
 func newWorkbookContributionCatalog(indexes contributionCatalogIndexes) *WorkbookContributionCatalog {
 	return &WorkbookContributionCatalog{
 		queries:     indexes.queries,
 		creates:     indexes.creates,
 		patches:     indexes.patches,
+		readOnly:    readOnlyPatchSurfaces(),
 		conflicts:   indexes.conflicts,
 		clipboards:  indexes.clipboards,
 		bulk:        indexes.bulk,

@@ -2,78 +2,29 @@ package assessments
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
-	collabprotocol "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
-	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
-type assessmentImportRevisionAppender interface {
-	CaptureRecordSnapshotTx(context.Context, pgx.Tx, uuid.UUID) (revisions.RecordSnapshot, error)
-	AppendRecordMutationTx(context.Context, pgx.Tx, revisions.AppendRecordMutationParams) error
-	AppendLiveRevisionTx(context.Context, pgx.Tx, revisions.LiveRevisionInput) error
-}
-
-type ImportCreateDependencies struct {
-	References     ReferenceAdmission
-	Assessors      AssessorValidator
-	Records        RecordEnvelopeCreator
-	Revisions      assessmentImportRevisionAppender
-	Projections    AssessmentProjectionPort
-	Collaboration  collaboration.RecordChangedAppender
-	ConflictFields conflicts.FieldResolver
-}
-
 type importCreateFacade struct {
-	revisions      assessmentImportRevisionAppender
-	publications   collaboration.RecordChangedAppender
-	conflictFields conflicts.FieldResolver
-	creator        assessmentCreateService
+	creator assessmentCreateService
 }
 
 func NewImportCreateFacade(
 	targetViewSchemaID string,
 	facadeID string,
-	dependencies ImportCreateDependencies,
+	dependencies CreateDependencies,
 ) (ownerfacade.ImportOwnerCreateFacade, error) {
 	if targetViewSchemaID != AssessmentsViewSchemaID {
 		return nil, fmt.Errorf("assessment import surface %q not mapped", targetViewSchemaID)
 	}
-	switch {
-	case isNilDependency(dependencies.References):
-		return nil, errors.New("construct assessment import facade: reference admission is required")
-	case isNilDependency(dependencies.Assessors):
-		return nil, errors.New("construct assessment import facade: assessor validator is required")
-	case isNilDependency(dependencies.Records):
-		return nil, errors.New("construct assessment import facade: record-envelope creator is required")
-	case isNilDependency(dependencies.Revisions):
-		return nil, errors.New("construct assessment import facade: revision appender is required")
-	case isNilDependency(dependencies.Projections):
-		return nil, errors.New("construct assessment import facade: projection port is required")
-	case isNilDependency(dependencies.Collaboration):
-		return nil, errors.New("construct assessment import facade: collaboration publication appender is required")
-	case isNilDependency(dependencies.ConflictFields):
-		return nil, errors.New("construct assessment import facade: conflict fields are required")
+	if absent := dependencies.missing(); absent != "" {
+		return nil, fmt.Errorf("construct assessment import facade: %s is required", absent)
 	}
-	owner := &importCreateFacade{
-		revisions:      dependencies.Revisions,
-		publications:   dependencies.Collaboration,
-		conflictFields: dependencies.ConflictFields,
-		creator: newAssessmentCreateService(
-			dependencies.References,
-			dependencies.Assessors,
-			dependencies.Records,
-			dependencies.Projections,
-		),
-	}
+	owner := &importCreateFacade{creator: newAssessmentCreateService(dependencies)}
 	return ownerfacade.NewImportOwnerCreateFacade(
 		ownerfacade.ImportOwnerCreateBinding{
 			TargetViewSchemaID: targetViewSchemaID,
@@ -99,91 +50,42 @@ func (f *importCreateFacade) createImportRowTx(
 	if err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
-	if err := f.creator.validateInput(input); err != nil {
+	if err := validateCreateInputShape(input); err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
-	create := assessmentCreateContext{
+	// An imported row carries no support references (see the field mapping
+	// below), so nothing is linked between the two shared steps.
+	create := newCreateContext(request.IncidentID, request.ActorUserID, input, command.Now.UTC())
+	recordID, err := f.creator.writeSourceTx(ctx, tx, create)
+	if err != nil {
+		return ownerfacade.ImportOwnerCreateResponse{}, err
+	}
+	row, rowVersion, err := f.creator.servedRowTx(ctx, tx, recordID)
+	if err != nil {
+		return ownerfacade.ImportOwnerCreateResponse{}, err
+	}
+	// The row is one member of the import's change set, which Imports owns.
+	sequenceNo, err := command.AllocateMutationSequence(1)
+	if err != nil {
+		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("allocate assessment import mutation sequence: %w", err)
+	}
+	if err := f.creator.effects.recordTx(ctx, tx, createdAssessment{
 		IncidentID:  request.IncidentID,
 		ActorUserID: request.ActorUserID,
-		Input:       input,
-		Now:         command.Now.UTC(),
-	}
-	if err := f.creator.admitReferencesTx(ctx, tx, create); err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-
-	assessorID, err := f.creator.resolveAssessorTx(ctx, tx, create)
-	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-
-	recordID, err := f.creator.insertTx(ctx, tx, create, assessorID)
-	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-	row, err := f.creator.refreshProjectionTx(ctx, tx, recordID)
-	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-	response, err := f.finalizeImportCreateTx(ctx, tx, command, recordID, row)
-	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("finalize imported assessment: %w", err)
-	}
-	return response, nil
-}
-
-func (f *importCreateFacade) finalizeImportCreateTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	command ownerfacade.ImportOwnerCreateCommand,
-	recordID uuid.UUID,
-	row map[string]any,
-) (ownerfacade.ImportOwnerCreateResponse, error) {
-	rowVersion, err := canonicalRowVersion(row)
-	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-	afterSnapshot, err := f.revisions.CaptureRecordSnapshotTx(ctx, tx, recordID)
-	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-	afterVersionID := fmt.Sprintf("assessment:%s:%d", recordID, rowVersion)
-	if err := f.revisions.AppendRecordMutationTx(ctx, tx, revisions.AppendRecordMutationParams{
-		ChangeSetID:    command.ChangeSetID,
-		SequenceNo:     command.SequenceNo,
-		TargetKind:     "assessment",
-		RecordID:       recordID,
-		OperationKind:  "create",
-		AfterVersionID: &afterVersionID,
-		AfterSnapshot:  &afterSnapshot,
+		ClientTxnID: request.ClientTxnID,
+		ChangeSetID: command.ChangeSetID,
+		SequenceNo:  sequenceNo,
+		RecordID:    recordID,
+		RowVersion:  rowVersion,
+		ServedRow:   row,
+		CreatedAt:   command.Now,
 	}); err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-	fields, err := f.conflictFields.ResolveViewSchema(AssessmentsViewSchemaID)
-	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("resolve assessment conflict fields: %w", err)
-	}
-	if err := f.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
-		ChangeSetID:   command.ChangeSetID,
-		RecordID:      recordID,
-		RowVersion:    rowVersion,
-		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: revisions.WritableValueFacts(fields, nil, row),
-	}); err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-	request := command.Request
-	if err := appendAssessmentCreatePublicationTx(
-		ctx, tx, f.publications, request.IncidentID, request.ActorUserID,
-		request.ClientTxnID, command.ChangeSetID, recordID, rowVersion,
-		max(command.SequenceNo-1, 0), command.Now, row,
-	); err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
 	return ownerfacade.ImportOwnerCreateResponse{
 		RecordID:             recordID,
 		RowVersion:           rowVersion,
-		ChangeSetMutationRef: fmt.Sprintf("change_set_mutation:%s:%d", command.ChangeSetID, command.SequenceNo),
+		ChangeSetMutationRef: fmt.Sprintf("change_set_mutation:%s:%d", command.ChangeSetID, sequenceNo),
 		CreatedOrReused:      "created",
 		OwnerResultCode:      "created",
 		RowRefresh:           row,
@@ -287,50 +189,4 @@ var assessmentImportFieldKinds = map[string]assessmentImportFieldKind{
 	"assessment.assessed_at": {
 		kind: ownerfacade.ImportScalarTimestamp, reasonCode: "invalid_timestamp", guard: "timestamp_instant_v1",
 	},
-}
-
-var assessmentCreateFields = [...]string{
-	"assessment.assessed_at",
-	"assessment.assessment_state",
-	"assessment.assessor",
-	"assessment.confidence_score",
-	"assessment.rationale",
-	"assessment.subject_ref",
-	"assessment.subject_type",
-	"assessment.support_refs",
-}
-
-func assessmentCreatePublicationFieldKeys() []string {
-	return append([]string(nil), assessmentCreateFields[:]...)
-}
-
-func appendAssessmentCreatePublicationTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	publications collaboration.RecordChangedAppender,
-	incidentID uuid.UUID,
-	actorUserID uuid.UUID,
-	clientTxnID string,
-	changeSetID uuid.UUID,
-	recordID uuid.UUID,
-	rowVersion int64,
-	mutationOrdinal int,
-	createdAt time.Time,
-	row map[string]any,
-) error {
-	fieldKeys := assessmentCreatePublicationFieldKeys()
-	patch := collabprotocol.BuildViewRowPatch(row, fieldKeys)
-	changeKind := "invalidate"
-	if patch != nil {
-		changeKind = "patch"
-	}
-	return publications.AppendRecordChangedTx(ctx, tx, collaboration.RecordChangeIntentInput{
-		IncidentID: incidentID, RecordID: recordID, ChangeSetID: changeSetID,
-		ActorUserID: actorUserID, RowVersion: rowVersion, ClientTxnID: clientTxnID,
-		MutationOrdinal: mutationOrdinal, CreatedAt: createdAt.UTC(), PublicFieldKeys: fieldKeys,
-		AffectedViews: []collaboration.AffectedViewChange{{
-			ViewSchemaID: AssessmentsViewSchemaID, RecordID: recordID,
-			RowVersion: rowVersion, ChangeKind: changeKind, PatchCells: patch,
-		}},
-	})
 }

@@ -13,10 +13,13 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
+	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipants(t *testing.T) {
@@ -84,7 +87,9 @@ func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipant
 		"records",
 		"support_links",
 		"projection",
-		"revisions",
+		"change_set",
+		"history",
+		"publication",
 		"idempotency_store",
 	} {
 		t.Run(failure, func(t *testing.T) {
@@ -115,6 +120,25 @@ func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipant
 			}
 		})
 	}
+
+	t.Run("publication failure after the real history writes", func(t *testing.T) {
+		// Every participant is the application's own except the publisher, which
+		// fails last: the source row, envelope, support link, projection, change
+		// set, mutations and revision are all written by then, and none may stay.
+		supportID := uuid.New()
+		timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, supportID)
+		owner := workbooksupport.NewAssessmentOwnerPublishingTo(harness.DB, failingRecordChanges{})
+		command := assessmentFacadeCommand(actor.ID, incident.ID, subjectID, "txn-publication-failure")
+		command.Input.SupportRefs = []uuid.UUID{supportID}
+		before := assessmentDurableStateOf(t, harness.DB, incident.ID)
+		_, err := owner.Create(t.Context(), command)
+		if err == nil || !strings.Contains(err.Error(), errInjectedPublication.Error()) {
+			t.Fatalf("create with failing publication = %v, want the injected failure", err)
+		}
+		if after := assessmentDurableStateOf(t, harness.DB, incident.ID); after != before {
+			t.Fatalf("failed publication left effects: before=%+v after=%+v", before, after)
+		}
+	})
 
 	replayedRecordID := uuid.New()
 	replayedChangeSetID := uuid.New()
@@ -153,6 +177,21 @@ func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipant
 		t.Fatalf("replay appended another assessment: %d -> %d", beforeReplay, afterReplay)
 	}
 
+	// A receipt without its default assessment time cannot be compared (Core 01
+	// REQ-01-061): the create fails closed. It is neither a replay nor a
+	// conflict, and no participant runs.
+	replayPorts.replay.DefaultAssessedAt = time.Time{}
+	replayPorts.participantCalls = 0
+	_, err = facade.Create(t.Context(), command)
+	if err == nil || errors.Is(err, assessments.ErrClientTxnConflict) {
+		t.Fatalf("replay of a receipt without default context = %v, want a failure that is not a conflict", err)
+	}
+	if replayPorts.participantCalls != 0 {
+		t.Fatalf("refused replay called %d transactional participants", replayPorts.participantCalls)
+	}
+	if afterRefusal := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID); afterRefusal != beforeReplay {
+		t.Fatalf("refused replay appended an assessment: %d -> %d", beforeReplay, afterRefusal)
+	}
 }
 
 func TestAssessmentLiveRowVersionBoundary(t *testing.T) {
@@ -207,16 +246,16 @@ func TestAssessmentLiveRowVersionBoundary(t *testing.T) {
 				if err != nil {
 					t.Fatalf("positive int64 row version failed: %v", err)
 				}
-				if ports.revisionCalls != 1 || ports.idempotencyStoreCalls != 1 {
-					t.Fatalf("valid row version finalization calls: revision=%d idempotency=%d", ports.revisionCalls, ports.idempotencyStoreCalls)
+				if len(ports.histories) != 1 || len(ports.publications) != 1 || ports.idempotencyStoreCalls != 1 {
+					t.Fatalf("valid row version finalization calls: history=%d publication=%d idempotency=%d", len(ports.histories), len(ports.publications), ports.idempotencyStoreCalls)
 				}
 				return
 			}
 			if err == nil || !strings.Contains(err.Error(), "invalid row_version") {
 				t.Fatalf("invalid live row version error = %v", err)
 			}
-			if ports.revisionCalls != 0 || ports.idempotencyStoreCalls != 0 {
-				t.Fatalf("invalid row version reached finalization: revision=%d idempotency=%d", ports.revisionCalls, ports.idempotencyStoreCalls)
+			if len(ports.changeSets) != 0 || len(ports.histories) != 0 || len(ports.publications) != 0 || ports.idempotencyStoreCalls != 0 {
+				t.Fatalf("invalid row version reached finalization: change sets=%d history=%d publication=%d idempotency=%d", len(ports.changeSets), len(ports.histories), len(ports.publications), ports.idempotencyStoreCalls)
 			}
 			after := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID)
 			if after != before {
@@ -252,10 +291,9 @@ func TestAssessmentFacadeCreateParticipantOrder(t *testing.T) {
 
 	ports := &assessmentFacadePorts{}
 	facade := newAssessmentFacadeForTest(t, harness.DB, ports)
-	if _, err := facade.Create(
-		context.Background(),
-		assessmentFacadeCommand(actor.ID, incident.ID, subjectID, "txn-participant-order"),
-	); err != nil {
+	command := assessmentFacadeCommand(actor.ID, incident.ID, subjectID, "txn-participant-order")
+	result, err := facade.Create(context.Background(), command)
+	if err != nil {
 		t.Fatalf("create assessment in participant order test: %v", err)
 	}
 	want := []string{
@@ -266,12 +304,52 @@ func TestAssessmentFacadeCreateParticipantOrder(t *testing.T) {
 		"records",
 		"support_links",
 		"projection",
-		"revisions",
+		"change_set",
+		"history",
+		"publication",
 		"idempotency_store",
 	}
 	if fmt.Sprint(ports.calls) != fmt.Sprint(want) {
 		t.Fatalf("assessment participant order = %v, want %v", ports.calls, want)
 	}
+
+	// The owner states each effect itself: the change set it opens, the facts
+	// Revisions records and the public effect Collaboration publishes.
+	now := command.Now.UTC()
+	if got := ports.changeSets[0]; got != (assessments.CreateChangeSet{
+		IncidentID: incident.ID, ActorUserID: actor.ID, RouteKey: "assessments.rows.create",
+		ClientTxnID: "txn-participant-order", RequestID: "req-txn-participant-order", CreatedAt: now,
+	}) {
+		t.Fatalf("opened change set = %+v", got)
+	}
+	history := ports.histories[0]
+	if history.ChangeSetID != result.ChangeSetID || history.SequenceNo != 1 || history.RecordID != result.RecordID ||
+		history.RowVersion != 1 || len(history.LinkMutations) != 0 || history.ServedRow["record_id"] != result.RecordID.String() {
+		t.Fatalf("history facts = %+v, want the first mutation of change set %s for record %s", history, result.ChangeSetID, result.RecordID)
+	}
+	publication := ports.publications[0]
+	if publication.IncidentID != incident.ID || publication.RecordID != result.RecordID || publication.ChangeSetID != result.ChangeSetID ||
+		publication.ActorUserID != actor.ID || publication.RowVersion != 1 || publication.ClientTxnID != "txn-participant-order" ||
+		publication.MutationOrdinal != 0 || !publication.CreatedAt.Equal(now) || publication.ServedRow["record_id"] != result.RecordID.String() {
+		t.Fatalf("public effect = %+v", publication)
+	}
+	// Every cell the row serves changed, in sorted order.
+	if got := fmt.Sprint(publication.ChangedFieldKeys); got != "[assessment.assessment_state assessment.rationale assessment.subject_ref]" {
+		t.Fatalf("changed field keys = %s", got)
+	}
+}
+
+var errInjectedPublication = errors.New("injected publication failure")
+
+// failingRecordChanges refuses every record-changed intent.
+type failingRecordChanges struct{}
+
+func (failingRecordChanges) AppendRecordChangedTx(context.Context, pgx.Tx, collaboration.RecordChangeIntentInput) error {
+	return errInjectedPublication
+}
+
+func (failingRecordChanges) AppendRecordChangesTx(context.Context, pgx.Tx, []collaboration.RecordChangeIntentInput) error {
+	return errInjectedPublication
 }
 
 type assessmentFacadePorts struct {
@@ -282,9 +360,11 @@ type assessmentFacadePorts struct {
 	projectionRowVersion    any
 	projectionRowVersionSet bool
 	participantCalls        int
-	revisionCalls           int
 	idempotencyStoreCalls   int
 	calls                   []string
+	changeSets              []assessments.CreateChangeSet
+	histories               []assessments.CreateHistory
+	publications            []assessments.CreatePublication
 }
 
 func (p *assessmentFacadePorts) AdmitCreateTx(
@@ -397,18 +477,46 @@ func (p *assessmentFacadePorts) ApplyInitialAssessmentSupportLinksTx(
 	return []assessments.SupportLinkMutation{}, nil
 }
 
-func (p *assessmentFacadePorts) AppendAssessmentCreateRevisionTx(
+func (p *assessmentFacadePorts) OpenAssessmentCreateChangeSetTx(
 	_ context.Context,
 	_ pgx.Tx,
-	_ assessments.CreateRevision,
+	open assessments.CreateChangeSet,
 ) (uuid.UUID, error) {
-	p.call("revisions")
+	p.call("change_set")
 	p.participantCalls++
-	p.revisionCalls++
-	if err := p.inject("revisions"); err != nil {
+	if err := p.inject("change_set"); err != nil {
 		return uuid.Nil, err
 	}
+	p.changeSets = append(p.changeSets, open)
 	return uuid.New(), nil
+}
+
+func (p *assessmentFacadePorts) AppendAssessmentCreateHistoryTx(
+	_ context.Context,
+	_ pgx.Tx,
+	history assessments.CreateHistory,
+) error {
+	p.call("history")
+	p.participantCalls++
+	if err := p.inject("history"); err != nil {
+		return err
+	}
+	p.histories = append(p.histories, history)
+	return nil
+}
+
+func (p *assessmentFacadePorts) PublishAssessmentCreatedTx(
+	_ context.Context,
+	_ pgx.Tx,
+	publication assessments.CreatePublication,
+) error {
+	p.call("publication")
+	p.participantCalls++
+	if err := p.inject("publication"); err != nil {
+		return err
+	}
+	p.publications = append(p.publications, publication)
+	return nil
 }
 
 func (p *assessmentFacadePorts) RefreshAndLoadAssessmentRowTx(
@@ -428,6 +536,11 @@ func (p *assessmentFacadePorts) RefreshAndLoadAssessmentRowTx(
 	return map[string]any{
 		"record_id":   recordID.String(),
 		"row_version": rowVersion,
+		"cells": map[string]any{
+			"assessment.subject_ref":      map[string]any{"value": "subject"},
+			"assessment.rationale":        map[string]any{"value": "rationale"},
+			"assessment.assessment_state": map[string]any{"value": "confirmed"},
+		},
 	}, nil
 }
 
@@ -449,14 +562,18 @@ func newAssessmentFacadeForTest(
 ) *assessments.Facade {
 	t.Helper()
 	facade, err := assessments.NewFacade(database, assessments.FacadeDependencies{
+		CreateDependencies: assessments.CreateDependencies{
+			References:  ports,
+			Assessors:   ports,
+			Records:     ports,
+			Projections: ports,
+			History:     ports,
+			Publisher:   ports,
+		},
 		Idempotency:  ports,
 		Incidents:    ports,
-		References:   ports,
-		Assessors:    ports,
-		Records:      ports,
 		SupportLinks: ports,
-		Revisions:    ports,
-		Projections:  ports,
+		ChangeSets:   ports,
 	})
 	if err != nil {
 		t.Fatalf("construct assessment facade: %v", err)

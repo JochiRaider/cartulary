@@ -35,6 +35,7 @@ type rowHistoryProjection struct {
 type TargetSemanticsCatalog struct {
 	byTargetKind                 map[string]compiledTargetSemantics
 	defaultRowTargetByRecordType map[string]string
+	wholeRowRestoreByRecordType  map[string]WholeRowRestore
 }
 
 // NewTargetSemanticsCatalog compiles exact source-owner closure against the

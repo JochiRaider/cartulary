@@ -93,6 +93,7 @@ A source owner returns one `ProviderContribution` that names its
 | `HistoryTargetKinds` | `[]string` | Row target kinds that resolve to this record type. Empty means the record type itself; the generic `record` target belongs to Revisions. |
 | `DeleteRestoreSource` | `deleterestorecontract.DeleteRestoreSource` | Snapshots, delete-state persistence, the record's view and state-transition checks, with fixed SQL owned by the source. |
 | `RowRollbackProvider` | `rollbackcontract.RowSourceProvider` | Validates a retained value and restores it. A provider whose restore changes active exact identifiers also implements `IdentifierClaimRestoreProvider`. |
+| `WholeRowRestore` | `WholeRowRestore` | The owner's statement on the `row_restore` target. The zero value admits it. With `WholeRowRestoreNotLegal`, history offers neither `revision_no` nor `row_restore` for the record type and the route refuses the selector; the row provider still serves the `history_entry` and `change_set` scopes. Assessments declares it (Core 02 REQ-02-265). |
 | `RecordViewRoutes` | `[]RecordViewRouteContribution` | One route for each public view that lists the record type, each naming exactly one view. Only `artifact` routes carry a `Variant` (kind `artifact_type`), so every other record type has one view. The conflict-field descriptors come from the routed views' schemas, so the owner writes none. |
 
 Each non-row target kind it owns is a `NonRowProviderContribution`:
@@ -123,6 +124,7 @@ transaction:
 | Every row mutation and revision retains a complete after snapshot. | Core 02 REQ-02-265 | [`canonical_snapshot.go`](canonical_snapshot.go) |
 | History items, `diff_summary` and stable item identity. | Core 01 REQ-01-049, REQ-01-052A, REQ-01-053 | [`historycontract`](historycontract), [`history_projection.go`](history_projection.go) |
 | Rollback actions on history items, and `history_entry_ref` only for an item with exactly one eligible target. | Core 01 REQ-01-053A, REQ-01-054, Core 02 REQ-02-216 | [`history_rollback_actions.go`](history_rollback_actions.go) |
+| History carries `revision_no` and offers `row_restore` only where whole-row restore is legal. The owner declares a record type that has none, and the restore plan is the one place that reads the declaration. | Core 01 REQ-01-047, Core 02 REQ-02-265 | [`provider_contributions.go`](provider_contributions.go), [`rollback_query_selectors.go`](rollback_query_selectors.go) |
 | Delete and restore go through the `DeleteRestoreSource` catalog; the owner's port names the record's view. | Core 01 REQ-01-650 | [`delete_restore_source_catalog.go`](delete_restore_source_catalog.go), [`record_view_catalog.go`](record_view_catalog.go) |
 | Delete and restore request bodies and their normalization. | Core 01 REQ-01-072, REQ-01-488 | [`httpapi/delete_restore_decoding.go`](httpapi/delete_restore_decoding.go) |
 | Delete and restore publish `record_changed` with empty `changed_field_keys` and store no conflict facts. | Core 01 REQ-01-081, Core 04 AC-181, AC-182 | [`delete_restore_store.go`](delete_restore_store.go), [`projection_scope.go`](projection_scope.go) |

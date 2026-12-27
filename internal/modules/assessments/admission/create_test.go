@@ -1,6 +1,7 @@
 package admission
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -42,6 +43,39 @@ func TestCreateRequestAdmissionCompatibility(t *testing.T) {
 	}
 	if len(input.SupportRefs) != 2 || input.SupportRefs[0].String() != "30000000-0000-4000-8000-000000000003" {
 		t.Fatalf("support refs = %v", input.SupportRefs)
+	}
+
+	// The rationale follows multiline_body_v1 (Core 01 REQ-01-491): format
+	// characters are source data, CR becomes LF, any other C0 or C1 control is
+	// refused, and the 16,384-scalar bound is counted after normalization.
+	atBound := strings.Repeat("\u00e9", 16384)
+	for _, test := range []struct{ name, text, want string }{
+		{"zero width space", "Reason\u200Bmore", "Reason\u200Bmore"},
+		{"zero width joiner", "Analyst \U0001F469\u200D\U0001F4BB", "Analyst \U0001F469\u200D\U0001F4BB"},
+		{"line feed and tab", "First\n\tSecond", "First\n\tSecond"},
+		{"carriage return", "First\rSecond", "First\nSecond"},
+		{"at the bound", atBound, atBound},
+		{"at the bound after normalization", "  " + strings.Repeat("e\u0301", 16384) + "\r\n", atBound},
+		{"C0 control", "Reason\x00", ""},
+		{"C1 control", "Reason\u0085more", ""},
+		{"over the bound", atBound + "x", ""},
+		{"over the bound in a second line", atBound + "\nx", ""},
+		{"empty after normalization", " \r\n ", ""},
+	} {
+		text, err := json.Marshal(test.text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input, apiErr := DecodeCreateRequest(map[string]json.RawMessage{"client_txn_id": json.RawMessage(`"txn"`), "assessment.rationale": text})
+		if test.want == "" {
+			if apiErr == nil || apiErr.Status != http.StatusBadRequest || apiErr.Code != "invalid_mutation_payload" || apiErr.Details["field"] != "assessment.rationale" || apiErr.Details["reason_code"] != "invalid_value" {
+				t.Fatalf("rationale %s: error = %#v, want invalid_value on assessment.rationale", test.name, apiErr)
+			}
+			continue
+		}
+		if apiErr != nil || input.Rationale != test.want {
+			t.Fatalf("rationale %s: error = %#v, stored form differs = %t", test.name, apiErr, input.Rationale != test.want)
+		}
 	}
 }
 

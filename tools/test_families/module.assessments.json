@@ -496,37 +496,6 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.assessments.store.assessment_create_idempotency_migration_preserve_b451ac58f2",
-      "owner_id": "module.assessments",
-      "family_id": "module.assessments.store",
-      "collaborator_ids": [
-        "module.auth",
-        "module.database_migrations",
-        "module.workbook"
-      ],
-      "verification_ids": [
-        "module.assessments.verification.behavior_contract"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/app/workbookassembly",
-        "tests": [
-          "TestAssessmentCreateIdempotencyBaseline_Integration"
-        ]
-      },
-      "evidence_class": "integration",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "io_heavy",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "postgres_migration",
-      "aggregate_placement": "standard",
-      "service_dependencies": [
-        "postgres"
-      ],
-      "postgres_isolation": "exclusive"
-    },
-    {
       "row_id": "module.assessments.store.assessment_import_create_facade_contract_7282c4a7e3",
       "owner_id": "module.assessments",
       "family_id": "module.assessments.store",
@@ -882,7 +851,7 @@
         "package": "./internal/modules/assessments/workbookprojection",
         "tests": [
           "TestAssessmentProjectionContractOwnsTypedImmutableFacts",
-          "TestAssessmentProjectionMutationValidation",
+          "TestAssessmentProjectionInputValidation",
           "TestNewContributionRequiresSource"
         ]
       },
@@ -909,7 +878,7 @@
         "package": "./internal/modules/assessments/internal/providers/rollback",
         "tests": [
           "TestProviderRejectsInvalidOwnerInvariants",
-          "TestSourceForRollbackValueExcludesDerivedConfidenceBand"
+          "TestProviderRestoresTheRetainedSource"
         ]
       },
       "evidence_class": "unit",

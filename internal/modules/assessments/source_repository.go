@@ -9,8 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type assessmentSourceRepository struct{}
-
 type assessmentSourceCreate struct {
 	RecordID        uuid.UUID
 	IncidentID      uuid.UUID
@@ -24,7 +22,8 @@ type assessmentSourceCreate struct {
 	Now             time.Time
 }
 
-func (assessmentSourceRepository) insertTx(ctx context.Context, tx pgx.Tx, create assessmentSourceCreate) error {
+// insertAssessmentSourceTx writes the source row of a new assessment.
+func insertAssessmentSourceTx(ctx context.Context, tx pgx.Tx, create assessmentSourceCreate) error {
 	_, err := tx.Exec(ctx, `
 INSERT INTO assessments (
     record_id,

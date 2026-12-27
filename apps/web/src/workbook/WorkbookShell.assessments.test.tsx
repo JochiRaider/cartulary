@@ -349,6 +349,36 @@ describe("Assessment workbook surface", () => {
       }),
     );
 
+    // A rationale the field's string contract refuses is reported beside the
+    // field, and no create is sent. Correcting the text clears the report.
+    const rationaleControl = screen.getByTestId(
+      assessmentCreateControlTestId("rationale"),
+    );
+    fireEvent.change(rationaleControl, {
+      target: { value: "x".repeat(16385) },
+    });
+    fireEvent.click(
+      screen.getByTestId(assessmentCreateControlTestId("submit")),
+    );
+    await waitFor(() =>
+      expect(
+        document.getElementById(
+          rationaleControl.getAttribute("aria-describedby") ?? "",
+        )?.textContent,
+      ).toBe("Use at most 16384 characters."),
+    );
+    expect(rationaleControl.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).includes(`/views/${assessmentsViewSchemaId}/rows`),
+      ),
+    ).toBe(false);
+    fireEvent.change(rationaleControl, {
+      target: { value: "Confirmed from support." },
+    });
+    expect(rationaleControl.getAttribute("aria-invalid")).toBe("false");
+    expect(rationaleControl.getAttribute("aria-describedby")).toBeNull();
+
     fireEvent.click(
       screen.getByTestId(assessmentCreateControlTestId("submit")),
     );

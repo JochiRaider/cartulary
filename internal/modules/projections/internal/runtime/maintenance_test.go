@@ -6,10 +6,14 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
+	assessmentprojection "github.com/JochiRaider/cartulary/internal/modules/assessments/workbookprojection"
+	projectionstorage "github.com/JochiRaider/cartulary/internal/modules/projections/internal/storage"
 	"github.com/JochiRaider/cartulary/internal/modules/projections/providercontract"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	telemetrytest "github.com/JochiRaider/cartulary/internal/platform/telemetry/testsupport"
@@ -94,6 +98,57 @@ func TestMaintenanceRebuildFailuresRollbackAndRemainContextual(t *testing.T) {
 			t.Fatalf("canceled maintenance rebuild error=%v provider_called=%t", err, called)
 		}
 	})
+
+	// The Assessment rebuild holds every source input to the input's own
+	// rules before it writes a page: a row its source must not produce fails
+	// the rebuild after the clear and before any row is written.
+	t.Run("assessment source input", func(t *testing.T) {
+		physical, err := projectionstorage.New(&trackingMaintenanceDB{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		score := 85
+		source := assessmentPageSource{page: assessmentprojection.ProjectionInputPage{Inputs: []assessmentprojection.ProjectionInput{{
+			RecordID:        uuid.New(),
+			IncidentID:      uuid.New(),
+			RowVersion:      1,
+			SubjectRef:      uuid.New(),
+			SubjectType:     "host",
+			AssessmentState: "confirmed",
+			ConfidenceScore: &score,
+			ConfidenceBand:  "medium",
+			Rationale:       "A band that its score does not derive.",
+			Assessor:        uuid.New(),
+			AssessedAt:      time.Now().UTC(),
+		}}}}
+		tx := &countingExecTx{}
+		err = (&Store{physical: physical}).rebuildIncidentAssessmentsTxCore(t.Context(), tx, uuid.New(), source)
+		if err == nil || !strings.Contains(err.Error(), "confidence_band is not canonical") {
+			t.Fatalf("rebuild of a non-canonical source input = %v", err)
+		}
+		if tx.statements != 1 {
+			t.Fatalf("statements = %d, want the incident clear alone", tx.statements)
+		}
+	})
+}
+
+type assessmentPageSource struct {
+	assessmentprojection.SourceReader
+	page assessmentprojection.ProjectionInputPage
+}
+
+func (source assessmentPageSource) ListProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (assessmentprojection.ProjectionInputPage, error) {
+	return source.page, nil
+}
+
+type countingExecTx struct {
+	pgx.Tx
+	statements int
+}
+
+func (tx *countingExecTx) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	tx.statements++
+	return pgconn.CommandTag{}, nil
 }
 
 func TestMaintenanceRebuildTelemetryIsOneBoundedSpan(t *testing.T) {

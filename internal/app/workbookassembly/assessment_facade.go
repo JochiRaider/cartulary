@@ -5,16 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/app/assessmentassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	assessmentprojection "github.com/JochiRaider/cartulary/internal/modules/assessments/workbookprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
-	collabprotocol "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	incidentadmission "github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
@@ -67,85 +64,6 @@ func (assessmentIdempotencyAdapter) StoreCreateTx(ctx context.Context, tx pgx.Tx
 	return err
 }
 
-type assessmentRevisionAdapter struct {
-	appender       *revisions.Appender
-	publications   collaboration.RecordChangedAppender
-	conflictFields conflicttokens.FieldResolver
-}
-
-func (a assessmentRevisionAdapter) AppendAssessmentCreateRevisionTx(ctx context.Context, tx pgx.Tx, create assessments.CreateRevision) (uuid.UUID, error) {
-	clientTxnID := create.ClientTxnID
-	requestID := create.RequestID
-	changeSetID, err := a.appender.AppendChangeSetTx(ctx, tx, revisions.AppendChangeSetParams{
-		IncidentID:  create.IncidentID,
-		ActorUserID: create.ActorUserID,
-		Source:      create.RouteKey,
-		ClientTxnID: &clientTxnID,
-		RequestID:   &requestID,
-		CreatedAt:   create.CreatedAt,
-	})
-	if err != nil {
-		return uuid.UUID{}, err
-	}
-	afterSnapshot, err := a.appender.CaptureRecordSnapshotTx(ctx, tx, create.RecordID)
-	if err != nil {
-		return uuid.UUID{}, err
-	}
-	afterVersion := fmt.Sprintf("assessment:%s:%d", create.RecordID.String(), create.RowVersion)
-	if err := a.appender.AppendRecordMutationTx(ctx, tx, revisions.AppendRecordMutationParams{
-		ChangeSetID:    changeSetID,
-		SequenceNo:     1,
-		TargetKind:     "assessment",
-		RecordID:       create.RecordID,
-		OperationKind:  "create",
-		AfterVersionID: &afterVersion,
-		AfterSnapshot:  &afterSnapshot,
-	}); err != nil {
-		return uuid.UUID{}, err
-	}
-	for index, mutation := range create.LinkMutations {
-		if err := a.appender.AppendNonRowMutationTx(ctx, tx, revisions.AppendNonRowMutationParams{
-			ChangeSetID:   changeSetID,
-			SequenceNo:    index + 2,
-			TargetKind:    "record_link",
-			TargetID:      mutation.RecordLinkID.String(),
-			OperationKind: mutation.Operation,
-			BeforeValue:   mutation.BeforeValue,
-			AfterValue:    mutation.AfterValue,
-		}); err != nil {
-			return uuid.UUID{}, err
-		}
-	}
-	fieldKeys := assessmentRowFieldKeys(create.CanonicalRow)
-	fields, err := a.conflictFields.ResolveViewSchema(assessments.AssessmentsViewSchemaID)
-	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("resolve assessment conflict fields: %w", err)
-	}
-	if err := a.appender.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
-		ChangeSetID:   changeSetID,
-		RecordID:      create.RecordID,
-		RowVersion:    create.RowVersion,
-		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: revisions.WritableValueFacts(fields, nil, create.CanonicalRow),
-	}); err != nil {
-		return uuid.UUID{}, err
-	}
-	patch := collabprotocol.BuildViewRowPatch(create.CanonicalRow, fieldKeys)
-	changeKind := "invalidate"
-	if patch != nil {
-		changeKind = "patch"
-	}
-	if err := a.publications.AppendRecordChangedTx(ctx, tx, collaboration.RecordChangeIntentInput{
-		IncidentID: create.IncidentID, RecordID: create.RecordID, ChangeSetID: changeSetID,
-		ActorUserID: create.ActorUserID, RowVersion: create.RowVersion, ClientTxnID: create.ClientTxnID,
-		CreatedAt: create.CreatedAt, PublicFieldKeys: fieldKeys,
-		AffectedViews: []collaboration.AffectedViewChange{{ViewSchemaID: assessments.AssessmentsViewSchemaID, RecordID: create.RecordID, RowVersion: create.RowVersion, ChangeKind: changeKind, PatchCells: patch}},
-	}); err != nil {
-		return uuid.UUID{}, err
-	}
-	return changeSetID, nil
-}
-
 func NewAssessmentMutationContribution(
 	pool dbport.DB,
 	projectionRows assessmentprojection.Rows,
@@ -155,28 +73,11 @@ func NewAssessmentMutationContribution(
 	publications collaboration.RecordChangedAppender,
 	conflictFields conflicttokens.FieldResolver,
 ) (*assessments.Facade, error) {
-	if isNilDependency(appender) {
-		return nil, errors.New("compose assessment facade: revision appender is required")
-	}
-	if isNilDependency(publications) {
-		return nil, errors.New("compose assessment facade: collaboration publication appender is required")
-	}
-	if isNilDependency(conflictFields) {
-		return nil, errors.New("compose assessment facade: conflict fields are required")
-	}
-	references, err := assessmentassembly.NewReferenceAdmission(pool, entitySourceFacts)
+	history, err := assessmentassembly.NewRevisionHistory(appender, conflictFields)
 	if err != nil {
 		return nil, fmt.Errorf("compose assessment facade: %w", err)
 	}
-	assessors, err := assessmentassembly.NewAssessorValidator(pool)
-	if err != nil {
-		return nil, fmt.Errorf("compose assessment facade: %w", err)
-	}
-	recordEnvelopes, err := assessmentassembly.NewRecordEnvelopeCreator(pool)
-	if err != nil {
-		return nil, fmt.Errorf("compose assessment facade: %w", err)
-	}
-	projections, err := assessmentassembly.NewProjectionPort(projectionRows)
+	create, err := assessmentassembly.NewCreateDependencies(pool, entitySourceFacts, projectionRows, history, publications)
 	if err != nil {
 		return nil, fmt.Errorf("compose assessment facade: %w", err)
 	}
@@ -185,23 +86,10 @@ func NewAssessmentMutationContribution(
 		return nil, err
 	}
 	return assessments.NewFacade(pool, assessments.FacadeDependencies{
-		Idempotency:  assessmentIdempotencyAdapter{},
-		Incidents:    incidentadmission.NewChecker(pool),
-		References:   references,
-		Assessors:    assessors,
-		Records:      recordEnvelopes,
-		SupportLinks: supportLinks,
-		Revisions:    assessmentRevisionAdapter{appender: appender, publications: publications, conflictFields: conflictFields},
-		Projections:  projections,
+		CreateDependencies: create,
+		Idempotency:        assessmentIdempotencyAdapter{},
+		Incidents:          incidentadmission.NewChecker(pool),
+		SupportLinks:       supportLinks,
+		ChangeSets:         history,
 	})
-}
-
-func assessmentRowFieldKeys(row map[string]any) []string {
-	cells, _ := row["cells"].(map[string]any)
-	keys := make([]string, 0, len(cells))
-	for key := range cells {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	return keys
 }

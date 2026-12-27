@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/JochiRaider/cartulary/internal/modules/assessments/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
 )
 
@@ -67,7 +68,7 @@ UPDATE assessments
 }
 
 func (Source) ViewSchemaIDsTx(_ context.Context, _ pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
-	return deleterestorecontract.SameViewSchema(recordIDs, "cartulary.view.assessments.v1"), nil
+	return deleterestorecontract.SameViewSchema(recordIDs, policy.ViewSchemaID), nil
 }
 
 func (Source) PrepareStateTransitionTx(context.Context, pgx.Tx, deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {

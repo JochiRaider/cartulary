@@ -3023,7 +3023,6 @@
           "History recovery surfaces retains exact Assessment delete recovery after inspector closure",
           "History recovery surfaces retains exact Assessment history_entry recovery after inspector closure",
           "History recovery surfaces retains exact Assessment restore recovery after inspector closure",
-          "History recovery surfaces retains exact Assessment row_restore recovery after inspector closure",
           "History recovery surfaces retains exact Entity change_set recovery after inspector closure",
           "History recovery surfaces retains exact Entity delete recovery after inspector closure",
           "History recovery surfaces retains exact Entity history_entry recovery after inspector closure",

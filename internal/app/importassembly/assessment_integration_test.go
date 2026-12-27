@@ -5,13 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/app/importassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
+	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -56,6 +59,24 @@ func TestAssessmentImportCreateFacadeContract_Integration(t *testing.T) {
 			rationale: "Imported assessment rationale.", assessor: harness.actor.ID,
 			assessedAt: assessedAt,
 		})
+		requireAssessmentImportEvent(t, harness, result, 0)
+	})
+
+	t.Run("created_event_follows_the_callers_mutation_sequence", func(t *testing.T) {
+		// The owner callback writes one mutation at the sequence its caller
+		// assigns. The event's ordinal is that sequence less one, whatever the
+		// unit wrote before it.
+		result := runAssessmentImportCreate(t, harness, assessmentImportCase{
+			subjectID: identityID, subjectType: "identity", state: "suspected",
+			rationale: "Imported at a later sequence.", sequenceNo: 3, commit: true,
+		})
+		if result.err != nil {
+			t.Fatalf("create imported assessment at sequence 3: %v", result.err)
+		}
+		if want := fmt.Sprintf("change_set_mutation:%s:3", result.changeSetID); result.response.ChangeSetMutationRef != want {
+			t.Fatalf("mutation reference = %q, want %q", result.response.ChangeSetMutationRef, want)
+		}
+		requireAssessmentImportEvent(t, harness, result, 2)
 	})
 
 	t.Run("omitted_values_use_owner_defaults", func(t *testing.T) {
@@ -198,6 +219,18 @@ func TestAssessmentImportCreateFacadeContract_Integration(t *testing.T) {
 				t.Fatalf("case %d error = %T %v, want assessment validation", index, result.err, result.err)
 			}
 		}
+		// The owner holds the rationale's stored form itself (REQ-01-491); the
+		// callback's caller is not relied on to have normalized or bounded it.
+		for name, rationale := range map[string]string{
+			"over the bound": strings.Repeat("x", 16385), "padded": " Padded. ", "carriage return": "First\rSecond",
+			"C1 control": "First\u0085Second", "decomposed": "Cafe\u0301",
+		} {
+			result := runAssessmentImportCreate(t, harness, assessmentImportCase{subjectID: hostID, subjectType: "host", state: "confirmed", rationale: rationale})
+			var validation *assessments.CreateValidationError
+			if !errors.As(result.err, &validation) || validation.Field != "assessment.rationale" || validation.ReasonCode != "invalid_value" {
+				t.Fatalf("rationale %s: error = %T %v, want invalid_value on assessment.rationale", name, result.err, result.err)
+			}
+		}
 		after := assessmentImportEffectCounts(t, harness, harness.incidentID)
 		if after != before {
 			t.Fatalf("rejected imports changed effects: before=%+v after=%+v", before, after)
@@ -283,6 +316,34 @@ func TestAssessmentImportCreateFacadeContract_Integration(t *testing.T) {
 		}
 	})
 
+	t.Run("failed_publication_is_returned_to_the_caller", func(t *testing.T) {
+		// The application's own composition with a publisher that refuses: the
+		// source row, envelope, projection, mutation and revision are written
+		// before it, the callback reports the failure, and the caller's rollback
+		// leaves none of them.
+		dependencies := harness.registryDependencies
+		dependencies.Collaboration = failingAssessmentRecordChanges{}
+		registry, err := importassembly.NewOwnerCreateRegistry(dependencies)
+		if err != nil {
+			t.Fatalf("compose import registry over a failing publisher: %v", err)
+		}
+		facade, ok := registry.Resolve(assessments.AssessmentsViewSchemaID, "assessments.import_create")
+		if !ok {
+			t.Fatal("recomposed import registry has no assessments facade")
+		}
+		before := assessmentImportEffectCounts(t, harness, harness.incidentID)
+		result := runAssessmentImportCreate(t, harness, assessmentImportCase{
+			subjectID: hostID, subjectType: "host", state: "suspected",
+			rationale: "Publication refused.", facade: facade, commit: true,
+		})
+		if !errors.Is(result.err, errInjectedAssessmentPublication) {
+			t.Fatalf("import create over a failing publisher = %v, want the injected failure", result.err)
+		}
+		if after := assessmentImportEffectCounts(t, harness, harness.incidentID); after != before {
+			t.Fatalf("failed publication left effects: before=%+v after=%+v", before, after)
+		}
+	})
+
 	t.Run("caller_rollback_is_atomic_and_finalization_is_not_owned", func(t *testing.T) {
 		before := assessmentImportEffectCounts(t, harness, harness.incidentID)
 		result := runAssessmentImportCreate(t, harness, assessmentImportCase{
@@ -319,13 +380,32 @@ type assessmentImportCase struct {
 	assessor    *uuid.UUID
 	assessedAt  *time.Time
 	now         time.Time
-	commit      bool
-	fields      []ownerfacade.ImportFieldValue
+	// sequenceNo is the mutation sequence the caller assigns; zero means one.
+	sequenceNo int
+	commit     bool
+	fields     []ownerfacade.ImportFieldValue
+	// facade replaces the harness registry's assessments facade when set.
+	facade ownerfacade.ImportOwnerCreateFacade
+}
+
+var errInjectedAssessmentPublication = errors.New("injected assessment publication failure")
+
+// failingAssessmentRecordChanges refuses every record-changed intent.
+type failingAssessmentRecordChanges struct{}
+
+func (failingAssessmentRecordChanges) AppendRecordChangedTx(context.Context, pgx.Tx, collaboration.RecordChangeIntentInput) error {
+	return errInjectedAssessmentPublication
+}
+
+func (failingAssessmentRecordChanges) AppendRecordChangesTx(context.Context, pgx.Tx, []collaboration.RecordChangeIntentInput) error {
+	return errInjectedAssessmentPublication
 }
 
 type assessmentImportResult struct {
 	response     ownerfacade.ImportOwnerCreateResponse
 	importUnitID uuid.UUID
+	changeSetID  uuid.UUID
+	clientTxnID  string
 	err          error
 }
 
@@ -353,11 +433,20 @@ func runAssessmentImportCreate(
 		t.Fatalf("append assessment import change set: %v", err)
 	}
 	importUnitID := uuid.New()
+	clientTxnID := "txn-" + uuid.NewString()
+	sequenceNo := tc.sequenceNo
+	if sequenceNo == 0 {
+		sequenceNo = 1
+	}
 	fieldValues := tc.fields
 	if fieldValues == nil {
 		fieldValues = assessmentImportFields(tc)
 	}
-	response, createErr := assessmentImportFacade(t, harness).CreateImportRowTx(
+	facade := tc.facade
+	if facade == nil {
+		facade = assessmentImportFacade(t, harness)
+	}
+	response, createErr := facade.CreateImportRowTx(
 		ctx,
 		tx,
 		ownerfacade.ImportOwnerCreateCommand{
@@ -367,10 +456,10 @@ func runAssessmentImportCreate(
 				ImportSessionID:    uuid.New(), ImportUnitID: importUnitID,
 				MappingFingerprint: "assessment-import-mapping", SourceFileKind: "csv",
 				ParserProfileID: "synthetic", ParserVersion: "1", LocatorKind: "row",
-				Locator: "1", ClientTxnID: "txn-" + uuid.NewString(),
+				Locator: "1", ClientTxnID: clientTxnID,
 				FieldValues: fieldValues,
 			},
-			ChangeSetID: changeSetID, SequenceNo: 1, Now: now,
+			ChangeSetID: changeSetID, SequenceNo: sequenceNo, Now: now,
 		},
 	)
 	if createErr == nil && tc.commit {
@@ -378,7 +467,44 @@ func runAssessmentImportCreate(
 			t.Fatalf("commit assessment import transaction: %v", err)
 		}
 	}
-	return assessmentImportResult{response: response, importUnitID: importUnitID, err: createErr}
+	return assessmentImportResult{
+		response: response, importUnitID: importUnitID, changeSetID: changeSetID,
+		clientTxnID: clientTxnID, err: createErr,
+	}
+}
+
+// requireAssessmentImportEvent states the record_changed event of an imported
+// assessment. A created row changes every public field of its view, so the
+// event names all ten and carries each cell the owner returned.
+func requireAssessmentImportEvent(
+	t testing.TB,
+	harness tasksDecisionsImportHarness,
+	result assessmentImportResult,
+	wantOrdinal int,
+) {
+	t.Helper()
+	cells, ok := result.response.RowRefresh["cells"].(map[string]any)
+	if !ok {
+		t.Fatalf("assessment row refresh has no cells: %#v", result.response.RowRefresh)
+	}
+	collaborationsupport.RequireRecordChangedIntent(t, harness.db, collaborationsupport.RecordChangedWant{
+		IncidentID: harness.incidentID, RecordID: result.response.RecordID,
+		ChangeSetID: result.changeSetID, ActorUserID: harness.actor.ID,
+		RowVersion: 1, ClientTxnID: result.clientTxnID, MutationOrdinal: wantOrdinal,
+		ChangedFieldKeys: []string{
+			"assessment.assessed_at",
+			"assessment.assessment_state",
+			"assessment.assessor",
+			"assessment.confidence_band",
+			"assessment.confidence_score",
+			"assessment.rationale",
+			"assessment.subject_ref",
+			"assessment.subject_type",
+			"assessment.support_refs",
+			"assessment.supporting_link_count",
+		},
+		ViewSchemaID: assessments.AssessmentsViewSchemaID, PatchCells: cells,
+	})
 }
 
 func assessmentImportFacade(t testing.TB, harness tasksDecisionsImportHarness) ownerfacade.ImportOwnerCreateFacade {

@@ -184,14 +184,6 @@ func (r *AssessmentRows) RefreshAssessmentTx(ctx context.Context, tx pgx.Tx, rec
 	return r.store.refreshAssessmentRowsTx(ctx, tx, []uuid.UUID{recordID}, r.source)
 }
 
-func (r *AssessmentRows) ApplyAssessmentMutationTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	mutation assessmentprojection.ProjectionMutation,
-) error {
-	return r.store.applyAssessmentMutationTx(ctx, tx, mutation)
-}
-
 func (r *AssessmentRows) LoadAssessmentTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (map[string]any, error) {
 	return r.loadTx(ctx, tx, assessmentsViewSchemaID, recordID)
 }

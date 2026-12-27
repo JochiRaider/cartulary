@@ -49,11 +49,10 @@ func TestAssessmentProjectionContractOwnsTypedImmutableFacts(t *testing.T) {
 	}
 }
 
-func TestAssessmentProjectionMutationValidation(t *testing.T) {
-	recordID := uuid.New()
-	score := 85
-	input := ProjectionInput{
-		RecordID:            recordID,
+func TestAssessmentProjectionInputValidation(t *testing.T) {
+	score, outOfRange := 85, 101
+	valid := ProjectionInput{
+		RecordID:            uuid.New(),
 		IncidentID:          uuid.New(),
 		RowVersion:          1,
 		SubjectRef:          uuid.New(),
@@ -66,25 +65,32 @@ func TestAssessmentProjectionMutationValidation(t *testing.T) {
 		AssessedAt:          time.Now().UTC(),
 		SupportingLinkCount: 2,
 	}
-	if err := (ProjectionMutation{
-		Kind:     ProjectionMutationUpsert,
-		RecordID: recordID,
-		Input:    input,
-	}).Validate(); err != nil {
-		t.Fatalf("validate canonical upsert: %v", err)
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("validate canonical input: %v", err)
 	}
-	if err := (ProjectionMutation{
-		Kind:     ProjectionMutationDelete,
-		RecordID: recordID,
-	}).Validate(); err != nil {
-		t.Fatalf("validate canonical delete: %v", err)
+	unscored := valid
+	unscored.ConfidenceScore, unscored.ConfidenceBand = nil, "unset"
+	if err := unscored.Validate(); err != nil {
+		t.Fatalf("validate canonical input without a score: %v", err)
 	}
-	input.ConfidenceBand = "medium"
-	if err := (ProjectionMutation{
-		Kind:     ProjectionMutationUpsert,
-		RecordID: recordID,
-		Input:    input,
-	}).Validate(); err == nil {
-		t.Fatal("non-canonical confidence band unexpectedly validated")
+	for name, change := range map[string]func(*ProjectionInput){
+		"record_id":                 func(input *ProjectionInput) { input.RecordID = uuid.Nil },
+		"incident_id":               func(input *ProjectionInput) { input.IncidentID = uuid.Nil },
+		"row_version":               func(input *ProjectionInput) { input.RowVersion = 0 },
+		"subject_ref":               func(input *ProjectionInput) { input.SubjectRef = uuid.Nil },
+		"subject_type":              func(input *ProjectionInput) { input.SubjectType = "party" },
+		"assessment_state":          func(input *ProjectionInput) { input.AssessmentState = "probable" },
+		"assessor":                  func(input *ProjectionInput) { input.Assessor = uuid.Nil },
+		"assessed_at":               func(input *ProjectionInput) { input.AssessedAt = time.Time{} },
+		"supporting_link_count":     func(input *ProjectionInput) { input.SupportingLinkCount = -1 },
+		"confidence_band":           func(input *ProjectionInput) { input.ConfidenceBand = "medium" },
+		"confidence_band unset":     func(input *ProjectionInput) { input.ConfidenceBand = "unset" },
+		"confidence_score in range": func(input *ProjectionInput) { input.ConfidenceScore = &outOfRange },
+	} {
+		input := valid
+		change(&input)
+		if err := input.Validate(); err == nil {
+			t.Fatalf("input with an invalid %s unexpectedly validated", name)
+		}
 	}
 }

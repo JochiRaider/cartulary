@@ -82,6 +82,35 @@ describe("assessmentWorkbookModel", () => {
         ],
       },
     });
+
+    // The rationale is sent as its string contract normalizes it: every line
+    // ending becomes LF, the text is composed, and surrounding white space of
+    // any kind is cut. Inner tabs and line breaks stay.
+    const judged = {
+      assessedAt: "",
+      assessmentState: "confirmed",
+      confidenceBand: "unset" as const,
+      subjectRecordId: "00000000-0000-4000-8000-000000000101",
+      subjectType: "host" as const,
+      supportRecordIds: [],
+    };
+    expect(
+      buildAssessmentCreatePayload(
+        {
+          ...judged,
+          rationale: "\u2003First\r\nSecond\rThird e\u0301\tend\u00a0\n",
+        },
+        "txn",
+      )?.["assessment.rationale"],
+    ).toBe("First\nSecond\nThird \u00e9\tend");
+    // The contract counts Unicode scalar values, so the longest rationale it
+    // admits is sent whole even when each value takes two UTF-16 units.
+    const longest = "\u{1F50E}".repeat(16384);
+    expect(
+      buildAssessmentCreatePayload({ ...judged, rationale: longest }, "txn")?.[
+        "assessment.rationale"
+      ],
+    ).toBe(longest);
   });
 
   it("requires deliberate subjects and validates timestamp and support boundaries without editing input", () => {
@@ -116,6 +145,49 @@ describe("assessmentWorkbookModel", () => {
         ...contract,
         createCapable: false,
       }),
+    ).toBeNull();
+
+    // The rationale follows the string contract its field declares. Text the
+    // contract refuses is reported beside the field and builds no request.
+    const rationaleField = contract.fieldMap["assessment.rationale"];
+    if (!rationaleField) throw new Error("Missing the rationale field.");
+    expect(rationaleField.stringContractId).toBe("multiline_body_v1");
+    expect(assessmentCreateErrors(draft)).toEqual({});
+    for (const [rationale, message] of [
+      ["\u{1F50E}".repeat(16385), "Use at most 16384 characters."],
+      ["Cause\u0000unknown", "Remove unsupported control characters."],
+      ["Cause\u0085unknown", "Remove unsupported control characters."],
+      [" \r\n\t\u2003", "Enter a rationale."],
+    ] as const) {
+      const refused = { ...draft, rationale };
+      expect(assessmentCreateErrors(refused)).toEqual({ rationale: message });
+      expect(buildAssessmentCreatePayload(refused, "txn")).toBeNull();
+      expect(refused.rationale).toBe(rationale);
+    }
+    // The rule comes from the contract and not from this form: another
+    // declared contract applies its own limit and its own line rule, and a
+    // field that declares none has no rule to send text under.
+    const declaring = (stringContractId: string | null) => ({
+      ...contract,
+      fieldMap: {
+        ...contract.fieldMap,
+        "assessment.rationale": { ...rationaleField, stringContractId },
+      },
+    });
+    const title = declaring("single_line_title_v1");
+    expect(
+      assessmentCreateErrors({ ...draft, rationale: "x".repeat(513) }, title)
+        .rationale,
+    ).toBe("Use at most 512 characters.");
+    expect(
+      assessmentCreateErrors({ ...draft, rationale: "One\nTwo" }, title)
+        .rationale,
+    ).toBe("Remove unsupported control characters.");
+    expect(assessmentCreateErrors(draft, declaring(null)).rationale).toBe(
+      "This text contract is unavailable.",
+    );
+    expect(
+      buildAssessmentCreatePayload(draft, "txn", declaring(null)),
     ).toBeNull();
   });
 

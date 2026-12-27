@@ -2382,15 +2382,17 @@ Profiles: base
 Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-315, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 **REQ-01-061**
-Indicator and Assessment row-create receipts written with legacy admitted-request
-digests MUST retain their original comparison, including the transaction key and,
-for Indicators, the submitted identity representation. New receipts MUST
+Indicator row-create receipts written with legacy admitted-request digests MUST
+retain their original comparison, including the transaction key and the
+submitted identity representation. New receipts MUST
 compare normalized admitted create fields, excluding `client_txn_id` and route
 scope members. Implementations MUST retain legacy comparison alongside the new
 comparison without rewriting receipts. They MUST NOT infer an original request
 from its returned record or current canonical state. A historical request
 variant that fails the legacy comparison MUST fail with `client_txn_conflict`.
 This exception does not relax current request admission or security checks.
+Assessment row-create receipts have one comparison, the normalized comparison,
+whose Assessment rules the next paragraph states.
 
 For normalized Assessment row-create comparison, support references MUST compare
 as one unordered set of record identities. Omitted assessor and assessment time
@@ -3868,7 +3870,7 @@ On success, the server MUST commit the merge in one transaction. It MUST:
 
 - preserve the survivor `record_id` unchanged,
 - mark the loser as a historical row with state `merged` and `merged_into_record_id` set to the survivor,
-- repoint active `entity_mentions.resolved_record_id`, active `record_links`, active assessments, and active tags from loser to survivor in the same `change_set`, or otherwise tombstone and recreate them deterministically,
+- repoint active `entity_mentions.resolved_record_id`, active `record_links`, assessments whether or not soft-deleted, and active tags from loser to survivor in the same `change_set`, or otherwise tombstone and recreate them deterministically,
 - deduplicate duplicate links and tags created by repointing without losing revision history,
 - preserve raw mention text unchanged,
 - evaluate loser-side preserved host or identity identifiers using the same exact-match normalization and comparison substrate used for ordinary create-or-upsert reuse,
@@ -7844,7 +7846,7 @@ Verified by: AC-017, AC-072..AC-079, AC-118, AC-122, AC-124, AC-362
   - `assessment.subject_type`: read the subject type; write target the assessment subject type; `conflict_resolution_class=atomic_replace`
   - `assessment.assessment_state`: read `assessment_state`; write target the `assessment_state` field on the underlying `assessment` record; `conflict_resolution_class=atomic_replace`
   - `assessment.confidence_score`: read `confidence_score`; write target the `confidence_score` field on the underlying `assessment` record; `conflict_resolution_class=atomic_replace`. A band-first editor MUST map `unset`, `low`, `medium`, and `high` to `NULL`, `25`, `55`, and `85` respectively.
-  - `assessment.rationale`: read `rationale`; write target the `rationale` field on the underlying `assessment` record; `conflict_resolution_class=text_compare_merge`
+  - `assessment.rationale`: read `rationale`; write target the `rationale` field on the underlying `assessment` record; `string_contract_id=multiline_body_v1`; `conflict_resolution_class=text_compare_merge`
   - `assessment.assessor`: read the assessor field; write target the assessor field on the underlying `assessment` record; `direct_reference_contract_id=incident_member_user_ref_v1`; `clearable=false`; `conflict_resolution_class=atomic_replace`
   - `assessment.assessed_at`: read `assessed_at`; write target the `assessed_at` field on the underlying `assessment` record; `direct_scalar_contract_id=timestamp_instant_v1`; `clearable=false`; `conflict_resolution_class=atomic_replace`
   - `assessment.support_refs`: read supporting record references; create-only write action creates field-derived supporting `record_links`; `conflict_resolution_class=collection_review`
@@ -7950,7 +7952,7 @@ Verified by: AC-018, AC-080..AC-084, AC-118, AC-121, AC-124, AC-395, AC-517, AC-
 **REQ-01-335**
 - grid edits to an existing assessment row MUST reject writes to `assessment.subject_ref`, `assessment.subject_type`, `assessment.assessment_state`, `assessment.confidence_score`, `assessment.rationale`, `assessment.assessor`, `assessment.assessed_at`, and `assessment.support_refs`.
 - append-only semantics for semantic assessment fields begin only after a valid first commit satisfying the minimum semantic create set in `REQ-01-332`.
-- every existing-row patch, bulk, conflict-resolution, inspector, generated-client, or direct mutation path targeting `assessment.support_refs` MUST fail with `400 invalid_mutation_payload`, `error.details.field='assessment.support_refs'`, and `error.details.reason_code='unsupported_field_key'`; the rejection MUST create no source, link, row-version, change-set, revision, projection, idempotency-success, or collaboration effect.
+- an existing-row patch that targets `assessment.support_refs`, which is also the request an inspector or a generated client sends, MUST fail with `400 invalid_mutation_payload`, `error.details.field='assessment.support_refs'`, and `error.details.reason_code='unsupported_field_key'` (REQ-01-310). No conflict token exists for an assessment row, so a conflict-resolution request for one MUST fail at token admission with `400 invalid_mutation_payload` and `error.details.field='conflict_token'` (Core 03 REQ-03-075). The view admits no bulk command (Core 03 §13.3), so a bulk request against it MUST fail with `400 invalid_mutation_payload` before any target is evaluated. Each rejection MUST create no source, link, row-version, change-set, revision, projection, idempotency-success, or collaboration effect.
 - delete, restore, rollback, owner-coordinated entity-merge repointing, and incident-bundle reconstruction remain governed by their owner contracts and MUST NOT be exposed or classified as ordinary assessment support-reference mutation.
 Profiles: base
 Verified by: AC-018, AC-080..AC-084, AC-118, AC-121, AC-124, AC-395, AC-518
@@ -11600,7 +11602,7 @@ coerce, normalize, skip, merge or repair source values.
 | `subject_type` | Exactly `host` or `identity`; the subject differs from this Assessment record. |
 | `assessment_state` | Exactly a Core 02 REQ-02-084 state. |
 | `confidence_score` | JSON `null` or a canonical decimal integer from 0 through 100, without a sign on zero, exponent or fraction. |
-| `rationale` | Non-empty, trimmed NFC note text; interior LF and TAB are permitted, CR and all other Unicode control/format characters are forbidden. |
+| `rationale` | Non-empty, trimmed NFC note text of at most 16,384 Unicode scalar values; interior LF and TAB are permitted, CR and every other C0 or C1 control character are forbidden. Unicode format characters are source data and are admitted. |
 | `assessed_at`, `created_at`, `updated_at` | UTC RFC 3339 timestamps in years 0001 through 9999 with at most microsecond precision, canonical fractional spelling (no trailing fractional zeroes), and either `Z` or `+00:00`. |
 | `deleted_at` | JSON `null` or a timestamp in the same admitted form. |
 | `deleted_by_user_id` | JSON `null` or a canonical lowercase hyphenated nonzero UUID string. |
@@ -13258,7 +13260,11 @@ mutation, keep the whole-request and per-row outcomes their own requirements
 define. A path that addresses a child object, such as an Indicator
 observation, addresses no record. A route that only reads a record or issues a
 handle to it, such as Evidence preview and download handle issuance, is not a
-mutation under this requirement.
+mutation under this requirement. The record patch route handles every record
+type that a public view serves. For a type whose view declares no
+patch-writable field, a request that passes steps 1 and 2 fails request-body
+validation with `400` `invalid_mutation_payload`: a well-formed patch receives
+the field rejection of REQ-01-310, never the not-found response of step 3.
 
 The destructive-operation family of REQ-01-104 (restore, rollback and merge)
 evaluates eligibility only after acquiring its protected set. Merge therefore

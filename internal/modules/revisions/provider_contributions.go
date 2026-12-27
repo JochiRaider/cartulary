@@ -49,6 +49,20 @@ type RecordViewRouteContribution struct {
 	ViewSchemaIDs  []string
 }
 
+// WholeRowRestore is a source owner's statement on restoring one retained
+// revision of its record type as a whole row, the row_restore rollback target.
+type WholeRowRestore uint8
+
+const (
+	// WholeRowRestoreLegal admits the restore. It is the zero value.
+	WholeRowRestoreLegal WholeRowRestore = iota
+	// WholeRowRestoreNotLegal withholds it: history offers neither a revision
+	// number nor the row_restore action for the record type, and the route
+	// refuses the selector. The owner's row provider still applies inverses in
+	// the history_entry and change_set scopes.
+	WholeRowRestoreNotLegal
+)
+
 type RecordProviderContribution struct {
 	SourceOwnerModule      SourceOwnerModule
 	RecordType             string
@@ -62,6 +76,7 @@ type RecordProviderContribution struct {
 	HistoryTargetKinds  []string
 	DeleteRestoreSource deleterestorecontract.DeleteRestoreSource
 	RowRollbackProvider rollbackcontract.RowSourceProvider
+	WholeRowRestore     WholeRowRestore
 	RecordViewRoutes    []RecordViewRouteContribution
 }
 

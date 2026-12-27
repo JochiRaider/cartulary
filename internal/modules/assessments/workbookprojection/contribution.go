@@ -8,10 +8,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	assessmentpolicy "github.com/JochiRaider/cartulary/internal/modules/assessments/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/modules/projections/providercontract"
 )
-
-const assessmentsViewSchemaID = "cartulary.view.assessments.v1"
 
 type SourceReader interface {
 	// LoadProjectionInputsTx derives the rows of the live Assessments among a
@@ -20,8 +19,9 @@ type SourceReader interface {
 	ListProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (ProjectionInputPage, error)
 }
 
+// Rows is what the owner asks of the stored Assessment rows: derive one
+// record's row from the source again, and read it back.
 type Rows interface {
-	ApplyAssessmentMutationTx(context.Context, pgx.Tx, ProjectionMutation) error
 	RefreshAssessmentTx(context.Context, pgx.Tx, uuid.UUID) error
 	LoadAssessmentTx(context.Context, pgx.Tx, uuid.UUID) (map[string]any, error)
 }
@@ -77,7 +77,7 @@ func descriptor() providercontract.ProviderDescriptor {
 		Status:                       providercontract.ProviderStatusActive,
 		ProviderID:                   "assessment",
 		SourceOwnerModule:            "assessments",
-		ViewSchemaIDs:                []string{assessmentsViewSchemaID},
+		ViewSchemaIDs:                []string{assessmentpolicy.ViewSchemaID},
 		SourceRecordTypes:            []string{"assessment"},
 		SourceAuthorityModules:       []string{"assessments", "links", "records"},
 		ProjectionTableIDs:           []string{"assessment_grid_projection"},
@@ -100,7 +100,7 @@ func descriptor() providercontract.ProviderDescriptor {
 
 func surfaceIntent() providercontract.SurfaceIntent {
 	return providercontract.SurfaceIntent{
-		ViewSchemaID: assessmentsViewSchemaID,
+		ViewSchemaID: assessmentpolicy.ViewSchemaID,
 		FieldKeys: []string{
 			"assessment.subject_ref",
 			"assessment.subject_type",

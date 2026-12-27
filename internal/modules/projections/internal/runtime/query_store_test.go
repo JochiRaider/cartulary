@@ -42,7 +42,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
-func TestAssessmentFixtureMutationSQLTransaction(t *testing.T) {
+func TestAssessmentFixtureRowSQLTransaction(t *testing.T) {
 	ctx := context.Background()
 	harness := pgtest.Start(t)
 	db := harness.OpenIsolatedDatabaseT(t, "assessment-projection-sql-fixture", postgres.PurposeRecovery)
@@ -73,33 +73,6 @@ SELECT COUNT(*) FROM assessment_grid_projection WHERE record_id = $1
 	}
 	if rowCount != 1 {
 		t.Fatalf("upserted assessment projection fixture rows = %d, want 1", rowCount)
-	}
-
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatalf("begin assessment projection fixture delete: %v", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := projectiontestsupport.ApplyAssessmentFixtureMutationSQLTx(
-		ctx,
-		tx,
-		assessmentprojection.ProjectionMutation{
-			Kind:     assessmentprojection.ProjectionMutationDelete,
-			RecordID: recordID,
-		},
-	); err != nil {
-		t.Fatalf("delete assessment projection fixture: %v", err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("commit assessment projection fixture delete: %v", err)
-	}
-	if err := db.QueryRowContext(ctx, `
-SELECT COUNT(*) FROM assessment_grid_projection WHERE record_id = $1
-`, recordID).Scan(&rowCount); err != nil {
-		t.Fatalf("count deleted assessment projection fixture: %v", err)
-	}
-	if rowCount != 0 {
-		t.Fatalf("deleted assessment projection fixture rows = %d, want 0", rowCount)
 	}
 }
 

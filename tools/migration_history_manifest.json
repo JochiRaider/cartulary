@@ -362,6 +362,12 @@
       "filename": "00060_workbook_member_preference_objects.sql",
       "sha256": "d2bb640d7f3f5117bf26dcfa9f10f7485bdc546be4e5dad2ea6c458f573533fb",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 61,
+      "filename": "00061_assessments_runtime_delete_grant.sql",
+      "sha256": "b5fd29ef3c2ee8fd8d3e7819f01de0c5414cc6383cd618355dc6e66c8228183c",
+      "historical_phase_shaped": false
     }
   ]
 }

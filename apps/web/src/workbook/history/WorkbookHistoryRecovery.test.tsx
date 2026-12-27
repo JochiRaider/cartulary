@@ -263,7 +263,6 @@ describe("History recovery surfaces", () => {
     ["Assessment", "restore"],
     ["Assessment", "history_entry"],
     ["Assessment", "change_set"],
-    ["Assessment", "row_restore"],
   ] as const)(
     "retains exact %s %s recovery after inspector closure",
     async (surface, operation) => {

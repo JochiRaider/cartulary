@@ -117,7 +117,7 @@ func decodeRationale(raw json.RawMessage, input *assessments.CreateInput) *httpa
 	if json.Unmarshal(raw, &rawText) != nil {
 		return invalidMutationPayload("assessment.rationale", "invalid_value")
 	}
-	normalized, valid := fieldnorm.NormalizeNote(rawText)
+	normalized, valid := assessmentpolicy.NormalizeRationale(rawText)
 	if !valid {
 		return invalidMutationPayload("assessment.rationale", "invalid_value")
 	}

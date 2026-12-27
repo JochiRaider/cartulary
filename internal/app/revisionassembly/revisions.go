@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/app/assessmentassembly"
 	"github.com/JochiRaider/cartulary/internal/app/tasksdecisionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
@@ -51,9 +52,13 @@ func CurrentProviderContributions(assignments reference_data.RegistryAssignments
 	if err != nil {
 		return nil, fmt.Errorf("revision assembly: compose Tasks/Decisions contribution: %w", err)
 	}
+	assessmentContribution, err := assessments.RevisionProviderContribution(assessmentassembly.NewRecordScopeReader())
+	if err != nil {
+		return nil, fmt.Errorf("revision assembly: compose Assessments contribution: %w", err)
+	}
 	return []revisions.ProviderContribution{
 		artifactContribution,
-		assessments.RevisionProviderContribution(),
+		assessmentContribution,
 		entities.RevisionProviderContribution(),
 		evidence.RevisionProviderContribution(),
 		indicators.NewRevisionContribution(assignments),

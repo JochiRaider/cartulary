@@ -123,9 +123,12 @@ type ContributionCatalogInput struct {
 
 // WorkbookContributionCatalog is immutable after construction.
 type WorkbookContributionCatalog struct {
-	queries     map[string]QueryProvider
-	creates     map[string]CreateProvider
-	patches     map[string]PatchProvider
+	queries map[string]QueryProvider
+	creates map[string]CreateProvider
+	patches map[string]PatchProvider
+	// readOnly holds, for each record type no patch provider owns, the views
+	// that serve it. None of them declares a patch-writable field.
+	readOnly    map[string][]string
 	conflicts   map[string]ConflictProvider
 	clipboards  map[string]ClipboardProvider
 	bulk        map[string]BulkProvider
@@ -299,6 +302,16 @@ func (c *WorkbookContributionCatalog) PatchFor(recordType string) (PatchProvider
 	}
 	provider, ok := c.patches[recordType]
 	return provider, ok
+}
+
+// ReadOnlyViewsFor returns the views that serve a record type no patch
+// provider owns. A patch to such a record is rejected from the schema alone.
+func (c *WorkbookContributionCatalog) ReadOnlyViewsFor(recordType string) ([]string, bool) {
+	if c == nil {
+		return nil, false
+	}
+	views, ok := c.readOnly[recordType]
+	return views, ok
 }
 
 type expectedQuerySurface struct {

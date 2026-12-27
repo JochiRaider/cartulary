@@ -23,7 +23,8 @@ func TestAssessmentCreateResultCodec(t *testing.T) {
 	scopeKey := incidentID.String() + ":" + assessments.AssessmentsViewSchemaID
 	sum := sha256.Sum256([]byte("request-hash"))
 	requestHash := sum[:]
-	legacyValid := `{
+	// The retired first receipt schema: no default assessment time.
+	retired := `{
   "schema_id":"cartulary.assessments.create_result.v1",
   "record_id":"2aaaaaaa-0000-4000-8000-000000000001",
   "change_set_id":"3bbbbbbb-0000-4000-8000-000000000001",
@@ -37,16 +38,12 @@ func TestAssessmentCreateResultCodec(t *testing.T) {
 }`
 
 	defaultTime := time.Date(2026, 9, 1, 12, 0, 0, 123456000, time.UTC)
-	valid := strings.Replace(legacyValid, `"schema_id":"cartulary.assessments.create_result.v1"`, `"schema_id":"cartulary.assessments.create_result.v2","default_assessed_at":"2026-09-01T12:00:00.123456Z"`, 1)
-	legacy, err := decodeAssessmentCreateResult([]byte(legacyValid), scopeKey, http.StatusCreated, requestHash)
-	if err != nil || legacy.DefaultAssessedAt != nil || legacy.Result.RecordID != recordID || !bytes.Equal(legacy.RequestHash, requestHash) {
-		t.Fatalf("legacy receipt changed comparison context: %#v, %v", legacy, err)
-	}
+	valid := strings.Replace(retired, `"schema_id":"cartulary.assessments.create_result.v1"`, `"schema_id":"cartulary.assessments.create_result.v2","default_assessed_at":"2026-09-01T12:00:00.123456Z"`, 1)
 	receipt, err := decodeAssessmentCreateResult([]byte(valid), scopeKey, http.StatusCreated, requestHash)
 	if err != nil {
 		t.Fatalf("decode valid canonical result: %v", err)
 	}
-	if receipt.DefaultAssessedAt == nil || !receipt.DefaultAssessedAt.Equal(defaultTime) || !bytes.Equal(receipt.RequestHash, requestHash) {
+	if !receipt.DefaultAssessedAt.Equal(defaultTime) || !bytes.Equal(receipt.RequestHash, requestHash) {
 		t.Fatalf("normalized receipt lost default context/hash: %#v", receipt)
 	}
 	result := receipt.Result
@@ -58,7 +55,7 @@ func TestAssessmentCreateResultCodec(t *testing.T) {
 	}
 
 	encoded, err := encodeAssessmentCreateResult(scopeKey, assessments.CreateIdempotencyRecord{
-		RequestHash: requestHash, DefaultAssessedAt: &defaultTime, Result: assessments.CreateResult{
+		RequestHash: requestHash, DefaultAssessedAt: defaultTime, Result: assessments.CreateResult{
 			RecordID:    recordID,
 			ChangeSetID: changeSetID,
 			RowVersion:  7,
@@ -91,7 +88,8 @@ func TestAssessmentCreateResultCodec(t *testing.T) {
 		request    []byte
 		wantReason string
 	}{
-		{name: "legacy", payload: `{"view_schema_id":"cartulary.view.assessments.v1","change_set_id":"3bbbbbbb-0000-4000-8000-000000000001","row":{"record_id":"2aaaaaaa-0000-4000-8000-000000000001","incident_id":"10000000-0000-4000-8000-000000000001","row_version":7}}`, scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid members"},
+		{name: "retired schema", payload: retired, scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid schema_id"},
+		{name: "no schema", payload: `{"view_schema_id":"cartulary.view.assessments.v1","change_set_id":"3bbbbbbb-0000-4000-8000-000000000001","row":{"record_id":"2aaaaaaa-0000-4000-8000-000000000001","incident_id":"10000000-0000-4000-8000-000000000001","row_version":7}}`, scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid members"},
 		{name: "extra top member", payload: strings.Replace(valid, `"row":{`, `"extra":true,"row":{`, 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid members"},
 		{name: "duplicate nested member", payload: strings.Replace(valid, "\"row_version\":7,\n    \"future_field\"", "\"row_version\":7,\n    \"row_version\":7,\n    \"future_field\"", 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "duplicate object member"},
 		{name: "unknown schema", payload: strings.Replace(valid, "cartulary.assessments.create_result.v2", "cartulary.assessments.create_result.v99", 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid schema_id"},
@@ -107,8 +105,8 @@ func TestAssessmentCreateResultCodec(t *testing.T) {
 		{name: "empty request hash", payload: valid, scope: scopeKey, status: 201, request: nil, wantReason: "invalid request hash"},
 		{name: "short hash", payload: valid, scope: scopeKey, status: 201, request: []byte("short"), wantReason: "invalid request hash"},
 		{name: "long hash", payload: valid, scope: scopeKey, status: 201, request: make([]byte, 33), wantReason: "invalid request hash"},
-		{name: "missing default", payload: strings.Replace(legacyValid, "create_result.v1", "create_result.v2", 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid members"},
-		{name: "legacy with default", payload: strings.Replace(valid, "create_result.v2", "create_result.v1", 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid members"},
+		{name: "missing default", payload: strings.Replace(retired, "create_result.v1", "create_result.v2", 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid members"},
+		{name: "retired schema with default", payload: strings.Replace(valid, "create_result.v2", "create_result.v1", 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid schema_id"},
 		{name: "null default", payload: strings.Replace(valid, `"2026-09-01T12:00:00.123456Z"`, "null", 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid default assessment time"},
 		{name: "invalid default", payload: strings.Replace(valid, "2026-09-01T12:00:00.123456Z", "not-a-time", 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid default assessment time"},
 		{name: "zero default", payload: strings.Replace(valid, "2026-09-01T12:00:00.123456Z", "0001-01-01T00:00:00Z", 1), scope: scopeKey, status: 201, request: requestHash, wantReason: "invalid default assessment time"},
@@ -128,16 +126,14 @@ func TestAssessmentCreateResultCodec(t *testing.T) {
 	}
 
 	if _, err := encodeAssessmentCreateResult(scopeKey, assessments.CreateIdempotencyRecord{
-		RequestHash: requestHash, DefaultAssessedAt: &defaultTime, Result: assessments.CreateResult{
+		RequestHash: requestHash, DefaultAssessedAt: defaultTime, Result: assessments.CreateResult{
 			RecordID: recordID, ChangeSetID: changeSetID, RowVersion: math.MaxInt64,
 			CanonicalRow: map[string]any{"record_id": recordID.String(), "incident_id": incidentID.String(), "row_version": int64(0)},
 		}}); err == nil {
 		t.Fatal("encode accepted a canonical row that disagrees with the result")
 	}
-	for _, defaultValue := range []*time.Time{nil, new(time.Time)} {
-		if _, err := encodeAssessmentCreateResult(scopeKey, assessments.CreateIdempotencyRecord{RequestHash: requestHash, DefaultAssessedAt: defaultValue, Result: result}); err == nil {
-			t.Fatal("encoder accepted missing default context")
-		}
+	if _, err := encodeAssessmentCreateResult(scopeKey, assessments.CreateIdempotencyRecord{RequestHash: requestHash, Result: result}); err == nil {
+		t.Fatal("encoder accepted missing default context")
 	}
 
 }

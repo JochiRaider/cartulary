@@ -125,7 +125,6 @@ export function registerBoundariesTests() {
     }
     for (const [id, relative, prohibited] of [
       ["retired-incidents-http-root-api", "internal/modules/incidents/renamed.go", "type RouteOptions struct{}"],
-      ["assessments-retired-incident-bundle-helpers", "internal/modules/assessments/renamed.go", "func ExportIncidentBundleFiles() {}"],
       ["retired-workbook-legacy-mutation-surfaces", "internal/modules/workbook/renamed.go", "type Store struct{}"],
       ["retired-workbook-provider-callback-and-restore-aliases", "internal/modules/workbook/renamed.go", "type QueryProviderFunc func()"],
       ["retired-workbook-adapter-admission-dispatch-and-hash-override", "internal/app/workbookassembly/entity_adapters.go", "var value command.Admission"],

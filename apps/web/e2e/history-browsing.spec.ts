@@ -460,12 +460,38 @@ async function browse(page: Page, surface: Surface) {
   await expect(older).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Shift+Tab");
   await expect(older).toHaveCount(0);
+  // An Assessment has no whole-row restore: no item of its history carries a
+  // revision number or offers the action, on any page. Its later rollback
+  // reverses the newest entry, the only one that still offers an action.
+  const action = surface === "Assessment" ? "history_entry" : "row_restore";
+  const beyondFirstPage = complete.items.filter(
+    (item) =>
+      !first.data.items.some(
+        (head) => head.history_item_ref === item.history_item_ref,
+      ),
+  );
+  if (surface === "Assessment") {
+    expect(
+      complete.items.filter(
+        (item) =>
+          typeof item.revision_no === "number" ||
+          item.available_rollback_actions.includes("row_restore"),
+      ),
+    ).toEqual([]);
+    const oldest = required(beyondFirstPage.at(-1));
+    await openHistoryEventDetails(panel, oldest.history_item_ref);
+    await expect(
+      panel.getByTestId(
+        rowHistoryActionTestId({
+          action: "row_restore",
+          historyItemRef: oldest.history_item_ref,
+        }),
+      ),
+    ).toHaveCount(0);
+  }
   const target = required(
-    complete.items.find(
-      (item) =>
-        !first.data.items.some(
-          (head) => head.history_item_ref === item.history_item_ref,
-        ) && item.available_rollback_actions.includes("row_restore"),
+    (surface === "Assessment" ? complete.items : beyondFirstPage).find((item) =>
+      item.available_rollback_actions.includes(action),
     ),
   );
   expect(target).toBeDefined();
@@ -473,7 +499,7 @@ async function browse(page: Page, surface: Surface) {
   await panel
     .getByTestId(
       rowHistoryActionTestId({
-        action: "row_restore",
+        action,
         historyItemRef: target.history_item_ref,
       }),
     )
@@ -500,7 +526,7 @@ async function browse(page: Page, surface: Surface) {
   await panel
     .getByTestId(
       rowHistoryRollbackConfirmButtonTestId({
-        action: "row_restore",
+        action,
         historyItemRef: target.history_item_ref,
       }),
     )
@@ -508,7 +534,10 @@ async function browse(page: Page, surface: Surface) {
   await firstCommit;
   expect(JSON.parse(required(bodies[0]))).toMatchObject({
     base_row_version: complete.row_version,
-    target: { kind: "row_restore", restore_to_revision_no: target.revision_no },
+    target:
+      surface === "Assessment"
+        ? { kind: "history_entry", history_entry_ref: target.history_entry_ref }
+        : { kind: "row_restore", restore_to_revision_no: target.revision_no },
   });
   if (surface === "Timeline") {
     const committed = await fetchFullRecordHistory(page, row.record_id);

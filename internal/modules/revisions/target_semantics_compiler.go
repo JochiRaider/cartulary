@@ -37,8 +37,13 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 	}
 
 	admissions := make(map[string][]targetAdmission)
+	wholeRowRestore := make(map[string]WholeRowRestore)
 	for _, contribution := range contributions {
 		for _, record := range contribution.Records {
+			if record.WholeRowRestore != WholeRowRestoreLegal && record.WholeRowRestore != WholeRowRestoreNotLegal {
+				return nil, fmt.Errorf("%w: record type %q whole-row restore", ErrInvalidTargetSemantics, record.RecordType)
+			}
+			wholeRowRestore[record.RecordType] = record.WholeRowRestore
 			admissions["record"] = append(admissions["record"], targetAdmission{
 				sourceOwnerID:    "record_source_owner",
 				dispatchClass:    rollbackcontract.DispatchRow,
@@ -76,6 +81,7 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 	catalog := &TargetSemanticsCatalog{
 		byTargetKind:                 make(map[string]compiledTargetSemantics, len(requirements)),
 		defaultRowTargetByRecordType: make(map[string]string),
+		wholeRowRestoreByRecordType:  wholeRowRestore,
 	}
 	for targetKind, values := range admissions {
 		requirement, expected := required[targetKind]

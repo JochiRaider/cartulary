@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
@@ -21,12 +20,12 @@ func (e *MergeProtectedSetChangedError) Error() string {
 	return "assessments: merge protected set changed"
 }
 
+// MergeMutation is one repointed assessment as merge history retains it: the
+// record's snapshot before the repoint and after it.
 type MergeMutation struct {
 	TargetKind     string
 	TargetID       string
 	OperationKind  string
-	BeforeValue    any
-	AfterValue     any
 	BeforeSnapshot *revisions.RecordSnapshot
 	AfterSnapshot  *revisions.RecordSnapshot
 }
@@ -54,20 +53,9 @@ func NewMergeEffects(projections MergeProjectionPort, snapshots MergeSnapshotCap
 	return &MergeEffects{projections: projections, snapshots: snapshots}, nil
 }
 
-type mergeAssessmentRecord struct {
-	RecordID        uuid.UUID
-	IncidentID      uuid.UUID
-	SubjectRecordID uuid.UUID
-	SubjectType     string
-	AssessmentState string
-	ConfidenceScore *int
-	Rationale       string
-	AssessorUserID  uuid.UUID
-	AssessedAt      time.Time
-	DeletedAt       *time.Time
-	DeletedByUserID *uuid.UUID
-}
-
+// LoadProtectedRecordIDsTx names every assessment whose subject is the losing
+// entity. A soft-deleted assessment is one of them (Core 02 REQ-02-066): left
+// on the loser, it would be active on a merged entity once it is restored.
 func (e *MergeEffects) LoadProtectedRecordIDsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, subjectType string, loserRecordID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := tx.Query(ctx, `
 SELECT record_id
@@ -75,26 +63,12 @@ SELECT record_id
  WHERE incident_id = $1
    AND subject_type = $2
    AND subject_record_id = $3
-   AND deleted_at IS NULL
  ORDER BY record_id ASC
 `, incidentID, subjectType, loserRecordID)
 	if err != nil {
 		return nil, fmt.Errorf("load merge assessment protected set: %w", err)
 	}
-	defer rows.Close()
-
-	recordIDs := make([]uuid.UUID, 0)
-	for rows.Next() {
-		var recordID uuid.UUID
-		if err := rows.Scan(&recordID); err != nil {
-			return nil, fmt.Errorf("scan merge assessment protected set: %w", err)
-		}
-		recordIDs = append(recordIDs, recordID)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate merge assessment protected set: %w", err)
-	}
-	return recordIDs, nil
+	return collectMergeRecordIDs(rows, "merge assessment protected set")
 }
 
 func (e *MergeEffects) RepointTx(
@@ -107,52 +81,34 @@ func (e *MergeEffects) RepointTx(
 	protectedRecordIDs map[uuid.UUID]struct{},
 	now time.Time,
 ) ([]MergeMutation, int, error) {
+	// The repoint needs each assessment's identity only: the two snapshots
+	// carry the row. The order fixes the mutations' sequence in the change
+	// set, and the lock holds the set until the transaction ends. The set is
+	// the one LoadProtectedRecordIDsTx names, soft-deleted assessments
+	// included; the repoint leaves each one's deletion state as it is.
 	rows, err := tx.Query(ctx, `
-SELECT
-    record_id,
-    incident_id,
-    subject_record_id,
-    subject_type,
-    assessment_state,
-    confidence_score,
-    rationale,
-    assessor_user_id,
-    assessed_at,
-    deleted_at,
-    deleted_by_user_id
+SELECT record_id
   FROM assessments
  WHERE incident_id = $1
    AND subject_type = $2
    AND subject_record_id = $3
-   AND deleted_at IS NULL
  ORDER BY assessed_at ASC, record_id ASC
  FOR UPDATE
 `, incidentID, subjectType, loserRecordID)
 	if err != nil {
 		return nil, 0, fmt.Errorf("load merged assessments: %w", err)
 	}
-	defer rows.Close()
-
-	records := make([]mergeAssessmentRecord, 0)
-	for rows.Next() {
-		record, err := scanMergeAssessmentRecord(rows)
-		if err != nil {
-			return nil, 0, err
-		}
-		records = append(records, record)
+	recordIDs, err := collectMergeRecordIDs(rows, "merged assessments")
+	if err != nil {
+		return nil, 0, err
 	}
-	if err := rows.Err(); err != nil {
-		return nil, 0, fmt.Errorf("iterate merged assessments: %w", err)
-	}
-	rows.Close()
 
-	mutations := make([]MergeMutation, 0, len(records))
-	for _, record := range records {
-		if _, ok := protectedRecordIDs[record.RecordID]; !ok {
-			return nil, 0, &MergeProtectedSetChangedError{RecordID: record.RecordID}
+	mutations := make([]MergeMutation, 0, len(recordIDs))
+	for _, recordID := range recordIDs {
+		if _, ok := protectedRecordIDs[recordID]; !ok {
+			return nil, 0, &MergeProtectedSetChangedError{RecordID: recordID}
 		}
-		before := buildMergeAssessmentValue(record)
-		beforeSnapshot, err := e.snapshots.CaptureRecordSnapshotTx(ctx, tx, record.RecordID)
+		beforeSnapshot, err := e.snapshots.CaptureRecordSnapshotTx(ctx, tx, recordID)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -161,99 +117,41 @@ UPDATE assessments
    SET subject_record_id = $2,
        updated_at = $3
  WHERE record_id = $1
-`, record.RecordID, survivorRecordID, now.UTC()); err != nil {
+`, recordID, survivorRecordID, now.UTC()); err != nil {
 			return nil, 0, fmt.Errorf("repoint merged assessment: %w", err)
 		}
-		record.SubjectRecordID = survivorRecordID
-		if err := e.projections.RefreshAssessmentProjectionTx(ctx, tx, record.RecordID); err != nil {
+		if err := e.projections.RefreshAssessmentProjectionTx(ctx, tx, recordID); err != nil {
 			return nil, 0, err
 		}
-		afterSnapshot, err := e.snapshots.CaptureRecordSnapshotTx(ctx, tx, record.RecordID)
+		afterSnapshot, err := e.snapshots.CaptureRecordSnapshotTx(ctx, tx, recordID)
 		if err != nil {
 			return nil, 0, err
 		}
 		mutations = append(mutations, MergeMutation{
 			TargetKind:     "assessment",
-			TargetID:       record.RecordID.String(),
+			TargetID:       recordID.String(),
 			OperationKind:  "patch",
-			BeforeValue:    before,
-			AfterValue:     buildMergeAssessmentValue(record),
 			BeforeSnapshot: &beforeSnapshot,
 			AfterSnapshot:  &afterSnapshot,
 		})
 	}
-	return mutations, len(records), nil
+	return mutations, len(recordIDs), nil
 }
 
-func scanMergeAssessmentRecord(row pgx.Row) (mergeAssessmentRecord, error) {
-	var (
-		record          mergeAssessmentRecord
-		confidence      pgtype.Int4
-		deletedAt       pgtype.Timestamptz
-		deletedByUserID pgtype.UUID
-	)
-	if err := row.Scan(
-		&record.RecordID,
-		&record.IncidentID,
-		&record.SubjectRecordID,
-		&record.SubjectType,
-		&record.AssessmentState,
-		&confidence,
-		&record.Rationale,
-		&record.AssessorUserID,
-		&record.AssessedAt,
-		&deletedAt,
-		&deletedByUserID,
-	); err != nil {
-		return mergeAssessmentRecord{}, fmt.Errorf("scan merge assessment record: %w", err)
+// collectMergeRecordIDs reads a one-column result of record identifiers and
+// closes it.
+func collectMergeRecordIDs(rows pgx.Rows, what string) ([]uuid.UUID, error) {
+	defer rows.Close()
+	recordIDs := make([]uuid.UUID, 0)
+	for rows.Next() {
+		var recordID uuid.UUID
+		if err := rows.Scan(&recordID); err != nil {
+			return nil, fmt.Errorf("scan %s: %w", what, err)
+		}
+		recordIDs = append(recordIDs, recordID)
 	}
-	if confidence.Valid {
-		value := int(confidence.Int32)
-		record.ConfidenceScore = &value
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate %s: %w", what, err)
 	}
-	record.AssessedAt = record.AssessedAt.UTC()
-	if deletedAt.Valid {
-		value := deletedAt.Time.UTC()
-		record.DeletedAt = &value
-	}
-	record.DeletedByUserID = uuidPointerFromPG(deletedByUserID)
-	return record, nil
-}
-
-func buildMergeAssessmentValue(record mergeAssessmentRecord) map[string]any {
-	return map[string]any{
-		"record_id":          record.RecordID.String(),
-		"incident_id":        record.IncidentID.String(),
-		"subject_record_id":  record.SubjectRecordID.String(),
-		"subject_type":       record.SubjectType,
-		"assessment_state":   record.AssessmentState,
-		"confidence_score":   record.ConfidenceScore,
-		"rationale":          record.Rationale,
-		"assessor_user_id":   record.AssessorUserID.String(),
-		"assessed_at":        record.AssessedAt.UTC().Format(time.RFC3339Nano),
-		"deleted_at":         formatTimestampPointer(record.DeletedAt),
-		"deleted_by_user_id": formatUUIDPointer(record.DeletedByUserID),
-	}
-}
-
-func formatTimestampPointer(value *time.Time) any {
-	if value == nil {
-		return nil
-	}
-	return value.UTC().Format(time.RFC3339Nano)
-}
-
-func formatUUIDPointer(value *uuid.UUID) any {
-	if value == nil {
-		return nil
-	}
-	return value.String()
-}
-
-func uuidPointerFromPG(value pgtype.UUID) *uuid.UUID {
-	if !value.Valid {
-		return nil
-	}
-	parsed := uuid.UUID(value.Bytes)
-	return &parsed
+	return recordIDs, nil
 }

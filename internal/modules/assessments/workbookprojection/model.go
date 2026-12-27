@@ -59,54 +59,6 @@ func (input ProjectionInput) Validate() error {
 	return nil
 }
 
-type ProjectionMutationKind string
-
-const (
-	ProjectionMutationUpsert ProjectionMutationKind = "upsert"
-	ProjectionMutationDelete ProjectionMutationKind = "delete"
-)
-
-type ProjectionMutation struct {
-	Kind     ProjectionMutationKind
-	RecordID uuid.UUID
-	Input    ProjectionInput
-}
-
-func (mutation ProjectionMutation) Validate() error {
-	if mutation.RecordID == uuid.Nil {
-		return errors.New("assessment projection mutation record_id is required")
-	}
-	switch mutation.Kind {
-	case ProjectionMutationUpsert:
-		if mutation.Input.RecordID != mutation.RecordID {
-			return errors.New("assessment projection upsert record_id does not match input")
-		}
-		return mutation.Input.Validate()
-	case ProjectionMutationDelete:
-		if !mutation.Input.isZero() {
-			return errors.New("assessment projection delete must not carry an input")
-		}
-		return nil
-	default:
-		return fmt.Errorf("unsupported assessment projection mutation kind %q", mutation.Kind)
-	}
-}
-
-func (input ProjectionInput) isZero() bool {
-	return input.RecordID == uuid.Nil &&
-		input.IncidentID == uuid.Nil &&
-		input.RowVersion == 0 &&
-		input.SubjectRef == uuid.Nil &&
-		input.SubjectType == "" &&
-		input.AssessmentState == "" &&
-		input.ConfidenceScore == nil &&
-		input.ConfidenceBand == "" &&
-		input.Rationale == "" &&
-		input.Assessor == uuid.Nil &&
-		input.AssessedAt.IsZero() &&
-		input.SupportingLinkCount == 0
-}
-
 type ProjectionInputPage struct {
 	Inputs       []ProjectionInput
 	NextRecordID *uuid.UUID

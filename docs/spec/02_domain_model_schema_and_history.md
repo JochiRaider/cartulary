@@ -782,7 +782,7 @@ When two entities are merged:
 
 - the survivor `record_id` MUST remain unchanged,
 - the losing entity MUST remain as a historical row with state `merged` and `merged_into_record_id` set,
-- active `entity_mentions.resolved_record_id`, active `record_links`, active assessments, and active tags pointing at the losing entity MUST be repointed to the survivor in the same `change_set`, or otherwise tombstoned and recreated deterministically,
+- active `entity_mentions.resolved_record_id`, active `record_links`, assessments whether or not soft-deleted, and active tags pointing at the losing entity MUST be repointed to the survivor in the same `change_set`, or otherwise tombstoned and recreated deterministically,
 - duplicate links or tags created by repointing MUST be deduplicated without losing revision history,
 - raw mention text MUST NOT be rewritten or deleted,
 - loser-side host or identity identifier values MUST be evaluated using the same normalization and comparison substrate already used by REQ-02-061,
@@ -815,6 +815,12 @@ for creation time. Self-links produced by repointing are tombstoned; collisions
 are deduplicated by the complete field-aware active identity without losing
 retained history. These rules do not rewrite pre-existing history or expand the
 canonical link-patch identity grammar.
+
+A soft-deleted Assessment that a merge repoints stays soft-deleted, and
+restoring it makes it active on the survivor. After the merge `change_set`
+commits, no Assessment of the incident names the losing entity as its subject.
+The merge's whole-`change_set` rollback returns each repointed Assessment to the
+losing entity and leaves its deletion state unchanged.
 
 Within each exact-match class, merge candidates MUST be evaluated with the
 loser's populated canonical value first, followed by its active secondary
@@ -3147,6 +3153,33 @@ under its source contract. Normalized identity, hash-pair form and type/value
 rules remain owner-validated; transactional restoration additionally verifies
 normalization and dedupe against the operation's immutable Reference Data set.
 No partial-history compatibility reader exists.
+
+For an Assessment row, the complete `source` object contains exactly the 13
+members that Core 01 REQ-01-691 lists for `data/compromise_assessments.ndjson`,
+in the forms and under the relations among members that the requirement states,
+apart from its rules on the import context, on stream order and on the bundle
+actor catalog. `record_id` and `incident_id` equal those of the snapshot's
+`record`. Only `confidence_score`, `deleted_at` and `deleted_by_user_id` may be
+null. Assessment rollback MUST validate this complete source through the same
+intrinsic source validator used by snapshot admission and restore
+`subject_record_id`, `subject_type`, `assessment_state`, `confidence_score`,
+`rationale`, `assessor_user_id` and `assessed_at` from it; it MUST NOT overlay a
+sparse object onto current source state or infer omitted members. Inverse
+application MUST establish against the current Records envelope in the applying
+transaction that the retained subject is a record of the Assessment's incident
+whose record type is the retained `subject_type`. A retained subject that is
+absent, of another record type or of another incident MUST reject the inverse
+with `target_not_reversible` and no partial mutation. A deleted subject remains
+admissible. Restoration keeps `created_at`, applies ordinary edit-clock
+advancement to `updated_at`, and changes neither `deleted_at` nor
+`deleted_by_user_id`. Whole-row restore is not legal for an Assessment: its
+semantic members are append-only under Core 01 REQ-01-335, and a merge's repoint
+of its subject reverses only with the merge's whole change set. `GET
+/api/v1/records/{record_id}/history` MUST offer neither `row_restore` nor
+`revision_no` on an item of an Assessment. A rollback request with
+`target.kind='row_restore'` that names a retained revision of a live Assessment
+MUST fail with `rollback_precondition_failed` and
+`reason_code=target_not_reversible`, and no mutation.
 
 An ordinary live record revision MUST also derive narrow optimistic-
 concurrency facts from the explicit live-change value in the same transaction.

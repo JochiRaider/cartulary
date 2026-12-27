@@ -118,7 +118,6 @@ type sourceSnapshot struct {
 	Rationale       string
 	Assessor        uuid.UUID
 	AssessedAt      time.Time
-	DeletedAt       *time.Time
 }
 
 // projectionInputsTx derives the rows of one incident's snapshots whose
@@ -201,8 +200,7 @@ SELECT
     confidence_score,
     rationale,
     assessor_user_id,
-    assessed_at,
-    deleted_at
+    assessed_at
   FROM assessments
  WHERE record_id = ANY($1::uuid[])
    AND deleted_at IS NULL
@@ -243,8 +241,7 @@ SELECT
     confidence_score,
     rationale,
     assessor_user_id,
-    assessed_at,
-    deleted_at
+    assessed_at
   FROM assessments
  WHERE incident_id = $1
    AND deleted_at IS NULL
@@ -285,7 +282,6 @@ func scanSnapshot(row pgx.Row) (sourceSnapshot, error) {
 		&snapshot.Rationale,
 		&snapshot.Assessor,
 		&snapshot.AssessedAt,
-		&snapshot.DeletedAt,
 	); err != nil {
 		return sourceSnapshot{}, err
 	}
@@ -294,10 +290,6 @@ func scanSnapshot(row pgx.Row) (sourceSnapshot, error) {
 		snapshot.ConfidenceScore = &value
 	}
 	snapshot.AssessedAt = snapshot.AssessedAt.UTC()
-	if snapshot.DeletedAt != nil {
-		deletedAt := snapshot.DeletedAt.UTC()
-		snapshot.DeletedAt = &deletedAt
-	}
 	return snapshot, nil
 }
 

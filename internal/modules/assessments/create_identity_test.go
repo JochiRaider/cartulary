@@ -41,16 +41,6 @@ func TestAssessmentCreateIdentityCompatibility(t *testing.T) {
 		key.ClientTxnID != input.ClientTxnID {
 		t.Fatalf("Assessment create key = %#v", key)
 	}
-	const golden = "6406c647a1b4e4adc65a4161ac1b168775e88376860a1e0bcd6d3f9e699055fb"
-	if got := hex.EncodeToString(legacyCreateRequestHash(input)); got != golden {
-		t.Fatalf("Assessment create hash = %s, want %s", got, golden)
-	}
-
-	input.SupportRefs[0], input.SupportRefs[1] = input.SupportRefs[1], input.SupportRefs[0]
-	if got := hex.EncodeToString(legacyCreateRequestHash(input)); got != golden {
-		t.Fatalf("reordered Assessment create hash = %s, want %s", got, golden)
-	}
-
 	t.Run("normalized fields and original defaults", func(t *testing.T) {
 		defaultTime := time.Date(2026, 9, 1, 12, 0, 0, 123456000, time.UTC)
 		original := createRequestHash(input, command.ActorUserID, defaultTime)

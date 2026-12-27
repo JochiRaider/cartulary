@@ -5,13 +5,16 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/assessments/internal/recordscope"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 )
 
 const assessmentsBundlePath = "data/compromise_assessments.ndjson"
 
-func NewSourcePort() sourceport.Port {
+// NewSourcePort builds the Assessments source port. Apply admits each staged
+// row's envelope and subject through scopes before it writes.
+func NewSourcePort(scopes recordscope.Reader) sourceport.Port {
 	descriptor := sourceport.Descriptor{
 		FamilyID: "assessments", ContractMajor: sourceport.ContractMajor,
 		OwnerID: "module.assessments", OwnerRelationIDs: []string{"assessment-source"},
@@ -39,7 +42,7 @@ func NewSourcePort() sourceport.Port {
 			if !ok || !prepared.matches(input) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
-			return prepared.apply(ctx, tx, input, descriptor)
+			return prepared.apply(ctx, tx, input, descriptor, scopes)
 		},
 		Validate: func(ctx context.Context, tx pgx.Tx, value any, input sourceport.ImportContext) error {
 			prepared, ok := value.(preparedImport)

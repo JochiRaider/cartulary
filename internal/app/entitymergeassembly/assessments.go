@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -76,8 +75,6 @@ func (a assessmentEffectsAdapter) RepointTx(
 			TargetKind:     mutation.TargetKind,
 			TargetID:       mutation.TargetID,
 			OperationKind:  mutation.OperationKind,
-			BeforeValue:    cloneAssessmentValue(mutation.BeforeValue),
-			AfterValue:     cloneAssessmentValue(mutation.AfterValue),
 			BeforeSnapshot: cloneSnapshot(mutation.BeforeSnapshot),
 			AfterSnapshot:  cloneSnapshot(mutation.AfterSnapshot),
 		})
@@ -91,51 +88,4 @@ func cloneSnapshot(snapshot *revisions.RecordSnapshot) *revisions.RecordSnapshot
 	}
 	cloned := *snapshot
 	return &cloned
-}
-
-func cloneAssessmentValue(value any) any {
-	switch typed := value.(type) {
-	case map[string]any:
-		cloned := make(map[string]any, len(typed))
-		for key, item := range typed {
-			cloned[key] = cloneAssessmentValue(item)
-		}
-		return cloned
-	case []any:
-		cloned := make([]any, len(typed))
-		for index, item := range typed {
-			cloned[index] = cloneAssessmentValue(item)
-		}
-		return cloned
-	case []string:
-		return append([]string(nil), typed...)
-	case []uuid.UUID:
-		return append([]uuid.UUID(nil), typed...)
-	case *int:
-		if typed == nil {
-			return (*int)(nil)
-		}
-		cloned := *typed
-		return &cloned
-	case *string:
-		if typed == nil {
-			return (*string)(nil)
-		}
-		cloned := *typed
-		return &cloned
-	case *time.Time:
-		if typed == nil {
-			return (*time.Time)(nil)
-		}
-		cloned := *typed
-		return &cloned
-	case *uuid.UUID:
-		if typed == nil {
-			return (*uuid.UUID)(nil)
-		}
-		cloned := *typed
-		return &cloned
-	default:
-		return value
-	}
 }

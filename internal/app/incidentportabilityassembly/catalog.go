@@ -3,6 +3,7 @@ package incidentportabilityassembly
 import (
 	"fmt"
 
+	"github.com/JochiRaider/cartulary/internal/app/assessmentassembly"
 	"github.com/JochiRaider/cartulary/internal/app/tasksdecisionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
@@ -60,6 +61,10 @@ func NewCatalog(revisionsPort sourceport.Port, consumer reference_data.Consumer,
 	if err != nil {
 		return nil, fmt.Errorf("incident portability assembly: Links source port: %w", err)
 	}
+	assessmentsSourcePort, err := assessments.NewIncidentBundleSourcePort(assessmentassembly.NewRecordScopeReader())
+	if err != nil {
+		return nil, fmt.Errorf("incident portability assembly: Assessments source port: %w", err)
+	}
 	incidentsSourcePort, err := constructIncidentsSourcePort(incidents.NewIncidentBundleSourcePort)
 	if err != nil {
 		return nil, err
@@ -86,7 +91,7 @@ func NewCatalog(revisionsPort sourceport.Port, consumer reference_data.Consumer,
 			artifactsSourcePort,
 			tasksDecisionsSourcePort,
 			evidence.NewIncidentBundleSourcePort(),
-			assessments.NewIncidentBundleSourcePort(),
+			assessmentsSourcePort,
 			linksSourcePort,
 			revisionsPort,
 			savedviews.NewIncidentBundleSourcePort(),

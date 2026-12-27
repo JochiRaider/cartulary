@@ -171,6 +171,17 @@ func (catalog *TargetSemanticsCatalog) defaultRowTargetKind(recordType string) (
 	return targetKind, nil
 }
 
+// wholeRowRestoreLegal reports whether the owner of recordType admits restoring
+// a retained revision as a whole row. A record type no owner contributes has
+// no such restore.
+func (catalog *TargetSemanticsCatalog) wholeRowRestoreLegal(recordType string) bool {
+	if catalog == nil {
+		return false
+	}
+	declared, contributed := catalog.wholeRowRestoreByRecordType[recordType]
+	return contributed && declared == WholeRowRestoreLegal
+}
+
 func (catalog *TargetSemanticsCatalog) targetEntry(targetKind string) (compiledTargetSemantics, bool) {
 	if catalog == nil {
 		return compiledTargetSemantics{}, false

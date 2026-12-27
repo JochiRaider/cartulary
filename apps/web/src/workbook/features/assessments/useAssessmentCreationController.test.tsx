@@ -362,6 +362,22 @@ describe("Assessment retained append owner", () => {
     expect(send).not.toHaveBeenCalled();
     expect(ids.create).not.toHaveBeenCalled();
     expect(owner.getSnapshot().draft?.values.assessedAt).toBe("unfinished");
+    // A rationale its string contract refuses stays local as well: nothing is
+    // captured or sent, the field carries the contract's message, and the
+    // text stays as it was typed.
+    for (const [rationale, message] of [
+      ["x".repeat(16385), "Use at most 16384 characters."],
+      ["Cause\u0000unknown", "Remove unsupported control characters."],
+    ] as const) {
+      owner.updateDraft((draft) => ({ ...draft, assessedAt: "", rationale }));
+      await owner.submit(binding);
+      expect(send).not.toHaveBeenCalled();
+      expect(ids.create).not.toHaveBeenCalled();
+      expect(owner.getSnapshot().errors).toEqual({ rationale: message });
+      expect(owner.getSnapshot().draft?.values.rationale).toBe(rationale);
+    }
+    owner.updateDraft((draft) => ({ ...draft, rationale: "Judgment" }));
+    expect(owner.getSnapshot().errors).toEqual({});
     owner.updateDraft((draft) => ({ ...draft, assessedAt: "" }));
     ids.create.mockImplementation(() => {
       throw new Error("Secure transaction identity unavailable.");

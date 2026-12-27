@@ -11,6 +11,7 @@ import {
   workbookCreateMinimumSatisfied,
   workbookCreationAvailable,
 } from "./genericWorkbookModel";
+import { normalizeWorkbookAuthoringText } from "./workbookAuthoringValues";
 import { decodeCreateViewRowRequest } from "./workbookRequestDecoders";
 
 export type AssessmentSubjectType = "host" | "identity";
@@ -164,7 +165,7 @@ export function buildAssessmentCreatePayload(
     return null;
   const subjectRecordId = normalizedAssessmentValue(draft.subjectRecordId);
   const assessmentState = normalizedAssessmentValue(draft.assessmentState);
-  const rationale = normalizedAssessmentValue(draft.rationale);
+  const rationale = assessmentRationale(draft, contract).value;
   if (
     subjectRecordId === "" ||
     !isAssessmentState(assessmentState) ||
@@ -229,7 +230,9 @@ export function assessmentCreateErrors(
     errors.subjectType = "Select a Host or Identity.";
   if (!isAssessmentState(draft.assessmentState.trim()))
     errors.assessmentState = "Select an assessment state.";
-  if (!draft.rationale.trim()) errors.rationale = "Enter a rationale.";
+  const rationale = assessmentRationale(draft, contract);
+  if (rationale.error) errors.rationale = rationale.error;
+  else if (rationale.value === "") errors.rationale = "Enter a rationale.";
   if (!isAssessmentConfidenceBand(draft.confidenceBand))
     errors.confidenceBand = "Select a confidence band.";
   const field = contract.fieldMap["assessment.assessed_at"];
@@ -247,7 +250,7 @@ export function assessmentCreateErrors(
     "assessment.subject_ref": draft.subjectRecordId,
     "assessment.subject_type": draft.subjectType,
     "assessment.assessment_state": draft.assessmentState,
-    "assessment.rationale": draft.rationale,
+    "assessment.rationale": rationale.value,
   };
   if (
     !workbookCreateMinimumSatisfied(contract, values) &&
@@ -264,6 +267,22 @@ export function assessmentCreateErrors(
       errors.form = "The current Assessment create contract is unavailable.";
   }
   return errors;
+}
+
+/**
+ * The rationale as a create sends it: normalized under the string contract the
+ * view declares for the field, with that contract's message when the text
+ * cannot be sent. A field without a declared contract has no rule to apply, so
+ * it is reported as unavailable.
+ */
+function assessmentRationale(
+  draft: AssessmentCreateDraft,
+  contract: ViewContract,
+): { readonly value: string; readonly error?: string } {
+  return normalizeWorkbookAuthoringText(
+    draft.rationale,
+    contract.fieldMap["assessment.rationale"]?.stringContractId ?? "",
+  );
 }
 
 function normalizedAssessmentValue(value: unknown): string {

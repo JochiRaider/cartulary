@@ -53,18 +53,19 @@ func TestWorkbookRecordTargetClassification_Integration(t *testing.T) {
 		}
 	}
 	// requireRejected sends the request and requires the error envelope with no
-	// change set, receipt or version change.
-	requireRejected := func(t *testing.T, name string, recordID uuid.UUID, status int, code string, send func() *http.Response) {
+	// change set, receipt or version change. It returns the error's details.
+	requireRejected := func(t *testing.T, name string, recordID uuid.UUID, status int, code string, send func() *http.Response) map[string]any {
 		t.Helper()
 		before := snapshot(recordID)
 		response := send()
 		if response.StatusCode != status {
 			t.Fatalf("%s: status %d, want %d %s; body=%#v", name, response.StatusCode, status, code, httptestx.ReadJSONBody(t, response))
 		}
-		httptestx.RequireErrorEnvelope(t, response, status, code)
+		details, _ := httptestx.RequireErrorEnvelope(t, response, status, code)["error"].(map[string]any)["details"].(map[string]any)
 		if after := snapshot(recordID); after != before {
 			t.Fatalf("%s committed effects: %+v -> %+v", name, before, after)
 		}
+		return details
 	}
 
 	type ownerCase struct {
@@ -141,15 +142,21 @@ func TestWorkbookRecordTargetClassification_Integration(t *testing.T) {
 		})
 	}
 
-	t.Run("deleted record of a type without a patch owner", func(t *testing.T) {
+	// A type that a view serves without a patch-writable field has no patch
+	// owner. Its live record is rejected by field (REQ-01-310); its deleted
+	// record is still classified first.
+	t.Run("record of a type without a patch owner", func(t *testing.T) {
 		indicator := requireWorkbookCreate(t, harness, login, incidentID, "cartulary.view.indicators.v1", map[string]any{
 			"client_txn_id": "rtc-indicator-create", "indicator.indicator_type": "domain_name",
 			"indicator.value_kind": "atomic", "indicator.display_value": "classification.example.test",
 		})["row"].(map[string]any)
 		indicatorID := storesupport.MustUUID(t, indicator["record_id"].(string))
-		requireRejected(t, "live indicator patch", indicatorID, http.StatusNotFound, "incident_not_found", func() *http.Response {
+		liveDetails := requireRejected(t, "live indicator patch", indicatorID, http.StatusBadRequest, "invalid_mutation_payload", func() *http.Response {
 			return patch(indicatorID, "cartulary.view.indicators.v1", "indicator.display_value", 1, "rtc-indicator-live")
 		})
+		if liveDetails["field"] != "indicator.display_value" || liveDetails["reason_code"] != "unsupported_field_key" {
+			t.Fatalf("live indicator patch details = %#v", liveDetails)
+		}
 		httptestx.RequireSuccessEnvelope(t, deleteRecordViaWorkbookRoute(t, harness, login, indicatorID, map[string]any{
 			"base_row_version": 1, "client_txn_id": "rtc-indicator-delete",
 		}), http.StatusOK)

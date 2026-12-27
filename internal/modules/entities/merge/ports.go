@@ -63,12 +63,12 @@ type AssessmentRepointCommand struct {
 	Now                time.Time
 }
 
+// AssessmentMutation is one repointed assessment. Merge history retains it
+// as the record's two snapshots, so it carries no row values.
 type AssessmentMutation struct {
 	TargetKind     string
 	TargetID       string
 	OperationKind  string
-	BeforeValue    any
-	AfterValue     any
 	BeforeSnapshot *revisions.RecordSnapshot
 	AfterSnapshot  *revisions.RecordSnapshot
 }
@@ -225,8 +225,6 @@ func mergeMutationsFromAssessmentMutations(mutations []AssessmentMutation) []mer
 			TargetKind:     mutation.TargetKind,
 			TargetID:       mutation.TargetID,
 			OperationKind:  mutation.OperationKind,
-			BeforeValue:    mutation.BeforeValue,
-			AfterValue:     mutation.AfterValue,
 			BeforeSnapshot: mutation.BeforeSnapshot,
 			AfterSnapshot:  mutation.AfterSnapshot,
 		})

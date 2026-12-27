@@ -52,22 +52,18 @@ VALUES ($1, $2, $3, $4, $5, 'Seeded test assessment rationale.', $6, $7)
 		t.Fatalf("seed assessment: %v", err)
 	}
 	ctx := context.Background()
-	mutation := assessmentprojection.ProjectionMutation{
-		Kind:     assessmentprojection.ProjectionMutationUpsert,
-		RecordID: assessmentID,
-		Input: assessmentprojection.ProjectionInput{
-			RecordID:            assessmentID,
-			IncidentID:          incidentID,
-			RowVersion:          1,
-			SubjectRef:          subjectID,
-			SubjectType:         subjectType,
-			AssessmentState:     state,
-			ConfidenceBand:      "unset",
-			Rationale:           "Seeded test assessment rationale.",
-			Assessor:            actorUserID,
-			AssessedAt:          assessedAt,
-			SupportingLinkCount: 0,
-		},
+	input := assessmentprojection.ProjectionInput{
+		RecordID:            assessmentID,
+		IncidentID:          incidentID,
+		RowVersion:          1,
+		SubjectRef:          subjectID,
+		SubjectType:         subjectType,
+		AssessmentState:     state,
+		ConfidenceBand:      "unset",
+		Rationale:           "Seeded test assessment rationale.",
+		Assessor:            actorUserID,
+		AssessedAt:          assessedAt,
+		SupportingLinkCount: 0,
 	}
 	switch database := db.(type) {
 	case dbport.DB:
@@ -76,7 +72,7 @@ VALUES ($1, $2, $3, $4, $5, 'Seeded test assessment rationale.', $6, $7)
 			t.Fatalf("begin seeded assessment projection: %v", err)
 		}
 		defer func() { _ = tx.Rollback(ctx) }()
-		if err := projectiontestsupport.ApplyAssessmentFixtureMutationTx(ctx, database, tx, mutation); err != nil {
+		if err := projectiontestsupport.UpsertAssessmentFixtureRowTx(ctx, database, tx, input); err != nil {
 			t.Fatalf("apply seeded assessment projection: %v", err)
 		}
 		if err := tx.Commit(ctx); err != nil {
@@ -88,11 +84,7 @@ VALUES ($1, $2, $3, $4, $5, 'Seeded test assessment rationale.', $6, $7)
 			t.Fatalf("begin seeded assessment SQL projection: %v", err)
 		}
 		defer func() { _ = tx.Rollback() }()
-		if err := projectiontestsupport.ApplyAssessmentFixtureMutationSQLTx(
-			ctx,
-			tx,
-			mutation,
-		); err != nil {
+		if err := projectiontestsupport.UpsertAssessmentFixtureRowSQLTx(ctx, tx, input); err != nil {
 			t.Fatalf("apply seeded assessment SQL projection: %v", err)
 		}
 		if err := tx.Commit(); err != nil {

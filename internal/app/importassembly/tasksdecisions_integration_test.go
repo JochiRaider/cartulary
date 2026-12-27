@@ -38,6 +38,9 @@ type tasksDecisionsImportHarness struct {
 	incidentID uuid.UUID
 	appender   *revisions.Appender
 	registry   *ownerfacade.ImportOwnerCreateRegistry
+	// registryDependencies are what registry was composed from, for a test that
+	// recomposes it with one participant replaced.
+	registryDependencies importassembly.OwnerRegistryDependencies
 }
 
 func TestTasksDecisionsImportOwnerReferenceMatrix(t *testing.T) {
@@ -231,7 +234,7 @@ func newTasksDecisionsImportHarness(t testing.TB, suffix string) tasksDecisionsI
 	if err != nil {
 		t.Fatalf("compose Indicators owner: %v", err)
 	}
-	registry, err := importassembly.NewOwnerCreateRegistry(importassembly.OwnerRegistryDependencies{
+	registryDependencies := importassembly.OwnerRegistryDependencies{
 		Postgres:                storeHarness.DB,
 		RevisionAppender:        appender,
 		Collaboration:           intents,
@@ -244,13 +247,14 @@ func newTasksDecisionsImportHarness(t testing.TB, suffix string) tasksDecisionsI
 		TaskDecisionProjections: projections.TaskDecisionMutationRows(),
 		Indicators:              indicatorOwner,
 		ConflictFields:          revisionComposition.Runtime.ConflictFieldResolver(),
-	})
+	}
+	registry, err := importassembly.NewOwnerCreateRegistry(registryDependencies)
 	if err != nil {
 		t.Fatalf("compose application import owner registry: %v", err)
 	}
 	return tasksDecisionsImportHarness{
 		db: storeHarness.DB, actor: actor, incidentID: incident.ID,
-		appender: appender, registry: registry,
+		appender: appender, registry: registry, registryDependencies: registryDependencies,
 	}
 }
 

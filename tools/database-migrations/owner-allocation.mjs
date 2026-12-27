@@ -17,5 +17,5 @@ export const ownersByVersion = new Map([
   [49, "incidentbundles"], [50, "reportcomposition"], [51, "reportcomposition"],
   [52, "reportcomposition"], [53, "reporting"], [54, "reporting"],
   [55, "reportcomposition"], [56, "reportcomposition"], [57, "projections"], [58, "links"],
-  [59, "links"], [60, "workbook"],
+  [59, "links"], [60, "workbook"], [61, "assessments"],
 ]);

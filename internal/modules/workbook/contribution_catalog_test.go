@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -189,6 +190,7 @@ func TestWorkbookContributionCatalogValidatesCreateAndPatchRequirements_Unit(t *
 			t.Fatalf("conflict-capable record type %s has no conflict provider", recordType)
 		}
 	}
+	requireReadOnlyPatchSurfaces(t, catalog)
 	for _, viewSchemaID := range []string{
 		"cartulary.view.hosts.v1",
 		"cartulary.view.identities.v1",
@@ -316,6 +318,17 @@ func TestWorkbookContributionCatalogValidatesCreateAndPatchRequirements_Unit(t *
 				return input
 			},
 			want: "non-writable record type",
+		},
+		{
+			// A served type whose view declares no writable field takes no
+			// provider: its patches are rejected from the schema alone.
+			name: "read-only record type",
+			edit: func(input []PatchContribution) []PatchContribution {
+				return append(input, PatchContribution{
+					RecordType: "assessment", ViewSchemaIDs: []string{"cartulary.view.assessments.v1"}, Provider: input[0].Provider,
+				})
+			},
+			want: `non-writable record type "assessment"`,
 		},
 		{
 			name: "surface mismatch",
@@ -1333,4 +1346,81 @@ func cloneConflictContributions(input []ConflictContribution) []ConflictContribu
 		cloned[index].ViewSchemaIDs = append([]string(nil), cloned[index].ViewSchemaIDs...)
 	}
 	return cloned
+}
+
+// requireReadOnlyPatchSurfaces verifies the patch route's handling of record
+// types that views serve without a patch-writable field (Core 01 REQ-01-310,
+// REQ-01-335, AC-518). Every served record type has a patch provider or a
+// read-only surface, never both, and a patch to a read-only surface is
+// rejected from the schema alone.
+func requireReadOnlyPatchSurfaces(t *testing.T, catalog *WorkbookContributionCatalog) {
+	t.Helper()
+	const assessmentsView, indicatorsView = "cartulary.view.assessments.v1", "cartulary.view.indicators.v1"
+	for _, resource := range viewschema.ListPublicResources() {
+		for _, recordType := range resource.SourceRecordTypes {
+			_, owned := catalog.PatchFor(recordType)
+			views, readOnly := catalog.ReadOnlyViewsFor(recordType)
+			if owned == readOnly {
+				t.Fatalf("record type %s: patch provider=%t read-only surface=%t, want exactly one", recordType, owned, readOnly)
+			}
+			if readOnly != slices.Contains(views, resource.ViewSchemaID) {
+				t.Fatalf("record type %s: read-only views %v and served view %s disagree", recordType, views, resource.ViewSchemaID)
+			}
+		}
+	}
+	for recordType, want := range map[string][]string{"assessment": {assessmentsView}, "indicator": {indicatorsView}} {
+		if views, readOnly := catalog.ReadOnlyViewsFor(recordType); !readOnly || !slices.Equal(views, want) {
+			t.Fatalf("read-only views for %s = %v, %t, want %v", recordType, views, readOnly, want)
+		}
+	}
+	if views, readOnly := catalog.ReadOnlyViewsFor("unserved_record_type"); readOnly || views != nil {
+		t.Fatalf("a record type no view serves has read-only views %v", views)
+	}
+	if views, readOnly := (*WorkbookContributionCatalog)(nil).ReadOnlyViewsFor("assessment"); readOnly || views != nil {
+		t.Fatalf("a nil catalog has read-only views %v", views)
+	}
+
+	type details = map[string]any
+	invalid := func(field, reason string) details { return details{"field": field, "reason_code": reason} }
+	manyChanges := strings.Repeat(`{"field_key":"assessment.rationale","value":"x"},`, 32) + `{"field_key":"assessment.rationale","value":"x"}`
+	for _, test := range []struct {
+		name string
+		body string
+		want details
+	}{
+		{"declared field", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[{"field_key":"assessment.rationale","value":"x"}]}`, invalid("assessment.rationale", "unsupported_field_key")},
+		{"declared action field", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[{"field_key":"assessment.support_refs","action_payload":{}}]}`, invalid("assessment.support_refs", "unsupported_field_key")},
+		{"declared computed field", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[{"field_key":"assessment.confidence_band","value":"low"}]}`, invalid("assessment.confidence_band", "unsupported_field_key")},
+		{"undeclared name", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[{"field_key":"assessment.unknown","value":"x"}]}`, invalid("field_key", "unsupported_field_key")},
+		{"field of another view", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[{"field_key":"indicator.display_value","value":"x"}]}`, invalid("field_key", "unsupported_field_key")},
+		{"first change decides", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[{"field_key":"assessment.unknown","value":"x"},{"field_key":"assessment.rationale","value":"x"}]}`, invalid("field_key", "unsupported_field_key")},
+		{"unknown member", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[],"zeta":1,"alpha":1}`, invalid("alpha", "unknown_field")},
+		{"missing view", `{"base_row_version":1,"client_txn_id":"t","changes":[]}`, invalid("view_schema_id", "missing_required_field")},
+		{"view of another record type", `{"view_schema_id":"cartulary.view.indicators.v1","base_row_version":1,"client_txn_id":"t","changes":[]}`, invalid("view_schema_id", "invalid_view_schema_id")},
+		{"view of the wrong JSON type", `{"view_schema_id":7,"base_row_version":1,"client_txn_id":"t","changes":[]}`, invalid("view_schema_id", "invalid_view_schema_id")},
+		{"missing base version", `{"view_schema_id":"cartulary.view.assessments.v1","client_txn_id":"t","changes":[]}`, invalid("base_row_version", "missing_required_field")},
+		{"zero base version", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":0,"client_txn_id":"t","changes":[]}`, invalid("base_row_version", "invalid_base_row_version")},
+		{"textual base version", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":"1","client_txn_id":"t","changes":[]}`, invalid("base_row_version", "invalid_base_row_version")},
+		{"missing client transaction", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"changes":[]}`, invalid("client_txn_id", "missing_required_field")},
+		{"blank client transaction", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"  ","changes":[]}`, invalid("client_txn_id", "missing_required_field")},
+		{"missing changes", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t"}`, invalid("changes", "missing_required_field")},
+		{"changes of the wrong JSON type", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":{}}`, invalid("changes", "invalid_value")},
+		{"empty changes", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[]}`, invalid("changes", "empty_changes")},
+		{"too many changes", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[` + manyChanges + `]}`, details{"field": "changes", "reason_code": "change_count_exceeded", "requested_count": 33, "max_count": 32}},
+		{"change of the wrong JSON type", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":["assessment.rationale"]}`, invalid("changes", "invalid_change")},
+		{"change with an unknown member", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[{"field_key":"assessment.rationale","value":"x","note":"y"}]}`, invalid("changes", "unknown_field")},
+		{"change without a field key", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[{"value":"x"}]}`, invalid("changes", "missing_field_key")},
+		{"field key of the wrong JSON type", `{"view_schema_id":"cartulary.view.assessments.v1","base_row_version":1,"client_txn_id":"t","changes":[{"field_key":7,"value":"x"}]}`, invalid("field_key", "invalid_value")},
+	} {
+		t.Run("read-only patch/"+test.name, func(t *testing.T) {
+			var members map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(test.body), &members); err != nil {
+				t.Fatal(err)
+			}
+			apiErr := rejectReadOnlyPatch([]string{assessmentsView}, members)
+			if apiErr == nil || apiErr.Status != 400 || apiErr.Code != "invalid_mutation_payload" || !reflect.DeepEqual(details(apiErr.Details), test.want) {
+				t.Fatalf("rejection = %+v, want 400 invalid_mutation_payload %v", apiErr, test.want)
+			}
+		})
+	}
 }

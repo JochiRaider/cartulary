@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +37,7 @@ type IntentRecord struct {
 	SourceRecordID   *uuid.UUID
 	SourceChangeSet  *uuid.UUID
 	SourceRowVersion *int64
+	MutationOrdinal  int
 	CanonicalPayload []byte
 }
 
@@ -107,6 +110,107 @@ func RequireSingleRecordChangedIntent(
 	}
 }
 
+// RecordChangedWant states one stored record_changed intent in full: its
+// event identity, its order within the change set, the sorted set of changed
+// public field keys, and its single affected view with that view's patch cells.
+type RecordChangedWant struct {
+	IncidentID       uuid.UUID
+	RecordID         uuid.UUID
+	ChangeSetID      uuid.UUID
+	ActorUserID      uuid.UUID
+	RowVersion       int64
+	ClientTxnID      string
+	MutationOrdinal  int
+	ChangedFieldKeys []string
+	ViewSchemaID     string
+	// PatchCells holds the cells of a patch change by field key. Nil states an
+	// invalidate change, which carries no cells.
+	PatchCells map[string]any
+}
+
+// RequireRecordChangedIntent fails unless exactly one record_changed intent is
+// stored for the change set and record, and it equals want in every part.
+func RequireRecordChangedIntent(t testing.TB, db any, want RecordChangedWant) {
+	t.Helper()
+	selector := IntentSelector{
+		EventFamily: "record_changed", SourceChangeSetID: want.ChangeSetID.String(), SourceRecordID: want.RecordID.String(),
+	}
+	RequireIntentCount(t, db, selector, 1)
+	intent := LoadLatestIntent(t, db, selector)
+	sourceRowVersion := int64(0)
+	if intent.SourceRowVersion != nil {
+		sourceRowVersion = *intent.SourceRowVersion
+	}
+	if intent.IncidentID != want.IncidentID || sourceRowVersion != want.RowVersion || intent.MutationOrdinal != want.MutationOrdinal {
+		t.Fatalf("record_changed intent source = incident %s row version %d ordinal %d, want incident %s row version %d ordinal %d",
+			intent.IncidentID, sourceRowVersion, intent.MutationOrdinal, want.IncidentID, want.RowVersion, want.MutationOrdinal)
+	}
+	var payload struct {
+		RecordID         string   `json:"record_id"`
+		RowVersion       int64    `json:"row_version"`
+		ChangeSetID      string   `json:"change_set_id"`
+		ClientTxnID      string   `json:"client_txn_id"`
+		ActorUserID      string   `json:"actor_user_id"`
+		ChangedFieldKeys []string `json:"changed_field_keys"`
+		AffectedViews    []struct {
+			ViewSchemaID string `json:"view_schema_id"`
+			ChangeKind   string `json:"change_kind"`
+			PatchCells   *struct {
+				RecordID   string         `json:"record_id"`
+				RowVersion int64          `json:"row_version"`
+				Cells      map[string]any `json:"cells"`
+			} `json:"patch_cells"`
+		} `json:"affected_views"`
+	}
+	if err := json.Unmarshal(intent.CanonicalPayload, &payload); err != nil {
+		t.Fatalf("decode record_changed intent: %v", err)
+	}
+	if payload.RecordID != want.RecordID.String() || payload.RowVersion != want.RowVersion ||
+		payload.ChangeSetID != want.ChangeSetID.String() || payload.ClientTxnID != want.ClientTxnID ||
+		payload.ActorUserID != want.ActorUserID.String() {
+		t.Fatalf("record_changed identity = record %s version %d change set %s client transaction %q actor %s, want %+v",
+			payload.RecordID, payload.RowVersion, payload.ChangeSetID, payload.ClientTxnID, payload.ActorUserID, want)
+	}
+	if !slices.Equal(payload.ChangedFieldKeys, want.ChangedFieldKeys) {
+		t.Fatalf("record_changed changed_field_keys = %q, want %q", payload.ChangedFieldKeys, want.ChangedFieldKeys)
+	}
+	if len(payload.AffectedViews) != 1 || payload.AffectedViews[0].ViewSchemaID != want.ViewSchemaID {
+		t.Fatalf("record_changed affected views = %+v, want only %s", payload.AffectedViews, want.ViewSchemaID)
+	}
+	view := payload.AffectedViews[0]
+	if want.PatchCells == nil {
+		if view.ChangeKind != "invalidate" || view.PatchCells != nil {
+			t.Fatalf("record_changed affected view = %s with cells %v, want invalidate without cells", view.ChangeKind, view.PatchCells != nil)
+		}
+		return
+	}
+	if view.ChangeKind != "patch" || view.PatchCells == nil {
+		t.Fatalf("record_changed affected view change kind = %s, want patch with cells", view.ChangeKind)
+	}
+	if view.PatchCells.RecordID != want.RecordID.String() || view.PatchCells.RowVersion != want.RowVersion {
+		t.Fatalf("record_changed patch identity = record %s version %d, want record %s version %d",
+			view.PatchCells.RecordID, view.PatchCells.RowVersion, want.RecordID, want.RowVersion)
+	}
+	wantCells, err := json.Marshal(want.PatchCells)
+	if err != nil {
+		t.Fatalf("encode expected patch cells: %v", err)
+	}
+	gotCells, err := json.Marshal(view.PatchCells.Cells)
+	if err != nil {
+		t.Fatalf("encode stored patch cells: %v", err)
+	}
+	var wantValue, gotValue any
+	if err := json.Unmarshal(wantCells, &wantValue); err != nil {
+		t.Fatalf("decode expected patch cells: %v", err)
+	}
+	if err := json.Unmarshal(gotCells, &gotValue); err != nil {
+		t.Fatalf("decode stored patch cells: %v", err)
+	}
+	if !reflect.DeepEqual(gotValue, wantValue) {
+		t.Fatalf("record_changed patch cells = %s, want %s", gotCells, wantCells)
+	}
+}
+
 func LoadLatestIntent(t testing.TB, db any, selector IntentSelector) IntentRecord {
 	t.Helper()
 	where, args := intentWhere(selector)
@@ -114,7 +218,7 @@ func LoadLatestIntent(t testing.TB, db any, selector IntentSelector) IntentRecor
 	if err := queryRow(t, db, `
 SELECT intent_key, incident_id, event_family, source_identity,
        source_record_id, source_change_set_id, source_row_version,
-       canonical_payload
+       mutation_ordinal, canonical_payload
   FROM collaboration_event_intents`+where+`
  ORDER BY created_at DESC, intent_key DESC
  LIMIT 1
@@ -126,6 +230,7 @@ SELECT intent_key, incident_id, event_family, source_identity,
 		&record.SourceRecordID,
 		&record.SourceChangeSet,
 		&record.SourceRowVersion,
+		&record.MutationOrdinal,
 		&record.CanonicalPayload,
 	); err != nil {
 		t.Fatalf("load Collaboration intent: %v", err)

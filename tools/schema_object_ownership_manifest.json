@@ -35955,7 +35955,7 @@
       "migration_version": 13,
       "migration_file": "00013_assessments.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": null,
       "recovery_classification": "authoritative_required",

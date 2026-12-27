@@ -19,15 +19,14 @@ import (
 
 const assessmentCreateResultSchemaID = "cartulary.assessments.create_result.v2"
 
-var assessmentLegacyCreateResultMembers = []string{
+var assessmentCreateResultMembers = []string{
 	"schema_id",
+	"default_assessed_at",
 	"record_id",
 	"change_set_id",
 	"row_version",
 	"row",
 }
-
-var assessmentCreateResultMembers = append(append([]string(nil), assessmentLegacyCreateResultMembers...), "default_assessed_at")
 
 type storedAssessmentCreateResult struct {
 	DefaultAssessedAt string         `json:"default_assessed_at"`
@@ -39,7 +38,7 @@ type storedAssessmentCreateResult struct {
 }
 
 func encodeAssessmentCreateResult(scopeKey string, receipt assessments.CreateIdempotencyRecord) ([]byte, error) {
-	if receipt.DefaultAssessedAt == nil || receipt.DefaultAssessedAt.IsZero() {
+	if receipt.DefaultAssessedAt.IsZero() {
 		return nil, errors.New("encode assessment create result: default assessment time is required")
 	}
 	result := receipt.Result
@@ -98,27 +97,21 @@ func decodeAssessmentCreateResult(data []byte, scopeKey string, statusCode int, 
 	if err != nil {
 		return assessments.CreateIdempotencyRecord{}, errors.New("decode assessment create result: invalid schema_id")
 	}
-	var defaultAssessedAt *time.Time
-	switch schemaID {
-	case "cartulary.assessments.create_result.v1":
-		if !hasExactJSONMembers(envelope, assessmentLegacyCreateResultMembers) {
-			return assessments.CreateIdempotencyRecord{}, errors.New("decode assessment create result: invalid members")
-		}
-	case assessmentCreateResultSchemaID:
-		if !hasExactJSONMembers(envelope, assessmentCreateResultMembers) {
-			return assessments.CreateIdempotencyRecord{}, errors.New("decode assessment create result: invalid members")
-		}
-		text, err := decodeJSONString(envelope["default_assessed_at"])
-		if err != nil {
-			return assessments.CreateIdempotencyRecord{}, errors.New("decode assessment create result: invalid default assessment time")
-		}
-		parsed, err := time.Parse(time.RFC3339Nano, text)
-		if err != nil || parsed.IsZero() || parsed.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano) != text {
-			return assessments.CreateIdempotencyRecord{}, errors.New("decode assessment create result: invalid default assessment time")
-		}
-		defaultAssessedAt = &parsed
-	default:
+	// One receipt schema exists. A receipt of any other schema, the retired
+	// first version included, fails closed (Core 01 REQ-01-061).
+	if schemaID != assessmentCreateResultSchemaID {
 		return assessments.CreateIdempotencyRecord{}, errors.New("decode assessment create result: invalid schema_id")
+	}
+	if !hasExactJSONMembers(envelope, assessmentCreateResultMembers) {
+		return assessments.CreateIdempotencyRecord{}, errors.New("decode assessment create result: invalid members")
+	}
+	defaultText, err := decodeJSONString(envelope["default_assessed_at"])
+	if err != nil {
+		return assessments.CreateIdempotencyRecord{}, errors.New("decode assessment create result: invalid default assessment time")
+	}
+	defaultAssessedAt, err := time.Parse(time.RFC3339Nano, defaultText)
+	if err != nil || defaultAssessedAt.IsZero() || defaultAssessedAt.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano) != defaultText {
+		return assessments.CreateIdempotencyRecord{}, errors.New("decode assessment create result: invalid default assessment time")
 	}
 	recordID, err := decodeCanonicalUUID(envelope["record_id"])
 	if err != nil {

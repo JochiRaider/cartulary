@@ -1,6 +1,9 @@
 package assessments
 
-const AssessmentsViewSchemaID = "cartulary.view.assessments.v1"
+import assessmentpolicy "github.com/JochiRaider/cartulary/internal/modules/assessments/internal/policy"
+
+// AssessmentsViewSchemaID is the public identity of the Assessments view.
+const AssessmentsViewSchemaID = assessmentpolicy.ViewSchemaID
 
 type CreateValidationError struct {
 	Field      string

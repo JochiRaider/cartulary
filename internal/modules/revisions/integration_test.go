@@ -560,6 +560,7 @@ func TestMergeChangeSetRollback_Integration(t *testing.T) {
 		t.Fatalf("load unique loser tag timestamps: %v", err)
 	}
 	assessmenttest.SeedAssessment(t, harness.DB, incidentID, actorID, assessment, loser, "host", "suspected")
+	originalAssessment := stringScalar(t, harness.DB, `SELECT (to_jsonb(a) - 'updated_at')::text FROM assessments a WHERE record_id = $1`, assessment)
 	seedHostProjection(t, harness.DB, incidentID, survivor)
 	seedHostProjection(t, harness.DB, incidentID, loser)
 	appserver.SetClockFixed(t, harness.Server, mergeAt)
@@ -631,6 +632,7 @@ SELECT COUNT(*)
 	if got := stringScalar(t, harness.DB, `SELECT subject_record_id::text FROM assessments WHERE record_id = $1`, assessment); got != survivor.String() {
 		t.Fatalf("merge did not repoint assessment subject, got %s", got)
 	}
+	requireAssessmentRepointMutation(t, harness.DB, mergeChangeSetID, assessment, loser, survivor, mergeAt)
 	if countRows(t, harness.DB, `SELECT COUNT(*) FROM entity_aliases WHERE incident_id = $1 AND record_id = $2 AND normalized_text = 'Loser Alias' AND deleted_at IS NULL`, incidentID, survivor) != 1 {
 		t.Fatalf("merge did not carry loser alias to survivor")
 	}
@@ -751,6 +753,11 @@ SELECT COUNT(*)
 	if got := stringScalar(t, harness.DB, `SELECT subject_record_id::text FROM assessments WHERE record_id = $1`, assessment); got != loser.String() {
 		t.Fatalf("merge rollback did not restore assessment subject, got %s", got)
 	}
+	// The restore writes every restored column from the retained value, so
+	// the row is the one the merge found, apart from the time of the write.
+	if got := stringScalar(t, harness.DB, `SELECT (to_jsonb(a) - 'updated_at')::text FROM assessments a WHERE record_id = $1`, assessment); got != originalAssessment {
+		t.Fatalf("merge rollback restored assessment %s, want %s", got, originalAssessment)
+	}
 	if countRows(t, harness.DB, `SELECT COUNT(*) FROM entity_aliases WHERE incident_id = $1 AND record_id = $2 AND normalized_text = 'Loser Alias' AND deleted_at IS NULL`, incidentID, survivor) != 0 {
 		t.Fatalf("merge rollback did not tombstone carried survivor alias")
 	}
@@ -789,6 +796,10 @@ SELECT COUNT(*)
 		"target":           map[string]any{"kind": "change_set", "change_set_id": staleMerge["change_set_id"].(string)},
 	})
 	httptestx.RequireErrorEnvelope(t, staleRollback, http.StatusConflict, "row_version_conflict")
+
+	t.Run("a merge carries the loser's soft-deleted assessments", func(t *testing.T) {
+		exerciseMergeOfSoftDeletedAssessments(t, harness, login, rollbackAt)
+	})
 }
 
 func TestStaleRestoreRollbackFailsClosed_Integration(t *testing.T) {
@@ -1084,4 +1095,45 @@ func startReusableServer(t testing.TB, prefix string) (*appserver.Server, *sql.D
 		_ = db.Close()
 	})
 	return server, db, env
+}
+
+// requireAssessmentRepointMutation pins what a merge retains for a repointed
+// assessment: one patch mutation on the record whose two values are the
+// record's snapshots, alike except for the subject and the source row's
+// update instant.
+func requireAssessmentRepointMutation(t testing.TB, db *sql.DB, changeSetID string, assessmentID, loserID, survivorID uuid.UUID, mergedAt time.Time) {
+	t.Helper()
+	var count int
+	var exact bool
+	var stored sql.NullString
+	if err := db.QueryRow(`
+SELECT count(*),
+       coalesce(bool_and(
+           operation_kind = 'patch'
+           AND before_version_id IS NULL
+           AND after_version_id IS NULL
+           AND before_value - 'source' = after_value - 'source'
+           AND before_value ->> 'snapshot_schema_id' <> ''
+           AND before_value -> 'record' ->> 'record_id' = $2
+           AND before_value -> 'record' ->> 'record_type' = 'assessment'
+           AND (SELECT count(*) FROM jsonb_object_keys(before_value)) = 3
+           AND (SELECT count(*) FROM jsonb_object_keys(before_value -> 'source')) = 13
+           AND before_value -> 'source' ->> 'record_id' = $2
+           AND before_value -> 'source' ->> 'subject_record_id' = $3
+           AND after_value -> 'source' ->> 'subject_record_id' = $4
+           AND (after_value -> 'source' ->> 'updated_at')::timestamptz = $5
+           AND (before_value -> 'source') - '{subject_record_id,updated_at}'::text[]
+               = (after_value -> 'source') - '{subject_record_id,updated_at}'::text[]
+       ), false),
+       string_agg(operation_kind || ' ' || coalesce(before_value::text, 'null') || ' -> ' || coalesce(after_value::text, 'null'), '; ')
+  FROM change_set_mutations
+ WHERE change_set_id::text = $1
+   AND target_kind = 'assessment'
+   AND target_id = $2
+`, changeSetID, assessmentID.String(), loserID.String(), survivorID.String(), mergedAt).Scan(&count, &exact, &stored); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 || !exact {
+		t.Fatalf("assessment repoint mutation: count=%d exact=%v stored=%s", count, exact, stored.String)
+	}
 }

@@ -721,7 +721,7 @@
       "selector": {
         "package": "./internal/modules/projections/internal/runtime",
         "tests": [
-          "TestAssessmentFixtureMutationSQLTransaction",
+          "TestAssessmentFixtureRowSQLTransaction",
           "TestTypedEntityProjectionDeletionUsesCallerTransaction"
         ]
       },

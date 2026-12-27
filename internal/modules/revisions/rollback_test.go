@@ -904,6 +904,7 @@ SELECT COUNT(*)
 			t.Fatalf("failed rollback appended history: %d -> %d", changeSets, got)
 		}
 	})
+	t.Run("an Assessment offers no whole-row restore", func(t *testing.T) { exerciseAssessmentWholeRowRestore(t, harness, login) })
 	t.Run("committed order survives clock ties and reversal", func(t *testing.T) { exerciseAliasCommittedOrder(t, harness, login, incidentID, actorID, clockBase) })
 	t.Run("complete Alias writer lifecycle", func(t *testing.T) { exerciseAliasWriterLifecycle(t, harness, login, incidentID, actorID, clockBase) })
 }

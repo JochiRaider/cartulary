@@ -88,7 +88,20 @@ func (s *service) handlePatch(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, r, recordDeletedAPIError())
 			return
 		}
-		writeAPIError(w, r, httpapi.NotFound("incident_not_found"))
+		// A type that views serve without a patch-writable field is handled
+		// here: its patch is rejected by field under REQ-01-310. Only a type
+		// that no view serves is one this route does not handle.
+		views, served := s.contributions.ReadOnlyViewsFor(target.RecordType)
+		if !served {
+			writeAPIError(w, r, httpapi.NotFound("incident_not_found"))
+			return
+		}
+		members, apiErr := httpapi.AdmitJSONBody(r)
+		if apiErr != nil {
+			writeAPIError(w, r, apiErr)
+			return
+		}
+		writeAPIError(w, r, rejectReadOnlyPatch(views, members))
 		return
 	}
 	members, apiErr := httpapi.AdmitJSONBody(r)

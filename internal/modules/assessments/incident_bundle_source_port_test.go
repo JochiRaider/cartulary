@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/app/assessmentassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
@@ -57,6 +58,29 @@ func assessmentImportContext(t testing.TB, incident, local uuid.UUID) sourceport
 	}
 	return sourceport.ImportContext{IncidentID: incident, ActorUserID: local, OperationID: "assessment-portable", BundleVersion: 8, Actors: actors, Preparation: portabilitysupport.NewPreparationStore()}
 }
+
+// assessmentBundlePort builds the source port over the given record-scope
+// reader.
+func assessmentBundlePort(t testing.TB, scopes assessments.RecordScopeReader) sourceport.Port {
+	t.Helper()
+	port, err := assessments.NewIncidentBundleSourcePort(scopes)
+	if err != nil {
+		t.Fatalf("construct assessment source port: %v", err)
+	}
+	return port
+}
+
+// countingRecordScopes counts the reads made through a record-scope reader.
+type countingRecordScopes struct {
+	reader assessments.RecordScopeReader
+	reads  int
+}
+
+func (c *countingRecordScopes) LoadRecordScopesTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]assessments.RecordScope, error) {
+	c.reads++
+	return c.reader.LoadRecordScopesTx(ctx, tx, recordIDs)
+}
+
 func requireAssessmentPortFailure(t testing.TB, err error, invariant string) {
 	t.Helper()
 	var failure *sourceport.Failure
@@ -71,7 +95,7 @@ func TestAssessmentIncidentBundleAdmission_Unit(t *testing.T) {
 	incident, local, record, subject := uuid.New(), uuid.New(), uuid.MustParse("10000000-0000-4000-8000-000000000001"), uuid.New()
 	input := assessmentImportContext(t, incident, local)
 	base := assessmentPortableRow(incident, record, subject)
-	port := assessments.NewIncidentBundleSourcePort()
+	port := assessmentBundlePort(t, assessmentassembly.NewRecordScopeReader())
 	prepare := func(t testing.TB, rows ...map[string]any) error {
 		t.Helper()
 		bundle := assessmentBundle(t, rows...)
@@ -99,8 +123,9 @@ func TestAssessmentIncidentBundleAdmission_Unit(t *testing.T) {
 	if err := prepare(t, deleted); err != nil {
 		t.Fatal(err)
 	}
-	// REQ-01-491: format characters are source data, not controls.
-	for _, rationale := range []string{"Reason\u200B", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason"} {
+	// REQ-01-491: format characters are source data, not controls, and the
+	// bound is 16,384 scalar values.
+	for _, rationale := range []string{"Reason\u200B", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason", strings.Repeat("\u00e9", 16384)} {
 		row := maps.Clone(base)
 		row["rationale"] = rationale
 		if err := prepare(t, row); err != nil {
@@ -155,6 +180,8 @@ func TestAssessmentIncidentBundleAdmission_Unit(t *testing.T) {
 		{"CR rationale", "rationale", "Reason\r\nmore", "state_confidence_rationale_legal"},
 		{"control rationale", "rationale", "Reason\x00", "state_confidence_rationale_legal"},
 		{"C1 rationale", "rationale", "Reason\u0085more", "state_confidence_rationale_legal"},
+		{"bare CR rationale", "rationale", "Reason\rmore", "state_confidence_rationale_legal"},
+		{"long rationale", "rationale", strings.Repeat("\u00e9", 16385), "state_confidence_rationale_legal"},
 		{"non-UTC time", "assessed_at", "2026-01-01T01:00:00+01:00", "row_shape_exact"},
 		{"nanosecond time", "assessed_at", "2026-01-01T00:00:00.1234567Z", "row_shape_exact"},
 		{"fraction zero time", "assessed_at", "2026-01-01T00:00:00.100Z", "row_shape_exact"},
@@ -260,7 +287,9 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	port := assessments.NewIncidentBundleSourcePort()
+	// The port reads record scopes through the application's own adapter.
+	scopeReads := &countingRecordScopes{reader: assessmentassembly.NewRecordScopeReader()}
+	port := assessmentBundlePort(t, scopeReads)
 	begin := func(t testing.TB) pgx.Tx {
 		t.Helper()
 		tx, err := db.BeginTx(ctx, pgx.TxOptions{})
@@ -424,6 +453,74 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 			}
 		})
 	}
+	// A member longer than one record-scope read is admitted window by window,
+	// in stream order, before the first source row is written.
+	t.Run("members longer than one scope read", func(t *testing.T) {
+		const rows = 300
+		for _, test := range []struct {
+			name string
+			// defect is applied to the last row, which falls in the second read.
+			defect func(tx pgx.Tx, last map[string]any)
+			fails  bool
+		}{
+			{name: "every row in scope", defect: func(pgx.Tx, map[string]any) {}},
+			{name: "last subject missing", fails: true, defect: func(_ pgx.Tx, last map[string]any) {
+				last["subject_record_id"] = uuid.NewString()
+			}},
+			{name: "last envelope foreign", fails: true, defect: func(tx pgx.Tx, last map[string]any) {
+				if _, err := tx.Exec(ctx, `UPDATE records SET incident_id=$2 WHERE record_id=$1`, last["record_id"], foreign); err != nil {
+					t.Fatal(err)
+				}
+			}},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				tx := begin(t)
+				subject := uuid.New()
+				if _, err := tx.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,'host',$3,$3)`, subject, incident, actor); err != nil {
+					t.Fatal(err)
+				}
+				members := make([]map[string]any, 0, rows)
+				for index := range rows {
+					record := uuid.MustParse(fmt.Sprintf("40000000-0000-4000-8000-%012x", index+1))
+					if _, err := tx.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,'assessment',$3,$3)`, record, incident, actor); err != nil {
+						t.Fatal(err)
+					}
+					members = append(members, assessmentPortableRow(incident, record, subject))
+				}
+				test.defect(tx, members[rows-1])
+				input := assessmentImportContext(t, incident, actor)
+				prepared, err := port.PrepareImport(ctx, assessmentBundle(t, members...), input)
+				if err != nil {
+					t.Fatal(err)
+				}
+				scopeReads.reads = 0
+				err = port.ApplyImportTx(ctx, tx, prepared, input)
+				if scopeReads.reads != 2 {
+					t.Fatalf("apply of %d rows made %d record-scope reads, want one for each of two windows", rows, scopeReads.reads)
+				}
+				var stored int
+				if countErr := tx.QueryRow(ctx, `SELECT count(*) FROM assessments WHERE incident_id=$1`, incident).Scan(&stored); countErr != nil {
+					t.Fatal(countErr)
+				}
+				if test.fails {
+					requireAssessmentPortFailure(t, err, "subject_type_scope")
+					if stored != 0 {
+						t.Fatalf("a late scope failure left %d assessment rows", stored)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if stored != rows {
+					t.Fatalf("apply stored %d assessment rows, want %d", stored, rows)
+				}
+				if err := port.ValidateImportTx(ctx, tx, prepared, input); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	})
 	t.Run("binding and immutable members", func(t *testing.T) {
 		record, subject := uuid.New(), uuid.New()
 		seed(record, incident, "assessment")
@@ -451,7 +548,7 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 				t.Fatalf("%s binding = %v", field, err)
 			}
 		}
-		if err := assessments.NewIncidentBundleSourcePort().ApplyImportTx(ctx, tx, prepared, input); !errors.Is(err, sourceport.ErrPreparedBinding) {
+		if err := assessmentBundlePort(t, assessmentassembly.NewRecordScopeReader()).ApplyImportTx(ctx, tx, prepared, input); !errors.Is(err, sourceport.ErrPreparedBinding) {
 			t.Fatalf("foreign port binding = %v", err)
 		}
 		// Core 01 REQ-01-641: Apply reads the sealed staged rows, never the

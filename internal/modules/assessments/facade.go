@@ -62,9 +62,11 @@ type CreateResult struct {
 
 type CreateIdempotencyRecord struct {
 	RequestHash []byte
-	// Nil identifies a legacy receipt. New receipts retain the original default
-	// independently of an explicitly supplied assessment time and returned row.
-	DefaultAssessedAt *time.Time
+	// DefaultAssessedAt is the create-time default assessment time. A receipt
+	// retains it independently of an explicitly supplied assessment time and
+	// of the returned row, and a replay compares against it (Core 01
+	// REQ-01-061).
+	DefaultAssessedAt time.Time
 	Result            CreateResult
 }
 
@@ -72,19 +74,6 @@ type RecordEnvelopeCreate struct {
 	IncidentID uuid.UUID
 	ActorID    uuid.UUID
 	Now        time.Time
-}
-
-type CreateRevision struct {
-	IncidentID    uuid.UUID
-	ActorUserID   uuid.UUID
-	RouteKey      string
-	ClientTxnID   string
-	RequestID     string
-	CreatedAt     time.Time
-	RecordID      uuid.UUID
-	RowVersion    int64
-	CanonicalRow  map[string]any
-	LinkMutations []SupportLinkMutation
 }
 
 type SupportLinkMutation struct {
@@ -129,10 +118,6 @@ type InitialSupportLinkApplier interface {
 	ApplyInitialAssessmentSupportLinksTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, uuid.UUID, []uuid.UUID, time.Time) ([]SupportLinkMutation, error)
 }
 
-type CreateRevisionAppender interface {
-	AppendAssessmentCreateRevisionTx(context.Context, pgx.Tx, CreateRevision) (uuid.UUID, error)
-}
-
 type AssessmentProjectionPort interface {
 	RefreshAndLoadAssessmentRowTx(context.Context, pgx.Tx, uuid.UUID) (map[string]any, error)
 }
@@ -144,15 +129,14 @@ type IncidentLifecyclePort interface {
 	RequireOpenTx(context.Context, pgx.Tx, uuid.UUID) error
 }
 
+// FacadeDependencies are the participants of an interactive create: the ones
+// every create has, and the four only this path has.
 type FacadeDependencies struct {
+	CreateDependencies
 	Idempotency  CreateIdempotencyPort
 	Incidents    IncidentLifecyclePort
-	References   ReferenceAdmission
-	Assessors    AssessorValidator
-	Records      RecordEnvelopeCreator
 	SupportLinks InitialSupportLinkApplier
-	Revisions    CreateRevisionAppender
-	Projections  AssessmentProjectionPort
+	ChangeSets   CreateChangeSetOpener
 }
 
 type Facade struct {
@@ -160,43 +144,36 @@ type Facade struct {
 	idempotency  CreateIdempotencyPort
 	incidents    IncidentLifecyclePort
 	supportLinks InitialSupportLinkApplier
-	revisions    CreateRevisionAppender
+	changeSets   CreateChangeSetOpener
 	creator      assessmentCreateService
 }
 
 func NewFacade(pool dbport.DB, dependencies FacadeDependencies) (*Facade, error) {
+	var absent string
 	switch {
 	case isNilDependency(pool):
-		return nil, errors.New("construct assessment facade: database is required")
+		absent = "database"
 	case isNilDependency(dependencies.Idempotency):
-		return nil, errors.New("construct assessment facade: idempotency port is required")
+		absent = "idempotency port"
 	case isNilDependency(dependencies.Incidents):
-		return nil, errors.New("construct assessment facade: incident lifecycle port is required")
-	case isNilDependency(dependencies.References):
-		return nil, errors.New("construct assessment facade: reference admission is required")
-	case isNilDependency(dependencies.Assessors):
-		return nil, errors.New("construct assessment facade: assessor validator is required")
-	case isNilDependency(dependencies.Records):
-		return nil, errors.New("construct assessment facade: record-envelope creator is required")
+		absent = "incident lifecycle port"
 	case isNilDependency(dependencies.SupportLinks):
-		return nil, errors.New("construct assessment facade: support-link applier is required")
-	case isNilDependency(dependencies.Revisions):
-		return nil, errors.New("construct assessment facade: revision appender is required")
-	case isNilDependency(dependencies.Projections):
-		return nil, errors.New("construct assessment facade: projection port is required")
+		absent = "support-link applier"
+	case isNilDependency(dependencies.ChangeSets):
+		absent = "change-set opener"
+	default:
+		absent = dependencies.CreateDependencies.missing()
+	}
+	if absent != "" {
+		return nil, fmt.Errorf("construct assessment facade: %s is required", absent)
 	}
 	return &Facade{
 		pool:         pool,
 		idempotency:  dependencies.Idempotency,
 		incidents:    dependencies.Incidents,
 		supportLinks: dependencies.SupportLinks,
-		revisions:    dependencies.Revisions,
-		creator: newAssessmentCreateService(
-			dependencies.References,
-			dependencies.Assessors,
-			dependencies.Records,
-			dependencies.Projections,
-		),
+		changeSets:   dependencies.ChangeSets,
+		creator:      newAssessmentCreateService(dependencies.CreateDependencies),
 	}, nil
 }
 
@@ -207,7 +184,7 @@ func (f *Facade) Create(ctx context.Context, command CreateCommand) (CreateResul
 	if err := validateFacadeCreateCommand(command); err != nil {
 		return CreateResult{}, err
 	}
-	if err := f.creator.validateInput(command.Input); err != nil {
+	if err := validateCreateInputShape(command.Input); err != nil {
 		return CreateResult{}, err
 	}
 	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
@@ -226,11 +203,12 @@ func (f *Facade) Create(ctx context.Context, command CreateCommand) (CreateResul
 		return CreateResult{}, fmt.Errorf("query assessment create idempotency: %w", err)
 	}
 	if found {
-		requestHash := legacyCreateRequestHash(command.Input)
-		if existing.DefaultAssessedAt != nil {
-			requestHash = createRequestHash(command.Input, command.ActorUserID, *existing.DefaultAssessedAt)
+		// A receipt without its default context cannot be compared and fails
+		// closed (REQ-01-061).
+		if existing.DefaultAssessedAt.IsZero() {
+			return CreateResult{}, errors.New("assessment create idempotency: receipt has no default assessment time")
 		}
-		if !bytes.Equal(existing.RequestHash, requestHash) {
+		if !bytes.Equal(existing.RequestHash, createRequestHash(command.Input, command.ActorUserID, existing.DefaultAssessedAt)) {
 			return CreateResult{}, ErrClientTxnConflict
 		}
 		result := existing.Result
@@ -246,23 +224,8 @@ func (f *Facade) Create(ctx context.Context, command CreateCommand) (CreateResul
 
 	input := command.Input
 	now := command.Now.UTC().Truncate(time.Microsecond)
-	create := assessmentCreateContext{
-		IncidentID:  command.IncidentID,
-		ActorUserID: command.ActorUserID,
-		Input:       input,
-		Now:         now,
-	}
-	if err := f.creator.admitReferencesTx(ctx, tx, create); err != nil {
-		return CreateResult{}, err
-	}
-	supportRefs := uniqueUUIDs(input.SupportRefs)
-
-	assessorID, err := f.creator.resolveAssessorTx(ctx, tx, create)
-	if err != nil {
-		return CreateResult{}, err
-	}
-
-	recordID, err := f.creator.insertTx(ctx, tx, create, assessorID)
+	create := newCreateContext(command.IncidentID, command.ActorUserID, input, now)
+	recordID, err := f.creator.writeSourceTx(ctx, tx, create)
 	if err != nil {
 		return CreateResult{}, err
 	}
@@ -272,34 +235,41 @@ func (f *Facade) Create(ctx context.Context, command CreateCommand) (CreateResul
 		command.IncidentID,
 		recordID,
 		command.ActorUserID,
-		supportRefs,
+		create.SupportRefs,
 		now,
 	)
 	if err != nil {
 		return CreateResult{}, fmt.Errorf("apply assessment support links: %w", err)
 	}
-	row, err := f.creator.refreshProjectionTx(ctx, tx, recordID)
+	row, rowVersion, err := f.creator.servedRowTx(ctx, tx, recordID)
 	if err != nil {
 		return CreateResult{}, err
 	}
-	rowVersion, err := canonicalRowVersion(row)
-	if err != nil {
-		return CreateResult{}, err
-	}
-	changeSetID, err := f.revisions.AppendAssessmentCreateRevisionTx(ctx, tx, CreateRevision{
-		IncidentID:    command.IncidentID,
-		ActorUserID:   command.ActorUserID,
-		RouteKey:      key.RouteKey,
-		ClientTxnID:   input.ClientTxnID,
-		RequestID:     command.RequestID,
-		CreatedAt:     now,
-		RecordID:      recordID,
-		RowVersion:    rowVersion,
-		CanonicalRow:  row,
-		LinkMutations: linkMutations,
+	changeSetID, err := f.changeSets.OpenAssessmentCreateChangeSetTx(ctx, tx, CreateChangeSet{
+		IncidentID:  command.IncidentID,
+		ActorUserID: command.ActorUserID,
+		RouteKey:    key.RouteKey,
+		ClientTxnID: input.ClientTxnID,
+		RequestID:   command.RequestID,
+		CreatedAt:   now,
 	})
 	if err != nil {
-		return CreateResult{}, fmt.Errorf("append assessment create revision: %w", err)
+		return CreateResult{}, fmt.Errorf("open assessment create change set: %w", err)
+	}
+	// The record mutation is the first of the change set this create opened.
+	if err := f.creator.effects.recordTx(ctx, tx, createdAssessment{
+		IncidentID:    command.IncidentID,
+		ActorUserID:   command.ActorUserID,
+		ClientTxnID:   input.ClientTxnID,
+		ChangeSetID:   changeSetID,
+		SequenceNo:    1,
+		RecordID:      recordID,
+		RowVersion:    rowVersion,
+		ServedRow:     row,
+		LinkMutations: linkMutations,
+		CreatedAt:     now,
+	}); err != nil {
+		return CreateResult{}, err
 	}
 
 	result := CreateResult{
@@ -311,7 +281,7 @@ func (f *Facade) Create(ctx context.Context, command CreateCommand) (CreateResul
 	}
 	receipt := CreateIdempotencyRecord{
 		RequestHash:       createRequestHash(input, command.ActorUserID, now),
-		DefaultAssessedAt: &now,
+		DefaultAssessedAt: now,
 		Result:            result,
 	}
 	if err := f.idempotency.StoreCreateTx(ctx, tx, key, receipt); err != nil {
@@ -349,6 +319,10 @@ func validateCreateInputShape(input CreateInput) error {
 		return &CreateValidationError{Field: "assessment.assessment_state", ReasonCode: "invalid_value"}
 	case input.Rationale == "":
 		return &CreateValidationError{Field: "assessment.rationale", ReasonCode: "missing_required_field"}
+	// The owner holds the stored form on every create path; a transport's own
+	// normalization is not relied on.
+	case !assessmentpolicy.CanonicalRationale(input.Rationale):
+		return &CreateValidationError{Field: "assessment.rationale", ReasonCode: "invalid_value"}
 	case !validConfidenceScore(input.ConfidenceScore):
 		return &CreateValidationError{Field: "assessment.confidence_score", ReasonCode: "invalid_value"}
 	case len(input.SupportRefs) > assessmentpolicy.MaxInitialSupportReferences:
@@ -356,20 +330,6 @@ func validateCreateInputShape(input CreateInput) error {
 	default:
 		return nil
 	}
-}
-
-func canonicalRowVersion(row map[string]any) (int64, error) {
-	value, ok := row["row_version"]
-	if !ok {
-		return 0, errors.New("load assessment canonical row: row_version is required")
-	}
-	switch typed := value.(type) {
-	case int64:
-		if typed > 0 {
-			return typed, nil
-		}
-	}
-	return 0, fmt.Errorf("load assessment canonical row: invalid row_version %#v", value)
 }
 
 func validConfidenceScore(value *int) bool {

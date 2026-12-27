@@ -21,68 +21,47 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
-func ApplyAssessmentFixtureMutationTx(
+// UpsertAssessmentFixtureRowTx writes one Assessment projection row for a
+// source-owner fixture. Physical projection storage stays owned by
+// Projections.
+func UpsertAssessmentFixtureRowTx(
 	ctx context.Context,
 	db dbport.DB,
 	tx pgx.Tx,
-	mutation assessmentprojection.ProjectionMutation,
+	input assessmentprojection.ProjectionInput,
 ) error {
-	if err := mutation.Validate(); err != nil {
+	if err := input.Validate(); err != nil {
 		return err
 	}
 	store, err := projectionstorage.New(db)
 	if err != nil {
 		return err
 	}
-	switch mutation.Kind {
-	case assessmentprojection.ProjectionMutationUpsert:
-		return store.UpsertAssessmentRowsTx(ctx, tx, []assessmentprojection.ProjectionInput{mutation.Input})
-	case assessmentprojection.ProjectionMutationDelete:
-		return store.DeleteAssessmentRowsTx(ctx, tx, []uuid.UUID{mutation.RecordID})
-	default:
-		return errors.New("unsupported assessment projection fixture mutation")
-	}
+	return store.UpsertAssessmentRowsTx(ctx, tx, []assessmentprojection.ProjectionInput{input})
 }
 
-// ApplyAssessmentFixtureMutationSQLTx applies a typed assessment projection
-// fixture mutation through a borrowed database/sql transaction. Physical
-// projection storage remains owned by Projections even when a source-owner
-// fixture uses database/sql.
-func ApplyAssessmentFixtureMutationSQLTx(
+// UpsertAssessmentFixtureRowSQLTx writes the same row through a borrowed
+// database/sql transaction, for a source-owner fixture that holds one.
+func UpsertAssessmentFixtureRowSQLTx(
 	ctx context.Context,
 	tx *sql.Tx,
-	mutation assessmentprojection.ProjectionMutation,
+	input assessmentprojection.ProjectionInput,
 ) error {
 	if tx == nil {
 		return errors.New("assessment projection fixture transaction is required")
 	}
-	if err := mutation.Validate(); err != nil {
+	if err := input.Validate(); err != nil {
 		return err
 	}
-	switch mutation.Kind {
-	case assessmentprojection.ProjectionMutationUpsert:
-		input := mutation.Input
-		if _, err := tx.ExecContext(ctx, assessmentFixtureUpsertSQL,
-			input.RecordID, input.IncidentID, input.RowVersion, input.SubjectRef,
-			input.SubjectType, input.AssessmentState, input.ConfidenceScore,
-			input.ConfidenceBand, input.Rationale, input.Assessor,
-			input.AssessedAt.UTC(), input.SupportingLinkCount,
-		); err != nil {
-			return fmt.Errorf("upsert assessment projection fixture row: %w", err)
-		}
-		return nil
-	case assessmentprojection.ProjectionMutationDelete:
-		if _, err := tx.ExecContext(
-			ctx,
-			`DELETE FROM assessment_grid_projection WHERE record_id = $1`,
-			mutation.RecordID,
-		); err != nil {
-			return fmt.Errorf("delete assessment projection fixture row: %w", err)
-		}
-		return nil
-	default:
-		return fmt.Errorf("unsupported assessment projection fixture mutation kind %q", mutation.Kind)
+	if _, err := tx.ExecContext(ctx, assessmentFixtureUpsertSQL,
+		input.RecordID, input.IncidentID, input.RowVersion, input.SubjectRef,
+		input.SubjectType, input.AssessmentState, input.ConfidenceScore,
+		input.ConfidenceBand, input.Rationale, input.Assessor,
+		input.AssessedAt.UTC(), input.SupportingLinkCount,
+	); err != nil {
+		return fmt.Errorf("upsert assessment projection fixture row: %w", err)
 	}
+	return nil
 }
 
 const assessmentFixtureUpsertSQL = `

@@ -37,6 +37,12 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 	seedComposedMergeHost(t, db, incident.ID, actor.ID, survivorID, "Survivor host", "survivor-host")
 	seedComposedMergeHost(t, db, incident.ID, actor.ID, loserID, "Loser host", "loser-host")
 	seedComposedMergeAssessment(t, db, incident.ID, actor.ID, assessmentID, loserID)
+	// A merge carries a soft-deleted assessment of the loser as well (Core 02
+	// REQ-02-066). Its later judgment instant puts it second in the repoint.
+	deletedAssessmentID := uuid.New()
+	seedComposedMergeAssessment(t, db, incident.ID, actor.ID, deletedAssessmentID, loserID)
+	softDeleteComposedMergeAssessment(t, db, actor.ID, deletedAssessmentID)
+	byText := func(left, right uuid.UUID) int { return strings.Compare(left.String(), right.String()) }
 
 	composition := revisionsupport.MustComposition(t)
 	appender := composition.Runtime.Appender()
@@ -48,6 +54,28 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("adapt assessment merge effects: %v", err)
 	}
+	t.Run("assessment adapter loads every assessment of the loser", func(t *testing.T) {
+		tx, err := db.BeginTx(context.Background(), pgx.TxOptions{})
+		if err != nil {
+			t.Fatalf("begin assessment adapter protected-set transaction: %v", err)
+		}
+		defer func() { _ = tx.Rollback(context.Background()) }()
+		got, err := entityAssessmentEffects.LoadProtectedRecordIDsTx(context.Background(), tx, entitymerge.AssessmentProtectedSetCommand{
+			IncidentID:       incident.ID,
+			RecordType:       "host",
+			SurvivorRecordID: survivorID,
+			LoserRecordID:    loserID,
+			Now:              time.Now().UTC(),
+		})
+		if err != nil {
+			t.Fatalf("load protected set through assessment adapter: %v", err)
+		}
+		want := []uuid.UUID{assessmentID, deletedAssessmentID}
+		slices.SortFunc(want, byText)
+		if !slices.Equal(got, want) {
+			t.Fatalf("assessment protected set = %v, want the active and the soft-deleted assessment %v", got, want)
+		}
+	})
 	t.Run("assessment adapter translates protected-set drift", func(t *testing.T) {
 		tx, err := db.BeginTx(context.Background(), pgx.TxOptions{})
 		if err != nil {
@@ -77,10 +105,8 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 			t.Fatalf("begin assessment adapter ownership transaction: %v", err)
 		}
 		defer func() { _ = tx.Rollback(context.Background()) }()
-		protectedRecordIDs := []uuid.UUID{survivorID, loserID, assessmentID}
-		slices.SortFunc(protectedRecordIDs, func(left, right uuid.UUID) int {
-			return strings.Compare(left.String(), right.String())
-		})
+		protectedRecordIDs := []uuid.UUID{survivorID, loserID, assessmentID, deletedAssessmentID}
+		slices.SortFunc(protectedRecordIDs, byText)
 		originalProtectedRecordIDs := append([]uuid.UUID(nil), protectedRecordIDs...)
 		result, err := entityAssessmentEffects.RepointTx(context.Background(), tx, entitymerge.AssessmentRepointCommand{
 			IncidentID:         incident.ID,
@@ -96,17 +122,20 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 		if !slices.Equal(protectedRecordIDs, originalProtectedRecordIDs) {
 			t.Fatalf("adapter mutated protected record IDs: got %v want %v", protectedRecordIDs, originalProtectedRecordIDs)
 		}
-		if result.RepointedCount != 1 || len(result.Mutations) != 1 {
-			t.Fatalf("assessment adapter result = %#v, want one repoint", result)
+		if result.RepointedCount != 2 || len(result.Mutations) != 2 {
+			t.Fatalf("assessment adapter result = %#v, want two repoints: the active and the soft-deleted assessment", result)
 		}
-		before := result.Mutations[0].BeforeValue.(map[string]any)
-		after := result.Mutations[0].AfterValue.(map[string]any)
-		before["subject_record_id"] = "mutated-by-consumer"
-		if after["subject_record_id"] != survivorID.String() {
-			t.Fatalf("assessment mutation values alias: before=%#v after=%#v", before, after)
-		}
-		if result.Mutations[0].BeforeSnapshot == result.Mutations[0].AfterSnapshot {
-			t.Fatal("assessment mutation snapshots alias")
+		for index, wantID := range []uuid.UUID{assessmentID, deletedAssessmentID} {
+			mutation := result.Mutations[index]
+			if mutation.TargetKind != "assessment" || mutation.TargetID != wantID.String() || mutation.OperationKind != "patch" {
+				t.Fatalf("assessment mutation %d = %#v, want a patch of assessment %s", index, mutation, wantID)
+			}
+			if mutation.BeforeSnapshot == nil || mutation.AfterSnapshot == nil {
+				t.Fatalf("assessment mutation %d snapshots = %v, %v; want both", index, mutation.BeforeSnapshot, mutation.AfterSnapshot)
+			}
+			if mutation.BeforeSnapshot == mutation.AfterSnapshot {
+				t.Fatalf("assessment mutation %d snapshots alias", index)
+			}
 		}
 	})
 	mergeCapability, err := hostidentity.NewMergeCapability(composition.Runtime.ConflictFieldResolver())
@@ -138,10 +167,9 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 			configured := dependencies
 			configured.ReferenceScope = composedReferenceScopeFunc(func(_ context.Context, _ pgx.Tx, id uuid.UUID, changed []uuid.UUID) ([]uuid.UUID, error) {
 				calls++
-				want := []uuid.UUID{survivorID, loserID, assessmentID}
-				less := func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) }
-				slices.SortFunc(want, less)
-				slices.SortFunc(changed, less)
+				want := []uuid.UUID{survivorID, loserID, assessmentID, deletedAssessmentID}
+				slices.SortFunc(want, byText)
+				slices.SortFunc(changed, byText)
 				if id != incident.ID || !slices.Equal(changed, want) {
 					t.Fatalf("dependency scope incident=%s records=%v want=%v", id, changed, want)
 				}
@@ -184,11 +212,11 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 			}
 			var unchanged bool
 			if err := db.QueryRow(t.Context(), `SELECT
- (SELECT count(*) FROM records WHERE record_id=ANY($1::uuid[]) AND row_version=1)=3
+ (SELECT count(*) FROM records WHERE record_id=ANY($1::uuid[]) AND row_version=1)=4
  AND NOT EXISTS(SELECT 1 FROM record_revisions WHERE record_id=ANY($1::uuid[]))
  AND NOT EXISTS(SELECT 1 FROM change_sets WHERE client_txn_id=$2)
  AND NOT EXISTS(SELECT 1 FROM route_idempotency WHERE client_txn_id=$2)
- AND (SELECT subject_record_id=$3 FROM assessments WHERE record_id=$4)`, []uuid.UUID{survivorID, loserID, assessmentID}, "scope-"+mode, loserID, assessmentID).Scan(&unchanged); err != nil {
+ AND (SELECT count(*) FROM assessments WHERE record_id=ANY($1::uuid[]) AND subject_record_id=$3)=2`, []uuid.UUID{survivorID, loserID, assessmentID, deletedAssessmentID}, "scope-"+mode, loserID).Scan(&unchanged); err != nil {
 				t.Fatal(err)
 			}
 			if !unchanged {
@@ -218,15 +246,21 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("merge with protected assessment: %v", err)
 	}
-	if result.MergeSummary.RepointedAssessmentCount != 1 {
-		t.Fatalf("repointed assessment count = %d, want 1", result.MergeSummary.RepointedAssessmentCount)
+	if result.MergeSummary.RepointedAssessmentCount != 2 {
+		t.Fatalf("repointed assessment count = %d, want 2: the active and the soft-deleted assessment", result.MergeSummary.RepointedAssessmentCount)
 	}
-	var subjectRecordID uuid.UUID
-	if err := db.QueryRow(context.Background(), `SELECT subject_record_id FROM assessments WHERE record_id = $1`, assessmentID).Scan(&subjectRecordID); err != nil {
-		t.Fatalf("load repointed assessment: %v", err)
-	}
-	if subjectRecordID != survivorID {
-		t.Fatalf("assessment subject = %s, want survivor %s", subjectRecordID, survivorID)
+	for _, repointed := range []struct {
+		recordID    uuid.UUID
+		wantDeleted bool
+	}{{assessmentID, false}, {deletedAssessmentID, true}} {
+		var subjectRecordID uuid.UUID
+		var deleted bool
+		if err := db.QueryRow(context.Background(), `SELECT subject_record_id, deleted_at IS NOT NULL FROM assessments WHERE record_id = $1`, repointed.recordID).Scan(&subjectRecordID, &deleted); err != nil {
+			t.Fatalf("load repointed assessment: %v", err)
+		}
+		if subjectRecordID != survivorID || deleted != repointed.wantDeleted {
+			t.Fatalf("assessment %s: subject = %s deleted = %v, want survivor %s deleted = %v", repointed.recordID, subjectRecordID, deleted, survivorID, repointed.wantDeleted)
+		}
 	}
 }
 
@@ -348,6 +382,24 @@ INSERT INTO assessments (record_id, incident_id, subject_record_id, subject_type
 VALUES ($1, $2, $3, 'host', 'confirmed', 'Seeded merge protected set assessment.', $4)
 `, assessmentID, incidentID, subjectID, actorID); err != nil {
 		t.Fatalf("seed merge protected-set assessment: %v", err)
+	}
+}
+
+// softDeleteComposedMergeAssessment marks a seeded assessment and its record
+// envelope deleted, and moves its judgment instant one second later.
+func softDeleteComposedMergeAssessment(t testing.TB, db dbport.DB, actorID uuid.UUID, assessmentID uuid.UUID) {
+	t.Helper()
+	if _, err := db.Exec(context.Background(), `
+UPDATE assessments
+   SET deleted_at = now(), deleted_by_user_id = $2, assessed_at = assessed_at + interval '1 second'
+ WHERE record_id = $1
+`, assessmentID, actorID); err != nil {
+		t.Fatalf("soft-delete merge protected-set assessment: %v", err)
+	}
+	if _, err := db.Exec(context.Background(), `
+UPDATE records SET deleted_at = now(), deleted_by_user_id = $2 WHERE record_id = $1
+`, assessmentID, actorID); err != nil {
+		t.Fatalf("soft-delete merge protected-set record: %v", err)
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/JochiRaider/cartulary/internal/modules/assessments/internal/recordscope"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments/internal/sourcevalue"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
@@ -158,21 +159,55 @@ func (p preparedImport) bundleWalk(ctx context.Context, descriptor sourceport.De
 		return visit(row)
 	})
 }
-func (p preparedImport) apply(ctx context.Context, tx pgx.Tx, input sourceport.ImportContext, descriptor sourceport.Descriptor) error {
+
+// scopeWindowRows bounds how many staged rows one record-scope read admits.
+const scopeWindowRows = 256
+
+// scopeClaim is what one staged row claims about current record envelopes:
+// its own envelope is an assessment of the incident, and its subject is a
+// record of the declared type in the same incident.
+type scopeClaim struct {
+	incidentID, recordID, subjectID uuid.UUID
+	subjectType                     string
+}
+
+func (p preparedImport) apply(ctx context.Context, tx pgx.Tx, input sourceport.ImportContext, descriptor sourceport.Descriptor, scopes recordscope.Reader) error {
 	// Scope validation finishes for all inputs before the first write; database
-	// constraint ordering cannot select the source owner's semantic error.
-	if err := p.walk(ctx, input, func(row sourcevalue.Row) error {
-		var valid bool
-		if err := tx.QueryRow(ctx, `SELECT
- EXISTS (SELECT 1 FROM records WHERE record_id=$1 AND incident_id=$2 AND record_type='assessment')
- AND EXISTS (SELECT 1 FROM records WHERE record_id=$3 AND incident_id=$2 AND record_type=$4)`, row.RecordID, row.IncidentID, row.SubjectRecordID, row.SubjectType).Scan(&valid); err != nil {
+	// constraint ordering cannot select the source owner's semantic error. The
+	// staged rows are admitted a window at a time, in stream order, with one
+	// record-scope read for each window. A soft-deleted envelope is in scope.
+	window := make([]scopeClaim, 0, scopeWindowRows)
+	admitWindow := func() error {
+		if len(window) == 0 {
+			return nil
+		}
+		recordIDs := make([]uuid.UUID, 0, 2*len(window))
+		for _, claim := range window {
+			recordIDs = append(recordIDs, claim.recordID, claim.subjectID)
+		}
+		found, err := scopes.LoadRecordScopesTx(ctx, tx, recordIDs)
+		if err != nil {
 			return err
 		}
-		if !valid {
-			return descriptor.DeclaredFailure("assessments.subject_type_scope")
+		for _, claim := range window {
+			if !recordscope.Holds(found, claim.incidentID, claim.recordID, "assessment") ||
+				!recordscope.Holds(found, claim.incidentID, claim.subjectID, claim.subjectType) {
+				return descriptor.DeclaredFailure("assessments.subject_type_scope")
+			}
 		}
+		window = window[:0]
 		return nil
+	}
+	if err := p.walk(ctx, input, func(row sourcevalue.Row) error {
+		window = append(window, scopeClaim{incidentID: row.IncidentID, recordID: row.RecordID, subjectID: row.SubjectRecordID, subjectType: row.SubjectType})
+		if len(window) < scopeWindowRows {
+			return nil
+		}
+		return admitWindow()
 	}); err != nil {
+		return err
+	}
+	if err := admitWindow(); err != nil {
 		return err
 	}
 	// One COPY of the staged rows; attribution is flushed by the core in step 9.

@@ -6,7 +6,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments/workbookprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
-	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -86,17 +85,6 @@ func TestAssessmentFacadeConstructionRejectsNilAndTypedNilDependencies(t *testin
 			},
 		},
 		{
-			name: "revisions", wantError: "construct assessment facade: revision appender is required",
-			clear: func(dependencies *assessments.FacadeDependencies, typed bool) {
-				if typed {
-					var value *typedNilCreateRevisionAppender
-					dependencies.Revisions = value
-				} else {
-					dependencies.Revisions = nil
-				}
-			},
-		},
-		{
 			name: "projections", wantError: "construct assessment facade: projection port is required",
 			clear: func(dependencies *assessments.FacadeDependencies, typed bool) {
 				if typed {
@@ -104,6 +92,39 @@ func TestAssessmentFacadeConstructionRejectsNilAndTypedNilDependencies(t *testin
 					dependencies.Projections = value
 				} else {
 					dependencies.Projections = nil
+				}
+			},
+		},
+		{
+			name: "change sets", wantError: "construct assessment facade: change-set opener is required",
+			clear: func(dependencies *assessments.FacadeDependencies, typed bool) {
+				if typed {
+					var value *typedNilCreateChangeSetOpener
+					dependencies.ChangeSets = value
+				} else {
+					dependencies.ChangeSets = nil
+				}
+			},
+		},
+		{
+			name: "history", wantError: "construct assessment facade: history appender is required",
+			clear: func(dependencies *assessments.FacadeDependencies, typed bool) {
+				if typed {
+					var value *typedNilCreateHistoryAppender
+					dependencies.History = value
+				} else {
+					dependencies.History = nil
+				}
+			},
+		},
+		{
+			name: "publisher", wantError: "construct assessment facade: publisher is required",
+			clear: func(dependencies *assessments.FacadeDependencies, typed bool) {
+				if typed {
+					var value *typedNilCreatePublisher
+					dependencies.Publisher = value
+				} else {
+					dependencies.Publisher = nil
 				}
 			},
 		},
@@ -144,11 +165,11 @@ func TestAssessmentImportFacadeConstructionRejectsNilAndTypedNilDependencies(t *
 	for _, dependency := range []struct {
 		name      string
 		wantError string
-		clear     func(*assessments.ImportCreateDependencies, bool)
+		clear     func(*assessments.CreateDependencies, bool)
 	}{
 		{
 			name: "references", wantError: "construct assessment import facade: reference admission is required",
-			clear: func(dependencies *assessments.ImportCreateDependencies, typed bool) {
+			clear: func(dependencies *assessments.CreateDependencies, typed bool) {
 				if typed {
 					var value *typedNilReferenceAdmission
 					dependencies.References = value
@@ -159,7 +180,7 @@ func TestAssessmentImportFacadeConstructionRejectsNilAndTypedNilDependencies(t *
 		},
 		{
 			name: "assessors", wantError: "construct assessment import facade: assessor validator is required",
-			clear: func(dependencies *assessments.ImportCreateDependencies, typed bool) {
+			clear: func(dependencies *assessments.CreateDependencies, typed bool) {
 				if typed {
 					var value *typedNilAssessorValidator
 					dependencies.Assessors = value
@@ -170,7 +191,7 @@ func TestAssessmentImportFacadeConstructionRejectsNilAndTypedNilDependencies(t *
 		},
 		{
 			name: "records", wantError: "construct assessment import facade: record-envelope creator is required",
-			clear: func(dependencies *assessments.ImportCreateDependencies, typed bool) {
+			clear: func(dependencies *assessments.CreateDependencies, typed bool) {
 				if typed {
 					var value *typedNilRecordEnvelopeCreator
 					dependencies.Records = value
@@ -180,19 +201,8 @@ func TestAssessmentImportFacadeConstructionRejectsNilAndTypedNilDependencies(t *
 			},
 		},
 		{
-			name: "revisions", wantError: "construct assessment import facade: revision appender is required",
-			clear: func(dependencies *assessments.ImportCreateDependencies, typed bool) {
-				if typed {
-					var value *typedNilLiveRevisionAppender
-					dependencies.Revisions = value
-				} else {
-					dependencies.Revisions = nil
-				}
-			},
-		},
-		{
 			name: "projections", wantError: "construct assessment import facade: projection port is required",
-			clear: func(dependencies *assessments.ImportCreateDependencies, typed bool) {
+			clear: func(dependencies *assessments.CreateDependencies, typed bool) {
 				if typed {
 					var value *typedNilAssessmentProjection
 					dependencies.Projections = value
@@ -202,24 +212,24 @@ func TestAssessmentImportFacadeConstructionRejectsNilAndTypedNilDependencies(t *
 			},
 		},
 		{
-			name: "collaboration", wantError: "construct assessment import facade: collaboration publication appender is required",
-			clear: func(dependencies *assessments.ImportCreateDependencies, typed bool) {
+			name: "history", wantError: "construct assessment import facade: history appender is required",
+			clear: func(dependencies *assessments.CreateDependencies, typed bool) {
 				if typed {
-					var value *typedNilRecordChangedAppender
-					dependencies.Collaboration = value
+					var value *typedNilCreateHistoryAppender
+					dependencies.History = value
 				} else {
-					dependencies.Collaboration = nil
+					dependencies.History = nil
 				}
 			},
 		},
 		{
-			name: "conflict fields", wantError: "construct assessment import facade: conflict fields are required",
-			clear: func(dependencies *assessments.ImportCreateDependencies, typed bool) {
+			name: "publisher", wantError: "construct assessment import facade: publisher is required",
+			clear: func(dependencies *assessments.CreateDependencies, typed bool) {
 				if typed {
-					var value *typedNilConflictFields
-					dependencies.ConflictFields = value
+					var value *typedNilCreatePublisher
+					dependencies.Publisher = value
 				} else {
-					dependencies.ConflictFields = nil
+					dependencies.Publisher = nil
 				}
 			},
 		},
@@ -233,7 +243,7 @@ func TestAssessmentImportFacadeConstructionRejectsNilAndTypedNilDependencies(t *
 			}
 			t.Run(dependency.name+"/"+label, func(t *testing.T) {
 				t.Parallel()
-				dependencies := validAssessmentImportDependencies()
+				dependencies := validAssessmentCreateDependencies()
 				dependency.clear(&dependencies, typed)
 				facade, err := assessments.NewImportCreateFacade(
 					assessments.AssessmentsViewSchemaID,
@@ -249,7 +259,7 @@ func TestAssessmentImportFacadeConstructionRejectsNilAndTypedNilDependencies(t *
 	if facade, err := assessments.NewImportCreateFacade(
 		assessments.AssessmentsViewSchemaID,
 		"assessments.import_create",
-		validAssessmentImportDependencies(),
+		validAssessmentCreateDependencies(),
 	); err != nil || facade == nil {
 		t.Fatalf("valid assessment import construction = facade:%v err:%v", facade, err)
 	}
@@ -301,27 +311,23 @@ func TestAssessmentProjectionConstructionRejectsNilAndTypedNilDependencies(t *te
 func validAssessmentFacadeDependencies() assessments.FacadeDependencies {
 	ports := &assessmentFacadePorts{}
 	return assessments.FacadeDependencies{
-		Idempotency:  ports,
-		Incidents:    ports,
-		References:   ports,
-		Assessors:    ports,
-		Records:      ports,
-		SupportLinks: ports,
-		Revisions:    ports,
-		Projections:  ports,
+		CreateDependencies: validAssessmentCreateDependencies(),
+		Idempotency:        ports,
+		Incidents:          ports,
+		SupportLinks:       ports,
+		ChangeSets:         ports,
 	}
 }
 
-func validAssessmentImportDependencies() assessments.ImportCreateDependencies {
+func validAssessmentCreateDependencies() assessments.CreateDependencies {
 	ports := &assessmentFacadePorts{}
-	return assessments.ImportCreateDependencies{
-		References:     ports,
-		Assessors:      ports,
-		Records:        ports,
-		Revisions:      assessmentConstructorLiveRevisions{},
-		Projections:    ports,
-		Collaboration:  assessmentConstructorPublications{},
-		ConflictFields: assessmentConstructorConflictFields{},
+	return assessments.CreateDependencies{
+		References:  ports,
+		Assessors:   ports,
+		Records:     ports,
+		Projections: ports,
+		History:     ports,
+		Publisher:   ports,
 	}
 }
 
@@ -329,9 +335,6 @@ type assessmentConstructorConflictFields struct{ conflicts.FieldResolver }
 type typedNilConflictFields struct{ conflicts.FieldResolver }
 
 type assessmentConstructorDB struct{ dbport.DB }
-type assessmentConstructorLiveRevisions struct {
-	*revisions.Appender
-}
 type assessmentConstructorPublications struct {
 	collaboration.RecordChangedAppender
 }
@@ -351,14 +354,15 @@ type typedNilRecordEnvelopeCreator struct {
 type typedNilSupportLinkApplier struct {
 	assessments.InitialSupportLinkApplier
 }
-type typedNilCreateRevisionAppender struct {
-	assessments.CreateRevisionAppender
+type typedNilCreateChangeSetOpener struct {
+	assessments.CreateChangeSetOpener
 }
+type typedNilCreateHistoryAppender struct {
+	assessments.CreateHistoryAppender
+}
+type typedNilCreatePublisher struct{ assessments.CreatePublisher }
 type typedNilAssessmentProjection struct {
 	assessments.AssessmentProjectionPort
-}
-type typedNilLiveRevisionAppender struct {
-	*revisions.Appender
 }
 type typedNilRecordChangedAppender struct {
 	collaboration.RecordChangedAppender
