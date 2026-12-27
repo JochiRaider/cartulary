@@ -1,5 +1,6 @@
 import type { MermaidConfig } from "mermaid";
 
+import { ink, paper, slideText } from "./colors.ts";
 import { deckFontFamily } from "./fonts.ts";
 
 // Reporting's release profile: generated reports' standalone SVG and their
@@ -39,6 +40,90 @@ const labelsBreakOnlyWhereTyped = Number.POSITIVE_INFINITY;
 // The deck layout plug-in's name (§9.3); a host registers it before drawing.
 export const placedLayoutName = "cartulary-placed";
 
+// What a drawing shows before the analyst colors anything: a light grey
+// fill, a grey line and slide text. Hue then means something the analyst or
+// the diagram said: a palette class, a note, a Gantt task's status.
+const neutralFill = "#f4f4f5";
+const neutralLine = ink.grey;
+const groupFill = "#f7f7f8";
+const groupLine = "#c9c9d1";
+
+// Mermaid colors a timeline's sections from a twelve-step scale of hues it
+// derives from its own primary color. A timeline has no statement that
+// colors a section, so every step is neutral: the fill, the line under each
+// node, and the label.
+const timelineSteps = 12;
+const everyStep = (name: string, color: string) =>
+  Object.fromEntries(
+    Array.from({ length: timelineSteps }, (_, step) => [
+      `${name}${step}`,
+      color,
+    ]),
+  );
+
+// Three paints no theme variable reaches. A Gantt grid line names its own
+// stroke. Mermaid styles a sequence message's arrow and cross heads with the
+// message color, but leaves its filled and half heads to the text color and
+// draws its stick heads black.
+const paintNoVariableReaches = [
+  `.grid .tick line { stroke: ${neutralLine}; }`,
+  `[id$="-filled-head"] path, [id$="-solidTopArrowHead"] path, [id$="-solidBottomArrowHead"] path { fill: ${neutralLine}; }`,
+  `[id$="-stickTopArrowHead"] path, [id$="-stickBottomArrowHead"] path { stroke: ${neutralLine}; }`,
+];
+
+// The deck's drawing colors. Mermaid's default theme derives its variables
+// from a lavender primary color, and fixes several of them before it reads a
+// host's values, so a variable left to Mermaid can draw Mermaid's color.
+// Each line here changes what one of the five allowed types draws; a
+// variable that is absent draws nothing in them or already has the deck's
+// value. The slide kit's drawing test holds that no other color is drawn.
+const deckThemeColors = {
+  // The base colors Mermaid derives boxes, participants and titles from.
+  mainBkg: neutralFill,
+  border1: neutralLine,
+  textColor: slideText,
+  lineColor: neutralLine,
+  // Flowchart.
+  clusterBkg: groupFill,
+  clusterBorder: groupLine,
+  edgeLabelBackground: paper,
+  // State.
+  stateBkg: neutralFill,
+  transitionColor: neutralLine,
+  transitionLabelColor: slideText,
+  labelBackgroundColor: paper,
+  compositeTitleBackground: neutralFill,
+  altBackground: groupFill,
+  // Sequence.
+  actorTextColor: slideText,
+  actorLineColor: "#a1a1aa",
+  signalColor: neutralLine,
+  labelBoxBorderColor: "#71717a",
+  activationBkgColor: neutralFill,
+  activationBorderColor: neutralLine,
+  // Notes, in sequence and state drawings.
+  noteBkgColor: "#fff7d6",
+  noteBorderColor: "#a16207",
+  // Gantt: a task's fill says its status.
+  sectionBkgColor: neutralFill,
+  gridColor: neutralLine,
+  vertLineColor: ink.navy,
+  taskBkgColor: "#fde3c8",
+  taskBorderColor: "#9a3412",
+  taskTextColor: "#431407",
+  taskTextDarkColor: slideText,
+  activeTaskBkgColor: "#93c5fd",
+  activeTaskBorderColor: "#1d4f91",
+  doneTaskBkgColor: "#e4e4e7",
+  doneTaskBorderColor: "#71717a",
+  critBkgColor: "#fb9a84",
+  critBorderColor: "#7c2d12",
+  // Timeline.
+  ...everyStep("cScale", neutralFill),
+  ...everyStep("cScaleInv", neutralLine),
+  ...everyStep("cScaleLabel", slideText),
+};
+
 // Report Composition REQ-RC-112: one profile for the builder and the
 // renderer. Strict security, no HTML labels, deterministic IDs with a fixed
 // seed and handDrawnSeed, the deck font and no drawing filters. The visual
@@ -59,8 +144,12 @@ export function deckMermaidProfile(
     suppressErrorRendering: true,
     // Timeline events and sequence rect regions carry CSS filters; the deck
     // conversion refuses every filter, so the profile switches them off.
-    themeCSS:
-      ".eventWrapper { filter: none !important; } .rect { filter: none !important; } .tick text { font-size: 15px !important; }",
+    themeCSS: [
+      ".eventWrapper { filter: none !important; }",
+      ".rect { filter: none !important; }",
+      ".tick text { font-size: 15px !important; }",
+      ...paintNoVariableReaches,
+    ].join(" "),
     fontFamily: deckFontFamily,
     theme: "default",
     look: "classic",
@@ -68,26 +157,7 @@ export function deckMermaidProfile(
     themeVariables: {
       fontFamily: deckFontFamily,
       fontSize: "23px",
-      clusterBkg: "#f7f7f8",
-      clusterBorder: "#c9c9d1",
-      edgeLabelBackground: "#ffffff",
-      lineColor: "#52525b",
-      critBkgColor: "#fb9a84",
-      critBorderColor: "#7c2d12",
-      taskBkgColor: "#fde3c8",
-      taskBorderColor: "#9a3412",
-      taskTextColor: "#431407",
-      activeTaskBkgColor: "#93c5fd",
-      activeTaskBorderColor: "#1d4f91",
-      doneTaskBkgColor: "#e4e4e7",
-      doneTaskBorderColor: "#71717a",
-      noteBkgColor: "#fff7d6",
-      noteBorderColor: "#a16207",
-      actorBkg: "#f4f4f5",
-      actorBorder: "#52525b",
-      actorLineColor: "#a1a1aa",
-      labelBoxBkgColor: "#f4f4f5",
-      labelBoxBorderColor: "#71717a",
+      ...deckThemeColors,
     },
     flowchart: {
       htmlLabels: false,

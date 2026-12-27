@@ -12,6 +12,7 @@ import {
 } from "playwright-chromium";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { ink, paper, slideText } from "./colors.ts";
 import type { DiagramResult, MermaidEngine } from "./diagram.ts";
 import type {
   Block,
@@ -162,6 +163,116 @@ async function drawDiagrams(
       results.push(await drawer.draw(item.body, item.id));
     return results;
   }, items);
+}
+
+// Every color the deck profile may draw. A box the analyst has not colored
+// is light grey with a grey border and slide text; the other hues each say
+// something: a note, a Gantt task's status, a Gantt marker. Mermaid's own
+// theme colors, lavender #ececff and #9370db among them, are not here.
+const neutralFill = "#f4f4f5";
+const deckDiagramColors: ReadonlySet<string> = new Set([
+  slideText,
+  paper,
+  neutralFill,
+  ink.grey,
+  // Groups, lifelines and frame labels.
+  "#f7f7f8",
+  "#c9c9d1",
+  "#a1a1aa",
+  "#71717a",
+  // Notes.
+  "#fff7d6",
+  "#a16207",
+  // Gantt tasks by status, and the marker line.
+  "#fde3c8",
+  "#9a3412",
+  "#431407",
+  "#93c5fd",
+  ink.blue,
+  "#e4e4e7",
+  "#fb9a84",
+  "#7c2d12",
+  ink.navy,
+]);
+
+// One drawing of each allowed type that uses every part the type colors by
+// itself: box shapes, groups, notes, frames, each arrow head, task statuses,
+// and more timeline sections than Mermaid's scale has hues.
+const colorSamples = [
+  "flowchart LR\n  A[Rect] -->|label| B(Round)\n  B --> C{Decision}\n  C -->|yes| D[(Database)]\n  C -.->|no| E([Stadium])\n  subgraph zone[Internal network]\n    B\n    D\n    subgraph inner[DMZ]\n      F{{Hexagon}}\n    end\n  end\n  F ==> G[/Slanted/]\n  G --> H((Circle))\n  H --> I>Flag]\n  I --> J[[Subroutine]]\n  J --> K(((Double)))\n  K --x L[\\Back\\]\n  L --o M[/Trap\\]\n  M <--> A",
+  "stateDiagram-v2\n  [*] --> Open\n  Open --> Contained : isolate\n  state Contained {\n    [*] --> Imaging\n    Imaging --> Rebuilt\n    --\n    [*] --> Reset\n  }\n  Contained --> pick\n  state pick <<choice>>\n  pick --> Closed : clean\n  pick --> Open : reinfected\n  state split <<fork>>\n  Closed --> split\n  split --> A1\n  split --> A2\n  state merge <<join>>\n  A1 --> merge\n  A2 --> merge\n  merge --> [*]\n  note right of Open : Under watch\n  Open : description line",
+  "sequenceDiagram\n  autonumber\n  actor Attacker\n  participant VPN as VPN gateway\n  participant DC\n  box Internal\n  participant FS as File server\n  end\n  Attacker->>VPN: Login\n  activate VPN\n  VPN-->>Attacker: Denied\n  deactivate VPN\n  Note over Attacker,VPN: Spray fails\n  loop Every hour\n    VPN->>DC: Check\n  end\n  alt found\n    DC->>FS: Read\n  else not found\n    DC--xFS: Drop\n  end\n  opt maybe\n    FS-)DC: Async\n  end\n  par one\n    DC->>FS: A\n  and two\n    DC->>VPN: B\n  end\n  critical Must\n    DC->>FS: C\n  option Fail\n    DC->>FS: D\n  end\n  break stop\n    DC->>FS: E\n  end\n  DC-|\\FS: top half\n  DC-|/FS: bottom half\n  DC-\\\\FS: top stick\n  DC-//FS: bottom stick\n  DC<<->>FS: both",
+  "gantt\n  title Response plan\n  dateFormat YYYY-MM-DD\n  axisFormat %d %b\n  section VPN\n  Stolen session :crit, s1, 2026-11-03, 1d\n  Critical active :crit, active, s2, after s1, 1d\n  Critical done :crit, done, s3, after s2, 1d\n  section Response\n  Cleanup :active, c1, after s1, 2d\n  Done task :done, c2, 2026-11-03, 1d\n  Plain task :c3, after c2, 2d\n  Milestone :milestone, m1, 2026-11-06, 0d\n  section Third\n  More :t1, 2026-11-04, 2d\n  section Fourth\n  Marker :vert, v1, 2026-11-05, 0d\n  Long label that sits outside its bar :t9, 2026-11-07, 1h",
+  "timeline\n  title Week one\n  section Access\n    3 Nov : Phishing : Session stolen\n    4 Nov : Hash reused\n  section Spread\n    5 Nov : Lateral movement\n  section Third\n    7 Nov : Exfil",
+  "timeline\n  title Days\n  1 : a\n  2 : b\n  3 : c\n  4 : d\n  5 : e\n  6 : f\n  7 : g\n  8 : h\n  9 : i\n  10 : j\n  11 : k\n  12 : l\n  13 : m",
+];
+
+interface DrawnPaint {
+  readonly tag: string;
+  readonly fill: string | null;
+  readonly stroke: string | null;
+  readonly text: string;
+}
+
+// What each converted drawing shows: a fill that is not transparent and a
+// stroke that has a width. The conversion writes both on every element, a
+// group's among them, which its parts inherit.
+function drawnPaints(
+  page: Page,
+  svgs: readonly string[],
+): Promise<DrawnPaint[][]> {
+  return page.evaluate(
+    (list) =>
+      list.map((svg) =>
+        [
+          ...new DOMParser()
+            .parseFromString(svg, "image/svg+xml")
+            .querySelectorAll(
+              "svg, g, rect, path, polygon, polyline, circle, ellipse, line, text, tspan",
+            ),
+        ].map((element) => {
+          const value = (name: string) => element.getAttribute(name);
+          const shown = Number(value("opacity")) > 0;
+          return {
+            tag: element.localName,
+            fill:
+              shown &&
+              element.localName !== "line" &&
+              value("fill") !== "none" &&
+              Number(value("fill-opacity")) > 0
+                ? value("fill")
+                : null,
+            stroke:
+              shown &&
+              value("stroke") !== "none" &&
+              Number.parseFloat(value("stroke-width") ?? "") > 0 &&
+              Number(value("stroke-opacity")) > 0
+                ? value("stroke")
+                : null,
+            text:
+              element.localName === "text" ? (element.textContent ?? "") : "",
+          };
+        }),
+      ),
+    svgs,
+  );
+}
+
+// WCAG contrast of two #rrggbb colors.
+function contrast(a: string, b: string): number {
+  const luminance = (color: string) => {
+    const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
+      const channel = Number.parseInt(color.slice(at, at + 2), 16) / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const [light = 0, dark = 0] = [luminance(a), luminance(b)].sort(
+    (x, y) => y - x,
+  );
+  return (light + 0.05) / (dark + 0.05);
 }
 
 const diagram = (
@@ -356,6 +467,127 @@ describe("slide kit drawing in Chromium", () => {
         ])
           expect(svg).not.toContain(active);
       }
+      // Each type draws with the deck's colors and no other, so the only
+      // hues in a drawing are the analyst's and the ones that carry a
+      // status. Mermaid's theme would otherwise draw lavender boxes, a
+      // different hue for each timeline section, and its own text colors.
+      const colorItems = colorSamples.map((text, index) => ({
+        id: `color-${index}`,
+        body: diagram(text),
+      }));
+      const colored = await drawDiagrams(page, colorItems);
+      expect(
+        colored.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual([
+        "flowchart",
+        "state",
+        "sequence",
+        "gantt",
+        "timeline",
+        "timeline",
+      ]);
+      const coloredSVGs = colored.map((result) =>
+        result.ok ? (result.svgs[0] ?? "") : "",
+      );
+      // REQ-RC-113: a second drawing of each is the same bytes.
+      expect(
+        (await drawDiagrams(page, colorItems)).map((result) =>
+          result.ok ? result.svgs[0] : null,
+        ),
+      ).toEqual(coloredSVGs);
+      const paints = await drawnPaints(page, coloredSVGs);
+      expect(
+        paints.map((paint) =>
+          [
+            ...new Set(
+              paint
+                .flatMap((found) => [found.fill, found.stroke])
+                .filter(
+                  (color): color is string =>
+                    color !== null && !deckDiagramColors.has(color),
+                ),
+            ),
+          ].sort(),
+        ),
+      ).toEqual(colorSamples.map(() => []));
+      const [
+        flowchart = [],
+        state = [],
+        sequence = [],
+        gantt = [],
+        sections = [],
+        days = [],
+      ] = paints;
+      const colorsOf = (
+        paint: readonly DrawnPaint[],
+        tag: string,
+        part: "fill" | "stroke",
+      ) =>
+        [
+          ...new Set(
+            paint
+              .filter((found) => found.tag === tag)
+              .map((found) => found[part])
+              .filter((color) => color !== null),
+          ),
+        ].sort();
+      // A box nobody colored: light grey, a grey border, slide text.
+      for (const [paint, label] of [
+        [flowchart, "Rect"],
+        [state, "Closed"],
+      ] as const) {
+        expect(
+          paint.some(
+            (found) =>
+              found.tag === "rect" &&
+              found.fill === neutralFill &&
+              found.stroke === ink.grey,
+          ),
+        ).toBe(true);
+        expect(paint.find((found) => found.text === label)?.fill).toBe(
+          slideText,
+        );
+      }
+      // A timeline draws grey nodes, grey lines and slide text in every
+      // section and for every period, past the twelve steps of Mermaid's
+      // scale.
+      for (const paint of [sections, days])
+        expect(
+          [
+            ...new Set(
+              paint
+                .flatMap((found) => [found.fill, found.stroke])
+                .filter((color) => color !== null),
+            ),
+          ].sort(),
+        ).toEqual([slideText, ink.grey, neutralFill]);
+      // A sequence message's line is grey as a flowchart arrow is, a
+      // lifeline lighter, and a frame's line between the two.
+      expect(colorsOf(sequence, "line", "stroke")).toEqual([
+        ink.grey,
+        "#71717a",
+        "#a1a1aa",
+      ]);
+      // A Gantt section's band is grey or white; a task's fill is its
+      // status, and its label is dark on that fill.
+      expect(colorsOf(gantt, "rect", "fill")).toEqual([
+        "#93c5fd",
+        "#e4e4e7",
+        neutralFill,
+        "#fb9a84",
+        "#fde3c8",
+        paper,
+      ]);
+      expect(colorsOf(gantt, "text", "fill")).toEqual([
+        ink.navy,
+        slideText,
+        "#431407",
+      ]);
+      // Design §13.2: text 4.5:1 on what it sits on, a border 3:1 on the
+      // slide.
+      expect(contrast(slideText, neutralFill)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(ink.grey, paper)).toBeGreaterThanOrEqual(3);
+      expect(contrast(ink.grey, neutralFill)).toBeGreaterThanOrEqual(3);
       const refused = await drawDiagrams(page, [
         { id: "other-0", body: diagram('pie\n  "A" : 1') },
         { id: "other-1", body: diagram("classDiagram\n  class A") },
