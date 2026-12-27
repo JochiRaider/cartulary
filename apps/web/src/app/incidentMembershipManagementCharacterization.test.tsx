@@ -219,6 +219,10 @@ describe("Incident membership management characterization", () => {
     fireEvent.click(
       screen.getByRole("button", { name: /Change role for Analyst/u }),
     );
+    fireEvent.change(
+      screen.getByTestId(incidentMembershipRoleInputTestId(userId)),
+      { target: { value: "reviewer" } },
+    );
     fireEvent.click(
       screen.getByTestId(incidentMembershipPatchButtonTestId(userId)),
     );

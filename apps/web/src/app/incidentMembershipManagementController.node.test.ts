@@ -306,6 +306,9 @@ describe("Incident membership management ownership", () => {
       accessRefresh: "done",
       listRefresh: "failed",
     });
+    // A confirmation with a follow-up read still owed stays.
+    controller.dismissConfirmation();
+    expect(controller.getSnapshot().operation.kind).toBe("confirmed");
     expect(mutate).toHaveBeenCalledTimes(1);
   });
   it("distinguishes version conflicts from uncertain writes and requires observed review before another attempt", async () => {
@@ -415,17 +418,35 @@ describe("Incident membership management ownership", () => {
     const { controller, mutate } = setup();
     await settle();
     controller.openMember(member(), "role");
-    mutate.mockResolvedValueOnce({ ok: true, status: 200, resource: member() });
+    // A role form whose role is the saved one has nothing to save, so the
+    // client never sends a PATCH that changes nothing.
+    expect(controller.canSubmit()).toBe(false);
+    controller.submit();
+    await settle();
+    expect(mutate).not.toHaveBeenCalled();
+    controller.editRole("reviewer");
+    expect(controller.canSubmit()).toBe(true);
+    mutate.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      resource: member({ role: "reviewer", membership_version: 2 }),
+    });
     controller.submit();
     await settle();
     expect(mutate.mock.calls[0]?.[0].input.payload).toEqual({
       base_membership_version: 1,
-      role: "viewer",
+      role: "reviewer",
     });
     expect(controller.getSnapshot().operation).toMatchObject({
       kind: "confirmed",
-      receipt: { membership_version: 1 },
+      receipt: { membership_version: 2 },
+      accessRefresh: "done",
+      listRefresh: "done",
     });
+    // With both follow-up reads done nothing is left to do for the change,
+    // so its confirmation can end.
+    controller.dismissConfirmation();
+    expect(controller.getSnapshot().operation).toEqual({ kind: "idle" });
     for (const code of [
       "last_incident_admin",
       "membership_not_found",
@@ -434,6 +455,7 @@ describe("Incident membership management ownership", () => {
       "membership_exists_use_patch",
     ] as const) {
       controller.openMember(member(), "role");
+      controller.editRole("reviewer");
       mutate.mockResolvedValueOnce({
         ok: false,
         status: code.endsWith("not_found") ? 404 : 409,

@@ -86,6 +86,7 @@
           "cancels the exact reporting job and replays an uncertain cancellation unchanged",
           "discards historical file responses after incident lifetime changes",
           "distinguishes an outage while listing or recovering reporting commands",
+          "gives a failed job the reason its summary states and says whether sending again can help",
           "lists releases newest first with file actions and labels internal drafts in every state",
           "loads historical files without creating workflow state and clears them on authority loss",
           "observes every Reporting dispatch once before decoding and isolates obsolete denials",

@@ -371,6 +371,11 @@ export class IncidentDirectoryController {
   }
 }
 
+/**
+ * The directory's one statement of its result. An empty result is stated in
+ * the list's place, and the status region then holds the same sentence for
+ * assistive technology only (`directoryIsEmpty`).
+ */
 export function incidentDirectoryStatusText(
   state: IncidentDirectoryState,
 ): string {
@@ -378,6 +383,12 @@ export function incidentDirectoryStatusText(
   if (directoryIsLoading(state) || state.phase === "debouncing")
     return "Searching visible incidents…";
   if (state.phase !== "ready") return "Loading visible incidents…";
-  if (state.incidents.length === 0) return "No visible incidents yet.";
+  if (state.incidents.length === 0) {
+    // Which emptiness this is depends on the query the result answers.
+    const { search, statusFilter } = state.acceptedQuery ?? state.query;
+    return search.trim() !== "" || statusFilter !== "all"
+      ? "No visible incidents match this query."
+      : "No incidents are visible for this session yet.";
+  }
   return `${countNoun(state.incidents.length, "incident", "incidents")}${state.paging?.has_more ? "; more available." : "."}`;
 }

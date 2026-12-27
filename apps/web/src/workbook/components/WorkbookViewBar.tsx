@@ -55,9 +55,16 @@ type WorkbookViewBarProps = {
   readonly iconOnlyActions?: boolean | undefined;
   readonly inspectorButtonRef?: Ref<HTMLButtonElement> | undefined;
   readonly onAddRow?: (() => void) | undefined;
-  /** Timeline's Clear contents; absent on every other surface. */
-  readonly onClearContents?:
-    | ((event: MouseEvent<HTMLButtonElement>) => void)
+  /**
+   * Timeline's Clear contents; absent on every other surface. `unavailable`
+   * is the grid's own state label while the grid declares itself read-only,
+   * and is the action's reason (Design 8.4).
+   */
+  readonly clearContents?:
+    | {
+        readonly run: (event: MouseEvent<HTMLButtonElement>) => void;
+        readonly unavailable: string | null;
+      }
     | undefined;
   readonly onInspectorOpen?: (() => void) | undefined;
   readonly surface: string;
@@ -72,7 +79,7 @@ export function WorkbookViewBar({
   iconOnlyActions = false,
   inspectorButtonRef,
   onAddRow,
-  onClearContents,
+  clearContents,
   onInspectorOpen,
   surface,
   workingSet,
@@ -262,13 +269,14 @@ export function WorkbookViewBar({
         ) : null}
       </div>
       <div data-view-bar-group="trailing" style={rightRailStyle}>
-        {onClearContents ? (
+        {clearContents ? (
           <Button
             tone="quiet"
             data-grid-editor-external-action="true"
             aria-label="Clear contents"
-            title="Clear selected cell contents"
-            onClick={onClearContents}
+            disabled={clearContents.unavailable !== null}
+            title={clearContents.unavailable ?? "Clear selected cell contents"}
+            onClick={clearContents.run}
           >
             <Icon id="clear_contents" />
             {chromeMode === "base" ? "Clear" : null}

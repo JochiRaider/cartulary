@@ -637,6 +637,10 @@ test("Workbook Import Assistant discovers, maps, selects, applies, and navigates
 
   const assistant = page.getByTestId(workbookImportAssistantTestId());
   await expect(assistant).toBeVisible();
+  // A member whose role can import is told nothing about roles.
+  await expect(
+    assistant.getByText(/^Only incident editors, reviewers and admins/u),
+  ).toHaveCount(0);
   // With no file chosen the command stays available: pressing it sends
   // nothing, marks the chooser, describes it and moves focus to it.
   const source = assistant.getByLabel("Source workbook");

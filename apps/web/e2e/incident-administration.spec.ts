@@ -1302,6 +1302,42 @@ test("Verify viewer built-in selection focuses committed cells then the empty gr
       .getByTestId(gridShellTestId(timelineViewSchemaId))
       .locator('[role="grid"], [role="treegrid"]'),
   ).toHaveAttribute("aria-busy", "false");
+  // A grid that is read-only offers no Clear contents, and says why with the
+  // grid's own state label (Design 8.4).
+  const clearContents = page.getByRole("button", {
+    name: "Clear contents",
+    exact: true,
+  });
+  await expect(clearContents).toBeDisabled();
+  await expect(clearContents).toHaveAccessibleDescription("Read-only");
+  // The lifecycle reason a viewer cannot use is read-only, and described by
+  // the panel's sentence on who can act.
+  await openIncidentControls(page, "summary");
+  const reason = page.getByTestId(
+    incidentAdministrationTestId("lifecycle-reason"),
+  );
+  await expect(reason).toHaveJSProperty("readOnly", true);
+  await expect(reason).toHaveAccessibleDescription(
+    /Only current incident admins can close, reopen or send an action again/u,
+  );
+  await page
+    .getByRole("button", { name: "Close incident controls", exact: true })
+    .click();
+  // Import workbook says which role its action needs, as the other panels do.
+  await page.getByLabel("Account and application navigation").click();
+  await page.getByTestId(incidentControlsTriggerTestId()).click();
+  await page
+    .getByTestId(incidentControlsMenuItemTestId("import-assistant"))
+    .click();
+  const importPanel = page.getByRole("dialog", { name: "Import workbook" });
+  await expect(
+    importPanel.getByText(
+      "Only incident editors, reviewers and admins can import a workbook.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(importPanel).toHaveCount(0);
 
   await enterDesktopSurfaceSelector(page);
   for (let index = 0; index < 3; index += 1)

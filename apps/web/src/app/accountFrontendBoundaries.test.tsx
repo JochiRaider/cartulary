@@ -14,6 +14,7 @@ import {
 } from "@testing-library/react";
 import { StrictMode, useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { listTimestamp } from "../shared/listTimestamp";
 import {
   credentialStateResource,
   sessionResource,
@@ -21,7 +22,10 @@ import {
 import { deferred, jsonResponse } from "../testing/fetchMockTestSupport";
 import { AccountSecurityPanel } from "./AccountSecurityPanel";
 import { AuthGateway } from "./AuthGateway";
-import { AccountSecurityController } from "./accountSecurityModel";
+import {
+  AccountSecurityController,
+  authenticatorSetupFor,
+} from "./accountSecurityModel";
 import type { UserResource } from "./api/publicHttpTypes";
 import { AuthenticationController } from "./authenticationModel";
 import { DeploymentUserActionDialog } from "./DeploymentUserActionDialog";
@@ -107,18 +111,31 @@ describe("account frontend boundaries", () => {
     render(
       <DeploymentUserActionDialog
         label="Test action"
+        context="Tests"
+        title="Act on the test"
+        closeLabel="Close test action"
         onClose={close}
         onSubmit={() => {}}
-        style={{}}
       >
         {(dismiss) => (
           <button type="button" onClick={dismiss}>
-            Close
+            Cancel
           </button>
         )}
       </DeploymentUserActionDialog>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    // The dialog draws the shell's one panel header: its context line, its
+    // title and one icon button named for what it closes.
+    const dialog = screen.getByRole("dialog", { name: "Test action" });
+    const header = dialog.querySelector("header");
+    expect(header?.querySelector("h2")?.textContent).toBe("Act on the test");
+    expect(header?.textContent).toContain("Tests");
+    const headerClose = screen.getByRole("button", {
+      name: "Close test action",
+    });
+    expect(header?.contains(headerClose)).toBe(true);
+    expect(headerClose.textContent).toBe("");
+    fireEvent.click(headerClose);
     expect(close).toHaveBeenCalledOnce();
   });
   it("restores dialog focus to the connected fallback when its trigger is removed", () => {
@@ -139,7 +156,9 @@ describe("account frontend boundaries", () => {
           {open ? (
             <DeploymentUserActionDialog
               label="Test action"
-              style={{}}
+              context="Tests"
+              title="Act on the test"
+              closeLabel="Close test action"
               fallbackFocusRef={fallback}
               onSubmit={() => {}}
               onClose={() => setOpen(false)}
@@ -182,7 +201,9 @@ describe("account frontend boundaries", () => {
           {open ? (
             <DeploymentUserActionDialog
               label="Test action"
-              style={{}}
+              context="Tests"
+              title="Act on the test"
+              closeLabel="Close test action"
               onSubmit={() => {}}
               onClose={() => {
                 close();
@@ -219,8 +240,9 @@ describe("account frontend boundaries", () => {
     const input = screen.getByRole("textbox", { name: "New control" });
     input.focus();
     fireEvent.keyDown(input, { key: "Tab" });
+    // Tab from the last control wraps to the first: the header's close.
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Close" }),
+      screen.getByRole("button", { name: "Close test action" }),
     );
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     expect(close).toHaveBeenCalledOnce();
@@ -615,6 +637,136 @@ describe("account frontend boundaries", () => {
     ).toBeDefined();
     // The setup block left with focus on its command; the section's title takes it.
     expect(document.activeElement?.textContent).toBe("TOTP replacement");
+  });
+
+  it("reopens a setup this page began and says when a setup begun elsewhere ends", async () => {
+    const until = new Date(Date.now() + 300_000).toISOString();
+    // What the account's state resource reports; a begin makes it pending.
+    let pendingUntil: string | null = null;
+    const setupKey = "RPS5CE6AQ4OODIJC22FH374UBK33BGWY37H5TKC2UXA2ZQBGE6PA";
+    fetchMock.mockImplementation((url) => {
+      if (String(url).endsWith("/credential-state"))
+        return Promise.resolve(
+          response(
+            credentialStateResource({
+              totp: {
+                state: "active",
+                enrolled_at: "2026-09-06T12:00:00Z",
+                pending_expires_at: pendingUntil,
+              },
+            }),
+          ),
+        );
+      if (!String(url).endsWith("/mfa/totp/begin"))
+        return new Promise<Response>(() => {});
+      pendingUntil = until;
+      return Promise.resolve(
+        response({
+          enrollment_id: "00000000-0000-4000-8000-000000000001",
+          expires_at: until,
+          totp_setup: {
+            secret_base32: setupKey,
+            otpauth_uri: `otpauth://totp/Cartulary?secret=${setupKey}`,
+            algorithm: "SHA256",
+            digits: 6,
+            period_seconds: 30,
+          },
+        }),
+      );
+    });
+    const controllerFor = () =>
+      new AccountSecurityController(() => ({
+        admitLogout: () => () => {},
+        actor: sessionResource().user_id,
+        current: () => true,
+        event: vi.fn(),
+      }));
+    const begun = () =>
+      writes("/api/v1/auth/mfa/totp/begin").map(
+        ([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>,
+      );
+    const elsewhere = `An authenticator setup was started and is not finished. Finish it where it was started, or begin a new one after ${listTimestamp(until)}.`;
+
+    // This page begins a replacement, proving the active factor.
+    const controller = controllerFor();
+    const first = render(<AccountSecurityPanel controller={controller} />);
+    await screen.findByTestId(accountTestId("totp-begin"));
+    input(accountTestId("totp-current-password"), "Current Password!");
+    input(accountTestId("totp-current-factor"), "123456");
+    const begin = screen.getByTestId(accountTestId("totp-begin"));
+    begin.focus();
+    fireEvent.click(begin);
+    const shown = await screen.findByTestId(accountTestId("totp-setup-key"));
+    expect(shown.textContent).toBe(setupKey);
+    // The command is not drawn above the key it produced, and the section's
+    // title takes the focus that command held.
+    expect(screen.queryByTestId(accountTestId("totp-begin"))).toBeNull();
+    expect(document.activeElement?.textContent).toBe("TOTP replacement");
+    // The dialog is closed before the code is entered.
+    first.unmount();
+
+    // The page still holds its request's key, so the same command reopens
+    // the setup: the same request again, which carries no proofs because the
+    // server reads none for it (Core 01 REQ-01-525).
+    const second = render(<AccountSecurityPanel controller={controller} />);
+    const reopen = await screen.findByTestId(accountTestId("totp-begin"));
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(accountTestId("totp-current-password")),
+      ).toBeNull(),
+    );
+    expect(screen.queryByText(elsewhere)).toBeNull();
+    fireEvent.click(reopen);
+    expect(
+      (await screen.findByTestId(accountTestId("totp-setup-key"))).textContent,
+    ).toBe(setupKey);
+    expect(begun()).toHaveLength(2);
+    expect(Object.keys(begun()[0] ?? {}).sort()).toEqual([
+      "client_txn_id",
+      "current_password",
+      "second_factor",
+    ]);
+    expect(begun()[1]).toEqual({ client_txn_id: begun()[0]?.client_txn_id });
+    second.unmount();
+
+    // A page that began nothing holds no key: it says that a setup is
+    // pending and until when, and offers no begin.
+    const other = controllerFor();
+    const third = render(<AccountSecurityPanel controller={other} />);
+    await screen.findByText(elsewhere);
+    expect(screen.queryByTestId(accountTestId("totp-begin"))).toBeNull();
+    expect(other.getSnapshot().setup).toEqual({ kind: "elsewhere", until });
+    other.begin();
+    expect(begun()).toHaveLength(2);
+    third.unmount();
+
+    // Once that time has passed the command is offered again.
+    const now = Date.parse(until);
+    const state = other.getSnapshot().credentialState;
+    expect(authenticatorSetupFor(null, state, now - 1)).toEqual({
+      kind: "elsewhere",
+      until,
+    });
+    expect(authenticatorSetupFor(null, state, now)).toEqual({ kind: "none" });
+    // A key reopens only a setup that is still pending.
+    expect(authenticatorSetupFor({ expiresAt: now }, state, now - 1)).toEqual({
+      kind: "held",
+    });
+    expect(authenticatorSetupFor({ expiresAt: now }, state, now)).toEqual({
+      kind: "none",
+    });
+    vi.useFakeTimers();
+    try {
+      const late = controllerFor();
+      late.open();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(late.getSnapshot().setup.kind).toBe("elsewhere");
+      await vi.advanceTimersByTimeAsync(300_001);
+      expect(late.getSnapshot().setup).toEqual({ kind: "none" });
+      late.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not append a page from a replaced user query", async () => {

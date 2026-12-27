@@ -209,7 +209,9 @@ export function IncidentLifecyclePanel({
           rows={4}
           value={draft.reason}
           readOnly={!admin}
-          aria-describedby={`${prefix}-reason-help${state.fieldError ? ` ${prefix}-reason-error` : ""}`}
+          // A member who cannot act reads the field; the panel's sentence on
+          // who can act describes it, as it describes the commands.
+          aria-describedby={`${admin ? "" : `${prefix}-disabled `}${prefix}-reason-help${state.fieldError ? ` ${prefix}-reason-error` : ""}`}
           aria-invalid={state.fieldError !== null}
           style={{
             boxSizing: "border-box",

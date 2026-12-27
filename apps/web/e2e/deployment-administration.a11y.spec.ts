@@ -1,7 +1,10 @@
 import { deploymentAdminTestId } from "@cartulary/ui-contracts";
 import { expect, test } from "./fixtures";
 import { DeploymentAdministration } from "./pages/deploymentAdministration";
-import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
+import {
+  expectAllInteractiveControlsNamed,
+  expectPanelHeader,
+} from "./support/accessibility/assertions";
 import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import { withPresentation } from "./support/accessibility/presentation";
 import {
@@ -62,6 +65,11 @@ test("a11y.deployment-users guarded drafts and credential dialogs remain keyboar
     name: "Confirm credential action",
   });
   expect(await dialog.evaluate((node) => node.matches(":modal"))).toBe(true);
+  await expectPanelHeader(
+    dialog,
+    dialog.locator(":scope > header + *, :scope > form > header + *"),
+    "Close credential action",
+  );
   const password = dialog.getByLabel("New password", { exact: true });
   await password.fill("short");
   await password.press("Enter");

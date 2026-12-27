@@ -1,6 +1,10 @@
+import { incidentMembershipListTestId } from "@cartulary/ui-contracts";
 import { expect, test } from "./fixtures";
 import { openIncidentFromLanding } from "./pages/incidentDirectory";
-import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
+import {
+  expectAllInteractiveControlsNamed,
+  expectPanelHeader,
+} from "./support/accessibility/assertions";
 import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import { withPresentation } from "./support/accessibility/presentation";
 import {
@@ -70,6 +74,17 @@ test("a11y.membership-audit exact filters inspection paging recovery and drawer 
     panel.getByRole("region", { name: /^Details for / }),
   ).toContainText("<script>inert text</script>");
   await expect(panel.locator("script")).toHaveCount(0);
+  const drawer = page.getByRole("dialog").filter({
+    has: page.getByRole("button", {
+      name: "Close incident controls",
+      exact: true,
+    }),
+  });
+  await expectPanelHeader(
+    drawer,
+    drawer.locator(":scope > header + *, :scope > form > header + *"),
+    "Close incident controls",
+  );
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 1024, height: 720 },
@@ -152,6 +167,22 @@ test("a11y.membership-management draft review keyboard recovery and removal focu
   const role = panel.getByRole("combobox", {
     name: /^Role for Response analyst/u,
   });
+  // The form opens in the member's own card, in place of its commands, and
+  // Save role waits for a role that differs from the saved one.
+  const memberCard = panel.getByRole("article", {
+    name: "Member Response analyst",
+    exact: true,
+  });
+  await expect(memberCard.getByRole("form")).toBeVisible();
+  await expect(change).toHaveCount(0);
+  const saveRole = panel.getByRole("button", {
+    name: "Save role",
+    exact: true,
+  });
+  await expect(saveRole).toBeDisabled();
+  await expect(saveRole).toHaveAccessibleDescription(
+    "Choose a different role to save.",
+  );
   await expect(role).toBeFocused();
   await expectVisibleFocus(role);
   await role.selectOption("reviewer");
@@ -214,6 +245,8 @@ test("a11y.membership-management draft review keyboard recovery and removal focu
   await page
     .getByRole("button", { name: "Discard draft", exact: true })
     .click();
+  // A closed form returns focus to the command that opened it.
+  await expect(change).toBeFocused();
   await panel
     .getByRole("button", {
       name: /^Remove incident access for Response analyst/u,
@@ -232,7 +265,12 @@ test("a11y.membership-management draft review keyboard recovery and removal focu
   await expect(
     panel.getByText("Incident membership removed.", { exact: true }),
   ).toBeVisible();
-  await expect(panel.getByRole("heading")).toBeFocused();
+  // The member is gone, so the list takes focus; the finished change is
+  // confirmed in a status and leaves no card behind.
+  await expect(panel.getByTestId(incidentMembershipListTestId())).toBeFocused();
+  await expect(
+    panel.getByRole("region", { name: "Membership operation" }),
+  ).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(
     page.getByLabel("Account and application navigation"),
@@ -351,12 +389,27 @@ test("a11y.lifecycle multiline reason inline review exact recovery and departure
     name: "Close incident",
     exact: true,
   });
+  // The summary's rows keep their own spacing: a review that makes the card
+  // beside it taller does not spread them.
+  const summaryRowGap = () =>
+    page.evaluate(() => {
+      const top = (label: string) =>
+        Array.from(document.querySelectorAll("dt"))
+          .find((term) => term.textContent === label)
+          ?.getBoundingClientRect().top ?? Number.NaN;
+      // The first field and the last one: the whole height of the list.
+      return top("Current role") - top("Incident key");
+    });
+  const summaryRowGapBefore = await summaryRowGap();
+  expect(summaryRowGapBefore).toBeGreaterThan(0);
   await close.focus();
   await page.keyboard.press("Enter");
   const confirm = panel.getByRole("button", {
     name: "Confirm Close incident",
     exact: true,
   });
+  await expect(confirm).toBeVisible();
+  expect(await summaryRowGap()).toBeCloseTo(summaryRowGapBefore, 1);
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 1024, height: 720 },

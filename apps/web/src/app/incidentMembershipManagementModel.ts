@@ -165,6 +165,23 @@ export function membershipEditorDirty(editor: MembershipEditor | null) {
         editor.reviewRequired)
   );
 }
+/** A role form whose chosen role is the saved one has nothing to save. */
+export function membershipRoleUnchanged(editor: MembershipEditor | null) {
+  return editor?.kind === "role" && editor.role === editor.base?.role;
+}
+/**
+ * A confirmed change whose member list and access have both been read again.
+ * Nothing is left to do for it, so it is confirmed for a moment and then gone.
+ */
+export function membershipConfirmationSettled(
+  operation: MembershipOperation,
+): operation is Extract<MembershipOperation, { kind: "confirmed" }> {
+  return (
+    operation.kind === "confirmed" &&
+    operation.listRefresh === "done" &&
+    operation.accessRefresh === "done"
+  );
+}
 export function membershipProblemText(problem: MembershipProblem): string {
   switch (problem.code) {
     case "user_not_found":

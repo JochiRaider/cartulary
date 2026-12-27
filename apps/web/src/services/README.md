@@ -15,7 +15,7 @@ availability live in [extensions](../extensions/README.md).
 | [asyncObservation.ts](asyncObservation.ts) | Abortable bounded reads, operation observation, and delays over an injectable clock. |
 | [browserApi.ts](browserApi.ts) | Owner-neutral browser JSON, multipart, and generated-operation transport with path/query derivation, response validation, operation-declared public-error decoding, CSRF, and public-error extraction. |
 | [clientTransactionId.ts](clientTransactionId.ts) | Secure prefixed client transaction ID generation using Web Crypto UUIDs or RFC 4122 v4 fallback formatting. |
-| [commonJobContract.ts](commonJobContract.ts) | Shared common-job validation, terminal-state classification, and non-regression checks. |
+| [commonJobContract.ts](commonJobContract.ts) | Shared common-job validation, terminal-state classification, and non-regression checks. `commonJobFailureText` is what a failed Job says of itself in every panel that shows one: its summary's own message, as far as any server text is shown, and whether sending the request again can help. |
 | [httpTransport.ts](httpTransport.ts) | Same-origin JSON and multipart transport mechanics for credentials, CSRF, cancellation, parsing, optional runtime decoding, and sanitized contract failures. |
 | [evidenceImageCatalog.ts](evidenceImageCatalog.ts) | The incident's evidence as the report builder's screenshot picker lists it: Evidence view pages completed with preview metadata, checked page by page. |
 | [evidencePreviewClient.ts](evidencePreviewClient.ts) | Evidence preview handles for one record and their redemption into the file's bytes, with Evidence's refusal reasons. |

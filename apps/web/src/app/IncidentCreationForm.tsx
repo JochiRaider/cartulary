@@ -1,6 +1,7 @@
 import { incidentLandingTestId } from "@cartulary/ui-contracts";
 import { type RefObject, useId, useLayoutEffect, useRef } from "react";
 import { Button } from "../shared/controls/controls";
+import { PanelHeader } from "../shared/PanelHeader";
 import type {
   IncidentCreationBinding,
   IncidentCreationField,
@@ -12,7 +13,6 @@ import {
   formGridStyle,
   inputStyle,
   labelBlockStyle,
-  subsectionTitleStyle,
   textAreaStyle,
 } from "./landingAdminStyles";
 
@@ -207,9 +207,7 @@ export function IncidentCreationForm({
       aria-busy={busy}
       noValidate
       style={{
-        ...formGridStyle,
         minWidth: 0,
-        padding: "var(--ct-spacing-md)",
         border: "var(--ct-border-hairline)",
         background: "var(--ct-colors-surface-1)",
       }}
@@ -237,127 +235,117 @@ export function IncidentCreationForm({
           event.preventDefault();
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "var(--ct-spacing-sm)",
-        }}
-      >
-        <h3 style={subsectionTitleStyle}>New incident</h3>
-        <Button
-          tone="secondary"
-          aria-label="Close new incident"
-          onClick={close}
-        >
-          Close
-        </Button>
-      </div>
-      {operation.kind !== "created" ? (
-        <>
-          <div
-            style={{
-              ...formGridStyle,
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-            }}
-          >
-            {field("incident_key")}
-            {field("title")}
-          </div>
-          <details
-            open={state.detailsOpen}
-            style={detailsStyle}
-            onToggle={(event) => {
-              if (event.currentTarget.open !== state.detailsOpen)
-                controller.setDetailsOpen(event.currentTarget.open);
-            }}
-          >
-            <summary style={detailsSummaryStyle}>More details</summary>
+      <PanelHeader
+        context="Incidents"
+        title="New incident"
+        closeLabel="Close new incident"
+        onClose={close}
+      />
+      <div style={{ ...formGridStyle, padding: "var(--ct-spacing-md)" }}>
+        {operation.kind !== "created" ? (
+          <>
             <div
               style={{
                 ...formGridStyle,
-                marginTop: "var(--ct-spacing-sm)",
                 gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
               }}
             >
-              {fields.slice(2).map(field)}
+              {field("incident_key")}
+              {field("title")}
             </div>
-          </details>
-        </>
-      ) : null}
-      {feedback}
-      {operation.kind === "uncertain" || operation.kind === "submitting" ? (
-        <p
+            <details
+              open={state.detailsOpen}
+              style={detailsStyle}
+              onToggle={(event) => {
+                if (event.currentTarget.open !== state.detailsOpen)
+                  controller.setDetailsOpen(event.currentTarget.open);
+              }}
+            >
+              <summary style={detailsSummaryStyle}>More details</summary>
+              <div
+                style={{
+                  ...formGridStyle,
+                  marginTop: "var(--ct-spacing-sm)",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                }}
+              >
+                {fields.slice(2).map(field)}
+              </div>
+            </details>
+          </>
+        ) : null}
+        {feedback}
+        {operation.kind === "uncertain" || operation.kind === "submitting" ? (
+          <p
+            style={{
+              margin: 0,
+              overflowWrap: "anywhere",
+              color: "var(--ct-colors-ink-muted)",
+            }}
+          >
+            Closing this form does not cancel creation. Keep this tab open so
+            that recovery stays available.
+          </p>
+        ) : null}
+        <div
           style={{
-            margin: 0,
-            overflowWrap: "anywhere",
-            color: "var(--ct-colors-ink-muted)",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "var(--ct-spacing-sm)",
           }}
         >
-          Closing this form does not cancel creation. Keep this tab open so that
-          recovery stays available.
-        </p>
-      ) : null}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "var(--ct-spacing-sm)",
-        }}
-      >
-        {operation.kind === "created" ? (
-          <>
+          {operation.kind === "created" ? (
+            <>
+              <Button
+                tone="primary"
+                ref={actionRef}
+                disabled={busy}
+                onClick={() => {
+                  void controller.openCreated();
+                }}
+              >
+                Open created incident
+              </Button>
+              <Button
+                tone="secondary"
+                disabled={busy}
+                onClick={() => {
+                  focusNew.current = true;
+                  controller.startNewAttempt();
+                }}
+              >
+                New incident
+              </Button>
+            </>
+          ) : operation.kind === "uncertain" ? (
+            <Button tone="primary" ref={actionRef} onClick={controller.retry}>
+              Retry creation
+            </Button>
+          ) : operation.kind === "rejected" && operation.transactionConflict ? (
             <Button
               tone="primary"
               ref={actionRef}
-              disabled={busy}
-              onClick={() => {
-                void controller.openCreated();
-              }}
-            >
-              Open created incident
-            </Button>
-            <Button
-              tone="secondary"
-              disabled={busy}
               onClick={() => {
                 focusNew.current = true;
                 controller.startNewAttempt();
               }}
             >
-              New incident
+              Start new attempt
             </Button>
-          </>
-        ) : operation.kind === "uncertain" ? (
-          <Button tone="primary" ref={actionRef} onClick={controller.retry}>
-            Retry creation
-          </Button>
-        ) : operation.kind === "rejected" && operation.transactionConflict ? (
-          <Button
-            tone="primary"
-            ref={actionRef}
-            onClick={() => {
-              focusNew.current = true;
-              controller.startNewAttempt();
-            }}
-          >
-            Start new attempt
-          </Button>
-        ) : (
-          <Button
-            tone="primary"
-            ref={actionRef}
-            data-testid={incidentLandingTestId("create-submit-button")}
-            disabled={busy}
-            pending={busy}
-            type="submit"
-          >
-            Create and open
-            {busy ? <span> — pending</span> : null}
-          </Button>
-        )}
+          ) : (
+            <Button
+              tone="primary"
+              ref={actionRef}
+              data-testid={incidentLandingTestId("create-submit-button")}
+              disabled={busy}
+              pending={busy}
+              type="submit"
+            >
+              Create and open
+              {busy ? <span> — pending</span> : null}
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   );

@@ -1,3 +1,4 @@
+import { incidentMembershipListTestId } from "@cartulary/ui-contracts";
 import {
   act,
   cleanup,
@@ -67,15 +68,56 @@ describe("Incident membership management presentation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add membership" }));
     await screen.findByText("Membership added.");
     await screen.findByText("Analyst");
-    fireEvent.click(
-      screen.getByRole("button", { name: /Change role for Analyst/u }),
-    );
+    const memberCard = () =>
+      screen.getByRole("article", { name: "Member Analyst" });
+    // A finished change is confirmed in the panel's status, with no card of
+    // its own left behind.
+    const confirmation = (text: string) =>
+      waitFor(() => {
+        expect(screen.getByText(text).getAttribute("role")).toBe("status");
+        expect(
+          screen.queryByRole("region", { name: "Membership operation" }),
+        ).toBeNull();
+      });
+    await confirmation("Membership added.");
+    const changeRole = () =>
+      screen.getByRole("button", { name: /Change role for Analyst/u });
+    changeRole().focus();
+    fireEvent.click(changeRole());
+    // The role form opens in the member's own card, in place of its commands.
+    const roleForm = screen.getByRole("form", {
+      name: "Edit role for Analyst",
+    });
+    expect(memberCard().contains(roleForm)).toBe(true);
+    expect(
+      screen.queryByRole("button", { name: /Change role for Analyst/u }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", {
+        name: /Remove incident access for Analyst/u,
+      }),
+    ).toBeNull();
+    // Save role waits for a role that differs from the saved one, and says so.
+    const saveRole = screen.getByRole("button", { name: "Save role" });
+    expect((saveRole as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      document.getElementById(saveRole.getAttribute("aria-describedby") ?? "")
+        ?.textContent,
+    ).toBe("Choose a different role to save.");
+    fireEvent.submit(roleForm);
+    expect(writes).toHaveLength(1);
     fireEvent.change(
       screen.getByRole("combobox", { name: /Role for Analyst/u }),
       { target: { value: "reviewer" } },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Save role" }));
-    await screen.findByText("Membership role saved.");
+    expect((saveRole as HTMLButtonElement).disabled).toBe(false);
+    expect(saveRole.getAttribute("aria-describedby")).toBeNull();
+    expect(screen.queryByText("Choose a different role to save.")).toBeNull();
+    saveRole.focus();
+    fireEvent.click(saveRole);
+    await confirmation("Membership role saved.");
+    // Focus returns to the command that opened the form.
+    await waitFor(() => expect(document.activeElement).toBe(changeRole()));
     await waitFor(() =>
       expect(
         screen
@@ -97,9 +139,12 @@ describe("Incident membership management presentation", () => {
     const confirm = screen.getByRole("button", { name: "Confirm removal" });
     confirm.focus();
     fireEvent.click(confirm);
-    await screen.findByText("Incident membership removed.");
+    await confirmation("Incident membership removed.");
     await waitFor(() => expect(screen.queryByText("Analyst")).toBeNull());
-    expect(document.activeElement).toBe(screen.getByRole("heading"));
+    // The member is gone, so focus returns to the list.
+    expect(document.activeElement).toBe(
+      screen.getByTestId(incidentMembershipListTestId()),
+    );
     expect(writes.map((write) => write.method)).toEqual([
       "POST",
       "PATCH",

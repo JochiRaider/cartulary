@@ -248,7 +248,11 @@ function publicDetailValue(value: unknown): string | null {
   return null;
 }
 
-function safePublicText(value: string | undefined): string | null {
+/**
+ * Server text as it may be shown: short, and free of what a server must not
+ * disclose. Anything else is withheld.
+ */
+export function safePublicText(value: string | undefined): string | null {
   const text = value?.trim() ?? "";
   if (text === "" || text.length > 240) {
     return null;

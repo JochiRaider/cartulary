@@ -3746,6 +3746,7 @@
       }
     ],
     "account-settings-appearance-short": [],
+    "account-settings-security": [],
     "evidence-grid-available-evidence": [
       {
         "id": "account-actor",
@@ -5267,6 +5268,10 @@
     "account-settings-appearance-short": {
       "capture_id": "visual.capture.9305d9e3d5d0d8e688bd",
       "golden_path": "apps/web/e2e/visual-goldens/account-settings-appearance-short-linux.png"
+    },
+    "account-settings-security": {
+      "capture_id": "visual.capture.fe31abd158b02b2c6d2f",
+      "golden_path": "apps/web/e2e/visual-goldens/account-settings-security-linux.png"
     },
     "evidence-grid-available-evidence": {
       "capture_id": "visual.capture.7addb46833ef20cfe92d",

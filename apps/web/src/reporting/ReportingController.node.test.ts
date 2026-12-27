@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { commonJobFailureText } from "../services/commonJobContract";
 import type {
   ReportingClient,
   ReportingJob,
@@ -744,4 +745,30 @@ it("distinguishes an outage while listing or recovering reporting commands", asy
   expect(first.client.submit).toHaveBeenCalledTimes(2);
   await first.controller.createReport();
   expect(first.client.submit).toHaveBeenCalledTimes(3);
+});
+
+it("gives a failed job the reason its summary states and says whether sending again can help", () => {
+  const failed = (message: string, retryable: boolean) =>
+    job({
+      status: "failed",
+      error_summary: { code: "release_render_failed", message, retryable },
+    });
+  // A report, a timed-out job and an import: each family's own message.
+  expect(commonJobFailureText(failed("Release render failed.", false))).toBe(
+    "Release render failed. Sending the same request again will not work.",
+  );
+  expect(commonJobFailureText(failed("Reporting job timed out.", true))).toBe(
+    "Reporting job timed out. Sending the request again may work.",
+  );
+  expect(commonJobFailureText(failed("Import apply failed", false))).toBe(
+    "Import apply failed. Sending the same request again will not work.",
+  );
+  // Text that could carry what the server must not disclose is not shown.
+  for (const unsafe of ["", "failed at /var/lib/store/blob", "x".repeat(241)])
+    expect(commonJobFailureText(failed(unsafe, false))).toBe(
+      "The job gave no reason. Sending the same request again will not work.",
+    );
+  // A job that did not fail has no failure to explain.
+  for (const status of ["queued", "running", "succeeded", "canceled"] as const)
+    expect(commonJobFailureText(job({ status }))).toBeNull();
 });

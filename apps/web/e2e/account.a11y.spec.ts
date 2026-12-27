@@ -8,7 +8,10 @@ import {
 } from "@cartulary/ui-contracts";
 import { expect, test } from "./fixtures";
 import { AccountSettings } from "./pages/accountSettings";
-import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
+import {
+  expectAllInteractiveControlsNamed,
+  expectPanelHeader,
+} from "./support/accessibility/assertions";
 import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import { expectAndRecordContrast } from "./support/accessibility/records";
 import { installAccountEditingFixture } from "./support/auth/accountEditingFixture";
@@ -156,6 +159,11 @@ test("a11y.account-settings native forms radios validation and recovery", async 
   const settings = new AccountSettings(page);
   await settings.openProfile();
   const dialog = page.getByRole("dialog", { name: "Account settings" });
+  await expectPanelHeader(
+    dialog,
+    dialog.getByRole("tabpanel"),
+    "Close account settings",
+  );
   // The dialog closes by the shell's one close control: an icon button named
   // and tipped for the panel it closes.
   const close = dialog.getByRole("button", {

@@ -11,6 +11,42 @@ export async function expectNamedControl(
   await expect(locator).toHaveAccessibleName(name);
 }
 
+/**
+ * A panel that closes has the shell's one header: a second-level title that
+ * starts on the edge of the content under it, and one icon button named for
+ * the panel it closes.
+ */
+export async function expectPanelHeader(
+  panel: Locator,
+  body: Locator,
+  closeName: string,
+) {
+  const title = panel.locator("header").first().getByRole("heading", {
+    level: 2,
+  });
+  await expect(title).toBeVisible();
+  const close = panel.locator("header").first().getByRole("button");
+  await expect(close).toHaveCount(1);
+  await expect(close).toHaveAccessibleName(closeName);
+  await expect(close).toHaveText("");
+  await expect(close.locator("svg")).toHaveCount(1);
+  const titleEdge = await title.evaluate(
+    (node) => node.getBoundingClientRect().left,
+  );
+  const bodyEdge = await body.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return (
+      node.getBoundingClientRect().left +
+      Number.parseFloat(style.borderLeftWidth) +
+      Number.parseFloat(style.paddingLeft)
+    );
+  });
+  expect(
+    Math.abs(titleEdge - bodyEdge),
+    `the title of "${closeName}" starts on its content's edge`,
+  ).toBeLessThan(0.5);
+}
+
 export async function expectAllInteractiveControlsNamed(page: Page) {
   // Disabled controls still communicate a product action and require names.
   const controls = page.locator(

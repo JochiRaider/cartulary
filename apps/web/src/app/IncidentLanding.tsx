@@ -24,7 +24,6 @@ import {
   StatusBadge,
 } from "./LandingAdminDisplay";
 import {
-  countPillStyle,
   directoryPrimaryCellLayoutStyle,
   directoryTableLayoutStyle,
   emptyStateStyle,
@@ -48,6 +47,7 @@ import {
   tableShellStyle,
   titleOpenLayoutStyle,
   toolbarGridStyle,
+  visuallyHiddenStyle,
 } from "./landingAdminStyles";
 import type {
   IncidentLandingProps,
@@ -76,8 +76,8 @@ export function IncidentLanding({
       state.phase === "debouncing" ||
       (state.phase === "failed" && state.failure?.scope === "replace"));
   const hasIncidents = incidents.length > 0;
-  const hasActiveQuery =
-    incidentSearch.trim() !== "" || incidentStatusFilter !== "all";
+  const emptyResult = state.phase === "ready" && !hasIncidents;
+  const emptyResultShown = emptyResult && notice == null;
 
   return (
     <section
@@ -94,12 +94,6 @@ export function IncidentLanding({
           </h2>
         </div>
         <div style={headerActionRowStyle}>
-          <p
-            data-testid={incidentLandingTestId("incidents-count")}
-            style={countPillStyle}
-          >
-            {incidents.length} loaded{hasMoreIncidents ? " +" : ""}
-          </p>
           <Button
             tone="secondary"
             data-testid={incidentLandingTestId("refresh")}
@@ -202,14 +196,12 @@ export function IncidentLanding({
             </Button>
           ) : null}
 
-          {state.phase === "ready" && !hasIncidents ? (
+          {emptyResult ? (
             <p
               data-testid={incidentLandingTestId("empty-state")}
               style={emptyStateStyle}
             >
-              {hasActiveQuery
-                ? "No visible incidents match this query."
-                : "No incidents are visible for this session yet."}
+              {incidentDirectoryStatusText(state)}
             </p>
           ) : null}
 
@@ -320,7 +312,9 @@ export function IncidentLanding({
         aria-live="polite"
         data-testid={incidentLandingTestId("status")}
         role="status"
-        style={statusTextStyle}
+        // An empty result is drawn in the list's place. The region still
+        // holds it, so it is announced, and is not drawn a second time.
+        style={emptyResultShown ? visuallyHiddenStyle : statusTextStyle}
       >
         {statusText}
       </p>

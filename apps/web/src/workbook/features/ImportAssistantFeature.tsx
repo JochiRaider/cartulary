@@ -6,7 +6,10 @@ import {
   importOutcomeViews,
   terminalImportSession,
 } from "../../imports/workbookImportState";
-import { terminalCommonJob } from "../../services/commonJobContract";
+import {
+  commonJobFailureText,
+  terminalCommonJob,
+} from "../../services/commonJobContract";
 import { importFailureMessage } from "../../services/importClient";
 import { Button } from "../../shared/controls/controls";
 import { FileChooser, useFileSubmission } from "../../shared/FileSubmission";
@@ -81,6 +84,12 @@ export function ImportAssistantFeature({
               Review a CSV or XLSX workbook. Closing this drawer keeps the
               current import in this tab and pauses observation.
             </p>
+            {state.roleCanWrite ? null : (
+              <p style={{ margin: 0, color: "var(--ct-colors-ink-muted)" }}>
+                Only incident editors, reviewers and admins can import a
+                workbook.
+              </p>
+            )}
             {!state.session && !state.job ? (
               <div style={importActionsStyle}>
                 <FileChooser
@@ -143,7 +152,7 @@ export function ImportAssistantFeature({
                 {state.job.status === "failed" ? (
                   <p>
                     Server work failed. Review the session and unit outcomes for
-                    any committed work. {state.job.error_summary?.code}
+                    any committed work. {commonJobFailureText(state.job)}
                   </p>
                 ) : null}
                 {state.job.status === "cancel_requested" ||

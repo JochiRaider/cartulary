@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { listReferencePacks } from "../services/referencePacks";
 import { deferred } from "../testing/fetchMockTestSupport";
-import { referencePackFixture } from "../testing/referencePackTestSupport";
+import {
+  referencePackFixture,
+  referencePackJobFixture,
+} from "../testing/referencePackTestSupport";
 import {
   ReferencePackAdminController,
   referencePackTransportPorts,
@@ -12,6 +15,8 @@ import {
   catalogStarted,
   initialReferencePackState,
   normalizeReferencePackQuery,
+  type ReferencePackKnownJob,
+  referencePackCancellationShown,
   referencePackEligible,
   referencePackProblemText,
   selectionChanged,
@@ -27,6 +32,35 @@ const query = {
   search: "",
 };
 describe("Reference Pack ownership", () => {
+  it("shows a requested cancellation only until its operation ends", () => {
+    const requested = {
+      request: { client_txn_id: "cancel-1" },
+      phase: "acknowledged",
+      problem: null,
+    } as const;
+    const job = (
+      status: Parameters<typeof referencePackJobFixture>[0],
+      cancellation: ReferencePackKnownJob["cancellation"],
+    ): ReferencePackKnownJob => ({
+      operationId: "operation-1",
+      command: { kind: "refresh_all" },
+      snapshot: referencePackJobFixture(status),
+      observation: "idle",
+      problem: null,
+      cancellation,
+    });
+    expect(
+      referencePackCancellationShown(job("cancel_requested", requested)),
+    ).toBe(requested);
+    // An operation that has ended is no longer one that "may still finish".
+    for (const ended of ["canceled", "succeeded", "failed"] as const)
+      expect(referencePackCancellationShown(job(ended, requested))).toBeNull();
+    // A refusal stays a fact about the request, whatever the operation did.
+    const refused = { ...requested, phase: "rejected" } as const;
+    expect(referencePackCancellationShown(job("canceled", refused))).toBe(
+      refused,
+    );
+  });
   it("uses server pin and selected-key work projections for action eligibility", () => {
     const pinned = referencePackFixture({ reproducibility_pinned: true });
     expect(referencePackEligible(pinned, "remove")).toBe(false);

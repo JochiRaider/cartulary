@@ -14,6 +14,7 @@ import {
 import {
   type CSSProperties,
   type RefObject,
+  useId,
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
@@ -23,6 +24,7 @@ import { countNoun } from "../shared/countNoun";
 import { ListPaging } from "../shared/ListPaging";
 import { ListTimestamp } from "../shared/listTimestamp";
 import { stillUnknownText } from "../shared/publicError";
+import { useTransientMessageController } from "../shared/useTransientMessageController";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type {
   WorkbookDensityMode,
@@ -32,10 +34,14 @@ import type { AttachWorkflow } from "../shared/workflowAttachment";
 import { AccountDialog } from "./AccountDialog";
 import type { IncidentMembershipManagementController } from "./incidentMembershipManagementController";
 import {
+  type MembershipEditor,
+  type MembershipManagementState,
   type MembershipOperation,
+  membershipConfirmationSettled,
   membershipConfirmedText,
   membershipProblemText,
   membershipRoles,
+  membershipRoleUnchanged,
 } from "./incidentMembershipManagementModel";
 
 export function IncidentMembershipManagementFeature({
@@ -81,6 +87,8 @@ const card: CSSProperties = {
 };
 const text: CSSProperties = { margin: 0, overflowWrap: "anywhere" };
 const muted: CSSProperties = { ...text, color: "var(--ct-colors-ink-muted)" };
+const focusLost = () =>
+  document.activeElement === document.body || document.activeElement === null;
 const inputStyle: CSSProperties = {
   padding: "var(--ct-component-text-input-padding)",
   border: "var(--ct-component-text-input-border)",
@@ -103,7 +111,8 @@ export function IncidentMembershipManagementPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const focused = useRef<HTMLElement | null>(null);
-  const previousEditor = useRef(state.editor?.id);
+  const focusedInList = useRef(false);
+  const previousEditor = useRef(state.editor);
   const { editor, page, read, operation } = state;
   const busy = read.kind === "pending";
   const allowed = state.authority !== null && state.access === "ready";
@@ -113,7 +122,9 @@ export function IncidentMembershipManagementPanel({
       focused.current = null;
       return;
     }
-    if (editor?.id !== previousEditor.current) {
+    const closed = previousEditor.current;
+    if (editor?.id !== closed?.id) {
+      previousEditor.current = editor;
       if (editor)
         (
           root.current?.querySelector<HTMLElement>(
@@ -123,16 +134,30 @@ export function IncidentMembershipManagementPanel({
             "[data-membership-review-title]",
           )
         )?.focus({ preventScroll: true });
-      previousEditor.current = editor?.id;
+      else if (closed && focusLost()) {
+        // A closed form returns focus to the command that opened it. A member
+        // whose access was removed is leaving the list, and one that is no
+        // longer listed has no command: the list takes focus for both.
+        const removed =
+          operation.kind === "confirmed" &&
+          operation.attempt.input.kind === "remove";
+        const command = removed
+          ? null
+          : root.current?.querySelector<HTMLElement>(
+              closed.base
+                ? `[data-user-id="${closed.base.user_id}"] [data-membership-command="${closed.kind}"]`
+                : '[data-membership-command="add"]',
+            );
+        (command ?? list.current)?.focus({ preventScroll: true });
+      }
     }
-    if (
-      focused.current &&
-      !focused.current.isConnected &&
-      (document.activeElement === document.body ||
-        document.activeElement === null)
-    )
-      heading.current?.focus({ preventScroll: true });
-  }, [state, editor]);
+    // What held focus is gone: a part of the list leaves focus with the list,
+    // anything else with the panel's heading.
+    if (focused.current && !focused.current.isConnected && focusLost())
+      (focusedInList.current ? list.current : heading.current)?.focus({
+        preventScroll: true,
+      });
+  }, [state, editor, operation]);
   const readText =
     state.access === "unavailable"
       ? "Current membership access could not be checked. Your draft is kept; check access to continue."
@@ -159,7 +184,18 @@ export function IncidentMembershipManagementPanel({
     operation.kind === "uncertain" ||
     operation.kind === "conflicted" ||
     state.transportPending;
-  const label = editor?.base?.display_name ?? "existing account";
+  // A change to a member that this page lists is made in that member's card.
+  const editorMember =
+    editor?.base && page?.rows.some((r) => r.user_id === editor.base?.user_id)
+      ? editor.base.user_id
+      : null;
+  const settled = membershipConfirmationSettled(operation) ? operation : null;
+  const confirmation = useTransientMessageController({
+    actionAvailable: false,
+    enabled: settled !== null,
+    messageKey: settled ? `membership:${settled.attempt.id}` : "",
+    onDismiss: controller.dismissConfirmation,
+  });
   const nav = (
     <ListPaging
       focusList={() => list.current?.focus({ preventScroll: true })}
@@ -205,7 +241,9 @@ export function IncidentMembershipManagementPanel({
         lineHeight: `var(--ct-density-${density}-lineHeight)`,
       }}
       onFocusCapture={(event) => {
-        if (event.target instanceof HTMLElement) focused.current = event.target;
+        if (!(event.target instanceof HTMLElement)) return;
+        focused.current = event.target;
+        focusedInList.current = list.current?.contains(event.target) === true;
       }}
     >
       <style>{css}</style>
@@ -276,12 +314,20 @@ export function IncidentMembershipManagementPanel({
           are unavailable until it does.
         </p>
       ) : null}
-      <MembershipOperationFeedback
-        protectedVisible={allowed}
-        controller={controller}
-        operation={operation}
-        canRecover={admin && !state.transportPending}
-      />
+      {settled ? (
+        // A finished change is confirmed for a moment (Design 10.7) and
+        // leaves no card behind.
+        <p role="status" style={text} {...confirmation}>
+          {membershipConfirmedText(settled)}
+        </p>
+      ) : (
+        <MembershipOperationFeedback
+          protectedVisible={allowed}
+          controller={controller}
+          operation={operation}
+          canRecover={admin && !state.transportPending}
+        />
+      )}
       {allowed ? (
         <>
           {!admin ? (
@@ -291,7 +337,8 @@ export function IncidentMembershipManagementPanel({
           ) : (
             <div style={actions}>
               <Button
-                tone="primary"
+                tone="secondary"
+                data-membership-command="add"
                 disabled={editBlocked}
                 onClick={() => {
                   controller.openAdd();
@@ -301,178 +348,13 @@ export function IncidentMembershipManagementPanel({
               </Button>
             </div>
           )}
-          {admin && editor ? (
-            <form
-              noValidate
-              data-membership-editor=""
-              aria-label={
-                editor.kind === "add"
-                  ? "Add existing incident member"
-                  : editor.kind === "role"
-                    ? `Edit role for ${label}`
-                    : `Review removal of ${label}`
-              }
-              style={card}
-              onSubmit={(event) => {
-                event.preventDefault();
-                controller.submit();
-              }}
-            >
-              <h4 style={text} tabIndex={-1} data-membership-review-title="">
-                {editor.kind === "add"
-                  ? "Add existing account"
-                  : editor.kind === "role"
-                    ? `Change role for ${label}`
-                    : `Remove incident access for ${label}`}
-              </h4>
-              {editor.kind === "add" ? (
-                <label style={stack}>
-                  User email
-                  <input
-                    type="text"
-                    inputMode="email"
-                    autoComplete="off"
-                    spellCheck={false}
-                    data-testid={incidentMembershipEmailInputTestId()}
-                    style={inputStyle}
-                    value={editor.email}
-                    aria-invalid={state.fieldError ? true : undefined}
-                    aria-describedby={
-                      state.fieldError
-                        ? "membership-field-error"
-                        : "membership-add-help"
-                    }
-                    onChange={(event) =>
-                      controller.editEmail(event.target.value)
-                    }
-                  />
-                </label>
-              ) : (
-                <p
-                  data-membership-version={editor.base?.membership_version}
-                  style={muted}
-                >
-                  Saved role: {editor.base?.role}.
-                </p>
-              )}
-              {editor.kind === "add" ? (
-                <p id="membership-add-help" style={muted}>
-                  The account must already exist and be active. This does not
-                  create an account or send an invitation.
-                </p>
-              ) : null}
-              {editor.kind !== "remove" ? (
-                <label style={stack}>
-                  {editor.kind === "add"
-                    ? "Role for added account"
-                    : `Role for ${label}`}
-                  <select
-                    data-testid={
-                      editor.kind === "add"
-                        ? incidentMembershipRoleSelectTestId()
-                        : incidentMembershipRoleInputTestId(
-                            editor.base?.user_id ?? "",
-                          )
-                    }
-                    style={inputStyle}
-                    value={editor.role}
-                    onChange={(event) => {
-                      const role = membershipRoles.find(
-                        (role) => role === event.target.value,
-                      );
-                      if (role) controller.editRole(role);
-                    }}
-                  >
-                    {membershipRoles.map((role) => (
-                      <option key={role} value={role}>
-                        {role}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <p style={text}>
-                  This removes only this incident membership. The account and
-                  its access to other incidents are not deleted.
-                </p>
-              )}
-              {editor.base?.user_id === state.authority?.actorId &&
-              (editor.kind === "remove" || editor.role !== "admin") ? (
-                <p style={text}>
-                  {editor.kind === "remove"
-                    ? "You will lose access to this incident and return to Incidents. Your account session remains valid."
-                    : "You will lose membership administration for this incident. Your new role still determines ordinary incident access."}{" "}
-                  Another current incident administrator must remain.
-                </p>
-              ) : null}
-              {state.fieldError ? (
-                <p
-                  id="membership-field-error"
-                  role="alert"
-                  style={{
-                    ...text,
-                    color: "var(--ct-colors-semantic-conflict)",
-                  }}
-                >
-                  {state.fieldError}
-                </p>
-              ) : null}
-              {editor.reviewRequired ? (
-                <div style={stack}>
-                  <p role="alert" style={text}>
-                    The saved membership changed. Your draft is kept; review it
-                    against the current membership.
-                  </p>
-                  <Button tone="secondary" onClick={controller.refresh}>
-                    Check current membership
-                  </Button>
-                  <Button
-                    tone="secondary"
-                    disabled={
-                      !page?.rows.some(
-                        (r) => r.user_id === editor.base?.user_id,
-                      )
-                    }
-                    onClick={controller.reviewObserved}
-                  >
-                    Review current membership
-                  </Button>
-                </div>
-              ) : null}
-              <div style={actions}>
-                <Button
-                  tone={editor.kind === "remove" ? "danger" : "primary"}
-                  type="submit"
-                  disabled={!controller.canSubmit()}
-                  data-testid={
-                    editor.kind === "add"
-                      ? incidentMembershipCreateButtonTestId()
-                      : editor.kind === "role"
-                        ? incidentMembershipPatchButtonTestId(
-                            editor.base?.user_id ?? "",
-                          )
-                        : undefined
-                  }
-                >
-                  {editor.kind === "add"
-                    ? "Add membership"
-                    : editor.kind === "role"
-                      ? "Save role"
-                      : "Confirm removal"}
-                </Button>
-                <Button
-                  tone="secondary"
-                  disabled={
-                    operation.kind === "pending" ||
-                    operation.kind === "uncertain" ||
-                    operation.kind === "conflicted"
-                  }
-                  onClick={controller.cancelEditor}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
+          {admin && editor && !editorMember ? (
+            <MembershipEditorForm
+              controller={controller}
+              state={state}
+              editor={editor}
+              placement="head"
+            />
           ) : null}
           {nav}
           {page && state.history.length === 20 ? (
@@ -510,10 +392,18 @@ export function IncidentMembershipManagementPanel({
                 >
                   {member.role}
                 </span>
-                {admin ? (
+                {admin && editor && editorMember === member.user_id ? (
+                  <MembershipEditorForm
+                    controller={controller}
+                    state={state}
+                    editor={editor}
+                    placement="member"
+                  />
+                ) : admin ? (
                   <div style={actions}>
                     <Button
                       tone="secondary"
+                      data-membership-command="role"
                       aria-label={`Change role for ${member.display_name}`}
                       disabled={editBlocked}
                       onClick={() => {
@@ -527,6 +417,7 @@ export function IncidentMembershipManagementPanel({
                       data-testid={incidentMembershipDeleteButtonTestId(
                         member.user_id,
                       )}
+                      data-membership-command="remove"
                       aria-label={`Remove incident access for ${member.display_name}`}
                       disabled={editBlocked}
                       onClick={() => {
@@ -542,12 +433,218 @@ export function IncidentMembershipManagementPanel({
           </div>
         </>
       ) : null}
+      {/* The panel alone places focus when a form closes, so this dialog
+          names no fallback of its own. */}
       <IncidentMembershipDepartureDialog
         controller={controller}
         kind="editor"
-        fallbackFocusRef={heading}
       />
     </section>
+  );
+}
+
+/**
+ * The form of one membership change. A change to a listed member is made in
+ * that member's own card, in place of its commands; an added account, and a
+ * member that the page shown does not hold, have theirs at the head of the
+ * list.
+ */
+function MembershipEditorForm({
+  controller,
+  state,
+  editor,
+  placement,
+}: {
+  readonly controller: IncidentMembershipManagementController;
+  readonly state: MembershipManagementState;
+  readonly editor: MembershipEditor;
+  readonly placement: "member" | "head";
+}) {
+  const { page, operation } = state;
+  const label = editor.base?.display_name ?? "existing account";
+  const unchanged = membershipRoleUnchanged(editor);
+  const unchangedId = useId();
+  return (
+    <form
+      noValidate
+      data-membership-editor=""
+      aria-label={
+        editor.kind === "add"
+          ? "Add existing incident member"
+          : editor.kind === "role"
+            ? `Edit role for ${label}`
+            : `Review removal of ${label}`
+      }
+      data-membership-version={editor.base?.membership_version}
+      style={
+        placement === "member"
+          ? {
+              ...stack,
+              paddingTop: "var(--ct-spacing-md)",
+              borderTop: "var(--ct-border-hairline)",
+            }
+          : card
+      }
+      onSubmit={(event) => {
+        event.preventDefault();
+        controller.submit();
+      }}
+    >
+      <h4 style={text} tabIndex={-1} data-membership-review-title="">
+        {editor.kind === "add"
+          ? "Add existing account"
+          : placement === "member"
+            ? editor.kind === "role"
+              ? "Change role"
+              : "Remove incident access"
+            : editor.kind === "role"
+              ? `Change role for ${label}`
+              : `Remove incident access for ${label}`}
+      </h4>
+      {editor.kind === "add" ? (
+        <label style={stack}>
+          User email
+          <input
+            type="text"
+            inputMode="email"
+            autoComplete="off"
+            spellCheck={false}
+            data-testid={incidentMembershipEmailInputTestId()}
+            style={inputStyle}
+            value={editor.email}
+            aria-invalid={state.fieldError ? true : undefined}
+            aria-describedby={
+              state.fieldError
+                ? "membership-field-error"
+                : "membership-add-help"
+            }
+            onChange={(event) => controller.editEmail(event.target.value)}
+          />
+        </label>
+      ) : placement === "head" ? (
+        <p style={muted}>Saved role: {editor.base?.role}.</p>
+      ) : null}
+      {editor.kind === "add" ? (
+        <p id="membership-add-help" style={muted}>
+          The account must already exist and be active. This does not create an
+          account or send an invitation.
+        </p>
+      ) : null}
+      {editor.kind !== "remove" ? (
+        <label style={stack}>
+          {editor.kind === "add"
+            ? "Role for added account"
+            : `Role for ${label}`}
+          <select
+            data-testid={
+              editor.kind === "add"
+                ? incidentMembershipRoleSelectTestId()
+                : incidentMembershipRoleInputTestId(editor.base?.user_id ?? "")
+            }
+            style={inputStyle}
+            value={editor.role}
+            onChange={(event) => {
+              const role = membershipRoles.find(
+                (role) => role === event.target.value,
+              );
+              if (role) controller.editRole(role);
+            }}
+          >
+            {membershipRoles.map((role) => (
+              <option key={role} value={role}>
+                {role}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {unchanged ? (
+        <p id={unchangedId} style={muted}>
+          Choose a different role to save.
+        </p>
+      ) : null}
+      {editor.kind !== "remove" ? null : (
+        <p style={text}>
+          This removes only this incident membership. The account and its access
+          to other incidents are not deleted.
+        </p>
+      )}
+      {editor.base?.user_id === state.authority?.actorId &&
+      (editor.kind === "remove" || editor.role !== "admin") ? (
+        <p style={text}>
+          {editor.kind === "remove"
+            ? "You will lose access to this incident and return to Incidents. Your account session remains valid."
+            : "You will lose membership administration for this incident. Your new role still determines ordinary incident access."}{" "}
+          Another current incident administrator must remain.
+        </p>
+      ) : null}
+      {state.fieldError ? (
+        <p
+          id="membership-field-error"
+          role="alert"
+          style={{
+            ...text,
+            color: "var(--ct-colors-semantic-conflict)",
+          }}
+        >
+          {state.fieldError}
+        </p>
+      ) : null}
+      {editor.reviewRequired ? (
+        <div style={stack}>
+          <p role="alert" style={text}>
+            The saved membership changed. Your draft is kept; review it against
+            the current membership.
+          </p>
+          <Button tone="secondary" onClick={controller.refresh}>
+            Check current membership
+          </Button>
+          <Button
+            tone="secondary"
+            disabled={
+              !page?.rows.some((r) => r.user_id === editor.base?.user_id)
+            }
+            onClick={controller.reviewObserved}
+          >
+            Review current membership
+          </Button>
+        </div>
+      ) : null}
+      <div style={actions}>
+        <Button
+          tone={editor.kind === "remove" ? "danger" : "primary"}
+          type="submit"
+          disabled={!controller.canSubmit()}
+          aria-describedby={unchanged ? unchangedId : undefined}
+          data-testid={
+            editor.kind === "add"
+              ? incidentMembershipCreateButtonTestId()
+              : editor.kind === "role"
+                ? incidentMembershipPatchButtonTestId(
+                    editor.base?.user_id ?? "",
+                  )
+                : undefined
+          }
+        >
+          {editor.kind === "add"
+            ? "Add membership"
+            : editor.kind === "role"
+              ? "Save role"
+              : "Confirm removal"}
+        </Button>
+        <Button
+          tone="secondary"
+          disabled={
+            operation.kind === "pending" ||
+            operation.kind === "uncertain" ||
+            operation.kind === "conflicted"
+          }
+          onClick={controller.cancelEditor}
+        >
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }
 

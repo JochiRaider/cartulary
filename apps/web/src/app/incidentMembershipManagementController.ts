@@ -20,8 +20,10 @@ import {
   type MembershipRefresh,
   type MembershipRole,
   membershipBinding,
+  membershipConfirmationSettled,
   membershipEditorDirty,
   membershipHistoryLimit,
+  membershipRoleUnchanged,
 } from "./incidentMembershipManagementModel";
 
 export type MembershipManagementPorts = {
@@ -489,6 +491,7 @@ export class IncidentMembershipManagementController {
     this.editorAllowed() &&
     this.state.editor !== null &&
     !this.state.editor.reviewRequired &&
+    !membershipRoleUnchanged(this.state.editor) &&
     !this.write &&
     !this.transport &&
     this.state.operation.kind !== "uncertain" &&
@@ -703,6 +706,11 @@ export class IncidentMembershipManagementController {
       void this.recoverAccess();
     });
   }
+  /** Ends a confirmation that has nothing left to do. */
+  dismissConfirmation = () => {
+    if (membershipConfirmationSettled(this.state.operation))
+      this.publish({ operation: { kind: "idle" } });
+  };
   private retireRecovery() {
     const operation = this.state.operation;
     if (

@@ -1,5 +1,8 @@
 import { type CSSProperties, useSyncExternalStore } from "react";
-import { terminalCommonJob } from "../services/commonJobContract";
+import {
+  commonJobFailureText,
+  terminalCommonJob,
+} from "../services/commonJobContract";
 import { Button, type ControlLayoutStyle } from "../shared/controls/controls";
 import { ListAppend } from "../shared/ListAppend";
 import { ListTimestamp, listTimestamp } from "../shared/listTimestamp";
@@ -97,6 +100,7 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
     controller.getSnapshot,
   );
   const job = state.job;
+  const failure = job ? commonJobFailureText(job) : null;
   const admitted = state.available && state.presented;
   const canStart =
     admitted &&
@@ -174,7 +178,7 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
             {job.progress.total === null
               ? " steps completed"
               : ` of ${job.progress.total} steps completed`}
-            .
+            .{failure ? ` ${failure}` : ""}
           </p>
           <div style={actions}>
             <Button

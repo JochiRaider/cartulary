@@ -309,7 +309,7 @@ test("a11y.incident-selection.row-01 anonymous login after initial session_requi
   // once.
   const directoryResult = page.getByTestId(incidentLandingTestId("status"));
   await expect(directoryResult).toHaveText(
-    /^(Loaded \d+ incidents?(; more available)?|No visible incidents yet)\.$/u,
+    /^(\d+ incidents?(; more available)?|No incidents are visible for this session yet)\.$/u,
   );
   expect(
     await directoryResult.evaluate(

@@ -166,6 +166,7 @@ export class WorkbookImportController {
     this.publish({
       access: "active",
       canWrite: this.canWrite(),
+      roleCanWrite: this.roleCanWrite(),
       ...(changed
         ? {
             observing: false,
@@ -203,12 +204,15 @@ export class WorkbookImportController {
       this.binding.current()
     );
   }
+  private roleCanWrite() {
+    return ["editor", "reviewer", "admin"].includes(this.binding?.role ?? "");
+  }
   private canWrite() {
     return (
       this.canRead() &&
       this.binding !== null &&
       !this.binding.closed &&
-      ["editor", "reviewer", "admin"].includes(this.binding.role ?? "")
+      this.roleCanWrite()
     );
   }
   private canMutateSession() {

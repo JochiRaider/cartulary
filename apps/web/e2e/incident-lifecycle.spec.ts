@@ -493,6 +493,14 @@ test("lifecycle closure retains rejected workbook work and allowed configuration
   await expect(
     page.getByRole("status", { name: "Incident lifecycle", exact: true }),
   ).toHaveText("Closed, read-only");
+  // Clear contents is unavailable on the closed incident, for the reason the
+  // grid states (Design 8.4).
+  const clearContents = page.getByRole("button", {
+    name: "Clear contents",
+    exact: true,
+  });
+  await expect(clearContents).toBeDisabled();
+  await expect(clearContents).toHaveAccessibleDescription("Closed, read-only");
   await expect(page.getByTestId(saveStateTestId())).not.toHaveText(
     "Closed, read-only",
   );

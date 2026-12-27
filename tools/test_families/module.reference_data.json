@@ -132,6 +132,7 @@
           "Reference Pack ownership keeps query generations independent from transport cancellation and invalidation",
           "Reference Pack ownership normalizes Unicode input while retaining server search semantics",
           "Reference Pack ownership presents a declared service_unavailable catalog read as temporary unavailability and retries it",
+          "Reference Pack ownership shows a requested cancellation only until its operation ends",
           "Reference Pack ownership uses server pin and selected-key work projections for action eligibility"
         ],
         "project_id": "node-unit"

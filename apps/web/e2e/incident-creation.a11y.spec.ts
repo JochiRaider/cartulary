@@ -1,6 +1,9 @@
 import { incidentLandingTestId } from "@cartulary/ui-contracts";
 import { expect, test } from "./fixtures";
-import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
+import {
+  expectAllInteractiveControlsNamed,
+  expectPanelHeader,
+} from "./support/accessibility/assertions";
 import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import { withPresentation } from "./support/accessibility/presentation";
 import { expectAndRecordContrast } from "./support/accessibility/records";
@@ -54,6 +57,11 @@ test("a11y.incident-creation keyboard feedback and constrained recovery remain r
   );
   await expect(pendingSubmit).toBeDisabled();
   await expect(pendingSubmit).toHaveAccessibleName("Create and open — pending");
+  await expectPanelHeader(
+    form,
+    form.locator(":scope > header + *, :scope > form > header + *"),
+    "Close new incident",
+  );
   for (const [width, height] of [
     [1280, 720],
     [1024, 720],

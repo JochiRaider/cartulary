@@ -9,7 +9,10 @@ import { expect, test } from "./fixtures";
 import { openIncidentFromLanding } from "./pages/incidentDirectory";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
-import { holdBrowserRequest } from "./support/transport/requestInterception";
+import {
+  holdBrowserRequest,
+  installOwnedRoute,
+} from "./support/transport/requestInterception";
 
 // Rendering a report runs the installed renderer; its Job outlives the
 // default settlement window.
@@ -130,4 +133,51 @@ test("an analyst renders an internal draft, then opens and downloads the same PD
     item.getByRole("button", { name: /^Open Internal draft/ }),
   ).toBeEnabled();
   await popup.close();
+
+  // A failed job says why, in the words its summary carries, and whether
+  // sending the request again can help. The server's snapshot succeeds; the
+  // route reports it failed, as a job that timed out would be.
+  const failedJobs = await installOwnedRoute(
+    page,
+    "**/api/v1/jobs/*",
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        data: Record<string, string | null>;
+      };
+      const job = body.data;
+      const finished = job.updated_at ?? "";
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          data: {
+            ...job,
+            status: "failed",
+            cancelable: false,
+            finished_at: finished,
+            retained_until: new Date(
+              Date.parse(finished) + 30 * 86_400_000,
+            ).toISOString(),
+            result_summary: null,
+            error_summary: {
+              code: "reporting_job_timeout",
+              message: "Reporting job timed out.",
+              retryable: true,
+            },
+          },
+        },
+      });
+    },
+  );
+  await panel
+    .getByRole("button", { name: "Create snapshot", exact: true })
+    .click();
+  await expect(snapshotJob).toHaveAttribute("data-job-status", "failed", {
+    timeout: 120_000,
+  });
+  await expect(snapshotJob.getByRole("status")).toHaveText(
+    /^Snapshot: failed\. \d+ (of \d+ )?steps completed\. Reporting job timed out\. Sending the request again may work\.$/u,
+  );
+  await failedJobs.dispose();
 });

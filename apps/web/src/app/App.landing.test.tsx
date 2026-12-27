@@ -299,9 +299,12 @@ describe("Incident landing", () => {
             ).toBe("ready"),
           );
           expect(
-            screen.getByTestId(incidentLandingTestId("incidents-count"))
-              .textContent,
-          ).toBe(`${visible.length} loaded`);
+            screen.getByTestId(incidentLandingTestId("status")).textContent,
+          ).toBe(
+            visible.length === 0
+              ? "No incidents are visible for this session yet."
+              : `${visible.length} incident${visible.length === 1 ? "" : "s"}.`,
+          );
           expect(screen.queryByTestId("mock-workbook")).toBeNull();
           expect(window.location.search).toBe("");
           expect(
@@ -1190,9 +1193,16 @@ describe("Incident landing", () => {
       screen.getByTestId(landingAdminPanelTestId("incidents")),
     );
     expect(screen.queryByText("Open selected")).toBe(null);
+    // An empty directory says so once: in the list's place. The status
+    // region holds the same sentence for assistive technology and is not
+    // drawn.
+    const emptySentence = "No incidents are visible for this session yet.";
     expect(
-      screen.getByTestId(incidentLandingTestId("incidents-count")).textContent,
-    ).toBe("0 loaded");
+      screen.getByTestId(incidentLandingTestId("empty-state")).textContent,
+    ).toBe(emptySentence);
+    const emptyStatus = screen.getByTestId(incidentLandingTestId("status"));
+    expect(emptyStatus.textContent).toBe(emptySentence);
+    expect(emptyStatus.style.position).toBe("absolute");
     expect(
       screen.getByTestId(incidentLandingTestId("current-user")).textContent,
     ).toBe("Bootstrap Admin");
@@ -2210,9 +2220,9 @@ describe("Incident landing", () => {
     expect(
       await screen.findByTestId(incidentLandingTestId("incident-list")),
     ).toBeTruthy();
-    expect(
-      screen.getByTestId(incidentLandingTestId("incidents-count")).textContent,
-    ).toBe("2 loaded");
+    const loadedStatus = screen.getByTestId(incidentLandingTestId("status"));
+    expect(loadedStatus.textContent).toBe("2 incidents.");
+    expect(loadedStatus.style.position).toBe("");
     expect(
       screen.getByTestId(
         landingIncidentCardTestId("00000000-0000-4000-8000-000000001001"),
@@ -2379,9 +2389,6 @@ describe("Incident landing", () => {
         landingIncidentCardTestId("00000000-0000-4000-8000-000000000101"),
       ),
     ).toBe(null);
-    expect(
-      screen.getByTestId(incidentLandingTestId("incidents-count")).textContent,
-    ).toBe("100 loaded +");
     // The directory states its result in one live region, so it is announced
     // once.
     const announcers = (text: string) =>
@@ -2401,9 +2408,6 @@ describe("Incident landing", () => {
         landingIncidentCardTestId("00000000-0000-4000-8000-000000000101"),
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByTestId(incidentLandingTestId("incidents-count")).textContent,
-    ).toBe("101 loaded");
     expect(announcers("101 incidents.")).toEqual([
       incidentLandingTestId("status"),
     ]);

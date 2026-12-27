@@ -1,6 +1,9 @@
 import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import { type CSSProperties, useEffect, useRef } from "react";
-import { terminalCommonJob } from "../services/commonJobContract";
+import {
+  commonJobFailureText,
+  terminalCommonJob,
+} from "../services/commonJobContract";
 import { importFailureMessage } from "../services/importClient";
 import type { NetworkFlowImportPreviewResult } from "../services/networkFlowContractAdapter";
 import {
@@ -59,6 +62,7 @@ export function NetworkFlowMappingPanel({
     }
   }, [hasDraft]);
   const job = state.applyJob ?? state.discoveryJob;
+  const jobFailure = job ? commonJobFailureText(job.resource) : null;
   const write = state.write;
   const pending = write?.disposition === "pending";
   const frozen =
@@ -157,9 +161,7 @@ export function NetworkFlowMappingPanel({
               {job.resource.progress.total ?? "unknown"} job units.
             </p>
           ) : null}
-          {job?.resource.error_summary ? (
-            <p>Job outcome: {job.resource.error_summary.code}</p>
-          ) : null}
+          {jobFailure ? <p>{jobFailure}</p> : null}
           {state.cancellation ? (
             <p>
               Cancellation:{" "}

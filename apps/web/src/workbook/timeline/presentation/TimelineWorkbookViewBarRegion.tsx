@@ -13,7 +13,7 @@ export function TimelineWorkbookViewBarRegion({
       iconOnlyActions={model.chromeMode === "narrow_desktop"}
       find={model.find}
       onAddRow={model.onAddRow}
-      onClearContents={model.onClearContents}
+      clearContents={model.clearContents}
       onInspectorOpen={model.onInspectorOpen}
       surface={model.surface}
       workingSet={model.workingSet ?? undefined}

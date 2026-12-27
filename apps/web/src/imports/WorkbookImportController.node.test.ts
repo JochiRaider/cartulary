@@ -417,7 +417,14 @@ describe("Workbook import lifecycle", () => {
         if (boundary === "claim" || boundary === "incident") {
           expect(h.controller.getSnapshot().file).toBeNull();
           expect(h.controller.getSnapshot().units).toEqual([]);
-        } else expect(h.controller.getSnapshot().canWrite).toBe(false);
+        } else {
+          expect(h.controller.getSnapshot().canWrite).toBe(false);
+          // A role that may not import is a reason of its own; a closed
+          // incident is not a matter of role.
+          expect(h.controller.getSnapshot().roleCanWrite).toBe(
+            boundary !== "role",
+          );
+        }
         h.controller.dispose();
       }
     }

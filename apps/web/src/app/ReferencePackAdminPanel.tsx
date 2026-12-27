@@ -37,6 +37,7 @@ import {
   type ReferencePackDiagnostics,
   type ReferencePackKnownJob,
   referencePackBusy,
+  referencePackCancellationShown,
   referencePackCatalogState,
   referencePackCommandLabel,
   referencePackEligible,
@@ -505,137 +506,142 @@ export function ReferencePackAdminPanel({
                 operations keep running.
               </p>
               <ol style={listStyle}>
-                {Object.entries(state.jobs).map(([id, job]) => (
-                  <li key={id} style={sectionStyle}>
-                    <section
-                      aria-label={referencePackCommandLabel(job.command)}
-                      data-job-id={id}
-                      data-job-purpose={referencePackJobPurpose(job.command)}
-                      data-job-status={job.snapshot.status}
-                      data-job-cancelable={job.snapshot.cancelable}
-                    >
-                      <h4 style={subtitleStyle}>
-                        {referencePackCommandLabel(job.command)}
-                      </h4>
-                      <p>
-                        {jobStatusLabels[job.snapshot.status]}
-                        {job.observation === "reading"
-                          ? " · Checking status"
-                          : job.observation === "paused"
-                            ? " · Updates paused"
-                            : ""}
-                      </p>
-                      <progress
-                        aria-label={`${referencePackCommandLabel(job.command)} progress`}
-                        {...(job.snapshot.progress.total === null
-                          ? {}
-                          : {
-                              value: job.snapshot.progress.completed,
-                              max: job.snapshot.progress.total,
-                            })}
-                      />
-                      <span data-job-progress="true">
-                        {" "}
-                        {job.snapshot.progress.completed}
-                        {job.snapshot.progress.total === null
-                          ? " processed; total unknown"
-                          : ` of ${job.snapshot.progress.total}`}
-                      </span>
-                      {terminalCommonJob(job.snapshot) ? (
-                        <p>{jobResultText(job)}</p>
-                      ) : null}
-                      {referencePackValidationRef(job.snapshot) ? (
-                        <ValidationDetails
-                          diagnostic={state.diagnostics[id]}
-                          available={available}
-                          inspect={(element) =>
-                            binding.run(element, () =>
-                              controller.inspectValidation(id),
-                            )
-                          }
-                        />
-                      ) : null}
-                      {job.problem ? (
-                        <p style={errorStyle}>
-                          {referencePackProblemText(job.problem)} The last known
-                          state is shown.
-                        </p>
-                      ) : null}
-                      {job.problem !== null ||
-                      job.observation === "failed" ||
-                      job.observation === "unavailable" ||
-                      job.observation === "paused" ? (
-                        <Button
-                          tone="secondary"
-                          data-rp-recovery
-                          disabled={!available || job.observation === "reading"}
-                          onClick={(event) =>
-                            binding.run(event.currentTarget, () =>
-                              controller.retryObservation(id),
-                            )
-                          }
-                        >
-                          Check status
-                        </Button>
-                      ) : null}
-                      {job.snapshot.cancelable &&
-                      !terminalCommonJob(job.snapshot) ? (
-                        <Button
-                          tone="secondary"
-                          data-testid={referencePackCancelButtonTestId()}
-                          data-job-cancel="true"
-                          disabled={
-                            !available ||
-                            ["checking", "submitting", "uncertain"].includes(
-                              job.cancellation?.phase ?? "",
-                            )
-                          }
-                          onClick={(event) => {
-                            binding.run(event.currentTarget, () =>
-                              controller.cancelJob(id),
-                            );
-                          }}
-                        >
-                          Cancel operation
-                        </Button>
-                      ) : null}
-                      {job.cancellation ? (
+                {Object.entries(state.jobs).map(([id, job]) => {
+                  const cancellation = referencePackCancellationShown(job);
+                  return (
+                    <li key={id} style={sectionStyle}>
+                      <section
+                        aria-label={referencePackCommandLabel(job.command)}
+                        data-job-id={id}
+                        data-job-purpose={referencePackJobPurpose(job.command)}
+                        data-job-status={job.snapshot.status}
+                        data-job-cancelable={job.snapshot.cancelable}
+                      >
+                        <h4 style={subtitleStyle}>
+                          {referencePackCommandLabel(job.command)}
+                        </h4>
                         <p>
-                          {cancelLabels[job.cancellation.phase]}{" "}
-                          {job.cancellation.problem
-                            ? referencePackProblemText(job.cancellation.problem)
-                            : ""}
+                          {jobStatusLabels[job.snapshot.status]}
+                          {job.observation === "reading"
+                            ? " · Checking status"
+                            : job.observation === "paused"
+                              ? " · Updates paused"
+                              : ""}
                         </p>
-                      ) : null}
-                      {job.cancellation?.phase === "uncertain" ? (
-                        <Button
-                          tone="secondary"
-                          data-rp-recovery
-                          disabled={!available}
-                          onClick={(event) =>
-                            binding.run(event.currentTarget, () =>
-                              controller.cancelJob(id, true),
-                            )
-                          }
-                        >
-                          Retry cancellation
-                        </Button>
-                      ) : null}
-                      {terminalCommonJob(job.snapshot) ? (
-                        <Button
-                          tone="secondary"
-                          onClick={(event) =>
-                            binding.run(event.currentTarget, () =>
-                              controller.dismissJob(id),
-                            )
-                          }
-                        >
-                          Dismiss operation
-                        </Button>
-                      ) : null}
-                    </section>
-                  </li>
-                ))}
+                        <progress
+                          aria-label={`${referencePackCommandLabel(job.command)} progress`}
+                          {...(job.snapshot.progress.total === null
+                            ? {}
+                            : {
+                                value: job.snapshot.progress.completed,
+                                max: job.snapshot.progress.total,
+                              })}
+                        />
+                        <span data-job-progress="true">
+                          {" "}
+                          {job.snapshot.progress.completed}
+                          {job.snapshot.progress.total === null
+                            ? " processed; total unknown"
+                            : ` of ${job.snapshot.progress.total}`}
+                        </span>
+                        {terminalCommonJob(job.snapshot) ? (
+                          <p>{jobResultText(job)}</p>
+                        ) : null}
+                        {referencePackValidationRef(job.snapshot) ? (
+                          <ValidationDetails
+                            diagnostic={state.diagnostics[id]}
+                            available={available}
+                            inspect={(element) =>
+                              binding.run(element, () =>
+                                controller.inspectValidation(id),
+                              )
+                            }
+                          />
+                        ) : null}
+                        {job.problem ? (
+                          <p style={errorStyle}>
+                            {referencePackProblemText(job.problem)} The last
+                            known state is shown.
+                          </p>
+                        ) : null}
+                        {job.problem !== null ||
+                        job.observation === "failed" ||
+                        job.observation === "unavailable" ||
+                        job.observation === "paused" ? (
+                          <Button
+                            tone="secondary"
+                            data-rp-recovery
+                            disabled={
+                              !available || job.observation === "reading"
+                            }
+                            onClick={(event) =>
+                              binding.run(event.currentTarget, () =>
+                                controller.retryObservation(id),
+                              )
+                            }
+                          >
+                            Check status
+                          </Button>
+                        ) : null}
+                        {job.snapshot.cancelable &&
+                        !terminalCommonJob(job.snapshot) ? (
+                          <Button
+                            tone="secondary"
+                            data-testid={referencePackCancelButtonTestId()}
+                            data-job-cancel="true"
+                            disabled={
+                              !available ||
+                              ["checking", "submitting", "uncertain"].includes(
+                                job.cancellation?.phase ?? "",
+                              )
+                            }
+                            onClick={(event) => {
+                              binding.run(event.currentTarget, () =>
+                                controller.cancelJob(id),
+                              );
+                            }}
+                          >
+                            Cancel operation
+                          </Button>
+                        ) : null}
+                        {cancellation ? (
+                          <p>
+                            {cancelLabels[cancellation.phase]}{" "}
+                            {cancellation.problem
+                              ? referencePackProblemText(cancellation.problem)
+                              : ""}
+                          </p>
+                        ) : null}
+                        {job.cancellation?.phase === "uncertain" ? (
+                          <Button
+                            tone="secondary"
+                            data-rp-recovery
+                            disabled={!available}
+                            onClick={(event) =>
+                              binding.run(event.currentTarget, () =>
+                                controller.cancelJob(id, true),
+                              )
+                            }
+                          >
+                            Retry cancellation
+                          </Button>
+                        ) : null}
+                        {terminalCommonJob(job.snapshot) ? (
+                          <Button
+                            tone="secondary"
+                            onClick={(event) =>
+                              binding.run(event.currentTarget, () =>
+                                controller.dismissJob(id),
+                              )
+                            }
+                          >
+                            Dismiss operation
+                          </Button>
+                        ) : null}
+                      </section>
+                    </li>
+                  );
+                })}
               </ol>
             </section>
           ) : null}

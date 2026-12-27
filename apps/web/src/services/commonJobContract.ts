@@ -1,4 +1,5 @@
 import type { GetJobResponse } from "@cartulary/protocol-ts/http";
+import { safePublicText } from "../shared/publicError";
 export type CommonJobResource = GetJobResponse["data"];
 
 /**
@@ -215,4 +216,32 @@ export function commonJobDoesNotRegress(
   )
     return false;
   return !(previous.status === "running" && next.status === "queued");
+}
+
+/**
+ * What a failed Job says of itself, for every panel that shows one: the
+ * summary message its owner wrote (Core 01 keeps it compact and generic),
+ * shown only as far as any server text is, then whether sending the request
+ * again can help. A Job that has not failed has no failure to explain.
+ */
+export function commonJobFailureText(job: {
+  readonly status: CommonJobResource["status"];
+  readonly error_summary: {
+    readonly message: string;
+    readonly retryable: boolean;
+  } | null;
+}): string | null {
+  if (job.status !== "failed") return null;
+  const message = safePublicText(job.error_summary?.message);
+  const reason =
+    message === null
+      ? "The job gave no reason."
+      : /[.!?]$/u.test(message)
+        ? message
+        : `${message}.`;
+  return `${reason} ${
+    job.error_summary?.retryable
+      ? "Sending the request again may work."
+      : "Sending the same request again will not work."
+  }`;
 }

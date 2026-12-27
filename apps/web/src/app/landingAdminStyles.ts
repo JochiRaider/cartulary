@@ -413,16 +413,6 @@ export const detailsStyle: CSSProperties = {
   marginTop: "0.25rem",
 };
 
-export const countPillStyle: CSSProperties = {
-  margin: 0,
-  minWidth: "2.5rem",
-  padding: "0.45rem 0.75rem",
-  borderRadius: "var(--ct-rounded-pill)",
-  background: "var(--ct-colors-surface-3)",
-  textAlign: "center",
-  fontWeight: 700,
-};
-
 export const inlineStatusStyle: CSSProperties = {
   margin: 0,
   color: "var(--ct-colors-ink-muted)",

@@ -68,6 +68,18 @@ export function referencePackIdentity(pack: {
 }) {
   return JSON.stringify([pack.pack_key, pack.pack_version]);
 }
+/**
+ * The cancellation a job shows. An acknowledged request says that the
+ * operation may still finish, which is true only until the operation ends.
+ */
+export function referencePackCancellationShown(
+  job: ReferencePackKnownJob,
+): ReferencePackKnownJob["cancellation"] {
+  return job.cancellation?.phase === "acknowledged" &&
+    terminalCommonJob(job.snapshot)
+    ? null
+    : job.cancellation;
+}
 export function referencePackEligible(
   pack: ReferencePackVersion,
   action: ReferencePackAction,

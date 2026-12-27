@@ -252,11 +252,17 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
     .getByRole("button", { name: "Review current membership", exact: true })
     .first()
     .click();
+  // The member already holds the role that was sent, so the reopened form
+  // has nothing to save. The confirmed state is reached by a further change.
+  await expect(
+    panel.getByRole("button", { name: "Save role", exact: true }),
+  ).toBeDisabled();
+  await role.selectOption("editor");
   fixture.mutation(
     200,
     membershipBrowserMember(fixture.incidentId, {
-      role: "reviewer",
-      membership_version: 2,
+      role: "editor",
+      membership_version: 3,
     }),
   );
   fixture.failRead();
@@ -274,6 +280,12 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
     .getByRole("button", { name: "Retry member refresh", exact: true })
     .click();
   await expect(panel.getByText(/\d+ members?\./u)).toBeVisible();
+  // The finished change is confirmed for five seconds of visible time
+  // (Design 10.7). The captures that follow are taken after it has left, so
+  // none of them depends on how long the host took to reach it.
+  await expect(
+    panel.getByText("Membership role saved.", { exact: true }),
+  ).toHaveCount(0, { timeout: 15_000 });
   await panel
     .getByRole("button", {
       name: /^Remove incident access for Response analyst/u,

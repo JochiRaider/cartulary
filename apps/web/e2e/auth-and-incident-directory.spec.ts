@@ -185,10 +185,49 @@ test("signs in as a local user and inspects the ordinary session surface", async
   const setup = security.getByRole("region", { name: "TOTP setup" });
   await expect(setup).toBeVisible();
   await expect(security.locator("input")).toHaveCount(2);
-  await page.getByTestId(accountTestId("totp-begin")).click();
+  const begin = page.getByTestId(accountTestId("totp-begin"));
+  await begin.focus();
+  await page.keyboard.press("Enter");
   const setupKey = await page
     .getByTestId(accountTestId("totp-setup-key"))
     .innerText();
+  // The command is not drawn above the key it produced; the section's title
+  // takes the focus that command held.
+  await expect(begin).toHaveCount(0);
+  await expect(setup.getByText("TOTP setup", { exact: true })).toBeFocused();
+
+  // A page that began nothing holds no key for this setup: it says that a
+  // setup is pending and until when, and offers no begin.
+  const otherPage = await page.context().newPage();
+  await otherPage.goto("/");
+  await new AccountSettings(otherPage).openSecurity();
+  await expect(
+    otherPage
+      .getByRole("region", { name: "TOTP setup" })
+      .getByText(
+        /^An authenticator setup was started and is not finished\. Finish it where it was started, or begin a new one after \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC\.$/u,
+      ),
+  ).toBeVisible();
+  await expect(otherPage.getByTestId(accountTestId("totp-begin"))).toHaveCount(
+    0,
+  );
+  await otherPage.close();
+
+  // Closing the dialog before the code is entered loses nothing: this page
+  // kept its request's key, so the same command reopens the same setup (Core
+  // 01 REQ-01-525).
+  await page
+    .getByRole("button", { name: "Close account settings", exact: true })
+    .click();
+  await expect(security).toHaveCount(0);
+  await new AccountSettings(page).openSecurity();
+  await expect(
+    setup.getByText(/^An authenticator setup was started/u),
+  ).toHaveCount(0);
+  await begin.click();
+  await expect(page.getByTestId(accountTestId("totp-setup-key"))).toHaveText(
+    setupKey,
+  );
   await setup
     .getByLabel("TOTP code", { exact: true })
     .fill(generateTotpCode(setupKey));
@@ -1229,6 +1268,11 @@ test("clears a stale selected incident after membership removal while preserving
   await expect(
     page.getByTestId(incidentMembershipRoleDisplayTestId(targetUser.user_id)),
   ).toHaveText("admin");
+  // The member's card offers both commands; the role form then takes their
+  // place in the card.
+  await expect(
+    page.getByTestId(incidentMembershipDeleteButtonTestId(targetUser.user_id)),
+  ).toBeVisible();
   await page
     .getByRole("button", {
       name: /^Change role for Authentication E110 Target/u,
@@ -1242,7 +1286,7 @@ test("clears a stale selected incident after membership removal while preserving
   ).toBeVisible();
   await expect(
     page.getByTestId(incidentMembershipDeleteButtonTestId(targetUser.user_id)),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   const selectedMembership = await loadIncidentMembership(
     testActorRequest,

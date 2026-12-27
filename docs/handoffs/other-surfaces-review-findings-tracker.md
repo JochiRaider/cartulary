@@ -157,8 +157,19 @@ is new. G-48 waits for unit OS-22, which is drafted and held. Three
 findings, F-81 to F-83, are recorded and not planned. On "Commit to
 main" the three built gaps are one commit on `main`, the commit that holds
 this sentence; it is not pushed, and it leaves the other session's
-specification edits uncommitted in the checkout. No other gap of the plan
-is built.
+specification edits uncommitted in the checkout. On "Start Ws-27" its
+six gaps are built (§10.19): a pending authenticator setup is reopened by
+the page that began it and stated with its end time elsewhere; the shell's
+dialogs share the drawer's header; the incident directory and Reference
+packs say one true thing; a failed job says why; a member is changed in
+the member's own card; and `Clear contents` and the Import panel say why
+editing is withheld. G-52, G-69 and G-71 were rewritten before their
+build, and six sentences were accepted first. 73 goldens were refreshed
+once and one is new. Two findings, F-84 and F-85, are recorded and not
+planned. On "Commit WS-27" the six gaps are one commit on `main`, the
+commit that holds this sentence; it is not pushed, and it leaves the other
+session's specification edits uncommitted in the checkout. No other gap of
+the plan is built.
 
 ## 1. How the walk was done
 
@@ -6766,13 +6777,15 @@ three come from the reads of §10.1.
 | F-81 | **A Timeline grid editor opened on a pending cell starts from the saved value.** | Found in WS-25, by reading; no row covers it. Since G-46 a cell whose inspector submission or Clear contents is in flight shows the submitted value under its pending marker. `useTimelineScalarRenderers.tsx` still gives the cell's editor the row's committed value (`committedValues[binding.key]`), and `TimelineScalarEditor` compares its draft against that value to decide whether there is a change. On Hosts, Identities and the generic surfaces the editor reads the value the cell shows. | For the time a write is in flight, opening the cell shows the old text where the cell showed the new one, and typing the submitted value back counts as a change. | Behaviour to decide: whether the editor starts from the shown value, or the cell refuses an editor while such a write is pending. Not planned. |
 | F-82 | **On the entity and generic surfaces a queued write's value is read from two places.** | Found in WS-25, by reading. `EntityWorkbookSurface.tsx` and `GenericWorkbookSurface.tsx` read the managed patch driver's `visibleEdit` first and the cell-write projection's submitted value second. For a queued editor write both hold the value: the driver sets a visible edit at admission, and the projection copies the queue fact's `submitted`. Timeline reads the projection alone. Not examined: which cases only the visible edit holds. One is known, a refused admission keeps a visible edit and has no queue fact. Whether a cell can show the saved value between the acceptance of a queued write and the read that follows it is not measured. | Two sources for one fact can disagree, and a change to one misses the other. | Duplication to trace before any removal. Not planned. |
 | F-83 | **The Timeline conflict adapter returns a handler that nothing reads.** | Found in WS-25 while tracing G-68, by text search. `useTimelineConflictProjectionAdapter.ts` builds `handleMutationConflict` (line 162) and returns it (line 191); no other file names it. It is the only production caller of `parseSameFieldConflict` in `workbookConflictModel.ts`, whose other callers are its unit tests. The dead-code gate does not see an unread member of a returned object. | A second parser of a conflict answer that no path reaches, kept in step by hand. | Removal, of the kind G-59 holds. Not planned. |
+| F-84 | **Two job messages that an analyst now reads describe the system, not the outcome.** | Found in WS-27 while building G-69, by reading the server's failure summaries. Since G-69 a failed job shows its summary's `message`. Most are plain (`Release render failed.`, `Reporting job timed out.`, `Import apply failed.`). Two are not: `Initiating actor is no longer authorized.` (`internal/modules/reporting/reporting_job_worker.go`) and `Job failed closed after exhausting durable handler attempts.` (`internal/platform/jobs/durable_persistence.go`). Not read: every other owner's summaries; the search covered the reporting, import and platform job packages. | An analyst is told about an actor and handler attempts where the account's access or a repeated failure is meant. | Wording on the server, with the strings of G-63. Server tests compare both messages. Not planned. |
+| F-85 | **After a change to a member on a later page the member list returns to its first page.** | Found in WS-27 by the browser row `module.incidents.browser.membership_management_live_pages`, on the real server: the read that follows a confirmed write is `refresh()`, which reads the first page (`incidentMembershipManagementController.ts`). The row has asserted `100 members.` after a save on the second page since before this iteration. So for such a member the card G-70 edits in is not on the page shown afterwards, and focus goes to the list. Not examined: whether a page position stays valid after a membership write. | A keyboard user who changes a member on a later page starts again from the first page, which is what G-70 removes for members on the page shown. | Behaviour to decide: the follow-up read keeps the position shown, where the server allows it. Not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
 the findings" each has a gap. Reading the adopted text for those gaps
 corrected three of the rows, and each says how. F-74 to F-80 were found
 while later steps were drafted or built; each row says where, and none has
-a gap.
+a gap. F-81 to F-85 were found the same way in WS-25 and WS-27.
 
 ### 10.3 Gap register
 
@@ -7458,6 +7471,17 @@ ends (A12, F-31). Visible. Depends on G-41.**
   closed and the command pressed again; the sentence with the time and no
   begin command for a pending state without a key; the command again after
   the time has passed. The Security tab gets a golden; it has none.
+- Built, 2026-12-27 (§10.19). The controller, which lives as long as the
+  page, holds the key; closing the dialog clears the shown setup and keeps
+  the key. The tab's state names three cases, `none`, `held` and
+  `elsewhere`, derived from the key, the state resource and the time.
+  Added to the text above: a reopened setup sends the key alone, because
+  the server reads no proofs for it, so the form asks for none; the key
+  ends with a refused begin, a completed setup, the setup's own expiry, or
+  a later read that reports no pending setup; and when the key and the code
+  entry take the command's place, the section's title takes the focus the
+  command held. The golden is the tab at rest,
+  `account-settings-security`.
 
 **G-51. Shell panels share one header and keep their own heights (F-33,
 F-34, F-36). Visible.**
@@ -7481,6 +7505,12 @@ F-34, F-36). Visible.**
   content's left edge in the drawer and in a dialog; the summary's label
   spacing is equal with and without a review in the lifecycle card; the
   three dialogs draw `PanelHeader`.
+- Built, 2026-12-27 (§10.19). The rule behind F-36: a card of the
+  Controls grid is stretched to its row's height and, with no
+  `align-content`, spread its own rows over the spare height. Every card
+  of that panel now packs its rows at the start. `DeploymentUserActionDialog`
+  draws the header and a padded body itself, so its two callers pass a
+  context, a title and a close label and no style.
 
 **G-52. A status says one true thing (F-47, F-49). Visible.**
 
@@ -7506,6 +7536,15 @@ F-34, F-36). Visible.**
   the directory move. Passes when, in addition: as the account with no
   incident one sentence is shown, and with incidents the count is shown
   once.
+- Rewritten before the build, 2026-12-27: the status cannot say nothing.
+  It is the directory's one live region, so an empty status would leave an
+  empty result unannounced. The model words both empty results, without a
+  search (`No incidents are visible for this session yet.`, which the
+  empty state already said) and with one (`No visible incidents match this
+  query.`, likewise); the empty state draws that sentence, and the status
+  keeps it for assistive technology and is not drawn while the empty state
+  shows it. The sentence `No visible incidents yet.` goes. Built in
+  §10.19.
 
 #### Network Analysis (WS-28)
 
@@ -7917,6 +7956,17 @@ Built 2026-12-27.**
   and none for a succeeded one. A browser row that fails a report job
   reads the reason; none exists today, so the gap first finds how the
   harness can fail a report job, or records that it cannot.
+- Rewritten before the build, 2026-12-27, on the maintainer's answer "The
+  job's message": the function words no code. It shows the summary's own
+  `message`, which Core 01 keeps "compact and generic" and each owner
+  writes for this purpose, through the filter the client already applies
+  to every server message (`safePublicText`), and a sentence from
+  `retryable`. A summary with no usable message reads `The job gave no
+  reason.` The three sentences were accepted on 2026-12-27. A third site is
+  added: the Import panel printed the bare code after its failure sentence
+  and now prints the reason. The reason joins the job's one status
+  statement in Reporting, so a failed job is announced once. Built in
+  §10.19; the wording of two server messages is finding F-84.
 
 **G-70. A member is edited where the member is (F-70). Visible. D-22
 accepted.**
@@ -7948,6 +7998,16 @@ accepted.**
   five seconds, and focus on the member's `Change role`; each fails before
   the change. The panel's recovery rows pass unchanged. The goldens are
   reviewed and refreshed once.
+- Built, 2026-12-27 (§10.19). Three things came out differently from the
+  text above. Focus returns to the command that opened the form, which is
+  `Remove incident access` when a removal review is cancelled; after a
+  confirmed removal the list takes it, because the member is leaving. A
+  form for a member that the page shown does not list keeps the head
+  position, with its `Saved role` line; in the member's card that line is
+  not drawn, since the card states the role. And the panel alone places
+  focus when a form closes: the draft's departure dialog no longer names a
+  fallback, which sent focus to the heading before the panel could return
+  it. The sentence for `Save role` was accepted on 2026-12-27.
 
 **G-71. A command that writes is unavailable where editing is withheld,
 and says why (F-71). Visible. Unit OS-29 adopted.**
@@ -7973,6 +8033,15 @@ and says why (F-71). Visible. Unit OS-29 adopted.**
 - Passes when: a browser row as the viewer finds `Clear contents`
   unavailable with its reason, the Import panel's sentence, and `Reason`
   not editable; as the editor the same row finds all three as today.
+- Rewritten before the build, 2026-12-27: `Reason` was already read-only
+  for a member who is not an admin, which is Design's
+  `text_input.read_only`; the walk read its paint, which is the field
+  part's (G-72). This gap ties the field's description to the sentence the
+  panel already states. `Clear contents` takes its reason from the grid's
+  declared state, as unit OS-29 says, not from the surface. The Import
+  sentence was accepted on 2026-12-27; it is drawn for a role that cannot
+  import and not for a closed incident, which states its own. Built in
+  §10.19.
 
 **G-72. A text field and a select are layer parts (F-65, F-73). Structure,
 visible. Unit OS-30 adopted.**
@@ -8196,6 +8265,8 @@ OS-18).
 | 2026-12-27 | "Commit ws-24". | The built part of WS-24 (G-43 and G-45) is one commit on `main`, the commit that holds this row: 47 files, among them 22 product files, ten unit test files, four browser-test files, two catalog files and the ownership manifest with the regenerated render index, six source guides and this tracker. No golden and no specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification and Core 04 stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is six commits ahead of `origin/main`. |
 | 2026-12-27 | "Start WS-25". | G-46, G-47 and G-68 built (§10.18); G-48 not started, it waits for unit OS-22. The cell-write projection carries the value a pending write submitted where the client holds it: owners outside the queue report `cellWrites()` with the scalar value of an inspector submission and the empty value of Clear contents, and none for a paste, a fill and a tag assignment. An answered state built for the time between the answer and the next read was removed when a forced-order browser check passed without it. `WorkbookInspectorDetails.tsx` draws `Update` once, beside the unsaved change's title, while a draft exists; the editor's `actions` slot and three `Update` buttons are gone, and the keys send nothing without a draft. `planTimelineConflictPlace` places a conflict at the draft its own field captured. Three tests of the old rules were restated after the suites. Two goldens refreshed once, one new capture `workbook-inspector-compact-edit`; the visual suite then passes twice. Findings F-81 to F-83 recorded, not planned. Nothing committed. |
 | 2026-12-27 | "Commit to main". | The built part of WS-25 (G-46, G-47 and G-68) is one commit on `main`, the commit that holds this row: 44 files, among them 16 product files, eight unit test files, five browser-test files, three goldens with the golden manifest, five catalog and registry files with the regenerated render index, four source guides and this tracker. No specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification, Core 04 and the harness specification stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is seven commits ahead of `origin/main`. |
+| 2026-12-27 | "Start Ws-27". | G-50 to G-52 and G-69 to G-71 built (§10.19). G-52, G-69 and G-71 were rewritten in §10.3 before their build; the maintainer chose the job's own message for G-69 and accepted six sentences in the question dialog. `accountSecurityModel.ts` keeps its begin key while the setup is pending and derives `none`, `held` or `elsewhere`; the shell's three remaining dialogs draw `PanelHeader`; `incidentDirectoryStatusText` words both empty results and the `N loaded` badge is gone; `commonJobFailureText` words a failed job in three panels; the membership form opens in the member's card, `Save role` waits for a different role, and a settled confirmation is a transient status; `Clear contents` takes the grid's read-only reason and the Import panel names the roles that can import. Every new check failed before its change or fails with it switched off. Three tests of the old rules were restated after runs found them, two in the functional suite and one in the membership visual test, where a race with the timed confirmation was also removed. 73 goldens refreshed once after review, one new capture `account-settings-security`; the visual suite then passes twice. Findings F-84 and F-85 recorded, not planned. Nothing committed. |
+| 2026-12-27 | "Commit WS-27". | WS-27 (G-50 to G-52 and G-69 to G-71) is one commit on `main`, the commit that holds this row: 139 files, among them 27 product files, ten unit test files, sixteen browser-test files, 74 goldens with the golden manifest, five catalog and registry files with the regenerated render index, five source guides and this tracker. No specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification, Core 04 and the harness specification stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is eight commits ahead of `origin/main`. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -10580,3 +10651,180 @@ The commit that holds this section does so.
 #### Findings outside the slice
 
 F-81 to F-83, in the table of §10.2. None is planned or fixed.
+
+### 10.19 WS-27: account and shell, 2026-12-27
+
+On the maintainer's "Start Ws-27". The six gaps are built: G-50 to G-52
+and G-69 to G-71. On "Commit WS-27" they are one commit on `main`, the
+commit that holds this section.
+
+#### What reading and running changed
+
+- **G-52, G-69 and G-71 were rewritten in §10.3 before their build.** The
+  directory's status is its one live region and cannot say nothing. The
+  maintainer answered that a failed job shows its summary's own message,
+  so the function words no code. `Reason` was already read-only for a
+  member who is not an admin.
+- **The six new sentences were accepted before they were applied**, in the
+  question dialog of this step: the pending setup begun elsewhere, the
+  three sentences after a failed job's reason, `Choose a different role to
+  save.`, and the Import sentence for a role that cannot import.
+- **Three tests of the old rules were found by runs, not by reading.** The
+  functional suite failed two: one pressed `Clear contents` on a closed
+  incident, and one expected `Remove incident access` beside an open role
+  form. The golden refresh stopped on a third, in the membership visual
+  test, which saved the role a member already held to reach its
+  `confirmed-refresh-failure` capture. Each is restated to the new rule.
+  The refresh changed no golden when it stopped.
+- **A race I had made in two captures.** The membership visual test went
+  on to its removal captures while the five-second confirmation could
+  still be shown. It now waits for the confirmation to leave.
+- **The member list returns to its first page after a write** (F-85). The
+  first run of my new check in `membership_management_live_pages` expected
+  focus on a second-page member's `Change role`; the list had gone back to
+  the first page and focus was on the list. The check is restated to that,
+  and the reset is recorded, not changed.
+- **An order slip, repaired.** I applied G-50's change before its failing
+  check. The check was then run against the starting versions of the two
+  files, where it fails (`ws27-g50-unit-before`), and with the change,
+  where it passes.
+
+#### What is built
+
+- **G-50.** `accountSecurityModel.ts` keeps the key of its begin request
+  for as long as that setup is pending and derives `none`, `held` or
+  `elsewhere` in `authenticatorSetupFor`. A held setup is reopened by the
+  same command with the key alone. `AccountSecurityPanel.tsx` states a
+  setup begun elsewhere with its end time and offers no begin; the setup
+  key and code entry take the begin command's place, and the section's
+  title takes the focus the command held.
+- **G-51.** `DeploymentUserActionDialog.tsx` and `IncidentCreationForm.tsx`
+  draw `PanelHeader`, whose side inset is now the body's. Every card of
+  the Controls grid packs its rows at the start
+  (`IncidentAdminPanel.tsx`).
+- **G-52.** `incidentDirectoryStatusText` words both empty results; the
+  landing draws that sentence once, and the `N loaded` badge and its
+  selector `incidents-count` are gone. `referencePackCancellationShown`
+  keeps the cancellation sentence only until the operation ends.
+- **G-69.** `commonJobFailureText` in `commonJobContract.ts`, used by
+  `ReportingPanel.tsx`, `NetworkFlowMappingPanel.tsx` and
+  `ImportAssistantFeature.tsx`. In Reporting the reason is part of the
+  job's one status statement. `safePublicText` is exported for it.
+- **G-70.** `IncidentMembershipManagementPanel.tsx` draws one
+  `MembershipEditorForm` in the member's card or at the head, a settled
+  confirmation through `useTransientMessageController`, and places focus
+  when a form closes. The model gains `membershipRoleUnchanged` and
+  `membershipConfirmationSettled`; the controller refuses an unchanged
+  role and gains `dismissConfirmation`.
+- **G-71.** `WorkbookViewBar.tsx` takes a `Clear contents` binding with its
+  reason, and Timeline passes the grid's read-only label. The import
+  state carries `roleCanWrite`, and the Import panel states the role
+  sentence from it. `Reason` is described by the lifecycle panel's
+  sentence.
+
+#### What changed for the analyst
+
+- **Security.** Closing the setup dialog loses nothing: the same command
+  shows the same key again. From another page the tab says a setup is
+  pending and when a new one can begin.
+- **Dialogs.** The two deployment-user dialogs and New incident have the
+  header of the Controls drawer, with an icon to close.
+- **Incident directory.** An empty result is said once, and the count is
+  shown once.
+- **Reference packs.** A canceled operation no longer says it "may still
+  finish".
+- **A failed job** says why and whether sending again can help, in
+  Reporting, the Network Analysis mapping and Import.
+- **Memberships.** A member is changed in that member's card. `Save role`
+  waits for a different role. A finished change is confirmed for five
+  seconds and leaves no card, and focus returns to the command used.
+- **Withheld editing.** `Clear contents` is unavailable on a read-only grid
+  with the grid's reason. A viewer reads in the Import panel which roles
+  can import.
+
+#### Tests
+
+Each new check failed before its change or fails with the change switched
+off.
+
+| Gap | Check | Proof |
+| --- | --- | --- |
+| G-50 | Unit: a begun setup is reopened with the key alone; a setup begun elsewhere shows its end time and no begin (`web.application.regression.account_frontend_operation_boundaries_4c0264caa7`). Browser, real server: begin by keyboard, a second page reads the sentence, close and reopen shows the same key (`module.auth.browser.browser_sign_in_exposes_the_ordinary_session_sur_2ec8df6229`). | `ws27-g50-unit-before` fails on the starting files. The browser check has no run without the change. |
+| G-51 | Accessibility rows: the title's left edge is the body's in the drawer and three dialogs; the summary's row spacing is the same with and without a review. | `ws27-g51-a11y-before` fails four rows; `ws27-off-a11y-a` fails the spacing check without the card's alignment. |
+| G-52 | Unit rows of both models; the directory's browser rows read one sentence. | `ws27-g52-dir-m1-20261227a` and `ws27-g52-ref-m1-20261227a` fail. |
+| G-69 | Unit: the reason for a failed job, none for another state, unsafe text dropped (`module.reporting.frontend.retained_jobs`). Browser: an owned route reports the real snapshot job failed, and the status reads the reason. | `ws27-g69-unit-m1` and `ws27-off-rep-a` fail. |
+| G-70 | Unit: the form in the card, `Save role` waiting, no request for an unchanged role, the status confirmation, the focus return, the dismissal. Browser: the same in the accessibility row, and the confirmation leaving in `membership_management_live_pages`. | `ws27-g70-unit-before`, `ws27-g70-m2`, `ws27-g70-m3`, `ws27-off2-a11y-a` and `ws27-off2-inc-a` fail. |
+| G-71 | Browser as the viewer: `Clear contents` unavailable with `Read-only`, `Reason` read-only, the Import sentence; on a closed incident `Closed, read-only`; as an editor no role sentence. Unit: `roleCanWrite` by boundary. | `ws27-g71-viewer-before`, `ws27-g71-closed-before`, `ws27-off-viewer-a` and `ws27-g71-m4` fail. |
+
+Three new unit titles and one new capture are registered in the catalog.
+
+#### Goldens
+
+The visual suite ran before any refresh. 67 captures differed, and six
+more of the membership test were reached only after its restatement. Each
+difference was reviewed against its golden and belongs to a gap:
+
+| Captures | Difference | Gap |
+| --- | --- | --- |
+| 36: all of `membership-audit`, `metadata` and `workbook-preferences`, four of `lifecycle`, four of `account-settings` | The header's side inset alone. | G-51 |
+| 8 more of `account-settings` | The header, and behind the dialog the directory's second sentence gone. | G-51, G-52 |
+| 8 of `incident-create` | The dialog's new header; the badge and the second sentence gone. | G-51, G-52 |
+| 7 of `lifecycle` | The header, and the summary's rows packed at the start. Below the header the difference is confined to the summary's column. | G-51 |
+| 10 of `membership-management` | The form in the member's card, `Add existing account` secondary, the unchanged-role sentence, and `Membership role saved.` with the role `editor` where a no-op save was captured. | G-70 |
+| 3 of `reference-pack` | The cancellation sentence gone from a canceled operation. | G-52 |
+| `account-menu-directory-root` | The badge gone. | G-52 |
+
+The goldens were copied, then refreshed once
+(`ws27-visual-update-b`): 73 changed and one is new,
+`account-settings-security`. Every changed golden equals the image
+reviewed, to the comparison's tolerance, and no other golden changed. The
+suite then passes twice.
+
+#### What ran
+
+| Check | Result |
+| --- | --- |
+| Affected rows of the whole change (`ws27-affected-final-a`) | 745 rows pass. The run's shape check failed on the capture that had no golden yet; `make source-check CHECK=schema` passes after the refresh. |
+| `make browser-e2e SUITE=support`, `accessibility`, `stateful` | 16, 60 and 59 pass. |
+| `make browser-e2e SUITE=functional` | 464 of 466 pass; the two failures were tests of the old rules, restated and rerun alone, where they pass. The suite was not repeated. |
+| `make browser-e2e SUITE=visual` before the refresh | 47 pass; 9 fail on the captures above. |
+| `make browser-e2e SUITE=visual` after the refresh, twice | 56 pass, twice. |
+| `make format`, `make lint CHECK=types`, `frontend`, `frontend-boundary`, `make frontend-fallow-static`, `make source-check CHECK=generated`, `catalog`, `schema`, `make lint-markdown` | Pass. |
+
+The suites ran because the change touches the header of every shell
+dialog and drawer, the view bar of every Timeline surface and five
+panels, and the affected set holds no product browser row.
+
+#### Limits
+
+- **G-50's browser check has no failing run.** Its unit check fails on the
+  starting files. The key ends by four paths; the browser row covers the
+  completed setup, and the unit check a setup begun elsewhere. An expired
+  key and a refused begin have no check of their own.
+- **G-70's focus return holds for a member on the page shown.** For a
+  member on a later page the list returns to its first page (F-85).
+- **G-69 in the browser is proved for a snapshot job in Reporting.** The
+  Network Analysis mapping and the Import panel use the same function and
+  have no browser check of a failed job.
+- **Not walked:** a seeded review session. The Security tab's `elsewhere`
+  state is checked on a second page of one browser, not on a second
+  device.
+- **The restated visual capture** `membership-management-confirmed-refresh-failure`
+  now shows a real change. No capture shows a no-op answer, which the
+  server can still give when another admin set the same role first.
+- **Not run:** `make check`, `make ci`, `make release-check`.
+
+#### The checkout
+
+The checkout still holds another session's uncommitted specification
+edits (Design, Appendix J, the Report Composition specification, Core 04
+and the harness specification) and two untracked trackers. This
+workstream changes none of those files: it adopts no unit. A commit of
+WS-27 takes the workstream's 139 files, among them 27 product files, ten
+unit test files, sixteen browser-test files, 74 goldens with the golden
+manifest, five catalog and registry files, five source guides and this
+tracker, and leaves the rest. The commit that holds this section does so.
+
+#### Findings outside the slice
+
+F-84 and F-85, in the table of §10.2. Neither is planned or fixed.

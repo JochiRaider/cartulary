@@ -8,10 +8,8 @@ import { publicErrorView } from "../services/browserApi";
 import {
   Button,
   type ControlLayoutStyle,
-  IconButton,
   MenuItem,
 } from "../shared/controls/controls";
-import { Icon } from "../shared/controls/icons";
 import { ListAppend } from "../shared/ListAppend";
 import { ListTimestamp } from "../shared/listTimestamp";
 import { DeploymentUserActionDialog } from "./DeploymentUserActionDialog";
@@ -858,7 +856,9 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
         <DeploymentUserActionDialog
           fallbackFocusRef={props.fallbackFocusRef}
           label="Create local user"
-          style={dialogStyle}
+          context="Deployment users"
+          title="Create local user"
+          closeLabel="Close create user"
           onClose={() => {
             void commands.createDialog(false);
           }}
@@ -868,15 +868,6 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
         >
           {(dismiss) => (
             <>
-              <header style={dialogHeaderStyle}>
-                <div>
-                  <p style={sectionEyebrowStyle}>Deployment users</p>
-                  <h3 style={subsectionTitleStyle}>Create local user</h3>
-                </div>
-                <IconButton label="Close create user" onClick={dismiss}>
-                  <Icon id="close" />
-                </IconButton>
-              </header>
               <div style={formGridStyle}>
                 <div>
                   <label htmlFor="admin-create-email" style={labelBlockStyle}>
@@ -1025,7 +1016,15 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
         <DeploymentUserActionDialog
           fallbackFocusRef={props.fallbackFocusRef}
           label="Confirm credential action"
-          style={dialogStyle}
+          context="Credential action"
+          title={
+            credentialDialog === "password"
+              ? "Reset password"
+              : credentialDialog === "totp"
+                ? "Reset TOTP"
+                : "Revoke all sessions"
+          }
+          closeLabel="Close credential action"
           onClose={() => commands.credentialDialog(null)}
           onSubmit={() => {
             if (credentialDialog === "password") void commands.resetPassword();
@@ -1036,21 +1035,6 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
         >
           {(dismiss) => (
             <>
-              <header style={dialogHeaderStyle}>
-                <div>
-                  <p style={sectionEyebrowStyle}>Credential action</p>
-                  <h3 style={subsectionTitleStyle}>
-                    {credentialDialog === "password"
-                      ? "Reset password"
-                      : credentialDialog === "totp"
-                        ? "Reset TOTP"
-                        : "Revoke all sessions"}
-                  </h3>
-                </div>
-                <IconButton label="Close credential action" onClick={dismiss}>
-                  <Icon id="close" />
-                </IconButton>
-              </header>
               <p style={bodyStyle}>
                 {credentialDialog === "password"
                   ? "This resets the selected user's local password, revokes active sessions, and invalidates any pending TOTP bootstrap."
@@ -1173,25 +1157,6 @@ const dialogButtonRowStyle: CSSProperties = {
   justifyContent: "flex-end",
   flexWrap: "wrap",
   gap: "0.75rem",
-};
-
-const dialogHeaderStyle: CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  gap: "1rem",
-  alignItems: "flex-start",
-};
-
-const dialogStyle: CSSProperties = {
-  width: "min(44rem, 100%)",
-  overflow: "auto",
-  display: "grid",
-  gap: "1rem",
-  padding: "1.25rem",
-  borderRadius: "var(--ct-rounded-md)",
-  border: "var(--ct-border-strong)",
-  background: "var(--ct-colors-surface-1)",
-  boxShadow: "var(--ct-elevation-panel)",
 };
 
 const inspectorSectionStyle: CSSProperties = {

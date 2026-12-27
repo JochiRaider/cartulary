@@ -621,12 +621,16 @@ export function useTimelineWorkbookPresentation({
     bulkTag: interaction.ports.bulkTag,
     viewBar: {
       find: find.control,
-      onClearContents: (event: MouseEvent<HTMLButtonElement>) =>
-        handleClearCells(
-          grid.refs.gridHandle.current?.captureClearIntent?.(
-            event.nativeEvent,
-          ) ?? null,
-        ),
+      clearContents: {
+        run: (event: MouseEvent<HTMLButtonElement>) =>
+          handleClearCells(
+            grid.refs.gridHandle.current?.captureClearIntent?.(
+              event.nativeEvent,
+            ) ?? null,
+          ),
+        unavailable:
+          interactionMode.kind === "read_only" ? interactionMode.label : null,
+      },
       addRowDisabled: interactionMode.kind === "read_only",
       chromeMode,
       workingSet: viewBarWorkingSet,

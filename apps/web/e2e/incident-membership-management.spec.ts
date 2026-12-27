@@ -1,5 +1,6 @@
 import {
   incidentLandingTestId,
+  incidentMembershipListTestId,
   incidentMembershipRowTestId,
 } from "@cartulary/ui-contracts";
 import { expect, test } from "./fixtures";
@@ -102,10 +103,21 @@ test("membership management traverses live service pages and adds changes remove
     .getByRole("combobox", { name: /^Role for Later member/u })
     .selectOption("reviewer");
   await panel.getByRole("button", { name: "Save role", exact: true }).click();
+  const saved = panel.getByText("Membership role saved.", { exact: true });
+  await expect(saved).toBeVisible();
+  // The finished change is confirmed in a status, with no card of its own.
+  await expect(saved).toHaveRole("status");
   await expect(
-    panel.getByText("Membership role saved.", { exact: true }),
-  ).toBeVisible();
+    panel.getByRole("region", { name: "Membership operation" }),
+  ).toHaveCount(0);
+  // The read after a write shows the first page, where this member is not
+  // listed, so the list takes the focus the closed form held.
   await expect(panel.getByText(/100 members\./u)).toBeVisible();
+  await expect(panel.getByTestId(incidentMembershipListTestId())).toBeFocused();
+  // The confirmation is a transient one (Design 10.7): it leaves by itself
+  // once focus and the pointer are away from it.
+  await page.mouse.move(2, 2);
+  await expect(saved).toHaveCount(0, { timeout: 15_000 });
   await panel.getByRole("button", { name: "Next", exact: true }).click();
   await panel
     .getByRole("button", {
@@ -113,7 +125,7 @@ test("membership management traverses live service pages and adds changes remove
       exact: true,
     })
     .click();
-  await expect(panel.getByText(/Saved role:/u)).toHaveAttribute(
+  await expect(panel.getByRole("form")).toHaveAttribute(
     "data-membership-version",
     "2",
   );
@@ -252,7 +264,7 @@ test("membership management separates confirmed refresh failure exact create rep
     .first()
     .click();
   expect(fixture.writes).toHaveLength(4);
-  await expect(panel.getByText(/Saved role:/u)).toHaveAttribute(
+  await expect(panel.getByRole("form")).toHaveAttribute(
     "data-membership-version",
     "2",
   );

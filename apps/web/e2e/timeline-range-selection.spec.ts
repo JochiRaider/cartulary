@@ -1658,9 +1658,15 @@ test("Timeline clear rejects mixed derived membership and respects closed access
     ).ok,
   ).toBe(true);
   await expect(grid(page)).toHaveAttribute("aria-readonly", "true");
-  await page
-    .getByRole("button", { name: "Clear contents", exact: true })
-    .click();
+  // On the closed incident the command is unavailable, for the reason the
+  // grid states (Design 8.4), and the grid's key sends nothing.
+  const clearContents = page.getByRole("button", {
+    name: "Clear contents",
+    exact: true,
+  });
+  await expect(clearContents).toBeDisabled();
+  await expect(clearContents).toHaveAccessibleDescription("Closed, read-only");
+  await page.keyboard.press("Delete");
   expect(writes).toEqual([]);
 });
 

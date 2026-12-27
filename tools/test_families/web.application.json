@@ -544,6 +544,7 @@
           "account frontend boundaries dismisses an account action dialog exactly once for explicit Close",
           "account frontend boundaries excludes Security completion after its form retires",
           "account frontend boundaries keeps dialog dismissal and focus stable through lifecycle replay and changing controls",
+          "account frontend boundaries reopens a setup this page began and says when a setup begun elsewhere ends",
           "account frontend boundaries rereads the authenticator state after its own enrollment and keeps focus in its section",
           "account frontend boundaries restores dialog focus to the connected fallback when its trigger is removed",
           "account frontend boundaries shows only the credential fields each authenticator state uses",

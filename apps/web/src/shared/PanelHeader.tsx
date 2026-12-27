@@ -52,7 +52,9 @@ const headerStyle: CSSProperties = {
   justifyContent: "space-between",
   gap: "var(--ct-spacing-md)",
   minWidth: 0,
-  padding: "0.7rem 0.85rem",
+  // The side inset is the one a panel's body uses, so a title starts on the
+  // edge of the content under it.
+  padding: "0.7rem var(--ct-spacing-md)",
   borderBottom: "var(--ct-border-hairline)",
   background: "var(--ct-colors-surface-2)",
 };

@@ -156,6 +156,11 @@ test("Capture account settings drafts pending conflict recovery and responsive s
   await page.setViewportSize({ width: 1280, height: 720 });
   await navigateVisualApplication(page, "/");
   const settings = new AccountSettings(page);
+  // The Security tab at rest: the credential forms its authenticator state
+  // asks for, and the command that begins a setup.
+  await settings.openSecurity();
+  await expect(page.getByTestId(accountTestId("totp-begin"))).toBeVisible();
+  await assertViewportVisualRegression(page, "account-settings-security");
   await settings.openProfile();
   const field = page.getByRole("textbox", { name: "Display name" });
   await field.fill("Account profile draft");

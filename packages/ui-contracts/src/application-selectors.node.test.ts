@@ -332,7 +332,6 @@ describe("@cartulary/ui-contracts application selectors", () => {
       "create-open-button": "landing-create-open-button",
       "create-submit-button": "landing-create-submit-button",
       "create-status": "landing-create-status",
-      "incidents-count": "landing-incidents-count",
       loading: "landing-loading",
       "empty-state": "landing-empty-state",
       "incident-list": "landing-incident-list",

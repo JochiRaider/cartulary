@@ -5,6 +5,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { publicErrorView } from "../services/browserApi";
 import { Button } from "../shared/controls/controls";
+import { listTimestamp } from "../shared/listTimestamp";
 import {
   type AccountSecurityController,
   credentialFormsFor,
@@ -54,6 +55,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
     totpCurrentPassword,
     totpCurrentFactorCode,
     enrollment,
+    setup,
     totpCompleteCode,
   } = snapshot;
   const forms = credentialFormsFor(credentialState);
@@ -218,104 +220,114 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
             >
               {forms.authenticatorTitle}
             </p>
-            <form
-              aria-label="Begin TOTP enrollment"
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                commands.begin();
-              }}
-            >
-              {forms.provesActiveFactor ? (
-                <div style={formGridStyle}>
-                  <label
-                    htmlFor="account-totp-current-password"
-                    style={labelBlockStyle}
-                  >
-                    Current password
-                  </label>
-                  <input
-                    data-testid={accountTestId("totp-current-password")}
-                    id="account-totp-current-password"
-                    autoComplete="current-password"
-                    aria-invalid={
-                      fieldErrors.totpCurrentPassword ? true : undefined
-                    }
-                    aria-describedby={
-                      fieldErrors.totpCurrentPassword
-                        ? "account-totp-current-password-error"
-                        : undefined
-                    }
-                    style={inputStyle}
-                    type="password"
-                    value={totpCurrentPassword}
-                    onChange={(event) => {
-                      commands.change(
-                        "totpCurrentPassword",
-                        event.target.value,
-                      );
-                    }}
-                  />
-                  {fieldErrors.totpCurrentPassword ? (
-                    <p
-                      id="account-totp-current-password-error"
-                      style={errorStyle}
+            {setup.kind === "elsewhere" ? (
+              <p>
+                An authenticator setup was started and is not finished. Finish
+                it where it was started, or begin a new one after{" "}
+                {listTimestamp(setup.until)}.
+              </p>
+            ) : enrollment ? null : (
+              <form
+                aria-label="Begin TOTP enrollment"
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  commands.begin();
+                }}
+              >
+                {/* A setup this page began is reopened without proofs: the
+                  server reads none for it (Core 01 REQ-01-525). */}
+                {forms.provesActiveFactor && setup.kind !== "held" ? (
+                  <div style={formGridStyle}>
+                    <label
+                      htmlFor="account-totp-current-password"
+                      style={labelBlockStyle}
                     >
-                      {fieldErrors.totpCurrentPassword}
-                    </p>
-                  ) : null}
-                  <label
-                    htmlFor="account-totp-current-factor"
-                    style={labelBlockStyle}
-                  >
-                    Current TOTP code
-                  </label>
-                  <input
-                    data-testid={accountTestId("totp-current-factor")}
-                    id="account-totp-current-factor"
-                    autoComplete="one-time-code"
-                    aria-invalid={
-                      fieldErrors.totpCurrentFactorCode ? true : undefined
-                    }
-                    aria-describedby={
-                      fieldErrors.totpCurrentFactorCode
-                        ? "account-totp-current-factor-error"
-                        : undefined
-                    }
-                    style={inputStyle}
-                    value={totpCurrentFactorCode}
-                    onChange={(event) => {
-                      commands.change(
-                        "totpCurrentFactorCode",
-                        event.target.value,
-                      );
-                    }}
-                  />
-                  {fieldErrors.totpCurrentFactorCode ? (
-                    <p
-                      id="account-totp-current-factor-error"
-                      style={errorStyle}
+                      Current password
+                    </label>
+                    <input
+                      data-testid={accountTestId("totp-current-password")}
+                      id="account-totp-current-password"
+                      autoComplete="current-password"
+                      aria-invalid={
+                        fieldErrors.totpCurrentPassword ? true : undefined
+                      }
+                      aria-describedby={
+                        fieldErrors.totpCurrentPassword
+                          ? "account-totp-current-password-error"
+                          : undefined
+                      }
+                      style={inputStyle}
+                      type="password"
+                      value={totpCurrentPassword}
+                      onChange={(event) => {
+                        commands.change(
+                          "totpCurrentPassword",
+                          event.target.value,
+                        );
+                      }}
+                    />
+                    {fieldErrors.totpCurrentPassword ? (
+                      <p
+                        id="account-totp-current-password-error"
+                        style={errorStyle}
+                      >
+                        {fieldErrors.totpCurrentPassword}
+                      </p>
+                    ) : null}
+                    <label
+                      htmlFor="account-totp-current-factor"
+                      style={labelBlockStyle}
                     >
-                      {fieldErrors.totpCurrentFactorCode}
-                    </p>
-                  ) : null}
+                      Current TOTP code
+                    </label>
+                    <input
+                      data-testid={accountTestId("totp-current-factor")}
+                      id="account-totp-current-factor"
+                      autoComplete="one-time-code"
+                      aria-invalid={
+                        fieldErrors.totpCurrentFactorCode ? true : undefined
+                      }
+                      aria-describedby={
+                        fieldErrors.totpCurrentFactorCode
+                          ? "account-totp-current-factor-error"
+                          : undefined
+                      }
+                      style={inputStyle}
+                      value={totpCurrentFactorCode}
+                      onChange={(event) => {
+                        commands.change(
+                          "totpCurrentFactorCode",
+                          event.target.value,
+                        );
+                      }}
+                    />
+                    {fieldErrors.totpCurrentFactorCode ? (
+                      <p
+                        id="account-totp-current-factor-error"
+                        style={errorStyle}
+                      >
+                        {fieldErrors.totpCurrentFactorCode}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+                <div style={buttonRowStyle}>
+                  <Button
+                    tone="primary"
+                    data-testid={accountTestId("totp-begin")}
+                    type="submit"
+                    disabled={
+                      transportPending ||
+                      operation.kind === "pending" ||
+                      operation.kind === "uncertain"
+                    }
+                  >
+                    Begin TOTP enrollment
+                  </Button>
                 </div>
-              ) : null}
-              <div style={buttonRowStyle}>
-                <Button
-                  tone="primary"
-                  data-testid={accountTestId("totp-begin")}
-                  type="submit"
-                  disabled={
-                    transportPending ||
-                    operation.kind === "pending" ||
-                    operation.kind === "uncertain"
-                  }
-                >
-                  Begin TOTP enrollment
-                </Button>
-              </div>
-            </form>
+              </form>
+            )}
             {enrollment ? (
               <EnrollmentSetup focusOnEnd={authenticatorTitle}>
                 <div style={detailGridStyle}>
@@ -439,9 +451,10 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
 }
 
 /**
- * The setup key and code entry of one enrollment. The block leaves when its
- * enrollment completes or expires; focus it held then moves to the section's
- * title, which names what the section now does.
+ * The setup key and code entry of one enrollment. The block arrives in place
+ * of the command that began it and leaves when its enrollment completes or
+ * expires; focus that either held then moves to the section's title, which
+ * names what the section now does.
  */
 function EnrollmentSetup({
   focusOnEnd,
@@ -454,6 +467,10 @@ function EnrollmentSetup({
   useLayoutEffect(() => {
     const element = block.current;
     if (!element) return;
+    // The block takes the place of the command that began it, so focus that
+    // command held has nowhere to be: the section's title takes it, and the
+    // key and the code entry follow it in reading order.
+    if (document.activeElement === document.body) focusOnEnd.current?.focus();
     // Whether the block holds focus. Its command keeps focus while its
     // request is pending, so a blur is the analyst leaving the block unless
     // it names a destination inside it.

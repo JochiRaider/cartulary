@@ -20,7 +20,7 @@ and the [Import Assistant](../workbook/features/README.md) supplies presentation
 | [WorkbookImportController.ts](WorkbookImportController.ts) | Workbook import workflow owner for upload, mapping, approval, selection, apply, and recovery. |
 | [workbookImportBinding.ts](workbookImportBinding.ts) | Feature-owned presentation inputs with typed extension route readiness. |
 | [workbookImportMapping.ts](workbookImportMapping.ts) | Workbook mapping drafts, advisory suggestions, validation, request construction, and clipboard rectangles. |
-| [workbookImportState.ts](workbookImportState.ts) | Workbook import session, unit, and operation state with apply blockers and outcome projections. |
+| [workbookImportState.ts](workbookImportState.ts) | Workbook import session, unit, and operation state with apply blockers and outcome projections. `roleCanWrite` says whether the member's role may import at all, apart from a closed incident, so the panel can state that reason. |
 
 ## Tests
 

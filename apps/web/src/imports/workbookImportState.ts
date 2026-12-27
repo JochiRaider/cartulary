@@ -31,6 +31,11 @@ export type WorkbookImportState = {
   readonly revision: number;
   readonly access: "active" | "paused" | "unavailable";
   readonly canWrite: boolean;
+  /**
+   * Whether the bound member's role may import at all. A role that may not is
+   * a reason the panel states; a closed incident states its own.
+   */
+  readonly roleCanWrite: boolean;
   readonly file: File | null;
   readonly session: ImportSessionResource | null;
   readonly units: readonly ImportUnitState[];
@@ -51,6 +56,7 @@ export function initialWorkbookImportState(): WorkbookImportState {
     revision: 0,
     access: "unavailable",
     canWrite: false,
+    roleCanWrite: true,
     file: null,
     session: null,
     units: [],

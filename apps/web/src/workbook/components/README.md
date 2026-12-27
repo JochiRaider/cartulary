@@ -30,7 +30,7 @@ mutation state in [runtime](../runtime/README.md), and geometry in
 | [WorkbookGroupControl.tsx](WorkbookGroupControl.tsx) | Exact contract-declared grouping selector. |
 | [WorkbookShellViewBarControls.tsx](WorkbookShellViewBarControls.tsx) | Stateless query-to-view-bar binding shared by the shell and Timeline fixture; shell-only Saved View, preset, subject and visibility composition. |
 | [WorkbookSortControl.tsx](WorkbookSortControl.tsx) | Complete ordered-sort add, direction, priority, removal, and limit menu. |
-| [WorkbookViewBar.tsx](WorkbookViewBar.tsx) | The one owner of the view bar's order and allocation: a leading group (Return, the view group at its one size in every band, Sort, Filters, Group, Columns), one flexible gap, and a trailing group (Clear contents, Find, Inspect value, Inspect, Add row). Surfaces pass bindings and never place a control themselves. |
+| [WorkbookViewBar.tsx](WorkbookViewBar.tsx) | The one owner of the view bar's order and allocation: a leading group (Return, the view group at its one size in every band, Sort, Filters, Group, Columns), one flexible gap, and a trailing group (Clear contents, Find, Inspect value, Inspect, Add row). Surfaces pass bindings and never place a control themselves. `Clear contents` takes a binding that says why it is unavailable; Timeline passes the grid's declared read-only label (Design 8.4). |
 
 Query and View options composition keeps one command/draft owner. Panels use
 native manual top-layer popovers and the existing viewport-placement port with

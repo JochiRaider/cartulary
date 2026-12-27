@@ -17,6 +17,7 @@ import {
   directoryCanLoadMore,
   IncidentDirectoryController,
   type IncidentDirectoryPorts,
+  incidentDirectoryStatusText,
 } from "./incidentDirectoryModel";
 import { useIncidentDirectory } from "./useIncidentDirectory";
 
@@ -131,7 +132,7 @@ describe("incident directory operation", () => {
     expect(ports.list.mock.calls[1]?.[0].query.search).toBe("Beta");
   });
   it("submits status immediately with the current search and cancels debounce", async () => {
-    const { controller, ports } = setup();
+    const { controller, ports, pending } = setup();
     controller.changeSearch("Beta");
     controller.changeStatus("closed");
     await vi.advanceTimersByTimeAsync(180);
@@ -140,6 +141,25 @@ describe("incident directory operation", () => {
       search: "Beta",
       statusFilter: "closed",
     });
+    // The status of an empty result says which emptiness it is, from the
+    // query the result answers.
+    pending[1]?.resolve(success([]));
+    await settle();
+    const empty = controller.getSnapshot();
+    expect(incidentDirectoryStatusText(empty)).toBe(
+      "No visible incidents match this query.",
+    );
+    const unfiltered = { search: "", statusFilter: "all" } as const;
+    expect(
+      incidentDirectoryStatusText({
+        ...empty,
+        query: unfiltered,
+        acceptedQuery: unfiltered,
+      }),
+    ).toBe("No incidents are visible for this session yet.");
+    expect(incidentDirectoryStatusText({ ...empty, incidents: [beta] })).toBe(
+      "1 incident.",
+    );
   });
   it("retains previous accepted rows during replacement and ordinary failure", async () => {
     const { controller, pending } = setup();

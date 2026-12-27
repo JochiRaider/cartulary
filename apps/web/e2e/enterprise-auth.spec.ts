@@ -215,9 +215,9 @@ test("handles enterprise session root landing for zero, one, multiple, and disap
   await expect(
     page.getByTestId(landingIncidentCardTestId(multipleIncidentB)),
   ).toBeVisible();
-  await expect(
-    page.getByTestId(incidentLandingTestId("incidents-count")),
-  ).toHaveText("2 loaded");
+  await expect(page.getByTestId(incidentLandingTestId("status"))).toHaveText(
+    "2 incidents.",
+  );
   await expect(page).not.toHaveURL(/incident_id=/);
 
   await sessionTracker.loginTrackedUser(page, {

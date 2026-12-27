@@ -73,8 +73,8 @@ Workbook internals are documented in the [workbook guide](../workbook/README.md)
 | [accountInputValidation.ts](accountInputValidation.ts) | Account email and provisioning-password validation shared by account controls. |
 | [accountOperation.ts](accountOperation.ts) | Normalizes account-operation failures into safe public errors. |
 | [accountPanelStyles.ts](accountPanelStyles.ts) | Shared account-panel form, card, action, and feedback styles. |
-| [accountSecurityModel.ts](accountSecurityModel.ts) | Credential and security-operation controller bound to the current account session. `credentialFormsFor` is the one table of what the credential forms ask for in each authenticator state: proofs of the active factor only when one exists (Core 01 REQ-01-524, REQ-01-525), and no form until the state has been read. The commands send only what that table names, and an enrollment that leaves the session open reads the state again. |
-| [AccountSecurityPanel.tsx](AccountSecurityPanel.tsx) | Account security controls for credentials, password changes, TOTP, and session actions. The forms and the authenticator section's title come from `credentialFormsFor`; the setup key and code entry exist only while an enrollment is held, and focus they held moves to the section's title when they leave. |
+| [accountSecurityModel.ts](accountSecurityModel.ts) | Credential and security-operation controller bound to the current account session. `credentialFormsFor` is the one table of what the credential forms ask for in each authenticator state: proofs of the active factor only when one exists (Core 01 REQ-01-524, REQ-01-525), and no form until the state has been read. The commands send only what that table names, and an enrollment that leaves the session open reads the state again. The controller keeps the key of its begin request for as long as that setup is pending, so the same command reopens the setup after the dialog was closed (REQ-01-525); `authenticatorSetupFor` derives from the key, the state and the time whether a setup is none, held by this page, or begun elsewhere. |
+| [AccountSecurityPanel.tsx](AccountSecurityPanel.tsx) | Account security controls for credentials, password changes, TOTP, and session actions. The forms and the authenticator section's title come from `credentialFormsFor`; the setup key and code entry exist only while an enrollment is held and take the place of the begin command, and focus that either held moves to the section's title when it leaves. A setup begun elsewhere is stated with its end time and offers no begin. |
 | [AccountSettingsDialog.tsx](AccountSettingsDialog.tsx) | Account-settings dialog that hosts profile, appearance, and security panels. Its header is the shared [PanelHeader](../shared/PanelHeader.tsx). |
 | [accountSettingsEditing.test.tsx](accountSettingsEditing.test.tsx) | Tests profile retry, accessible field validation, and draft preservation during refresh. |
 | [accountSettingsModel.node.test.ts](accountSettingsModel.node.test.ts) | Tests account edit admission, revision acknowledgements, conflicts, and explicit review. |
@@ -110,11 +110,11 @@ abandoned rendering do not subscribe, dispatch or change active bindings.
 
 | File | Responsibility |
 | --- | --- |
-| [IncidentCreationForm.tsx](IncidentCreationForm.tsx) | Incident-creation form with field errors, pending feedback, and recovery actions. |
+| [IncidentCreationForm.tsx](IncidentCreationForm.tsx) | Incident-creation form with field errors, pending feedback, and recovery actions. Its dialog takes its header from `PanelHeader`. |
 | [incidentCreationModel.node.test.ts](incidentCreationModel.node.test.ts) | Tests exact creation payloads, synchronous admission, uncertain replay, and late-response rejection. |
 | [incidentCreationModel.ts](incidentCreationModel.ts) | Incident-creation drafts, request capture, operation recovery, and successful workbook handoff. |
 | [incidentDirectoryModel.test.ts](incidentDirectoryModel.test.ts) | Tests search debounce, immediate filter application, continuation, and obsolete-response suppression. |
-| [incidentDirectoryModel.ts](incidentDirectoryModel.ts) | Incident directory query controller with search, filtering, continuation, and read-state feedback. |
+| [incidentDirectoryModel.ts](incidentDirectoryModel.ts) | Incident directory query controller with search, filtering, continuation, and read-state feedback. `incidentDirectoryStatusText` is the one wording of the directory's status, an empty result with and without a query included; the landing draws it once. |
 | [useIncidentCreation.ts](useIncidentCreation.ts) | React binding for incident-creation drafts, submission, recovery, and navigation handoff. |
 | [useIncidentDirectory.ts](useIncidentDirectory.ts) | React binding for membership-scoped incident directory queries and continuation. |
 
@@ -152,7 +152,7 @@ abandoned rendering do not subscribe, dispatch or change active bindings.
 | [incidentMembershipManagementLifecycle.test.tsx](incidentMembershipManagementLifecycle.test.tsx) | Tests membership draft lifetime, role-loss retirement, and account or incident access boundaries. |
 | [incidentMembershipManagementModel.ts](incidentMembershipManagementModel.ts) | Membership page, authority, draft, review, and mutation-attempt models. |
 | [IncidentMembershipManagementPanel.test.tsx](IncidentMembershipManagementPanel.test.tsx) | Tests reviewed membership writes, permission-sensitive controls, and dirty-input departure review. |
-| [IncidentMembershipManagementPanel.tsx](IncidentMembershipManagementPanel.tsx) | Membership browsing, add/edit/remove review, operation recovery, and departure controls. |
+| [IncidentMembershipManagementPanel.tsx](IncidentMembershipManagementPanel.tsx) | Membership browsing, add/edit/remove review, operation recovery, and departure controls. A change to a listed member is made in that member's card, in place of its commands; an added account has its form at the head of the list. `Save role` waits for a role that differs from the saved one. A change whose follow-up reads are done is confirmed for a moment in a status (Design 10.7); every other operation state keeps its card. The panel alone places focus when a form closes: on the command that opened it, or on the list when the member is gone. |
 | [createIncidentMembershipManagementWorkflow.ts](createIncidentMembershipManagementWorkflow.ts) | Feature adapter for membership browsing, reviewed mutations, and departure review. |
 
 ## Incident membership audit
@@ -190,7 +190,7 @@ abandoned rendering do not subscribe, dispatch or change active bindings.
 
 | File | Responsibility |
 | --- | --- |
-| [DeploymentUserActionDialog.tsx](DeploymentUserActionDialog.tsx) | Reviewed deployment-user action dialog for the selected administrative operation. |
+| [DeploymentUserActionDialog.tsx](DeploymentUserActionDialog.tsx) | Reviewed deployment-user action dialog for the selected administrative operation. It draws `PanelHeader` and a padded body, so a caller passes a context, a title and a close label and no style. |
 | [DeploymentUserLeaveDialog.tsx](DeploymentUserLeaveDialog.tsx) | Departure review for unresolved deployment-user edits and operations. |
 | [deploymentUsersModel.node.test.ts](deploymentUsersModel.node.test.ts) | Tests user browsing activation, uncertain-operation review, stale pages, and cursor recovery. |
 | [deploymentUsersModel.ts](deploymentUsersModel.ts) | Deployment-user browsing and administrative-operation controller tied to session authority. |
@@ -216,7 +216,7 @@ abandoned rendering do not subscribe, dispatch or change active bindings.
 | [referencePackAdminController.node.test.ts](referencePackAdminController.node.test.ts) | Tests Reference Pack operation capture, replay reconciliation, and capability-loss retirement. |
 | [referencePackAdminController.ts](referencePackAdminController.ts) | Reference Pack catalog reads, upload/reload operations, job observation, and authority retirement. |
 | [referencePackAdminModel.node.test.ts](referencePackAdminModel.node.test.ts) | Tests Reference Pack read generations, version identity, ordering, and search normalization. |
-| [referencePackAdminModel.ts](referencePackAdminModel.ts) | Reference Pack query, resource identity, authority, paging, and operation-state models. |
+| [referencePackAdminModel.ts](referencePackAdminModel.ts) | Reference Pack query, resource identity, authority, paging, and operation-state models. `referencePackCancellationShown` keeps an acknowledged cancellation's sentence only until its operation ends. |
 | [ReferencePackAdminPanel.test.tsx](ReferencePackAdminPanel.test.tsx) | Reference-pack administration panel tests. |
 | [ReferencePackAdminPanel.tsx](ReferencePackAdminPanel.tsx) | Reference-pack administration panel UI for import, reload, cancellation, and job-status controls. |
 | [useReferencePackAdmin.ts](useReferencePackAdmin.ts) | React binding and presentation projection for Reference Pack administration. |

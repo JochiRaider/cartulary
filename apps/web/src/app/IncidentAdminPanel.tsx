@@ -380,6 +380,8 @@ const cardStyle = {
   background: "var(--ct-colors-surface-1)",
   padding: "1rem",
   display: "grid",
+  // A card stretched to its neighbour's height keeps its rows together.
+  alignContent: "start",
   gap: "0.85rem",
 };
 

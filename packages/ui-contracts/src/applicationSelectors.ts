@@ -88,7 +88,6 @@ type IncidentLandingSelector =
   | "incident-key"
   | "incident-list"
   | "incident-title"
-  | "incidents-count"
   | "loading"
   | "refresh"
   | "return"
@@ -252,7 +251,6 @@ const incidentLandingTestIds = Object.freeze({
   "incident-key": "landing-incident-key",
   "incident-list": "landing-incident-list",
   "incident-title": "landing-incident-title",
-  "incidents-count": "landing-incidents-count",
   loading: "landing-loading",
   refresh: "landing-refresh",
   return: "landing-return",
