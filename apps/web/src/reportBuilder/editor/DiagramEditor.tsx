@@ -4,7 +4,15 @@ import {
   type Slide,
 } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { Button } from "../../shared/controls/controls";
 
 import { useBuilder } from "../builderContext";
@@ -18,14 +26,23 @@ import {
 import { moveBlockToNewSlide, movingGivesRoom } from "./blockEdits";
 import { diagramFaultAnnouncement, diagramFaultMessage } from "./diagramFaults";
 
+// The text field brings the editor library with it, so it is a module of
+// its own. Its load starts with the builder's and beside it: the builder
+// shows without waiting for the library, and a connection lost afterwards
+// cannot keep a diagram's text from being edited.
+const diagramTextField = import("./diagramText/DiagramTextField");
+const DiagramTextField = lazy(() => diagramTextField);
+
 const smallTextMessage = "This diagram's text will print small.";
 const splitLabel = "Move to new slide";
 
 /**
  * A diagram block's Mermaid text (design §13.2): the reason it is not drawn,
  * the first line that keeps a flowchart from being edited as a drawing, and
- * the small-text caution with its split. The drawing is the slide's on the
- * canvas beside the drawer, which follows the text as it changes.
+ * the small-text caution with its split. The field marks the line either
+ * message names, and the message is the field's description. The drawing is
+ * the slide's on the canvas beside the drawer, which follows the text as it
+ * changes.
  */
 export function DiagramEditor({
   slide,
@@ -39,8 +56,9 @@ export function DiagramEditor({
   readonly edit: (edit: DeckEdit) => boolean;
 }) {
   const { announce } = useBuilder();
-  const textId = useId();
+  const labelId = useId();
   const errorId = useId();
+  const textOnlyId = useId();
   const blockId = block.block_id;
   const fault = report?.diagrams.get(blockId)?.fault ?? null;
   const smallText = report?.smallText.get(blockId);
@@ -63,6 +81,7 @@ export function DiagramEditor({
     : reading.reason !== "not_flowchart"
       ? reading.line
       : null;
+  const textOnly = fault === null && unread !== null;
   const canSplit = movingGivesRoom(slide, blockId);
 
   // REQ-RC-141: once the analyst leaves the text, a box the text no longer
@@ -139,22 +158,28 @@ export function DiagramEditor({
       data-testid={reportBuilderTestId("diagram-editor")}
     >
       <div className="rb-block-field">
-        <label htmlFor={textId}>Mermaid text</label>
-        <textarea
-          aria-describedby={fault ? errorId : undefined}
-          aria-invalid={fault ? true : undefined}
-          className="rb-textarea rb-block-mermaid"
-          data-testid={reportBuilderTestId("diagram-text")}
-          id={textId}
-          onBlur={leaveText}
-          onChange={(event) => {
-            const value = event.target.value;
-            if (edit((document) => setDiagramMermaid(document, blockId, value)))
-              typed.current = true;
-          }}
-          spellCheck={false}
-          value={block.diagram.mermaid}
-        />
+        {/* The field is no form control, so its name is no label element. */}
+        <span id={labelId}>Mermaid text</span>
+        <Suspense fallback={<pre className="rb-block-mermaid">{mermaid}</pre>}>
+          <DiagramTextField
+            describedBy={fault ? errorId : textOnly ? textOnlyId : null}
+            invalid={fault !== null}
+            labelledBy={labelId}
+            marks={{
+              invalid: fault?.line ?? null,
+              unread: textOnly ? unread : null,
+            }}
+            onChange={(value) => {
+              const taken = edit((document) =>
+                setDiagramMermaid(document, blockId, value),
+              );
+              if (taken) typed.current = true;
+              return taken;
+            }}
+            onLeave={leaveText}
+            value={mermaid}
+          />
+        </Suspense>
       </div>
       {fault ? (
         <p
@@ -165,10 +190,11 @@ export function DiagramEditor({
           {diagramFaultMessage(fault)}
         </p>
       ) : null}
-      {fault === null && unread !== null ? (
+      {textOnly ? (
         <p
           className="rb-muted"
           data-testid={reportBuilderTestId("diagram-text-only")}
+          id={textOnlyId}
         >
           Edited as text only: the drawing editor cannot read line {unread}.
         </p>

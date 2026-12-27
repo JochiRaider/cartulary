@@ -15,6 +15,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ink, paper, slideText } from "./colors.ts";
 import { deckIconGlyphs, deckIconNames } from "./deck-icons.ts";
 import type { DiagramResult, MermaidEngine } from "./diagram.ts";
+import {
+  allowedDiagramType,
+  diagramHeaders,
+  diagramHeaderType,
+  diagramTypes,
+} from "./diagram-checks.ts";
 import type {
   Block,
   DiagramBody,
@@ -900,6 +906,34 @@ describe("slide kit drawing in Chromium", () => {
         { reason: "diagram_construct_refused", construct: "icon" },
         { reason: "diagram_construct_refused", construct: "icon" },
       ]);
+      // Each word the kit says begins a diagram of an allowed type is one
+      // the pinned Mermaid detects as that type, and the kit's reading of a
+      // text's first word agrees with Mermaid's for every type it allows.
+      const begun = diagramTypes.flatMap((type) =>
+        diagramHeaders[type].map((word) => ({ type, word })),
+      );
+      const detected = await page.evaluate(
+        (words) => {
+          const { kit } = globalThis as unknown as KitGlobal;
+          return words.map((word) => {
+            try {
+              return kit.mermaid.detectType(`${word}\n  A`);
+            } catch {
+              return null;
+            }
+          });
+        },
+        begun.map(({ word }) => word),
+      );
+      expect(
+        detected.map((type) =>
+          type === null ? null : allowedDiagramType(type),
+        ),
+      ).toEqual(begun.map(({ type }) => type));
+      expect(
+        begun.map(({ word }) => diagramHeaderType(`${word}\n  A`)),
+      ).toEqual(begun.map(({ type }) => type));
+      expect(begun).toHaveLength(15);
       // Nothing reached Mermaid's drawing: no request left the page.
       expect(outside).toEqual([]);
       // The browser was handed nothing it could not draw.

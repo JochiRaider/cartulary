@@ -16,7 +16,11 @@ import {
   checkDiagramModel,
   checkDiagramPreamble,
   type DiagramType,
+  diagramHeaders,
+  diagramHeaderType,
+  diagramHeaderWord,
   diagramTypes,
+  refusedStatementLine,
 } from "./diagram-checks.ts";
 import {
   deckMermaidProfile,
@@ -300,6 +304,68 @@ describe("slide kit diagram checks", () => {
         sequence([{ links: {}, properties: { class: "x" } }]),
       ),
     ).toBeNull();
+  });
+
+  it("read a text's type from its first word past blank and comment lines, and name the line of the statement a text check refuses", () => {
+    expect(Object.keys(diagramHeaders)).toEqual([...diagramTypes]);
+    expect(diagramHeaderWord("flowchart LR\n  A --> B")).toEqual({
+      word: "flowchart",
+      from: 0,
+    });
+    expect(diagramHeaderWord("\n  %% note\n\n  stateDiagram-v2\n")).toEqual({
+      word: "stateDiagram-v2",
+      from: 14,
+    });
+    expect(diagramHeaderWord("")).toBeNull();
+    expect(diagramHeaderWord("  \n%% only a comment")).toBeNull();
+    // The first line that is neither holds no word: front matter, a number.
+    expect(diagramHeaderWord("---\ntitle: x\n---\nflowchart LR")).toBeNull();
+    expect(diagramHeaderWord("42\nflowchart LR")).toBeNull();
+    expect(diagramHeaderType("graph TD\n  A")).toBe("flowchart");
+    expect(diagramHeaderType("%% c\nxychart-beta\n")).toBe("xychart");
+    expect(diagramHeaderType("ishikawa\n")).toBe("fishbone");
+    // A word that begins no allowed type, another letter case included.
+    expect(diagramHeaderType("classDiagram\n")).toBeNull();
+    expect(diagramHeaderType("Flowchart LR\n")).toBeNull();
+    expect(diagramHeaderType("flow\n")).toBeNull();
+    expect(diagramHeaderType("")).toBeNull();
+
+    const line = (text: string, construct: string, reason?: string) =>
+      refusedStatementLine(text, {
+        reason: reason ?? "diagram_construct_refused",
+        construct,
+      } as Parameters<typeof refusedStatementLine>[1]);
+    // A statement: its own line, comments and blank lines counted.
+    const click = "flowchart LR\n  A --> B\n\n  %% then\n  click A go\n";
+    expect(checkDiagramKeywords(click, "flowchart")).toEqual(refused("click"));
+    expect(line(click, "click")).toBe(5);
+    // The first refused statement is the fault's and the line's.
+    expect(line(`${click}  click B go\n`, "click")).toBe(5);
+    // Statements one line holds share its number.
+    expect(line("flowchart LR\n  A --> B; click A go\n", "click")).toBe(2);
+    expect(
+      line("sequenceDiagram\n  A->>B: hi\n  link A: Docs @ x\n", "link"),
+    ).toBe(3);
+    expect(line("gantt\n  title Plan\n  excludes weekends\n", "excludes")).toBe(
+      3,
+    );
+    // The preamble: a directive's line, and front matter's first line.
+    expect(line("flowchart LR\n%%{init: {}}%%\n  A --> B", "directive")).toBe(
+      2,
+    );
+    expect(line("\n---\ntitle: x\n---\nflowchart LR", "front_matter")).toBe(2);
+    // A directive is found before any statement, as the checks run.
+    const both = "flowchart LR\n  click A go\n%%{init: {}}%%";
+    expect(checkDiagramPreamble(both)).toEqual(refused("directive"));
+    expect(line(both, "directive")).toBe(3);
+    expect(line(both, "click")).toBeNull();
+    // No line for a fault the text check does not find: a model check's
+    // construct, a size limit, another reason, a type it cannot read.
+    expect(line(click, "icon")).toBeNull();
+    expect(line(click, "flowchart_boxes")).toBeNull();
+    expect(line(click, "click", "diagram_unparsable")).toBeNull();
+    expect(line("classDiagram\n  click A go\n", "click")).toBeNull();
+    expect(line("flowchart LR\n  A --> B\n", "click")).toBeNull();
   });
 
   it("refuse drawings over each Table 9-A size limit", () => {

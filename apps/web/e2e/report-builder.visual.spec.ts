@@ -167,6 +167,10 @@ test("Capture the report builder deck list, an open deck with text, a diagram an
     .getByTestId(reportBuilderBlockTestId("spread_diagram", "select"))
     .click();
   await openBlockControls(page);
+  // The text field is a module of its own, so the capture waits for it.
+  await expect(
+    page.getByTestId(reportBuilderTestId("diagram-text")),
+  ).toBeVisible();
   await expect(
     slideOnCanvas(page).getByText("Fileserver", { exact: true }).first(),
   ).toBeVisible();

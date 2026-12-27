@@ -24,6 +24,7 @@ import {
   openIncidentAsTrackedUser,
   openIncidentFromLanding,
 } from "./pages/incidentDirectory";
+import { withPresentation } from "./support/accessibility/presentation";
 import { csrfHeaders } from "./support/auth/browserSession";
 import { linkEvidenceToTimeline } from "./support/evidence/browser";
 import { createIncident } from "./support/incidents/fixtures";
@@ -912,6 +913,7 @@ test("the preview server and the application server serve one notices text that 
     "react",
     "react-dom",
     "lucide-react",
+    "@codemirror/view",
     "mermaid",
     "d3",
     "dompurify",
@@ -1295,6 +1297,209 @@ test("the diagram frame draws each allowed diagram type, names a chart past its 
   await expect(error).toHaveText(
     "Diagram not drawn. Only flowcharts, sequences, Gantt charts, timelines, state diagrams, bar and line charts, pie charts, quadrant charts, Sankey diagrams and fishbone diagrams are drawn.",
   );
+});
+
+// Design §13.2 (AL-4, AL-4a): the drawer's Mermaid text field numbers its
+// lines, marks the line a fault names beside its number, and may suggest
+// words in a list that leaves focus in the text. Tab moves focus on, and
+// Escape closes the list and nothing else.
+test("an analyst types Mermaid in a field that marks the line a fault names and describes it, takes a box name and an icon name from a list that leaves focus in the text, and leaves Tab and Escape to the drawer", async ({
+  testActorPage: page,
+}) => {
+  test.setTimeout(180_000);
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("RB-TEXT"),
+    "Report builder diagram text",
+  );
+  await openIncidentFromLanding(page, incidentId);
+  await openReportBuilder(page);
+  await createDeck(page, incidentId, "Diagram text");
+  await addSlide(page);
+  await addDiagramBlock(page);
+  await openBlockControls(page);
+
+  const drawer = page.getByTestId(reportBuilderTestId("drawer"));
+  const field = drawer.getByRole("textbox", { name: "Mermaid text" });
+  await expect(field).toBeVisible();
+  await expect(field).toHaveAttribute("aria-multiline", "true");
+  const marks = page.getByTestId(reportBuilderTestId("diagram-line-mark"));
+  const list = page.getByRole("listbox", { name: "Suggestions" });
+  const lines = () =>
+    field.evaluate((element) =>
+      [...element.children].map((line) => line.textContent ?? ""),
+    );
+  // Whether the mark stands beside the line it names: its middle lies
+  // within that line's height.
+  const markStandsAtLine = async (line: number) => {
+    const mark = await marks.boundingBox();
+    const row = await field
+      .locator(":scope > *")
+      .nth(line - 1)
+      .boundingBox();
+    if (mark === null || row === null) return false;
+    const middle = mark.y + mark.height / 2;
+    return middle >= row.y && middle <= row.y + row.height;
+  };
+  // How far the list stands inside the window on its nearest side.
+  const listInsideWindow = async () => {
+    const box = await list.boundingBox();
+    const window = page.viewportSize();
+    if (box === null || window === null) return Number.NaN;
+    return Math.min(
+      box.x,
+      box.y,
+      window.width - box.x - box.width,
+      window.height - box.y - box.height,
+    );
+  };
+
+  // A press below the last line, inside the field's frame, moves focus to
+  // the text as it does in any text box.
+  const shortText = await field.boundingBox();
+  if (shortText === null) throw new Error("The field has no box");
+  expect(shortText.height).toBeLessThan(120);
+  await page.mouse.click(shortText.x + 60, shortText.y + 140);
+  await expect(field).toBeFocused();
+
+  // Typed with the keyboard, a new line keeps the indentation of the last.
+  await typeMermaid(page, "");
+  await field.pressSequentially("flowchart LR");
+  await field.press("Enter");
+  await field.pressSequentially("  Web[Web server] --> Db[Database]");
+  await expectDiagramDrawn(page, ["Web server", "Database"]);
+  await expect(marks).toHaveCount(0);
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await field.press("Enter");
+  expect(await lines()).toEqual([
+    "flowchart LR",
+    "  Web[Web server] --> Db[Database]",
+    "  ",
+  ]);
+
+  // A line that does not parse is marked beside its number, and the message
+  // that names it describes the field.
+  await field.pressSequentially("Db --> --> Web");
+  const fault = page.getByTestId(reportBuilderTestId("diagram-error"));
+  await expect(fault).toHaveText("Diagram not drawn. Line 3 does not parse.");
+  await expect(marks).toHaveCount(1);
+  await expect(marks).toHaveAttribute("data-line", "3");
+  await expect(marks).toHaveAttribute("data-kind", "invalid");
+  await expect(marks).toBeVisible();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAccessibleDescription(
+    "Diagram not drawn. Line 3 does not parse.",
+  );
+  // The mark stands where its line stands, also at 200% zoom and with
+  // wider text spacing.
+  await expect.poll(() => markStandsAtLine(3)).toBe(true);
+  await withPresentation(
+    page,
+    {
+      zoom: "200%",
+      textSpacing:
+        "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
+    },
+    async () => {
+      await marks.scrollIntoViewIfNeeded();
+      await expect(marks).toBeVisible();
+      await expect.poll(() => markStandsAtLine(3)).toBe(true);
+    },
+  );
+  await expect.poll(() => markStandsAtLine(3)).toBe(true);
+  // A press on the mark puts the caret at the start of the line it names.
+  await marks.click();
+  await expect(field).toBeFocused();
+  await field.pressSequentially("X");
+  expect((await lines()).at(2)).toBe("X  Db --> --> Web");
+  await field.press("ControlOrMeta+z");
+  expect((await lines()).at(2)).toBe("  Db --> --> Web");
+  // The field's own undo takes the typed line back, and the mark with it.
+  await field.press("ControlOrMeta+z");
+  await expect(fault).toHaveCount(0);
+  await expect(marks).toHaveCount(0);
+  expect(await lines()).toEqual([
+    "flowchart LR",
+    "  Web[Web server] --> Db[Database]",
+  ]);
+  await field.press("Enter");
+
+  // A word that begins a box's name opens the list; focus stays in the text
+  // and no entry is chosen until an arrow key chooses one.
+  await field.pressSequentially("W");
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("option")).toHaveText(["Web"]);
+  await expect(list.getByRole("option", { selected: true })).toHaveCount(0);
+  await expect(field).toBeFocused();
+  // Escape closes the list and nothing else.
+  await field.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await expect(field).toBeFocused();
+  expect((await lines()).at(-1)).toBe("  W");
+  await field.pressSequentially("e");
+  await expect(list.getByRole("option")).toHaveText(["Web"]);
+  await field.press("ArrowDown");
+  await expect(list.getByRole("option", { selected: true })).toHaveText("Web");
+  await expect(field).toBeFocused();
+  await field.press("Enter");
+  await expect(list).toHaveCount(0);
+  expect((await lines()).at(-1)).toBe("  Web");
+
+  // After icon: the list holds the deck icon list, and the chosen name is
+  // written as the text needs it.
+  await field.pressSequentially(" --> Srv[File server]@{ icon: se");
+  await expect(list.getByRole("option")).toHaveText([
+    "server",
+    "service-account",
+  ]);
+  // The list opens at the caret, near the window's edge here, and stays
+  // whole inside the window.
+  await expect.poll(listInsideWindow).toBeGreaterThanOrEqual(8);
+  await field.press("ArrowDown");
+  await field.press("Enter");
+  await field.pressSequentially(" }");
+  expect((await lines()).at(-1)).toBe(
+    '  Web --> Srv[File server]@{ icon: "deck:server" }',
+  );
+  await expectDiagramDrawn(page, ["Web server", "Database", "File server"]);
+  await expect(marks).toHaveCount(0);
+
+  // A refused statement is marked on its own line, which its message names.
+  await field.press("Enter");
+  await field.pressSequentially("click Web go");
+  await expect(fault).toHaveText(
+    "Diagram not drawn. It uses a click statement on line 4.",
+  );
+  await expect(marks).toHaveAttribute("data-line", "4");
+  await field.press("ControlOrMeta+z");
+  await expect(fault).toHaveCount(0);
+  await expect(marks).toHaveCount(0);
+  expect(await lines()).toHaveLength(3);
+
+  // Asked for with Ctrl+Space where no word is typed, the list holds every
+  // box the text names.
+  await field.press("Enter");
+  await expect(list).toHaveCount(0);
+  await field.press("Control+Space");
+  await expect(list.getByRole("option")).toHaveText(["Web", "Db", "Srv"]);
+  await expect(list.getByRole("option", { selected: true })).toHaveCount(0);
+  await field.press("Escape");
+  await expect(list).toHaveCount(0);
+  await field.press("ControlOrMeta+z");
+  expect(await lines()).toHaveLength(3);
+
+  // Tab inserts nothing and moves focus on; Escape, with no list open,
+  // closes the drawer.
+  const before = await lines();
+  await field.press("Tab");
+  await expect(field).not.toBeFocused();
+  await expect(drawer).toBeVisible();
+  expect(await lines()).toEqual(before);
+  await field.focus();
+  await field.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expectSaveState(page, "saved");
 });
 
 // Report builder Phase 7 (design §13.2): the Incident panel finds each kind

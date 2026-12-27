@@ -70,6 +70,7 @@ export type ReportBuilderSelector =
   | "block-add-image"
   | "diagram-editor"
   | "diagram-text"
+  | "diagram-line-mark"
   | "image-drawing"
   | "diagram-error"
   | "diagram-small-text"

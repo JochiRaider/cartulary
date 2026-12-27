@@ -15,6 +15,12 @@ import {
   unparsableAt,
   viewReport,
 } from "./blockDrawerTestSupport";
+import {
+  diagramLineMarks,
+  diagramTextField,
+  pasteDiagramText,
+  typeDiagramText,
+} from "./diagramText/diagramTextTestSupport";
 
 type ViewProps = {
   readonly slide: Slide;
@@ -64,11 +70,11 @@ describe("diagram editor", () => {
       slideId: "s_a",
       blockId: "b_d",
     });
-    const textArea = byTestId("diagram-text");
+    const field = await diagramTextField();
     expect(
       within(byTestId("diagram-editor")).getByLabelText("Mermaid text"),
-    ).toBe(textArea);
-    await user.type(textArea, "  A --> B");
+    ).toBe(field);
+    await typeDiagramText(user, field, "  A --> B");
     expect(drawer.change).toHaveBeenCalledTimes(9);
     // The typed field of setDiagramMermaid, which joins one undo step.
     expect(new Set(drawer.fields())).toEqual(new Set(["block:b_d:mermaid"]));
@@ -84,11 +90,12 @@ describe("diagram editor", () => {
       slideId: "s_a",
       blockId: "b_d",
     });
+    const field = await diagramTextField();
     drawer.setReport(viewReport({ diagrams: { b_d: unparsableAt(3) } }));
     expect(byTestId("diagram-error").textContent).toBe(
       "Diagram not drawn. Line 3 does not parse.",
     );
-    expect(byTestId("diagram-text").getAttribute("aria-describedby")).toBe(
+    expect(field.getAttribute("aria-describedby")).toBe(
       byTestId("diagram-error").id,
     );
     expect(drawer.announce).toHaveBeenCalledTimes(1);
@@ -96,7 +103,7 @@ describe("diagram editor", () => {
       "Diagram not drawn, line 3",
       "polite",
     );
-    await user.type(byTestId("diagram-text"), " C");
+    await typeDiagramText(user, field, " C");
     drawer.setReport(viewReport({ diagrams: { b_d: unparsableAt(3) } }));
     expect(mermaidOf(drawer.deck())).toMatch(/ C$/);
     expect(drawer.announce).toHaveBeenCalledTimes(1);
@@ -127,6 +134,71 @@ describe("diagram editor", () => {
     expect(byTestId("diagram-error").textContent).toBe(message);
     expect(drawer.announce).toHaveBeenCalledTimes(4);
     expect(drawer.announce).toHaveBeenLastCalledWith(message, "polite");
+  });
+
+  it("marks in the text the line its message names, as not drawn for a parse error and a refused statement and as drawn for the first line the drawing editor cannot read, with the message the field's description", async () => {
+    const drawer = renderDrawer({
+      document: deck(
+        slide("s_a", [
+          diagramBlock(
+            "b_d",
+            "flowchart LR\n  a --> b\n  b@{ shape: rect }\n  click a go\n",
+          ),
+        ]),
+      ),
+      slideId: "s_a",
+      blockId: "b_d",
+    });
+    const field = await diagramTextField();
+    const describedBy = () => field.getAttribute("aria-describedby");
+
+    // Drawn, but the drawing editor cannot read line 3: marked as drawn.
+    drawer.setReport(viewReport({ diagrams: { b_d: {} } }));
+    await vi.waitFor(() => expect(diagramLineMarks()).toEqual(["unread:3"]));
+    expect(byTestId("diagram-text-only").textContent).toBe(
+      "Edited as text only: the drawing editor cannot read line 3.",
+    );
+    expect(describedBy()).toBe(byTestId("diagram-text-only").id);
+    expect(field.hasAttribute("aria-invalid")).toBe(false);
+
+    // A parse error: its line alone is marked, as not drawn.
+    drawer.setReport(viewReport({ diagrams: { b_d: unparsableAt(2) } }));
+    await vi.waitFor(() => expect(diagramLineMarks()).toEqual(["invalid:2"]));
+    expect(queryByTestId("diagram-text-only")).toBeNull();
+    expect(describedBy()).toBe(byTestId("diagram-error").id);
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+
+    // A refused statement whose line the text check found: the message
+    // names the line and the field marks it.
+    const refused = (line: number | null) =>
+      viewReport({
+        diagrams: {
+          b_d: {
+            fault: {
+              reason: "diagram_construct_refused",
+              construct: "click",
+              line,
+            },
+          },
+        },
+      });
+    drawer.setReport(refused(4));
+    await vi.waitFor(() => expect(diagramLineMarks()).toEqual(["invalid:4"]));
+    expect(byTestId("diagram-error").textContent).toBe(
+      "Diagram not drawn. It uses a click statement on line 4.",
+    );
+    expect(describedBy()).toBe(byTestId("diagram-error").id);
+
+    // A fault that names no line marks none.
+    drawer.setReport(refused(null));
+    await vi.waitFor(() => expect(diagramLineMarks()).toEqual([]));
+    expect(byTestId("diagram-error").textContent).toBe(
+      "Diagram not drawn. It uses a click statement.",
+    );
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    drawer.setReport(viewReport({ diagrams: { b_d: unparsableAt(null) } }));
+    await vi.waitFor(() => expect(describedBy()).not.toBeNull());
+    expect(diagramLineMarks()).toEqual([]);
   });
 
   it("names every other reason a diagram is not drawn in plain words without announcing it", () => {
@@ -283,9 +355,8 @@ describe("diagram editor", () => {
         blockId: "b_d",
         closesOnEscape: true,
       });
-      const field = byTestId("diagram-text");
-      await user.clear(field);
-      await user.type(field, to);
+      const field = await diagramTextField();
+      await pasteDiagramText(user, field, to);
       // Typing keeps every placement.
       expect(boxesOf(drawer.deck())).toEqual(["A", "C"]);
       return { drawer, field };
@@ -327,7 +398,7 @@ describe("diagram editor", () => {
 
     // Text the reader cannot read: the placements stay until a drawing of
     // that very text names its boxes.
-    const unread = "flowchart LR\n  A --> B\n  B@{{ shape: rect }";
+    const unread = "flowchart LR\n  A --> B\n  B@{ shape: rect }";
     const kept = await leave("flowchart LR\n  A --> C\n", unread);
     await user.tab();
     expect(boxesOf(kept.drawer.deck())).toEqual(["A", "C"]);
@@ -379,7 +450,7 @@ describe("diagram editor", () => {
       "polite",
     );
     drawer.setReport(viewReport({ smallText: { b_d: 6 } }));
-    await user.type(byTestId("diagram-text"), "x");
+    await typeDiagramText(user, await diagramTextField(), "x");
     expect(mermaidOf(drawer.deck())).toMatch(/x$/);
     expect(drawer.announce).toHaveBeenCalledTimes(1);
     drawer.setReport(viewReport({}));

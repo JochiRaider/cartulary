@@ -89,19 +89,80 @@ export function allowedDiagramType(detected: string): DiagramType | null {
     : null;
 }
 
+// The words that begin a diagram of each allowed type, the one the analyst
+// guide teaches first. Mermaid's detectors read them at the start of the
+// text; the drawing test holds each against the pinned Mermaid.
+export const diagramHeaders: Readonly<Record<DiagramType, readonly string[]>> =
+  {
+    flowchart: ["flowchart", "graph"],
+    sequence: ["sequenceDiagram"],
+    gantt: ["gantt"],
+    timeline: ["timeline"],
+    state: ["stateDiagram-v2", "stateDiagram"],
+    xychart: ["xychart", "xychart-beta"],
+    pie: ["pie"],
+    quadrant: ["quadrantChart"],
+    sankey: ["sankey", "sankey-beta"],
+    fishbone: ["ishikawa", "ishikawa-beta"],
+  };
+
+// The first word of the text, past blank lines and comment lines, with where
+// it stands; null while the text holds no word there.
+export function diagramHeaderWord(
+  text: string,
+): { readonly word: string; readonly from: number } | null {
+  let from = 0;
+  for (const line of text.split("\n")) {
+    if (line.trim() !== "" && !/^\s*%%/.test(line)) {
+      const found = /^(\s*)([A-Za-z][A-Za-z0-9-]*)/.exec(line);
+      return found?.[2] === undefined
+        ? null
+        : { word: found[2], from: from + (found[1]?.length ?? 0) };
+    }
+    from += line.length + 1;
+  }
+  return null;
+}
+
+/**
+ * The allowed type the text's first word begins, without Mermaid: what a
+ * host that holds no Mermaid, such as the builder's page, reads the type
+ * from. Mermaid's own detection decides what is drawn.
+ */
+export function diagramHeaderType(text: string): DiagramType | null {
+  const word = diagramHeaderWord(text)?.word;
+  if (word === undefined) return null;
+  return (
+    diagramTypes.find((type) => diagramHeaders[type].includes(word)) ?? null
+  );
+}
+
 const refused = (construct: DiagramConstruct): DiagramFault => ({
   reason: "diagram_construct_refused",
   construct,
 });
 
+// What a text check refuses and the line it stands on, counted from 1.
+interface RefusedStatement {
+  readonly construct: DiagramConstruct;
+  readonly line: number;
+}
+
+function refusedPreamble(text: string): RefusedStatement | null {
+  const lines = text.split("\n");
+  const directive = lines.findIndex((line) => line.includes("%%{"));
+  if (directive >= 0) return { construct: "directive", line: directive + 1 };
+  const first = lines.findIndex((line) => line.trim() !== "");
+  if (first >= 0 && /^\s*-{3,}\s*$/.test(lines[first] ?? ""))
+    return { construct: "front_matter", line: first + 1 };
+  return null;
+}
+
 // Directives and front matter come first: they could change the security
 // settings Mermaid uses to detect and parse the rest.
 export function checkDiagramPreamble(text: string): DiagramFault | null {
-  if (text.includes("%%{")) return refused("directive");
-  const first = text.split("\n").find((line) => line.trim() !== "");
-  if (first !== undefined && /^\s*-{3,}\s*$/.test(first))
-    return refused("front_matter");
-  return null;
+  const found = refusedPreamble(text);
+  return found ? refused(found.construct) : null;
 }
 
 // Statement keywords of Table 9-A, by type. Each lexer's own case rule
@@ -194,46 +255,85 @@ const keywordRules: Readonly<Record<DiagramType, KeywordRules>> = {
   },
 };
 
-function statements(text: string, semicolonSeparates: boolean): string[] {
+// Each statement with the line it stands on, counted from 1.
+function statements(
+  text: string,
+  semicolonSeparates: boolean,
+): { readonly statement: string; readonly line: number }[] {
   return text
     .split("\n")
-    .filter((line) => !/^\s*%%/.test(line))
-    .flatMap((line) => (semicolonSeparates ? line.split(";") : [line]))
-    .map((statement) => statement.trim())
-    .filter((statement) => statement !== "");
+    .flatMap((line, index) =>
+      /^\s*%%/.test(line)
+        ? []
+        : (semicolonSeparates ? line.split(";") : [line]).map((statement) => ({
+            statement: statement.trim(),
+            line: index + 1,
+          })),
+    )
+    .filter(({ statement }) => statement !== "");
 }
 
-export function checkDiagramKeywords(
+function refusedKeyword(
   text: string,
   type: DiagramType,
-): DiagramFault | null {
+): RefusedStatement | null {
   const rules = keywordRules[type];
   const flags = rules.caseSensitive ? "u" : "iu";
-  for (const statement of statements(text, rules.semicolonSeparates)) {
+  for (const { statement, line } of statements(
+    text,
+    rules.semicolonSeparates,
+  )) {
     for (const keyword of rules.links) {
       if (!new RegExp(`^${keyword}(?![A-Za-z0-9_-])`, flags).test(statement))
         continue;
       // A click statement names its target kind; report what it opens.
       if (keyword === "click") {
         if (new RegExp("\\shref(?![A-Za-z0-9_-])", flags).test(statement))
-          return refused("href");
+          return { construct: "href", line };
         if (new RegExp("\\scall(?![A-Za-z0-9_-])", flags).test(statement))
-          return refused("call");
+          return { construct: "call", line };
       }
-      return refused(keyword);
+      return { construct: keyword, line };
     }
     for (const keyword of rules.styles) {
       if (
         new RegExp(`^${keyword}(?![A-Za-z0-9_-])`, "iu").test(statement) &&
         /url\(/i.test(statement)
       )
-        return refused("url");
+        return { construct: "url", line };
     }
     for (const keyword of rules.refusedStatements)
       if (new RegExp(`^${keyword}(?![A-Za-z0-9_-])`, flags).test(statement))
-        return refused(keyword);
+        return { construct: keyword, line };
   }
   return null;
+}
+
+export function checkDiagramKeywords(
+  text: string,
+  type: DiagramType,
+): DiagramFault | null {
+  const found = refusedKeyword(text, type);
+  return found ? refused(found.construct) : null;
+}
+
+/**
+ * The line of the statement a text check refuses, counted from 1, for a
+ * fault the drawer gave for this text; null for every other fault, since a
+ * model check reads what Mermaid parsed and knows no line. A host shows the
+ * line beside the text (design §13.2).
+ */
+export function refusedStatementLine(
+  text: string,
+  fault: DiagramFault,
+): number | null {
+  if (fault.reason !== "diagram_construct_refused") return null;
+  const type = diagramHeaderType(text);
+  const found =
+    refusedPreamble(text) ??
+    (type === null ? null : refusedKeyword(text, type));
+  // The line is the fault's only when the text check found that construct.
+  return found?.construct === fault.construct ? found.line : null;
 }
 
 // The parts of Mermaid's parsed models the model checks read.

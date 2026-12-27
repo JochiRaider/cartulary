@@ -40,7 +40,8 @@ export interface DiagramFrameReply {
   readonly request: number;
   readonly result: DiagramResult;
   // The line of the diagram text Mermaid stopped at, for text that does not
-  // parse; null otherwise or when Mermaid names none.
+  // parse, or the line of the statement a text check refuses; null otherwise
+  // or when none is known.
   readonly line: number | null;
 }
 

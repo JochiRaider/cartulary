@@ -142,6 +142,38 @@ When a diagram's smallest text would fall below 10 px on the slide, the
 drawer cautions you and offers to move the diagram to a new slide of its own.
 It is a caution only; the deck still saves and exports.
 
+### Typing Mermaid text
+
+The text field in the drawer numbers its lines. When the builder names a
+line, for a parse error or for a statement it never draws, the field marks
+that line with a dot beside its number and an underline. A flowchart line the
+drawing editor cannot read is marked the same way in grey; that diagram is
+still drawn. Click a line's number, or the dot beside it, to put the caret at
+the start of that line.
+
+As you type, the field may offer a short list under the caret:
+
+- For the first word of the text, the words that begin a diagram:
+  `flowchart`, `sequenceDiagram`, `gantt`, `timeline`, `stateDiagram-v2`,
+  `xychart`, `pie`, `quadrantChart`, `sankey` and `ishikawa`.
+- In a flowchart, a sequence or a state diagram, the names of the boxes,
+  participants and states that other lines already hold.
+- After `icon:` in a flowchart box's form, the names of the deck icon list.
+  The chosen name is written in full, as in `icon: "deck:server"`.
+
+The list opens by itself while you type a word that begins one of its
+entries, and when you press Ctrl+Space. Nothing in it is chosen until you
+press the Down or Up Arrow. Enter then inserts the chosen entry; until then
+Enter ends the line as usual, and you can keep typing with the list open.
+Escape closes the list and nothing else. With no list open, Escape closes the
+drawer.
+
+Tab and Shift+Tab move to the next and the previous control and insert
+nothing. A new line starts with the indentation of the line before it. Ctrl+Z
+in the field (Cmd+Z on a Mac) takes back your typing there. The text shows
+each character as you typed it, so `-->` is three characters and not an arrow
+sign.
+
 ### Charts
 
 A bar and line chart starts with `xychart`. Each `bar` or `line` statement is

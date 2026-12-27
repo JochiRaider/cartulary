@@ -25,6 +25,13 @@ write `NaN` or a negative length for each, which a browser reports as an
 error and does not draw. The [model check](src/diagram-checks.ts) holds both,
 and the drawing test fails on any error the browser reports.
 
+The [same module](src/diagram-checks.ts) lists the words that begin a diagram
+of each type (`diagramHeaders`) and finds the line of a refused statement
+(`refusedStatementLine`), for the builder's text field. The pinned Mermaid
+decides what is drawn or refused; these read the text only. The drawing test
+checks every listed word against Mermaid's own reading, so a Mermaid upgrade
+that renames one fails there.
+
 A chart's series and slices take the six colors of `chartSeries` in the
 [profile](src/mermaid-profile.ts), in order. Before changing one, check every
 pair for separation under color vision deficiency and each color for 4.5:1

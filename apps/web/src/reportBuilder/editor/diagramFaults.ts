@@ -60,10 +60,15 @@ function reason(fault: DiagramViewFault): string {
       return "The diagram could not be laid out.";
     case "diagram_type_unsupported":
       return `Only ${drawnTypes.slice(0, -1).join(", ")} and ${drawnTypes.at(-1)} are drawn.`;
-    case "diagram_construct_refused":
-      return fault.construct === null
-        ? "It uses something a slide does not draw."
-        : constructs[fault.construct];
+    case "diagram_construct_refused": {
+      if (fault.construct === null)
+        return "It uses something a slide does not draw.";
+      const sentence = constructs[fault.construct];
+      // The line of the statement, when the text check found it there.
+      return fault.line === null
+        ? sentence
+        : `${sentence.slice(0, -1)} on line ${fault.line}.`;
+    }
     case "diagram_conversion_refused":
       return "The drawing holds content a slide cannot show.";
   }

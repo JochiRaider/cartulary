@@ -56,6 +56,31 @@ if (
   });
 }
 
+// jsdom has no layout, so it lacks the three calls a text editor measures
+// its lines with. They answer with empty geometry: tests of an editor check
+// its text, marks and keys; where it draws belongs to production browsers.
+if (typeof Range !== "undefined") {
+  if (typeof Range.prototype.getClientRects !== "function")
+    Object.defineProperty(Range.prototype, "getClientRects", {
+      configurable: true,
+      value: () => Object.assign([], { item: () => null }),
+    });
+  if (typeof Range.prototype.getBoundingClientRect !== "function")
+    Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value: () => new DOMRect(0, 0, 0, 0),
+    });
+}
+if (
+  typeof Document !== "undefined" &&
+  typeof Document.prototype.elementFromPoint !== "function"
+) {
+  Object.defineProperty(Document.prototype, "elementFromPoint", {
+    configurable: true,
+    value: () => null,
+  });
+}
+
 // jsdom has no scrolling implementation. Semantic tests exercise focus and
 // ownership; physical scroll/clipping assertions belong to production browsers.
 if (

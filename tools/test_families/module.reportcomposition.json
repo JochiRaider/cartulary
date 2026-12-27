@@ -120,6 +120,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.reportcomposition.browser.builder_diagram_text_field_marks_fault_lines_sug_74b6f97281",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_diagram_text_field"
+        ],
+        "titles": [
+          "an analyst types Mermaid in a field that marks the line a fault names and describes it, takes a box name and an icon name from a list that leaves focus in the text, and leaves Tab and Escape to the drawer"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.reportcomposition.browser.builder_drafts_a_map_of_thirty_events_with_every_5eef5d9da5",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.browser",
@@ -1491,6 +1528,7 @@
         "titles": [
           "diagram editor drops the hand placements of boxes the text no longer holds once the text is left, in the typing's undo step, and keeps them while the boxes are unknown",
           "diagram editor keeps the caution but offers no split when the diagram is already alone on its slide",
+          "diagram editor marks in the text the line its message names, as not drawn for a parse error and a refused statement and as drawn for the first line the drawing editor cannot read, with the message the field's description",
           "diagram editor names every other reason a diagram is not drawn in plain words without announcing it",
           "diagram editor names the first line that keeps a drawn flowchart from drawing editing, without announcing it, and nothing for text it reads or another diagram type",
           "diagram editor saves every input through setDiagramMermaid as one undo step and draws nothing of its own beside the text",
@@ -1599,6 +1637,95 @@
           "diagram frame messages refuses replies with an unknown type, reason or construct, too many drawings, mismatched reveal steps or a bad line"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_text_field_numbers_lines_marks_fault_lin_1aedea394a",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/diagramText/DiagramTextField.test.tsx",
+        "project_id": "browser-unit",
+        "titles": [
+          "diagram text field is a named and described multiline text field that shows each line's number outside its text, and passes on typing, a refusal and the deck's own changes",
+          "diagram text field leaves Tab and Shift+Tab to move focus and inserts nothing for them, with the suggestion list open or closed",
+          "diagram text field marks the line a fault names and the first line the drawing editor cannot read with a marker beside the line's number, one mark a line, and no line the text does not hold",
+          "diagram text field suggests in a list that leaves focus in the text: no entry is chosen on opening, the arrow keys choose, Enter then inserts and otherwise ends the line, Space types a space, and Escape closes the list and nothing else"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_text_suggestions_offer_type_words_names_b47b9e0d93",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/diagramText/diagramTextWords.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "diagram text suggestions offer the boxes of a flowchart, the participants of a sequence and the states of a state diagram that other lines hold, outside labels and messages",
+          "diagram text suggestions offer the deck icon list after icon: in a flowchart box's form and write the whole value, in quotes after one space",
+          "diagram text suggestions offer the word that begins a diagram of each allowed type for the text's first word, and nothing unasked for an empty word"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.diagram_text_tokens_set_apart_type_words_stateme_792d08654e",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/diagramText/diagramTextTokens.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "diagram text tokens set apart the word that begins a diagram of each type, the words that open a statement of that type, and comments, and nothing else"
+        ]
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -3324,6 +3451,7 @@
           "slide kit diagram checks allow the types REQ-RC-110 builds and no other Mermaid type",
           "slide kit diagram checks hold the deck icon list of Table 9-C as forty names in seven groups, each with a glyph of plain strokes",
           "slide kit diagram checks plan a Sankey in the columns Mermaid lays out and refuse values and circles it cannot",
+          "slide kit diagram checks read a text's type from its first word past blank and comment lines, and name the line of the statement a text check refuses",
           "slide kit diagram checks refuse drawings over each Table 9-A size limit",
           "slide kit diagram checks refuse each Table 9-A construct by name before Mermaid draws",
           "slide kit diagram checks size a Sankey for its fullest column and color its nodes in the order the text names them"

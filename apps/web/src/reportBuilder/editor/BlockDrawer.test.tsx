@@ -37,7 +37,7 @@ describe("block drawer", () => {
     expect(within(controls()).queryByRole("textbox")).toBeNull();
   });
 
-  it("gives an editor each kind's own controls, and says when the block has left the slide", () => {
+  it("gives an editor each kind's own controls, and says when the block has left the slide", async () => {
     renderDrawer({
       document: deck(slide("s_a", [diagramBlock("b_d")])),
       slideId: "s_a",
@@ -47,7 +47,7 @@ describe("block drawer", () => {
     expect(
       screen.getByTestId(reportBuilderTestId("diagram-editor")),
     ).toBeTruthy();
-    expect(screen.getByLabelText("Mermaid text")).toBeTruthy();
+    expect(await screen.findByLabelText("Mermaid text")).toBeTruthy();
     expect(screen.queryByLabelText("Text size")).toBeNull();
     cleanup();
     renderDrawer({
