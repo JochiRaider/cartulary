@@ -87,6 +87,8 @@ type TimelineInspectorWorkflowCompositionInput = {
       readonly selectedRowId: InspectorLifecycleInput["selectedRowId"];
       readonly selectedRowWorkflowSubject: CreateRelatedInput["selectedSubject"];
     };
+    /** The Inspector's key dismissed it: its close returns focus. */
+    readonly dismissed: () => void;
     readonly publishFeedback: CreateRelatedInput["setInspectorMessage"];
     readonly selectRow: InspectorLifecycleInput["setSelectedRowId"];
     readonly setOpen: InspectorLifecycleInput["setIsInspectorOpen"];
@@ -256,13 +258,12 @@ export function useTimelineInspectorWorkflowComposition({
   useTimelineInspectorEscape({
     activeConflict: mutation.activeConflict,
     clearRowHistory: inspector.history.commands.clearRowHistory,
+    dismissed: inspector.dismissed,
     isInspectorOpen: workbookInspectorStateIsOpen(inspector.lifecycle),
-    restoreTimelineFocusAnchor: grid.restoreTimelineFocusAnchor,
     setInspectorMessage: inspector.publishFeedback,
     setIsInspectorOpen: inspector.setOpen,
     setSelectedMentionRef: foundation.setSelectedMentionRef,
     setSelectedRowId: inspector.selectRow,
-    workbookFocusAnchorRef: grid.workbookFocusAnchorRef,
   });
 
   return {

@@ -47,10 +47,7 @@ import {
   useWorkbookGridContinuity,
   WorkbookContinuityCell,
 } from "../continuity/useWorkbookGridContinuity";
-import type {
-  WorkbookContinuityPort,
-  WorkbookContinuityToken,
-} from "../continuity/workbookContinuityPort";
+import type { WorkbookContinuityPort } from "../continuity/workbookContinuityPort";
 import { useEntityClipboardPasteController } from "../features/entities/useEntityClipboardPasteController";
 import { useEntityWorkbookInspectorComposition } from "../features/entities/useEntityWorkbookInspectorComposition";
 import { OrdinaryCreateControl } from "../features/ordinary/OrdinaryCreateControl";
@@ -66,6 +63,7 @@ import {
 } from "../hooks/useWorkbookCellWriteState";
 import { useWorkbookSemanticGridFocus } from "../hooks/useWorkbookSemanticGridFocus";
 import { useRetainedInspectorRow } from "../inspector/useRetainedInspectorRow";
+import { useWorkbookInspectorReturn } from "../inspector/useWorkbookInspectorReturn";
 import { WorkbookExplicitPatchRecovery } from "../inspector/WorkbookExplicitPatchRecovery";
 import type {
   WorkbookInspectorErrorPresentation,
@@ -237,9 +235,6 @@ export function EntityWorkbookSurface({
     },
   } = layout;
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
-  const inspectorContinuityTokenRef = useRef<WorkbookContinuityToken | null>(
-    null,
-  );
   const continuityPortRef = useRef<WorkbookContinuityPort | null>(null);
   const [createDraft, setCreateDraft] = useOrdinaryCreateDraft(
     mutationRuntime.ordinaryCreate,
@@ -382,6 +377,13 @@ export function EntityWorkbookSurface({
     };
   }, [compareValues, contract.fieldMap, queryState.groupBy, surface]);
   const gridHandleRef = useRef<GridHandle | null>(null);
+  // The Inspector shows the grid's active row, so the row it was opened from
+  // is the active row at the close.
+  const inspectorReturn = useWorkbookInspectorReturn({
+    gridHandleRef,
+    rowFollowsSelection: true,
+    viewSchemaId: surface,
+  });
   useWorkbookColumnSizingBinding({
     columns: entityAnchorColumns,
     commands: layout.commands,
@@ -394,13 +396,6 @@ export function EntityWorkbookSurface({
     viewSchemaId: surface,
   });
   continuityPortRef.current = entityFocus.port;
-  const restoreInspectorFocus = () => {
-    const token = inspectorContinuityTokenRef.current;
-    inspectorContinuityTokenRef.current = null;
-    return token === null
-      ? false
-      : (continuityPortRef.current?.restore(token) ?? false);
-  };
   const assessmentCandidateReader = useMemo(
     () =>
       createAssessmentCandidateReader({
@@ -446,7 +441,6 @@ export function EntityWorkbookSurface({
     },
     onRefreshEntities,
     authority,
-    onRestoreFocus: restoreInspectorFocus,
 
     rows,
     selectedEntity,
@@ -825,14 +819,9 @@ export function EntityWorkbookSurface({
           data-testid={entityInspectButtonTestId(entityType, row.recordId)}
           label={`Inspect ${row.label}`}
           onClick={() => {
-            inspectorContinuityTokenRef.current = entityFocus.port.capture({
-              fieldKey:
-                entityFocus.snapshot.anchor?.fieldKey ??
-                contract.fields[0]?.fieldKey ??
-                "",
-              recordId: row.recordId,
-              viewSchemaId: contract.viewSchemaId,
-            });
+            // Also while the inspector is open: this command is then what
+            // its close returns to.
+            inspectorReturn.invoked();
             entityInspector.openForRecord(row.recordId);
           }}
         >
@@ -857,7 +846,7 @@ export function EntityWorkbookSurface({
     <WorkbookQuerySurfaceLayout
       chromeMode={chromeMode}
       inspector={entityInspector.node}
-      restoreInspectorFocus={restoreInspectorFocus}
+      inspectorReturn={inspectorReturn}
       onRequestInspectorClose={() => {
         entityInspector.close();
       }}
@@ -966,10 +955,7 @@ export function EntityWorkbookSurface({
           find={find.control}
           workingSet={viewBarWorkingSet}
           onAddRow={focusEntityDraft}
-          onInspectorOpen={() => {
-            inspectorContinuityTokenRef.current = entityFocus.port.capture();
-            entityInspector.open();
-          }}
+          onInspectorOpen={entityInspector.open}
           surface={surface}
         />
       }

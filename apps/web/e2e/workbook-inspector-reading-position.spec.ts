@@ -16,6 +16,7 @@ import {
   workbookShellReadyTestId,
 } from "@cartulary/ui-contracts";
 import {
+  assessmentsViewSchemaId,
   hostsViewSchemaId,
   taskRequestsViewSchemaId,
   timelineViewSchemaId,
@@ -40,6 +41,7 @@ import {
   expectFocusedPlaceKept,
   expectSectionIndicatorMatchesBody,
   installHeldRequests,
+  pressAsNestedContentArrives,
   releasePressAsBodySettles,
   releasePressCommittingResponse,
 } from "./support/workbook/inspectorReadingPosition";
@@ -426,6 +428,11 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
     "host.display_name": "Reading position host",
     "host.hostname": "reading-position-host",
   });
+  const otherHost = await createViewRow(page, incidentId, hostsViewSchemaId, {
+    client_txn_id: uniqueTxn("reading-position-other-host"),
+    "host.display_name": "Reading position other host",
+    "host.hostname": "reading-position-other-host",
+  });
   const timeline = await createViewRow(page, incidentId, timelineViewSchemaId, {
     client_txn_id: uniqueTxn("reading-position-dependent"),
     [summaryField]: "Reading position dependent row",
@@ -465,6 +472,9 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
     exact: true,
     name: "Dependent Timeline",
   });
+  const hostCell = page
+    .getByTestId(rowCellTestId(host.record_id, "host.display_name"))
+    .locator("xpath=ancestor::*[@role='gridcell'][1]");
   await openSurface(page, incidentId, hostsViewSchemaId);
   for (const { direct, viewport } of layouts) {
     await page.setViewportSize(viewport);
@@ -479,10 +489,16 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
     await chooseSection(inspector, "History", direct);
     const placed = await bodyOffset(history);
     await closeInspector(inspector);
+    // Closing returns focus to what the inspector was opened from. A row's
+    // Inspect command stands for its row: the grid draws the command again
+    // when the inspector beside it opens and closes, so the return goes
+    // through the grid to the row's cell.
+    await expect(hostCell).toBeFocused();
     preview.hold();
-    await page
-      .getByTestId(workbookInspectorToggleTestId(hostsViewSchemaId))
-      .click();
+    const toggle = page.getByTestId(
+      workbookInspectorToggleTestId(hostsViewSchemaId),
+    );
+    await toggle.click();
     await expect(inspector).toBeVisible();
     await expect(dependent).toHaveCount(0);
     preview.release();
@@ -490,7 +506,31 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
     await expectBodyOffsetKept(history, placed);
     await expectSectionIndicatorMatchesBody(inspector);
     await closeInspector(inspector);
+    await expect(toggle).toBeFocused();
   }
+
+  // A row's Inspect command pressed while the inspector is open is the
+  // invocation the close returns to. The narrowed grid is scrolled to bring
+  // the commands back into view.
+  await page.setViewportSize(adjacent);
+  const inspectOther = entityInspectButtonTestId("host", otherHost.record_id);
+  const inspectHost = entityInspectButtonTestId("host", host.record_id);
+  await scrollGridTargetIntoView({
+    page,
+    surface: hostsViewSchemaId,
+    targetTestId: inspectOther,
+  });
+  await page.getByTestId(inspectOther).click();
+  await expect(inspector).toContainText("Reading position other host");
+  await scrollGridTargetIntoView({
+    page,
+    surface: hostsViewSchemaId,
+    targetTestId: inspectHost,
+  });
+  await page.getByTestId(inspectHost).click();
+  await expect(dependent).toBeVisible();
+  await closeInspector(inspector);
+  await expect(hostCell).toBeFocused();
 
   // A press or a key that has nothing to cancel renders nothing, so it
   // cannot carry waiting content into the event.
@@ -571,5 +611,47 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
   await expect(dependent).toBeVisible();
   await expect(
     page.getByRole("region", { exact: true, name: "New evidence" }),
+  ).toBeVisible();
+
+  // Content that arrives above a pressed command inside a scrollport nested
+  // in the body is taken by that scrollport: the command stays under the
+  // pointer and receives its click, and the body stays where the press left
+  // it (Design §12.7).
+  const nested = await pressAsNestedContentArrives(page, dependent);
+  expect(nested.underPointer, "the command stayed under the pointer").toBe(
+    true,
+  );
+  expect(nested.clicks, "the command received its click").toBe(1);
+  expect(nested.portMoved, "the nested scrollport took the content").toBe(
+    nested.arriving,
+  );
+  expect(nested.bodyMoved, "the body stayed where the press left it").toBe(0);
+
+  // The pivot beside New evidence, pressed the same way as the preview
+  // arrives above it, opens its surface. Each of the two commands was once
+  // pressed right after the inspector opened and did nothing.
+  await closeInspector(inspector);
+  preview.hold();
+  await page
+    .getByTestId(workbookInspectorToggleTestId(hostsViewSchemaId))
+    .click();
+  await expect(inspector).toBeVisible();
+  await expect(dependent).toHaveCount(0);
+  expect(
+    await releasePressAsBodySettles(
+      page,
+      inspector.getByTestId(
+        workbookInspectorFeatureActionTestId(
+          hostsViewSchemaId,
+          "surface_pivot.assessments",
+        ),
+      ),
+      "Dependent Timeline",
+      preview.release,
+    ),
+    "the release was queued in the turn the preview arrived in",
+  ).toBe(true);
+  await expect(
+    page.getByTestId(gridShellTestId(assessmentsViewSchemaId)),
   ).toBeVisible();
 });

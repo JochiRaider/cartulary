@@ -586,7 +586,6 @@ type EscapeViewport = { readonly width: number; readonly height: number };
 async function expectConsecutiveHistoryEscapes(
   inspector: Locator,
   toggle: Locator,
-  source: Locator,
   historyItemRef: string,
   viewports: {
     readonly open: EscapeViewport;
@@ -645,9 +644,10 @@ async function expectConsecutiveHistoryEscapes(
   await expect(summary).toBeInViewport({ ratio: 1 });
   await expect(summary).toHaveCSS("outline-style", "solid");
   await expect(inspector).toBeVisible();
+  // The toggle opened the inspector, so the close returns to the toggle.
   await page.keyboard.press("Escape");
   await expect(inspector).toHaveCount(0);
-  await expect(source).toBeFocused();
+  await expect(toggle).toBeFocused();
 }
 
 test("a11y.viewer inspector describes disabled actions and preserves responsive access", async ({
@@ -728,12 +728,16 @@ test("a11y.viewer inspector describes disabled actions and preserves responsive 
     await expect(context.locator("..")).not.toHaveAttribute("open");
     await expect(context).toBeFocused();
     await expect(inspector).toBeVisible();
+    // Closing returns focus to what the inspector was opened from: the cell
+    // the row menu was opened on, then the view bar's control.
+    let invoker = source;
     for (const width of [768, 320, 1024]) {
       await viewerPage.keyboard.press("Escape");
       await expect(inspector).toHaveCount(0);
-      await expect(source).toBeFocused();
+      await expect(invoker).toBeFocused();
       await viewerPage.setViewportSize({ width, height: 640 });
       await toggle.press("Enter");
+      invoker = toggle;
       await expectOverlayEntry(inspector);
       await viewerPage.keyboard.press("Shift+Tab");
       await expect(first).toBeFocused();
@@ -744,7 +748,7 @@ test("a11y.viewer inspector describes disabled actions and preserves responsive 
     }
     await viewerPage.keyboard.press("Escape");
     await expect(inspector).toHaveCount(0);
-    await expect(source).toBeFocused();
+    await expect(toggle).toBeFocused();
     const [created] = (await fetchRecordHistory(page, row.record_id)).items;
     if (!created) throw new Error("missing a11y.viewer History item");
     for (const viewports of [
@@ -762,7 +766,6 @@ test("a11y.viewer inspector describes disabled actions and preserves responsive 
       await expectConsecutiveHistoryEscapes(
         inspector,
         toggle,
-        source,
         created.history_item_ref,
         viewports,
       );

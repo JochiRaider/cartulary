@@ -128,7 +128,6 @@ export function useEntityWorkbookInspectorComposition({
   onClearSurfaceSelection,
   authority,
   onRefreshEntities,
-  onRestoreFocus,
   rows,
   selectedEntity,
   setEntityActionFeedback,
@@ -162,7 +161,6 @@ export function useEntityWorkbookInspectorComposition({
   readonly onRefreshEntities: (options?: {
     readonly requireAcceptance?: boolean;
   }) => Promise<void>;
-  readonly onRestoreFocus: () => void;
   readonly rows: readonly EntityRow[];
   readonly selectedEntity: EntityRow | null;
   readonly setEntityActionFeedback: Dispatch<
@@ -253,7 +251,6 @@ export function useEntityWorkbookInspectorComposition({
         }
         if (scope === "surface") onClearSurfaceSelection();
       },
-      restoreFocus: onRestoreFocus,
     },
     config: inspectorConfig,
     lifecycleKey: inspectorResetKey,

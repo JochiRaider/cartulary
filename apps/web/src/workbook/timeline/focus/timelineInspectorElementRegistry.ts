@@ -31,8 +31,20 @@ export type TimelineInspectorElementRegistry = ReturnType<
   typeof createTimelineInspectorElementRegistry
 >;
 
+/** A collection trigger in a grid cell that invokes the Inspector. */
+/** The collection trigger that invokes the Inspector, and its cell. */
+type TimelineCollectionInvocation = {
+  readonly recordId: string;
+  readonly fieldKey: string;
+  /** The trigger as it is drawn when read: its cell may draw it again. */
+  readonly control: () => HTMLElement | null;
+};
+
 export function createTimelineInspectorElementRegistry(
   initialScope: TimelineInspectorElementScope,
+  invokedFromCollection: (
+    from: TimelineCollectionInvocation,
+  ) => void = () => {},
 ) {
   let scope = initialScope;
   let root: HTMLElement | null = null;
@@ -72,8 +84,6 @@ export function createTimelineInspectorElementRegistry(
     return result === "applied";
   };
   const triggers = new Map<string, HTMLElement>();
-  let returnTarget: { readonly recordId: string; readonly key: string } | null =
-    null;
   const collections = new Map<string, HTMLElement>();
   const collectionKey = (
     recordId: string,
@@ -109,23 +119,18 @@ export function createTimelineInspectorElementRegistry(
       if (element === null) triggers.delete(key);
       else triggers.set(key, element);
     },
+    /** The Inspector is being invoked from this trigger. */
     rememberCollectionReturnFocus(
       recordId: string,
       fieldKey: string,
       itemRef: string | null,
     ) {
-      returnTarget = {
+      const key = collectionKey(recordId, fieldKey, itemRef);
+      invokedFromCollection({
         recordId,
-        key: collectionKey(recordId, fieldKey, itemRef),
-      };
-    },
-    restoreCollectionReturnFocus() {
-      const element =
-        returnTarget === null ? undefined : triggers.get(returnTarget.key);
-      returnTarget = null;
-      if (!isUsableInspectorElement(element)) return false;
-      element.focus({ preventScroll: true });
-      return document.activeElement === element;
+        fieldKey,
+        control: () => triggers.get(key) ?? null,
+      });
     },
     containsActiveElement() {
       const activeElement = document.activeElement;
@@ -266,16 +271,7 @@ export function createTimelineInspectorElementRegistry(
     },
     updateScope(nextScope: TimelineInspectorElementScope) {
       if (scope.authorityKey !== nextScope.authorityKey) pendingFocus = null;
-      if (scope.lifecycleKey !== nextScope.lifecycleKey) {
-        triggers.clear();
-        returnTarget = null;
-      }
-      if (
-        nextScope.subject !== null &&
-        returnTarget !== null &&
-        nextScope.subject.recordId !== returnTarget.recordId
-      )
-        returnTarget = null;
+      if (scope.lifecycleKey !== nextScope.lifecycleKey) triggers.clear();
       const firstOpen =
         scope.subject === null &&
         nextScope.subject?.kind === "live" &&
@@ -305,14 +301,20 @@ export function createTimelineInspectorElementRegistry(
 export function useTimelineInspectorElementRegistry(
   lifecycle: WorkbookInspectorState,
   authorityKey: string,
+  invokedFromCollection?: (from: TimelineCollectionInvocation) => void,
 ): TimelineInspectorElementRegistry {
+  const invoked = useRef(invokedFromCollection);
+  invoked.current = invokedFromCollection;
   const registryRef = useRef<TimelineInspectorElementRegistry | null>(null);
-  registryRef.current ??= createTimelineInspectorElementRegistry({
-    reviewGeneration: lifecycle.reviewGeneration,
-    lifecycleKey: lifecycle.lifecycleKey,
-    authorityKey,
-    subject: lifecycle.phase === "open_ready" ? lifecycle.subject : null,
-  });
+  registryRef.current ??= createTimelineInspectorElementRegistry(
+    {
+      reviewGeneration: lifecycle.reviewGeneration,
+      lifecycleKey: lifecycle.lifecycleKey,
+      authorityKey,
+      subject: lifecycle.phase === "open_ready" ? lifecycle.subject : null,
+    },
+    (from) => invoked.current?.(from),
+  );
   registryRef.current.updateScope({
     reviewGeneration: lifecycle.reviewGeneration,
     lifecycleKey: lifecycle.lifecycleKey,

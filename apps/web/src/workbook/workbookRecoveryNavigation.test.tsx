@@ -94,8 +94,12 @@ it("restores the resolved cell only for the current recovery activation", async 
         const cell = screen.getByRole("button", { name: "Original cell" });
         const viewport = cell.parentElement;
         if (!viewport) throw new Error("Missing viewport");
-        viewport.scrollTop = 100;
-        viewport.scrollLeft = 300;
+        // A request that may reveal its target moves the grid; a focus
+        // return asks the grid to stay where it is.
+        if (!options?.preserveViewport) {
+          viewport.scrollTop = 100;
+          viewport.scrollLeft = 300;
+        }
         // Selecting a cell republishes the handle while retaining the viewport.
         if (gridRef.current) gridRef.current = { ...gridRef.current };
         if (target.kind === "root") viewport.focus();
@@ -226,12 +230,12 @@ it("restores the resolved cell only for the current recovery activation", async 
             fieldKey: "timeline.activity_synopsis_text",
           },
         },
-        { signal: expect.any(AbortSignal) },
+        { signal: expect.any(AbortSignal), preserveViewport: true },
       );
       if (continuation === "hidden-source")
         expect(requestFocus).toHaveBeenLastCalledWith(
           { kind: "root" },
-          { signal: expect.any(AbortSignal) },
+          { signal: expect.any(AbortSignal), preserveViewport: true },
         );
       expect(navigation.getSnapshot().open).toBe(false);
       expect(document.activeElement).toBe(

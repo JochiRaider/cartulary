@@ -16,7 +16,7 @@ Hooks execute owner-local effects over semantic capabilities and pure
 | [useTimelineClipboardPasteController.ts](useTimelineClipboardPasteController.ts) | Captures and admits semantic table targets and preceding autosaves; preserves scalar paste with its editor/creation owner. |
 | [useTimelineGridAnchorController.ts](useTimelineGridAnchorController.ts) | Resolves Timeline grid anchors, paste targets, selected cells, and focus anchors across committed and draft rows. |
 | [useTimelineGridInteractions.ts](useTimelineGridInteractions.ts) | Coordinates Timeline grid refs, keyboard helpers, and grid interaction commands. |
-| [useTimelineRowActionMenu.ts](useTimelineRowActionMenu.ts) | Owns committed-cell menu admission, semantic focus return, and dismissal independently of Inspector selection. The return keeps the analyst's range and the grid's scroll position. |
+| [useTimelineRowActionMenu.ts](useTimelineRowActionMenu.ts) | Owns committed-cell menu admission, semantic focus return, and dismissal independently of Inspector selection. The return goes through the shared grid return and keeps the analyst's range and the grid's scroll position. An Inspector opened from the menu is declared as invoked from the menu's cell. |
 | [useTimelineKeyboardController.ts](useTimelineKeyboardController.ts) | Owns Timeline scalar/collection editor keys, grid navigation/range commands, work-area shortcuts, event consumption, and focus priority. |
 | [useTimelineViewportContinuityController.ts](useTimelineViewportContinuityController.ts) | Owns one cancellable presentation lifetime across semantic focus, owned scrolling, geometry stabilization, registered-input recovery and named refresh barriers. |
 
@@ -105,11 +105,14 @@ departure. Native controls and primary pointer interaction retain their owners.
 
 Every item opens the Inspector at a panel and is gone once it is open. Focus
 moves to that panel (History for Mark reviewed and Supersede), and the item
-hands the Inspector this menu's return chain. Closing the Inspector takes that
-chain only when no cell is active, and so reaches the invoking cell or its
-fallbacks (design §8.5). An active cell is the whole return path: its restore
-can give way to the analyst, so the chain never follows it. A capture action
-that cannot start dismisses the menu to its invoking cell.
+declares the cell the menu was opened on as the Inspector's invoker. Closing
+the Inspector returns focus there through the shared grid return, down its
+ladder (design §8.5), whichever cell is active. A capture action that cannot
+start dismisses the menu to its invoking cell.
+
+`useTimelineInspectorEscape` closes the Inspector on `Esc` pressed anywhere in
+the document outside a text control. It moves no focus: it declares the
+dismissal to the return owner, which returns focus to the invoker.
 
 Deferred continuity yields document-wide to pointer, key, wheel, native input and
 external focus. Only the current exact input or semantic navigation target is

@@ -38,7 +38,6 @@ type ResolutionIntent = {
   readonly controller: AbortController;
   readonly panel: HTMLElement | null;
   readonly scrollElement: HTMLElement | null;
-  readonly viewport: { top: number; left: number } | null;
   readonly view: string;
   readonly recordId: string;
   readonly fieldKey: string;
@@ -295,9 +294,6 @@ export function WorkbookSameFieldConflictResolver({
     const view = conflict.origin.viewSchemaId;
     const grid = browsing.grid(view);
     const scrollElement = grid?.getScrollElement() ?? null;
-    const viewport = scrollElement
-      ? { top: scrollElement.scrollTop, left: scrollElement.scrollLeft }
-      : null;
     const start = mutationRuntime.beginConflictResolution({
       apiBase,
       key: conflict.key,
@@ -323,7 +319,6 @@ export function WorkbookSameFieldConflictResolver({
       controller: new AbortController(),
       panel,
       scrollElement,
-      viewport,
       view,
       recordId: conflict.conflict.record_id,
       fieldKey: conflict.conflict.field_key,
@@ -396,6 +391,12 @@ export function WorkbookSameFieldConflictResolver({
           )
             return;
           intent.focusing = true;
+          // A focus return: the cell takes focus where it is, and the grid's
+          // scroll position stays as it is (Design §8.4).
+          const options = {
+            signal: intent.controller.signal,
+            preserveViewport: true,
+          };
           let result = await currentGrid.requestFocus(
             {
               kind: "cell",
@@ -405,7 +406,7 @@ export function WorkbookSameFieldConflictResolver({
                 fieldKey: intent.fieldKey,
               },
             },
-            { signal: intent.controller.signal },
+            options,
           );
           if (
             result === "unavailable" &&
@@ -413,20 +414,9 @@ export function WorkbookSameFieldConflictResolver({
             browsing.grid(intent.view)?.getScrollElement() ===
               intent.scrollElement
           )
-            result = await currentGrid.requestFocus(
-              { kind: "root" },
-              { signal: intent.controller.signal },
-            );
+            result = await currentGrid.requestFocus({ kind: "root" }, options);
           intent.focusing = false;
           if (!eligible(true) || result !== "focused") return;
-          if (
-            intent.viewport &&
-            browsing.grid(intent.view)?.getScrollElement() ===
-              intent.scrollElement
-          ) {
-            intent.scrollElement.scrollTop = intent.viewport.top;
-            intent.scrollElement.scrollLeft = intent.viewport.left;
-          }
           navigation?.close();
         } finally {
           finish();

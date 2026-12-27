@@ -23,13 +23,12 @@ function subject(rowVersion = 1): WorkbookRecordSubject {
 }
 
 describe("useWorkbookInspectorCoordinator", () => {
-  it("coordinates explicit open, retarget, lifecycle invalidation, action completion, and focus restoration", () => {
+  it("coordinates explicit open, retarget and lifecycle invalidation", () => {
     const resetOwnerState = vi.fn();
-    const restoreFocus = vi.fn();
     const { result, rerender } = renderHook(
       ({ lifecycleKey, rowVersion }) =>
         useWorkbookInspectorCoordinator({
-          actionPorts: { resetOwnerState, restoreFocus },
+          actionPorts: { resetOwnerState },
           config,
           lifecycleKey,
           subject: subject(rowVersion),
@@ -57,8 +56,6 @@ describe("useWorkbookInspectorCoordinator", () => {
       scope: "row_local",
     });
 
-    act(() => result.current.commands.completeAction());
-    expect(restoreFocus).toHaveBeenCalledOnce();
     expect(workbookInspectorStateIsOpen(result.current.snapshot)).toBe(true);
 
     rerender({ lifecycleKey: "saved-view", rowVersion: 2 });
@@ -82,7 +79,7 @@ describe("useWorkbookInspectorCoordinator", () => {
     const { result, rerender } = renderHook(
       ({ activeConfig, lifecycleKey }) =>
         useWorkbookInspectorCoordinator({
-          actionPorts: { resetOwnerState, restoreFocus: vi.fn() },
+          actionPorts: { resetOwnerState },
           config: activeConfig,
           lifecycleKey,
           subject: subject(),
@@ -106,13 +103,12 @@ describe("useWorkbookInspectorCoordinator", () => {
     expect(result.current.snapshot.phase).toBe("closed");
   });
 
-  it("closes idempotently and restores focus only when requested", () => {
+  it("closes idempotently", () => {
     const resetOwnerState = vi.fn();
-    const restoreFocus = vi.fn();
     const { result, rerender } = renderHook(
       ({ label }) =>
         useWorkbookInspectorCoordinator({
-          actionPorts: { resetOwnerState, restoreFocus },
+          actionPorts: { resetOwnerState },
           config,
           lifecycleKey: "base",
           subject: { ...subject(), label },
@@ -123,10 +119,9 @@ describe("useWorkbookInspectorCoordinator", () => {
     rerender({ label: "Renamed" });
     expect(resetOwnerState).not.toHaveBeenCalled();
     act(() => result.current.commands.open());
-    act(() => result.current.commands.close({ restoreFocus: true }));
+    act(() => result.current.commands.close());
     const generation = result.current.snapshot.reviewGeneration;
     act(() => result.current.commands.close());
     expect(result.current.snapshot.reviewGeneration).toBe(generation);
-    expect(restoreFocus).toHaveBeenCalledOnce();
   });
 });

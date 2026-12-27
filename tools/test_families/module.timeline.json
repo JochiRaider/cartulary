@@ -2096,7 +2096,7 @@
           "scenario_timeline_inspector_close_keeps_viewport"
         ],
         "titles": [
-          "Closing the Inspector returns focus to its cell without moving the grid"
+          "Closing the Inspector returns focus to what opened it without moving the grid"
         ]
       },
       "evidence_class": "browser",
@@ -4539,7 +4539,7 @@
           "timeline inspector element registry forwards nearest mention focus synchronously and never retains failed or obsolete requests",
           "timeline inspector element registry fulfills first-open Evidence list focus only when the matching element registers",
           "timeline inspector element registry rejects disconnected, hidden, and disabled elements",
-          "timeline inspector element registry targets complete collection members and restores only live semantic triggers"
+          "timeline inspector element registry targets complete collection members and declares a trigger as the invoker"
         ],
         "project_id": "browser-unit"
       },

@@ -139,17 +139,6 @@ describe("workbookInspectorModel", () => {
         subject: null,
       });
     }
-    const completed = workbookInspectorReducer(ready, {
-      lifecycleKey,
-      reason: "action_completed",
-      type: "invalidate",
-    });
-    expect(completed).toMatchObject({
-      invalidationCause: "action_completed",
-      reviewGeneration: ready.reviewGeneration + 1,
-      phase: "open_ready",
-      subject,
-    });
   });
 
   it("resets closed when the active surface schema changes", () => {
@@ -246,13 +235,6 @@ it("separates review replacement from attachment departure and never revives old
   expect(
     apply(updated, { type: "retarget", subject: timelineSubject("row-1", 2) }),
   ).toBe(updated);
-  const completed = workbookInspectorReducer(updated, {
-    lifecycleKey,
-    type: "invalidate",
-    reason: "action_completed",
-  });
-  expect(completed.reviewGeneration).toBe(updated.reviewGeneration + 1);
-  expect(completed.attachmentGeneration).toBe(updated.attachmentGeneration);
   for (const subject of [
     timelineSubject("other"),
     timelineSubject("row-1", 2, "deleted"),

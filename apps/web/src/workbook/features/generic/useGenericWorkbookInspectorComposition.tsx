@@ -107,7 +107,6 @@ export function useGenericWorkbookInspectorComposition({
   navigation,
   onClearSurfaceSelection,
   onRefresh,
-  onRestoreFocus,
   onRestoreEvidenceFocus,
   onSelectRecord,
   ownerBindings,
@@ -138,7 +137,6 @@ export function useGenericWorkbookInspectorComposition({
   readonly onRefresh: (options?: {
     readonly requireAcceptance?: boolean;
   }) => Promise<void> | void;
-  readonly onRestoreFocus: () => void;
   readonly onSelectRecord: (recordId: string) => void;
   readonly ownerBindings: readonly WorkbookOwnerBinding[];
   readonly rows: readonly WorkbookQueryRow[];
@@ -259,7 +257,6 @@ export function useGenericWorkbookInspectorComposition({
         }
         if (scope === "surface") onClearSurfaceSelection();
       },
-      restoreFocus: onRestoreFocus,
     },
     config: inspectorConfig,
     lifecycleKey: inspectorResetKey,

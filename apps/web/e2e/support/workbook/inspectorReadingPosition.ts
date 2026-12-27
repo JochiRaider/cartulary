@@ -401,3 +401,86 @@ async function indicatorMismatch(inspector: Locator) {
 export async function expectSectionIndicatorMatchesBody(inspector: Locator) {
   await expect.poll(() => indicatorMismatch(inspector)).toBeNull();
 }
+
+/**
+ * Presses a command inside a scrollport nested in the inspector body, adds
+ * content above the command inside that scrollport while the press lasts,
+ * and releases. Reports what the release met and what scrolled.
+ *
+ * `beside` is an element in the inspector body. No inspector region has a
+ * command below arriving content in a nested scrollport today, so the check
+ * adds the scrollport before `beside` and removes it again. The owner of the
+ * reading position reads only the document, so it treats it as its own.
+ */
+export async function pressAsNestedContentArrives(page: Page, beside: Locator) {
+  const arriving = 96;
+  const probe = await beside.evaluateHandle((element) => {
+    const body = element.closest<HTMLElement>("[data-inspector-scroll-body]");
+    if (!body) throw new Error("The element is outside the inspector body");
+    const port = document.createElement("div");
+    port.style.cssText =
+      "max-block-size: 120px; overflow: auto; overscroll-behavior: contain;";
+    const lead = document.createElement("div");
+    lead.style.blockSize = "40px";
+    const command = document.createElement("button");
+    command.type = "button";
+    command.textContent = "Nested command";
+    const tail = document.createElement("div");
+    tail.style.blockSize = "240px";
+    port.append(lead, command, tail);
+    element.before(port);
+    const state = { body, clicks: 0, command, port };
+    command.addEventListener("click", () => {
+      state.clicks += 1;
+    });
+    return state;
+  });
+  try {
+    // The body hears of this scroll in a later frame. A press that began
+    // before then would end at that scroll event, as it does at a reader's.
+    await probe.evaluate(
+      ({ port }) =>
+        new Promise<void>((settled) => {
+          port.scrollIntoView({ block: "center" });
+          requestAnimationFrame(() => requestAnimationFrame(() => settled()));
+        }),
+    );
+    const point = await probe.evaluate(({ command }) => {
+      const box = command.getBoundingClientRect();
+      const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      if (document.elementFromPoint(at.x, at.y) !== command)
+        throw new Error("The nested command is not where a press can reach it");
+      return at;
+    });
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    const pressed = await probe.evaluate(({ body, port }) => ({
+      body: body.scrollTop,
+      port: port.scrollTop,
+    }));
+    await probe.evaluate(({ port }, blockSize) => {
+      const arrived = document.createElement("div");
+      arrived.style.blockSize = `${blockSize}px`;
+      port.prepend(arrived);
+    }, arriving);
+    const met = await probe.evaluate(
+      ({ body, command, port }, { x, y }) => ({
+        body: body.scrollTop,
+        port: port.scrollTop,
+        underPointer: document.elementFromPoint(x, y) === command,
+      }),
+      point,
+    );
+    await page.mouse.up();
+    return {
+      arriving,
+      bodyMoved: met.body - pressed.body,
+      clicks: await probe.evaluate((state) => state.clicks),
+      portMoved: met.port - pressed.port,
+      underPointer: met.underPointer,
+    };
+  } finally {
+    await probe.evaluate(({ port }) => port.remove());
+    await probe.dispose();
+  }
+}

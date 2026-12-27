@@ -26,12 +26,6 @@ import {
   type WorkbookContinuityPort,
 } from "./workbookContinuityPort";
 
-type GridViewportSnapshot = {
-  readonly focusTarget: HTMLElement | null;
-  readonly scrollLeft: number;
-  readonly scrollTop: number;
-};
-
 export type WorkbookGridContinuityRuntime = {
   readonly port: WorkbookContinuityPort;
   readonly snapshot: {
@@ -63,17 +57,6 @@ export function useWorkbookGridContinuity<Row>({
   const port = useMemo(
     () =>
       createWorkbookContinuityPort({
-        capture: () => {
-          const scrollElement = gridHandleRef?.current?.getScrollElement();
-          return {
-            focusTarget:
-              document.activeElement instanceof HTMLElement
-                ? document.activeElement
-                : null,
-            scrollLeft: scrollElement?.scrollLeft ?? 0,
-            scrollTop: scrollElement?.scrollTop ?? 0,
-          } satisfies GridViewportSnapshot;
-        },
         focus: async (target, signal) => {
           if (
             target.viewSchemaId !== viewSchemaIdRef.current ||
@@ -88,42 +71,6 @@ export function useWorkbookGridContinuity<Row>({
             (await gridHandleRef?.current?.requestFocus(
               { kind: "cell", anchor: gridAnchor },
               { signal },
-            )) === "focused"
-          );
-        },
-        restore: async (target, privateSnapshot, signal) => {
-          if (target === null) {
-            return false;
-          }
-          if (
-            target.viewSchemaId !== viewSchemaIdRef.current ||
-            !columnsRef.current.some(
-              (column) => column.fieldKey === target.fieldKey,
-            )
-          ) {
-            return false;
-          }
-          const scrollElement = gridHandleRef?.current?.getScrollElement();
-          if (
-            scrollElement !== null &&
-            scrollElement !== undefined &&
-            isGridViewportSnapshot(privateSnapshot)
-          ) {
-            scrollElement.scrollLeft = privateSnapshot.scrollLeft;
-            scrollElement.scrollTop = privateSnapshot.scrollTop;
-          }
-          if (
-            isGridViewportSnapshot(privateSnapshot) &&
-            privateSnapshot.focusTarget?.isConnected
-          ) {
-            privateSnapshot.focusTarget.focus({ preventScroll: true });
-            return document.activeElement === privateSnapshot.focusTarget;
-          }
-          // A return leaves the grid at the snapshot's scroll position.
-          return (
-            (await gridHandleRef?.current?.requestFocus(
-              { kind: "cell", anchor: continuityGridAnchor(target) },
-              { signal, preserveViewport: true },
             )) === "focused"
           );
         },
@@ -233,22 +180,4 @@ function continuityGridAnchor(
       viewSchemaId: anchor.viewSchemaId,
     },
   };
-}
-
-function isGridViewportSnapshot(value: unknown): value is GridViewportSnapshot {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-  if (
-    !("focusTarget" in value) ||
-    !("scrollLeft" in value) ||
-    !("scrollTop" in value)
-  ) {
-    return false;
-  }
-  return (
-    (value.focusTarget === null || value.focusTarget instanceof HTMLElement) &&
-    typeof value.scrollLeft === "number" &&
-    typeof value.scrollTop === "number"
-  );
 }

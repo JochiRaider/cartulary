@@ -557,32 +557,32 @@ export function useTimelineInspectorLifecycle({
 export function useTimelineInspectorEscape({
   activeConflict,
   clearRowHistory,
+  dismissed,
   isInspectorOpen,
-  restoreTimelineFocusAnchor,
   setInspectorMessage,
   setIsInspectorOpen,
   setSelectedMentionRef,
   setSelectedRowId,
-  workbookFocusAnchorRef,
 }: {
   readonly activeConflict: LocalConflictState | null;
   readonly clearRowHistory: () => void;
+  /** Tells the owner of the focus return that the key dismissed it. */
+  readonly dismissed: () => void;
   readonly isInspectorOpen: boolean;
-  readonly restoreTimelineFocusAnchor: (
-    anchor: WorkbookContinuityAnchor,
-  ) => Promise<boolean>;
   readonly setInspectorMessage: (
     message: WorkbookInspectorFeedback | null,
   ) => void;
   readonly setIsInspectorOpen: Dispatch<SetStateAction<boolean>>;
   readonly setSelectedMentionRef: Dispatch<SetStateAction<string | null>>;
   readonly setSelectedRowId: Dispatch<SetStateAction<string | null>>;
-  readonly workbookFocusAnchorRef: MutableRefObject<WorkbookContinuityAnchor | null>;
 }) {
   useEffect(() => {
     if (!isInspectorOpen) {
       return;
     }
+    // Focus is not this handler's. The key is a dismissal: the close returns
+    // focus to what the Inspector was opened from, wherever the key was
+    // pressed (Core 03 REQ-03-220).
     const handleTimelineInspectorEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || activeConflict !== null) {
         return;
@@ -596,15 +596,12 @@ export function useTimelineInspectorEscape({
         return;
       }
       event.preventDefault();
+      dismissed();
       setIsInspectorOpen(false);
       setSelectedRowId(null);
       setSelectedMentionRef(null);
       setInspectorMessage(null);
       clearRowHistory();
-      const anchor = workbookFocusAnchorRef.current;
-      if (anchor?.viewSchemaId === timelineViewSchemaId) {
-        void restoreTimelineFocusAnchor(anchor);
-      }
     };
     document.addEventListener("keydown", handleTimelineInspectorEscape);
     return () => {
@@ -613,12 +610,11 @@ export function useTimelineInspectorEscape({
   }, [
     activeConflict,
     clearRowHistory,
+    dismissed,
     isInspectorOpen,
-    restoreTimelineFocusAnchor,
     setInspectorMessage,
     setIsInspectorOpen,
     setSelectedMentionRef,
     setSelectedRowId,
-    workbookFocusAnchorRef,
   ]);
 }

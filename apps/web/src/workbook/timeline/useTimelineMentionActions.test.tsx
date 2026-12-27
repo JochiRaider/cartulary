@@ -794,7 +794,7 @@ function completionFixture(
           label: "Source",
           surfaceLabel: "Timeline",
         },
-        actionPorts: { resetOwnerState: () => {}, restoreFocus: () => {} },
+        actionPorts: { resetOwnerState: () => {} },
       });
       const [request, setRequest] =
         useState<TimelineViewportContinuityRequest | null>(null);

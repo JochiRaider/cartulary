@@ -14,6 +14,10 @@ import {
   WorkbookStatusStripRegion,
 } from "../components/WorkbookShellSlots";
 import {
+  useWorkbookInspectorReturn,
+  type WorkbookInspectorReturn,
+} from "../inspector/useWorkbookInspectorReturn";
+import {
   useWorkbookAuxiliaryDock,
   WorkbookWorkAreaAttentionHost,
 } from "./WorkbookAuxiliaryDock";
@@ -34,7 +38,7 @@ export function WorkbookSurfaceLayout({
   workAreaOnly = false,
   inspector,
   onRequestInspectorClose,
-  restoreInspectorFocus,
+  inspectorReturn,
   onRequestPreviewClose,
   primaryGrid,
   queryControls,
@@ -58,9 +62,11 @@ export function WorkbookSurfaceLayout({
   readonly inspector?: ReactNode | undefined;
   readonly onRequestPreviewClose?: (() => void) | undefined;
   readonly onRequestInspectorClose?: (() => void) | undefined;
-  readonly restoreInspectorFocus?:
-    | (() => boolean | Promise<boolean>)
-    | undefined;
+  /**
+   * The surface's owner of the focus return, which knows its grid. A layout
+   * without one returns to the control that held focus at the opening.
+   */
+  readonly inspectorReturn?: WorkbookInspectorReturn | undefined;
   readonly primaryGrid: ReactNode;
   readonly queryControls?: ReactNode;
   readonly queryObservation?: {
@@ -153,40 +159,20 @@ export function WorkbookSurfaceLayout({
   } | null>(null);
   const inspectorWasOpenRef = useRef(false);
   const inspectorSlot = useRef<HTMLElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  const restoreInspectorFocusRef = useRef(restoreInspectorFocus);
-  restoreInspectorFocusRef.current = restoreInspectorFocus;
+  const ownInspectorReturn = useWorkbookInspectorReturn({ viewSchemaId });
+  const focusReturn = inspectorReturn ?? ownInspectorReturn;
 
+  // The region's opening and closing are the two moments of the focus return:
+  // the invoker is known by the first, and takes focus back at the second. A
+  // close that another panel or a navigation coordinated owns focus itself.
   useLayoutEffect(() => {
-    let cancelled = false;
-    if (inspectorOpen && !inspectorWasOpenRef.current) {
-      returnFocusRef.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
-    }
-    if (
-      !inspectorOpen &&
-      inspectorWasOpenRef.current &&
-      !coordinatedClose.current
-    ) {
-      const returnFocus = returnFocusRef.current;
-      void Promise.resolve(restoreInspectorFocusRef.current?.()).then(
-        (restored) => {
-          if (!cancelled && !restored && returnFocus?.isConnected) {
-            returnFocus.focus({ preventScroll: true });
-          }
-        },
-      );
-      returnFocusRef.current = null;
-    }
+    if (inspectorOpen && !inspectorWasOpenRef.current) focusReturn.opened();
+    if (!inspectorOpen && inspectorWasOpenRef.current)
+      focusReturn.closed(!coordinatedClose.current);
     inspectorWasOpenRef.current = inspectorOpen;
-    return () => {
-      cancelled = true;
-    };
-  }, [inspectorOpen, coordinatedClose]);
+  }, [inspectorOpen, coordinatedClose, focusReturn]);
 
-  // Capture the invoker above before moving focus. Entering overlay mode can
+  // The invoker is recorded above before focus moves. Entering overlay mode can
   // also remove the focused separator or make the focused grid cell inert.
   const inspectorOverlay = backgroundIsInert && !dock?.attachment;
   useLayoutEffect(() => {
@@ -289,6 +275,7 @@ export function WorkbookSurfaceLayout({
       closeDestination
     ) {
       event.preventDefault();
+      focusReturn.dismissed();
       closeDestination();
     }
   };

@@ -232,7 +232,7 @@ describe("useTimelineInspectorFeatureController", () => {
           config: requireViewContract(timelineViewSchemaId).inspectorConfig,
           lifecycleKey: "source",
           subject: timelineSubject(recordId, rowVersion),
-          actionPorts: { resetOwnerState: () => {}, restoreFocus: () => {} },
+          actionPorts: { resetOwnerState: () => {} },
         });
         const feature = useTimelineInspectorFeatureController({
           ...mocks,

@@ -1,8 +1,22 @@
 import { createContext, useContext, useLayoutEffect, useState } from "react";
 import { revealWorkbookInspectorTarget } from "../inspector/presentation/workbookInspectorFieldReveal";
 
-// A held element and the place content gives it below the body top.
-type Held = { readonly element: HTMLElement; readonly offset: number };
+// A scrollport between a held element and the body, and the place its
+// content gives the element, or the scrollport inside it that holds the
+// element.
+type Nested = {
+  readonly port: HTMLElement;
+  readonly inner: HTMLElement;
+  readonly offset: number;
+};
+
+// A held element, the place content gives it below the body top, and its
+// place in each scrollport between it and the body, innermost first.
+type Held = {
+  readonly element: HTMLElement;
+  readonly offset: number;
+  readonly nested: readonly Nested[];
+};
 
 /**
  * Where the reader is in the inspector body. "top" shows the body from its
@@ -12,7 +26,9 @@ type Held = { readonly element: HTMLElement; readonly offset: number };
  * Each later event replaces the earlier one, and an element that leaves the
  * body or loses its box ends its state. A held element's place is the one
  * content gives it, so a scrollport inside the body that scrolls its own
- * content moves the element and not its place.
+ * content moves the element and not its place. Content that arrives inside
+ * such a scrollport is taken by that scrollport, so the element stays in its
+ * view and the body does not move for it.
  *
  * A press is not one of these states. While it lasts, the pressed element
  * keeps its place ahead of the state, so the release meets what was pressed.
@@ -114,11 +130,7 @@ export class WorkbookInspectorReadingPosition {
     if (!body?.contains(element)) return null;
     this.pressed = null;
     this.alignTop(body, element);
-    this.current = {
-      kind: "placed",
-      element,
-      offset: contentOffset(body, element),
-    };
+    this.current = { kind: "placed", ...heldAt(body, element) };
     this.focusLeftBehind = false;
     return element;
   }
@@ -137,11 +149,7 @@ export class WorkbookInspectorReadingPosition {
   hold(element: HTMLElement) {
     const body = this.bodyRef.current;
     if (!body?.contains(element)) return;
-    this.current = {
-      kind: "placed",
-      element,
-      offset: contentOffset(body, element),
-    };
+    this.current = { kind: "placed", ...heldAt(body, element) };
   }
 
   /** Marks the body top as the reading position when the body shows it. */
@@ -193,11 +201,7 @@ export class WorkbookInspectorReadingPosition {
     this.pressed = null;
     this.current = editorFocused(body)
       ? { kind: "none" }
-      : {
-          kind: "focused",
-          element: target,
-          offset: contentOffset(body, target),
-        };
+      : { kind: "focused", ...heldAt(body, target) };
   }
 
   /**
@@ -222,11 +226,7 @@ export class WorkbookInspectorReadingPosition {
     // it, so while one holds focus this owner keeps nothing.
     const reached = editorFocused(body) ? null : elementAtUsableTop(body);
     this.current = reached
-      ? {
-          kind: "reading",
-          element: reached,
-          offset: contentOffset(body, reached),
-        }
+      ? { kind: "reading", ...heldAt(body, reached) }
       : { kind: "none" };
     // PageDown, wheel and touch scrolling leave focus behind.
     const focused = focusedDestination(body)?.getBoundingClientRect();
@@ -307,7 +307,7 @@ export class WorkbookInspectorReadingPosition {
     )
       return;
     this.supersedeScroll(body);
-    this.pressed = { element, offset: contentOffset(body, element) };
+    this.pressed = heldAt(body, element);
   }
 
   // The body stays where the press left it, so the state holds from there.
@@ -329,8 +329,14 @@ export class WorkbookInspectorReadingPosition {
   // Moves the body by the drift of the held element since it was recorded.
   private keep(body: HTMLElement) {
     const pressed = this.pressed;
-    if (pressed && body.contains(pressed.element) && !boxless(pressed.element))
-      return this.restore(body, pressed);
+    if (
+      pressed &&
+      body.contains(pressed.element) &&
+      !boxless(pressed.element)
+    ) {
+      this.pressed = this.restore(body, pressed);
+      return;
+    }
     this.endPress();
     const state = this.current;
     if (state.kind === "none" || state.kind === "top") return;
@@ -338,12 +344,29 @@ export class WorkbookInspectorReadingPosition {
       this.current = { kind: "none" };
       return;
     }
-    this.restore(body, state);
+    this.current = { ...state, ...this.restore(body, state) };
   }
 
-  private restore(body: HTMLElement, held: Held) {
-    const drift = contentOffset(body, held.element) - held.offset;
+  // Undoes the drift of a held element since it was recorded, and returns
+  // its record as it then stands. Each nested scrollport first scrolls by
+  // what arrived in it above the element. The body's place for the element
+  // counts those scroll offsets, so it moves with them, and the body scrolls
+  // only by what they could not take.
+  private restore(body: HTMLElement, held: Held): Held {
+    let taken = 0;
+    for (const { port, inner, offset } of held.nested) {
+      if (!port.contains(inner) || boxless(port)) continue;
+      const drift = placeIn(body, port, inner) - offset;
+      if (Math.abs(drift) < 0.5) continue;
+      const before = port.scrollTop;
+      port.scrollTop = before + drift;
+      taken += port.scrollTop - before;
+    }
+    const settled =
+      taken === 0 ? held : { ...held, offset: held.offset + taken };
+    const drift = contentOffset(body, settled.element) - settled.offset;
     if (Math.abs(drift) >= 0.5) this.write(body, body.scrollTop + drift);
+    return settled;
   }
 
   // Records the held elements' places again after an intended move.
@@ -414,6 +437,45 @@ function contentOffset(body: HTMLElement, element: HTMLElement) {
   )
     scrolled += parent.scrollTop;
   return offset(body, element) + scrolled;
+}
+
+function heldAt(body: HTMLElement, element: HTMLElement): Held {
+  return {
+    element,
+    offset: contentOffset(body, element),
+    nested: nestedPlaces(body, element),
+  };
+}
+
+// The scrollports between an element and the body, innermost first. Each
+// records where its content puts what it holds of the chain: the element,
+// or the scrollport inside it. Its own scroll offset does not change that.
+function nestedPlaces(body: HTMLElement, element: HTMLElement) {
+  const places: Nested[] = [];
+  let inner = element;
+  for (
+    let parent = element.parentElement;
+    parent && parent !== body;
+    parent = parent.parentElement
+  ) {
+    const overflow = getComputedStyle(parent).overflowY;
+    if (overflow !== "auto" && overflow !== "scroll") continue;
+    places.push({
+      port: parent,
+      inner,
+      offset: placeIn(body, parent, inner),
+    });
+    inner = parent;
+  }
+  return places;
+}
+
+function placeIn(body: HTMLElement, port: HTMLElement, inner: HTMLElement) {
+  return (
+    (inner.getBoundingClientRect().top - port.getBoundingClientRect().top) /
+      scale(body) +
+    port.scrollTop
+  );
 }
 
 function scale(body: HTMLElement) {

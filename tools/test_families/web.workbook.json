@@ -6805,7 +6805,7 @@
       "selector": {
         "file": "apps/web/src/workbook/timeline/useTimelineCompositionLifecycle.test.tsx",
         "titles": [
-          "useTimelineInspectorStateComposition preserves continuity and resets selection lifecycle"
+          "useTimelineInspectorStateComposition records the invoker and resets selection lifecycle"
         ],
         "project_id": "browser-unit"
       },
@@ -7828,8 +7828,38 @@
       "selector": {
         "file": "apps/web/src/workbook/inspector/useWorkbookInspectorCoordinator.test.tsx",
         "titles": [
-          "useWorkbookInspectorCoordinator closes idempotently and restores focus only when requested",
-          "useWorkbookInspectorCoordinator coordinates explicit open, retarget, lifecycle invalidation, action completion, and focus restoration"
+          "useWorkbookInspectorCoordinator closes idempotently",
+          "useWorkbookInspectorCoordinator coordinates explicit open, retarget and lifecycle invalidation"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.workbook.regression.useworkbookinspectorreturn_suite",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [
+        "package.grid_adapter"
+      ],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/inspector/useWorkbookInspectorReturn.test.tsx",
+        "titles": [
+          "useWorkbookInspectorReturn goes down the ladder when the invoker is gone",
+          "useWorkbookInspectorReturn keeps a declaration, follows the active row where the inspector does, and yields to the analyst",
+          "useWorkbookInspectorReturn returns focus to the control or cell that held it at the opening"
         ],
         "project_id": "browser-unit"
       },
@@ -8655,8 +8685,7 @@
       "selector": {
         "file": "apps/web/src/workbook/continuity/workbookContinuityPort.node.test.ts",
         "titles": [
-          "WorkbookContinuityPort captures and restores semantic identity through an opaque one-shot token",
-          "WorkbookContinuityPort clears captures and selection and disposes idempotently",
+          "WorkbookContinuityPort clears selection and disposes idempotently",
           "WorkbookContinuityPort focuses and selects only stable schema, record, and field identities"
         ],
         "project_id": "node-unit"

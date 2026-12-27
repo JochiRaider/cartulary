@@ -17,14 +17,12 @@ import { workbookInspectorSubjectChange } from "./workbookInspectorSubject";
 
 type WorkbookInspectorOwnerActionPorts = {
   readonly resetOwnerState: (event: WorkbookInspectorResetEvent) => void;
-  readonly restoreFocus: () => void;
 };
 
 type WorkbookInspectorResetCause =
   | "close"
   | "retarget"
   | "record_updated"
-  | "action_completed"
   | "surface_changed"
   | "authorization_lost"
   | "incident_closed"
@@ -46,7 +44,6 @@ function workbookInspectorResetScope(
     case "close":
     case "retarget":
     case "record_updated":
-    case "action_completed":
       return "row_local";
     case "surface_changed":
     case "authorization_lost":
@@ -139,19 +136,13 @@ export function useWorkbookInspectorCoordinator({
       type: "open",
     });
   }, [commandIsCurrent, effectiveLifecycleKey]);
-  const close = useCallback(
-    ({ restoreFocus = false }: { readonly restoreFocus?: boolean } = {}) => {
-      if (!commandIsCurrent()) {
-        return;
-      }
-      resetOwnerState("close");
-      dispatch({ lifecycleKey: effectiveLifecycleKey, type: "close" });
-      if (restoreFocus) {
-        actionPortsRef.current.restoreFocus();
-      }
-    },
-    [commandIsCurrent, effectiveLifecycleKey, resetOwnerState],
-  );
+  const close = useCallback(() => {
+    if (!commandIsCurrent()) {
+      return;
+    }
+    resetOwnerState("close");
+    dispatch({ lifecycleKey: effectiveLifecycleKey, type: "close" });
+  }, [commandIsCurrent, effectiveLifecycleKey, resetOwnerState]);
   const setOpen = useCallback(
     (next: SetStateAction<boolean>) => {
       const isOpen =
@@ -180,18 +171,9 @@ export function useWorkbookInspectorCoordinator({
     },
     [commandIsCurrent, effectiveLifecycleKey, resetOwnerState],
   );
-  const completeAction = useCallback(() => {
-    if (!commandIsCurrent()) {
-      return;
-    }
-    invalidate("action_completed");
-    actionPortsRef.current.restoreFocus();
-  }, [commandIsCurrent, invalidate]);
-
   return {
     commands: {
       close,
-      completeAction,
       invalidate,
       open,
       setOpen,

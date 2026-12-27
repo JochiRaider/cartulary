@@ -465,17 +465,15 @@ export function useTimelineWorkbookPresentation({
     ],
   );
   // Every row-menu item opens the Inspector at a panel. The chosen item is gone
-  // once it is open, so focus moves to that panel, and closing returns through
-  // the menu's invoking cell.
+  // once it is open, so focus moves to that panel, and the Inspector is
+  // invoked from the cell the menu was opened on.
   const focusInspectorFromRowMenu = (
     recordId: string,
     panel: "details" | "history",
   ) => {
     requestRowPanelFocus(recordId, panel);
     if (rowContextMenu)
-      inspector.commands.rememberInvokerReturnFocus(
-        rowContextMenu.onRestoreFocus,
-      );
+      inspector.ports.inspectorReturn.invoked({ cell: rowContextMenu.anchor });
   };
   // Both capture actions live in History. One that cannot start dismisses the
   // menu to its invoking cell like any other dismissal.
@@ -555,7 +553,7 @@ export function useTimelineWorkbookPresentation({
       onRequestInspectorClose: closeInspector,
       onRequestPreviewClose:
         composition.linkedEvidenceReview.access.closePreview,
-      restoreInspectorFocus: inspector.ports.restoreFocus,
+      inspectorReturn: inspector.ports.inspectorReturn,
       onWorkAreaContextMenu: handleTimelineGridContextMenu,
       onWorkAreaPointerDown: handleTimelineGridPointerDown,
       onWorkAreaKeyDown: handleTimelineWorkAreaKeyDown,

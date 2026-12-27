@@ -137,7 +137,17 @@ were refreshed once for the workstream. On "Commit WS-23" the workstream
 is one commit on `main`, the commit that holds this sentence; it is not
 pushed. It takes this workstream's passages of Design and Appendix J and
 leaves another session's specification edits uncommitted in the checkout
-(§10.16). No other gap of the plan is built.
+(§10.16). On "Start WS-24" two of its three gaps are built (§10.17):
+closing an inspector returns focus to what it was opened from, through one
+owner on every surface, and a scrollport nested in the inspector body takes
+the movement of content that arrives in it. G-43 was rewritten from its
+trace, and the browser suites corrected two readings of it. No capture
+differs and no golden was refreshed. G-44 waits for unit OS-20, which is
+drafted and held. Two findings, F-79 and F-80, are recorded and not
+planned. On "Commit ws-24" the two built gaps are one commit on `main`,
+the commit that holds this sentence; it is not pushed, and it leaves the
+other session's specification edits uncommitted in the checkout. No other
+gap of the plan is built.
 
 ## 1. How the walk was done
 
@@ -6740,11 +6750,15 @@ three come from the reads of §10.1.
 | F-76 | **The Host envelope rollback takes more than twice its budget.** | Found in WS-22 when the measurement rows ran with the gate. `module.revisions.measurement.host_paste_envelope_rollback` asserts that a whole-change-set rollback of a pasted Host envelope completes within 2,000 ms (AC-668). It took 4,432 ms in the slice (`ws22-measure-revisions-20261226a`), 4,638 ms alone on a quiet host (`ws22-measure-rollback-20261226b`) and 4,685 ms with this workstream's grid change reverted and the gate observing nothing (`ws22-measure-rollback-20261226c`), so WS-22 is not its cause. The gate reported nothing in any of the three. The row's last recorded run before today passed on 2026-12-14, and both efforts' commits lie between. Which target holds the row was not read. The other five rows of the slice pass. The cause is not established: neither which commit, nor whether the time is the server's or the client's. | A stated performance criterion is not met, and nothing that runs daily shows it. | Performance defect or stale budget. Not planned. |
 | F-77 | **A pending command is painted as disabled, never as loading.** | Found in WS-23, from the layer's stylesheet and the pending captures of the sign-in, account and import rows. The stylesheet puts the disabled rule last, for `:disabled` and `aria-disabled="true"` alike, and a pending command carries `aria-disabled="true"`: 40 of the 41 sites wrote it or native `disabled` beside `aria-busy` before WS-23 (whether each was true while busy was not read), and the layer's `pending` writes it now. So a pending command shows the pending marker with the disabled row's `ink-subtle` and the not-allowed cursor; the `ink-muted` and the progress cursor of Design's `button.loading` and `icon_button.loading` rows never show. Design ranks `disabled` (10) before `loading` (20), so the stylesheet follows its precedence; whether a command that is only waiting for its own request counts as disabled for that ranking is not stated. Not examined: whether any capture shows the loading ink. Not planned. |
 | F-78 | **Code that restores a dropped focus has no case left for a command of the layer.** | Found in WS-23, by reading. Since G-41 the layer never natively disables a command that holds focus, so a browser no longer drops focus from one. Five places still react to that drop: the saved-view browser sends focus to the first candidate when its paging command is natively disabled (`SavedViewBrowser.tsx`); the recovery panel treats a blur from a `:disabled` target as an action that disabled itself (`WorkbookRecoveryPanel.tsx`); the reference pack panel moves focus when its origin matches `:disabled` (`useReferencePackAdmin.ts`); the Columns panel chooses another target when a move button is disabled (`WorkbookColumnsControl.tsx`); and the overlay navigation retires a focused item that is natively disabled (`useRegisteredOverlayNavigation.ts`). Each also handles a control that leaves the document, which still happens, and the overlay hook also serves native checkboxes, so none is removable whole. Read, and not proved unreachable case by case. Not planned. |
+| F-79 | **A focused command in a grid row leaves the page when an inspector opens beside the grid.** | Found in WS-24 by two probes on Hosts at 1280 px (`ws24-hosts-probe-20261226b`, `-c`). The inspector narrows the grid from 1278 px to 858 px, the grid stops drawing the column that holds the row's `Inspect` command, and the command that was just pressed is no longer in the page. In the adjacent layout the inspector takes no focus when it opens, so after a pointer press the document body held keyboard focus while the inspector stayed open; a key press was not probed. When the inspector closes, the grid widens, clamps its scroll offset (1706 to 1286) and draws the cell again a moment later. The grid keeps focus through a width change for a cell and not for a control inside one. G-43 returns to the row's cell at the close for this reason; it does nothing for the focus lost at the opening. Older than WS-24. | An analyst who opens an inspector from a row's command has no keyboard focus in the page until they move it. | Accessibility defect. Not planned. |
+| F-80 | **Timeline closes its Inspector on `Esc` pressed anywhere; the layout closes an adjacent inspector only on `Esc` pressed inside it.** | Found in WS-24, by reading. `useTimelineInspectorEscape` listens on the document and closes the Inspector on `Esc` from any target but a text control, without reading whether another handler took the key; the grid stops only an `Esc` that it owned (an editor or a range). The layout's own handler, which serves every surface and Timeline too, closes an adjacent inspector only when the key is pressed inside it. So on Timeline `Esc` in a plain grid cell beside the Inspector closes it, and since G-43 focus then goes to what opened the Inspector, as Core 03 REQ-03-220 says: another row's cell, which becomes the active cell, or the view bar's control. Before G-43 it stayed on the active cell. On the other surfaces the same key in a cell does nothing to the inspector. Not run in a browser row with another row's cell focused. | On Timeline a key pressed in the grid moves the analyst's place to another row or to the view bar. Two handlers answer one key by different rules. | Behaviour to decide: whether Timeline keeps its own handler. Not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
 the findings" each has a gap. Reading the adopted text for those gaps
-corrected three of the rows, and each says how.
+corrected three of the rows, and each says how. F-74 to F-80 were found
+while later steps were drafted or built; each row says where, and none has
+a gap.
 
 ### 10.3 Gap register
 
@@ -7139,32 +7153,83 @@ unit OS-32 adopted, 2026-12-26.**
 
 #### Workbook focus and keys (WS-24)
 
-**G-43. Closing an inspector returns focus to what opened it (A2).
-Visible. Needs unit OS-12.**
+**G-43. Closing an inspector returns focus to what it was invoked from
+(A2). Visible. Needs unit OS-12. Rewritten from its trace on 2026-12-26;
+built in §10.17.**
 
-- Remediation: the inspector records its invoker when it opens: the cell of
-  the row whose menu opened it, the view bar control, or the active cell
-  when a key opened it. Closing returns focus there without moving the
-  grid, as the two present returns do (`useTimelineRowActionMenu.ts`,
-  `useWorkbookGridContinuity.tsx`). An invoker that is gone falls back to
-  the active cell and then to the grid. One function owns the return on
-  every surface, and the same-field conflict resolver's return goes through
-  it.
-- Area: specification (Core 03 REQ-03-220), implementation, tests.
-- Rationale: the analyst lands on what they inspected. Design §8.4 already
-  says "invoking row/control"; Core 03's shortcut list says "the prior
-  cell", and the code follows that.
-- Long-term benefit: Core, Design and the code state one rule, and a new
-  way to open an inspector declares its invoker and gets the return.
-- Compatibility and migration: with a cell on row A active and the
-  inspector opened from row B's menu, focus now lands on B's cell, which
-  becomes the active cell. Tests that assert the return to A change.
-- Risk if left: Core and Design disagree, and the next focus change picks
-  one of them by accident.
-- Passes when: browser rows find focus on row B's cell with the grid's
-  scroll unchanged, on the view bar control when it opened the inspector,
-  and on the active cell when the invoker's row left while the inspector
-  was open; each fails with the present return.
+- What the trace found: the return had three mechanisms and no owner. The
+  layout recorded the focused element at the opening. Hosts, the entity
+  surfaces and Assessments each captured a continuity token by hand at each
+  opening site, and its restore wrote the opening's scroll position back,
+  against Design §8.4. Timeline captured a token again at the close with
+  the active cell, which is why row B's menu returned to row A. Timeline's
+  document-level `Esc` handler also moved focus to the active cell with a
+  request that reveals it. The inspector coordinator's focus port had no
+  production caller.
+- Corrections to the first form of this gap: an invoker that is gone falls
+  back to its row and then to the grid (Design §8.5), not to the active
+  cell. The same-field conflict resolver's return is not an inspector close
+  and keeps its own rules for giving way to the analyst; it becomes a focus
+  return that leaves the grid in place, and does not go through the owner.
+- Remediation: one owner, `useWorkbookInspectorReturn`, records what an
+  inspector is invoked from and returns there once, at the close. The
+  layout calls it at the region's opening and closing on every surface.
+  - The invoker is what holds keyboard focus at the invocation: a control
+    outside the grid, or a grid cell.
+  - An element that the grid draws is never held. The grid redraws its
+    cells when its width changes, as it does when an inspector beside it
+    opens or closes, and only the grid keeps focus through that (found by
+    probe, §10.17). A grid control therefore stands for its cell, unless
+    an owner declares it and can find it again when the return is made. A
+    control in a column that is no field, such as a row's `Inspect`
+    command, returns to the field the analyst was in, or to the row's
+    first field.
+  - An invoker that is gone by the close is declared: Timeline's row menu
+    declares the cell it was opened on. A collection trigger declares its
+    cell and itself; Timeline's element registry looks the trigger up by
+    its key at the return, as it did before, so the trigger takes focus
+    back while it is drawn and its cell does otherwise.
+  - Every opening command is an invocation, also while the inspector is
+    open: Timeline's opening commands and an entity row's `Inspect`
+    command.
+  - On the surfaces whose inspector follows the grid's active cell, an
+    active cell that moved after the invocation is the row the inspector
+    was last opened from, and the return goes there. This reading of "the
+    row … it was opened from" is mine; adopted text does not say what
+    holds once the analyst moves to another row.
+  - Focus returns when the region took it along, or when the analyst
+    dismissed the inspector with `Esc`, wherever the key was pressed: Core
+    03 REQ-03-220 makes that key a close and a return. A close by a
+    control that remains leaves focus on that control. The first build
+    left focus alone for both, and a browser row failed on it (§10.17).
+  - A control outside the grid returns while it is drawn and usable.
+    Otherwise the return goes to the cell, the row's first presented
+    field, the grid and the shell, through one grid function that the row
+    menu shares (`returnWorkbookGridFocus`), and the grid's scroll stays
+    as it is.
+- Removed with it: the three surfaces' tokens and capture sites, Timeline's
+  three return paths, the focus move in Timeline's `Esc` handler, the
+  coordinator's focus port and `completeAction`, and the continuity port's
+  token capture and restore.
+- Area: implementation, tests. The specification part is unit OS-12,
+  adopted.
+- Rationale: the analyst lands on what they inspected, and Core, Design
+  and the code state one rule.
+- Long-term benefit: a new way to open an inspector gets the return with
+  no code, or declares its invoker in one call.
+- Compatibility and migration: see §10.17 for the changes an analyst can
+  meet.
+- Risk if left: Core and Design say "opened from" while the code returns
+  to the prior cell.
+- Passes when: a browser row finds focus on the view bar control that
+  opened the inspector, on row B's cell with the grid's scroll unchanged
+  by the close command and by `Esc`, and on the grid when the invoking row
+  left while the inspector was open; it fails with the present return. A
+  second row finds focus on the row of an entity's `Inspect` command, at
+  both layouts and when the command is pressed while the inspector is
+  open. Rows that exist already find focus on the view bar control after
+  `Esc` pressed outside the Inspector, and on a collection trigger after
+  its Inspector closes.
 
 **G-44. Alt+Enter inserts a line break, and Shift+Enter moves up (A6).
 Visible. Needs unit OS-20.**
@@ -7192,7 +7257,8 @@ Visible. Needs unit OS-20.**
 
 **G-45. A nested scrollport takes the movement of content that arrives in
 it (A9). Visible only in that a press is no longer lost. Needs unit
-OS-15.**
+OS-15. Built in §10.17, for every element the owner holds and not for a
+pressed one alone.**
 
 - Remediation: the owner of the inspector's reading position holds a
   pressed control's place against every scrollport between the control and
@@ -8077,6 +8143,8 @@ OS-18).
 | 2026-12-26 | "Adopt OS-32". | Unit OS-32 adopted and applied by quoted text: one paragraph in Design §12.8 after the paragraph on lists read in pages, criterion `D-AC-108` in §18.5, Design 0.18.0 with its version sentence, and the Appendix J record and ledger row "Other surfaces OS-32". The applied paragraph and criterion equal the draft. D-26 is accepted by it. No adopted sentence, Core text or typed projection changes. |
 | 2026-12-26 | "Adopt OS-32", the build. | G-42 built on the unit (§10.16): the shared part `ListAppend` draws the command of the seventeen lists that append; the command keeps keyboard focus through its read, no added row takes focus, and after the last page it stays, unavailable, only while it holds focus. Three lists stop moving focus to an added row, two stop drawing an exhausted command, and at five a failed read makes the same command the retry. Record history holds the pressed command in place. Affected rows 666 pass; the five browser suites pass after one golden refresh of thirteen reviewed captures, with two ordinary visual passes. Nothing committed. Another session's uncommitted specification edits are in the checkout and are left alone. |
 | 2026-12-26 | "Commit WS-23". | WS-23 is one commit on `main`, the commit that holds this row: 141 files, among them 67 product files, 28 unit test files, 23 browser-test files, thirteen goldens with the golden manifest, two catalog files and the ownership manifest with the regenerated render index, two source guides, Design, Appendix J and this tracker. Design and Appendix J are committed with this workstream's passages only (OS-31 and OS-32; Design 0.18.0). The other session's edits to those two files, to the Report Composition specification and to Core 04 stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is five commits ahead of `origin/main`. |
+| 2026-12-27 | "Start WS-24". | G-43 and G-45 built (§10.17); G-44 not started, it waits for unit OS-20. One owner, `useWorkbookInspectorReturn`, records what an inspector is invoked from and returns focus there at the close, on every workbook surface: a control outside the grid, a cell through the grid with its scroll left as it is, a declared collection trigger, then the grid's ladder. `Esc` returns from wherever it is pressed; a close by a control that remains leaves focus on it. The continuity tokens, Timeline's three return paths, the coordinator's focus port and `completeAction`, and the model's `action_completed` cause are removed. The reading-position owner holds an element's place in every scrollport between it and the inspector body. G-43 was rewritten from its trace; three rows of the first suite run corrected the `Esc` and trigger readings. Final state: affected rows 404 pass, and the support, accessibility, stateful, functional and visual suites pass (16, 60, 59, 466, 56); no golden changed. F-79 and F-80 recorded, not planned. Nothing committed. Another session's uncommitted specification edits are in the checkout and are left alone. |
+| 2026-12-27 | "Commit ws-24". | The built part of WS-24 (G-43 and G-45) is one commit on `main`, the commit that holds this row: 47 files, among them 22 product files, ten unit test files, four browser-test files, two catalog files and the ownership manifest with the regenerated render index, six source guides and this tracker. No golden and no specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification and Core 04 stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is six commits ahead of `origin/main`. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -9944,3 +10012,260 @@ equals the copy taken before OS-32 plus that unit's text.
 #### Findings outside the slice
 
 None.
+
+### 10.17 WS-24: the inspector's return and nested scrollports, 2026-12-27
+
+On the maintainer's "Start WS-24". G-43 and G-45 are built. G-44, the key
+for a line break, is not started: it waits for unit OS-20, which is drafted
+and held. On "Commit ws-24" the two built gaps are one commit on `main`,
+the commit that holds this section.
+
+#### What the traces changed
+
+- **G-43 is rewritten in §10.3.** The return had three mechanisms and no
+  owner, and the first form of the gap named a fallback that Design §8.5
+  does not give ("the active cell") and sent the conflict resolver's return
+  through the inspector's owner, which it is not a case of.
+- **A control that the grid draws cannot be held as the invoker.** Two
+  probes on Hosts at 1280 px showed it (`ws24-hosts-probe-20261226b`,
+  `ws24-hosts-probe-20261226c`):
+  - when the inspector opens beside the grid, the grid narrows from 1278 px
+    to 858 px and stops drawing the column of the row's `Inspect` command,
+    so the command that was pressed leaves the page;
+  - when the inspector closes, the grid widens, its scroll offset is
+    clamped (1706 to 1286) and it draws that cell again a moment later. A
+    return that had put focus on the command, drawn at that instant, lost
+    it to the document body.
+  The owner therefore never holds an element of the grid. It holds the
+  cell, and the grid, which keeps a cell's focus through its own redraws,
+  makes the return. A grid control returns as itself only where an owner
+  can find it again when the return is made: Timeline's element registry
+  does that for a collection trigger, as it did before.
+- **The suites corrected two of my readings.** The first build left focus
+  alone whenever it was live somewhere else at the close, and returned a
+  `+N` collection trigger's Inspector to the trigger's cell. Three rows
+  failed on that (`ws24-accessibility-20261227a`,
+  `ws24-functional-20261227a`):
+  - Core 03 REQ-03-220 makes `Esc` a close and a return, wherever the key
+    is pressed. `Esc` is now a dismissal that the owner is told of; only a
+    close by a control that remains leaves focus where it is.
+  - The trigger was already found again by its key at the return. That is
+    kept, so the trigger takes focus back as before.
+  The third row expected the active cell after an Inspector that the view
+  bar had opened; it now expects the view bar's control.
+- **G-45 covers every held element.** Built first for the pressed element
+  alone, it left the body's own restore working against the nested
+  scrollport. The rule now holds for a pressed, a placed, a focused and a
+  reading element alike.
+
+#### What is built
+
+- **G-45.** The owner of the inspector's reading position
+  ([workbookInspectorReadingPosition.ts](../../apps/web/src/workbook/layout/workbookInspectorReadingPosition.ts))
+  records a held element's place in every scrollport between it and the
+  body. When the content changes, each nested scrollport first takes its
+  own drift, and the body takes only what is left.
+- **G-43, the owner.** `useWorkbookInspectorReturn`
+  ([useWorkbookInspectorReturn.ts](../../apps/web/src/workbook/inspector/useWorkbookInspectorReturn.ts))
+  records what an inspector is invoked from and returns there once, at
+  the close. The layout calls it when the inspector's region opens and
+  closes, on every surface.
+- **G-43, the grid return.** `returnWorkbookGridFocus`
+  ([returnWorkbookGridFocus.ts](../../apps/web/src/workbook/continuity/returnWorkbookGridFocus.ts))
+  is Timeline's row-menu return made a function: the cell, the row's first
+  presented field, the grid, then the shell, with the grid's scroll left
+  as it is, and giving way to the analyst's next press, key or focus move.
+  The row menu and the inspector's owner both use it.
+- **G-43, the invocations.** On Timeline every opening command is an
+  invocation, the row menu declares the cell it was opened on, and a
+  collection trigger declares its cell and itself, read from the element
+  registry when the return is made. An entity row's
+  `Inspect` command is an invocation also while the inspector is open.
+  Hosts, the other entity surfaces, the generic surfaces and Assessments
+  declare nothing else: the owner reads keyboard focus when the region
+  opens.
+- **The conflict resolver's return** asks the grid to stay where it is,
+  in place of revealing the cell and writing the earlier scroll position
+  back. It keeps its own rules for giving way and does not use the owner.
+- **Removed:** the continuity tokens and their capture sites on three
+  surfaces; Timeline's three return paths and the focus move in its
+  `Esc` handler; the layout's own record of the focused element; the
+  inspector coordinator's focus port, `completeAction` and the
+  `restoreFocus` option of `close`; the continuity port's `capture` and
+  `restore` with the grid driver's viewport snapshot; the element
+  registry's `restoreCollectionReturnFocus`; the inspector model's
+  `action_completed` cause, which only `completeAction` raised.
+
+#### What changed for the analyst
+
+- **Timeline.** Closing the Inspector returns focus to what it was opened
+  from: the cell of the row whose menu opened it, which becomes the
+  active cell; the view bar's Inspector control; a `+N` collection
+  trigger, or its cell once the trigger is no longer drawn. Before, a
+  menu or the view bar returned to the active cell, whichever row that
+  was.
+- **Hosts and the other surfaces.** An inspector opened from the view bar
+  returns to that control. One opened from a row's `Inspect` command
+  returns to that row's cell, in the field the analyst was in or the
+  row's first field. The grid's scroll position is no longer written back
+  to where it was when the inspector opened.
+- **`Esc` pressed outside the Timeline Inspector** closes it and returns
+  focus to what it was opened from. Before, it moved focus to the active
+  cell and scrolled the grid to it.
+- **A close by a control that remains** leaves focus on that control:
+  closing the inspector with the view bar's control keeps focus there.
+- **After a resolved conflict** focus returns to the conflicted cell with
+  the grid where it is.
+
+#### Readings of mine
+
+Adopted text says "the row or control it was opened from" and no more.
+These readings are built and are the maintainer's to confirm or change:
+
+- **Where the inspector follows the grid's active cell** (Hosts, the
+  other entity surfaces, the generic surfaces, Assessments), an active
+  cell that moved after the invocation is the row the inspector was last
+  opened from, and the return goes there.
+- **Movement inside the inspector is no invocation.** A command in the
+  inspector that gives it another subject keeps the invoker.
+- **A grid control stands for its cell** unless its owner can find it
+  again. An entity row's `Inspect` command returns to its row's cell.
+- **`Esc` returns from anywhere; a pressed control keeps focus.** `Esc`
+  is Core's close and return. A close by a control that stays on screen
+  leaves focus on that control, by the press rule of Design §12.7 and
+  §8.4.
+- **A consequence on Timeline.** Its Inspector keeps its row while the
+  analyst moves in the grid, and `Esc` pressed in a cell beside it closes
+  it. Focus then goes to what opened the Inspector: another row's cell,
+  which becomes the active cell, or the view bar's control. Before, focus
+  stayed on the active cell. F-80 records the handler behind it.
+
+#### Tests
+
+- **Unit, the owner** (new row
+  `web.workbook.regression.useworkbookinspectorreturn_suite`, three
+  titles): a control outside the grid, a cell through the grid, the row
+  of a control the grid draws, a declared grid control that is found
+  again and one that is gone, the ladder, a declaration, focus put
+  elsewhere, a dismissal that covers one close and ends at the next
+  invocation, a coordinated close, a row command pressed while open, and
+  an active cell that moved.
+- **Unit, restated to the rule:** the continuity port, the inspector
+  coordinator and model, the entity inspector's editing, Timeline's
+  element registry, composition lifecycle, feature controller and
+  mention actions, and the conflict resolver's return, which now expects
+  the request that leaves the grid in place. Six catalog titles changed, the
+  continuity port's token title went with its test, and one row is new.
+- **Browser, Timeline**
+  (`module.timeline.browser.inspector_close_keeps_viewport`): the view
+  bar's control takes focus back; row B's menu, then the close command
+  and then `Esc`, each leave focus on B's cell with the grid's scroll
+  unchanged; with the invoking row deleted while the Inspector is open,
+  focus goes to the grid.
+- **Browser, Hosts**
+  (`module.workbook.browser.entity_inspector_reading_position_preview`):
+  at the adjacent and the overlay width a row's `Inspect` command
+  returns to its row's cell and the view bar's control to itself;
+  `Inspect` pressed on another row while the inspector is open returns
+  to that row; a command in a scrollport nested in the body keeps its
+  place while content arrives above it (G-45); the surface pivot is
+  pressed under the forced order of the press rule and still navigates.
+- **Browser, restated:** the inspector accessibility row expected the
+  active cell after an Inspector that the view bar had opened and now
+  expects the view bar's control.
+- **Proved by a run before the change or by switching it off:**
+  - the Timeline row fails on the committed code
+    (`ws24-g43-before-20261226a`) and with each of three parts off: no
+    control returned, the active cell returned, no grid rung
+    (`ws24-g43-m1`, `-m2`, `-m3`, each `-20261226b`);
+  - the Hosts row fails without the row command's invocation and with a
+    grid-drawn button held as an element (`ws24-g43-m4-20261226b`,
+    `-m5-`);
+  - the nested check fails with the nested places off
+    (`ws24-g45-off-20261226a`);
+  - the owner's unit row fails with the dismissal off, with a declared
+    control ignored, and with a dismissal that outlives an invocation
+    (`ws24-g43-m6`, `-m7`, `-m8`, each `-20261227a`);
+  - two existing browser rows fail on the first build:
+    `web.design.browser.workbook_responsive_frame_geometry_e78e1d1ac3`
+    without the dismissal and
+    `module.timeline.browser.collection_chips_disclose_exact_members_without_9dfb945466`
+    without the trigger's own return (`ws24-functional-20261227a`).
+  Every mutated file was restored from its copy and compared.
+
+#### What ran
+
+The suites ran because the layout of every workbook surface calls the
+owner, rows that close an inspector and then use focus are spread over
+all of them, and the affected set holds one browser row. They ran a
+second time because the `Esc` rule changed after the first run and
+applies to every inspector close; no selection finds the rows that press
+`Esc` outside an inspector.
+
+| Check | Run | Result |
+| --- | --- | --- |
+| Affected rows, first build | `ws24-affected-20261226a`, `-b` | 282 pass, 1 fail; then 403 pass, 1 fail. Each failure was a unit test of the old return, restated |
+| Five browser suites, first build | `ws24-accessibility-20261227a`, `-functional-`, `-stateful-`, `-support-`, `-visual-` | 59 pass, 1 fail; 464 pass, 2 fail; 59, 16 and 56 pass. The three failures are the corrections above |
+| The three failed rows and the two rows of this workstream, final state | `ws24-a11y-row-20261227a`, `ws24-design-row-20261227a`, `ws24-timeline-rows-20261227a` | 5 pass |
+| Affected rows, final state | `ws24-affected-20261227c` | 404 pass |
+| Support, accessibility, stateful and functional suites, final state | `ws24-support-20261227b`, `-accessibility-`, `-stateful-`, `-functional-` | 16, 60, 59 and 466 pass |
+| Visual suite, final state | `ws24-visual-20261227b` | 56 pass. No capture differs and no golden was refreshed |
+| Affected rows after the `action_completed` removal | `ws24-affected-20261227d` | 404 pass |
+| Stress under CPU load, before the `Esc` and trigger rebuild | `ws24-stress-pivot-20261226a`, `-evidence-`, `-hosts-`, `-timeline-` | 12 of 12, 12 of 12, 8 of 8, 8 of 8 |
+| Seeded faults and runs before the change | listed under Tests | Each fails as intended; files restored |
+| `make format`; `make generate`; `make lint CHECK=types`, `frontend`, `frontend-boundary`; `make frontend-fallow-static` | | Pass, also after the removal |
+| `make source-check CHECK=generated`, `catalog`, `schema` | | Pass, also after the removal |
+| `make lint-markdown` | | Pass |
+
+The two stressed commands are the surface pivot
+(`module.workbook.browser.inspector_pivot_related_records_091288e57a`)
+and New evidence
+(`module.evidence.browser.anchored_evidence_clear_creates_unanchored_evide_8aee68c428`),
+each of which once did nothing when pressed right after the inspector
+opened. Both are also pressed under the forced order in the Hosts row.
+
+#### Limits
+
+- **G-45's browser check uses a scrollport put into the real inspector
+  body.** No inspector section today has a command below content that
+  arrives in a nested scrollport.
+- **The pivot's forced-order press was not switched off on its own.** It
+  uses the helper whose press of New evidence was proved when the press
+  rule was built, and that press comes first in the same test.
+- **Assessments and the generic surfaces have no browser check of the
+  return of their own.** They use the same owner through the same layout
+  call as Hosts.
+- **The end of the scroll write-back on the entity surfaces has no
+  browser check.** The Timeline row reads the grid's scroll; a unit test
+  reads the request's option.
+- **`Esc` pressed in a Timeline cell beside the open Inspector** is read
+  from the handler and the grid's key bridge, and not run in a row with
+  another row's cell focused.
+- **Whether a collection trigger survives the grid's redraw** was not
+  probed. It is looked up when the return is made, and its cell takes
+  focus if it is gone.
+- **A dismissal whose close does not come about** ends at the next
+  invocation or opening. Both `Esc` handlers close without a condition
+  today; the coordinator's guard against a stale command was not driven.
+- **The stress runs predate the rebuild** for `Esc` and the trigger. The
+  two rows passed on the final state in single runs and in their suites.
+- **The `action_completed` removal came after the suites.** It deletes a
+  branch of the model that no caller can reach: the type no longer has
+  the value and the type check passes. The affected rows ran on it; the
+  browser suites were not repeated.
+- **G-44 is not started.** It waits for unit OS-20.
+- **Not run:** `make check`, `make ci`, `make release-check`, a seeded
+  review session.
+
+#### The checkout
+
+The checkout still holds another session's uncommitted specification
+edits (Design, Appendix J, the Report Composition specification, Core 04)
+and two untracked trackers. This workstream changes none of those files:
+it adopts no unit. A commit of WS-24 takes the 46 product, test, catalog
+and guide files of the workstream and this tracker, and leaves the rest.
+The commit that holds this section does so.
+
+#### Findings outside the slice
+
+F-79 and F-80, in the table of §10.2. Neither is planned or fixed.

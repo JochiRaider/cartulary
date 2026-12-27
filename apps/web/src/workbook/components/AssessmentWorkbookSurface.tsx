@@ -26,13 +26,11 @@ import {
   useWorkbookGridContinuity,
   WorkbookContinuityCell,
 } from "../continuity/useWorkbookGridContinuity";
-import type {
-  WorkbookContinuityPort,
-  WorkbookContinuityToken,
-} from "../continuity/workbookContinuityPort";
+import type { WorkbookContinuityPort } from "../continuity/workbookContinuityPort";
 import { useAssessmentWorkbookInspectorComposition } from "../features/assessments/useAssessmentWorkbookInspectorComposition";
 import { useWorkbookSemanticGridFocus } from "../hooks/useWorkbookSemanticGridFocus";
 import { useRetainedInspectorRow } from "../inspector/useRetainedInspectorRow";
+import { useWorkbookInspectorReturn } from "../inspector/useWorkbookInspectorReturn";
 import { useWorkbookColumnSizingBinding } from "../layout/useWorkbookColumnSizingBinding";
 import type { WorkbookSurfaceLayoutOwner } from "../layout/useWorkbookLayoutFacade";
 import { workbookSurfaceGridShellStyle } from "../layout/WorkbookSurfaceLayout";
@@ -137,9 +135,6 @@ export function AssessmentWorkbookSurface({
   const [selectedAssessmentRecordId, setSelectedAssessmentRecordId] = useState<
     string | null
   >(null);
-  const inspectorContinuityTokenRef = useRef<WorkbookContinuityToken | null>(
-    null,
-  );
   const continuityPortRef = useRef<WorkbookContinuityPort | null>(null);
   const collaboration = useWorkbookCollaborationCoordinator(
     collaborationProjection,
@@ -253,6 +248,13 @@ export function AssessmentWorkbookSurface({
       };
     }, [compareValues, queryState.groupBy]);
   const gridHandleRef = useRef<GridHandle | null>(null);
+  // The Inspector shows the grid's active row, so the row it was opened from
+  // is the active row at the close.
+  const inspectorReturn = useWorkbookInspectorReturn({
+    gridHandleRef,
+    rowFollowsSelection: true,
+    viewSchemaId: assessmentsViewSchemaId,
+  });
   useWorkbookColumnSizingBinding({
     columns: defaultColumns,
     commands: layout.commands,
@@ -274,13 +276,6 @@ export function AssessmentWorkbookSurface({
       }),
     [apiBase, incidentId, mutationRuntime],
   );
-  const restoreInspectorFocus = () => {
-    const token = inspectorContinuityTokenRef.current;
-    inspectorContinuityTokenRef.current = null;
-    return token === null
-      ? false
-      : (continuityPortRef.current?.restore(token) ?? false);
-  };
   const assessmentInspector = useAssessmentWorkbookInspectorComposition({
     sheetRef,
     canCreate,
@@ -292,9 +287,6 @@ export function AssessmentWorkbookSurface({
     inspectorResetKey,
     interactionMode,
     mutationRuntime,
-    onCaptureFocus: () => {
-      inspectorContinuityTokenRef.current = assessmentFocus.port.capture();
-    },
     onClearSelectedAssessment: () => {
       setSelectedAssessmentRecordId(null);
     },
@@ -303,7 +295,6 @@ export function AssessmentWorkbookSurface({
       setSelectedAssessmentRecordId(null);
     },
     onRefreshAssessmentRows,
-    onRestoreFocus: restoreInspectorFocus,
     onSelectAssessment: selectAssessment,
     roleCanCreate,
     selectedAssessment,
@@ -374,7 +365,6 @@ export function AssessmentWorkbookSurface({
   });
 
   function openStandaloneDraft() {
-    inspectorContinuityTokenRef.current = assessmentFocus.port.capture();
     assessmentInspector.openStandalone();
   }
 
@@ -395,7 +385,7 @@ export function AssessmentWorkbookSurface({
     <WorkbookQuerySurfaceLayout
       chromeMode={chromeMode}
       inspector={assessmentInspector.node}
-      restoreInspectorFocus={restoreInspectorFocus}
+      inspectorReturn={inspectorReturn}
       onRequestInspectorClose={assessmentInspector.close}
       primaryGrid={
         <GridViewport
@@ -479,11 +469,7 @@ export function AssessmentWorkbookSurface({
           onAddRow={() => {
             openStandaloneDraft();
           }}
-          onInspectorOpen={() => {
-            inspectorContinuityTokenRef.current =
-              assessmentFocus.port.capture();
-            assessmentInspector.open();
-          }}
+          onInspectorOpen={assessmentInspector.open}
           surface={assessmentsViewSchemaId}
         />
       }

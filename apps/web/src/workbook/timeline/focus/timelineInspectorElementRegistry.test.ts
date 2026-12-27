@@ -158,9 +158,11 @@ describe("timeline inspector element registry", () => {
     expect(document.activeElement).toBe(newer);
   });
 
-  it("targets complete collection members and restores only live semantic triggers", () => {
+  it("targets complete collection members and declares a trigger as the invoker", () => {
+    const invoked = vi.fn();
     const registry = createTimelineInspectorElementRegistry(
       scope(subject("record-1", 3)),
+      invoked,
     );
     const target = document.createElement("span");
     target.tabIndex = -1;
@@ -229,15 +231,24 @@ describe("timeline inspector element registry", () => {
       trigger,
     );
     registry.rememberCollectionReturnFocus("record-1", "timeline.tags", null);
-    registry.updateScope(scope(null));
-    expect(registry.restoreCollectionReturnFocus()).toBe(true);
-    expect(document.activeElement).toBe(trigger);
-    registry.rememberCollectionReturnFocus("record-1", "timeline.tags", null);
-    registry.updateScope(scope(subject("record-2", 1)));
-    expect(registry.restoreCollectionReturnFocus()).toBe(false);
-    registry.rememberCollectionReturnFocus("record-1", "timeline.tags", null);
-    trigger.remove();
-    expect(registry.restoreCollectionReturnFocus()).toBe(false);
+    expect(invoked).toHaveBeenCalledExactlyOnceWith({
+      recordId: "record-1",
+      fieldKey: "timeline.tags",
+      control: expect.any(Function),
+    });
+    // The trigger is read when asked for: its cell may draw it again.
+    const { control } = invoked.mock.calls[0]?.[0] ?? {};
+    expect(control()).toBe(trigger);
+    const redrawn = document.createElement("button");
+    registry.registerCollectionTrigger(
+      "record-1",
+      "timeline.tags",
+      null,
+      redrawn,
+    );
+    expect(control()).toBe(redrawn);
+    registry.registerCollectionTrigger("record-1", "timeline.tags", null, null);
+    expect(control()).toBeNull();
   });
 
   it("clears registrations on lifecycle, generation, subject, and version changes", () => {

@@ -150,13 +150,18 @@ async function clipboard(page: Page, text: string) {
   await page.keyboard.press("Control+v");
 }
 
-test("Closing the Inspector returns focus to its cell without moving the grid", async ({
+test("Closing the Inspector returns focus to what opened it without moving the grid", async ({
   page,
 }) => {
   // Wide enough for the Inspector to sit beside the grid and leave it usable.
   await page.setViewportSize({ width: 1440, height: 900 });
   const { incidentId, rows } = await seedTimeline(page, 2);
   const id = required(rows[0]).record_id;
+  const otherId = required(rows[1]).record_id;
+  const anchor = page.getByTestId(workbookFocusAnchorTestId());
+  const toggle = page.getByTestId(
+    workbookInspectorToggleTestId(timelineViewSchemaId),
+  );
   const grid = page.locator(gridScrollportSelector());
   const inspector = page.getByTestId(timelineInspectorTestId());
   const gridScroll = () =>
@@ -195,12 +200,21 @@ test("Closing the Inspector returns focus to its cell without moving the grid", 
     expect(cut.right).toBeGreaterThan(cut.edge);
     return cut;
   };
-  const closeInspector = async () => {
-    await page
-      .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
-      .click();
+  const closeInspector = async (
+    invoker: Locator = cell(page, id),
+    by: "command" | "Escape" = "command",
+  ) => {
+    const close = page.getByTestId(
+      workbookInspectorCloseButtonTestId(timelineViewSchemaId),
+    );
+    if (by === "command") await close.click();
+    else {
+      // Escape from a control of the Inspector that is not a text field.
+      await close.focus();
+      await page.keyboard.press("Escape");
+    }
     await expect(inspector).toHaveCount(0);
-    await expect(cell(page, id)).toBeFocused();
+    await expect(invoker).toBeFocused();
   };
 
   // A row menu opened on a cell that the grid's edge cuts off.
@@ -248,17 +262,63 @@ test("Closing the Inspector returns focus to its cell without moving the grid", 
     )
     .toBe(true);
 
-  // The Inspect control on an active cell that the grid's edge cuts off.
+  // The Inspect control with an active cell that the grid's edge cuts off:
+  // focus returns to the control, and the active cell stays the active cell.
   await openTimeline(page, incidentId);
   await selectCell(page, id);
   await cutCellAtRightEdge();
   const active = await gridScroll();
-  await page
-    .getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId))
-    .click();
+  await toggle.click();
   await expect(inspector).toBeVisible();
-  await closeInspector();
+  await closeInspector(toggle);
   expect(await gridScroll()).toEqual(active);
+  await expect(anchor).toHaveText(`${timelineViewSchemaId}:${id}:${synopsis}`);
+
+  // Another row's menu while a cell is active: focus returns to that row's
+  // cell, by the close command and by Escape, and the grid stays.
+  for (const by of ["command", "Escape"] as const) {
+    await openTimeline(page, incidentId);
+    await selectCell(page, id);
+    const scroll = await gridScroll();
+    await cell(page, otherId).click({ button: "right" });
+    await page.getByTestId(rowInspectButtonTestId(otherId)).click();
+    await expect(inspector).toBeVisible();
+    await expect(anchor).toHaveText(
+      `${timelineViewSchemaId}:${id}:${synopsis}`,
+    );
+    await closeInspector(cell(page, otherId), by);
+    expect(await gridScroll()).toEqual(scroll);
+    await expect(anchor).toHaveText(
+      `${timelineViewSchemaId}:${otherId}:${synopsis}`,
+    );
+  }
+
+  // The invoking row leaves while the Inspector is open: focus returns to the
+  // grid, and the active cell stays the active cell (Design §8.5).
+  await openTimeline(page, incidentId);
+  await selectCell(page, id);
+  await cell(page, otherId).click({ button: "right" });
+  await page.getByTestId(rowInspectButtonTestId(otherId)).click();
+  await expect(inspector).toBeVisible();
+  const current = required(
+    (await queryViewRows(page, incidentId, timelineViewSchemaId)).find(
+      (row) => row.record_id === otherId,
+    ),
+  );
+  const removed = await page.request.delete(
+    `${apiBase}/api/v1/records/${otherId}`,
+    {
+      headers: await csrfHeaders(page),
+      data: {
+        base_row_version: current.row_version,
+        client_txn_id: uniqueTxn("inspector-invoker-left"),
+      },
+    },
+  );
+  expect(removed.ok()).toBe(true);
+  await expect(cell(page, otherId)).toHaveCount(0);
+  await closeInspector(grid);
+  await expect(anchor).toHaveText(`${timelineViewSchemaId}:${id}:${synopsis}`);
 });
 
 test("Timeline row actions preserve native authoring and dismiss to the semantic destination", async ({

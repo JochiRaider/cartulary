@@ -58,6 +58,7 @@ export function useTimelineWorkbookComposition({
     continuity: grid.ports.continuity,
     currentIncidentRole: runtime.incident.currentRole,
     dismissedMentionsByRow: foundation.snapshot.mentions.dismissedMentionsByRow,
+    gridHandleRef: grid.refs.gridHandle,
     observedMentions: foundation.snapshot.mentions.observedMentions,
     inspectorResetKey: runtime.incident.inspectorResetKey,
     readScope:
@@ -68,7 +69,6 @@ export function useTimelineWorkbookComposition({
     suspended: runtime.mutationRuntime.isAuthoritySuspended(),
     rows: foundation.snapshot.rows,
     selectedMentionRef: foundation.snapshot.mentions.selectedMentionRef,
-    workbookFocusAnchorRef: grid.refs.workbookFocusAnchor,
   });
   const mutation = useTimelineMutationComposition({
     collaborationProjection: runtime.collaborationProjection,
@@ -181,6 +181,7 @@ export function useTimelineWorkbookComposition({
       inspectorResetKey: runtime.incident.inspectorResetKey,
     },
     inspector: {
+      dismissed: inspector.ports.inspectorReturn.dismissed,
       elementRegistry: inspector.ports.elements,
       history: {
         commands: inspector.commands.history,
@@ -492,13 +493,11 @@ export function useTimelineWorkbookComposition({
             workflow.commands.history.cancelRowHistoryPendingAction,
         },
         publishFeedback: inspector.commands.publishFeedback,
-        rememberInvokerReturnFocus:
-          inspector.commands.rememberInvokerReturnFocus,
         setOpen: inspector.commands.setOpen,
       },
       ports: {
         elements: inspector.ports.elements,
-        restoreFocus: inspector.ports.restoreFocus,
+        inspectorReturn: inspector.ports.inspectorReturn,
       },
       snapshot: inspector.snapshot,
     },

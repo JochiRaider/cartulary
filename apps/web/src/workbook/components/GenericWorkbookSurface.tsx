@@ -40,10 +40,7 @@ import {
   useWorkbookGridContinuity,
   WorkbookContinuityCell,
 } from "../continuity/useWorkbookGridContinuity";
-import type {
-  WorkbookContinuityPort,
-  WorkbookContinuityToken,
-} from "../continuity/workbookContinuityPort";
+import type { WorkbookContinuityPort } from "../continuity/workbookContinuityPort";
 import { TaskPatchRecovery } from "../features/coordination/TaskPatchRecovery";
 import {
   taskGuardFields,
@@ -60,6 +57,7 @@ import {
   workbookCellWriteGridState,
 } from "../hooks/useWorkbookCellWriteState";
 import { useWorkbookSemanticGridFocus } from "../hooks/useWorkbookSemanticGridFocus";
+import { useWorkbookInspectorReturn } from "../inspector/useWorkbookInspectorReturn";
 import { WorkbookExplicitPatchRecovery } from "../inspector/WorkbookExplicitPatchRecovery";
 import { useWorkbookColumnSizingBinding } from "../layout/useWorkbookColumnSizingBinding";
 import type { WorkbookSurfaceLayoutOwner } from "../layout/useWorkbookLayoutFacade";
@@ -185,9 +183,6 @@ export function ContractWorkbookSurface({
   );
   const { ownerBindings } = registration.policy;
   const draftRowRecordId = `${surface}:draft-row`;
-  const inspectorContinuityTokenRef = useRef<WorkbookContinuityToken | null>(
-    null,
-  );
   const continuityPortRef = useRef<WorkbookContinuityPort | null>(null);
   const createFields = useMemo(
     () => contract.fields.filter((field) => field.createWritable),
@@ -360,13 +355,6 @@ export function ContractWorkbookSurface({
     );
     return createFields.filter((field) => !gridFieldKeys.has(field.fieldKey));
   }, [createFields, visibleAnchorColumns]);
-  const restoreInspectorFocus = () => {
-    const token = inspectorContinuityTokenRef.current;
-    inspectorContinuityTokenRef.current = null;
-    return token === null
-      ? false
-      : (continuityPortRef.current?.restore(token) ?? false);
-  };
   const genericInspector = useGenericWorkbookInspectorComposition({
     navigation,
     readScope:
@@ -393,7 +381,6 @@ export function ContractWorkbookSurface({
       setEditRecordId("");
     },
     onRefresh,
-    onRestoreFocus: restoreInspectorFocus,
     onRestoreEvidenceFocus: (recordId) => {
       const fieldKey = visibleAnchorColumns[0]?.fieldKey;
       if (fieldKey !== undefined)
@@ -476,6 +463,13 @@ export function ContractWorkbookSurface({
       };
     }, [compareValues, contract.fieldMap, queryState.groupBy, surface]);
   const gridHandleRef = useRef<GridHandle | null>(null);
+  // The Inspector shows the grid's active row, so the row it was opened from
+  // is the active row at the close.
+  const inspectorReturn = useWorkbookInspectorReturn({
+    gridHandleRef,
+    rowFollowsSelection: true,
+    viewSchemaId: surface,
+  });
   useWorkbookColumnSizingBinding({
     columns: anchorColumns,
     commands: layout.commands,
@@ -718,7 +712,7 @@ export function ContractWorkbookSurface({
     <WorkbookQuerySurfaceLayout
       chromeMode={chromeMode}
       inspector={genericInspector.node}
-      restoreInspectorFocus={restoreInspectorFocus}
+      inspectorReturn={inspectorReturn}
       onRequestPreviewClose={genericInspector.ownerRecordActions.closePreview}
       onRequestInspectorClose={() => {
         genericInspector.close();
@@ -860,10 +854,7 @@ export function ContractWorkbookSurface({
           chromeMode={chromeMode}
           workingSet={viewBarWorkingSet}
           onAddRow={focusDraftRow}
-          onInspectorOpen={() => {
-            inspectorContinuityTokenRef.current = genericFocus.port.capture();
-            genericInspector.open();
-          }}
+          onInspectorOpen={genericInspector.open}
           surface={surface}
         />
       }

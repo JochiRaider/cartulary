@@ -156,7 +156,6 @@ function fixture() {
       mutationRuntime: runtime,
       onClearSurfaceSelection: vi.fn(),
       onRefreshEntities: refresh,
-      onRestoreFocus: vi.fn(),
       rows,
       selectedEntity: rows.find((item) => item.recordId === selected) ?? null,
       setEntityActionFeedback: setFeedback,

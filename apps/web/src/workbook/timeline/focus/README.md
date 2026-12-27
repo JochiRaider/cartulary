@@ -16,7 +16,7 @@ Mention focus requests are synchronous and are never retained for late registrat
 
 | File | Responsibility |
 | --- | --- |
-| [timelineInspectorElementRegistry.ts](timelineInspectorElementRegistry.ts) | Registers Timeline inspector panel/mention elements and resolves subject-bound semantic focus. |
+| [timelineInspectorElementRegistry.ts](timelineInspectorElementRegistry.ts) | Registers Timeline inspector panel/mention elements and resolves subject-bound semantic focus. A collection trigger that opens the Inspector declares itself and its cell as the invoker; the trigger is looked up by its key when the return is made, because its cell may have drawn it again. |
 
 ## Tests
 

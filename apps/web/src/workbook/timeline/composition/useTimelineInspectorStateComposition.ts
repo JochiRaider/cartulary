@@ -1,11 +1,9 @@
+import type { GridHandle } from "@cartulary/grid-adapter";
 import { requireViewContract } from "@cartulary/view-contracts";
-import { type SetStateAction, useCallback, useRef } from "react";
-import type {
-  WorkbookContinuityAnchor,
-  WorkbookContinuityPort,
-  WorkbookContinuityToken,
-} from "../../continuity/workbookContinuityPort";
+import { type RefObject, type SetStateAction, useCallback } from "react";
+import type { WorkbookContinuityPort } from "../../continuity/workbookContinuityPort";
 import { useWorkbookInspectorCoordinator } from "../../inspector/useWorkbookInspectorCoordinator";
+import { useWorkbookInspectorReturn } from "../../inspector/useWorkbookInspectorReturn";
 import { workbookInspectorStateIsOpen } from "../../models/workbookInspectorModel";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { WorkbookReadScope } from "../../query/WorkbookQueryRow";
@@ -26,18 +24,19 @@ export function useTimelineInspectorStateComposition({
   continuity,
   currentIncidentRole,
   dismissedMentionsByRow,
+  gridHandleRef,
   observedMentions,
   inspectorResetKey,
   readScope,
   suspended,
   rows,
   selectedMentionRef,
-  workbookFocusAnchorRef,
 }: {
   readonly committedRecords?: TimelineCommittedInspectorRecords;
   readonly continuity: WorkbookContinuityPort;
   readonly currentIncidentRole: string | null | undefined;
   readonly dismissedMentionsByRow: Record<string, DismissedMention[]>;
+  readonly gridHandleRef: RefObject<GridHandle | null>;
   readonly observedMentions: readonly MentionSubject[];
   readonly inspectorResetKey: string;
   readonly readScope: WorkbookReadScope | null;
@@ -45,20 +44,14 @@ export function useTimelineInspectorStateComposition({
   readonly suspended: boolean;
   readonly rows: readonly WorkbookRow[];
   readonly selectedMentionRef: string | null;
-  readonly workbookFocusAnchorRef: {
-    readonly current: WorkbookContinuityAnchor | null;
-  };
 }) {
-  const inspectorContinuityTokenRef = useRef<WorkbookContinuityToken | null>(
-    null,
-  );
-  // Whether that token holds an active cell. One that does is the whole
-  // return path: its restore can give way to the analyst, so nothing follows.
-  const returnsToActiveCellRef = useRef(false);
-  // An invoker that is gone once the Inspector is open, such as a row-menu
-  // item, leaves its own way back for a close with no active cell (design
-  // §8.5).
-  const invokerReturnFocusRef = useRef<(() => void) | null>(null);
+  // Closing returns focus to what the Inspector was invoked from. The
+  // Inspector's row does not follow the grid's active cell here, so the row
+  // it was opened from is the one recorded at the invocation.
+  const inspectorReturn = useWorkbookInspectorReturn({
+    gridHandleRef,
+    viewSchemaId: timelineViewSchemaId,
+  });
   const selection = useTimelineInspectorSelection({
     ...(committedRecords ? { committedRecords } : {}),
     readScope,
@@ -79,18 +72,6 @@ export function useTimelineInspectorStateComposition({
     rowHistory: history.snapshot.rowHistory,
     selectedRow,
   });
-  const restoreFocus = async () => {
-    const token = inspectorContinuityTokenRef.current;
-    const toActiveCell = token !== null && returnsToActiveCellRef.current;
-    const invokerReturnFocus = invokerReturnFocusRef.current;
-    inspectorContinuityTokenRef.current = null;
-    invokerReturnFocusRef.current = null;
-    if (elementRegistry.restoreCollectionReturnFocus()) return true;
-    if (token !== null && (await continuity.restore(token))) return true;
-    if (toActiveCell || invokerReturnFocus === null) return false;
-    invokerReturnFocus();
-    return true;
-  };
   const coordinator = useWorkbookInspectorCoordinator({
     actionPorts: {
       resetOwnerState: ({ scope }) => {
@@ -100,7 +81,6 @@ export function useTimelineInspectorStateComposition({
           selection.commands.setSelectedRowId(null);
         }
       },
-      restoreFocus,
     },
     config: timelineInspectorConfig,
     lifecycleKey: inspectorResetKey,
@@ -110,47 +90,40 @@ export function useTimelineInspectorStateComposition({
   const elementRegistry = useTimelineInspectorElementRegistry(
     coordinator.snapshot,
     JSON.stringify([currentIncidentRole, readScope]),
+    // A collection trigger in a cell: the trigger as the registry finds it
+    // at the return, and the cell around it.
+    ({ control, fieldKey, recordId }) =>
+      inspectorReturn.invoked({
+        cell: {
+          fieldKey,
+          rowIdentity: { kind: "core_record", recordId },
+          surface: { kind: "view_schema", viewSchemaId: timelineViewSchemaId },
+        },
+        control,
+      }),
   );
   const setCoordinatorOpen = coordinator.commands.setOpen;
   const setOpen = useCallback(
     (next: SetStateAction<boolean>) => {
       const nextOpen = typeof next === "function" ? next(isOpen) : next;
       if (!nextOpen) elementRegistry.cancelPendingFocus();
-      if (nextOpen && !isOpen) {
+      // Every opening command is an invocation, also while the Inspector is
+      // open: it takes another row from outside itself.
+      if (nextOpen) inspectorReturn.invoked();
+      if (nextOpen && !isOpen)
         performance.mark("cartulary.workbook.timeline_inspector_open_accepted");
-        returnsToActiveCellRef.current = continuity.snapshot().anchor !== null;
-        inspectorContinuityTokenRef.current = continuity.capture();
-        invokerReturnFocusRef.current = null;
-      } else if (!nextOpen && isOpen) {
-        const anchor = workbookFocusAnchorRef.current;
-        returnsToActiveCellRef.current = anchor !== null;
-        inspectorContinuityTokenRef.current = continuity.capture(anchor);
-      }
       setCoordinatorOpen(next);
     },
-    [
-      continuity,
-      elementRegistry,
-      setCoordinatorOpen,
-      isOpen,
-      workbookFocusAnchorRef,
-    ],
+    [elementRegistry, inspectorReturn, setCoordinatorOpen, isOpen],
   );
-  const rememberInvokerReturnFocus = useCallback((returnFocus: () => void) => {
-    invokerReturnFocusRef.current = returnFocus;
-  }, []);
   return {
     commands: {
       history: history.commands,
       publishFeedback: selection.commands.setInspectorMessage,
-      rememberInvokerReturnFocus,
       selectRow: selection.commands.setSelectedRowId,
       setOpen,
     },
-    ports: { elements: elementRegistry, restoreFocus },
-    refs: {
-      continuityToken: inspectorContinuityTokenRef,
-    },
+    ports: { elements: elementRegistry, inspectorReturn },
     snapshot: {
       history: history.snapshot,
       lifecycle: coordinator.snapshot,

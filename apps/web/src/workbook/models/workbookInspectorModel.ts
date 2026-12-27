@@ -2,7 +2,6 @@ import { workbookInspectorSubjectChange } from "../inspector/workbookInspectorSu
 import type { WorkbookRecordSubject } from "../ports/WorkbookRecordSubject";
 
 export type WorkbookInspectorInvalidationReason =
-  | "action_completed"
   | "authorization_lost"
   | "hard_refresh"
   | "incident_closed"
@@ -154,19 +153,13 @@ export function workbookInspectorReducer(
           };
     }
     case "invalidate":
-      return action.reason === "action_completed"
-        ? {
-            ...state,
-            invalidationCause: action.reason,
-            reviewGeneration: state.reviewGeneration + 1,
-          }
-        : {
-            ...state,
-            invalidationCause: action.reason,
-            reviewGeneration: state.reviewGeneration + 1,
-            phase: "closed",
-            attachmentGeneration: state.attachmentGeneration + 1,
-            subject: null,
-          };
+      return {
+        ...state,
+        invalidationCause: action.reason,
+        reviewGeneration: state.reviewGeneration + 1,
+        phase: "closed",
+        attachmentGeneration: state.attachmentGeneration + 1,
+        subject: null,
+      };
   }
 }

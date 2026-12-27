@@ -1,8 +1,4 @@
-import type {
-  GridCellAnchor,
-  GridFocusTarget,
-  GridHandle,
-} from "@cartulary/grid-adapter";
+import type { GridCellAnchor, GridHandle } from "@cartulary/grid-adapter";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -14,6 +10,10 @@ import {
   useState,
 } from "react";
 import { focusWorkbookShellFallback } from "../../components/workbookFocusFallback";
+import {
+  returnWorkbookGridFocus,
+  workbookGridCellOf,
+} from "../../continuity/returnWorkbookGridFocus";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { TimelineRowContextMenuPosition } from "../models/timelineControllerPorts";
 import type { WorkbookRow } from "../models/timelineRowModel";
@@ -70,75 +70,19 @@ export function useTimelineRowActionMenu({
       if (source && source.scopeKey !== state.scopeKey) return;
       const controller = new AbortController();
       pendingFocus.current = { controller, scopeKey: state.scopeKey };
-      const grid = gridHandleRef.current;
-      // A return to the invoking cell changes neither the analyst's range nor
-      // the grid's scroll position.
-      const options = {
-        signal: controller.signal,
-        preserveSelection: true,
-        preserveViewport: true,
-      };
-      let destination: GridFocusTarget | null = null;
-      // Own the entire chain, including the gaps between adapter requests.
-      const cancel = () => controller.abort();
-      const externalFocus = (event: FocusEvent) => {
-        if (
-          destination?.kind === "root" &&
-          event.target === grid?.getScrollElement()
-        )
-          return;
-        if (destination?.kind === "cell" && event.target instanceof Element) {
-          const cell = semanticCell(event.target);
-          if (
-            cell.fieldKey === destination.anchor.fieldKey &&
-            destination.anchor.rowIdentity.kind === "core_record" &&
-            cell.recordId === destination.anchor.rowIdentity.recordId
-          )
-            return;
-        }
-        cancel();
-      };
-      document.addEventListener("focusin", externalFocus, true);
-      document.addEventListener("pointerdown", cancel, true);
-      document.addEventListener("keydown", cancel, true);
       try {
-        if (grid && state.readable) {
-          const presented = grid.presentation?.getSnapshot();
-          if (
-            source &&
-            state.rows.some(
-              (row) => row.recordId === source.anchor.rowIdentity.recordId,
-            ) &&
-            presented?.rowIdentities.some(
-              (row) =>
-                row.kind === "core_record" &&
-                row.recordId === source.anchor.rowIdentity.recordId,
-            )
-          ) {
-            const fieldKey = presented.fieldKeys.includes(
-              source.anchor.fieldKey,
-            )
-              ? source.anchor.fieldKey
-              : presented.fieldKeys[0];
-            if (fieldKey) {
-              destination = {
-                kind: "cell",
-                anchor: { ...source.anchor, fieldKey },
-              };
-              const result = await grid.requestFocus(destination, options);
-              if (result !== "unavailable") return;
-            }
-          }
-          if (controller.signal.aborted) return;
-          destination = { kind: "root" };
-          const result = await grid.requestFocus(destination, options);
-          if (result !== "unavailable") return;
-        }
-        if (!controller.signal.aborted) focusWorkbookShellFallback();
+        // A return to the invoking cell changes neither the analyst's range
+        // nor the grid's scroll position.
+        await returnWorkbookGridFocus({
+          cell: source?.anchor ?? null,
+          controller,
+          grid: state.readable ? gridHandleRef.current : null,
+          preserveSelection: true,
+          rowAvailable: ({ rowIdentity }) =>
+            rowIdentity.kind === "core_record" &&
+            state.rows.some((row) => row.recordId === rowIdentity.recordId),
+        });
       } finally {
-        document.removeEventListener("focusin", externalFocus, true);
-        document.removeEventListener("pointerdown", cancel, true);
-        document.removeEventListener("keydown", cancel, true);
         if (pendingFocus.current?.controller === controller)
           pendingFocus.current = null;
       }
@@ -181,7 +125,7 @@ export function useTimelineRowActionMenu({
         return null;
       const grid = gridHandleRef.current;
       if (!grid?.getScrollElement()?.contains(target)) return null;
-      const { recordId, fieldKey } = semanticCell(target);
+      const { recordId, fieldKey } = workbookGridCellOf(target);
       const presented = grid.presentation?.getSnapshot();
       if (
         !recordId ||
@@ -358,6 +302,7 @@ export function useTimelineRowActionMenu({
       invocation === null
         ? null
         : {
+            anchor: invocation.anchor,
             position: invocation.position,
             row,
             menuRef,
@@ -367,18 +312,5 @@ export function useTimelineRowActionMenu({
             onRestoreFocus,
             onFocusChange,
           },
-  };
-}
-
-function semanticCell(target: Element) {
-  const cell =
-    target.closest<HTMLElement>("[data-grid-field-key]") ??
-    target
-      .closest("[role='gridcell']")
-      ?.querySelector<HTMLElement>("[data-grid-field-key]");
-  return {
-    fieldKey: cell?.dataset.gridFieldKey,
-    recordId: target.closest<HTMLElement>("[data-grid-record-id]")?.dataset
-      .gridRecordId,
   };
 }

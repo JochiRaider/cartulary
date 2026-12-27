@@ -39,11 +39,9 @@ export function useAssessmentWorkbookInspectorComposition({
   inspectorResetKey,
   interactionMode,
   mutationRuntime,
-  onCaptureFocus,
   onClearSelectedAssessment,
   onClearSurfaceSelection,
   onRefreshAssessmentRows,
-  onRestoreFocus,
   onSelectAssessment,
 
   roleCanCreate,
@@ -60,13 +58,11 @@ export function useAssessmentWorkbookInspectorComposition({
   readonly inspectorResetKey: string;
   readonly interactionMode: GridInteractionMode;
   readonly mutationRuntime: WorkbookMutationRuntime;
-  readonly onCaptureFocus: () => void;
   readonly onClearSelectedAssessment: () => void;
   readonly onClearSurfaceSelection: () => void;
   readonly onRefreshAssessmentRows: (options?: {
     readonly requireAcceptance?: boolean;
   }) => Promise<void>;
-  readonly onRestoreFocus: () => void;
   readonly onSelectAssessment: (recordId: string) => void;
 
   readonly roleCanCreate: boolean;
@@ -115,7 +111,6 @@ export function useAssessmentWorkbookInspectorComposition({
         }
         if (scope === "surface") onClearSurfaceSelection();
       },
-      restoreFocus: onRestoreFocus,
     },
     config: inspectorConfig,
     lifecycleKey: inspectorResetKey,
@@ -152,7 +147,6 @@ export function useAssessmentWorkbookInspectorComposition({
         canCreate,
         open: () => creation.commands.openFollowOn(selectedAssessment),
         opened: () => {
-          if (!isOpen) onCaptureFocus();
           inspector.commands.open();
         },
         reject: creation.commands.rejectStart,
