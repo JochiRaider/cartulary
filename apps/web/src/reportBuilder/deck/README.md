@@ -44,7 +44,7 @@ counts, and slides while presenting.
 | File | Responsibility |
 | --- | --- |
 | [ConflictView.tsx](ConflictView.tsx) | Both versions of a conflicted slide side by side, with Keep mine and Keep theirs, and both titles of a deck renamed on both sides. |
-| [DeckHeader.tsx](DeckHeader.tsx) | Back to decks, the title edited in place, the deck's save state, named `Deck` so it reads apart from the status strip's workbook label, with what awaits a pick, Undo, Redo and Present (announced as unavailable, never removed from the Tab order), and Export PDF or Past exports. |
+| [DeckHeader.tsx](DeckHeader.tsx) | Back to decks, the title edited in place, the deck's save state, named `Deck` so it reads apart from the status strip's workbook label, with what awaits a pick, Undo, Redo and Present (announced as unavailable, never removed from the Tab order), and Export PDF or Past exports. Undo and Redo are icon buttons, named and tipped by their labels. |
 | [deckNavigation.ts](deckNavigation.ts) | The slide list's entries, with slides the saved deck deleted at their place; presenting's next and previous step; the announced slide position. |
 | [OpenDeck.tsx](OpenDeck.tsx) | The controller, the deck's states, the four regions and the ribbon, the drawer, focus return, keyboard undo and redo, the title pick, `Update` and `Keep mine` for changed records, Incident panel insertions with an arrow's other end picked from a menu, and announcements. |
 | [openDeckStyles.tsx](openDeckStyles.tsx) | The open deck's layout, ribbon, menus, thumbnail rail and presenting layer, from design tokens. A thumbnail is a picture part, so the control layer paints it at rest and under the pointer; this sheet keeps its layout, selected and focus rules. |

@@ -23,6 +23,7 @@ import {
   MenuItem as MenuItemControl,
   PicturePart,
 } from "../shared/controls/controls";
+import { Icon, type IconId } from "../shared/controls/icons";
 import {
   type RegisteredOverlayNavigation,
   useRegisteredOverlayNavigation,
@@ -168,6 +169,7 @@ function MenuList({
 
 /** A ribbon button that opens a menu under itself. */
 export function MenuButton({
+  icon,
   label,
   ariaLabel,
   menuLabel,
@@ -178,6 +180,8 @@ export function MenuButton({
   className,
   markerClassName,
 }: {
+  /** A ribbon button's icon, drawn before its label. A marker has none. */
+  readonly icon?: IconId;
   readonly label: string;
   /** The button's accessible name when its label alone is ambiguous. */
   readonly ariaLabel?: string;
@@ -240,6 +244,7 @@ export function MenuButton({
           }
           {...trigger}
         >
+          {icon === undefined ? null : <Icon id={icon} />}
           {label}
         </Button>
       ) : (

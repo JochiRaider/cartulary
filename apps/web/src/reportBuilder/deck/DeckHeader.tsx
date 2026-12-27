@@ -2,7 +2,8 @@
 // edited in place, the save state at all times, Undo, Redo, Present and
 // Export PDF. Viewers get Present and the deck's past exports. Undo, Redo and
 // Present stay in the Tab order when they cannot act, announced as
-// unavailable, and do nothing then.
+// unavailable, and do nothing then. Undo and Redo are icon buttons, named and
+// tipped by their labels (Design §3.10).
 
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import {
@@ -12,7 +13,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, IconButton } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { countNoun } from "../../shared/countNoun";
 import { focusKey, focusTarget } from "../focusTargets";
 import type { EditRefusal } from "../model/deckEdits";
@@ -157,22 +159,22 @@ export function DeckHeader(props: DeckHeaderProps) {
       <div className="rb-toolbar">
         {writable ? (
           <>
-            <Button
-              tone="secondary"
+            <IconButton
+              label="Undo"
               aria-disabled={props.canUndo ? undefined : true}
               data-testid={reportBuilderTestId("undo")}
               onClick={props.canUndo ? props.onUndo : undefined}
             >
-              Undo
-            </Button>
-            <Button
-              tone="secondary"
+              <Icon id="undo" />
+            </IconButton>
+            <IconButton
+              label="Redo"
               aria-disabled={props.canRedo ? undefined : true}
               data-testid={reportBuilderTestId("redo")}
               onClick={props.canRedo ? props.onRedo : undefined}
             >
-              Redo
-            </Button>
+              <Icon id="redo" />
+            </IconButton>
           </>
         ) : null}
         <Button

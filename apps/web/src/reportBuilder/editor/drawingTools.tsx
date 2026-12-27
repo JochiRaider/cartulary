@@ -236,6 +236,7 @@ export function DrawingTools({
     <>
       <FieldGroup aria-label="Drawing tools" className="rb-ribbon-group">
         <ToolButton
+          icon="add_box"
           label="Add box"
           onPress={() =>
             onAction({
@@ -250,6 +251,7 @@ export function DrawingTools({
         />
         <ToolButton
           enabled={box !== null}
+          icon="add_group"
           label="Add group"
           onPress={() => {
             if (box !== null) onAction({ kind: "add_group", box });
@@ -261,6 +263,7 @@ export function DrawingTools({
             selectionItems.length > 0 ||
             (box !== null && connectItems.length > 0)
           }
+          icon="connect"
           items={[...selectionItems, ...connectItems]}
           label="Connect"
           menuLabel={
@@ -270,6 +273,7 @@ export function DrawingTools({
         />
         <ToolButton
           enabled={part !== null}
+          icon="label"
           label="Label"
           onPress={() => {
             if (part !== null) onLabel(part);
@@ -278,24 +282,28 @@ export function DrawingTools({
         />
         <MenuButton
           enabled={box !== null}
+          icon="shape"
           items={shapeItems}
           label="Shape"
           testId={reportBuilderTestId("drawing-shape")}
         />
         <MenuButton
           enabled={box !== null || arrow !== undefined}
+          icon="color"
           items={colorItems}
           label="Color"
           testId={reportBuilderTestId("drawing-color")}
         />
         <MenuButton
           enabled={arrow !== undefined}
+          icon="line_style"
           items={lineItems(arrow, onAction)}
           label="Line"
           testId={reportBuilderTestId("drawing-line")}
         />
         <ToolButton
           enabled={part !== null}
+          icon="delete"
           label="Delete"
           onPress={() => {
             if (part !== null) onAction({ kind: "delete", part });
@@ -307,11 +315,13 @@ export function DrawingTools({
       <FieldGroup aria-label="Drawing layout" className="rb-ribbon-group">
         <ToolButton
           enabled={placed}
+          icon="arrange_automatically"
           label="Arrange automatically"
           onPress={onArrange}
           testId={reportBuilderTestId("drawing-arrange")}
         />
         <ToolButton
+          icon="done"
           label="Done"
           onPress={onDone}
           testId={reportBuilderTestId("drawing-done")}

@@ -343,6 +343,14 @@ const listedTitles = () =>
   within(screen.getByTestId(testId("slide-list")))
     .getAllByRole("button", { name: /^\d/ })
     .map((button) => button.textContent);
+/** A control's accessible name: an icon button's is its label. */
+const nameOf = (button: HTMLElement) =>
+  button.getAttribute("aria-label") ?? button.textContent;
+/** The icon a control draws before its label, or alone: its first node. */
+const iconOf = (button: HTMLElement) =>
+  button.firstChild instanceof Element
+    ? button.firstChild.getAttribute("data-icon")
+    : null;
 const slideIds = () =>
   [...screen.getByTestId(testId("slide-list")).children].map((item) =>
     item.getAttribute("data-testid"),
@@ -577,17 +585,34 @@ describe("open deck header", () => {
   it("gives editors Back, the title, the save state, Undo, Redo, Present and Export PDF", async () => {
     await opened();
     const header = screen.getByTestId(testId("header"));
-    expect(
-      within(header)
-        .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual([
+    expect(within(header).getAllByRole("button").map(nameOf)).toEqual([
       "Back to decks",
       "Deck",
       "Undo",
       "Redo",
       "Present",
       "Export PDF",
+    ]);
+    // Undo and Redo are icon-only: the label is the name and the tooltip.
+    for (const [name, label] of [
+      ["undo", "Undo"],
+      ["redo", "Redo"],
+    ] as const) {
+      const button = screen.getByTestId(testId(name));
+      expect(button.textContent).toBe("");
+      expect(iconOf(button)).toBe(name);
+      expect(button.title).toBe(label);
+    }
+    // The ribbon's own commands each draw an icon before the label.
+    expect(
+      within(screen.getByTestId(testId("ribbon")))
+        .getAllByRole("button")
+        .map((button) => [button.textContent, iconOf(button)]),
+    ).toEqual([
+      ["New slide", "add_slide"],
+      ["Starter slide", "starter_slide"],
+      ["Slide", "slide"],
+      ["Incident", "incident_records"],
     ]);
     expect(screen.getByTestId(testId("save-state")).textContent).toBe("Saved");
     // With nothing to undo or redo, both stay in the Tab order, announced as

@@ -1,4 +1,5 @@
 import { Button, FieldGroup } from "../../shared/controls/controls";
+import { Icon } from "../../shared/controls/icons";
 import { countNoun } from "../../shared/countNoun";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // An open deck (Design §13.2, tracker BW-6.5 and BW-6.10): one DeckController,
@@ -1481,6 +1482,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
                   {...focusTarget(focusKey.slideAdd)}
                   onClick={actions.add}
                 >
+                  <Icon id="add_slide" />
                   New slide
                 </Button>
                 <MenuButton
@@ -1489,12 +1491,14 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
                     label: starterLabels[name],
                     onSelect: () => actions.addStarter(name),
                   }))}
+                  icon="starter_slide"
                   label="Starter slide"
                   menuLabel="Starter slides"
                   testId={reportBuilderTestId("slide-add-starter")}
                 />
                 <MenuButton
                   enabled={selected?.kind === "slide"}
+                  icon="slide"
                   items={
                     selected?.kind === "slide"
                       ? slideMenuItems(
@@ -1520,6 +1524,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
                     openDrawer({ kind: "incident", initialKind: "event" })
                   }
                 >
+                  <Icon id="incident_records" />
                   Incident
                 </Button>
               </FieldGroup>

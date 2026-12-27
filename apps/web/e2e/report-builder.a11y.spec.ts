@@ -61,6 +61,7 @@ const typeOf = (target: Locator) =>
 /**
  * The ribbon's items are one family (Design §12.2): every control is a
  * button with the commands' type, a toggle among them, and none is a tab.
+ * Each draws its icon whole inside it, before its label (Design §3.10).
  */
 async function expectRibbonIsOneFamily(page: Page) {
   const controls = await page
@@ -69,10 +70,24 @@ async function expectRibbonIsOneFamily(page: Page) {
     .evaluateAll((elements) =>
       elements.map((element) => {
         const style = getComputedStyle(element);
+        const icon = element.querySelector(":scope > [data-icon]");
+        const label = document.createRange();
+        label.selectNodeContents(element);
+        if (icon) label.setStartAfter(icon);
+        const box = element.getBoundingClientRect();
+        const drawn = icon?.getBoundingClientRect();
         return {
           name: element.textContent?.trim() ?? "",
           family: element.getAttribute("data-ct-control"),
           type: `${style.fontSize} ${style.fontWeight}`,
+          icon:
+            drawn !== undefined &&
+            drawn.width > 0 &&
+            drawn.height > 0 &&
+            drawn.left >= box.left &&
+            drawn.top >= box.top &&
+            drawn.bottom <= box.bottom &&
+            drawn.right <= label.getBoundingClientRect().left,
         };
       }),
     );
@@ -83,9 +98,28 @@ async function expectRibbonIsOneFamily(page: Page) {
       name: control.name,
       family: "button",
       type: commandType,
+      icon: true,
     });
   return controls.map((control) => control.name);
 }
+
+/**
+ * The controls of a band that do not lie whole inside it. A band that wraps
+ * holds every control at any supported width.
+ */
+const controlsOutside = (band: Locator) =>
+  band.evaluate((region) => {
+    const edge = region.getBoundingClientRect();
+    return [...region.querySelectorAll("[data-ct-control], select")]
+      .filter((control) => {
+        const box = control.getBoundingClientRect();
+        return box.left < edge.left - 0.5 || box.right > edge.right + 0.5;
+      })
+      .map(
+        (control) =>
+          control.getAttribute("aria-label") ?? control.textContent ?? "",
+      );
+  });
 
 const reflows = (page: Page) =>
   page
@@ -193,6 +227,18 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
     id("ribbon"),
     id("slide-list"),
   ]);
+  // Undo and Redo are icon-only: the label is the accessible name and the
+  // tooltip, and each shows the focus ring.
+  for (const [control, label] of [
+    ["undo", "Undo"],
+    ["redo", "Redo"],
+  ] as const) {
+    const button = page.getByTestId(id(control));
+    await expect(button).toHaveAccessibleName(label);
+    await expect(button).toHaveAttribute("title", label);
+    await button.focus();
+    await expectVisibleFocus(button);
+  }
 
   // A slide's entry and a region of the canvas are picture parts: the
   // control layer shows the pointer on the real ones, over the builder's own
@@ -307,6 +353,18 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
   );
   expect(await expectRibbonIsOneFamily(page)).toEqual(
     expect.arrayContaining(["Highlight", "Arrow", "Label", "Cover", "Dim"]),
+  );
+  // The image tools make the ribbon its fullest. At the narrowest supported
+  // width it and the header wrap: every control stays whole inside its band,
+  // and the workspace does not scroll sideways.
+  await withPresentation(
+    page,
+    { viewport: { width: 768, height: 640 } },
+    async () => {
+      expect(await controlsOutside(page.getByTestId(id("header")))).toEqual([]);
+      expect(await controlsOutside(page.getByTestId(id("ribbon")))).toEqual([]);
+      expect(await reflows(page)).toBe(true);
+    },
   );
   // An armed tool shows the family's pressed paint and gives it up again.
   // The paint is read once the fade out of the pointer state has ended.

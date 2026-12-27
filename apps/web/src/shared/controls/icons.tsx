@@ -1,9 +1,13 @@
 import {
   ArrowUpDown,
   Bookmark,
+  Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronUp,
+  CircleAlert,
+  Columns2,
   Columns3,
   Copy,
   CornerUpLeft,
@@ -11,25 +15,49 @@ import {
   Eye,
   EyeOff,
   FileClock,
+  FolderSearch,
+  Group,
+  Highlighter,
+  Image as ImageGlyph,
+  LayoutTemplate,
+  LineStyle,
   Link2,
+  ListOrdered,
   ListTree,
   type LucideProps,
   MoreHorizontal,
+  MoveUpRight,
   Network,
   Package,
+  Palette,
   PanelRight,
   Paperclip,
   Pencil,
+  PenTool,
   Plus,
+  Presentation,
+  Redo2,
   RefreshCw,
+  Rows2,
   ScanText,
   Search,
+  Shapes,
   SlidersHorizontal,
+  Spline,
+  Square,
+  SquarePen,
+  SquarePlus,
+  SunDim,
   Table2,
+  Tag,
   Trash2,
+  Type,
+  Undo2,
   Upload,
   UserRound,
   UsersRound,
+  WandSparkles,
+  Workflow,
   X,
 } from "lucide-react";
 
@@ -67,30 +95,70 @@ export const registeredIconGlyphs = {
 const applicationIconGlyphs = {
   /** The signed-in account. */
   account: UserRound,
+  /** Adds a box to a drawing. */
+  add_box: SquarePlus,
+  /** Adds a group that holds boxes of a drawing. */
+  add_group: Group,
+  /** Adds a slide to a deck. */
+  add_slide: Plus,
+  /** Lays a drawing out again, placing every part by rule. */
+  arrange_automatically: WandSparkles,
+  /** An arrow drawn on a picture. */
+  arrow_mark: MoveUpRight,
   /** The administrative audit trail. */
   audit: FileClock,
+  /** Copied text whose source record has changed since. */
+  changed_source: CircleAlert,
   /** Closes a panel, drawer or dialog that is not the Inspector. */
   close: X,
   /** Folds away the content the control opened. */
   collapse: ChevronUp,
+  /** The color of the selected part. */
+  color: Palette,
   /** Hides a value that is shown in clear. */
   conceal: EyeOff,
+  /** Joins two boxes of a drawing. */
+  connect: Spline,
+  /** Covers part of a picture so that it cannot be read. */
+  cover: EyeOff,
+  /** A diagram. */
+  diagram: Workflow,
+  /** Draws the selected parts dimmed. */
+  dim: SunDim,
   /** A tree disclosure that is closed. */
   disclosure_closed: ChevronRight,
   /** A tree disclosure that is open. */
   disclosure_open: ChevronDown,
+  /** Ends the mode the bar is in and keeps its work. */
+  done: Check,
+  /** Opens the contents of a block of a slide for editing. */
+  edit_block: SquarePen,
+  /** Opens a diagram for editing as a drawing. */
+  edit_drawing: PenTool,
   /** Opens content below the control: a menu, a list of choices, a section. */
   expand: ChevronDown,
   /** Leads on to the item or its detail. */
   go: ChevronRight,
   /** A graph of vertices and edges. */
   graph: Network,
+  /** A box drawn around part of a picture. */
+  highlight: Highlighter,
+  /** A picture. */
+  image: ImageGlyph,
   /** Brings a file in. */
   import: Upload,
+  /** The incident's records, to find one and bring it in. */
+  incident_records: FolderSearch,
+  /** The words on a part of a drawing or a picture. */
+  label: Tag,
+  /** How an arrow's line is drawn. */
+  line_style: LineStyle,
   /** Links one record to another. */
   link: Link2,
   /** Opens further actions for the item. */
   more_actions: MoreHorizontal,
+  /** Makes the last undone change again. */
+  redo: Redo2,
   /** Reference packs. */
   reference_packs: Package,
   /** Reads the current state again. */
@@ -105,6 +173,28 @@ const applicationIconGlyphs = {
   rows: Table2,
   /** A search field outside the workbook's Find. */
   search: Search,
+  /** The shape of a box in a drawing. */
+  shape: Shapes,
+  /** One slide of a deck. */
+  slide: Presentation,
+  /** One block of a slide. */
+  slide_block: Square,
+  /** One column of a slide's row. */
+  slide_column: Columns2,
+  /** One row of a slide. */
+  slide_row: Rows2,
+  /** A slide that starts from a prepared layout. */
+  starter_slide: LayoutTemplate,
+  /** The step of a slide at which a part appears. */
+  step: ListOrdered,
+  /** Shows the next step of a slide. */
+  step_next: ChevronRight,
+  /** Shows the step before. */
+  step_previous: ChevronLeft,
+  /** Text that is typed. */
+  text: Type,
+  /** Takes the last change back. */
+  undo: Undo2,
   /** People with access. */
   users: UsersRound,
 } as const;
