@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { recordWork } from "../harness/runtime/unit-execution-record.mjs";
 import { restrictedExecutableInputRoots } from "../harness/test-catalog/restricted-input-boundary.mjs";
 import { collect, fileDigest, inventory, publishReceipt, recordKey, reusableInstallation, seal, sha } from "./installation-store.mjs";
+import { browserLicensePath, installedEntries, nodeLicensePath, noticePath, noticeText, packagesWithoutLicense, systemCopyrightPath } from "./notices.mjs";
 import { prepareSystemRoot, systemPackages } from "./system-packages.mjs";
 
 // Packaging is an explicit build operation. Rendering never invokes a package
@@ -52,17 +53,18 @@ async function copyRegular(source, destination) {
 
 async function copyTree(source, destination, omitModules = false) {
   await mkdir(destination, { recursive: true });
-  for (const entry of await readdir(source, { withFileTypes: true })) {
-    // Exclude before stat, traversal or content access, including dangling links.
-    if (omitModules ? omitPackage(entry.name) : omit(entry.name)) continue;
+  // The entries are chosen by name alone, before stat, traversal or content
+  // access; a license published as Markdown is kept under its plain name.
+  for (const { entry, name } of installedEntries(await readdir(source, { withFileTypes: true }), omitModules ? omitPackage : omit)) {
     if (entry.isDirectory()) await copyTree(path.join(source, entry.name), path.join(destination, entry.name), omitModules);
-    else if (entry.isFile()) await copyRegular(path.join(source, entry.name), path.join(destination, entry.name));
+    else if (entry.isFile()) await copyRegular(path.join(source, entry.name), path.join(destination, name));
     else throw new Error("runtime tree contains a link or special entry");
   }
 }
 
 async function copyHostFile(source, destination) {
-  // The pinned Node runtime's executable is the one file taken by path.
+  // The pinned Node runtime's executable and its release's license are the
+  // files taken by path.
   await copyRegular(await realpath(source), path.join(root, destination));
 }
 
@@ -109,7 +111,7 @@ async function inputKey() {
   const material = [];
   const file = async (label, name) => material.push(`${label}\t${name}\t${await fileDigest(name)}`);
   for (const name of ["tools/report-renderer/build-runtime.mjs", "tools/report-renderer/installation-store.mjs",
-    "tools/report-renderer/system-packages.mjs", "tools/harness/test-catalog/restricted-input-boundary.mjs", "pnpm-lock.yaml"]) await file("repository", name);
+    "tools/report-renderer/notices.mjs", "tools/report-renderer/system-packages.mjs", "tools/harness/test-catalog/restricted-input-boundary.mjs", "pnpm-lock.yaml"]) await file("repository", name);
   material.push(`pins\t${JSON.stringify({ node_version: pins.node_version, pnpm_version: pins.pnpm_version, bubblewrap_version: pins.bubblewrap_version, report_renderer: pins.report_renderer })}`);
   material.push(`render_sandbox_root\t${sandboxRoot}`);
   material.push(...await treeDigests("packages/report-renderer", "renderer_package", omitPackage));
@@ -184,6 +186,9 @@ try {
   for (const entry of ["stage.ts", "deck-stage.ts"])
     run(process.execPath, ["--input-type=module", "--eval", "await import(process.argv[1])", pathToFileURL(path.join(root, "runtime/renderer/src", entry)).href]);
   await copyHostFile(process.execPath, "runtime/node/bin/node");
+  // The license comes with the verified release the executable is from, so
+  // the Node pin in the key covers it.
+  await copyHostFile(path.join(path.dirname(path.dirname(await realpath(process.execPath))), "LICENSE"), nodeLicensePath);
   await copyRegular("pnpm-lock.yaml", path.join(root, "runtime/workspace-lock.yaml"));
 
   // The pinned Playwright headless profile uses its separate headless shell
@@ -230,6 +235,18 @@ try {
   // The pin is exactly what the installation is made from.
   const unused = system.unused();
   if (unused.length > 0) throw new Error(`pinned system packages provide nothing to the renderer installation: ${unused.join(", ")}`);
+  // Every system package keeps its copyright file where the distribution
+  // puts it. A package that holds none is named in the notice.
+  const systemWithoutText = [];
+  for (const entry of systemPins) {
+    const copyright = system.copyright(entry.package);
+    if (copyright.file) await copyRegular(copyright.file, path.join(root, systemCopyrightPath(entry.package)));
+    else systemWithoutText.push({ name: entry.package, version: entry.version, heldBy: copyright.heldBy });
+  }
+  if (!(await lstat(path.join(root, browserLicensePath)).catch(() => null))?.isFile()) throw new Error("the pinned Chromium distribution holds no license file");
+  await writeFile(path.join(root, noticePath), noticeText({
+    nodeVersion: pins.node_version, packages: packagesWithoutLicense(path.join(root, "runtime/renderer/node_modules")), systemPackages: systemWithoutText,
+  }));
   for (const mountpoint of ["proc", "dev", "tmp", "work", "diagnostics", "etc"]) await mkdir(path.join(root, mountpoint), { recursive: true });
   await writeFile(path.join(root, "etc/hosts"), "127.0.0.1 localhost\n::1 localhost\n");
   await writeFile(path.join(root, "etc/nsswitch.conf"), "hosts: files\n");

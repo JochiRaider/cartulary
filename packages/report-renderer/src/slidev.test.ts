@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { createServer as createTCPServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -108,6 +108,82 @@ layout: default
 Distinct content must produce a real second PDF page.
 `;
 
+// What the installation is made from carries its license text, or the
+// installation's notice names it: exactly the packages that hold no license
+// file, and no system package whose copyright file is installed.
+async function expectInstalledLicenses(root: URL) {
+  for (const license of [
+    "runtime/node/LICENSE",
+    "runtime/browser/LICENSE.headless_shell",
+  ])
+    expect((await stat(new URL(license, root))).size).toBeGreaterThan(1024);
+  const notice = await readFile(new URL("NOTICE", root), "utf8");
+  const named = (kind: string) =>
+    [...notice.matchAll(new RegExp(`^  ${kind} (\\S+) (\\S+): `, "gmu"))]
+      .map((match) => `${match[1]} ${match[2]}`)
+      .sort();
+  const licensed: string[] = [];
+  const unlicensed: string[] = [];
+  const visit = async (directory: URL) => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    const manifest = entries.some((entry) => entry.name === "package.json")
+      ? (JSON.parse(
+          await readFile(new URL("package.json", directory), "utf8"),
+        ) as { name?: unknown; version?: unknown })
+      : {};
+    if (
+      typeof manifest.name === "string" &&
+      typeof manifest.version === "string"
+    )
+      (entries.some(
+        (entry) =>
+          entry.isFile() &&
+          /^(?:license|licence|copying|notice)(?:[._-].*)?$/iu.test(
+            entry.name,
+          ) &&
+          !/\.(?:md|markdown)$/iu.test(entry.name),
+      )
+        ? licensed
+        : unlicensed
+      ).push(`${manifest.name} ${manifest.version}`);
+    if (entries.some((entry) => entry.name === "node_modules"))
+      await walk(new URL("node_modules/", directory));
+  };
+  const walk = async (modules: URL) => {
+    for (const entry of await readdir(modules, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (!entry.name.startsWith("@")) {
+        await visit(new URL(`${entry.name}/`, modules));
+        continue;
+      }
+      for (const scoped of await readdir(new URL(`${entry.name}/`, modules)))
+        await visit(new URL(`${entry.name}/${scoped}/`, modules));
+    }
+  };
+  await walk(new URL("runtime/renderer/node_modules/", root));
+  expect(named("npm")).toEqual(unlicensed.sort());
+  expect(licensed.length).toBeGreaterThan(unlicensed.length);
+  // Each of these is published with its license in a Markdown file only, and
+  // an installation holds no Markdown: the text is installed under a plain
+  // name.
+  for (const name of ["elkjs", "pdf-lib", "vite"])
+    expect(
+      licensed.some((entry) => entry.startsWith(`${name} `)),
+      name,
+    ).toBe(true);
+  const copyrights = await readdir(new URL("usr/share/doc/", root));
+  expect(copyrights.length).toBeGreaterThan(0);
+  for (const name of copyrights)
+    expect(
+      (await stat(new URL(`usr/share/doc/${name}/copyright`, root))).size,
+    ).toBeGreaterThan(0);
+  expect(
+    named("system").filter((entry) =>
+      copyrights.includes(entry.split(" ")[0] ?? ""),
+    ),
+  ).toEqual([]);
+}
+
 it("Slidev renders packaged slides assets and diagrams with repeatable admitted metadata", async () => {
   // Characterize the deployed dependency graph as well as the checkout adapter
   // used by the other cases. Native confinement is exercised by its Go owner;
@@ -122,6 +198,7 @@ it("Slidev renders packaged slides assets and diagrams with repeatable admitted 
   expect(receipt.schema_id).toBe("cartulary.reporting_runtime_receipt.v1");
   expect(receipt.manifest_sha256).toMatch(/^[a-f0-9]{64}$/);
   expect(receipt.root).toBe(`${receipt.manifest_sha256}.root`);
+  await expectInstalledLicenses(new URL(`${receipt.root}/`, installation));
   const installedSource = new URL(
     `${receipt.root}/runtime/renderer/src/`,
     installation,

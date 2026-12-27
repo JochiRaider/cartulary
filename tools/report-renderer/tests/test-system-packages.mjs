@@ -47,8 +47,14 @@ function fixture(t) {
     "usr/lib/x86_64-linux-gnu/libleaving.so.1": { link: "../../../../libfixture.so.1.2" },
     "usr/lib/x86_64-linux-gnu/libabsolute.so.1": { link: "/usr/lib/x86_64-linux-gnu/libfixture.so.1.2" },
     "usr/lib/x86_64-linux-gnu/libdirectory.so.1": { link: "." },
+    "usr/share/doc/libfixture1/copyright": { content: "fixture copyright" },
   });
-  const tool = buildPackage(scratch, "tool-fixture", "0.11.1-1ubuntu0.3", { "usr/bin/tool": { content: "#!/bin/sh\n", mode: 0o755 } });
+  // Its documentation directory is a link to another package's, as the
+  // distribution builds a package that shares a source with one.
+  const tool = buildPackage(scratch, "tool-fixture", "0.11.1-1ubuntu0.3", {
+    "usr/bin/tool": { content: "#!/bin/sh\n", mode: 0o755 },
+    "usr/share/doc/tool-fixture": { link: "./libfixture1" },
+  });
   const pins = { reporting_runtime_system: { distribution: "ubuntu", release: "resolute", platform: "linux/amd64", archive: "https://snapshot.ubuntu.com/ubuntu", snapshot, packages: [library, tool] } };
   return { scratch, pins, archives: path.join(scratch, "archives") };
 }
@@ -104,6 +110,26 @@ test("files are taken from the packages' own trees", (t) => {
   assert.throws(() => system.library("../libfixture.so.1"), /invalid library name/u);
   assert.throws(() => system.file("usr/bin/tool"), /invalid system path/u);
   assert.throws(() => system.file("/usr/bin/../bin/tool"), /invalid system path/u);
+});
+
+test("a copyright file is its package's own, and taking it leaves the package unused", (t) => {
+  const { scratch, pins, archives } = fixture(t);
+  pins.reporting_runtime_system.packages.push(
+    buildPackage(scratch, "zz-bare", "1.0-1", { "usr/bin/bare": { content: "#!/bin/sh\n", mode: 0o755 } }),
+    buildPackage(scratch, "zz-leaving", "1.0-1", { "usr/share/doc/zz-leaving/copyright": { link: "../../../../../etc/hostname" } }),
+  );
+  const system = prepareSystemRoot(systemPackages(pins), archives, path.join(scratch, "system"));
+  const own = system.copyright("libfixture1");
+  assert.equal(readFileSync(own.file, "utf8"), "fixture copyright");
+  assert.ok(own.file.startsWith(path.join(scratch, "system", "libfixture1") + path.sep));
+  assert.equal(own.heldBy, null);
+  // The other package's file is not this one's: the link is named, not followed into another tree.
+  assert.deepEqual(system.copyright("tool-fixture"), { file: null, heldBy: "libfixture1" });
+  assert.deepEqual(system.copyright("zz-bare"), { file: null, heldBy: null });
+  assert.throws(() => system.copyright("zz-leaving"), /leaves its package/u);
+  assert.throws(() => system.copyright("absent"), /no pinned system package is named absent/u);
+  // A package is pinned for what the installation runs, and none of that was taken.
+  assert.deepEqual(system.unused(), ["libfixture1", "tool-fixture", "zz-bare", "zz-leaving"]);
 });
 
 test("an archive is verified before anything is extracted", (t) => {

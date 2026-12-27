@@ -96,11 +96,13 @@
         "stage": "webserver_backed",
         "scenario_ids": [
           "scenario_report_builder_diagram_frame_headers",
-          "scenario_report_builder_diagram_frame_isolation"
+          "scenario_report_builder_diagram_frame_isolation",
+          "scenario_report_builder_third_party_notices"
         ],
         "titles": [
           "the diagram frame makes no network request, and a frame that reloads is discarded while its diagram shows as not drawn and that text is never drawn again",
-          "the preview server and the application server send the diagram frame with exactly the headers its build emitted"
+          "the preview server and the application server send the diagram frame with exactly the headers its build emitted",
+          "the preview server and the application server serve one notices text that names each bundled package and each package merged into Mermaid, with its license text and its source"
         ]
       },
       "evidence_class": "browser",

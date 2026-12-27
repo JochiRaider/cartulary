@@ -833,6 +833,73 @@ test("the preview server and the application server send the diagram frame with 
   }
 });
 
+// The client's third-party notices are one text its build writes from what
+// it bundled: the application's packages, the frame's, and the packages
+// Mermaid is published with merged into its own files, which no bundler
+// names. Both servers serve the same bytes.
+const thirdPartyNoticesPath = "/assets/third-party-notices.txt";
+
+test("the preview server and the application server serve one notices text that names each bundled package and each package merged into Mermaid, with its license text and its source", async ({
+  testActorPage: page,
+}) => {
+  const texts: string[] = [];
+  for (const origin of [webBase, apiBase]) {
+    const response = await page.request.get(
+      `${origin}${thirdPartyNoticesPath}`,
+    );
+    expect(response.status(), origin).toBe(200);
+    expect(response.headers()["content-type"], origin).toMatch(
+      /^text\/plain\b/,
+    );
+    texts.push(await response.text());
+  }
+  const [text = "", served] = texts;
+  expect(served, "the application server serves the same build").toBe(text);
+  // A rule opens and closes each package's heading; its text follows.
+  const parts = text.split(`${"=".repeat(72)}\n`);
+  expect(parts.length % 2, "every heading has a text").toBe(1);
+  const entries: { heading: string[]; text: string }[] = [];
+  for (let index = 1; index < parts.length; index += 2)
+    entries.push({
+      heading: (parts[index] ?? "").trimEnd().split("\n"),
+      text: (parts[index + 1] ?? "").trim(),
+    });
+  for (const { heading, text: licenseText } of entries) {
+    expect(heading, heading[0]).toHaveLength(3);
+    expect(heading[0]).toMatch(/^\S+ \S+$/);
+    expect(heading[1], heading[0]).toMatch(/^License: \S/);
+    expect(heading[2], heading[0]).toMatch(/^Source: \S/);
+    expect(licenseText.length, heading[0]).toBeGreaterThan(40);
+  }
+  const headings = entries.map(({ heading }) => heading[0] ?? "");
+  expect(headings).toEqual([...headings].sort());
+  const names = headings.map((heading) => heading.split(" ")[0]);
+  expect(new Set(names).size).toBeGreaterThan(40);
+  // The application's bundle, the frame's bundle, and Mermaid's own files:
+  // each is named with a whole license text.
+  for (const name of [
+    "react",
+    "react-dom",
+    "lucide-react",
+    "mermaid",
+    "d3",
+    "dompurify",
+    "elkjs",
+  ]) {
+    const entry = entries.find(({ heading }) =>
+      heading[0]?.startsWith(`${name} `),
+    );
+    expect(entry?.text.length ?? 0, name).toBeGreaterThan(400);
+  }
+  // ELK is published under a license that asks for where its source is.
+  const elk = entries.find(({ heading }) => heading[0]?.startsWith("elkjs "));
+  expect(elk?.heading.slice(1)).toEqual([
+    "License: EPL-2.0",
+    "Source: https://github.com/kieler/elkjs.git",
+  ]);
+  expect(elk?.text).toContain("Eclipse Public License - v 2.0");
+});
+
 // AC-684, Core 04 REQ-04-046e (SU-16): Mermaid draws in a sandboxed frame
 // of its own opaque origin that can reach no network, and a frame that
 // navigates is discarded with the text it was drawing.
