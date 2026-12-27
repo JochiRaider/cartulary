@@ -720,7 +720,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-rejected-diagnostics-linux.png",
-      "sha256": "5f355edd8c124c4715e9f24b16af7b8939215d99fc453bfb6f7c44c831e78f7d"
+      "sha256": "d4f0fa5f788ac3bc1457a367dc87ccec3921c9c0a1d49d883997d674de248bf9"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-saved-graph-result-linux.png",

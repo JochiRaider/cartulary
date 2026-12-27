@@ -82,18 +82,12 @@ function Confirmation({
   readonly text: string;
   readonly onDismiss: () => void;
 }) {
-  const { onMouseEnter, onMouseLeave } = useTransientMessageController({
+  const message = useTransientMessageController({
     actionAvailable: false,
-    enabled: true,
     messageKey: text,
     onDismiss,
   });
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: a pointer resting on a timed message holds its clock (Design §10.7); the message is text, not a control.
-    <span onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
-      {text}
-    </span>
-  );
+  return <span ref={message}>{text}</span>;
 }
 
 const separator = " · ";

@@ -168,6 +168,20 @@ build, and six sentences were accepted first. 73 goldens were refreshed
 once and one is new. Two findings, F-84 and F-85, are recorded and not
 planned. On "Commit WS-27" the six gaps are one commit on `main`, the
 commit that holds this sentence; it is not pushed, and it leaves the other
+session's specification edits uncommitted in the checkout. On "Start
+WS-28" its three gaps are built (§10.20): a table's removal is stated once,
+by the table's name; the view switches of Network Analysis are tabs that
+say which one is selected; and the rejected-rows grid shows its two narrow
+headers whole. G-53 was rewritten before its build, and two strings were
+accepted first. One golden was refreshed. Three findings, F-86 to F-88, are
+recorded and not planned; F-88 is one stressed repetition of the delete row
+that lost the notice under the pointer. On "Trace F-88 first" its cause is
+established (§10.21): React does not deliver the pointer's arrival when the
+element the pointer came from was removed, so the notice's clock is not
+held. On "Fix the hold" it is fixed in the shared clock (§10.22), which now
+takes its holds from the browser's own events. On "Yes, commit ws-28 and
+the hold fix to main" WS-28 and the fix are one commit on `main`, the
+commit that holds this sentence; it is not pushed, and it leaves the other
 session's specification edits uncommitted in the checkout. No other gap of
 the plan is built.
 
@@ -6779,13 +6793,16 @@ three come from the reads of §10.1.
 | F-83 | **The Timeline conflict adapter returns a handler that nothing reads.** | Found in WS-25 while tracing G-68, by text search. `useTimelineConflictProjectionAdapter.ts` builds `handleMutationConflict` (line 162) and returns it (line 191); no other file names it. It is the only production caller of `parseSameFieldConflict` in `workbookConflictModel.ts`, whose other callers are its unit tests. The dead-code gate does not see an unread member of a returned object. | A second parser of a conflict answer that no path reaches, kept in step by hand. | Removal, of the kind G-59 holds. Not planned. |
 | F-84 | **Two job messages that an analyst now reads describe the system, not the outcome.** | Found in WS-27 while building G-69, by reading the server's failure summaries. Since G-69 a failed job shows its summary's `message`. Most are plain (`Release render failed.`, `Reporting job timed out.`, `Import apply failed.`). Two are not: `Initiating actor is no longer authorized.` (`internal/modules/reporting/reporting_job_worker.go`) and `Job failed closed after exhausting durable handler attempts.` (`internal/platform/jobs/durable_persistence.go`). Not read: every other owner's summaries; the search covered the reporting, import and platform job packages. | An analyst is told about an actor and handler attempts where the account's access or a repeated failure is meant. | Wording on the server, with the strings of G-63. Server tests compare both messages. Not planned. |
 | F-85 | **After a change to a member on a later page the member list returns to its first page.** | Found in WS-27 by the browser row `module.incidents.browser.membership_management_live_pages`, on the real server: the read that follows a confirmed write is `refresh()`, which reads the first page (`incidentMembershipManagementController.ts`). The row has asserted `100 members.` after a save on the second page since before this iteration. So for such a member the card G-70 edits in is not on the page shown afterwards, and focus goes to the list. Not examined: whether a page position stays valid after a membership write. | A keyboard user who changes a member on a later page starts again from the first page, which is what G-70 removes for members on the page shown. | Behaviour to decide: the follow-up read keeps the position shown, where the server allows it. Not planned. |
+| F-86 | **Two tablists outside Network Analysis write their arrow keys by hand.** | Found in WS-28 while reading for G-54. `AccountSettingsDialog.tsx` and `WorkbookShellTopBar.tsx` each compute the next tab from the key in their own handler. The layer now has `tabListKeyTarget`, which the three tablists of Network Analysis use. The account dialog selects as the arrows move; the workbook's surface tabs move focus and select on Enter or Space, as Design's keyboard matrix says for them. Neither was changed. | Four copies of one rule became two. A change to the rule, such as passing over a disabled tab, would still be made in three places. | Structure: both take the function, and the workbook's tabs keep their manual selection. Not planned. |
+| F-87 | **The Deployment administration panel list and the users list mark their chosen entry with `aria-pressed`.** | Found in WS-28 by the search for `aria-pressed`. `LandingAdminLayout.tsx` draws the panels as menu items in a `nav`, each with `aria-controls` and `aria-pressed`. Design's sentence for the page says "A tablist MUST expose the panels in the table order below with visible focus state, active selected state, and accessible labels matching the panel names." `DeploymentUsersPanel.tsx` marks the selected user's row the same way, where Design §12.2 gives `menu_item.selected` the attribute `aria-selected=true`. From reading; not run, and I did not look for a later unit that changed the sentence. | Assistive technology announces a chosen panel and a chosen user as pressed buttons. The paint is right, because the layer paints a menu item for any of the four attributes. | Defect against Design, or a Design sentence to change: which is not examined. Not planned. |
+| F-88 | **A pointer that arrives on a timed confirmation does not hold it when the element it came from was removed.** | Found in WS-28 by a stress of the delete row (`ws28-stress-delete`, 12 repetitions under CPU load): repetition 4 lost the notice under a resting pointer, at a step WS-28 did not change. Traced on "Trace F-88 first" (§10.21). When the element under the pointer is removed, the browser sends the next pointer event no `mouseout`, only a `mouseover` whose related target is a surviving ancestor. React (19.2.5, read in source) ignores a `mouseover` whose related target it manages, so the notice's `onMouseEnter` never runs and its clock is not held. A forced-order probe showed it twice (`ws28-probe-hold-f`, `-g`): the notice left after its 5 s with the pointer on it, while the browser's own `mouseenter` did reach the status element. The failed repetition's trace fits: the move was sent at 60 ms while `Loading` showed, and the list returned at 63 ms, which removes the `Loading` section the pointer had rested on. That trace holds no pointer events, so the match is by order. | The row can fail a run under load: once in 12 stressed repetitions here. For an analyst the case needs the pointer's first event after such a removal to land on the message, which a hand-moved pointer seldom does. By the same rule a held message can miss the leave and stay; from source, not run. Both callers of `useTransientMessageController` are affected. | Fixed on "Fix the hold" (§10.22): the hook binds the message's element by one ref and takes the pointer's and the focus's holds from the browser's own events on it. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
 the findings" each has a gap. Reading the adopted text for those gaps
 corrected three of the rows, and each says how. F-74 to F-80 were found
 while later steps were drafted or built; each row says where, and none has
-a gap. F-81 to F-85 were found the same way in WS-25 and WS-27.
+a gap. F-81 to F-88 were found the same way in WS-25, WS-27 and WS-28.
 
 ### 10.3 Gap register
 
@@ -7565,6 +7582,29 @@ Trace first.**
 - Passes when: the delete row's status shows the named notice and then the
   count alone; a deletion by another client still shows the general
   message.
+- Rewritten before the build, 2026-12-27, on the trace. A removal event
+  carries a resource, a change kind and a reason code, and no author. The
+  table controller already answers a removal made elsewhere with the same
+  named notice when it lists the table, so the general sentence is a
+  second statement in both cases, the analyst's own deletion and another
+  client's. Only two paths have the general sentence alone: a list read
+  that no longer holds a listed table, and a request answered "not found".
+  The remediation becomes: a removal has one statement, the controller's
+  notice, in every path that removes a listed table, and the hook's
+  general sentence for a removal is deleted. A table the list never held
+  is removed without a statement. One read that finds several listed
+  tables gone says `2 tables were deleted.`, with the count; the
+  maintainer accepted that sentence on 2026-12-27. The hook keeps
+  `Network Analysis data changed.` for a change that is not a removal.
+  Passes when: the delete row's status shows the named notice and then
+  the count alone, with no second sentence; unit rows show the named
+  notice for a removal by another client, by a list read and by a "not
+  found" answer, and the count sentence for two.
+- Built, 2026-12-27 (§10.20). The table controller states a removal in
+  every path that takes a listed table away: the acknowledged delete, a
+  removal event, a list read and a write the server refuses as not found.
+  The hook's general sentence is deleted. The delete row reads
+  `0 active tables` within 2 s of the notice's end.
 
 **G-54. View switches are tabs that say `aria-selected` (F-43). Visible to
 assistive technology.**
@@ -7586,6 +7626,21 @@ assistive technology.**
 - Passes when: an accessibility row asserts the roles and `aria-selected`;
   the layer's unit row shows no selected paint for a tab that carries
   `aria-pressed`; the type lint rejects a `Tab` with that attribute.
+- Read before the build, 2026-12-27. Design's keyboard matrix binds one
+  tablist, the footer's built-in tabs, to arrows that move and Enter or
+  Space that selects. It binds no keys for these two tablists. The
+  `Network Flow tables` tablist beside them selects as the arrows move,
+  and the two new tablists do the same, so the surface has one behaviour;
+  the three share one function for the target of a key. The view
+  tablist's accessible name is `Network Analysis views`, accepted by the
+  maintainer on 2026-12-27; the graph's tablist takes the name its hidden
+  legend had, `Graph workspace mode`. A sixth `Tab` carried `aria-pressed`:
+  the surface switch of the grid measurement page, a location button,
+  which takes `aria-current`.
+- Built, 2026-12-27 (§10.20). Two tablists, `Network Analysis views` and
+  `Graph workspace mode`, each with a named panel and one tab stop. The
+  layer's `Tab` takes neither `aria-pressed` nor `aria-checked`, by type and
+  by paint, and its keys come from one function, `tabListKeyTarget`.
 
 **G-55. The rejected-rows grid shows its headers whole (F-26). Visible.
 Needs D-17.**
@@ -7605,6 +7660,9 @@ Needs D-17.**
 - Passes when: the header geometry check of G-13 runs on the rejected view
   and passes; the golden `network-flow-analysis-rejected-diagnostics` shows
   both headers whole.
+- Built, 2026-12-27 (§10.20). `Source row` is 112 px by default and 96 px
+  at least; `Source column` is 144 px and 120 px. The need measured before
+  the change was 90 px and 115 px at 100%.
 
 #### The control layer's remaining native parts (WS-29)
 
@@ -8267,6 +8325,10 @@ OS-18).
 | 2026-12-27 | "Commit to main". | The built part of WS-25 (G-46, G-47 and G-68) is one commit on `main`, the commit that holds this row: 44 files, among them 16 product files, eight unit test files, five browser-test files, three goldens with the golden manifest, five catalog and registry files with the regenerated render index, four source guides and this tracker. No specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification, Core 04 and the harness specification stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is seven commits ahead of `origin/main`. |
 | 2026-12-27 | "Start Ws-27". | G-50 to G-52 and G-69 to G-71 built (§10.19). G-52, G-69 and G-71 were rewritten in §10.3 before their build; the maintainer chose the job's own message for G-69 and accepted six sentences in the question dialog. `accountSecurityModel.ts` keeps its begin key while the setup is pending and derives `none`, `held` or `elsewhere`; the shell's three remaining dialogs draw `PanelHeader`; `incidentDirectoryStatusText` words both empty results and the `N loaded` badge is gone; `commonJobFailureText` words a failed job in three panels; the membership form opens in the member's card, `Save role` waits for a different role, and a settled confirmation is a transient status; `Clear contents` takes the grid's read-only reason and the Import panel names the roles that can import. Every new check failed before its change or fails with it switched off. Three tests of the old rules were restated after runs found them, two in the functional suite and one in the membership visual test, where a race with the timed confirmation was also removed. 73 goldens refreshed once after review, one new capture `account-settings-security`; the visual suite then passes twice. Findings F-84 and F-85 recorded, not planned. Nothing committed. |
 | 2026-12-27 | "Commit WS-27". | WS-27 (G-50 to G-52 and G-69 to G-71) is one commit on `main`, the commit that holds this row: 139 files, among them 27 product files, ten unit test files, sixteen browser-test files, 74 goldens with the golden manifest, five catalog and registry files with the regenerated render index, five source guides and this tracker. No specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification, Core 04 and the harness specification stay uncommitted in the checkout, and the two untracked trackers of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed; `main` is eight commits ahead of `origin/main`. |
+| 2026-12-27 | "Start WS-28". | G-53 to G-55 built (§10.20). G-53 was rewritten in §10.3 before its build, on the trace: a removal event names no author, and the named notice already answered every removal of a listed table. The maintainer answered two questions: several tables gone in one read say `2 tables were deleted.`, and the view tablist is named `Network Analysis views`. Each new check failed before its change or fails with it switched off. One golden refreshed once after review; the visual suite passes twice. Affected rows, the browser rows of the six touched spec files, lints, the dead-code gate and source checks pass. The delete row passed 11 of 12 stressed repetitions; the failure is at a step WS-28 did not change (F-88, cause not established). F-86 to F-88 recorded. Nothing committed. |
+| 2026-12-27 | "Trace F-88 first". | §10.21. The cause is established and nothing is changed. When the element under the pointer is removed, the browser sends the next pointer event a `mouseover` from a surviving ancestor and no `mouseout`; React ignores that `mouseover`, so the notice's `onMouseEnter` does not run and its clock is not held. A forced-order probe in the delete row, not kept, showed it twice; five earlier probes did not force the order, three of them because a traced Playwright call waits for a busy page. The fix is recommended, not built. WS-28 is still uncommitted. |
+| 2026-12-27 | "Fix the hold". | §10.22. `useTransientMessageController` returns one ref for the message's element and takes the pointer's and the focus's holds from the browser's own `mouseenter`, `mouseleave`, `focusin` and `focusout`. Its `enabled` parameter is gone: a message is counted while its element is attached. A unit check failed first; the forced-order probe, not kept, lost the notice before and held it after. The delete row passes 24 of 24 stressed repetitions. Four files join WS-28's 27. Nothing is committed. |
+| 2026-12-27 | "Yes, commit ws-28 and the hold fix to main". | WS-28 (G-53 to G-55) and the fix of F-88 are one commit on `main`, the commit that holds this row: 31 files, among them nine product files, the Network Flow presentation contract with its two regenerated readers, five unit test files, six browser-test files, one golden with the golden manifest, two catalog files with the regenerated render index, two source guides and this tracker. No specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification, Core 04 and the harness specification, and the two untracked trackers, stay uncommitted in the checkout. Nothing was rerun for the commit but `make lint-markdown`. It is not pushed. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -10828,3 +10890,344 @@ tracker, and leaves the rest. The commit that holds this section does so.
 #### Findings outside the slice
 
 F-84 and F-85, in the table of §10.2. Neither is planned or fixed.
+
+### 10.20 WS-28: Network Analysis, 2026-12-27
+
+On the maintainer's "Start WS-28". The three gaps are built: G-53 to G-55.
+On "Yes, commit ws-28 and the hold fix to main" they are one commit on
+`main` with the fix of §10.22, the commit that holds this section.
+
+#### What reading and running changed
+
+- **G-53 was rewritten in §10.3 before its build.** A removal event carries
+  the resource's kind, the change, a reason code and an identifier, and no
+  author. A deletion made elsewhere was already answered by the named
+  notice whenever the table was listed. So the hook's general sentence was
+  a second statement of every removal, the analyst's own and another's.
+  The gap became: a removal has one statement, the table controller's. The
+  maintainer answered that several tables gone in one read say
+  `2 tables were deleted.`
+- **G-54 follows the tablist that was already there.** Design's keyboard
+  matrix binds keys for the footer's built-in tabs only. The two new
+  tablists select as the arrows move, as `Network Flow tables` does. The
+  maintainer named the view tablist `Network Analysis views`; the graph's
+  tablist takes the name of the hidden legend it replaces,
+  `Graph workspace mode`. A sixth `Tab` that said `aria-pressed`, on the
+  grid measurement page, takes `aria-current`.
+- **G-55's widths come from a measurement.** The new header check ran
+  before the contract change and reported the need at 100%: 90 px in the
+  88 px of `Source row`, and 115 px in the 96 px of `Source column`.
+
+#### What is built
+
+- **G-53.** `NetworkFlowTableController` has one function for the
+  sentence, `removalNotice`, and one place that states it, `stateRemoval`.
+  `removeTable` returns the name the table was listed under, or nothing, so
+  a table the list never held is not announced. The four paths that remove
+  a table use them: the acknowledged delete, a removal event, a list read
+  that no longer holds a listed table, and a write refused as not active or
+  not found. `useNetworkFlowCollaborationController` no longer says
+  `A Network Flow table was deleted.`; it keeps
+  `Network Analysis data changed.` for the other changes.
+- **G-54.** `NetworkAnalysisWorkspace.tsx` draws `Rows`, `Rejected` and
+  `Graph`, and `Unsaved exploration` and `Saved graphs`, through one local
+  part, `ViewTabs`: a tablist with a name, tabs with `aria-selected` and
+  `aria-controls`, and one tab stop on the selected tab. The work area and
+  the graph's surface are tab panels named by their selected tab. The
+  layer's `Tab` rejects `aria-pressed` and `aria-checked` by type, and the
+  stylesheet paints a tab chosen by `aria-selected` or `aria-current`
+  only. `tabListKeyTarget` in the layer gives the tab an arrow, `Home` or
+  `End` lands on, passing over disabled tabs; the three tablists of
+  Network Analysis use it.
+- **G-55.** `contracts/network-flow/presentation.v3.json`, schema
+  `network_flow.rejected_rows.v1`: `source_row_number` is 112 px by default
+  and 96 px at least (88 and 64 before); `source_column_ordinal` is 144 px
+  and 120 px (96 and 72 before). `make generate` rewrote the browser
+  package's reader and the backend's embedded copy with its digest.
+
+#### What changed for the analyst
+
+- After a table is deleted the status says so once, by the table's name.
+  No second, general sentence follows it for five more seconds.
+- A screen reader hears the three views, and the graph's two surfaces, as
+  tabs, with the selected one said. Arrow keys, `Home` and `End` move among
+  them.
+- On the rejected view `Source row` and `Source column` are whole.
+- Nothing else looks different: one capture of the visual suite changed.
+
+#### Tests
+
+Each new check failed before its change or fails with the change switched
+off.
+
+| Gap | Check | Proof |
+| --- | --- | --- |
+| G-53 | Unit: the controller's notice by name for a removal event, a list read and a refused write, by count for two tables, and none for a table never listed (inside `web.networkflow.regression.table_observation_continuity`); the hook says nothing of a removal and keeps its sentence for other changes (a new title). Browser: the delete row reads `0 active tables` within 2 s of the notice's end. | `ws28-unit-before-nf` fails both unit rows. With the hook's sentence restored, `ws28-off-a` fails the row with `0 active tables · A Network Flow table was deleted.` |
+| G-54 | Unit: both tablists, their names, `aria-selected`, the one tab stop, the panels' names and the keys; the stylesheet row: a tab is chosen by `aria-selected` or `aria-current` and by nothing else; the layer row: `tabListKeyTarget`; types: a `Tab` with `aria-pressed` is an error. Browser: the accessibility row reads the tablist, its three tabs, selection by `ArrowRight` and `Home`, and the panel's name. | `ws28-unit-before-nf` and `ws28-unit-before-ui` fail. With the workspace as it was, `ws28-off-a` fails the accessibility row: three tabs expected, none found. |
+| G-55 | Browser: every header of the rejected grid is unclipped at 100% and under text spacing (the accessibility row). | `ws28-browser-a` failed with `Source row: 90/88` and `Source column: 115/96` before the contract changed. |
+
+Tests of the old markup were restated: 23 selectors in six files read the
+switches by the tab role, and three reads of `aria-pressed` became
+`aria-selected`. `control-states.spec.ts` expected a disabled tab that says
+`aria-checked` or `aria-pressed` to keep its indicator; it failed
+(`ws28-browser-b-design`) and now expects none. Two new unit titles are
+registered in the catalog. One of them tests `tabListKeyTarget`, a new
+function, and has no run without it.
+
+#### Goldens
+
+The visual suite ran before any refresh. One capture differed,
+`network-flow-analysis-rejected-diagnostics`, inside the grid's header and
+first row: the two columns are wider and both headers are whole. No capture
+differs for G-54, at 1440, 1024 or 768 px.
+
+The goldens were copied, then refreshed once (`ws28-visual-update-a`): that
+one changed. It equals the image reviewed, to the comparison's tolerance,
+and no other golden changed. The suite then passes twice.
+
+#### What ran
+
+| Check | Result |
+| --- | --- |
+| Affected rows of the whole change (`ws28-affected-a`) | 1,686 rows pass, among them 122 of `module.networkflow` with its backend integration rows. |
+| The 32 browser rows of the touched Network Analysis specs and four measurement rows (`ws28-nf-browser-a`, `ws28-browser-b`) | Pass. |
+| The three browser rows of `restore.spec.ts` (`ws28-recovery-browser-a`) | Pass. |
+| `web.design.browser.control_layer_pointer_states`, restated (`ws28-design-restated`) | Pass. |
+| `make browser-e2e SUITE=visual` before the refresh (`ws28-suite-visual-a`) | 55 pass; 1 fails on the capture above. |
+| `make browser-e2e SUITE=visual` after the refresh, twice | 56 pass, twice. |
+| The delete row, 12 times under CPU load (`ws28-stress-delete`) | 11 pass. One fails at the hold step of WS-2, not at the new check (F-88). |
+| `make format`, `make lint CHECK=types`, `frontend`, `frontend-boundary`, `make frontend-fallow-static`, `make source-check CHECK=generated`, `catalog`, `schema`, `make lint-markdown` | Pass. |
+
+The visual suite ran because the layer's tab rule paints every tab of the
+client and the affected set holds no product browser row. The functional,
+stateful and accessibility suites did not run whole; the rows of the six
+touched spec files did.
+
+After those runs one comment in the table controller was moved back above
+its class. `make format`, the type and frontend lints and the controller's
+two unit rows pass on that tree; nothing else was repeated.
+
+#### Limits
+
+- **The delete row failed one stressed repetition in 12.** The step is the
+  pointer's hold on the notice, which this workstream did not change. Its
+  cause is traced in §10.21 and fixed in §10.22 (F-88).
+- **The count sentence has a unit check only.** No browser row removes two
+  tables in one read.
+- **The least widths are set by arithmetic.** 96 px and 120 px are the
+  measured need at 100%, rounded up to 8 px. No check sizes a column to
+  its least width, and under text spacing the check runs at the default
+  widths.
+- **The work area is one tab panel.** It is named by the selected view
+  also when it shows the empty state or a blocking state.
+- **Not run:** `make check`, `make ci`, `make release-check`, a seeded
+  review, and the functional, stateful and accessibility suites whole.
+
+#### The checkout
+
+A commit of WS-28 takes 27 files: six product files, the presentation
+contract with its two regenerated readers, four unit test files, six
+browser-test files, one golden with the golden manifest, two catalog files
+with the regenerated render index, two source guides and this tracker. It
+leaves out the other session's specification edits and the two untracked
+trackers. WS-28 was committed with the fix of §10.22, 31 files in all.
+
+#### Findings outside the slice
+
+- **F-86.** Two tablists outside Network Analysis still write their arrow
+  keys by hand.
+- **F-87.** The Deployment administration panel list and the users list
+  mark their chosen entry with `aria-pressed`.
+- **F-88.** A pointer that arrived on the notice did not hold it in one
+  stressed repetition.
+
+### 10.21 F-88 traced: a hold is lost when the pointer comes from a removed element, 2026-12-27
+
+On the maintainer's "Trace F-88 first". The cause is established. Nothing
+in the product or its tests changed for the trace, and WS-28 was
+uncommitted at the time.
+
+#### Cause
+
+- **The browser.** When the element under the pointer is removed, Chrome
+  keeps a surviving ancestor in its place. The next pointer event then gets
+  no `mouseout`. It gets a `mouseover` whose related target is that
+  ancestor, and the browser's own `mouseenter`. Recorded by the probe.
+- **React.** React makes `onMouseEnter` and `onMouseLeave` out of
+  `mouseout` and `mouseover`. It ignores a `mouseover` whose related target
+  is an element it manages, because it expects the matching `mouseout` to
+  have done the work. Read in the installed `react-dom` 19.2.5. With no
+  `mouseout`, neither handler runs.
+- **The clock.** `useTransientMessageController` sets the pointer's hold in
+  `onMouseEnter`. The handler does not run, so the message's time runs out
+  under the pointer.
+
+#### The forced order
+
+A temporary probe in the delete row, on the real clock, not kept:
+
+- The delete request is held, with the pointer on the dialog's confirm
+  command.
+- The request is let go. The commit that removes the dialog and shows the
+  notice keeps the page busy for 1.5 s.
+- A raw pointer move onto the notice is queued meanwhile, so it is the
+  first pointer event after the removal.
+
+Twice (`ws28-probe-hold-f`, `ws28-probe-hold-g`) the page recorded one
+`mouseover` on the notice from a connected section that React manages, no
+`mouseout`, and the browser's `mouseenter` on the status element. The
+pointer was over the notice 800 ms later, and the notice left 5.0 s after
+it appeared.
+
+Five earlier probes did not force the order. In three
+(`ws28-probe-hold-a`, `-b`, `-d`) a traced Playwright call waited for the
+busy page before it sent anything, so the move arrived after the browser
+had reported the element under the pointer's old place. After that report
+the pair of events is whole and the hold works. One watched for the wrong
+element (`-e`), and one hung on a held synchronous request (`-c`).
+
+#### The failed repetition
+
+- **Its order fits.** The table list was read a second time 27 ms into the
+  hover, on the removal event, and the work area showed `Loading` where the
+  pointer had rested. The hover sent its move at 60 ms. The list returned
+  at 63 ms, which removes the `Loading` section. The 6 s jump at 90 ms
+  ended the notice. The notice's element was the same one throughout.
+- **It kept no pointer events.** The match is by order, not by events.
+- **WS-28 did not cause it.** The second read and the clock are as
+  committed. The stress was not run on the committed tree.
+
+#### What it means
+
+- **For a run:** the delete row can fail under load, once in 12 stressed
+  repetitions here.
+- **For an analyst:** the pointer's first event after such a removal must
+  land on the message. A hand-moved pointer passes over other elements
+  first, so this is seldom met.
+- **The leave has the same rule.** A held message whose element under the
+  pointer is removed can miss the leave and stay. From the same source
+  lines; not run.
+- **Both callers are affected:** the status line's confirmation and the
+  membership panel's.
+
+#### Recommended fix, not built
+
+Built since, on "Fix the hold": §10.22. Focus moved to the browser's
+events with the pointer, so the hook returns one ref and nothing else.
+
+- **The hook listens to the browser.** `useTransientMessageController`
+  attaches the browser's own `mouseenter` and `mouseleave` to the message's
+  element and returns one ref for it, in place of its two pointer handlers.
+  Focus keeps its handlers; React passes focus events on as they are.
+- **A failing check first.** Unit: a `mouseover` from a managed element
+  with no `mouseout`, the browser's `mouseenter`, then 5 s; the message
+  must stay. Browser: the probe above, run before and after, not kept, as
+  for F-51.
+- **Not recommended:** moving the test's pointer in two steps. It would
+  hide the defect.
+
+### 10.22 F-88 fixed: the clock takes its holds from the browser's events, 2026-12-27
+
+On the maintainer's "Fix the hold". The cause is §10.21. On "Yes, commit
+ws-28 and the hold fix to main" the fix is one commit on `main` with
+WS-28, the commit that holds this section.
+
+#### What is built
+
+- **One ref.** `useTransientMessageController` returns a ref for the
+  message's element, in place of four React handlers. On that element it
+  listens to the browser's own `mouseenter`, `mouseleave`, `focusin` and
+  `focusout`. The browser sends `mouseenter` when the pointer arrives,
+  whatever became of the element it came from.
+- **Focus moved with the pointer.** §10.21 recommended that focus keep its
+  React handlers. It moved too, so a caller binds one thing and cannot bind
+  half. The focus rule is unchanged: focus that moves inside the message
+  keeps the hold.
+- **`enabled` is gone.** Both callers passed it to say whether the message
+  was rendered. The ref knows that, so a message is counted while its
+  element is attached and held while it is not.
+- **A second defect closes with it.** An element removed under the pointer
+  gets no leave. The old hook then kept the pointer's hold, and the next
+  message of the same caller never ran out. Only the membership panel keeps
+  its clock across messages, so only it was exposed. From source; the old
+  hook was not run for it. The pointer's and the focus's holds now go with
+  the element.
+- **Callers.** The status line's confirmation and the membership panel's
+  confirmation put the ref on their element. The status line's lint
+  exemption for pointer handlers on text is gone with the handlers.
+
+#### What changed for the analyst
+
+- A timed message under the pointer stays, also when the pointer's first
+  event after a removal lands on it.
+- Nothing else is visible: no paint, text or timing changed.
+
+#### Tests
+
+- **Failing first.** `holds a message when the pointer arrives from a
+  removed element` sends a `mouseover` that names a surviving ancestor, no
+  `mouseout`, and `mouseenter`. On the starting hook the message was
+  dismissed (`f88-unit-before`); on the changed hook it stays, and it
+  leaves 3 s after a `mouseleave`.
+- **The attached rule.** `counts a message only while its element is
+  attached` has no run on the starting hook, which had no such rule. Three
+  parts of the change were switched off in turn, and each run failed this
+  title alone: the first hold (`f88-off-initial-hold`), the release at
+  detach (`f88-off-detach-release`) and the hold at detach
+  (`f88-off-detach-hold`).
+- **The older hover test** now sends `mouseenter` and `mouseleave`, the
+  events the hook hears, with the same expectations.
+- **Both titles are registered** in `tools/test_families/web.application.json`.
+
+#### The forced order, again
+
+The probe of §10.21 on the changed hook, not kept (`f88-probe-after`):
+
+- The page recorded the same events: one `mouseover` on the notice from the
+  section, no `mouseout`.
+- The notice was there 6 s later, with the pointer on it.
+- The pointer then moved to the work area, and the notice left within
+  5.5 s.
+
+On the starting hook the notice left under the pointer, twice
+(`ws28-probe-hold-f`, `-g`).
+
+#### What ran
+
+| Check | Result |
+| --- | --- |
+| Clock's unit row, before | Fails on the new title (`f88-unit-before`) |
+| Clock's, status line's and membership panel's unit rows | 3 pass (`f88-unit-after`, `f88-unit-after-2`) |
+| Three switched-off runs | Each fails the second new title only |
+| Format, types, frontend lints, dead-code gate, generated and catalog source checks | Pass |
+| Affected rows of the whole uncommitted change | 1,686 pass (`f88-affected-a`) |
+| Delete row | Pass (`f88-browser-a`) |
+| Five membership browser rows and the membership accessibility row | 6 pass (`f88-browser-members`, `f88-browser-members-a11y`) |
+| Delete row, 24 repetitions under CPU load | 24 pass (`f88-stress-delete`) |
+| `make lint-markdown` | Pass |
+
+- **No suite ran.** No paint changed, so the visual suite did not run. The
+  rows above are the ones that show a timed message or rest a pointer on
+  one.
+
+#### Limits
+
+- **The stress is weak evidence.** The failure came once in 12 before. If
+  it still came at that rate, 24 passes would happen about one time in
+  eight. The forced-order probe is the proof.
+- **The probe is not kept.** It needs a busy page and a raw pointer event
+  on the real clock, about 15 s a run. The unit check keeps the rule.
+- **The focus holds have no browser check.** No timed message holds a
+  focusable part today. The unit test covers them.
+- **The missed leave** was shown in the unit test only.
+- **Not run:** `make check`, `make ci`, `make release-check`, a seeded
+  review, the browser suites whole.
+
+#### The checkout
+
+The fix adds four files to WS-28's 27: the hook, its unit test, the status
+line and the membership panel. It also changes three files WS-28 already
+holds: the `web.application` catalog file with the regenerated render
+index, and the source guide of `apps/web/src/shared`. A commit of both
+takes 31 files and leaves out the other session's specification edits and
+the two untracked trackers. The commit that holds this section does so.

@@ -3,7 +3,7 @@ import {
   networkAnalysisTableTabTestId,
   networkAnalysisTestId,
 } from "@cartulary/ui-contracts";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import {
   type ComponentType,
   type CSSProperties,
@@ -21,6 +21,7 @@ import {
   FieldGroup,
   IconButton,
   Tab,
+  tabListKeyTarget,
 } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { countNoun } from "../shared/countNoun";
@@ -108,6 +109,85 @@ import { useNetworkFlowSeededRowsController } from "./useNetworkFlowSeededRowsCo
 import { useNetworkFlowTableController } from "./useNetworkFlowTableController";
 
 type NetworkAnalysisMode = "rows" | "rejected" | "graph";
+
+/** The panels of the workspace's tablists, and the tab that names each. */
+const workAreaId = "network-flow-work-area";
+const graphSurfacePanelId = "network-flow-graph-surface-panel";
+const viewTabId = (view: NetworkAnalysisMode | NetworkFlowGraphSurface) =>
+  `network-flow-view-tab-${view}`;
+
+/** Selects and focuses the tab that a tablist key moves to. */
+function followTabListKey(
+  event: KeyboardEvent<HTMLButtonElement>,
+  index: number,
+  enabled: readonly boolean[],
+  select: (index: number) => void,
+): void {
+  const target = tabListKeyTarget(event.key, index, enabled);
+  if (target === null) return;
+  event.preventDefault();
+  select(target);
+  event.currentTarget.parentElement
+    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    [target]?.focus();
+}
+
+/**
+ * A tablist of the workspace's views. One tab is selected and names the
+ * panel. It is the tablist's one tab stop, and the arrows select as they
+ * move, as the table tabs do.
+ */
+function ViewTabs<View extends NetworkAnalysisMode | NetworkFlowGraphSurface>({
+  label,
+  panelId,
+  selected,
+  style,
+  tabs,
+  onSelect,
+}: {
+  readonly label: string;
+  readonly panelId: string;
+  readonly selected: View;
+  readonly style: CSSProperties;
+  readonly tabs: readonly {
+    readonly value: View;
+    readonly testId: string;
+    readonly enabled: boolean;
+    readonly content: ReactNode;
+  }[];
+  readonly onSelect: (view: View) => void;
+}) {
+  const enabled = tabs.map((tab) => tab.enabled);
+  // The selected tab is the stop, or the first available one while the
+  // selected view is not available.
+  const chosen = tabs.findIndex((tab) => tab.value === selected);
+  const stop = enabled[chosen] ? chosen : enabled.indexOf(true);
+  return (
+    <div aria-label={label} role="tablist" style={style}>
+      {tabs.map((tab, index) => (
+        <Tab
+          key={tab.value}
+          aria-controls={panelId}
+          aria-selected={tab.value === selected}
+          data-testid={tab.testId}
+          disabled={!tab.enabled}
+          id={viewTabId(tab.value)}
+          role="tab"
+          tabIndex={index === stop ? 0 : -1}
+          onClick={() => onSelect(tab.value)}
+          onKeyDown={(event) =>
+            followTabListKey(event, index, enabled, (target) => {
+              const next = tabs[target];
+              if (next) onSelect(next.value);
+            })
+          }
+        >
+          {tab.content}
+        </Tab>
+      ))}
+    </div>
+  );
+}
 type NetworkFlowGraphSurface = "explore" | "saved";
 
 export type NetworkAnalysisWorkspaceProps = {
@@ -685,7 +765,7 @@ function NetworkAnalysisWorkspaceContent({
               return (
                 <Tab
                   key={table.network_flow_table_id}
-                  aria-controls="network-flow-work-area"
+                  aria-controls={workAreaId}
                   data-network-flow-table-id={table.network_flow_table_id}
                   aria-selected={selected}
                   data-testid={networkAnalysisTableTabTestId(
@@ -693,36 +773,22 @@ function NetworkAnalysisWorkspaceContent({
                   )}
                   role="tab"
                   tabIndex={selected ? 0 : -1}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key !== "ArrowLeft" &&
-                      event.key !== "ArrowRight" &&
-                      event.key !== "Home" &&
-                      event.key !== "End"
-                    ) {
-                      return;
-                    }
-                    event.preventDefault();
-                    const targetIndex =
-                      event.key === "Home"
-                        ? 0
-                        : event.key === "End"
-                          ? tableController.tables.length - 1
-                          : (index +
-                              (event.key === "ArrowLeft" ? -1 : 1) +
-                              tableController.tables.length) %
-                            tableController.tables.length;
-                    const targetTable = tableController.tables[targetIndex];
-                    if (targetTable === undefined) return;
-                    tableController.selectTable(
-                      targetTable.network_flow_table_id,
-                    );
-                    setSeed(null);
-                    setMode("rows");
-                    event.currentTarget.parentElement
-                      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                      [targetIndex]?.focus();
-                  }}
+                  onKeyDown={(event) =>
+                    followTabListKey(
+                      event,
+                      index,
+                      tableController.tables.map(() => true),
+                      (target) => {
+                        const targetTable = tableController.tables[target];
+                        if (targetTable === undefined) return;
+                        tableController.selectTable(
+                          targetTable.network_flow_table_id,
+                        );
+                        setSeed(null);
+                        setMode("rows");
+                      },
+                    )
+                  }
                   onClick={() => {
                     tableController.selectTable(table.network_flow_table_id);
                     setSeed(null);
@@ -741,32 +807,43 @@ function NetworkAnalysisWorkspaceContent({
 
         <div style={modeBarStyle}>
           {workbookNavigation}
-          <Tab
-            aria-pressed={mode === "rows"}
-            data-testid={networkAnalysisTestId("mode-rows")}
-            disabled={tableController.activeTable === null}
-            onClick={() => setMode("rows")}
-          >
-            <Icon id="rows" size={15} />
-            Rows
-          </Tab>
-          <Tab
-            aria-pressed={mode === "rejected"}
-            data-testid={networkAnalysisTestId("mode-rejected")}
-            disabled={tableController.activeTable === null}
-            onClick={() => setMode("rejected")}
-          >
-            Rejected
-          </Tab>
-          <Tab
-            aria-pressed={mode === "graph"}
-            data-testid={networkAnalysisTestId("mode-graph")}
-            disabled={tableController.tables.length === 0}
-            onClick={() => setMode("graph")}
-          >
-            <Icon id="graph" size={15} />
-            Graph
-          </Tab>
+          <ViewTabs
+            label="Network Analysis views"
+            panelId={workAreaId}
+            selected={mode}
+            style={viewTabsStyle}
+            tabs={[
+              {
+                value: "rows",
+                testId: networkAnalysisTestId("mode-rows"),
+                enabled: tableController.activeTable !== null,
+                content: (
+                  <>
+                    <Icon id="rows" size={15} />
+                    Rows
+                  </>
+                ),
+              },
+              {
+                value: "rejected",
+                testId: networkAnalysisTestId("mode-rejected"),
+                enabled: tableController.activeTable !== null,
+                content: "Rejected",
+              },
+              {
+                value: "graph",
+                testId: networkAnalysisTestId("mode-graph"),
+                enabled: tableController.tables.length > 0,
+                content: (
+                  <>
+                    <Icon id="graph" size={15} />
+                    Graph
+                  </>
+                ),
+              },
+            ]}
+            onSelect={setMode}
+          />
         </div>
 
         <div style={queryBandsStyle}>
@@ -843,7 +920,12 @@ function NetworkAnalysisWorkspaceContent({
           />
         )}
 
-        <div id="network-flow-work-area" style={workAreaStyle}>
+        <div
+          aria-labelledby={viewTabId(mode)}
+          id={workAreaId}
+          role="tabpanel"
+          style={workAreaStyle}
+        >
           <WorkAreaFrame>
             {blockingState !== null ? (
               <NetworkFlowBlockingState
@@ -864,75 +946,82 @@ function NetworkAnalysisWorkspaceContent({
                 style={graphWorkspaceStyle}
               >
                 <div style={graphSurfaceBarStyle}>
-                  <FieldGroup style={graphSurfaceGroupStyle}>
-                    <legend style={visuallyHiddenStyle}>
-                      Graph workspace mode
-                    </legend>
-                    <Tab
-                      aria-pressed={graphSurface === "explore"}
-                      data-testid={networkAnalysisTestId(
-                        "graph-surface-explore",
-                      )}
-                      onClick={() => changeGraphSurface("explore")}
-                    >
-                      Unsaved exploration
-                    </Tab>
-                    <Tab
-                      aria-pressed={graphSurface === "saved"}
-                      data-testid={networkAnalysisTestId("graph-surface-saved")}
-                      onClick={() => changeGraphSurface("saved")}
-                    >
-                      Saved graphs
-                    </Tab>
-                  </FieldGroup>
+                  <ViewTabs
+                    label="Graph workspace mode"
+                    panelId={graphSurfacePanelId}
+                    selected={graphSurface}
+                    style={viewTabsStyle}
+                    tabs={[
+                      {
+                        value: "explore",
+                        testId: networkAnalysisTestId("graph-surface-explore"),
+                        enabled: true,
+                        content: "Unsaved exploration",
+                      },
+                      {
+                        value: "saved",
+                        testId: networkAnalysisTestId("graph-surface-saved"),
+                        enabled: true,
+                        content: "Saved graphs",
+                      },
+                    ]}
+                    onSelect={changeGraphSurface}
+                  />
                 </div>
-                {graphSurface === "saved" ? (
-                  <NetworkFlowSavedGraphPanel
-                    canCreate={canManageSavedGraphs}
-                    canRetire={canDelete}
-                    controller={savedGraphController}
-                    tables={tableController.tables}
-                    currentGraph={
-                      queryAuthoring.acceptedStatus === "applied"
-                        ? graphController.graph
-                        : null
-                    }
-                  />
-                ) : (
-                  <NetworkFlowExplorationPanel
-                    canLink={
-                      canLink && queryAuthoring.acceptedStatus === "applied"
-                    }
-                    contributorPage={graphController.contributorPage}
-                    navigation={graphController.navigation}
-                    status={{
-                      loadState: graphController.graphLoadState,
-                      stale: graphController.graphStale,
-                      validationMessage: graphController.validationMessage,
-                    }}
-                    tables={tableController.tables}
-                    onNavigate={graphController.navigate}
-                    isFocusCurrent={graphController.isFocusCurrent}
-                    onLinkEdge={(fieldKey) => {
-                      const candidate = networkFlowEdgeLinkCandidate({
-                        edge: graphController.selectedEdge,
-                        fieldKey,
-                        graph: graphController.graph,
-                      });
-                      if (candidate !== null)
-                        indicatorLinkOperation.openDraft(candidate);
-                    }}
-                    onLinkVertex={() => {
-                      const candidate = networkFlowVertexLinkCandidate(
-                        graphController.graph,
-                        graphController.selectedVertex,
-                      );
-                      if (candidate !== null)
-                        indicatorLinkOperation.openDraft(candidate);
-                    }}
-                    onRefreshGraph={graphController.refreshGraph}
-                  />
-                )}
+                <div
+                  aria-labelledby={viewTabId(graphSurface)}
+                  id={graphSurfacePanelId}
+                  role="tabpanel"
+                  style={graphSurfacePanelStyle}
+                >
+                  {graphSurface === "saved" ? (
+                    <NetworkFlowSavedGraphPanel
+                      canCreate={canManageSavedGraphs}
+                      canRetire={canDelete}
+                      controller={savedGraphController}
+                      tables={tableController.tables}
+                      currentGraph={
+                        queryAuthoring.acceptedStatus === "applied"
+                          ? graphController.graph
+                          : null
+                      }
+                    />
+                  ) : (
+                    <NetworkFlowExplorationPanel
+                      canLink={
+                        canLink && queryAuthoring.acceptedStatus === "applied"
+                      }
+                      contributorPage={graphController.contributorPage}
+                      navigation={graphController.navigation}
+                      status={{
+                        loadState: graphController.graphLoadState,
+                        stale: graphController.graphStale,
+                        validationMessage: graphController.validationMessage,
+                      }}
+                      tables={tableController.tables}
+                      onNavigate={graphController.navigate}
+                      isFocusCurrent={graphController.isFocusCurrent}
+                      onLinkEdge={(fieldKey) => {
+                        const candidate = networkFlowEdgeLinkCandidate({
+                          edge: graphController.selectedEdge,
+                          fieldKey,
+                          graph: graphController.graph,
+                        });
+                        if (candidate !== null)
+                          indicatorLinkOperation.openDraft(candidate);
+                      }}
+                      onLinkVertex={() => {
+                        const candidate = networkFlowVertexLinkCandidate(
+                          graphController.graph,
+                          graphController.selectedVertex,
+                        );
+                        if (candidate !== null)
+                          indicatorLinkOperation.openDraft(candidate);
+                      }}
+                      onRefreshGraph={graphController.refreshGraph}
+                    />
+                  )}
+                </div>
               </section>
             ) : mode === "rejected" ? (
               <RejectedRowsPanel
@@ -1501,11 +1590,21 @@ const graphSurfaceBarStyle = {
   background: modeBarStyle.background,
 } satisfies CSSProperties;
 
-const graphSurfaceGroupStyle = {
+/** A tablist of views: its tabs in a line, spaced as the bar's other controls. */
+const viewTabsStyle = {
   display: "flex",
   flexWrap: "wrap",
   alignItems: "center",
   gap: modeBarStyle.gap,
+} satisfies CSSProperties;
+
+/** The panel of the graph's tablist: one cell that its surface fills. */
+const graphSurfacePanelStyle = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gridTemplateRows: "minmax(0, 1fr)",
+  minBlockSize: 0,
+  minWidth: 0,
 } satisfies CSSProperties;
 
 const workAreaStyle = {

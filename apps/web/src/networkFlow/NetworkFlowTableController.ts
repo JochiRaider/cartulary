@@ -83,6 +83,14 @@ const initial = (): TableSnapshot => ({
   observationRevision: 0,
 });
 
+/** What the status says of tables that left the list: one by name, several by count. */
+function removalNotice(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
+  return names.length === 1
+    ? `${names[0]} was deleted.`
+    : `${names.length} tables were deleted.`;
+}
+
 /** Sole owner of table observations, selection, captured intent and volatile recovery. */
 export class NetworkFlowTableController {
   private state = initial();
@@ -390,11 +398,14 @@ export class NetworkFlowTableController {
           (next) => next.network_flow_table_id === table.network_flow_table_id,
         ),
     );
+    const names: (string | null)[] = [];
     for (const table of removed) {
-      this.removeTable(
-        table.network_flow_table_id,
-        this.state.operation?.status === "acknowledged" &&
-          this.state.operation.attempt.action === "delete",
+      names.push(
+        this.removeTable(
+          table.network_flow_table_id,
+          this.state.operation?.status === "acknowledged" &&
+            this.state.operation.attempt.action === "delete",
+        ),
       );
       const change: NetworkFlowExtensionResourceChange = {
         resourceKind: "network_flow_table",
@@ -405,6 +416,7 @@ export class NetworkFlowTableController {
       this.localChange?.(change);
       this.emit(change);
     }
+    this.stateRemoval(names);
     const catalog = networkFlowControllerReducer(this.state, {
       type: "replace_tables",
       tables,
@@ -758,7 +770,7 @@ export class NetworkFlowTableController {
         presentation: sameDialog ? null : this.state.presentation,
         notice:
           attempt.action === "delete"
-            ? `${receipt.display_name} was deleted.`
+            ? removalNotice([receipt.display_name])
             : receipt.table_version === attempt.target.table_version
               ? "The table name is unchanged."
               : "The table was renamed.",
@@ -892,7 +904,7 @@ export class NetworkFlowTableController {
       (error.code === "network_flow_table_not_active" ||
         error.code === "network_flow_table_not_found")
     ) {
-      this.removeTable(tableId);
+      this.stateRemoval([this.removeTable(tableId)]);
       const change: NetworkFlowExtensionResourceChange = {
         resourceKind: "network_flow_table",
         resourceId: tableId,
@@ -903,8 +915,12 @@ export class NetworkFlowTableController {
       this.emit(change);
     }
   }
-  private removeTable(tableId: string, keepReceipt = false): void {
+  /** Removes a table and returns the name it was listed under, if it was. */
+  private removeTable(tableId: string, keepReceipt = false): string | null {
     this.invalidateLists();
+    const listed =
+      this.state.tables.find((table) => table.network_flow_table_id === tableId)
+        ?.display_name ?? null;
     const operation = this.state.operation;
     if (
       !keepReceipt &&
@@ -931,6 +947,17 @@ export class NetworkFlowTableController {
           ? null
           : this.state.presentation,
     });
+    return listed;
+  }
+  /**
+   * A removal is stated once, here, whichever path found it: the names are
+   * those `removeTable` returned, and a table the list never held has none.
+   */
+  private stateRemoval(names: readonly (string | null)[]): void {
+    const notice = removalNotice(
+      names.filter((name): name is string => name !== null),
+    );
+    if (notice !== null) this.update({ notice });
   }
   private emit(change: NetworkFlowExtensionResourceChange): void {
     for (const listener of this.changes) listener(change);
@@ -966,15 +993,13 @@ export class NetworkFlowTableController {
     }
     this.invalidateLists();
     if (change.changeKind === "remove") {
-      const removedName = this.state.tables.find(
-        (table) => table.network_flow_table_id === change.resourceId,
-      )?.display_name;
-      if (removedName) this.update({ notice: `${removedName} was deleted.` });
-      this.removeTable(
-        change.resourceId,
-        this.state.operation?.status === "acknowledged" &&
-          this.state.operation.attempt.action === "delete",
-      );
+      this.stateRemoval([
+        this.removeTable(
+          change.resourceId,
+          this.state.operation?.status === "acknowledged" &&
+            this.state.operation.attempt.action === "delete",
+        ),
+      ]);
     } else if (
       this.state.draft &&
       (change.resourceId === "*" ||

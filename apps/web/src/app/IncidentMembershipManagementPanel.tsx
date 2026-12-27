@@ -192,7 +192,6 @@ export function IncidentMembershipManagementPanel({
   const settled = membershipConfirmationSettled(operation) ? operation : null;
   const confirmation = useTransientMessageController({
     actionAvailable: false,
-    enabled: settled !== null,
     messageKey: settled ? `membership:${settled.attempt.id}` : "",
     onDismiss: controller.dismissConfirmation,
   });
@@ -317,7 +316,7 @@ export function IncidentMembershipManagementPanel({
       {settled ? (
         // A finished change is confirmed for a moment (Design 10.7) and
         // leaves no card behind.
-        <p role="status" style={text} {...confirmation}>
+        <p ref={confirmation} role="status" style={text}>
           {membershipConfirmedText(settled)}
         </p>
       ) : (

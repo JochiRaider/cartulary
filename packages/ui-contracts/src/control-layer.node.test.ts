@@ -157,13 +157,20 @@ describe("Cartulary control layer", () => {
               line.includes(':is([aria-selected="true"]') &&
               !/:hover|:active/u.test(line),
           );
+        // A tab is selected in a tablist or current as a location button. A
+        // toggle is a button, so a pressed or checked tab is never painted.
+        const tab = family === "tab";
         for (const chosen of [
           '[aria-selected="true"]',
-          '[aria-checked="true"]',
-          '[aria-pressed="true"]',
+          ...(tab ? [] : ['[aria-checked="true"]', '[aria-pressed="true"]']),
           '[aria-current]:not([aria-current="false"])',
         ])
           expect(chosenRule, `${family} chosen by ${chosen}`).toContain(chosen);
+        if (tab)
+          for (const toggle of ["aria-checked", "aria-pressed"])
+            expect(chosenRule, `tab not chosen by ${toggle}`).not.toContain(
+              toggle,
+            );
       }
       // An information-only chip has its tone's rest paint and nothing else:
       // one rule names it, and no state rule does.

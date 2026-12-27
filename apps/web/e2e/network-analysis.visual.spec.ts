@@ -104,7 +104,7 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
     "network-flow-analysis-graph-contributors",
   );
   await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
-  await page.getByRole("button", { name: "Saved graphs" }).click();
+  await page.getByRole("tab", { name: "Saved graphs" }).click();
   await page.getByTestId(networkAnalysisTestId("saved-graph-create")).click();
   await page
     .getByTestId(networkAnalysisTestId("saved-graph-name"))

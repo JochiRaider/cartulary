@@ -201,13 +201,13 @@ test("Network Analysis navigates exact temporal contributors and rejects superse
   await expect(
     page.getByText("No flows start in this bucket.", { exact: true }),
   ).toBeVisible();
-  const savedSurface = page.getByRole("button", {
+  const savedSurface = page.getByRole("tab", {
     name: "Saved graphs",
     exact: true,
   });
   await savedSurface.click();
-  await expect(savedSurface).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Unsaved exploration" }).click();
+  await expect(savedSurface).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Unsaved exploration" }).click();
   await expect(page.getByText("Bucket 2 of 3", { exact: true })).toBeVisible();
   await expect(page.getByTestId(networkAnalysisTestId("status"))).toContainText(
     "graph available",
@@ -325,13 +325,13 @@ test("Network Analysis measures bounded exploration and reveals selection across
   await edgesNav.getByRole("button", { name: "Next" }).press("Enter");
   await expect(mountedVertices).toHaveCount(1);
   await expect(mountedEdges).toHaveCount(1);
-  await page.getByRole("button", { name: "Saved graphs", exact: true }).click();
-  await page.getByRole("button", { name: "Unsaved exploration" }).click();
+  await page.getByRole("tab", { name: "Saved graphs", exact: true }).click();
+  await page.getByRole("tab", { name: "Unsaved exploration" }).click();
   await expect(page.getByText("Bucket 3 of 3", { exact: true })).toBeVisible();
   await expect(mountedVertices).toHaveCount(1);
   await expect(mountedEdges).toHaveCount(1);
   await expect(
-    page.getByRole("button", { name: "Unsaved exploration" }),
+    page.getByRole("tab", { name: "Unsaved exploration" }),
   ).toBeFocused();
   await page.getByRole("button", { name: "Reveal selected object" }).click();
   await expect(selectedControl).toBeFocused();

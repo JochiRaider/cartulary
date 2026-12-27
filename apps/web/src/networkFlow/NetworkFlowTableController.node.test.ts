@@ -454,12 +454,49 @@ describe("Table catalog continuity", () => {
       changeKind: "remove",
       reasonCode: "soft_deleted",
     });
+    // A removal is stated once, by the notice: by name for one listed table.
+    expect(s.controller.getSnapshot().notice).toBe("Renamed was deleted.");
     stale.resolve([tableFixture("a", 9, "Resurrected")]);
     await staleRead;
     await s.controller.loadTables();
     expect(
       s.controller.getSnapshot().tables.map((t) => t.network_flow_table_id),
     ).toEqual([tableFixture("b").network_flow_table_id]);
+    // A read that no longer holds a listed table says the same.
+    s.controller.dismissNotice();
+    s.setCatalog([]);
+    await s.controller.loadTables();
+    expect(s.controller.getSnapshot().notice).toBe("Other was deleted.");
+    // Several gone in one read are counted, and a table the list never held
+    // is removed without a statement.
+    const two = await setup();
+    two.setCatalog([]);
+    await two.controller.loadTables();
+    expect(two.controller.getSnapshot().notice).toBe("2 tables were deleted.");
+    two.controller.dismissNotice();
+    await two.controller.onResourceChange({
+      resourceKind: "network_flow_table",
+      resourceId: "nft_00000000000000000000000000000000",
+      changeKind: "remove",
+      reasonCode: "soft_deleted",
+    });
+    expect(two.controller.getSnapshot().notice).toBeNull();
+    // So does a request that the server answers with "not found".
+    const gone = new NetworkFlowRequestError({
+      code: "network_flow_table_not_found",
+      status: 404,
+      retryable: false,
+      retryAction: "do_not_retry",
+      safeMessage: "The table is gone.",
+    });
+    const refused = await setup(async (_attempt, _signal, dispatch) => {
+      dispatch();
+      throw new TableWriteError("rejected", gone.message, gone);
+    });
+    refused.setCatalog([tableFixture("b", 1, "Other")]);
+    rename(refused.controller);
+    await refused.controller.submit();
+    expect(refused.controller.getSnapshot().notice).toBe("Flows was deleted.");
   });
   it("purges resource drafts and context knowledge only at the authorized lifetime boundary", async () => {
     const s = await setup();

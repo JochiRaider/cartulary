@@ -653,7 +653,8 @@
       "selector": {
         "file": "apps/web/src/networkFlow/NetworkAnalysisWorkspace.test.tsx",
         "titles": [
-          "NetworkAnalysisWorkspace renames by stable table identity and soft-deletes only after exact confirmation"
+          "NetworkAnalysisWorkspace renames by stable table identity and soft-deletes only after exact confirmation",
+          "NetworkAnalysisWorkspace states a table removal once and keeps its message for other changes"
         ],
         "project_id": "browser-unit"
       },

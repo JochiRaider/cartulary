@@ -1594,6 +1594,7 @@
           "control layer components draw a field group as a named fieldset with its frame and a label with its row's type",
           "control layer components hold a control that becomes unavailable while focused until focus departs",
           "control layer components hold a pending command in place: busy, unavailable, a tab stop and deaf to activation",
+          "control layer components move a tablist's keys over its available tabs",
           "control layer components name their family and tone, default to a plain button and keep the caller's layout"
         ],
         "project_id": "browser-unit"
@@ -3022,8 +3023,10 @@
       "selector": {
         "file": "apps/web/src/shared/useTransientMessageController.test.tsx",
         "titles": [
+          "useTransientMessageController counts a message only while its element is attached",
           "useTransientMessageController dismisses after 5,000ms of visible unpaused time",
           "useTransientMessageController does not dismiss a message with a still-valid action",
+          "useTransientMessageController holds a message when the pointer arrives from a removed element",
           "useTransientMessageController pauses for pointer hover and keyboard focus and resumes the remainder",
           "useTransientMessageController pauses while the document is hidden and resumes the exact remainder"
         ],

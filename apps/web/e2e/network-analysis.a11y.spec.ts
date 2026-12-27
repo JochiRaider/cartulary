@@ -186,6 +186,62 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
       expect(await gutterLabelFits()).toBe(true);
     },
   );
+  // The three views are a tablist. Its selected tab names the work area, and
+  // the arrows select as they move, as the table tabs do.
+  const views = page.getByRole("tablist", { name: "Network Analysis views" });
+  const rowsTab = views.getByRole("tab", { name: "Rows", exact: true });
+  const rejectedTab = views.getByRole("tab", {
+    name: "Rejected",
+    exact: true,
+  });
+  await expect(views.getByRole("tab")).toHaveCount(3);
+  await expect(rowsTab).toHaveAttribute("aria-selected", "true");
+  await expect(rejectedTab).toHaveAttribute("aria-selected", "false");
+  await expect(
+    page.getByRole("tabpanel", { name: "Rows", exact: true }),
+  ).toBeVisible();
+  await rowsTab.focus();
+  await rowsTab.press("ArrowRight");
+  await expect(rejectedTab).toBeFocused();
+  await expect(rejectedTab).toHaveAttribute("aria-selected", "true");
+  await expect(rowsTab).toHaveAttribute("aria-selected", "false");
+  await expect(
+    page.getByRole("tabpanel", { name: "Rejected", exact: true }),
+  ).toBeVisible();
+  // Every header of the rejected view is whole, also under text spacing.
+  const rejectedHeaders = page
+    .getByRole("grid", { name: "Rejected Network Flow diagnostics" })
+    .getByRole("columnheader");
+  await expect(rejectedHeaders.first()).toBeVisible();
+  const clippedRejectedHeaders = () =>
+    rejectedHeaders.evaluateAll((headers) =>
+      headers.flatMap((header) => {
+        const clipped = [
+          header,
+          ...Array.from(header.querySelectorAll<HTMLElement>("*")),
+        ]
+          .filter((element) => getComputedStyle(element).display !== "inline")
+          .filter((element) => element.scrollWidth > element.clientWidth + 1)
+          .map((element) => `${element.scrollWidth}/${element.clientWidth}`);
+        return clipped.length > 0
+          ? [`${header.textContent}: ${clipped.join(" ")}`]
+          : [];
+      }),
+    );
+  expect(await clippedRejectedHeaders()).toEqual([]);
+  await withPresentation(
+    page,
+    {
+      textSpacing:
+        '[role="columnheader"], [role="columnheader"] * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }',
+    },
+    async () => {
+      expect(await clippedRejectedHeaders()).toEqual([]);
+    },
+  );
+  await rejectedTab.press("Home");
+  await expect(rowsTab).toBeFocused();
+  await expect(rowsTab).toHaveAttribute("aria-selected", "true");
   const focusedGridCell = semanticGridCell(semanticCell);
   await semanticCell.click();
   await expect(
@@ -227,7 +283,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
   await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
   await expect(edgeSelect).toBeFocused();
 
-  await page.getByRole("button", { name: "Saved graphs" }).click();
+  await page.getByRole("tab", { name: "Saved graphs" }).click();
   const savedPanel = page.getByTestId(networkAnalysisTestId("saved-graphs"));
   const saveTrigger = page.getByTestId(
     networkAnalysisTestId("saved-graph-create"),

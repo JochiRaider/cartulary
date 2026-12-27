@@ -492,13 +492,15 @@ test("Every control family and tone takes its hover and pressed paint from the t
   }
 
   // A blocked control takes the disabled paint even when it is the chosen
-  // one, by whichever attribute it is chosen, and keeps its indicator.
-  for (const chosen of [
-    "aria-selected",
-    "aria-checked",
-    "aria-pressed",
-    "aria-current",
-  ]) {
+  // one, and keeps its indicator. A tab is chosen by aria-selected or
+  // aria-current. One that says it is checked or pressed is a toggle in the
+  // wrong family, and the layer draws no indicator for it.
+  for (const [chosen, indicator] of [
+    ["aria-selected", accent],
+    ["aria-checked", "2px solid rgba(0, 0, 0, 0)"],
+    ["aria-pressed", "2px solid rgba(0, 0, 0, 0)"],
+    ["aria-current", accent],
+  ] as const) {
     const blockedTab = `tab.disabled.${chosen}`;
     expect(
       await shown(page, blockedTab),
@@ -509,8 +511,8 @@ test("Every control family and tone takes its hover and pressed paint from the t
         const style = getComputedStyle(element);
         return `${style.borderBlockEndWidth} ${style.borderBlockEndStyle} ${style.borderBlockEndColor}`;
       }),
-      `disabled tab chosen by ${chosen}: indicator`,
-    ).toBe(accent);
+      `disabled tab that says ${chosen}: indicator`,
+    ).toBe(indicator);
   }
 
   // A file chooser's button is the secondary button, in every pointer

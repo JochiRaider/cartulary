@@ -33,7 +33,9 @@ import { NetworkFlowImportController } from "./NetworkFlowImportController";
 import { NetworkFlowImportSurface } from "./NetworkFlowImportSurface";
 import { NetworkFlowTableSurface } from "./NetworkFlowTableLifecycle";
 import { networkAnalysisSheetRef } from "./networkFlowClient";
+import type { NetworkFlowExtensionResourceChange } from "./networkFlowCollaborationInterpreter";
 import { savedGraphJobFixture } from "./savedGraphTestSupport";
+import { useNetworkFlowCollaborationController } from "./useNetworkFlowCollaborationController";
 import { useNetworkFlowIndicatorLinkOwner } from "./useNetworkFlowIndicatorLinkOwner";
 import { useNetworkFlowSavedGraphOwner } from "./useNetworkFlowSavedGraphOwner";
 import { useNetworkFlowTableOwner } from "./useNetworkFlowTableOwner";
@@ -1172,6 +1174,47 @@ describe("NetworkAnalysisWorkspace", () => {
     });
   });
 
+  it("states a table removal once and keeps its message for other changes", () => {
+    // The table controller's notice names a removed table. The owner of
+    // table lifecycle events adds no sentence of its own to a removal.
+    let emit: (change: NetworkFlowExtensionResourceChange) => void = () =>
+      undefined;
+    const messages: string[] = [];
+    const cleared: string[] = [];
+    function Probe() {
+      useNetworkFlowCollaborationController({
+        controller: {
+          subscribeChanges: (listener) => {
+            emit = listener;
+            return () => undefined;
+          },
+        },
+        activeTableId: tableId,
+        clearResources: () => cleared.push("resources"),
+        clearActiveTable: () => cleared.push("active table"),
+        onMessage: (message) => messages.push(message),
+        onProtectedStateLoss: () => undefined,
+      });
+      return null;
+    }
+    render(<Probe />);
+    emit({
+      resourceKind: "network_flow_table",
+      resourceId: tableId,
+      changeKind: "remove",
+      reasonCode: "soft_deleted",
+    });
+    expect(cleared).toEqual(["active table"]);
+    expect(messages).toEqual([]);
+    emit({
+      resourceKind: "network_flow_table",
+      resourceId: tableId,
+      changeKind: "invalidate",
+      reasonCode: "rows_changed",
+    });
+    expect(messages).toEqual(["Network Analysis data changed."]);
+  });
+
   it("supports keyboard table navigation and restores focus from lifecycle dialogs", async () => {
     const user = userEvent.setup();
     const secondTableId = "nft_22222222222222222222222222222222";
@@ -1207,6 +1250,38 @@ describe("NetworkAnalysisWorkspace", () => {
     await user.keyboard("{Home}");
     expect(document.activeElement).toBe(firstTab);
     expect(firstTab.getAttribute("aria-selected")).toBe("true");
+
+    // The three views are a tablist too: one tab is selected and names the
+    // work area, one is the tab stop, and the arrows select as they move.
+    const views = screen.getByRole("tablist", {
+      name: "Network Analysis views",
+    });
+    const [rows, rejected, graph] = within(views).getAllByRole("tab");
+    if (!rows || !rejected || !graph) throw new Error("three view tabs");
+    expect(
+      [rows, rejected, graph].map((tab) => [
+        tab.textContent,
+        tab.getAttribute("aria-selected"),
+        tab.tabIndex,
+        tab.hasAttribute("aria-pressed"),
+      ]),
+    ).toEqual([
+      ["Rows", "true", 0, false],
+      ["Rejected", "false", -1, false],
+      ["Graph", "false", -1, false],
+    ]);
+    const workArea = screen.getByRole("tabpanel", { name: "Rows" });
+    expect(rows.getAttribute("aria-controls")).toBe(workArea.id);
+    rows.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(rejected);
+    expect(rejected.getAttribute("aria-selected")).toBe("true");
+    expect(rejected.tabIndex).toBe(0);
+    expect(rows.tabIndex).toBe(-1);
+    expect(screen.getByRole("tabpanel", { name: "Rejected" })).toBe(workArea);
+    await user.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(rows);
+    expect(rows.getAttribute("aria-selected")).toBe("true");
 
     const renameTrigger = screen.getByTestId(
       networkAnalysisTestId("rename-trigger"),
@@ -1262,7 +1337,7 @@ describe("NetworkAnalysisWorkspace", () => {
     await screen.findByTestId(networkAnalysisTableTabTestId(tableId));
     await user.click(screen.getByTestId(networkAnalysisTestId("mode-graph")));
     expect(await screen.findByText("Graph ready")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Saved graphs" }));
+    await user.click(screen.getByRole("tab", { name: "Saved graphs" }));
     const savedGraphPanel = screen.getByRole("region", {
       name: "Saved Network Flow graphs",
     });
@@ -1471,10 +1546,8 @@ describe("NetworkAnalysisWorkspace", () => {
       document.activeElement,
     );
     const requestsBeforeSubview = graphRequestBodies(fetchSpy).length;
-    await user.click(screen.getByRole("button", { name: "Saved graphs" }));
-    await user.click(
-      screen.getByRole("button", { name: "Unsaved exploration" }),
-    );
+    await user.click(screen.getByRole("tab", { name: "Saved graphs" }));
+    await user.click(screen.getByRole("tab", { name: "Unsaved exploration" }));
     expect(screen.getByText("Bucket 2 of 2")).toBeTruthy();
     expect(graphRequestBodies(fetchSpy)).toHaveLength(requestsBeforeSubview);
 
@@ -1502,7 +1575,7 @@ describe("NetworkAnalysisWorkspace", () => {
 
     await screen.findByTestId(networkAnalysisTableTabTestId(tableId));
     await user.click(screen.getByTestId(networkAnalysisTestId("mode-graph")));
-    await user.click(screen.getByRole("button", { name: "Saved graphs" }));
+    await user.click(screen.getByRole("tab", { name: "Saved graphs" }));
     const savedGraphPanel = screen.getByRole("region", {
       name: "Saved Network Flow graphs",
     });
@@ -1615,7 +1688,7 @@ describe("NetworkAnalysisWorkspace", () => {
     await screen.findByTestId(networkAnalysisTableTabTestId(tableId));
     await user.click(screen.getByTestId(networkAnalysisTestId("mode-graph")));
     await screen.findByText("Graph ready");
-    await user.click(screen.getByRole("button", { name: "Saved graphs" }));
+    await user.click(screen.getByRole("tab", { name: "Saved graphs" }));
     await waitForSavedGraphTitle("Investigation graph");
     await user.click(
       screen.getByRole("button", { name: "Save current graph" }),
@@ -1697,7 +1770,7 @@ describe("NetworkAnalysisWorkspace", () => {
     await screen.findByTestId(networkAnalysisTableTabTestId(tableId));
     await user.click(screen.getByTestId(networkAnalysisTestId("mode-graph")));
     await screen.findByText("Graph ready");
-    await user.click(screen.getByRole("button", { name: "Saved graphs" }));
+    await user.click(screen.getByRole("tab", { name: "Saved graphs" }));
     await waitForSavedGraphTitle("Investigation graph");
     const panel = screen.getByRole("region", {
       name: "Saved Network Flow graphs",
@@ -1805,7 +1878,7 @@ describe("NetworkAnalysisWorkspace", () => {
     await screen.findByTestId(networkAnalysisTableTabTestId(tableId));
     await user.click(screen.getByTestId(networkAnalysisTestId("mode-graph")));
     await screen.findByText("Graph ready");
-    await user.click(screen.getByRole("button", { name: "Saved graphs" }));
+    await user.click(screen.getByRole("tab", { name: "Saved graphs" }));
     const panel = screen.getByRole("region", {
       name: "Saved Network Flow graphs",
     });
@@ -1842,7 +1915,7 @@ describe("NetworkAnalysisWorkspace", () => {
 
     await screen.findByTestId(networkAnalysisTableTabTestId(tableId));
     await user.click(screen.getByTestId(networkAnalysisTestId("mode-graph")));
-    await user.click(screen.getByRole("button", { name: "Saved graphs" }));
+    await user.click(screen.getByRole("tab", { name: "Saved graphs" }));
 
     expect(
       await screen.findAllByTestId(
@@ -1990,6 +2063,23 @@ describe("NetworkAnalysisWorkspace", () => {
     expect(document.activeElement).toBe(
       screen.getByTestId(networkAnalysisTestId("graph-surface-explore")),
     );
+    // The two graph surfaces are tabs of one tablist with a named panel.
+    const surfaces = within(
+      screen.getByRole("tablist", { name: "Graph workspace mode" }),
+    ).getAllByRole("tab");
+    expect(
+      surfaces.map((tab) => [
+        tab.textContent,
+        tab.getAttribute("aria-selected"),
+        tab.hasAttribute("aria-pressed"),
+      ]),
+    ).toEqual([
+      ["Unsaved exploration", "true", false],
+      ["Saved graphs", "false", false],
+    ]);
+    expect(
+      screen.getByRole("tabpanel", { name: "Unsaved exploration" }).id,
+    ).toBe(surfaces[0]?.getAttribute("aria-controls"));
     tables[0] = {
       ...tableResource(),
       display_name: "Renamed source",

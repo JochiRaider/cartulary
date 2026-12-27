@@ -115,7 +115,7 @@ export function NetworkFlowGridLoadFixture() {
         {(["accepted", "rejected", "contributors", "saved"] as const).map(
           (candidate) => (
             <Tab
-              aria-pressed={surface === candidate}
+              aria-current={surface === candidate ? "true" : undefined}
               key={candidate}
               onClick={() => setSurface(candidate)}
             >

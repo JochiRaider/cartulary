@@ -64,7 +64,7 @@ Measurement fixtures live in [measurement](../measurement/README.md).
 | File | Responsibility |
 | --- | --- |
 | [NetworkAnalysisWorkspace.test.tsx](NetworkAnalysisWorkspace.test.tsx) | Network Analysis workspace behavior tests. |
-| [NetworkAnalysisWorkspace.tsx](NetworkAnalysisWorkspace.tsx) | Network Analysis presentation/composition facade over feature-specific controllers. |
+| [NetworkAnalysisWorkspace.tsx](NetworkAnalysisWorkspace.tsx) | Network Analysis presentation/composition facade over feature-specific controllers. Its table tabs, its three views (`Network Analysis views`) and the graph's two surfaces (`Graph workspace mode`) are tablists that select as the arrows move; the work area and the graph's surface are their named panels. |
 | [networkFlowBoundaryPolicy.node.test.ts](networkFlowBoundaryPolicy.node.test.ts) | Static enforcement for controller composition, generated-decoder ownership, and browser projection-input exclusion. |
 | [networkFlowClient.test.ts](networkFlowClient.test.ts) | Tests for extension route admission, cancellation, CSRF, and generated response decoding at the client boundary. |
 | [networkFlowClient.ts](networkFlowClient.ts) | Decoded Network Flow feature operations over the profile-and-route-scoped owner-neutral browser transport. |
@@ -75,7 +75,7 @@ Measurement fixtures live in [measurement](../measurement/README.md).
 | [networkFlowErrors.node.test.ts](networkFlowErrors.node.test.ts) | Tests for structured Network Flow error preservation, safe messages, and lifecycle/access-loss classification. |
 | [networkFlowErrors.ts](networkFlowErrors.ts) | Feature-local authorization-loss classification shared by query controllers. |
 | [networkFlowWorkspaceStatus.ts](networkFlowWorkspaceStatus.ts) | Derives Network Analysis workspace status from operation and query state. |
-| [useNetworkFlowCollaborationController.ts](useNetworkFlowCollaborationController.ts) | Owner invalidation/removal effects over the shared collaboration session. |
+| [useNetworkFlowCollaborationController.ts](useNetworkFlowCollaborationController.ts) | Owner invalidation/removal effects over the shared collaboration session. A removal gets no message here: the table controller's notice states it. |
 
 ## Seeded entry
 
@@ -167,7 +167,7 @@ removable filter. Removing the filter returns the unseeded view.
 | File | Responsibility |
 | --- | --- |
 | [NetworkFlowTableController.node.test.ts](NetworkFlowTableController.node.test.ts) | Tests table-operation role admission, duplicate suppression, captured bytes, and dispatch fencing. |
-| [NetworkFlowTableController.ts](NetworkFlowTableController.ts) | Analytical table lifecycle draft, mutation, acknowledgement, and recovery ownership. |
+| [NetworkFlowTableController.ts](NetworkFlowTableController.ts) | Analytical table lifecycle draft, mutation, acknowledgement, and recovery ownership. States a removal once, in its notice, whichever path found it: by name for one listed table, by count for several. |
 | [NetworkFlowTableLifecycle.tsx](NetworkFlowTableLifecycle.tsx) | Analytical table lifecycle controls, review surfaces, and operation recovery. |
 | [networkFlowTableOperation.ts](networkFlowTableOperation.ts) | Table action authority, display-name validation, captured requests, and operation outcomes. |
 | [tableConsumerContinuity.test.tsx](tableConsumerContinuity.test.tsx) | Tests graph continuity through table rename/removal and fresh source selection on recompute. |

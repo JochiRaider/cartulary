@@ -503,6 +503,10 @@ const responsive = `:not(:disabled, [aria-disabled="true"], ${loading})`;
 // disabled rule that follows it: the aria-current arm sits in :where().
 const chosen =
   ':is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], :where([aria-current]:not([aria-current="false"])))';
+// A tab is selected in a tablist, or current as a location button. A toggle
+// is a button, so a tab that says it is pressed or checked is not painted.
+const chosenTab =
+  ':is([aria-selected="true"], :where([aria-current]:not([aria-current="false"])))';
 
 function selector(
   family: CartularyControlFamily,
@@ -762,7 +766,7 @@ const stateRules = [
   border: 0;
   border-block-end: 2px solid transparent;
 }`,
-  `${selector("tab", ["default"])}${chosen} {
+  `${selector("tab", ["default"])}${chosenTab} {
   color: ${token("--ct-component-tab-selectedTextColor")};
   border-block-end: ${token("--ct-component-tab-selectedIndicator")};
 }`,

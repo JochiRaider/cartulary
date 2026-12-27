@@ -228,9 +228,46 @@ export function PicturePart({
   );
 }
 
-/** A tab in a tablist, or a location button that names the current place. */
-export function Tab(props: NativeButtonProps) {
+/**
+ * A tab in a tablist, or a location button that names the current place. It
+ * is chosen by `aria-selected` or `aria-current`. A control that switches
+ * something on and off is a toggle button, so this type has no place for
+ * `aria-pressed` or `aria-checked`, and the layer does not paint them.
+ */
+export function Tab(
+  props: Omit<NativeButtonProps, "aria-checked" | "aria-pressed"> & {
+    readonly "aria-checked"?: never;
+    readonly "aria-pressed"?: never;
+  },
+) {
   return <ControlButton {...props} family="tab" tone="default" />;
+}
+
+/**
+ * The tab a key moves to in a horizontal tablist, or null when the key is not
+ * one of the tablist's keys. The arrows wrap, Home and End take the first and
+ * the last tab, and a disabled tab is passed over.
+ */
+export function tabListKeyTarget(
+  key: string,
+  current: number,
+  enabled: readonly boolean[],
+): number | null {
+  const count = enabled.length;
+  const step =
+    key === "ArrowRight" || key === "Home"
+      ? 1
+      : key === "ArrowLeft" || key === "End"
+        ? -1
+        : 0;
+  if (step === 0 || count === 0) return null;
+  // Home and End search from just outside the list, the arrows from the tab.
+  const origin = key === "Home" ? -1 : key === "End" ? count : current;
+  for (let moved = 1; moved <= count; moved += 1) {
+    const index = (((origin + step * moved) % count) + count) % count;
+    if (enabled[index]) return index;
+  }
+  return null;
 }
 
 /** An item of a menu or a listbox. */

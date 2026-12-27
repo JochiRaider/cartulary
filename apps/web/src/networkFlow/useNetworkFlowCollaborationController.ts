@@ -2,9 +2,13 @@ import { useLayoutEffect, useRef } from "react";
 import type { NetworkFlowTableController } from "./NetworkFlowTableController";
 import { NetworkFlowRequestError } from "./networkFlowErrors";
 
-/** Table lifecycle has one event owner; presentation clears only affected resources. */
+/**
+ * Table lifecycle has one event owner; presentation clears only affected
+ * resources. A removed table is stated by the table controller's notice,
+ * which knows its name, so a removal gets no message here.
+ */
 export function useNetworkFlowCollaborationController(options: {
-  readonly controller: NetworkFlowTableController;
+  readonly controller: Pick<NetworkFlowTableController, "subscribeChanges">;
   readonly activeTableId: string | null;
   readonly clearResources: () => void;
   readonly clearActiveTable: () => void;
@@ -41,7 +45,6 @@ export function useNetworkFlowCollaborationController(options: {
         } else if (change.changeKind === "remove") {
           if (change.resourceId === value.activeTableId)
             value.clearActiveTable();
-          value.onMessage("A Network Flow table was deleted.");
         } else if (change.reasonCode !== "renamed")
           value.onMessage("Network Analysis data changed.");
       }),

@@ -270,8 +270,8 @@ async function verifyPortableDestination(
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
   await page.getByRole("button", { name: "More views", exact: true }).click();
   await page.getByTestId(networkAnalysisTestId("tab")).click();
-  await page.getByRole("button", { name: "Graph", exact: true }).click();
-  await page.getByRole("button", { name: "Saved graphs", exact: true }).click();
+  await page.getByRole("tab", { name: "Graph", exact: true }).click();
+  await page.getByRole("tab", { name: "Saved graphs", exact: true }).click();
   const graphs = page.getByRole("region", {
     name: "Saved Network Flow graphs",
   });

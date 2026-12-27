@@ -18,11 +18,29 @@ import {
   MenuItem,
   PicturePart,
   Tab,
+  tabListKeyTarget,
 } from "./controls";
 
 afterEach(cleanup);
 
 describe("control layer components", () => {
+  it("move a tablist's keys over its available tabs", () => {
+    const all = [true, true, true];
+    expect(
+      ["ArrowRight", "ArrowLeft", "Home", "End", "Enter", "ArrowDown"].map(
+        (key) => tabListKeyTarget(key, 2, all),
+      ),
+    ).toEqual([0, 1, 0, 2, null, null]);
+    // A disabled tab is passed over, by the arrows and at both ends.
+    expect(tabListKeyTarget("ArrowRight", 0, [true, false, true])).toBe(2);
+    expect(tabListKeyTarget("ArrowLeft", 0, [true, true, false])).toBe(1);
+    expect(tabListKeyTarget("Home", 2, [false, true, true])).toBe(1);
+    expect(tabListKeyTarget("End", 0, [true, true, false])).toBe(1);
+    // With one available tab the keys stay on it, and with none they do nothing.
+    expect(tabListKeyTarget("ArrowRight", 0, [true, false])).toBe(0);
+    expect(tabListKeyTarget("Home", 0, [false, false])).toBeNull();
+  });
+
   it("name their family and tone, default to a plain button and keep the caller's layout", () => {
     render(
       <>
@@ -75,6 +93,11 @@ describe("control layer components", () => {
     expect(paint("Copy Analyst")).toEqual(["icon_button", "danger", "button"]);
     expect(paint("Edit Analyst")).toEqual(["icon_button", "default", "button"]);
     expect(paint("Timeline", "tab")).toEqual(["tab", "default", "button"]);
+    // A tab is selected or current. A toggle is a button, and the compiler
+    // keeps the tab family from serving as one.
+    // @ts-expect-error A tab takes no aria-pressed.
+    const pressedTab = <Tab aria-pressed="true">Bold</Tab>;
+    expect(pressedTab.type).toBe(Tab);
     expect(paint("Rename", "menuitem")).toEqual([
       "menu_item",
       "default",

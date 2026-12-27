@@ -441,8 +441,8 @@ export const networkFlowPresentationRegistry = {
           "link_contexts": [],
           "default_visible": true,
           "default_order": 0,
-          "default_width_px": 88,
-          "minimum_width_px": 64,
+          "default_width_px": 112,
+          "minimum_width_px": 96,
           "inspector_only": false
         },
         {
@@ -456,8 +456,8 @@ export const networkFlowPresentationRegistry = {
           "link_contexts": [],
           "default_visible": true,
           "default_order": 1,
-          "default_width_px": 96,
-          "minimum_width_px": 72,
+          "default_width_px": 144,
+          "minimum_width_px": 120,
           "inspector_only": false
         },
         {

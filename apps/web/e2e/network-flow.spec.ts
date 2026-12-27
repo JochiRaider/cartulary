@@ -827,9 +827,11 @@ test("Network Analysis soft delete removes active table tab", async ({
   const empty = page.getByLabel("Empty Network Analysis workspace");
   await expect(empty).toBeVisible();
 
+  // The removal was stated once. When the notice leaves, the count stands
+  // alone at once: no second sentence takes five seconds of its own.
   await empty.hover();
   await page.clock.fastForward(5_100);
-  await expect(status).toHaveText("0 active tables");
+  await expect(status).toHaveText("0 active tables", { timeout: 2_000 });
 });
 
 test("Network Analysis graph mode exposes table selection controls", async ({
@@ -993,7 +995,7 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
   await expect(
     page.getByTestId(networkAnalysisEdgeTestIdPattern()).first(),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Saved graphs" }).click();
+  await page.getByRole("tab", { name: "Saved graphs" }).click();
 
   const panel = page.getByRole("region", {
     name: "Saved Network Flow graphs",
@@ -1107,7 +1109,7 @@ test("Network Analysis saved graphs recover denied replay and withdrawn read aut
   await expect(
     page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Saved graphs" }).click();
+  await page.getByRole("tab", { name: "Saved graphs" }).click();
   const panel = page.getByRole("region", { name: "Saved Network Flow graphs" });
   const writes: string[] = [];
   let denyList = false;
@@ -1290,7 +1292,7 @@ test("Network Analysis saved graphs fence deferred results and contributors acro
   await expect(
     page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Saved graphs" }).click();
+  await page.getByRole("tab", { name: "Saved graphs" }).click();
   const panel = page.getByRole("region", { name: "Saved Network Flow graphs" });
   const ids: string[] = [];
   const results: Array<{ graphId: string; projectionId: string }> = [];
@@ -1334,7 +1336,7 @@ test("Network Analysis saved graphs fence deferred results and contributors acro
       .click();
     await other.getByTestId(networkAnalysisTestId("tab")).click();
     await other.getByTestId(networkAnalysisTestId("mode-graph")).click();
-    await other.getByRole("button", { name: "Saved graphs" }).click();
+    await other.getByRole("tab", { name: "Saved graphs" }).click();
     await other.getByTestId(networkAnalysisSavedGraphTestId(secondId)).click();
     await other
       .getByRole("region", { name: "Saved Network Flow graphs" })
@@ -1704,7 +1706,7 @@ test("Verify Network Analysis clears protected grid, inspector, graph, contribut
   });
   await expect(
     page.getByTestId(networkAnalysisTestId("mode-graph")),
-  ).toHaveAttribute("aria-pressed", "true");
+  ).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId(networkAnalysisTestId("status"))).toContainText(
     "graph stale",
   );
@@ -1807,7 +1809,7 @@ test("Verify claimed Network Analysis discovery, import, mapping approval, seman
   ).toHaveAttribute("data-ct-tone", "danger");
   await expect(
     page.getByTestId(networkAnalysisTestId("mode-graph")),
-  ).toHaveAttribute("aria-pressed", "true");
+  ).toHaveAttribute("aria-selected", "true");
   const appearances = await page
     .getByTestId(networkAnalysisTestId("workspace"))
     .locator(":is([data-network-flow-control], [data-ct-control]):visible")
@@ -2142,7 +2144,7 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
   await unknownDrawer
     .getByRole("button", { name: "Close graph contributors" })
     .click();
-  await page.getByRole("button", { name: "Saved graphs" }).click();
+  await page.getByRole("tab", { name: "Saved graphs" }).click();
   const panel = page.getByRole("region", { name: "Saved Network Flow graphs" });
   await panel.getByRole("button", { name: "Save current graph" }).click();
   await page
@@ -2203,7 +2205,7 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
       .click();
     await fresh.getByTestId(networkAnalysisTestId("tab")).click();
     await fresh.getByTestId(networkAnalysisTestId("mode-graph")).click();
-    await fresh.getByRole("button", { name: "Saved graphs" }).click();
+    await fresh.getByRole("tab", { name: "Saved graphs" }).click();
     const reopenedPanel = fresh.getByRole("region", {
       name: "Saved Network Flow graphs",
     });
