@@ -1026,7 +1026,8 @@ test("the diagram frame makes no network request, and a frame that reloads is di
 // REQ-RC-110: the frame carries Mermaid's chunks for the deck's diagram
 // types and no other type's (vite.config.ts), so each type draws in the
 // built frame, and another type is named as one a slide does not draw. A
-// chart past its Table 9-A bound is named by its construct (RC-FIX-125).
+// chart or diagram past its Table 9-A bound is named by its construct
+// (RC-FIX-125, RC-FIX-127).
 test("the diagram frame draws each allowed diagram type, names a chart past its bound, and names a class diagram as a type a slide does not draw", async ({
   testActorPage: page,
 }) => {
@@ -1069,6 +1070,25 @@ test("the diagram frame draws each allowed diagram type, names a chart past its 
       'pie showData\n  title Access by vector\n  "Phishing" : 3\n  "Stolen credentials" : 1\n',
       ["Access by vector", "Phishing [3]", "Stolen credentials [1]", "75%"],
     ],
+    [
+      "quadrantChart\n  title Findings\n  x-axis Low effort --> High effort\n  y-axis Low risk --> High risk\n  quadrant-2 Fix now\n  VPN without MFA: [0.2, 0.9]\n",
+      ["Findings", "High effort", "Low risk", "Fix now", "VPN without MFA"],
+    ],
+    // A Sankey names each node with the sum of its links after it.
+    [
+      "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nFS-02,Staging,12\n",
+      ["WS-014 (15)", "DC-01 (3)", "Staging (12)"],
+    ],
+    [
+      "ishikawa\n  Outage\n    People\n      Fatigue\n    Process\n",
+      ["Outage", "People", "Fatigue", "Process"],
+    ],
+    // Sixteen nodes in one column, which Mermaid's own size has no room
+    // for. This row fails on any error the browser logs.
+    [
+      `sankey\n\n${Array.from({ length: 16 }, (_, at) => `S${at},Staging,1`).join("\n")}\n`,
+      ["S0 (1)", "S15 (1)", "Staging (16)"],
+    ],
   ];
   for (const [text, labels] of drawn) {
     await typeMermaid(page, text);
@@ -1089,9 +1109,33 @@ test("the diagram frame draws each allowed diagram type, names a chart past its 
   await expect(error).toHaveText(
     "Diagram not drawn. A pie chart holds at most 160 slices.",
   );
+  for (const [text, message] of [
+    [
+      `quadrantChart\n${ones(161)
+        .map((_, point) => `  P${point}: [0.5, 0.5]`)
+        .join("\n")}\n`,
+      "Diagram not drawn. A quadrant chart holds at most 160 points.",
+    ],
+    [
+      `sankey\n\n${ones(161)
+        .map((value, link) => `S${link},Staging,${value}`)
+        .join("\n")}\n`,
+      "Diagram not drawn. A Sankey diagram holds at most 160 links.",
+    ],
+    [
+      `ishikawa\n  Outage\n${ones(161)
+        .map((_, cause) => `    Cause ${cause}`)
+        .join("\n")}\n`,
+      "Diagram not drawn. A fishbone diagram holds at most 160 causes.",
+    ],
+  ] as const) {
+    await typeMermaid(page, text);
+    await expect(error).toHaveText(message);
+  }
   // A chart Mermaid cannot lay out is not handed to it: a statement with
-  // fewer values than the axis has categories, and a bar below the start of
-  // its axis. This row fails on any error the browser logs.
+  // fewer values than the axis has categories, a bar below the start of its
+  // axis, and a Sankey link with a value below zero. This row fails on any
+  // error the browser logs.
   for (const [unplaced, placed, label] of [
     [
       'xychart\n  x-axis ["a", "b", "c"]\n  bar [5]\n',
@@ -1103,6 +1147,7 @@ test("the diagram frame draws each allowed diagram type, names a chart past its 
       'xychart\n  title "Within"\n  x-axis ["a", "b"]\n  y-axis "n" 0 --> 500\n  bar [42, 300]\n',
       "Within",
     ],
+    ["sankey\n\nA,B,-5\nA,C,10\n", "sankey\n\nA,B,5\nA,C,10\n", "A (15)"],
   ] as const) {
     await typeMermaid(page, unplaced);
     await expect(error).toHaveText(
@@ -1113,7 +1158,7 @@ test("the diagram frame draws each allowed diagram type, names a chart past its 
   }
   await typeMermaid(page, "classDiagram\n  class Host\n");
   await expect(error).toHaveText(
-    "Diagram not drawn. Only flowcharts, sequences, Gantt charts, timelines, state diagrams, bar and line charts and pie charts are drawn.",
+    "Diagram not drawn. Only flowcharts, sequences, Gantt charts, timelines, state diagrams, bar and line charts, pie charts, quadrant charts, Sankey diagrams and fishbone diagrams are drawn.",
   );
 });
 

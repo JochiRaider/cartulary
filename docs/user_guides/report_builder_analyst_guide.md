@@ -112,9 +112,9 @@ of the drawing. The original slide stays as it was.
 ## 4. Diagrams
 
 A diagram block holds Mermaid text of one of these types: flowchart, sequence,
-Gantt, timeline, state, bar and line chart (Mermaid's `xychart`) and pie
-chart. The drawer holds the text, and the diagram on the slide redraws shortly
-after you stop typing.
+Gantt, timeline, state, bar and line chart (Mermaid's `xychart`), pie chart,
+quadrant chart, Sankey and fishbone (Mermaid's `ishikawa`). The drawer holds
+the text, and the diagram on the slide redraws shortly after you stop typing.
 
 Text that does not draw is still saved, and the builder says why, at the
 foot of the block on the canvas and in the drawer: a parse error with its
@@ -122,8 +122,9 @@ line, another diagram type, or a construct the builder never draws. Those constr
 and click actions, a box's image or icon, `url(` in styles, a Gantt chart's
 `excludes` (working days), and diagrams larger than 80 boxes or 160 arrows (24
 participants or 160 messages in a sequence; 160 tasks, events or states; 400
-plotted values in a bar and line chart; 160 slices in a pie chart). An export
-of a deck with such a diagram fails and names the slide.
+plotted values in a bar and line chart; 160 slices in a pie chart; 160 points
+in a quadrant chart; 160 links in a Sankey; 160 causes in a fishbone). An
+export of a deck with such a diagram fails and names the slide.
 
 While the text does not parse, the slide keeps the last drawing so you can
 finish typing. **Diagram not drawn. The diagram could not be laid out.** means
@@ -192,6 +193,87 @@ Series and slices take six colors in a fixed order, starting with the deck's
 blue and red. A seventh series or slice repeats a color, so keep to six where
 the audience must tell them apart, and name each series so the legend carries
 it. Text and axes are always the slide's own colors.
+
+### Quadrant charts, Sankeys and fishbones
+
+A quadrant chart places named points on two axes over four named fields. Each
+point's place is two numbers from 0 to 1, across and then up:
+
+```text
+quadrantChart
+  title Findings by effort and risk
+  x-axis Low effort --> High effort
+  y-axis Low risk --> High risk
+  quadrant-1 Plan
+  quadrant-2 Fix now
+  quadrant-3 Accept
+  quadrant-4 Watch
+  VPN without MFA: [0.2, 0.9]
+  Flat network: [0.85, 0.8]
+```
+
+- `quadrant-1` is the top right field, `quadrant-2` the top left,
+  `quadrant-3` the bottom left and `quadrant-4` the bottom right.
+- A point with a number below 0 or above 1 does not parse.
+- Put an axis, field or point name that holds brackets, a colon, `@` or `<`
+  in double quotes: `"DC-01 (primary)": [0.4, 0.9]`. Leave the title
+  unquoted; its quotes would be drawn.
+- A point may set its own size and color after its place:
+  `WS-014: [0.9, 0.3] radius: 9, color: #b3261e`. A color is a `#` code. A
+  large point is drawn over its own name, so keep `radius` near its usual 5.
+- A name is drawn under its point and can run over a field's name or the
+  line between two fields. Shorten the name or move the point.
+
+A Sankey shows how much moved from one place to another. After the `sankey`
+line, each row is one link: where it starts, where it ends, and how much:
+
+```text
+sankey
+
+WS-014,FS-02,12
+WS-020,FS-02,7
+FS-02,Staging,18
+Staging,203.0.113.7,14
+```
+
+- Each name is drawn once, with the total that passes through it in brackets.
+- Names take the six chart colors in the order the text first gives them, and
+  a link takes the color of the name it leaves. A seventh name repeats the
+  first color.
+- A name holds unaccented Latin letters, digits and punctuation only; one
+  with `ü` or `é` does not parse. Put a name that holds a comma in double
+  quotes.
+- A value is a plain number, zero or more. `12k` is read as 12. A value below
+  zero, a word in place of a number, or rows whose values are all zero cannot
+  be placed, and the builder shows **Diagram not drawn. The diagram could not
+  be laid out.** Links that run in a circle, from A to B and from B back to
+  A, show the same message.
+- Many names in one column make the drawing taller, so everything in it is
+  drawn smaller on the slide. The drawer's caution about small text tells you
+  when to split it over two slides.
+
+A fishbone sets out the causes of one effect. After the `ishikawa` line, the
+first line is the effect. Every further line is a cause, and a line indented
+under another is a cause of that cause:
+
+```text
+ishikawa
+  Data left the network
+    People
+      Shared admin password
+    Technology
+      Flat network
+      No DLP
+```
+
+The effect and the causes under a first cause wrap onto further lines. A
+first cause is drawn on one line in a box as wide as its words, so keep it
+short. Keep the effect short too: a long one widens the head, which can then
+cover the cause drawn nearest to it.
+
+`<br>` breaks a line in a fishbone. In a Sankey it breaks none and is drawn
+as typed. A quadrant chart draws it as typed too, in the title and in a name
+in double quotes.
 
 ### Editing a flowchart as a drawing
 
@@ -473,7 +555,8 @@ is unconfirmed, recover that same request.
 
 - Report Composition NLSpec 2.6.1, §§5 to 7 and 9 to 14 (deck lifecycle,
   access, document, diagrams, images, exports, builder, limits and fixed rules),
-  and 2.7.0 for the bar and line chart and the pie chart.
+  2.7.0 for the bar and line chart and the pie chart, and 2.9.0 for the
+  quadrant chart, the Sankey and the fishbone.
 - Core 04 REQ-04-046d to REQ-04-046h (deck security rules).
 - Core 01 REQ-01-478b and REQ-01-479, and Reporting REQ-RPT-107b (generated
   report list and files).

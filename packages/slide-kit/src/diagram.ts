@@ -18,6 +18,7 @@ import { misreadLine } from "./flowchart-model.ts";
 import { type MermaidLayoutParts, placedLayoutLoader } from "./layout.ts";
 import { deckMermaidProfile, placedLayoutName } from "./mermaid-profile.ts";
 import { deckSVGList, materializePassiveSVG } from "./passive-svg.ts";
+import { planSankey, type SankeyGraph } from "./sankey-layout.ts";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 
@@ -115,6 +116,13 @@ export function createDiagramDrawer(
     }
     const model = checkDiagramModel(type, parsed.db);
     if (model) return { ok: false, fault: model };
+    // A Sankey's size and colors go by its nodes and columns, which only the
+    // parsed text gives. One Mermaid cannot lay out is not handed to it.
+    if (type === "sankey") {
+      const plan = planSankey((parsed.db as SankeyDB).getGraph());
+      if (!plan) return fault("diagram_layout_failed");
+      mermaid.initialize(deckMermaidProfile({ sankey: plan }));
+    }
     let svg: string;
     positions = placed ? body.positions : [];
     try {
@@ -191,6 +199,10 @@ export function createDiagramDrawer(
       return result;
     },
   };
+}
+
+interface SankeyDB {
+  getGraph(): SankeyGraph;
 }
 
 interface FlowDB {

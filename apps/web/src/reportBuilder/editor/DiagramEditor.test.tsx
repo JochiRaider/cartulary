@@ -153,8 +153,20 @@ describe("diagram editor", () => {
         "Diagram not drawn. A pie chart holds at most 160 slices.",
       ],
       [
+        { reason: "diagram_construct_refused", construct: "quadrant_points" },
+        "Diagram not drawn. A quadrant chart holds at most 160 points.",
+      ],
+      [
+        { reason: "diagram_construct_refused", construct: "sankey_links" },
+        "Diagram not drawn. A Sankey diagram holds at most 160 links.",
+      ],
+      [
+        { reason: "diagram_construct_refused", construct: "fishbone_causes" },
+        "Diagram not drawn. A fishbone diagram holds at most 160 causes.",
+      ],
+      [
         { reason: "diagram_type_unsupported", construct: null },
-        "Diagram not drawn. Only flowcharts, sequences, Gantt charts, timelines, state diagrams, bar and line charts and pie charts are drawn.",
+        "Diagram not drawn. Only flowcharts, sequences, Gantt charts, timelines, state diagrams, bar and line charts, pie charts, quadrant charts, Sankey diagrams and fishbone diagrams are drawn.",
       ],
       [
         { reason: "diagram_conversion_refused", construct: null },

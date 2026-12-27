@@ -228,6 +228,11 @@ const colorSamples = [
   'xychart\n  title "Outbound data by host"\n  x-axis ["00", "08", "16"]\n  y-axis "GB" 0 --> 40\n  line "WS-014" [1, 3, 36]\n  line "FS-02" [4, 6, 30]\n  line "DC-01" [2, 2, 3]\n  line "VPN" [9, 20, 25]\n  line "MAIL" [5, 9, 9]\n  line "DNS" [7, 8, 12]\n  line "WEB" [11, 14, 18]',
   'xychart\n  title "Alerts by severity"\n  x-axis "Week" ["44", "45", "46"]\n  y-axis "Alerts"\n  bar "High" [12, 30, 8]\n  bar "Medium" [40, 55, 22]\n  line "Closed" [35, 60, 20]',
   'pie showData\n  title Alerts by source\n  "EDR" : 20\n  "Mail" : 15\n  "Proxy" : 12\n  "Firewall" : 10\n  "IDS" : 9\n  "DLP" : 8\n  "SIEM" : 7\n  "User" : 6\n  "DNS" : 5\n  "VPN" : 4\n  "WAF" : 3\n  "Other" : 1',
+  // A quadrant chart with every part named; a Sankey of seven nodes, one
+  // more than the series colors; and a fishbone three lines deep.
+  "quadrantChart\n  title Findings by effort and risk\n  x-axis Low effort --> High effort\n  y-axis Low risk --> High risk\n  quadrant-1 Plan\n  quadrant-2 Fix now\n  quadrant-3 Accept\n  quadrant-4 Watch\n  VPN without MFA: [0.2, 0.9]\n  Flat network: [0.85, 0.8]\n  Weak log retention: [0.35, 0.3]",
+  "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nWS-020,FS-02,7\nFS-02,Staging,18\nDC-01,Staging,2\nStaging,203.0.113.7,14\nStaging,198.51.100.9,6",
+  "ishikawa\n  Data left the network\n    People\n      Shared admin password\n    Technology\n      Flat network\n        Vendor exception\n      No DLP",
 ];
 
 interface DrawnPaint {
@@ -472,6 +477,9 @@ describe("slide kit drawing in Chromium", () => {
         "stateDiagram-v2\n  [*] --> Open\n  Open --> Contained : isolate\n  Contained --> [*]\n  note right of Open : Under watch",
         'xychart\n  title "Failures and lockouts"\n  x-axis "Day" ["3 Nov", "4 Nov", "5 Nov"]\n  y-axis "Count" 0 --> 500\n  bar "Failures" [42, 61, 480]\n  line "Lockouts" [2, 5, 120]',
         'pie title Initial access by vector\n  "Phishing" : 62\n  "Stolen credentials" : 27\n  "Exposed service" : 11',
+        "quadrantChart\n  title Hosts\n  x-axis Few alerts --> Many alerts\n  y-axis Low value --> High value\n  DC-01: [0.4, 0.9]\n  WS-014: [0.9, 0.3]",
+        "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nFS-02,Staging,12",
+        "ishikawa\n  Outage\n    People\n      One admin on call\n    Process",
       ];
       const drawn = await drawDiagrams(
         page,
@@ -490,12 +498,26 @@ describe("slide kit drawing in Chromium", () => {
         "state",
         "xychart",
         "pie",
+        "quadrant",
+        "sankey",
+        "fishbone",
       ]);
       for (const result of drawn) {
         if (!result.ok) throw new Error("diagram refused");
         expect(result.svgs).toHaveLength(1);
         const svg = result.svgs[0] ?? "";
         expect(svg.startsWith("<svg ")).toBe(true);
+        // A drawing states its own size, that of its view box. Mermaid
+        // sizes a bar and line chart to its container whatever the profile
+        // says, so that one states none.
+        const root = /^<svg [^>]*>/.exec(svg)?.[0] ?? "";
+        const stated = (name: string) =>
+          new RegExp(` ${name}="([^"]*)"`).exec(root)?.[1];
+        expect([stated("width"), stated("height")], result.type).toEqual(
+          result.type === "xychart"
+            ? ["100%", undefined]
+            : (stated("viewBox") ?? "").split(" ").slice(2),
+        );
         for (const active of [
           "<foreignObject",
           "href",
@@ -504,6 +526,7 @@ describe("slide kit drawing in Chromium", () => {
           "<a ",
           "filter",
           "url(",
+          "Gradient",
         ])
           expect(svg).not.toContain(active);
       }
@@ -528,6 +551,9 @@ describe("slide kit drawing in Chromium", () => {
         "xychart",
         "xychart",
         "pie",
+        "quadrant",
+        "sankey",
+        "fishbone",
       ]);
       const coloredSVGs = colored.map((result) =>
         result.ok ? (result.svgs[0] ?? "") : "",
@@ -563,6 +589,9 @@ describe("slide kit drawing in Chromium", () => {
         lines = [],
         bars = [],
         pie = [],
+        quadrant = [],
+        sankey = [],
+        fishbone = [],
       ] = paints;
       const colorsOf = (
         paint: readonly DrawnPaint[],
@@ -719,6 +748,62 @@ describe("slide kit drawing in Chromium", () => {
       expect(contrast(ink.grey, neutralFill)).toBeGreaterThanOrEqual(3);
       for (const color of chartSeries)
         expect(contrast(color, paper), color).toBeGreaterThanOrEqual(4.5);
+      // A quadrant chart's four fields are the neutral fill behind grey
+      // lines and its points the first series color. Every word is slide
+      // text at a chart's sizes: the title, then the axis and field names,
+      // then a point's name.
+      expect(colorsOf(quadrant, "rect", "fill")).toEqual([neutralFill]);
+      expect(colorsOf(quadrant, "line", "stroke")).toEqual([ink.grey]);
+      expect(colorsOf(quadrant, "circle", "fill")).toEqual([chartSeries[0]]);
+      expect(colorsOf(quadrant, "text", "fill")).toEqual([slideText]);
+      expect(
+        [
+          "Findings by effort and risk",
+          "High effort",
+          "Low risk",
+          "Fix now",
+          "Flat network",
+        ].map((word) => sizeOf(quadrant, word)),
+      ).toEqual(["20px", "17px", "17px", "17px", "15px"]);
+      expect(sizesOf(quadrant)).toEqual(["15px", "17px", "20px"]);
+      // A Sankey's nodes take the series colors in the order the text
+      // first names them, the seventh the first color again, and each link
+      // the color of the node it leaves, so no link is a gradient. A name
+      // is slide text on a halo of the slide's paper, its value after it.
+      const partsOf = (
+        paint: readonly DrawnPaint[],
+        tag: string,
+        part: "fill" | "stroke",
+      ) =>
+        paint.filter((found) => found.tag === tag).map((found) => found[part]);
+      expect(partsOf(sankey, "rect", "fill")).toEqual([
+        ...chartSeries,
+        chartSeries[0],
+      ]);
+      expect(partsOf(sankey, "path", "stroke")).toEqual(
+        [0, 0, 3, 1, 2, 4, 4].map((at) => chartSeries[at]),
+      );
+      expect(colorsOf(sankey, "path", "fill")).toEqual([]);
+      expect(colorsOf(sankey, "text", "fill")).toEqual([slideText]);
+      expect(colorsOf(sankey, "text", "stroke")).toEqual([paper]);
+      expect(
+        sankey
+          .filter((found) => found.tag === "text")
+          .map((found) => found.text.replace(/\s+/g, " ")),
+      ).toContain("Staging (20)");
+      // A fishbone's spine, ribs and arrowheads are grey, its head and
+      // the boxes of its first causes the neutral fill, and its words slide
+      // text at the size its layout spaces lines for.
+      expect(colorsOf(fishbone, "line", "stroke")).toEqual([ink.grey]);
+      expect(colorsOf(fishbone, "rect", "fill")).toEqual([neutralFill]);
+      expect(colorsOf(fishbone, "path", "fill")).toEqual([
+        ink.grey,
+        neutralFill,
+      ]);
+      expect(colorsOf(fishbone, "text", "fill")).toEqual([slideText]);
+      expect(sizeOf(fishbone, "People")).toBe("16px");
+      expect(sizeOf(fishbone, "No DLP")).toBe("16px");
+      expect(sizesOf(fishbone)).toEqual(["14px", "16px"]);
       const refused = await drawDiagrams(page, [
         {
           id: "other-0",
@@ -748,6 +833,17 @@ describe("slide kit drawing in Chromium", () => {
             'xychart horizontal\n  x-axis ["a", "b"]\n  y-axis "n" 100 --> 500\n  bar [42, 300]',
           ),
         },
+        // Sankeys Mermaid cannot lay out, for which it would write NaN: a
+        // value below zero, one that is no number, one past what its
+        // arithmetic holds, and no value above zero. Links that run in a
+        // circle have no columns. None is handed to Mermaid.
+        { id: "bad-5", body: diagram("sankey\n\nA,B,-5\nA,C,10") },
+        { id: "bad-6", body: diagram("sankey\n\nA,B,many\nA,C,10") },
+        { id: "bad-7", body: diagram("sankey\n\nA,B,1e300\nA,C,10") },
+        { id: "bad-8", body: diagram("sankey\n\nA,B,0\nA,C,0") },
+        { id: "bad-9", body: diagram("sankey\n\nA,B,1\nB,A,1") },
+        // A node Mermaid cannot color, whose link it would leave out.
+        { id: "bad-10", body: diagram("sankey\n\n__proto__,B,5\nA,B,1") },
         {
           id: "construct-0",
           body: diagram(
@@ -787,6 +883,12 @@ describe("slide kit drawing in Chromium", () => {
         { reason: "diagram_type_unsupported", construct: null },
         { reason: "diagram_type_unsupported", construct: null },
         { reason: "diagram_unparsable", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
+        { reason: "diagram_layout_failed", construct: null },
         { reason: "diagram_layout_failed", construct: null },
         { reason: "diagram_layout_failed", construct: null },
         { reason: "diagram_layout_failed", construct: null },
@@ -910,6 +1012,155 @@ describe("slide kit drawing in Chromium", () => {
         refusedBy("xychart_values"),
         refusedBy("xychart_values"),
         refusedBy("pie_slices"),
+      ]);
+      expect(outside).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Report Composition RC-FIX-127, as far as the kit draws: each further
+  // type at its Table 9-A bound and one past it.
+  it("draws a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds to the same bytes twice, the Sankey without a gradient and with room for every node, and refuses each one past its bound by name", async () => {
+    const { page, context, outside, errors } = await openKit();
+    try {
+      const rows = <T>(count: number, row: (at: number) => T) =>
+        Array.from({ length: count }, (_, at) => row(at));
+      // Sixteen points across and as many rows up as the count needs.
+      const points = (count: number) =>
+        [
+          "quadrantChart",
+          "  title Hosts",
+          "  x-axis Few alerts --> Many alerts",
+          "  y-axis Low value --> High value",
+          ...rows(
+            count,
+            (at) =>
+              `  Host ${at}: [${(((at % 16) * 6 + 5) / 100).toFixed(2)}, ${((Math.floor(at / 16) * 9 + 5) / 100).toFixed(2)}]`,
+          ),
+        ].join("\n");
+      const sankey = (links: readonly string[]) =>
+        ["sankey", "", ...links].join("\n");
+      // Every link into one node, so a column holds as many nodes as there
+      // are links; and twenty sources into thirteen sinks.
+      const fan = (count: number) =>
+        sankey(rows(count, (at) => `Host ${at},Staging,${(at % 9) + 1}`));
+      const mesh = (count: number) =>
+        sankey(
+          rows(count, (at) => `S${at % 20},T${(at * 3) % 13},${(at % 9) + 1}`),
+        );
+      // Eight causes, and the rest shared among them one line deeper.
+      const causes = (count: number) => {
+        const lines = ["ishikawa", "  Data left the network"];
+        for (let branch = 0; branch < 8; branch += 1) {
+          lines.push(`    Branch ${branch}`);
+          for (let at = 8 + branch; at < count; at += 8)
+            lines.push(`      Cause ${at}`);
+        }
+        return lines.join("\n");
+      };
+      const atBound = [points(160), fan(160), mesh(160), causes(160)].map(
+        (text, index) => ({ id: `bound-${index}`, body: diagram(text) }),
+      );
+      const first = await drawDiagrams(page, atBound);
+      expect(
+        first.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual(["quadrant", "sankey", "sankey", "fishbone"]);
+      expect(await drawDiagrams(page, atBound)).toEqual(first);
+      const boundSVGs = first.map((result) =>
+        result.ok ? (result.svgs[0] ?? "") : "",
+      );
+      // REQ-RC-112: no link is a gradient, which the deck SVG list refuses.
+      for (const svg of boundSVGs) {
+        expect(svg).not.toContain("Gradient");
+        expect(svg).not.toContain("url(");
+      }
+      // What was counted was drawn: a circle for each point, a path for
+      // each link and a line of text for the effect and each cause.
+      const [quadrant = [], fanned = [], meshed = [], fishbone = []] =
+        await drawnPaints(page, boundSVGs);
+      const count = (paint: readonly DrawnPaint[], tag: string) =>
+        paint.filter((found) => found.tag === tag).length;
+      expect(count(quadrant, "circle")).toBe(160);
+      expect([count(fanned, "path"), count(fanned, "rect")]).toEqual([
+        160, 161,
+      ]);
+      expect([count(meshed, "path"), count(meshed, "rect")]).toEqual([160, 33]);
+      expect(count(fishbone, "text")).toBe(161);
+
+      // A Sankey's nodes stand in the columns the kit planned for, and
+      // each has a height: Mermaid's own 400 px would leave a column of
+      // sixteen or more none. The shapes are those of the plan's test.
+      const shapes = [
+        ["A,B,1", "B,C,1", "A,C,1"],
+        ["A,B,1", "B,C,1", "A,X,1", "B,Y,1"],
+        ["S1,H1,1", "S2,H1,1", "S3,H2,1", "H1,T,2", "H2,T,1"],
+        rows(16, (at) => `S${at},T,1`),
+        rows(40, (at) => `S${at},T,${(at % 5) + 1}`),
+      ].map((links, index) => ({
+        id: `shape-${index}`,
+        body: diagram(sankey(links)),
+      }));
+      const shaped = await drawDiagrams(page, shapes);
+      expect(
+        shaped.map((result) => (result.ok ? result.type : result.fault)),
+      ).toEqual(shapes.map(() => "sankey"));
+      const columns = await page.evaluate(
+        (svgs) =>
+          svgs.map((svg) => {
+            const nodes = [
+              ...new DOMParser()
+                .parseFromString(svg, "image/svg+xml")
+                .querySelectorAll("rect"),
+            ].map((rect) => ({
+              column: rect.parentElement?.getAttribute("x") ?? "",
+              height: Number(rect.getAttribute("height")),
+            }));
+            const held = new Map<string, number>();
+            for (const { column } of nodes)
+              held.set(column, (held.get(column) ?? 0) + 1);
+            return {
+              columns: held.size,
+              tallest: Math.max(...held.values()),
+              least: Math.min(...nodes.map(({ height }) => height)),
+            };
+          }),
+        [
+          ...shaped.map((result) => (result.ok ? (result.svgs[0] ?? "") : "")),
+          boundSVGs[1] ?? "",
+          boundSVGs[2] ?? "",
+        ],
+      );
+      expect(columns.map(({ columns, tallest }) => [columns, tallest])).toEqual(
+        [
+          [3, 1],
+          [3, 3],
+          [3, 3],
+          [2, 16],
+          [2, 40],
+          [2, 160],
+          [2, 20],
+        ],
+      );
+      for (const { least } of columns) expect(least).toBeGreaterThan(1);
+
+      const past = await drawDiagrams(
+        page,
+        [points(161), fan(161), mesh(161), causes(161)].map((text, index) => ({
+          id: `past-${index}`,
+          body: diagram(text),
+        })),
+      );
+      const refusedBy = (construct: string) => ({
+        ok: false,
+        fault: { reason: "diagram_construct_refused", construct },
+      });
+      expect(past).toEqual([
+        refusedBy("quadrant_points"),
+        refusedBy("sankey_links"),
+        refusedBy("sankey_links"),
+        refusedBy("fishbone_causes"),
       ]);
       expect(outside).toEqual([]);
       expect(errors).toEqual([]);

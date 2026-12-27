@@ -679,10 +679,11 @@ test("All shared story decks draw with current sources and every presentation st
   ).toBeVisible();
 });
 
-// Report Composition RC-FIX-125, by RC-FIX-101's measure: a bar and line
-// chart and a pie chart draw in the builder and in Present, and each PDF page
-// matches what Present drew within 1 px.
-test("A bar and line chart and a pie chart draw in the builder and in Present, and each PDF page matches its slide within 1 px", async ({
+// Report Composition RC-FIX-125 and RC-FIX-127, by RC-FIX-101's measure: a
+// bar and line chart, a pie chart, a quadrant chart, a Sankey and a fishbone
+// draw in the builder and in Present, and each PDF page matches what Present
+// drew within 1 px.
+test("A bar and line chart, a pie chart, a quadrant chart, a Sankey and a fishbone draw in the builder and in Present, and each PDF page matches its slide within 1 px", async ({
   testActorPage: page,
   corpus,
 }, testInfo) => {
@@ -702,6 +703,27 @@ test("A bar and line chart and a pie chart draw in the builder and in Present, a
       mermaid:
         'pie showData\n  title Alerts by source\n  "EDR" : 31\n  "Mail gateway" : 22\n  "Proxy" : 14\n  "Firewall" : 9',
       labels: ["Alerts by source", "Mail gateway [22]", "41%", "12%"],
+    },
+    {
+      slide: "s_quadrant",
+      title: "Two findings need work now",
+      mermaid:
+        "quadrantChart\n  title Findings by effort and risk\n  x-axis Low effort --> High effort\n  y-axis Low risk --> High risk\n  quadrant-1 Plan\n  quadrant-2 Fix now\n  quadrant-3 Accept\n  quadrant-4 Watch\n  VPN without MFA: [0.2, 0.9]\n  Flat network: [0.85, 0.8]\n  Weak log retention: [0.35, 0.3]",
+      labels: ["Findings by effort and risk", "Fix now", "VPN without MFA"],
+    },
+    {
+      slide: "s_sankey",
+      title: "Most data left through one staging host",
+      mermaid:
+        "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nWS-020,FS-02,7\nFS-02,Staging,18\nDC-01,Staging,2\nStaging,203.0.113.7,14\nStaging,198.51.100.9,6",
+      labels: ["WS-020 (7)", "Staging (20)", "203.0.113.7 (14)"],
+    },
+    {
+      slide: "s_fishbone",
+      title: "Two kinds of cause let data leave",
+      mermaid:
+        "ishikawa\n  Data left the network\n    People\n      Shared admin password\n    Technology\n      Flat network\n        Vendor exception\n      No DLP",
+      labels: ["People", "Technology", "No DLP"],
     },
   ];
   const document: DeckDocument = {
@@ -728,8 +750,20 @@ test("A bar and line chart and a pie chart draw in the builder and in Present, a
         canvas.getByText(label, { exact: true }).first(),
       ).toBeVisible();
   }
-  const frames = await present(page, document, [1, 1], { pictures: true });
-  const pdf = await printDeck(page, testInfo, incidentId, deck, "slides", 2);
+  const frames = await present(
+    page,
+    document,
+    charts.map(() => 1),
+    { pictures: true },
+  );
+  const pdf = await printDeck(
+    page,
+    testInfo,
+    incidentId,
+    deck,
+    "slides",
+    charts.length,
+  );
   const printed = pdfPageTexts(pdf).map(compact);
   for (const [index, chart] of charts.entries())
     for (const label of chart.labels)

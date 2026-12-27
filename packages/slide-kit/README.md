@@ -29,3 +29,23 @@ A chart's series and slices take the six colors of `chartSeries` in the
 [profile](src/mermaid-profile.ts), in order. Before changing one, check every
 pair for separation under color vision deficiency and each color for 4.5:1
 on the slide; the drawing test holds the contrast.
+
+A Sankey is sized and colored for what it holds. Mermaid draws every Sankey
+600 by 400, colors its nodes from a scale of its own and draws each link as a
+gradient, which the deck's SVG list refuses. The [plan](src/sankey-layout.ts)
+works out the columns Mermaid's layout will put the nodes in. From it the
+profile gives each node of the fullest column 40 px of height and each column
+120 px of width, each node a series color in the order the text first names
+it, and each link the color of the node it leaves. Mermaid's own height
+leaves the nodes of a column of sixteen or more no height at all.
+
+The plan also refuses, as a layout failure and before Mermaid draws, a Sankey
+that Mermaid cannot lay out or color: a value that is no number, is below
+zero or lies beyond 1e-290 to 1e290, no value above zero, links that run in a
+circle, and a node named `__proto__`, for which Mermaid's settings keep no
+color. For the first three Mermaid would write `NaN`.
+
+The plan's columns are those of d3-sankey's `justify` alignment and its
+height allows for the node padding, both of which the profile names. Change
+either there and in the plan together; the drawing test holds the plan's
+columns and every node's height against what Mermaid draws.

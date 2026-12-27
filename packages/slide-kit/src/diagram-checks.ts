@@ -35,6 +35,9 @@ export const diagramConstructs = [
   "state_states",
   "xychart_values",
   "pie_slices",
+  "quadrant_points",
+  "sankey_links",
+  "fishbone_causes",
 ] as const;
 export type DiagramConstruct = (typeof diagramConstructs)[number];
 
@@ -44,7 +47,8 @@ export interface DiagramFault {
 }
 
 // The allowed types (REQ-RC-110), in the NLSpec's order. xychart is the bar
-// and line chart.
+// and line chart, quadrant the quadrant chart, and fishbone the diagram
+// Mermaid calls ishikawa.
 export const diagramTypes = [
   "flowchart",
   "sequence",
@@ -53,6 +57,9 @@ export const diagramTypes = [
   "state",
   "xychart",
   "pie",
+  "quadrant",
+  "sankey",
+  "fishbone",
 ] as const;
 export type DiagramType = (typeof diagramTypes)[number];
 
@@ -68,6 +75,9 @@ const detectedTypes: Readonly<Record<string, DiagramType>> = {
   state: "state",
   xychart: "xychart",
   pie: "pie",
+  quadrantChart: "quadrant",
+  sankey: "sankey",
+  ishikawa: "fishbone",
 };
 
 export function allowedDiagramType(detected: string): DiagramType | null {
@@ -155,6 +165,30 @@ const keywordRules: Readonly<Record<DiagramType, KeywordRules>> = {
     styles: [],
     refusedStatements: [],
   },
+  // A quadrant chart's classDef styles its points.
+  quadrant: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: ["classDef"],
+    refusedStatements: [],
+  },
+  // A Sankey's text is rows of a source, a target and a value, and a
+  // fishbone's is indented lines of any words: neither has a statement.
+  sankey: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: [],
+    refusedStatements: [],
+  },
+  fishbone: {
+    caseSensitive: false,
+    semicolonSeparates: false,
+    links: [],
+    styles: [],
+    refusedStatements: [],
+  },
 };
 
 function statements(text: string, semicolonSeparates: boolean): string[] {
@@ -234,6 +268,19 @@ interface XYChartModel {
 interface PieModel {
   getSections(): ReadonlyMap<string, unknown>;
 }
+interface QuadrantModel {
+  getQuadrantData(): { points: readonly unknown[] };
+}
+interface SankeyModel {
+  getLinks(): readonly unknown[];
+}
+interface FishboneCause {
+  readonly children: readonly FishboneCause[];
+}
+interface FishboneModel {
+  // The effect, which the first line names; absent while there is no line.
+  getRoot(): FishboneCause | undefined;
+}
 
 // Mermaid's sequence message type for notes.
 const sequenceNote = 2;
@@ -247,6 +294,9 @@ export const diagramSizeLimits = Object.freeze({
   stateStates: 160,
   xychartValues: 400,
   pieSlices: 160,
+  quadrantPoints: 160,
+  sankeyLinks: 160,
+  fishboneCauses: 160,
 });
 
 export function checkDiagramModel(
@@ -344,5 +394,24 @@ export function checkDiagramModel(
       return (model as PieModel).getSections().size > limits.pieSlices
         ? refused("pie_slices")
         : null;
+    case "quadrant":
+      return (model as QuadrantModel).getQuadrantData().points.length >
+        limits.quadrantPoints
+        ? refused("quadrant_points")
+        : null;
+    case "sankey":
+      return (model as SankeyModel).getLinks().length > limits.sankeyLinks
+        ? refused("sankey_links")
+        : null;
+    case "fishbone": {
+      // Every line after the first is a cause, at any depth.
+      let count = 0;
+      const open = [...((model as FishboneModel).getRoot()?.children ?? [])];
+      for (let cause = open.pop(); cause; cause = open.pop()) {
+        count += 1;
+        open.push(...cause.children);
+      }
+      return count > limits.fishboneCauses ? refused("fishbone_causes") : null;
+    }
   }
 }

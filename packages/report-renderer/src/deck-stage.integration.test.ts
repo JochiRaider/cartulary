@@ -184,6 +184,40 @@ const pieSlices = (count: number) =>
     ),
   ].join("\n");
 
+// Texts for Report Composition RC-FIX-127: a quadrant chart, a Sankey with
+// every link into one node, and a fishbone of eight causes with the rest one
+// line deeper, each with the given count of what its Table 9-A row bounds.
+const quadrantPoints = (count: number) =>
+  [
+    "quadrantChart",
+    "  title Hosts",
+    "  x-axis Few alerts --> Many alerts",
+    "  y-axis Low value --> High value",
+    ...Array.from(
+      { length: count },
+      (_, at) =>
+        `  Host ${at}: [${(((at % 16) * 6 + 5) / 100).toFixed(2)}, ${((Math.floor(at / 16) * 9 + 5) / 100).toFixed(2)}]`,
+    ),
+  ].join("\n");
+const sankeyLinks = (count: number) =>
+  [
+    "sankey",
+    "",
+    ...Array.from(
+      { length: count },
+      (_, at) => `Host ${at},Staging,${(at % 9) + 1}`,
+    ),
+  ].join("\n");
+const fishboneCauses = (count: number) => {
+  const lines = ["ishikawa", "  Data left the network"];
+  for (let branch = 0; branch < 8; branch += 1) {
+    lines.push(`    Branch ${branch}`);
+    for (let at = 8 + branch; at < count; at += 8)
+      lines.push(`      Cause ${at}`);
+  }
+  return lines.join("\n");
+};
+
 // A deck of one slide for each diagram text, the diagram filling the slide.
 const diagramDeck = (texts: readonly string[]) => ({
   schema_id: "cartulary.report_composition.v2",
@@ -415,6 +449,27 @@ describe("deck stage in the installed renderer", () => {
     expect(again.result.pdf_sha256).toBe(result.pdf_sha256);
   }, 300_000);
 
+  // RC-FIX-127 at the bounds, on the same terms. The Sankey's hundred and
+  // sixty links run into one node, so one column holds as many nodes.
+  it("exports a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds, twice to the same PDF", async () => {
+    const kit = await installed();
+    const deck = diagramDeck([
+      quadrantPoints(160),
+      sankeyLinks(160),
+      fishboneCauses(160),
+    ]);
+    const input = request(kit, deck, "slides");
+    const { result, pdf } = await runStage(kit, input);
+    if (result.outcome !== "rendered" || !pdf)
+      throw new Error(JSON.stringify(result.refusal));
+    expect(result.page_count).toBe(3);
+    const loaded = await PDFDocument.load(pdf, { updateMetadata: false });
+    expect(loaded.getPageCount()).toBe(3);
+    expect(kit.pdf.pdfHoldsForbiddenName(loaded)).toBe(false);
+    const again = await runStage(kit, request(kit, deck, "slides"));
+    expect(again.result.pdf_sha256).toBe(result.pdf_sha256);
+  }, 300_000);
+
   it("refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF", async () => {
     const kit = await installed();
     type Diagram = { mermaid: string };
@@ -516,6 +571,12 @@ describe("deck stage in the installed renderer", () => {
         ]),
         chartAt(null),
       ],
+      // RC-FIX-127 one past each bound, and a Sankey Mermaid cannot lay
+      // out: a value below zero has no share of its column.
+      [diagramDeck([quadrantPoints(161)]), chartAt("quadrant_points")],
+      [diagramDeck([sankeyLinks(161)]), chartAt("sankey_links")],
+      [diagramDeck([fishboneCauses(161)]), chartAt("fishbone_causes")],
+      [diagramDeck(["sankey\n\nA,B,-5\nA,C,10"]), chartAt(null)],
     ];
     for (const [name, changes, refusal] of cases)
       refusals.push([await broken(name, changes), refusal]);

@@ -149,6 +149,7 @@ func TestDeckStageResultIsStrict_Unit(t *testing.T) {
 		"directive", "front_matter", "click", "href", "call", "link", "links", "img", "icon", "url", "excludes",
 		"flowchart_boxes", "flowchart_arrows", "sequence_participants", "sequence_messages", "gantt_tasks",
 		"timeline_events", "state_states", "xychart_values", "pie_slices",
+		"quadrant_points", "sankey_links", "fishbone_causes",
 	} {
 		named := map[string]any{"reason_code": "diagram_construct_refused", "slide_id": "first", "block_id": "map", "construct": name}
 		decoded, err := decodeDeckStageResult(encode(refused(named)), document, images, false)

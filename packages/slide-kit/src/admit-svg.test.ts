@@ -168,6 +168,16 @@ describe("deck SVG admission in Chromium", () => {
       body(
         'pie showData\n  title Initial access by vector\n  "Phishing" : 62\n  "Stolen credentials" : 27\n  "Exposed service" : 11',
       ),
+      // A quadrant chart, a Sankey and a fishbone.
+      body(
+        "quadrantChart\n  title Findings by effort and risk\n  x-axis Low effort --> High effort\n  y-axis Low risk --> High risk\n  quadrant-1 Plan\n  quadrant-2 Fix now\n  quadrant-3 Accept\n  quadrant-4 Watch\n  VPN without MFA: [0.2, 0.9]\n  Flat network: [0.85, 0.8]\n  Weak log retention: [0.35, 0.3]",
+      ),
+      body(
+        "sankey\n\nWS-014,FS-02,12\nWS-014,DC-01,3\nWS-020,FS-02,7\nFS-02,Staging,18\nDC-01,Staging,2\nStaging,203.0.113.7,14\nStaging,198.51.100.9,6",
+      ),
+      body(
+        "ishikawa\n  Data left the network\n    People\n      Shared admin password\n    Technology\n      Flat network\n        Vendor exception\n      No DLP",
+      ),
       placed.diagram,
     ];
     const drawings = await kitPage.evaluate(async (list) => {
@@ -180,7 +190,7 @@ describe("deck SVG admission in Chromium", () => {
       }
       return svgs;
     }, bodies);
-    expect(drawings.length).toBe(8 + placed.diagram.reveals.length + 1);
+    expect(drawings.length).toBe(11 + placed.diagram.reveals.length + 1);
     expect(await admit(drawings)).toEqual(drawings);
     expect(outside).toEqual([]);
   });

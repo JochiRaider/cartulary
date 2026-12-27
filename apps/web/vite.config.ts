@@ -46,6 +46,9 @@ const deckDiagramChunks = new Set([
   "stateDiagram-v2",
   "xychartDiagram",
   "pieDiagram",
+  "quadrantDiagram",
+  "sankeyDiagram",
+  "ishikawaDiagram",
 ]);
 // The pie chart is read by Mermaid's Langium-based parser, whose loader
 // imports one grammar for each type it serves. The frame carries the deck's

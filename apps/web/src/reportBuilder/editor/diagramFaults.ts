@@ -30,6 +30,9 @@ const constructs: Readonly<Record<DiagramConstruct, string>> = {
   state_states: "A state diagram holds at most 160 states.",
   xychart_values: "A bar and line chart plots at most 400 values.",
   pie_slices: "A pie chart holds at most 160 slices.",
+  quadrant_points: "A quadrant chart holds at most 160 points.",
+  sankey_links: "A Sankey diagram holds at most 160 links.",
+  fishbone_causes: "A fishbone diagram holds at most 160 causes.",
 };
 
 // What an analyst calls each type a slide draws (REQ-RC-110).
@@ -41,6 +44,9 @@ const typeNames: Readonly<Record<DiagramType, string>> = {
   state: "state diagrams",
   xychart: "bar and line charts",
   pie: "pie charts",
+  quadrant: "quadrant charts",
+  sankey: "Sankey diagrams",
+  fishbone: "fishbone diagrams",
 };
 const drawnTypes = diagramTypes.map((type) => typeNames[type]);
 

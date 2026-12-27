@@ -12,6 +12,7 @@ import {
   deckMermaidProfile,
   releaseMermaidProfile,
 } from "./mermaid-profile.ts";
+import { planSankey } from "./sankey-layout.ts";
 
 const refused = (construct: string) => ({
   reason: "diagram_construct_refused",
@@ -36,6 +37,9 @@ describe("slide kit diagram checks", () => {
     expect(allowedDiagramType("stateDiagram")).toBe("state");
     expect(allowedDiagramType("xychart")).toBe("xychart");
     expect(allowedDiagramType("pie")).toBe("pie");
+    expect(allowedDiagramType("quadrantChart")).toBe("quadrant");
+    expect(allowedDiagramType("sankey")).toBe("sankey");
+    expect(allowedDiagramType("ishikawa")).toBe("fishbone");
     expect(diagramTypes).toEqual([
       "flowchart",
       "sequence",
@@ -44,6 +48,9 @@ describe("slide kit diagram checks", () => {
       "state",
       "xychart",
       "pie",
+      "quadrant",
+      "sankey",
+      "fishbone",
     ]);
     for (const other of [
       "flowchart-elk",
@@ -54,10 +61,9 @@ describe("slide kit diagram checks", () => {
       "journey",
       "gitGraph",
       "c4",
-      "quadrantChart",
+      "quadrant",
       "requirement",
-      "sankey",
-      "ishikawa",
+      "fishbone",
       "block",
       "packet",
       "architecture",
@@ -148,6 +154,11 @@ describe("slide kit diagram checks", () => {
       ["state", "stateDiagram-v2\n  A --> B\n  classDef c fill:url(#x)", "url"],
       ["state", "stateDiagram-v2\n  A --> B; style A fill:url(#x)", "url"],
       [
+        "quadrant",
+        "quadrantChart\n  A: [0.3, 0.6]\n  classDef hot color: url(#x)",
+        "url",
+      ],
+      [
         "gantt",
         "gantt\n  dateFormat YYYY-MM-DD\n  excludes weekends\n  Task :t1, 2026-11-03, 99999d",
         "excludes",
@@ -174,6 +185,17 @@ describe("slide kit diagram checks", () => {
       [
         "gantt",
         "gantt\n  dateFormat YYYY-MM-DD\n  includes 2026-11-07\n  excluded hosts :t1, 2026-11-03, 1d",
+      ],
+      // A Sankey's rows and a fishbone's lines are names and causes, with no
+      // statement among them, and a quadrant chart styles points only.
+      ["sankey", "sankey\n\nclick,href,5\nstyle,classDef url(,2"],
+      [
+        "fishbone",
+        "ishikawa\n  click here\n    classDef url(#x)\n    call home",
+      ],
+      [
+        "quadrant",
+        "quadrantChart\n  title click href call\n  url( in: [0.5, 0.5]",
       ],
     ] as [DiagramType, string][])
       expect(checkDiagramKeywords(text, type), text).toBeNull();
@@ -363,5 +385,196 @@ describe("slide kit diagram checks", () => {
         "xychart",
       ),
     ).toBeNull();
+
+    const quadrant = (points: number) => ({
+      getQuadrantData: () => ({ points: many(points, () => ({})) }),
+    });
+    expect(checkDiagramModel("quadrant", quadrant(160))).toBeNull();
+    expect(checkDiagramModel("quadrant", quadrant(0))).toBeNull();
+    expect(checkDiagramModel("quadrant", quadrant(161))).toEqual(
+      refused("quadrant_points"),
+    );
+
+    // Two rows between the same pair of nodes are two links.
+    const sankey = (links: number) => ({
+      getLinks: () => many(links, () => ({ source: "a", target: "b" })),
+    });
+    expect(checkDiagramModel("sankey", sankey(160))).toBeNull();
+    expect(checkDiagramModel("sankey", sankey(161))).toEqual(
+      refused("sankey_links"),
+    );
+
+    // Every line after the first is a cause, however deep it is indented.
+    interface Cause {
+      children: Cause[];
+    }
+    const causes = (count: number): Cause[] =>
+      many(count, () => ({ children: [] }));
+    const fishbone = (root: Cause | undefined) => ({ getRoot: () => root });
+    const nested = (depth: number): Cause => ({
+      children: depth > 1 ? [nested(depth - 1)] : [],
+    });
+    expect(checkDiagramModel("fishbone", fishbone(undefined))).toBeNull();
+    expect(
+      checkDiagramModel("fishbone", fishbone({ children: causes(160) })),
+    ).toBeNull();
+    expect(
+      checkDiagramModel("fishbone", fishbone({ children: causes(161) })),
+    ).toEqual(refused("fishbone_causes"));
+    // Eight causes of nineteen each, and one line more under the last.
+    const branches = many(8, () => ({ children: causes(19) }));
+    expect(
+      checkDiagramModel("fishbone", fishbone({ children: branches })),
+    ).toBeNull();
+    branches[7]?.children[18]?.children.push({ children: [] });
+    expect(
+      checkDiagramModel("fishbone", fishbone({ children: branches })),
+    ).toEqual(refused("fishbone_causes"));
+    // A hundred and sixty lines each under the one before, and one more.
+    expect(
+      checkDiagramModel("fishbone", fishbone({ children: [nested(160)] })),
+    ).toBeNull();
+    expect(
+      checkDiagramModel("fishbone", fishbone({ children: [nested(161)] })),
+    ).toEqual(refused("fishbone_causes"));
+  });
+
+  // The columns and the refusals are d3-sankey's under the alignment the
+  // profile names; the drawing test holds them against what Mermaid draws.
+  it("plan a Sankey in the columns Mermaid lays out and refuse values and circles it cannot", () => {
+    const graph = (
+      ...rows: readonly (readonly [string, string, unknown])[]
+    ) => {
+      const names = [
+        ...new Set(rows.flatMap(([source, target]) => [source, target])),
+      ];
+      return {
+        nodes: names.map((id) => ({ id })),
+        links: rows.map(([source, target, value]) => ({
+          source,
+          target,
+          value,
+        })),
+      };
+    };
+    const plan = (...rows: readonly (readonly [string, string, unknown])[]) =>
+      planSankey(graph(...rows));
+    expect(plan(["A", "B", 5])).toEqual({
+      nodes: ["A", "B"],
+      columns: 2,
+      tallest: 1,
+    });
+    // Nodes are named in the order the text first names them.
+    expect(plan(["C", "B", 2], ["A", "B", 1], ["B", "D", 3])?.nodes).toEqual([
+      "C",
+      "B",
+      "A",
+      "D",
+    ]);
+    // A node stands as deep as the longest run of links that reaches it.
+    expect(plan(["A", "B", 1], ["B", "C", 1], ["A", "C", 1])).toMatchObject({
+      columns: 3,
+      tallest: 1,
+    });
+    // One no link leaves stands in the last column, beside the deepest:
+    // that column holds three, where no depth holds more than two.
+    expect(
+      plan(["A", "B", 1], ["B", "C", 1], ["A", "X", 1], ["B", "Y", 1]),
+    ).toMatchObject({ columns: 3, tallest: 3 });
+    // One a link leaves stays at its depth: three sources, two hubs, a sink.
+    expect(
+      plan(
+        ["S1", "H1", 1],
+        ["S2", "H1", 1],
+        ["S3", "H2", 1],
+        ["H1", "T", 2],
+        ["H2", "T", 1],
+      ),
+    ).toMatchObject({ columns: 3, tallest: 3 });
+    expect(
+      planSankey(graph(...many(16, (at) => [`S${at}`, "T", 1] as const))),
+    ).toMatchObject({ columns: 2, tallest: 16 });
+    expect(
+      planSankey(
+        graph(...many(160, (at) => [`N${at}`, `N${at + 1}`, 1] as const)),
+      ),
+    ).toMatchObject({ columns: 161, tallest: 1 });
+
+    // A value of zero draws nothing and is laid out with the others.
+    expect(plan(["A", "B", 0], ["A", "C", 4])).not.toBeNull();
+    expect(plan(["A", "B", 1e290], ["A", "C", 1e-290])).not.toBeNull();
+    for (const value of [
+      -5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      1e291,
+      1e-291,
+      -0.001,
+      "5",
+      null,
+      undefined,
+    ])
+      expect(plan(["A", "B", 5], ["A", "C", value]), String(value)).toBeNull();
+    // Nothing to scale by: no link, or every value zero.
+    expect(planSankey({ nodes: [], links: [] })).toBeNull();
+    expect(plan(["A", "B", 0], ["A", "C", 0])).toBeNull();
+    // A name Mermaid's settings hold no color for; names that only look
+    // like it are colored as any other.
+    expect(plan(["__proto__", "B", 5])).toBeNull();
+    expect(plan(["A", "__proto__", 5])).toBeNull();
+    expect(
+      plan(["__x", "constructor", 5], ["prototype", "toString", 1])?.nodes,
+    ).toEqual(["__x", "constructor", "prototype", "toString"]);
+    // Links that run in a circle have no columns.
+    expect(plan(["A", "A", 1])).toBeNull();
+    expect(plan(["A", "B", 1], ["B", "A", 1])).toBeNull();
+    expect(plan(["A", "B", 1], ["B", "C", 1], ["C", "B", 1])).toBeNull();
+    expect(
+      plan(["S", "A", 1], ["A", "B", 1], ["B", "C", 1], ["C", "A", 1]),
+    ).toBeNull();
+  });
+
+  it("size a Sankey for its fullest column and color its nodes in the order the text names them", () => {
+    // Mermaid's own size while a Sankey has room in it.
+    expect(deckMermaidProfile().sankey).toMatchObject({
+      width: 600,
+      height: 400,
+      nodePadding: 12,
+      showValues: true,
+      nodeAlignment: "justify",
+      linkColor: "source",
+      nodeColors: {},
+    });
+    const roomy = deckMermaidProfile({
+      sankey: { nodes: ["a", "b"], columns: 5, tallest: 10 },
+    }).sankey;
+    expect([roomy?.width, roomy?.height]).toEqual([600, 400]);
+    // Forty pixels for each node of the fullest column, of which the gap
+    // to the next takes twenty-seven, and 120 px for each column.
+    const nodes = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const full = deckMermaidProfile({
+      sankey: { nodes, columns: 6, tallest: 16 },
+    }).sankey;
+    expect([full?.width, full?.height]).toEqual([720, 640]);
+    for (const tallest of [11, 16, 40, 161]) {
+      const height =
+        deckMermaidProfile({ sankey: { nodes, columns: 2, tallest } }).sankey
+          ?.height ?? 0;
+      expect(height - (tallest - 1) * 27, String(tallest)).toBeGreaterThan(
+        tallest * 12,
+      );
+    }
+    // The six series colors in order, and the first again for a seventh.
+    expect(full?.nodeColors).toEqual({
+      a: "#1d4f91",
+      b: "#b3261e",
+      c: "#a45b9f",
+      d: "#0f825e",
+      e: "#8f0272",
+      f: "#5e69e8",
+      g: "#1d4f91",
+      h: "#b3261e",
+    });
   });
 });

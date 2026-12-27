@@ -363,7 +363,7 @@
           "scenario_report_builder_chart_pages"
         ],
         "titles": [
-          "A bar and line chart and a pie chart draw in the builder and in Present, and each PDF page matches its slide within 1 px"
+          "A bar and line chart, a pie chart, a quadrant chart, a Sankey and a fishbone draw in the builder and in Present, and each PDF page matches its slide within 1 px"
         ]
       },
       "evidence_class": "browser",
@@ -2868,6 +2868,7 @@
         "titles": [
           "deck stage in the installed renderer draws every page's slide text into the print page and never the speaker notes",
           "deck stage in the installed renderer exports a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds, twice to the same PDF",
+          "deck stage in the installed renderer exports a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds, twice to the same PDF",
           "deck stage in the installed renderer refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF",
           "deck stage in the installed renderer renders the six shared decks in both page modes with the expected pages, repeatably and with nothing unsafe"
         ],
@@ -2959,6 +2960,7 @@
           "slide kit drawing in Chromium breaks a box label only where the analyst typed <br> and keeps an address on an arrow whole, so addresses and host names print whole",
           "slide kit drawing in Chromium draws a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds to the same bytes twice, and refuses each one past its bound by name",
           "slide kit drawing in Chromium draws a hand-placed flowchart to the same SVG bytes twice and keeps every box in place while reveals are hidden",
+          "slide kit drawing in Chromium draws a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds to the same bytes twice, the Sankey without a gradient and with room for every node, and refuses each one past its bound by name",
           "slide kit drawing in Chromium draws each allowed diagram type and refuses other types and Table 9-A constructs before any request leaves the page",
           "slide kit drawing in Chromium draws slide text as characters so markup, template syntax and scripts run nothing",
           "slide kit drawing in Chromium fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole",
@@ -3315,8 +3317,10 @@
         "file": "packages/slide-kit/src/diagram-checks.test.ts",
         "titles": [
           "slide kit diagram checks allow the types REQ-RC-110 builds and no other Mermaid type",
+          "slide kit diagram checks plan a Sankey in the columns Mermaid lays out and refuse values and circles it cannot",
           "slide kit diagram checks refuse drawings over each Table 9-A size limit",
-          "slide kit diagram checks refuse each Table 9-A construct by name before Mermaid draws"
+          "slide kit diagram checks refuse each Table 9-A construct by name before Mermaid draws",
+          "slide kit diagram checks size a Sankey for its fullest column and color its nodes in the order the text names them"
         ],
         "project_id": "renderer-node"
       },
