@@ -53,13 +53,12 @@ Open: Q-4 in section 6, and Q-13, which WS-15 raised. Q-1 and Q-2 were
 answered on 2026-12-28: slide text is stored as a tree, and no deck is
 converted or deleted, because none exists outside tests. WS-8 built
 that and is committed on the worktree branch
-`rb-authoring-ws8-text-form`, one commit above WS-15's `f2e547249`.
-Its unit AL-5 was adopted the same day and is applied
-as Report Composition 2.11.0, with one sentence and one clause of Core
-04, one glossary cell and its Appendix J record, uncommitted in the
-main checkout (sections 7.14 and 12). `main`'s product does not meet
-that text until the branch merges (G-8, F-73 to F-76, D-53 to D-61,
-K-50 to K-53).
+`rb-authoring-ws8-text-form` as `8a5920047`, one commit above WS-15's
+`f2e547249`. Its unit AL-5 was adopted the same day and is on `main`
+as commit `c21a987b4`: Report Composition 2.11.0, one sentence and one
+clause of Core 04, one glossary cell and its Appendix J record
+(sections 7.14 and 12). `main`'s product does not meet that text until
+the branch merges (G-8, F-73 to F-76, D-53 to D-61, K-50 to K-53).
 Q-3, Q-10 and Q-11 were answered on 2026-12-27: the deck fonts
 gain four Noto fonts and a closing face, the kit draws without
 variation selectors, and the five files join the runtime's one font
@@ -3162,7 +3161,7 @@ and applied the same day (section 7.10).
 | AL-2 | Composition NLSpec | REQ-RC-110 gains two types; Table 9-A gains their bounds; Table 16-A gains a scenario. A minor version. | None | G-5 | Adopted 2026-12-26 as Composition 2.7.0; section 7.2 |
 | AL-3 | Composition NLSpec, Core 04, Design §13.2 | Table 9-A's `icon` row becomes two rows with their real grounds; a new REQ-RC-119 holds the deck icon list and the rule that its glyphs ship with the hosts; Core 04 REQ-04-046d, AC-681 and AC-684 stop refusing a listed icon; the shape tool offers icons. A Composition minor and a Design minor. | None | G-6 | Adopted 2026-12-26 as Composition 2.8.0, Core 04, Design 0.19.0; section 7.3 |
 | AL-4 | Design §13.2 | The diagram text field shows line numbers, marks a known line in place and may offer suggestions. §12.1 needs no row. A Design minor. | None | G-7 | Adopted 2026-12-26 as Design 0.19.0; section 7.4 |
-| AL-5 | Composition NLSpec, Core 04, `docs/domain.md` | AL-5a: the deck document becomes `cartulary.report_composition.v3`; Table 7-F1 holds `content`, with eight new tables for its nodes and inline items; REQ-RC-100 and REQ-RC-102 state how stored content is drawn; a new REQ-RC-109 keeps the typed forms for the builder's text field; REQ-RC-037, REQ-RC-105, Table 4-C, Table 13-A and Table 16-A gain a sentence or a row. AL-5b: one sentence of Core 04 REQ-04-046d and one clause of AC-680. AL-5c: one glossary cell. A Composition minor under a pre-release cutover, not the major this row first named (F-73). | Q-1 and Q-2, answered 2026-12-28 | G-8 | Adopted 2026-12-28 as drafted (section 7.14); applied as Report Composition 2.11.0, uncommitted in the main checkout |
+| AL-5 | Composition NLSpec, Core 04, `docs/domain.md` | AL-5a: the deck document becomes `cartulary.report_composition.v3`; Table 7-F1 holds `content`, with eight new tables for its nodes and inline items; REQ-RC-100 and REQ-RC-102 state how stored content is drawn; a new REQ-RC-109 keeps the typed forms for the builder's text field; REQ-RC-037, REQ-RC-105, Table 4-C, Table 13-A and Table 16-A gain a sentence or a row. AL-5b: one sentence of Core 04 REQ-04-046d and one clause of AC-680. AL-5c: one glossary cell. A Composition minor under a pre-release cutover, not the major this row first named (F-73). | Q-1 and Q-2, answered 2026-12-28 | G-8 | Adopted 2026-12-28 as drafted (section 7.14); on `main` as Report Composition 2.11.0, commit `c21a987b4` |
 | AL-6 | Composition NLSpec §8 | A code block's language, the closed list, and the rule that token colors carry no meaning. | AL-5 | G-9 | Waiting |
 | AL-7 | Design §13.2 | Text tools in the ribbon, their keyboard paths, and in-place editing that shows the text as it prints. | AL-5 | G-10 | Waiting |
 | AL-8 | Composition NLSpec | REQ-RC-110 gains three types (the plan's fishbone is Mermaid's `ishikawa`); Table 9-A gains their bounds; REQ-RC-112 gains the Sankey's link color; Table 16-A gains a scenario. Offered beside AL-2. A minor version. | None | G-12 | Adopted 2026-12-26 as Composition 2.9.0; section 7.5 |
@@ -4438,7 +4437,7 @@ Recheck before applying, 2026-12-27:
 
 Drafted on 2026-12-28 by WS-8, which built form B of Q-1 at the
 maintainer's word. Adopted the same day as drafted, at the maintainer's
-word "Yes, adopt AL-5", and applied in the main checkout, uncommitted,
+word "Yes, adopt AL-5", and applied on `main` (commit `c21a987b4`)
 as Report Composition 2.11.0, one sentence of Core 04 REQ-04-046d, one
 clause of AC-680 and the identifier in the Deck row of Domain §11. The
 record is "Report builder authoring libraries AL-5" in Appendix J: four
@@ -4911,7 +4910,7 @@ image's contents, which is the reason to ask.
 | K-50. Copied record text is read for marks when its block is next edited in the text field (F-76). | A `*` pair, backticks or a leading `- ` that came from a record becomes formatting at the analyst's first edit of that block. Unedited, the copy stays as its characters, on the slide and in the PDF. | Accepted until G-10, whose editing has no such field. The analyst guide says so, and AL-5's REQ-RC-109 states that an edit stores the content read from the field's whole text. |
 | K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ends when WS-8 merges. The adoption record in Appendix J says so. |
 | K-52. A deck stored in the v2 form does not open, and its export fails (F-75). | The deck's list entry stays; opening it shows the builder's refusal of the document; an export fails as a server fault. Nothing converts or removes the deck. | Accepted at the maintainer's word: no deck exists outside tests (Q-2). Read from the code, not run. A deployment that did hold one would need a migration, which needs its own authorization. |
-| K-53. `main` moved from `7ba097344` to `d2a394a3c`, in two steps, while WS-15 and WS-8 were on their branches. | Another session's commits there add four packages to the lockfile and change Network Flow client files. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | The merge of the two branches is a real merge: the first three files are joined by hand, the render index is regenerated, and the new packages are installed before the branch's rows run again. At the maintainer's word, with no run active in that checkout. |
+| K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | The merge of the two branches is a real merge: the first three files are joined by hand, the render index is regenerated, and the new packages are installed before the branch's rows run again. At the maintainer's word, with no run active in that checkout. |
 
 ## 11. Considered and not planned
 
@@ -5981,9 +5980,12 @@ lockfile holds 1.18.0.
   and WS-8 into `main` (K-53); Q-13. Q-4 stays open.
   Checked with `make lint-markdown`.
 - **2026-12-28, WS-8 committed on its branch.** At the maintainer's
-  word ("Yes, commit WS-8"). One commit on
-  `rb-authoring-ws8-text-form`, above `f2e547249`: 135 paths, this
-  tracker and the analyst guide among them. Before the commit the
+  word ("Yes, commit WS-8"). One commit, `8a5920047`, on
+  `rb-authoring-ws8-text-form`, above `f2e547249`: 129 files as git
+  counts them, with 37 renames paired, this tracker and the analyst
+  guide among them. An earlier form of this entry said 135 paths,
+  which was the length of the list given to the affected run. Before
+  the commit the
   affected rows (1,797) and the owner's rows (110) were run again on
   the tree as it stood: all passed with no cache miss, so no source had
   changed since the runs recorded above. The adopted text of AL-5 is
@@ -5995,4 +5997,32 @@ lockfile holds 1.18.0.
   Next, each at the maintainer's word: the commit of the adopted AL-5
   text on `main`; the merge of WS-15 and WS-8 into `main` (K-53); Q-13.
   Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, adopted AL-5 text committed on `main`.** At the
+  maintainer's word ("Yes, commit al-5 on main"). Commit `c21a987b4`,
+  above `63934c67e`: four files, Report Composition (30 lines replaced
+  by 114), Core 04 (3 by 4), the Deck row of `docs/domain.md`, and
+  Appendix J (the SU row's entry and 60 added lines).
+  Since the adoption another session had moved `main` one commit and
+  had added records to Appendix J's working file, some after this
+  unit's. So the commit was built, not taken from the working files:
+  each file is `main`'s committed text plus this unit's lines, placed
+  in the index only. Proofs before the commit: the change from the
+  committed text is line for line the change the adoption made; what
+  stays pending against the new commit (8 lines of Core 04, 655 of
+  Appendix J) holds no line of this unit; and `make lint-markdown`
+  passed on that exact tree, checked out in the worktree, with no
+  finding and the trace counts unchanged. After the commit: its tree is
+  the linted tree, the four working files are byte for byte as they
+  were, and Report Composition and `docs/domain.md` are clean there.
+  In the committed Appendix J this unit's record follows the last
+  committed record; the other session's pending records come before
+  and after it in the working file.
+  Not done: nothing is pushed. `main`'s product still stores the
+  earlier form (K-51). Section 7.14, which the Appendix J record names,
+  reaches `main` with the merge of this branch. This note is a commit
+  of its own on the branch, above `8a5920047`, made at the maintainer's
+  word the same day; it changes this tracker alone.
+  Next, each at the maintainer's word: the merge of WS-15 and WS-8
+  into `main` (K-53); Q-13. Q-4 stays open.
   Checked with `make lint-markdown`.
