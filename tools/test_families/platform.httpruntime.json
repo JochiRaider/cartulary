@@ -64,6 +64,35 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "platform.httpruntime.unit.an_application_listener_offers_http_2_and_http_1_8c3cff10f2",
+      "owner_id": "platform.httpruntime",
+      "family_id": "platform.httpruntime.unit",
+      "collaborator_ids": [
+        "platform.cryptography",
+        "platform.ws"
+      ],
+      "verification_ids": [
+        "platform.httpruntime.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/platform/httpruntime",
+        "tests": [
+          "TestServeClosesConnectionsThatCarryNoRequest",
+          "TestServeOffersHTTP2AndHTTP1"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "platform.httpruntime.unit.attachments_stream_with_download_headers_and_wit_ae2fadb6fb",
       "owner_id": "platform.httpruntime",
       "family_id": "platform.httpruntime.unit",

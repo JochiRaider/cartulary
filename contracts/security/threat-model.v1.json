@@ -568,10 +568,17 @@
       ],
       "threat": "Slow-body and idle-connection exhaustion.",
       "controls": [
-        "`ReadHeaderTimeout` only."
+        "Request header limit of 5 s and idle limit of 120 s on HTTP/1.1 and HTTP/2 (Core 04 REQ-04-177). No request body time limit and no connection cap."
       ],
-      "verification_hooks": [],
-      "status": "gap",
+      "verification_hooks": [
+        {
+          "row_id": "platform.httpruntime.unit.an_application_listener_offers_http_2_and_http_1_8c3cff10f2",
+          "tests": [
+            "TestServeClosesConnectionsThatCarryNoRequest"
+          ]
+        }
+      ],
+      "status": "partial",
       "severity": "low"
     },
     {

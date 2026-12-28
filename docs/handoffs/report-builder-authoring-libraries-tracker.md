@@ -49,7 +49,7 @@ that ships, and the `elkjs` text ships with a legal reading still owed
 the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
-Open: Q-4 in section 6. Q-13, which WS-15 raised, was answered on
+Open: Q-4 and Q-14 in section 6. Q-13, which WS-15 raised, was answered on
 2026-12-28: the server labels every file of the web build with its
 digest, and a browser checks before it uses a kept copy. The Core
 requirement for it, unit AL-14, was adopted the same day in both parts
@@ -63,9 +63,13 @@ examine an offer of HTTP/2 by the server, and to leave the fonts as
 they are. The examination is F-84 to F-89. Its unit, AL-15, was adopted
 on 2026-12-28 in both parts as Core 04 REQ-04-177 and AC-704, with
 three passages corrected by the recheck made before it was applied
-(section 7.16, F-91, F-92, D-69), and is committed on `main`. Nothing
-is built: WS-17 waits on no unit and is not started (D-65 to D-67,
-K-59). A browser row of Recovery failed on `main` from
+(section 7.16, F-91, F-92, D-69), and is committed on `main`. WS-17
+built it on 2026-12-28, committed on the branch
+`rb-authoring-ws17-http2-offer`: there the listener offers HTTP/2 and
+closes idle connections, and `main`'s listener does not yet (F-93 to
+F-96, D-70, D-71, K-59, K-62 to K-64). The build raised Q-14: what the
+WebSocket route answers to a request that arrives over HTTP/2. A
+browser row of Recovery failed on `main` from
 WS-8's merge until 2026-12-28, in a fixture this plan did not update
 (F-90, K-61). The repair is commit `af5eb6585` (D-68), on `main` by
 fast-forward the same day; the row passes on that commit's tree, run
@@ -1580,6 +1584,110 @@ gap.
     open and says "the first four bytes"; the criterion gains the case
     of half a later header (D-69). The scratch test is not in the
     tree.
+- **F-93. How the test of AC-704 runs, and what it caught in itself.**
+  Class: build finding, WS-17, 2026-12-28; run.
+  - The idle cases run at the adopted values, 120 and 5 seconds, on
+    Go's test clock (`testing/synctest`) with connections held in
+    memory. No case waits and none shortens a limit, so the listener's
+    two limits are constants with no option (D-70). Each case issues
+    its TLS test identity inside the clock's bubble: that clock starts
+    in the year 2000, and a certificate issued outside is not yet
+    valid there.
+  - The protocol cases go through `Serve` on a loopback socket: which
+    protocol each of four client offers selects, the settings frame,
+    and a WebSocket opened by a client that offers `http/1.1` alone.
+  - Two faults of the first run were in the test's own client. Its
+    settings acknowledgement arrived inside the unfinished header
+    block, which HTTP/2 answers with `PROTOCOL_ERROR`; the client now
+    exchanges settings first. And both ends of an in-memory
+    connection sent their TLS close alert at once and waited on each
+    other; the WebSocket case no longer performs a close handshake,
+    since its assertion is the message that arrives after 150 seconds.
+  - Eight one-line faults in the listener, run with `go test -overlay`
+    so that the tree stays as it is: no offer, the offer's order
+    swapped, `h2` offered alone, HTTP/2 offered and not served, no
+    idle limit, no header limit, the idle limit at 119 seconds and the
+    header limit at 6. The first run let the last two pass, because
+    the test compared against the listener's own constants. It now
+    states 120 and 5 seconds itself, and all eight fail, each in 2 to
+    13 of the 16 cases. With Go's switch that announces the extended
+    CONNECT protocol turned on (`GODEBUG=http2xconnect=1`), the
+    settings assertion fails.
+- **F-94. The built listener on the real clock, in a browser and on a
+  slow link.** Class: build finding, WS-17, 2026-12-28; scratch runs
+  through the built `Serve`, none kept in the tree.
+  - On the real clock and loopback sockets: half an HTTP/1.1 header
+    was closed after 5.001 s; an answered HTTP/1.1 connection after
+    2 min 0.011 s; an HTTP/2 connection with no request received
+    `GOAWAY` after 2 min 0.012 s and was closed a second later; a
+    request answered after 150 s completed over HTTP/2 and its
+    connection received `GOAWAY` 120 s after the answer; a WebSocket
+    whose client answered ten pings carried its message after
+    2 min 30 s.
+  - The pinned Chromium, with the product's handler and the embedded
+    build behind the listener: the page and its 17 files came over
+    HTTP/2 on one connection, and a WebSocket on the same origin
+    opened over HTTP/1.1.
+  - The opening time, behind K-54's relay, medians of six. With a
+    round trip of 150 ms the application opens in 855 ms on a first
+    visit and 846 ms on a return visit, on one connection. With
+    HTTP/2 turned off in the browser, which is what `main` serves
+    today: 1,569 and 1,556 ms, on six connections. With 50 ms: 352
+    and 342 against 570 and 557. These are F-85's figures within
+    20 ms. A builder session's first diagram was not timed again.
+  - A stop request with an HTTP/2 connection open takes one second
+    longer: the listener sends `GOAWAY` at once and Go closes the
+    connection a second later. Run on the test clock: `Serve` returned
+    after 1.06 s with an idle or an answered HTTP/2 connection open,
+    and at once with an HTTP/1.1 connection or none. The product's
+    stop limit is 5 seconds.
+  - `curl` selects HTTP/2 now: it was answered `200` over HTTP/2. The
+    development stack's readiness probes and the release smokes call
+    `curl` without naming a version (K-63).
+  - The browser rows reach the server through the preview server's
+    proxy. Its client is Node's `https.Agent` (read in
+    `apps/web/vite.config.ts`), which speaks HTTP/1.1 and is created
+    without kept connections, so no browser row asks the listener for
+    HTTP/2. Section 7.16's note 9 left this unread.
+- **F-95. A WebSocket request over HTTP/2 is answered with a field
+  that HTTP/2 forbids.** Class: defect that WS-17 makes reachable,
+  found 2026-12-28; run in scratch, and read.
+  - `ws.Accept`, which the collaboration route calls after its
+    admission, hands the request to the WebSocket library. The
+    library answers a request without `Connection: Upgrade` with `426`
+    and the fields `Connection` and `Upgrade`; over HTTP/1.1 that is
+    its answer to a request that is no upgrade. HTTP/2 carries no
+    `Connection` field, so every request over HTTP/2 gets this answer,
+    and Go sends its `Upgrade` field, which RFC 9113 §8.2.2 forbids.
+  - Run with the host's `curl` 8.18 against the same `ws.Accept`
+    behind the built listener: status `426`, and curl's error 16,
+    "Invalid HTTP header field was received", naming `upgrade`. With
+    `--http1.1` the same request is answered `101`.
+  - Who meets it: a client that asks the WebSocket route over HTTP/2
+    and passes its admission, that is, a signed-in member of the
+    incident who sends a hand-made request. A browser does not: the
+    listener does not announce the extended CONNECT protocol, and
+    Chromium opened its WebSocket over HTTP/1.1 (F-94). The tree's Go
+    clients of the route are unaffected: the rows that open it passed
+    (section 12).
+  - The release package smoke sends two hand-made WebSocket requests
+    with `curl`. By reading, both end before `ws.Accept`: the first at
+    the Origin check with `403`, the second at session authentication,
+    and the smoke asks of the second only that it is not `403`. Not
+    run (K-63).
+  - No adopted sentence says what the route answers to a request that
+    passes admission and is not an HTTP/1.1 upgrade: Core 01
+    REQ-01-708 ends its list at incident authorization. Q-14 asks.
+- **F-96. The threat model named the header limit as the only control
+  on slow and idle connections.** Class: projection that WS-17 makes
+  false, found 2026-12-28 by a search for the removed option's name;
+  repaired (D-71). `contracts/security/threat-model.v1.json`, entry
+  B01-D2, "Slow-body and idle-connection exhaustion", had the control
+  "`ReadHeaderTimeout` only", no verification hook and the status
+  `gap`. With the idle limit that sentence is false. The model has no
+  entry for abuse of HTTP/2 itself (K-64). Nothing else in
+  `contracts/`, in the telemetry code or in the schemas records or
+  assumes a request's HTTP version (searched).
 
 ## 5. Gap register
 
@@ -3206,6 +3314,21 @@ D-13 settle the version and the marks.**
   7.15. A limit found while it was drafted: the rule does not reach a
   copy that a browser stored before it (F-78, K-55). AL-14 was adopted
   on 2026-12-28 in both parts.
+- **Q-14. What does the WebSocket route answer to a request that
+  arrives over HTTP/2?** Raised by WS-17 (F-95). Once the listener
+  offers HTTP/2, such a request is answered `426` with an `Upgrade`
+  field, which HTTP/2 forbids, so a strict client reports a protocol
+  error. No browser sends such a request. Two forms. Leave it, as an
+  accepted oddity of hand-made requests (K-62). Or have `ws.Accept`
+  answer such a request itself, before the library, with a status the
+  maintainer chooses; that is a public answer of the route, so one
+  sentence beside Core 01 REQ-01-708 comes first, as a unit. Not
+  examined: which status fits. RFC 9110's `426` requires the
+  `Upgrade` field that HTTP/2 forbids, and Go gives a handler no way
+  to refuse a request with HTTP/2's own `HTTP_1_1_REQUIRED`. Nor
+  whether the answer should be the route's error envelope.
+  Recommended: decide before WS-17 is merged, because the merge is
+  what makes the answer reachable. Leaving it is defensible.
 
 ### 6.1 Settled by recommendation
 
@@ -3645,6 +3768,33 @@ changes it.
   given. The text is Core 04 REQ-04-177 in §12.3.5 and AC-704 at the
   end of §9.1A, and its record is in Appendix J. WS-17 builds it and
   waits on no unit.
+- **D-70.** WS-17's design. The listener sets the offer on a copy of
+  the admitted TLS identity and tells Go's server to serve both
+  protocols. The TLS policy stays as it is: eleven other files call
+  its server side, test servers among them, and which application
+  protocols a listener speaks is the listener's matter. The two
+  limits are constants beside the offer, 5 and 120 seconds, the
+  requirement's own values, with no option:
+  `Options.ReadHeaderTimeout` and its exported default are removed,
+  and no caller outside the package set them. Section 7.16's note 9
+  expected the reverse, the names in the TLS policy and a limit that
+  tests shorten through an option. An option that only tests set is
+  a second value the product could run with, and the test clock makes
+  it unnecessary (F-93). `Serve` opens the socket and hands it to one
+  function that applies the identity and serves; the idle cases call
+  that function with an in-memory listener. The new row is placed
+  `fast`, so `make check` runs it; the package's older `Serve` row
+  runs in `ci` only.
+- **D-71.** The threat model's entry B01-D2 is repaired in WS-17
+  (F-96). Its control names both limits and REQ-04-177 and says what
+  stays open, "No request body time limit and no connection cap"; its
+  hook names the new row and the idle test; its status moves from
+  `gap` to `partial`, and its severity stays `low`. `partial` is the
+  model's word for an entry with a verified control and a stated
+  rest, as its entry B01-S5 uses it. The model's review date is not
+  touched, and no entry is added for HTTP/2 itself: which threats the
+  model names is the maintainer's review, not a projection of this
+  change (K-64).
 
 ## 7. Specification units
 
@@ -5874,7 +6024,7 @@ Checks made, each run before its line was written:
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
-| WS-17 HTTP/2 offer | K-54 | None since AL-15 was adopted on 2026-12-28 (D-69) | TODO, not started. Builds Core 04 REQ-04-177 and the test of AC-704 in the server's listener, for every route: owner `platform.httpruntime`, outside the builder (D-65, F-84 to F-86, F-89, F-92) |
+| WS-17 HTTP/2 offer | K-54 | None since AL-15 was adopted on 2026-12-28 (D-69) | BUILT 2026-12-28, one commit on `rb-authoring-ws17-http2-offer` above `8f0d08aa6`, not on `main`: the listener meets Core 04 REQ-04-177, and a row placed `fast` tests AC-704. Owner `platform.httpruntime`, outside the builder (F-93 to F-96, D-70, D-71, K-62 to K-64, Q-14, section 12) |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -5980,6 +6130,12 @@ image's contents, which is the reason to ask.
   as a collaborator, and searches Go and TypeScript fixtures outside the
   module for the form's member names. The affected check selection and the
   owner's slice hold none of those rows (F-90).
+- A workstream that changes what the server does on every route (the
+  listener, a response header, a limit) searches `contracts/` and
+  `tools/release-evidence/` for sentences and clients that state or rely
+  on the earlier behavior, by the names it removes and by the
+  requirement's words. No test reads those sentences against the code
+  (F-96).
 
 ## 10. Risks
 
@@ -6038,14 +6194,17 @@ image's contents, which is the reason to ask.
 | K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ended on 2026-12-28 with the merge `5efa0f2a4`: `main` stores the tree of text nodes. The adoption record in Appendix J describes the state at adoption. |
 | K-52. A deck stored in the v2 form does not open, and its export fails (F-75). | The deck's list entry stays; opening it shows the builder's refusal of the document; an export fails as a server fault. Nothing converts or removes the deck. | Accepted at the maintainer's word: no deck exists outside tests (Q-2). Read from the code, not run. A deployment that did hold one would need a migration, which needs its own authorization. |
 | K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | Done on 2026-12-28, merge `5efa0f2a4` (section 12). The render index was the one conflict and was regenerated. The other three files merged without conflict; both sides of each were read. The new packages were installed before the rows ran. |
-| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. Measured by WS-16 on 2026-12-28 (F-81, F-82). On loopback nothing changes. With 50 ms an answer a return visit opens the application in 253 ms where it took 131, and with 150 ms in 644 where it took 222, which is what a first visit takes; a builder session's first diagram comes 86 and 300 ms later. A line in a face the root document does not preload stands in the fallback face for one round trip at each load, where it stood for one or two frames. Measured again on 2026-12-28 in the product's transport, TLS 1.3 and HTTP/1.1 (F-84, F-85): at a round trip of 150 ms a return visit opens in 1,558 ms where it took 684, and at 50 ms in 557 where it took 286. A browser other than the pinned Chromium, a real link, a proxy in front of the server and the screens behind the session check are not examined. | Answered 2026-12-28 (D-65, D-66): the maintainer chose to examine an offer of HTTP/2 and to leave the fonts. Examined the same day (F-86). The cost stands until WS-17, which waits on AL-15. Never-changing files and font preloads are not planned (section 11). |
+| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. Measured by WS-16 on 2026-12-28 (F-81, F-82). On loopback nothing changes. With 50 ms an answer a return visit opens the application in 253 ms where it took 131, and with 150 ms in 644 where it took 222, which is what a first visit takes; a builder session's first diagram comes 86 and 300 ms later. A line in a face the root document does not preload stands in the fallback face for one round trip at each load, where it stood for one or two frames. Measured again on 2026-12-28 in the product's transport, TLS 1.3 and HTTP/1.1 (F-84, F-85): at a round trip of 150 ms a return visit opens in 1,558 ms where it took 684, and at 50 ms in 557 where it took 286. A browser other than the pinned Chromium, a real link, a proxy in front of the server and the screens behind the session check are not examined. | Answered 2026-12-28 (D-65, D-66): the maintainer chose to examine an offer of HTTP/2 and to leave the fonts. Examined the same day (F-86). WS-17 is built and committed on its branch: from the built listener a return visit opens in 846 ms at a round trip of 150 ms and in 342 ms at 50 ms (F-94). The cost stands on `main` until WS-17 is merged. Never-changing files and font preloads are not planned (section 11). |
 | K-55. A browser that kept files from a build without AL-14a is not reached by it (F-78). | Such a browser keeps the earlier frame document, font files and `fonts.css` until its cache drops them, as today. The maintainer's answers of 2026-12-28 (no deck outside tests; the text form as a cutover before release) treat the builder as not released, and this plan knows of no released build. | WS-16 is built before the first release that holds the builder. If a released build already serves the files with fixed names, the maintainer decides whether their addresses change once; that is not planned. |
 | K-56. `main` moved after WS-16's branch point. | `main` is at `76f7a3ceb`, two commits above the branch point: `357f795a2` (other-surfaces WS-29 part B: 332 files, no Go file, two test family files and the render index among them) and a tracker of that thread. WS-16's branch is cut at `6fbf2418a`. The generated render index differs on both sides and is regenerated at the merge. | Closed 2026-12-28: merged as `6a1bcda09` at `76f7a3ceb`, with the render index regenerated. No file of WS-16 is in `main`'s two commits. |
 | K-57. The product's static file handler is proved without a browser row (F-83). | A fault that only a browser shows against the Go server would pass every row. The scratch runs of F-81 and F-82 and of the kept copy use the real handler and the built archive, and are not kept in the tree. | Open. A release check starts the image and asks for two files; it was not run for WS-16. |
 | K-58. `make frontend-fallow-static` reports an unused export on `main`. | `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts` is exported and called only in its own file, since WS-8's commit `8a5920047`. Fallow runs in `ci` only, so `check` passes. Another session reported it on 2026-12-28; a search confirms it. | Open. WS-16 changes no web file and does not fix it; the fix is one word, at the maintainer's word. |
-| K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Open until WS-17 is built. AL-15, adopted on 2026-12-28 as Core 04 REQ-04-177, names the limit, 120 seconds (section 7.16, F-89, D-69). The product offers no HTTP/2 today, so no such connection exists meanwhile. |
+| K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Closed on WS-17's branch on 2026-12-28: every case of AC-704 passes at 120 and 5 seconds on the test clock (F-93) and on the real clock (F-94). `main` offers no HTTP/2 until the merge, so no such connection exists there meanwhile. What the limit does not cover is in section 7.16, note 6. |
 | K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, uncommitted in its worktree: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Open until part C is on `main`. WS-9 and WS-10 are reread against `main` before they start. |
 | K-61. A browser row of Recovery failed on `main` from WS-8's merge until 2026-12-28 (F-90). | The fixture's deck was refused, so the row that captures a retained restore failed before its own assertions. The functional browser suite reported it; this plan's runs did not include the row. | Closed 2026-12-28: commit `af5eb6585` (D-68), on `main` by fast-forward the same day (section 12). The row fails on the tree before the commit and passes on the commit's tree, as do the package's own two rows and the 28 check rows the file reaches; the runs were in the worktree, not in the main checkout, which holds other sessions' pending work. The rule that keeps a later change of form from the same miss is in section 9. |
+| K-62. A WebSocket request over HTTP/2 gets an answer that HTTP/2 forbids (F-95). | A signed-in member's hand-made request to the WebSocket route over HTTP/2 is answered `426` with an `Upgrade` field, and a strict client such as `curl` reports a protocol error for it. No browser sends one. Reachable once WS-17 is merged. | Open: Q-14. |
+| K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Open until a release check runs on a tree with WS-17, at the maintainer's word. |
+| K-64. The threat model has no entry for abuse of HTTP/2 itself. | One connection now carries up to 250 requests at once, as the listener's settings announce (F-89), and HTTP/2 has floods of its own: resets, settings, unfinished header blocks. What bounds them is Go's server at its defaults, neither read nor run here beyond that number. The idle limit closes only a connection with no open request (section 7.16, note 6). | Open: the maintainer's review of the model (D-71). |
 
 ## 11. Considered and not planned
 
@@ -7566,14 +7725,14 @@ lockfile holds 1.18.0.
   finding. Core 04 gains 44 lines: REQ-04-177 in §12.3.5 after the
   paragraph on the certificate and key files, and AC-704 at the end
   of §9.1A. Appendix J gains 117: the record at the end of §J.1 and
-  one ledger row, after another session's pending records. The lint
+  one ledger row, after two other sessions' pending records. The lint
   wrote Appendix F: two new rows and eight rewritten (the rows of
   REQ-04-177 and AC-704, AC-231's row and the seven claim rows).
   Proved after the lint: Core 04 and Appendix J equal the staged
   results, Appendix F equals the trial's, and of the Markdown files
   under `docs` in the main checkout only these three changed.
   State. Uncommitted in the main checkout: Core 04, Appendix F and
-  this unit's lines of Appendix J, beside another session's pending
+  this unit's lines of Appendix J, beside other sessions' pending
   edits to Design, the Extensions and Network Flow NLSpecs, Core 00
   and Appendix J. This tracker's changes are uncommitted in the
   worktree, on the branch `rb-authoring-k61-recovery-fixture` at
@@ -7598,7 +7757,7 @@ lockfile holds 1.18.0.
   ran over the committed text with the same words, and
   `make lint-markdown` wrote Appendix F there. On that tree the lint
   counts 1646 requirements, 712 criteria and 11711 pairs, with no
-  finding, as it does in the main checkout: the other session's
+  finding, as it does in the main checkout: the other sessions'
   pending text there adds no requirement.
   Proved by a script before the commit: Core 04 and Appendix J in the
   commit are the committed text plus exactly the lines that the apply
@@ -7608,10 +7767,73 @@ lockfile holds 1.18.0.
   which hold no other pending line; and against the commit, the main
   checkout's Appendix J differs by the same 355 added and 2 removed
   lines as it differed from `main` before the unit was applied. Those
-  are another session's records, and they stay pending. The commit is
-  made from the index, so no working file of the three changes.
+  are two other sessions' records, the Network Flow session's GD units
+  and the other-surfaces session's OS-33 to OS-36, and they stay
+  pending. The commit is made from the index, so no working file of
+  the three changes.
   Not done: nothing is pushed. The listener does not meet REQ-04-177,
   and WS-17 is not started.
   Next, at the maintainer's word: WS-17; the decision that K-58 names.
   Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-17 built.** At the maintainer's word ("WS-17: build
+  the HTTP/2 offer, the idle limit and the test of AC-704 in the
+  separate worktree"). In the worktree, on the new branch
+  `rb-authoring-ws17-http2-offer`, cut at `8f0d08aa6`, which is the
+  commit of the adopted AL-15 text; uncommitted.
+  Changed, five files: `internal/platform/httpruntime/runtime.go`;
+  the new `protocols_test.go` beside it, two tests of sixteen cases;
+  the test family file `platform.httpruntime.json`, one row added; the
+  threat model, one entry (D-71); and the generated render index. The
+  design is D-70. No dependency, no route, no web file and no
+  deployment key changes.
+  Checks, all from the worktree's root: `make generate`;
+  `make source-check CHECK=generated` and `CHECK=schema`, the second
+  again after the threat model changed;
+  `make test-slice OWNER=platform.httpruntime`, 17 rows passed;
+  `make test-slice AFFECTED=check CHANGES=<the five paths>`, 850 rows
+  in 174 units passed on the final tree. Before the threat model
+  entry the four paths selected 832 rows, which passed in 29 minutes
+  beside two other sessions' runs.
+  Outside the check set the five paths reach 687 rows. The 54 Go rows
+  among them ran by owner, over sixteen owners, and passed: they hold
+  the four rows that start the server process and the rows that open
+  the collaboration socket. Of the 614 browser rows, the 14 of
+  `module.collaboration` and `app.server` ran and passed, chosen
+  because they hold a WebSocket open through the listener, one of
+  them for about 100 seconds; the other 600 reach the listener the
+  same way, through the preview server's HTTP/1.1 proxy (F-94), and
+  were not run. The 19 operation rows are selected whatever the
+  change, none by a path of this step, and were not run.
+  Mutations and scratch runs are F-93 and F-94; none is kept in the
+  tree.
+  Not run: `make check`, `make ci`, `make release-check` (K-63), and
+  the race detector over the new tests.
+  `main` moved during the step, from `8f0d08aa6` to `d8ecb0f3f`, the
+  other-surfaces session's web change: no Go file, no contract and no
+  specification file. Of this step's five files it changes only the
+  generated render index, which the merge regenerates.
+  Not done: nothing is committed, pushed or merged, so `main`'s
+  listener still offers HTTP/1.1 alone and keeps an answered
+  connection without limit.
+  Open: Q-14 with K-62; K-63; K-64.
+  Next, at the maintainer's word: commit WS-17 on its branch; Q-14;
+  the merge into `main`. K-58 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-17 committed on its branch.** At the maintainer's
+  word ("WS-17: commit the HTTP/2 offer on its branch in the
+  worktree"). One commit on `rb-authoring-ws17-http2-offer`, above
+  `8f0d08aa6`, holds six files: the five of the entry above and this
+  tracker. Before the commit the affected rows (850) and the owner's
+  rows (17) were run again on the tree as it stood: all passed with no
+  cache miss, so no source had changed since the runs recorded above.
+  `main` stands at `d8ecb0f3f`, one commit above the branch's base.
+  That commit and this one both change the generated render index and
+  no other file, so the merge regenerates it.
+  Not done: nothing is pushed or merged, so `main`'s listener still
+  offers HTTP/1.1 alone and keeps an answered connection without
+  limit.
+  Open: Q-14 with K-62; K-63; K-64.
+  Next, at the maintainer's word: Q-14; the merge of WS-17 into
+  `main`. K-58 and Q-4 stay open.
   Checked with `make lint-markdown`.
